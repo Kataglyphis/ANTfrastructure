@@ -22,7 +22,9 @@ Describe 'driver preflight contract (Build-Buildkit.ps1)' {
         # A ROCm subset cannot inherit a stale post-media parent.
         'Assert-BkRocmStageClosure',
         # A -PushOnly child must not skip the gates or push another ref.
-        'Assert-BkPushOnlyRequest'
+        'Assert-BkPushOnlyRequest',
+        # A canary output must never replace a stage image.
+        'Assert-BkCanaryArgs'
     )
 
     It 'wires every required preflight' {

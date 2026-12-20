@@ -46,10 +46,8 @@ function Read-DelegatedContainerdJson {
 
 function ConvertTo-DelegatedImageTags {
     param([string[]]$Listing)
-    $tags = @(foreach ($line in $Listing) {
-        if (-not $line.Trim()) { continue }
-        $row = $line | ConvertFrom-Json -ErrorAction Stop
-        if ($null -eq $row.PSObject.Properties['Name'] -or $null -eq $row.PSObject.Properties['ID']) { throw 'Image inventory identity is unknown.' }
+    $rows = @(ConvertTo-HostImageListing $Listing 'Image inventory')
+    $tags = @(foreach ($row in $rows) {
         if ($row.Name -isnot [string] -or $row.Name -cnotmatch '^\S+$' -or $row.ID -isnot [string] -or $row.ID -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Image inventory identity is unknown.' }
         if ($row.Repository -ceq '<none>' -or $row.Tag -ceq '<none>') { throw 'Untagged images require separate review.' }
         [pscustomobject]@{ Tag = $row.Name; Manifest = $row.ID }
@@ -198,8 +196,10 @@ function Get-DelegatedStoreSnapshot {
     if (-not $drive.IsReady -or $free -lt 0) { throw 'Free disk measurement is unknown.' }
     $summary = @(Get-DelegatedUsageSummary $usage)
     $regularBytes = [long](Measure-HostSum @($summary | Where-Object type -CEQ 'regular') private_unused_bytes)
+    $oneShot = @()
+    if ($Manifest.PSObject.Properties['one_shot']) { $oneShot = @($Manifest.one_shot) }
     [pscustomobject]@{ Images = $images; Containers = $containers; CacheMounts = @($usage | Where-Object recordType -CEQ 'exec.cachemount' | ForEach-Object id); FreeBytes = $free; UnusedPrivateRegularBytes = $regularBytes
-        Husks = $husks; HusksListed = [bool]$HuskSource; TotalBytes = $drive.TotalSize; Usage = $summary; Issues = $issues.ToArray() }
+        Husks = $husks; HusksListed = [bool]$HuskSource; TotalBytes = $drive.TotalSize; Usage = $summary; Issues = $issues.ToArray(); OneShotImages = $oneShot }
 }
 
 Export-ModuleMember -Function Invoke-DelegatedStoreCommand, Assert-DelegatedStoreIdle, Get-DelegatedStoreSnapshot, Get-DelegatedUsageSummary, Invoke-DelegatedLeakRelease

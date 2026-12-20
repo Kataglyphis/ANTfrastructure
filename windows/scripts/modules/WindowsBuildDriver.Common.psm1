@@ -554,7 +554,7 @@ function Assert-StageDiskHeadroom {
     }
     $msg = ("[$Label] C: has ${freeGb} GB free, below the ${FloorGb} GB this stage needs. Entering it anyway walks " +
         'into the band where hcsshim fails dishonestly, and the only escape (killing the solve) poisons a snapshot. ' +
-        'Reclaim first: windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply (no elevation; ' +
+        'Reclaim first: windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly (no elevation; ' +
         'docs/windows-stevedore-and-docker.md § The reclaim ladder).')
     if ($Force) {
         Write-Warning "$msg Continuing because the host-check override was passed."

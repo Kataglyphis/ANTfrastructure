@@ -224,6 +224,10 @@ for _d in 'fatal: unable to access: Could not resolve host: github.com' \
     "a source stage clones from github; the STAGE BARRIER turns one failed lookup into a dead run"
 done
 
+t_case "a registry ingest lock is transient"
+t_assert_eq "retry" "$(_classify 'rpc error: code = Unavailable desc = ingest ref "layer-sha256:abc" is locked: unavailable')" \
+  "a concurrent layer upload releases the ingest lock; a retry must not rebuild the stage"
+
 t_case "a deterministic build failure is never retried"
 t_assert_eq "hard" "$(_classify 'error: failed to solve: process \"bash -lc smoke.sh\" did not complete successfully: exit code: 1')" \
   "retrying a failed smoke costs a full stage rebuild per attempt and can never pass"

@@ -48,6 +48,7 @@ param(
     [switch]$StevedoreOnly,
     [string[]]$ImageTag = @(),
     [string[]]$ExpectedImageId = @(),
+    [string[]]$ExpectedImageManifest = @(),
     [string[]]$ContainerId = @(),
     [string[]]$ExpectedContainerImageId = @(),
     [switch]$RegularCache,
@@ -443,9 +444,10 @@ function Invoke-ReclaimDaemonPrune {
 
 # Main
 function Get-StevedoreTargets {
-    param([string[]]$Tags, [string[]]$Ids, [switch]$Container)
+    param([string[]]$Tags, [string[]]$Ids, [switch]$Container, [string[]]$Manifests = @())
     $kind = if ($Container) { 'container' } else { 'image tag' }
     Assert-HostIdentityPairs -Values $Tags -ExpectedIds $Ids -Kind $kind
+    if ($Manifests.Count -and ($Container -or $Manifests.Count -ne $Tags.Count)) { throw 'One expected manifest per image tag is required.' }
     for ($i = 0; $i -lt $Tags.Count; $i++) {
         if ($Container) {
             $nerdctl = $Tags[$i] -cmatch '^[0-9a-f]{64}$' -and $Ids[$i] -cmatch '^sha256:[0-9a-f]{64}$'
@@ -455,7 +457,12 @@ function Get-StevedoreTargets {
         } else {
             if ($Tags[$i] -cnotmatch '^[a-z0-9][a-z0-9._:/-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$') { throw "Invalid explicit image tag: $($Tags[$i])" }
             if ($Ids[$i] -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Expected image ID must be a full lowercase sha256 ID.' }
-            [pscustomobject]@{ Tag = $Tags[$i]; Id = $Ids[$i] }
+            $target = [pscustomobject]@{ Tag = $Tags[$i]; Id = $Ids[$i] }
+            if ($Manifests.Count) {
+                if ($Manifests[$i] -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Expected image manifest must be a full lowercase sha256 ID.' }
+                $target | Add-Member -MemberType NoteProperty -Name Manifest -Value $Manifests[$i]
+            }
+            $target
         }
     }
 }
@@ -513,9 +520,24 @@ function Get-StevedoreImageId {
     return $item.Id
 }
 
+function Get-StevedoreImageManifest {
+    param($Store, [string]$Tag)
+    $raw = @(Invoke-StevedoreRead -Store $Store -Arguments @('images', '--no-trunc', '--format', '{{json .}}') -FailureMessage "Image listing failed: $Tag")
+    $rows = @(ConvertTo-HostImageListing $raw 'image listing')
+    $matched = @($rows | Where-Object { $_.Name -ceq $Tag })
+    if ($matched.Count -ne 1 -or $matched[0].ID -isnot [string] -or $matched[0].ID -cnotmatch '^sha256:[0-9a-f]{64}$') {
+        throw "Image manifest is unknown or changed: $Tag"
+    }
+    return $matched[0].ID
+}
+
 function Assert-StevedoreTarget {
     param($Store, $Target)
     if ((Get-StevedoreImageId -Store $Store -Tag $Target.Tag) -cne $Target.Id) {
+        throw "Image changed since review: $($Target.Tag)"
+    }
+    $manifest = $Target.PSObject.Properties['Manifest']
+    if ($null -ne $manifest -and $manifest.Value -and (Get-StevedoreImageManifest -Store $Store -Tag $Target.Tag) -cne $manifest.Value) {
         throw "Image changed since review: $($Target.Tag)"
     }
 }
@@ -580,7 +602,7 @@ function Invoke-StevedoreReclaim {
 function Assert-StevedoreSelectors {
     param([bool]$Selected, [string[]]$BoundParameters)
     if (-not $Selected) {
-        foreach ($name in @('ImageTag', 'ExpectedImageId', 'ContainerId', 'ExpectedContainerImageId', 'RegularCache', 'AllUnusedCache', 'StevedoreNamespace', 'BuildkitAddress', 'ContainerdAddress')) {
+        foreach ($name in @('ImageTag', 'ExpectedImageId', 'ExpectedImageManifest', 'ContainerId', 'ExpectedContainerImageId', 'RegularCache', 'AllUnusedCache', 'StevedoreNamespace', 'BuildkitAddress', 'ContainerdAddress')) {
             if ($name -in $BoundParameters) { throw "$name requires -StevedoreOnly." }
         }
     }
@@ -588,7 +610,7 @@ function Assert-StevedoreSelectors {
 
 function Invoke-StevedoreOnlyMode {
     if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $HuskPath.Count -or $PlanJson -or $UserScopeOnly -or $BuildTreeRoot.Count -or $ScratchRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
-    $targets = @(Get-StevedoreTargets -Tags $ImageTag -Ids $ExpectedImageId)
+    $targets = @(Get-StevedoreTargets -Tags $ImageTag -Ids $ExpectedImageId -Manifests $ExpectedImageManifest)
     $containers = @(Get-StevedoreTargets -Tags $ContainerId -Ids $ExpectedContainerImageId -Container)
     $bin = Join-Path $env:ProgramFiles 'Stevedore\bin'
     if ($AllUnusedCache -and -not $RegularCache) { throw 'AllUnusedCache requires -RegularCache.' }

@@ -414,7 +414,8 @@ profile, and the host had to be rebuilt by hand).
   A successful prune does not prove the target was met: remeasure actual free bytes.
 - `-StevedoreOnly` selects a separate daemon-only path: provide matching `-ImageTag` and
   `-ExpectedImageId` arrays for explicit local tags and their full `sha256:` image IDs, and/or
-  select `-RegularCache` to prune unused regular BuildKit cache. Matching `-ContainerId` and
+  select `-RegularCache` to prune unused regular BuildKit cache. `-ExpectedImageManifest` binds the
+  manifest ID. Matching `-ContainerId` and
   `-ExpectedContainerImageId` arrays select full IDs of stopped containers carrying exactly
   `org.kataglyphis.antfrastructure.disposable=true`; removal uses neither force nor volume deletion.
   Run without `-Apply` to preview;
@@ -425,15 +426,16 @@ profile, and the host had to be rebuilt by hand).
   .\windows\scripts\host\Clear-DiskSpace.ps1 -StevedoreOnly -RegularCache -KeepGB 100
   ```
 
-  The first command requires `$reviewedImageId` to be the full ID inspected for that tag.
+  The first command needs the full inspected ID in `$reviewedImageId`.
   The second previews a global unused **regular** cache prune; it excludes cache mounts and
   does not remove images. `-KeepGB` is a free-space target, not a deletion limit. The namespace
   and daemon addresses can be selected with `-StevedoreNamespace`, `-ContainerdAddress` and
   `-BuildkitAddress`. The targeted path does not invoke the legacy file or Docker prune.
   It refuses running local clients, running containers in the selected namespace, and BuildKit
   records marked in use. Stop other users and builds before running it: these checks are
-  point-in-time observations, not an exclusive lock. Tag IDs are rechecked before removal.
-  Operations are not transactional; after a failure, inspect the store and prepare a new plan.
+  point-in-time observations, not an exclusive lock. Tag IDs are rechecked before removal; a supplied
+  manifest is rechecked against a fresh image listing. Operations are not transactional; after a
+  failure, inspect the store and prepare a new plan.
   Removed local tags and cached layers can make subsequent builds require a download or rebuild.
 - Fails the WHOLE run if any resolved candidate lands on a protected root (Program Files, Windows,
   ProgramData outside the container stores, user profiles, AppData, drive roots): that means the
@@ -448,13 +450,14 @@ profile, and the host had to be rebuilt by hand).
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
   `-AllowDuringBuild`, `-NoDaemonPrune`, `-{StoreHusks,Stevedore,UserScope}Only`, `-HuskPath`, `-PlanJson`,
-  [`-BuildTree{Root,Leaf,OlderThanDays}`](windows-disk-usage.md#procedure), `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
+  [`-BuildTree{Root,Leaf,OlderThanDays}`](windows-disk-usage.md#procedure), `-Scratch{Root,OlderThanDays}`,
+  `-ImageTag`, `-ExpectedImageId`, `-ExpectedImageManifest`, `-ContainerId`, `-ExpectedContainerImageId`,
   `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
-- For agent operation, use the delegated entrypoints: `Invoke-StevedoreMaintenance.ps1` reads
-  and reclaims without elevation, `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or
-  upgrades in one elevated step, and `Remove-StevedoreMaintenance.ps1` revokes. The installed
-  tasks run this script as SYSTEM. The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-  defines the reclaim ladder, the husk rules, setup, acceptance, logs and revocation.
+- For agent operation, `Invoke-StevedoreMaintenance.ps1` previews, reports Status and reclaims without
+  elevation. `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs;
+  `Remove-StevedoreMaintenance.ps1` revokes. Recurring Apply uses `-RecurringOnly` and refuses an
+  installed plan. [One-shot approval](windows-delegated-one-shot.md) is separate. The
+  [runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts) owns operation.
 - Enforced from outside the script too, by the `PreToolUse` guard in
   `.claude/hooks/guard-destructive-deletes.ps1`; behaviour pinned by
   `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1`.

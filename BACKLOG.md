@@ -49,11 +49,6 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   fixtures; no predecessor result transfers to that merged source.
       Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [b] Accept the reclaim-ladder delegation (manifest schema 2) on the current host: the owner's
-  one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, then an ordinary-user preview
-  and Apply with scheduler/ACL readback, retained identities, the husk outcome and measured free
-  bytes. Until then the repo's client refuses the installed schema-1 tasks. The earlier pilot does not prove it.
-      Blocked 2026-12-13: needs the owner's elevated install on this Windows host; the agent then runs the preview and Apply.
 - [b] Preserve an independent fresh-machine acceptance: real administrator
   setup, non-admin invocation, ACL/task readback, idle refusal, interrupted
   setup recovery, before/after identities and actual capacity. Cover an empty
@@ -762,6 +757,26 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       transcribed correctly on Linux, then on each further target. Left: the owner's recording; the Windows, Web
       and Android runs.
 ## Open — Linux image (all arches)
+
+- [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
+      Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
+      The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
+      CMake/Ninja and pkg-config), sccache, the Rust code-generation tools, and the
+      package inspectors (binutils/readelf, patchelf, auditwheel, squashfs-tools with
+      mksquashfs/unsquashfs and appimage-inspect). `:latest-gates` intentionally carries
+      only the fast lint tools: no pwsh, compiler, Rust, Node or Chrome
+      ([gates-image.md](docs/gates-image.md)).
+      The Windows-cross fixtures also name llvm-rc, lld-link, llvm-readobj, clang-cl and
+      pwsh. Assign those explicitly to the bare runner or the full image; do not add them
+      to `:latest-gates` by accident. nerdctl, BuildKit and QEMU are host-lane tools, and
+      the GL dispatch libraries remain at the host driver boundary (CON175), not new
+      image packages by default.
+      At qualification time the local `:latest` lacked squashfs-tools; the WSL host also
+      lacked cargo/rustc/clang/sccache/llvm-rc, which is not evidence about the image.
+      Done when an inventory derived from the Dockerfiles and contract rows names each
+      required tool and the next chain proves it on amd64, arm64 and riscv64. CON197,
+      CON214 and CON222 keep their own acceptance criteria.
+
 
 - [b] **Re-enable Samsung Exynos dispatch once LiteCore is reachable or mirrored** [S, ★].
       Since 2026-12-15 Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the
@@ -2773,6 +2788,37 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
+
+- [ ] **CON354 — no assertion-free suite may pass as a test** [S, ★★]. Found 2026-12-20:
+      `linux/scripts/tests/test-workspace-fixture.sh` matches the suite discovery glob but only defines
+      `t_fixture_workspace_init`; the runner prints its name and counts a green suite with no assertion.
+      Done when the helper keeps its frozen path with real fixture assertions or moves after the consumer
+      inventory, and `run-tests.sh` refuses a discovered suite that proves nothing. Mutation-test the new
+      guard with an empty suite.
+- [ ] **CON355 — every prerequisite probe checks every named tool** [S, ★★]. Found 2026-12-20:
+      `test-install-playwright-browsers.sh` uses `command -v unzip zip`; Bash returns success when only
+      the first name exists, so a missing `zip` became a cascade of fixture failures instead of one clear
+      prerequisite failure. Done when each required tool is probed separately and the missing-`zip`
+      mutation fails with one named prerequisite, not downstream `cp` errors.
+- [ ] **CON356 — the wheel-smoke compiled fixture works on every pinned interpreter** [S, ★].
+      Found 2026-12-20: `test-wheel-smoke.sh` searches for `xxsubtype.*.so`; uv CPython 3.15.2 has no such
+      module, while the canonical Actions CPython 3.15.3 and Ubuntu's 3.14 provide it. An empty search
+      result currently becomes downstream `cp` and compiled-module failures. Done when the fixture uses a
+      compiled module present on every supported interpreter, or names its interpreter requirement and
+      fails immediately with one clear prerequisite message.
+- [ ] **CON357 — reproduce and classify the loaded ORT Rust suite outlier** [M, ★]. Found 2026-12-20:
+      one pre-push selection rejected `test-ort-plugin-rust.sh`; the full bare run and an isolated rerun
+      passed 16/16, and the hook removed its temporary log before classification. Done when repeated loaded
+      runs preserve the failing suite log and identify the root cause, or the suite is proved stable under
+      the same parallelism and host load with its timeout and cache behavior recorded.
+- [ ] **CON358 — lifted-module cleanup must preserve pre-existing nested exports** [M, ★★]. Found 2026-12-20:
+      `Invoke-WithFunctionModule` removes a lifted root with `Remove-Module -Force`; a prelude that imports
+      `WindowsStevedoreDelegation.Security.psm1` also removes `WindowsScripts.Shared` exports. On pwsh 7.6
+      the next `New-TestDir` then has neither the shared function nor the 7.7 cmdlet; pwsh 7.7 masked the
+      module-lifetime bug. `New-TestDir` is now self-contained, but the cleanup still drops exports other
+      suites may read. Done when cleanup removes only the lifted root and preserves every pre-existing
+      module's exports and state, with a two-lift regression that checks the second lift's command lookup
+      on pwsh 7.6 and 7.7; mutation-test the preservation guard.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14

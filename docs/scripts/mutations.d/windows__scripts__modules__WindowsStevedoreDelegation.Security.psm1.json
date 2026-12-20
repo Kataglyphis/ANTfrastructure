@@ -10,7 +10,7 @@
  {
   "id": "windows-lane.delegation-schema-upgrade",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1",
-  "find": "if ($manifest.schema -eq 1)",
+  "find": "if ($manifest.schema -lt 3)",
   "replace": "if ($false)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Manifest.Tests.ps1 -ResultFile logs/test-results/delegation-manifest-mutation.json",
   "why": "an old installation tells the operator the one command that upgrades it"

@@ -1529,14 +1529,14 @@ Both directions of error are real: an earlier 80 GB media floor refused a legiti
 
 ### The disk floor reclaims before it refuses
 
-A stage below its floor does not stop at once. `Assert-StageDiskHeadroom` first runs
-`Invoke-StevedoreMaintenance.ps1 -Apply` through `Invoke-StageDiskReclaim`. That needs no
-elevation: the installed task does the work as SYSTEM
-([the reclaim ladder](windows-stevedore-and-docker.md#the-reclaim-ladder)). The driver then reads
-the disk again and enters the stage only when the floor is met. Otherwise it refuses as before.
-The driver log records the reclaim's exit code and the free space after it. `-SkipHostChecks`
-never reclaims; it only warns. The reclaim takes all unused cache, so the next cold stage rebuilds
-from its parent image.
+Below its floor, `Assert-StageDiskHeadroom` first runs
+`Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly` through `Invoke-StageDiskReclaim`, without
+elevation; the installed task works as SYSTEM ([reclaim ladder](windows-stevedore-and-docker.md#the-reclaim-ladder)).
+It rechecks free space and enters only at the floor, else refuses. It logs exit code and free space.
+`-SkipHostChecks` never reclaims; it only warns. All unused cache goes; the next cold stage rebuilds
+from its parent. Client and worker refuse an installed plan, even by direct Scheduler start. Clear a
+completed [one-shot plan](windows-delegated-one-shot.md) before builds; automation cannot consume its
+approval. Refusal stops the stage.
 
 **Parents this run did not build are graded before use (since 2026-09-24).** `Invoke-BkStage` runs the publish gate on any `BASE_IMAGE` the run neither built nor graded yet, so a stage image from before 2026-09-23 fails in seconds instead of at the final gate — [`windows-build-resources.md`](windows-build-resources.md#an-image-this-run-did-not-build).
 

@@ -34,6 +34,7 @@ Describe 'Harness fixture lifecycle' {
         try {
             Assert-True (Test-Path -LiteralPath $first -PathType Container)
             Assert-True (Test-Path -LiteralPath $second -PathType Container)
+            Assert-True ($first -is [string]) 'path APIs and comparisons require a string fixture root'
             Assert-False ($first -eq $second)
             Assert-Match '^wbt-[a-f0-9]{32}$' (Split-Path $first -Leaf)
         } finally {
@@ -75,7 +76,7 @@ Describe 'Harness fixture lifecycle' {
 
     It 'removes the allocated directory when file initialization fails and propagates that failure' {
         Invoke-DirectoryCleanupProbe { param($state)
-            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/tests/TestHarness.psm1' -FunctionName New-TestDir, Remove-TestDir -Prefix Init -FixtureState $state `
+            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/tests/TestHarness.psm1' -FunctionName New-TestDir, New-TestTemporaryDirectory, Remove-TestDir -Prefix Init -FixtureState $state `
                 -Prelude 'function Write-TestFileTree { param($Root, $Files); $State.Path = $Root; throw "file initialization sentinel" }' -Body {
                     param($record)
                     Assert-Throws { New-InitTestDir -Files @{ 'requested.txt' = 'content' } } -MessagePattern 'file initialization sentinel'
@@ -87,7 +88,7 @@ Describe 'Harness fixture lifecycle' {
 
     It 'propagates a directory allocation error before file initialization or a body can report success' {
         Invoke-WithFunctionModule -ScriptPath 'windows/scripts/tests/TestHarness.psm1' -FunctionName New-TestDir, Remove-TestDir -Prefix Allocation `
-            -Prelude 'function New-TemporaryDirectory { throw "directory allocation sentinel" }' -Body {
+            -Prelude 'function New-TestTemporaryDirectory { throw "directory allocation sentinel" }' -Body {
                 Assert-Throws { New-AllocationTestDir } -MessagePattern 'directory allocation sentinel'
             }
     }

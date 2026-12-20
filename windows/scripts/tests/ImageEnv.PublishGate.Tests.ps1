@@ -335,7 +335,7 @@ function Invoke-GateScenario {
     Invoke-InTestDir { param($dir)
         $m = Import-FunctionModule -Text $Driver -FunctionName 'Test-BkParentNeedsGate', 'Get-BkStageCacheArguments',
             'Get-BkStageBaseArguments', 'Get-BkStageBuildArgOptions', 'Get-BkStageMetadataFile', 'Get-BkStageRetryTail',
-            'Invoke-BkStage', 'Invoke-BkPublishGate', 'Invoke-BkHistoryGate' -Dir $dir -Prefix Scn `
+            'Resolve-BkCanaryTag', 'Invoke-BkStage', 'Invoke-BkPublishGate', 'Invoke-BkHistoryGate' -Dir $dir -Prefix Scn `
             -Prelude ($script:gateScenarioPrelude + "`n" + ($state -join "`n")) -Find $Find -Replace $Replace `
             -ArgumentList $dir, $FailDockerfile, $script:imageEnvModule, $Config, ([bool]$NoMetadata), $FailAttempts
         try {

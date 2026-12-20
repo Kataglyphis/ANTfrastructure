@@ -140,9 +140,15 @@ function Remove-TestDir {
     Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+function New-TestTemporaryDirectory {
+    param([string]$Prefix)
+    # New-TemporaryDirectory is unavailable before pwsh 7.7; callers rely on a string path.
+    return [IO.Directory]::CreateDirectory([IO.Path]::Combine([IO.Path]::GetTempPath(), $Prefix + [guid]::NewGuid().ToString('N'))).FullName
+}
+
 function New-TestDir {
     param([string]$Prefix = 'wbt-', [Collections.IDictionary]$Files)
-    $d = New-TemporaryDirectory -Prefix $Prefix
+    $d = New-TestTemporaryDirectory -Prefix $Prefix
     try {
         if ($null -ne $Files) { Write-TestFileTree -Root $d -Files $Files }
         return $d

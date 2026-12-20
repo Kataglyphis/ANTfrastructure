@@ -414,10 +414,10 @@ A recipe's cost is one run of its command, so name the narrowest command that bi
 ([the harness](cross-build-verification.md#the-linuxscriptstests-suites)), `-k <test>` on
 a unittest file, or
 `pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only <suite>` for a
-harness-style suite that needs only `TestHarness.psm1`. That driver skips the modules,
-Pester detection and tally of `Invoke-Tests.ps1`. A suite that depends on implicit imports
-fails its baseline rather than losing a bite. Import required modules in the suite. The
-same cases must stay in unfiltered discovery, so preflight and Windows CI still run them.
+harness-style suite that needs only `TestHarness.psm1`. That driver skips `Invoke-Tests.ps1`'s
+modules, Pester detection and tally. Import required modules: implicit imports fail the baseline.
+Helpers must support the runner's oldest pwsh; `New-TestDir` uses .NET and returns strings.
+Keep these cases in unfiltered discovery for preflight and Windows CI.
 
 A failed baseline reports its first three and last three nonempty lines, capped
 at 500 characters per line. This retains the first diagnostic and final summary

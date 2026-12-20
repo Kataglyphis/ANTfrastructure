@@ -31,7 +31,8 @@ Describe 'Get-BkFreshRunArguments under StrictMode' {
 
     It 'mints one fresh-run id on first use instead of reading a never-set variable (mutation)' {
         Set-StrictMode -Version Latest
-        $repoRoot = Get-RepoRoot
+        # The extracted driver function reads $repoRoot from its caller's scope.
+        Set-Variable -Name repoRoot -Value (Get-RepoRoot)
         Remove-Variable -Name BkFreshRunId -Scope Script -ErrorAction SilentlyContinue
         $first = @(Get-BkFreshRunArguments -Dockerfile 'windows/Dockerfile.media-builder')
         Assert-Equal '--opt' $first[0]
