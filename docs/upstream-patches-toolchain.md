@@ -27,7 +27,7 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [34](#30-to-36-sccache) | mozilla/sccache | `EM_COMPILER_WRAPPER` cleared for a wrapped emcc | `linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER` | policy | em++ compiles deadlock the jobserver | wont-file; our configuration | n/a: our launcher setup, never retires | a sentence in the emcc PR |
 | [35](#30-to-36-sccache) | mozilla/sccache | `-B` compiler resolution avoided by a probe | `linux/scripts/02-toolchain/probe-sccache.sh` | workaround | sccache fails on a compiler it cannot identify | filed; [mozilla/sccache#1102](https://github.com/mozilla/sccache/issues/1102) open | SCCACHE_SOURCE_REV once #1102 is fixed | keep the probe |
 | [36](#30-to-36-sccache) | mozilla/sccache | cache-key suffix for module interface units | `linux/scripts/01-core/sccache-module-buster.sh` | workaround | a stale module object could be served; never reproduced | wont-file; cause unproven | n/a: nothing to report upstream | keep |
-| [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | google/XNNPACK | pthreadpool and XNNPACK `FORCE` their own ccache launcher | `linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin` | workaround | fetched ORT, LiteRT and torch trees skip our compiler cache | not-filed; also google/pthreadpool | n/a: the trees come at ORT, LiteRT and torch pins | PR to each: no launcher override without `FORCE` |
+| [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | google/XNNPACK | pthreadpool and XNNPACK `FORCE` their own ccache launcher | `linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin` | workaround | fetched ORT, LiteRT and torch trees skip our compiler cache | filed; [google/pthreadpool#105](https://github.com/google/pthreadpool/issues/105) open, [google/XNNPACK#12491](https://github.com/google/XNNPACK/issues/12491) open | n/a: the trees come at ORT, LiteRT and torch pins | address feedback on #105 and #12491 |
 | [38](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | compiler shims append `-Wno-error` | `linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir` | workaround | GCC 16 warnings fail `-Werror` SDK components | not-filed; owner unknown | n/a: the warnings are uncaptured | capture the warnings without the shims |
 | [39](#38-to-43-vulkan-sdk-components) | KhronosGroup/SPIRV-Tools | `-DSPIRV_WERROR=OFF` | `linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF` | workaround | GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror` | fixed-upstream; [KhronosGroup/SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/issues/6807) merged; in SDK 1.4.363.0, at or below our pin | VULKAN_VERSION 1.4.363.0, already reached | remove -DSPIRV_WERROR=OFF |
 | [40](#38-to-43-vulkan-sdk-components) | shader-slang/slang-rhi | empty `SLANG_RHI_DAWN_URL` with WGPU off | `linux/scripts/02-toolchain/vulkan.sh::SLANG_RHI_DAWN_URL` | workaround | riscv64 stops at `Unsupported processor architecture` | not-filed | VULKAN_VERSION once its slang-rhi guards the Dawn block | draft PR guarding the block on WGPU |
@@ -134,8 +134,11 @@ Upstream merged `0001` and `0002` as mozilla/sccache#3119 and #3124 after our pi
 Both run `FIND_PROGRAM(CCACHE_BINARY ccache)` and then set `CMAKE_<LANG>_COMPILER_LAUNCHER` with
 `CACHE … FORCE`, which overrides the launcher for the whole tree they are fetched into (ORT, LiteRT,
 torch). `append_cmake_compiler_cache_pin` in `01-core/cmake-cache-linker.sh` passes
-`-DCCACHE_BINARY=<our launcher>` so the forced value is ours. The fix upstream: set the launcher only
-when the user has not, and without `FORCE`. No issue or PR exists
+`-DCCACHE_BINARY=<our launcher>` so the forced value is ours. Filed as
+[pthreadpool#105](https://github.com/google/pthreadpool/pull/105) and
+[XNNPACK#12491](https://github.com/google/XNNPACK/pull/12491): drop `FORCE`, so a launcher the parent
+already chose survives; verified with a parent project whose compiles run through the parent's launcher
+only after the change, while a standalone configure still defaults to ccache
 ([XNNPACK `CMakeLists.txt:25`](https://github.com/google/XNNPACK/blob/5dbaecf736/CMakeLists.txt#L25-L31),
 [pthreadpool `CMakeLists.txt:15`](https://github.com/google/pthreadpool/blob/3008616a63/CMakeLists.txt#L15-L21)).
 

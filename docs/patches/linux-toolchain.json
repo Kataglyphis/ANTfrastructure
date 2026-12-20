@@ -255,12 +255,20 @@
   "class": "workaround",
   "importance": "fetched ORT, LiteRT and torch trees skip our compiler cache",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "also google/pthreadpool"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google/pthreadpool#105",
+     "upstream": "open"
+    },
+    {
+     "ref": "google/XNNPACK#12491",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
-  "next": "PR to each: no launcher override without `FORCE`",
+  "next": "address feedback on #105 and #12491",
   "evidence": [
    "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
   ]
