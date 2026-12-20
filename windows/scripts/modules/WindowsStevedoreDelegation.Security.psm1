@@ -139,7 +139,8 @@ function Get-DelegatedMaintenancePayload {
         'Clear-DiskSpace.ps1', 'Invoke-StevedoreMaintenanceWorker.ps1',
         'modules\WindowsStevedoreDelegation.Security.psm1', 'modules\WindowsStevedoreDelegation.Policy.psm1',
         'modules\WindowsStevedoreDelegation.Inventory.psm1', 'modules\WindowsStevedoreDelegation.Task.psm1',
-        'modules\WindowsHostMaintenance.Common.psm1', 'modules\WindowsHostMaintenance.TreeDelete.psm1', 'modules\WindowsScripts.Shared.psm1'
+        'modules\WindowsHostMaintenance.Common.psm1', 'modules\WindowsHostMaintenance.TreeDelete.psm1', 'modules\WindowsScripts.Shared.psm1',
+        'modules\WindowsHostElevation.Common.psm1'
     )
 }
 

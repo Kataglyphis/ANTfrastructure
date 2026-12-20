@@ -44,7 +44,7 @@ Describe 'Delegated maintenance closure and policy manifest' {
             param($State)
             $manifest = Read-MutDelegatedMaintenanceManifest $State.Root
             Assert-Equal 150 $manifest.keep_gib
-            Assert-Equal 10 $manifest.files.Count
+            Assert-Equal 11 $manifest.files.Count
             Assert-Equal 2 $manifest.tools.Count
         }
     }
