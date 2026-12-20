@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
+
+- `Clear-DiskSpace.ps1` has imported `modules\WindowsHostElevation.Common.psm1` since the 2026-12-15 host-elevation refactor, but `Get-DelegatedMaintenancePayload` never listed it: the installer shipped a payload missing a module its own script imports, and every preview receipt recorded the load failure as an `Issue`, which stops a reclaim run. The payload list now includes the module, and `Stevedore.Delegation.Manifest.Tests.ps1` pins the closure at 11 files. Verified live on the build host: after one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, the non-elevated preview returns zero `Issues`.
+
+
 ## 2026-12-18 — The Windows final stage builds and passes its smoke gate
 
 - The Flet client failed under the ClangCL toolset: `battery_plus`, `connectivity_plus` and `share_plus` hold C++ that only MSVC accepts. Three patches in `windows/scripts/patches/flet-plugins/` (WN51 to WN53) fix it, each bound to the plugin version the lock pins. `-Wno-error` after the projects' own options keeps the template's `/WX` off clang-cl's extra warnings on upstream code.
