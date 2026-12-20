@@ -141,4 +141,17 @@ t_assert_contains "${corrupt}" "REPO CHANGED: ${_co} went from false|refs/heads/
 t_assert_contains "${corrupt}" "1 suite(s) failed: test-corrupt.sh"
 rm -f "${_WORK}/tests/test-corrupt.sh"
 
+t_case "a selector whose stdout is CRLF still discovers its suites"
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "$0")/test-harness.sh"' 't_case ok' 't_assert_ok true' 't_summary' \
+  > "${_WORK}/tests/test-crlf-a.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "$0")/test-harness.sh"' 't_case ok' 't_assert_ok true' 't_summary' \
+  > "${_WORK}/tests/test-crlf-b.sh"
+# Windows python writes CRLF into the pipe; the stub plays that selector and names only the two fixture suites.
+printf '%s\n' '#!/usr/bin/env bash' 'printf "test-crlf-a.sh\r\ntest-crlf-b.sh\r\n"' > "${_WORK}/fakebin/crlf-python"
+chmod +x "${_WORK}/fakebin/crlf-python"
+crlf="$(_runner PREFLIGHT_PYTHON="${_WORK}/fakebin/crlf-python" RUN_TESTS_RANGE="base...head" RUN_TESTS_JOBS=1)"
+t_assert_contains "${crlf}" "RC=0"
+t_assert_eq "test-crlf-a.sh test-crlf-b.sh" "$(_blocks "${crlf}")"
+rm -f "${_WORK}/tests/test-crlf-a.sh" "${_WORK}/tests/test-crlf-b.sh" "${_WORK}/fakebin/crlf-python"
+
 t_summary
