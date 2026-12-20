@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-20 — Five LiteRT-family fixes are filed upstream; the dormant CMake-lane issue is closed
+
+- WL2, WL3, WL5, WL14 and WL17 are now `filed` with their pull requests: google-ai-edge/LiteRT#13398 (C-API export macro order), google/XNNPACK#12490 (Windows ARM64 asm `.arch`), google-ml-infra/rules_ml_toolchain#390 (`base_url = ""` vs rules_python 2.2.0), google-ai-edge/LiteRT#13397 (Dawn source sha256) and tensorflow/tensorflow#131532 (dotted `ANDROID_NDK_VERSION`). Each was verified on the upstream default branch before filing with a positive and a negative build check; all six LiteRT-family PRs including LiteRT-LM#5234 pass `cla/google`.
+- The 13 records referencing google-ai-edge/LiteRT-LM#3245 now store the issue as `closed` (owner-closed as completed after LiteRT-LM#5234 was published); their `next` becomes `keep local while the lane stays dormant`. No verdict changed: the CMake-lane patches stay local. The gate `patch-register` passes (295 records, 72 patch files).
+
 ## 2026-12-20 — Delegated one-shot reclaims 318.55 GiB and returns to recurring cleanup
 
 - The recurring reclaim selector now protects Final/SDK/merge and unrelated tags explicitly; `Stevedore.Delegation.Portable.Tests.ps1` covers those cases and the `windows-lane.delegation-selector` mutation fails without the guard.
