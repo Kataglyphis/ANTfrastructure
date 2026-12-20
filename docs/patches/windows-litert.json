@@ -859,27 +859,6 @@
   ]
  },
  {
-  "id": "WL36",
-  "group": "windows-litert-lm-cmake",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "`dynamic_loading.cc` narrows a path with `.string()`",
-  "paths": [
-   "windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake"
-  ],
-  "class": "workaround",
-  "importance": "nothing since LiteRT v2.4.0",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": []
-  },
-  "retired_by": "LITERT_VERSION v2.4.0, passed",
-  "next": "delete this hunk",
-  "evidence": [
-   "docs/upstream-windows-litert.md#wl36"
-  ]
- },
- {
   "id": "WL37",
   "group": "windows-litert-lm-cmake",
   "lane": "windows",
