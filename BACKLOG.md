@@ -2819,6 +2819,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       suites may read. Done when cleanup removes only the lifted root and preserves every pre-existing
       module's exports and state, with a two-lift regression that checks the second lift's command lookup
       on pwsh 7.6 and 7.7; mutation-test the preservation guard.
+- [ ] **CON359 — Dartdoc's lock reader tolerates CRLF checkouts** [S, ★]. Found 2026-12-21:
+      `test-dartdoc-python.sh` reads `quality/dartdoc/uv.lock` with an LF-only `sed` anchor; a Windows
+      checkout with `core.autocrlf=true` returns an empty pin and fails 1/52 before any test double.
+      Done when lock readers accept LF and CRLF without changing the parsed pin, with both line-ending
+      fixtures and a mutation that restores the LF-only read.
+- [ ] **CON360 — browser suites diagnose a long TMPDIR before Chrome aborts** [S, ★]. Found 2026-12-21:
+      Chrome exits with `FATAL: ... Socket path too long` when the nested suite TMPDIR and its
+      `org.chromium.Chromium.* /SingletonSocket` path exceed the AF_UNIX limit; Node then waits for a
+      DevTools endpoint that never appears. Done when browser launch uses a bounded short socket root or
+      refuses the path immediately with its length, covered by a long-TMPDIR regression and mutation;
+      a suite timeout is not an acceptable diagnostic.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14

@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from pin_rewrite import assert_write_within_root
+
 SOURCE_PINS = "linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt"
 
 # Row name -> (tag key, commit key, mirror key); "" keeps the row's value: GenAI's deps.txt names the extensions commit.
@@ -51,6 +53,7 @@ def _sync(root: Path, versions: dict[str, str], write: bool) -> tuple[list[str],
             lines[i] = "|".join(want) + line[len(body):]
     problems = [f"{SOURCE_PINS} has {seen.get(n, 0)} rows named {n}, not one" for n in ROWS if seen.get(n, 0) != 1]
     if write and stale and not problems:
+        assert_write_within_root(root, path)
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write("".join(lines))
     return stale, problems

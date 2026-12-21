@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from deps_table import read_dependency_versions
+from pin_rewrite import assert_write_within_root
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEPS_JSON = REPO_ROOT / "docs/deps/deps.json"
@@ -112,11 +113,15 @@ def generate_content(versions: dict[str, str]) -> tuple[str, str]:
 def write_files(en_content: str, de_content: str) -> list[Path]:
     en_path = ASSETS_DIR / "openSourceLicensesEn.md"
     de_path = ASSETS_DIR / "openSourceLicensesDe.md"
-    en_path.parent.mkdir(parents=True, exist_ok=True)
-    de_path.parent.mkdir(parents=True, exist_ok=True)
-    en_path.write_text(en_content, encoding="utf-8")
-    de_path.write_text(de_content, encoding="utf-8")
-    return [en_path, de_path]
+    changed = []
+    for path, content in ((en_path, en_content), (de_path, de_content)):
+        if path.exists() and path.read_text(encoding="utf-8") == content:
+            continue
+        assert_write_within_root(REPO_ROOT, path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        changed.append(path)
+    return changed
 
 
 def check_current(en_content: str, de_content: str) -> bool:

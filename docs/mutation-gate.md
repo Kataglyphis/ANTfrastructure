@@ -204,22 +204,22 @@ fixture, so rootful containers exercise the same fatal-copy verdict as other use
 
 Symlinks carry TWO properties here, not one. `mirror_tree` copies with
 `follow_symlinks=False`, so a link stays a link. Dereferencing would pull whatever it
-points at (a host binary, a device node) into a copy made once per commit. It would also
-turn a path the tests see as a link into a regular file. This repo has a live instance
-inside the copied scope: `docs/.venv/bin/python` → `/usr/bin/python3`, an absolute escape.
-Keeping such a link AS a link is not enough by itself. A test running inside the copy can
-still read and write through it to the host path. So `mirror_tree` now does not copy a
-link whose `realpath` falls outside the tree at all. Four symlinks exist in the copied
-scope, all under `docs/.venv`, and exactly one of them escapes. And precisely BECAUSE the
-copy holds links rather than contents, a write through one would land outside the copy. So
-`apply_and_run()` refuses a symlink target outright and fails with
-`target is a
-symlink -- a write through it escapes the copy`. The check sits before the
-existence test, because `os.path.exists` follows links and a dangling one would otherwise
-be reported as `target missing`. Restoring afterwards is not a defence. The outside file
-would hold the mutation *while the test runs*. That is exactly the transient-write hazard
-this whole rewrite was about. Selection happens first, so a `--changed` hook run that
-selects nothing (the common commit) copies nothing at all.
+points at (a host binary, a device node) into a copy made once per commit. This repo has
+a live instance inside the copied scope: `docs/.venv/bin/python` → `/usr/bin/python3`,
+an absolute escape. `mirror_tree` therefore does not copy a link whose `realpath` falls
+outside the tree. Four symlinks exist in the copied scope, all under `docs/.venv`, and
+exactly one escapes.
+
+A test can still write through a link inside the copy. `apply_and_run()` refuses a
+symlink target outright (`target is a symlink -- a write through it escapes the copy`),
+before the existence test, because `os.path.exists` follows links. Restoring afterwards
+cannot undo the transient write. Selection happens first, so a `--changed` hook run that
+selects nothing copies nothing.
+
+Every changed version write calls `assert_write_within_root()`; escaping targets fail loudly.
+The farm copies the generator and license assets as real files, so `__file__` cannot resolve
+back to the source. `test-version-snapshot.sh` checks refusal, no-op mtimes and source hashes;
+`version-snapshot.write-stays-inside-root` bites.
 
 | flag | use |
 | --- | --- |
