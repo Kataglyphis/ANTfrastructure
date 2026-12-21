@@ -27,6 +27,12 @@
 
 - `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
 
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
 ## 2026-12-21 — The test report verifier grades every report of a leg, skips included
 
 - `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
