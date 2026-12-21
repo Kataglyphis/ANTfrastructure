@@ -25,9 +25,10 @@
 
 ## 2026-12-21 — 26 patch records are filed upstream as draft PRs
 
-- Each fix was checked against the current upstream branch and pushed as one commit. The records carry the draft
+- Each fix was checked against the current upstream branch. The records carry the draft
   refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
   VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
 - Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
 - Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
 - OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
