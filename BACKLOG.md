@@ -2760,14 +2760,14 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
       `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
       selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
-      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
-      rest of the move (their BACKLOGs). Follow-ups, (a) and (c) not in source yet: (a) `CrashDump.cmake` takes
-      the handler path inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when
-      it is empty, with a sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug
-      `compileTestSuite` silently lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo
+      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download (BeschleunigerBallett #120); both consumers move their pins and take the
+      rest of the move (their BACKLOGs). Follow-ups: (a) in source since 2026-12-21: `CrashDump.cmake` takes
+      the handler path inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, with a
+      sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
+      lost the handler this way, and gets it back with its next pin. (b) `Get-BuildWorkspaceConfig` falls back to the repo
       root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
-      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) A skip mode in `verify-test-reports.py` for
-      pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) in source since 2026-12-21: `verify-test-reports.py
+      --no-skips` over repeated `--junit`, so AccelerANTgine's `check-junit-skips.py` can go.
 - [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
       since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
       and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value

@@ -48,12 +48,50 @@
 - Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
 - The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON360.
 
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
+## 2026-12-21 — The test report verifier grades every report of a leg, skips included
+
+- `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
+  fails. With `--no-skips`, any skipped, disabled or not-run testcase fails and is named, ctest's `status`
+  attribute included. The Python legs call it as before. AccelerANTgine's own `check-junit-skips.py` can go
+  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 36 assertions, with six more recipes.
+
+## 2026-12-21 — The crash handler reaches every directory that calls it
+
+- `kataglyphis_add_crash_dump` reads the handler's path at call time from `CMAKE_CURRENT_FUNCTION_LIST_DIR`. Before, the
+  path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
+  empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
+  `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
+## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
+
+- `cmake/FamilyDependencies.cmake` declares Abseil, googletest, GSL and Corrosion for FetchContent. AccelerANTgine and BeschleunigerBallett each held the same four pins, and OmniAccelerANT holds googletest twice. One Renovate update here now moves them all.
+- googletest is the release asset, whose digest GitHub publishes, not a generated tag archive. Its SHA256 is checked, so its bump stays manual: the URL and the hash move together.
+
+## 2026-12-21 — `setup-uv` keeps no cache on GitHub
+
+- Every `astral-sh/setup-uv` step sets `enable-cache: 'false'`. Its default stored about 95 MB per lock file and branch: 8.9 of the 10.6 GB in this repository's Actions cache and 5.3 of 8.3 GB in AccelerANTgine's, next to the compiler caches GitHub then evicts.
+- It saved no time. In AccelerANTgine and OmniAccelerANT the uv step took 2 to 3 s without a cache (14 jobs) and 3 to 4 s with one (60 jobs), and the step after it took the same time in both. This repository's own Linux lane had no run without the cache to compare.
+- `test-compiler-cache-action-defaults.sh` fails when a `setup-uv` step keeps a cache again.
+
 ## 2026-12-21 — Native builds on a developer host use disk plus S3
 
 - `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
 - `WindowsScripts.Shared` owns two pieces the new script shares: `Get-HostSccacheS3Setting`, which `Get-HostSccacheS3ExecEnv` now calls for the container runs, and `Register-HostUserTask`, which `Install-WslcMaintenance.ps1` now calls.
 - `docs/sccache-standard.md` gains the section "Native builds on the host". `test-sccache-host-server.sh` and `Host.SccacheHostServer.Tests.ps1` cover the choice of level, the restart rules and that the key reaches only the server.
 - The systemd service now starts with the session. The timer alone came 5 to 15 s late, so a build in a cold WSL started a disk-only server first, and a busy one keeps that until a quiet check. A compile that takes the port during the start no longer costs the S3 level.
+
+## 2026-12-21 — CI saves a compiler cache as one stream
+
+- The new action `compiler-cache-pack` writes the sccache entries as one zstd stream before the save and rebuilds them after the restore. OmniAccelerANT's Linux cache falls from 1,355 to 734 MB, a part of OxidANT's Windows cache from 600 to 376 MB, for 8 to 15 s on four cores. `compiler-cache-restore`, `compiler-cache-save` and `container-ci-windows.yml` call it.
+- A cache that shrinks by less than a fifth is saved as before: BeschleunigerBallett's C++20 module files give 7 %.
+- With the disk cache alone, sccache missed nothing in rebuilt entries: 314 hits in AccelerANTgine's debug build and 40 in OxidANT's `kataglyphis_vision_core` tests.
+- `test-compiler-cache-pack.sh` covers the round trip, damaged streams and the wiring; `actions-selftest.yml` proves the hits with a real sccache on a runner.
 
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
