@@ -25,7 +25,7 @@
 
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
-- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Five consumers each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
 
 ## 2026-12-21 — The test report verifier grades every report of a leg, skips included
 
