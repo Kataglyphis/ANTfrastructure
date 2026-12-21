@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # compiler-cache-restore and container-ci-riscv64.yml default to sccache alone, with the same defaults, and no setup-uv step spends the quota they share. Not a runner, a cache save or a consumer's own inputs.
 set -u
+# test-deps: .github/actions/*.yml .github/workflows/*.yml
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 _PY="${PREFLIGHT_PYTHON:-python3}"
