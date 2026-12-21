@@ -431,7 +431,8 @@ jobs:
           PACK_CACHE: ${{ runner.temp }}/pack-selftest
         run: |
           set -euo pipefail
-          [ "$(ls -A "${PACK_CACHE}")" = compiler-cache.tar.zst ] || { echo "::error::pack left $(ls -A "${PACK_CACHE}" | tr '\n' ' ')"; exit 1; }
+          left="$(find "${PACK_CACHE}" -mindepth 1 -printf '%P ')"
+          [ "${left}" = 'compiler-cache.tar.zst ' ] || { echo "::error::pack left ${left}"; exit 1; }
 
       - name: compiler-cache-pack unpacks
         uses: ./.github/actions/compiler-cache-pack
