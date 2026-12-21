@@ -68,17 +68,18 @@ def main() -> int:
             raise ValueError("--min-coverage must be a finite number from 0 to 100")
         if floor and args.coverage is None:
             raise ValueError("--min-coverage needs --coverage")
-        passed = sum(junit_passes(path) for path in args.junit)
         if args.no_skips:
             skipped = [name for path in args.junit for name in skipped_names(path)]
+            # Named first: a report whose every case skipped fails below without its names.
+            for name in skipped:
+                print(f"test report check: skipped: {name}", file=sys.stderr)
+        passed = sum(junit_passes(path) for path in args.junit)
         percent = coverage_percent(args.coverage) if args.coverage else None
         if percent is not None and percent < floor:
             raise ValueError(f"{args.coverage}: {percent:.2f}% is below the {floor}% floor")
     except (OSError, ET.ParseError, ValueError, KeyError, InvalidOperation) as exc:
         print(f"test report check failed: {exc}", file=sys.stderr)
         return 1
-    for name in skipped:
-        print(f"test report check: skipped: {name}", file=sys.stderr)
     if skipped:
         print(
             f"test report check failed: {len(skipped)} testcase(s) skipped under --no-skips",

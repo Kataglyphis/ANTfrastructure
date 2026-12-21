@@ -46,5 +46,13 @@
   "replace": "passed = sum(",
   "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
   "why": "a report whose every case never ran would count them as passes and satisfy the nonempty check"
+ },
+ {
+  "id": "python.test-reports-skips-named-before-grading",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "            for name in skipped:\n                print(f\"test report check: skipped: {name}\", file=sys.stderr)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "--no-skips would fail the leg without naming a single skipped case"
  }
 ]

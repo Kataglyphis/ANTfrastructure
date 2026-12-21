@@ -77,6 +77,12 @@ t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_junit}" --no-skips)"
 t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --no-skips)" "skipped: ${_junit}: skip"
 t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --no-skips)" "1 testcase(s) skipped under --no-skips"
 
+t_case "--no-skips names the cases of a report that skipped every one, which also fails as empty"
+printf '<testsuite tests="1"><testcase classname="T" name="T.Races"><skipped/></testcase></testsuite>\n' > "${_second}"
+_out="$(t_out python3 -I "${CHECK}" --junit "${_junit}" --junit "${_second}" --no-skips)"
+t_assert_contains "${_out}" "skipped: ${_second}: T.T.Races"
+t_assert_contains "${_out}" "every test was skipped or failed"
+
 t_case "--no-skips reads ctest's status attribute, which carries no skipped element"
 for _status in notrun disabled Skipped; do
   printf '<testsuite tests="2" failures="0"><testcase classname="ctest" name="ok" status="run"/><testcase classname="ctest" name="gone" status="%s"/></testsuite>\n' "${_status}" > "${_second}"

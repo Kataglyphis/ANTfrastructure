@@ -28,7 +28,7 @@
 - `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
   fails. With `--no-skips`, any skipped, disabled or not-run testcase fails and is named, ctest's `status`
   attribute included. The Python legs call it as before. AccelerANTgine's own `check-junit-skips.py` can go
-  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 34 assertions, with five more recipes.
+  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 36 assertions, with six more recipes.
 
 ## 2026-12-21 — The crash handler reaches every directory that calls it
 
