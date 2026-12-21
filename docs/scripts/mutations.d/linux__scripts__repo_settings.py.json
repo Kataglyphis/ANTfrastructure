@@ -1,0 +1,42 @@
+[
+ {
+  "id": "fleet-health.repo-settings-check-writes-nothing",
+  "target": "linux/scripts/repo_settings.py",
+  "find": "                for method, path, body in writes if apply else ():",
+  "replace": "                for method, path, body in writes:",
+  "test": "bash linux/scripts/tests/test-repo-settings.sh",
+  "why": "a plain report would change repository settings, so nobody could look before they act"
+ },
+ {
+  "id": "fleet-health.repo-settings-lone-default-setup-stays",
+  "target": "linux/scripts/repo_settings.py",
+  "find": " or _get(client, f\"{base}/contents/{CODEQL_CALLER}\") is None:",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-repo-settings.sh",
+  "why": "switching the default setup off in a repository without codeql.yml leaves it with no code scanning at all"
+ },
+ {
+  "id": "fleet-health.repo-settings-main-is-protected",
+  "target": "linux/scripts/repo_settings.py",
+  "find": "REFS = (\"~DEFAULT_BRANCH\", \"refs/heads/main\")",
+  "replace": "REFS = (\"~DEFAULT_BRANCH\",)",
+  "test": "bash linux/scripts/tests/test-repo-settings.sh",
+  "why": "releases are cut from main, which could then be deleted or force-pushed"
+ },
+ {
+  "id": "fleet-health.repo-settings-disabled-ruleset-is-not-protection",
+  "target": "linux/scripts/repo_settings.py",
+  "find": " and found.get(\"enforcement\") == \"active\":",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-repo-settings.sh",
+  "why": "a disabled ruleset lists the right rules and enforces none of them"
+ },
+ {
+  "id": "fleet-health.repo-settings-refused-check-is-not-clean",
+  "target": "linux/scripts/repo_settings.py",
+  "find": "    if failed or not repos:",
+  "replace": "    if not repos:",
+  "test": "bash linux/scripts/tests/test-repo-settings.sh",
+  "why": "a token without admin rights would report a clean family it never read"
+ }
+]
