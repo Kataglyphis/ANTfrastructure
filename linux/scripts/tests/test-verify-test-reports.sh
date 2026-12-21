@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A green test command must carry a nonempty JUnit run and measured package coverage.
+# A green test command must carry nonempty JUnit runs, measured coverage when given, and with --no-skips no skipped case.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -56,5 +56,39 @@ printf '<coverage lines-valid="0" lines-covered="0"/>\n' > "${_coverage}"
 t_assert_eq 1 "$(t_rc _run)"
 printf '<coverage lines-valid="10" lines-covered="0"/>\n' > "${_coverage}"
 t_assert_eq 1 "$(t_rc _run)"
+
+t_case "without --coverage only the reports are checked, and a floor then has nothing to read"
+_good_junit
+t_assert_eq 0 "$(t_rc python3 -I "${CHECK}" --junit "${_junit}")"
+t_assert_eq "test report check: 1 passed" "$(t_out python3 -I "${CHECK}" --junit "${_junit}")"
+t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_junit}" --min-coverage 50)"
+t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --min-coverage 50)" "--min-coverage needs --coverage"
+
+t_case "every repeated report is read and counted, and a broken one fails the leg"
+_second="${_work}/second.xml"
+printf '<testsuites><testsuite tests="2" failures="0"><testcase classname="py" name="a"/><testcase classname="py" name="b"/></testsuite></testsuites>\n' > "${_second}"
+t_assert_eq "test report check: 3 passed in 2 reports" "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --junit "${_second}")"
+printf '<testsuite tests="0"/>' > "${_second}"
+t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_junit}" --junit "${_second}")"
+t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_second}" --junit "${_junit}")"
+
+t_case "--no-skips fails on a skipped case and names it, which the default lets pass"
+t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_junit}" --no-skips)"
+t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --no-skips)" "skipped: ${_junit}: skip"
+t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_junit}" --no-skips)" "1 testcase(s) skipped under --no-skips"
+
+t_case "--no-skips reads ctest's status attribute, which carries no skipped element"
+for _status in notrun disabled Skipped; do
+  printf '<testsuite tests="2" failures="0"><testcase classname="ctest" name="ok" status="run"/><testcase classname="ctest" name="gone" status="%s"/></testsuite>\n' "${_status}" > "${_second}"
+  t_assert_eq 1 "$(t_rc python3 -I "${CHECK}" --junit "${_second}" --no-skips)"
+  t_assert_contains "$(t_out python3 -I "${CHECK}" --junit "${_second}" --no-skips)" "skipped: ${_second}: ctest.gone"
+done
+t_assert_eq "test report check: 1 passed" "$(t_out python3 -I "${CHECK}" --junit "${_second}")"
+
+t_case "a report with every case run passes --no-skips and says so"
+_good_coverage
+printf '<testsuite tests="1" failures="0"><testcase classname="ctest" name="ok" status="run"/></testsuite>\n' > "${_second}"
+t_assert_eq "test report check: 1 passed, none skipped; package coverage 70.00% (minimum 0%)" \
+  "$(t_out python3 -I "${CHECK}" --junit "${_second}" --coverage "${_coverage}" --no-skips)"
 
 t_summary

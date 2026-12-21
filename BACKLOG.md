@@ -2766,8 +2766,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
       lost the handler this way, and gets it back with its next pin. (b) `Get-BuildWorkspaceConfig` falls back to the repo
       root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
-      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) A skip mode in `verify-test-reports.py` for
-      pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) in source since 2026-12-21: `verify-test-reports.py
+      --no-skips` over repeated `--junit`, so AccelerANTgine's `check-junit-skips.py` can go.
 - [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
       since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
       and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
