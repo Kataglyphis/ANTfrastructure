@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — The test report verifier grades every report of a leg, skips included
+
+- `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
+  fails. With `--no-skips`, any skipped, disabled or not-run testcase fails and is named, ctest's `status`
+  attribute included. The Python legs call it as before. AccelerANTgine's own `check-junit-skips.py` can go
+  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 36 assertions, with six more recipes.
+
 ## 2026-12-21 — The crash handler reaches every directory that calls it
 
 - `kataglyphis_add_crash_dump` reads the handler's path at call time from `CMAKE_CURRENT_FUNCTION_LIST_DIR`. Before, the

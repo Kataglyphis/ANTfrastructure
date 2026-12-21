@@ -286,17 +286,17 @@ entries (`gate-registry.*`).
 
 ## Python test report integrity
 
-`linux/scripts/02-toolchain/python/verify-test-reports.py` is called after every
-successful stable `ci_tests.sh` pytest leg. It requires a JUnit report with at least
-one passing test and a Cobertura report with measured, covered package lines. The
-driver removes prior XML for that leg before pytest, so stale output cannot certify
-a new run. Pass `coverage-min` to `python-ci-linux.yml` to require a percentage; the
-default `0` still rejects zero covered lines. The check accepts skipped tests when
-another test passed. Experimental legs annotate failures. Run it separately with
+`linux/scripts/02-toolchain/python/verify-test-reports.py` runs after every
+stable `ci_tests.sh` pytest leg that passed. It requires a JUnit report with a passing
+test and a Cobertura report with measured, covered package lines. The driver deletes the
+leg's old XML before pytest, so stale output cannot certify a new run. `coverage-min` on
+`python-ci-linux.yml` sets a percentage; the default `0` still rejects zero covered lines. A skip passes beside a passed test, unless
+`--no-skips` (ctest's `status` too). `--junit` repeats; `--coverage` is optional. Experimental legs
+annotate failures. Run it separately with
 `python3 linux/scripts/02-toolchain/python/verify-test-reports.py --junit
 logs/test-results/report-3.15.xml --coverage logs/test-results/coverage-3.15.xml
---min-coverage 70`. The fixture suite checks missing, malformed, empty and low reports;
-it cannot prove that test assertions cover important behavior.
+--min-coverage 70`. The fixture suite checks missing, malformed, empty and low reports,
+not whether assertions matter.
 
 ## Generated quality reports
 

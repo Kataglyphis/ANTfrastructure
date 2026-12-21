@@ -6,5 +6,53 @@
   "replace": "if valid <= 0 or covered > valid:",
   "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
   "why": "A test run with no covered package lines cannot certify that the requested package was measured."
+ },
+ {
+  "id": "python.test-reports-ctest-status-is-not-run",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": " or case.get(\"status\", \"\").lower() in NOT_RUN_STATUSES",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "a ctest test that never ran carries only status=\"notrun\", so --no-skips would let a missing dependency pass"
+ },
+ {
+  "id": "python.test-reports-no-skips-fails",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "    if skipped:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "--no-skips would list the skipped cases and still pass the leg"
+ },
+ {
+  "id": "python.test-reports-floor-needs-coverage",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "        if floor and args.coverage is None:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "a caller that sets a coverage floor but drops the report would pass with nothing measured"
+ },
+ {
+  "id": "python.test-reports-every-junit-read",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "passed = sum(junit_passes(path) for path in args.junit)",
+  "replace": "passed = junit_passes(args.junit[0])",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "only the first report would be graded, so an empty TSan or pytest report later in the list would pass"
+ },
+ {
+  "id": "python.test-reports-not-run-is-not-passed",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "passed = sum(not not_run(case) and ",
+  "replace": "passed = sum(",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "a report whose every case never ran would count them as passes and satisfy the nonempty check"
+ },
+ {
+  "id": "python.test-reports-skips-named-before-grading",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "            for name in skipped:\n                print(f\"test report check: skipped: {name}\", file=sys.stderr)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "--no-skips would fail the leg without naming a single skipped case"
  }
 ]
