@@ -41,7 +41,7 @@ A plain `cargo build` or CMake build outside a container talks to the host's own
 | Linux, WSL | `bash linux/host-config/sccache-host-server.sh --install` | `--status` | `--uninstall` |
 | Windows | `windows\scripts\host\Set-SccacheHostServer.ps1 -Install` | `-Status` | `-Unregister` |
 
-Store the S3 key first, as in the host sections below. The install starts the server and checks it again at logon and every 5 minutes. Each check does one of three things:
+Store the S3 key first, as in the host sections below. The install starts the server and checks it again at logon and every 5 minutes. In WSL, logon means the start of the distribution. Each check does one of three things:
 
 - The bucket answers: the server runs on `disk,s3`. A server on disk alone waits for a quiet moment to restart.
 - The bucket does not answer: the server restarts at once on disk alone.

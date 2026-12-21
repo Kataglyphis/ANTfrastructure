@@ -62,6 +62,16 @@ start_server() {
   env -u SCCACHE_WEBDAV_ENDPOINT "$@" SCCACHE_IDLE_TIMEOUT=0 sccache --start-server >/dev/null 2>&1
 }
 
+# <NAME=value>...: start_server, again when a compile's own disk-only server took the port first; 1 when the bucket is the cause.
+claim_server() {
+  local _
+  for _ in 1 2 3; do
+    if start_server "$@"; then return 0; fi
+    server_listens || return 1
+  done
+  return 1
+}
+
 ensure() {
   local have want=disk why=""
   local -a s3=()
@@ -83,7 +93,7 @@ ensure() {
     info "sccache server: disk, busy; S3 joins at the next check"
     return 0
   fi
-  if ! start_server "${s3[@]}"; then
+  if ! claim_server "${s3[@]}"; then
     [ "${want}" = s3 ] || die "the sccache server did not start"
     warn "the server did not start with the S3 level; starting it on disk alone"
     want=disk
@@ -110,17 +120,18 @@ install_units() {
   # KillMode=process: the server is this unit's child and must outlive it.
   printf '%s\n' '[Unit]' 'Description=sccache server on disk and S3 (docs/sccache-standard.md)' '' '[Service]' 'Type=oneshot' 'KillMode=process' \
     'Environment=PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin' \
-    'ExecStart=%h/.local/lib/kataglyphis/sccache/sccache-host-server.sh' > "${UNIT_DIR}/${UNIT}.service"
+    'ExecStart=%h/.local/lib/kataglyphis/sccache/sccache-host-server.sh' '' '[Install]' 'WantedBy=default.target' > "${UNIT_DIR}/${UNIT}.service"
   printf '%s\n' '[Unit]' 'Description=Checks the sccache server levels' '' '[Timer]' 'OnStartupSec=5s' 'OnUnitInactiveSec=5min' 'AccuracySec=10s' '' \
     '[Install]' 'WantedBy=timers.target' > "${UNIT_DIR}/${UNIT}.timer"
   systemctl --user daemon-reload
-  systemctl --user enable "${UNIT}.timer" >/dev/null 2>&1
+  # The service too: a build in a cold WSL's first seconds would start a disk-only server before the timer does.
+  systemctl --user enable "${UNIT}.service" "${UNIT}.timer" >/dev/null 2>&1
   systemctl --user restart "${UNIT}.timer"
   systemctl --user start "${UNIT}.service"
 }
 
 uninstall_units() {
-  systemctl --user disable --now "${UNIT}.timer" >/dev/null 2>&1 || true
+  systemctl --user disable --now "${UNIT}.timer" "${UNIT}.service" >/dev/null 2>&1 || true
   rm -f "${UNIT_DIR}/${UNIT}.service" "${UNIT_DIR}/${UNIT}.timer"
   systemctl --user daemon-reload || true
   rm -rf "${LIB_DIR}"

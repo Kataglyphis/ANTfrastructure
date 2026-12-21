@@ -28,6 +28,7 @@
 - `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
 - `WindowsScripts.Shared` owns two pieces the new script shares: `Get-HostSccacheS3Setting`, which `Get-HostSccacheS3ExecEnv` now calls for the container runs, and `Register-HostUserTask`, which `Install-WslcMaintenance.ps1` now calls.
 - `docs/sccache-standard.md` gains the section "Native builds on the host". `test-sccache-host-server.sh` and `Host.SccacheHostServer.Tests.ps1` cover the choice of level, the restart rules and that the key reaches only the server.
+- The systemd service now starts with the session. The timer alone came 5 to 15 s late, so a build in a cold WSL started a disk-only server first, and a busy one keeps that until a quiet check. A compile that takes the port during the start no longer costs the S3 level.
 
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
