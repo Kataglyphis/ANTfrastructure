@@ -29,6 +29,15 @@
 - Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
 - `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
 
+## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
+
+- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
+  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
+  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
+  CON359 records that the duplicate scanner reads that test file as one unit.
+- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
+  presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
 - `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
@@ -53,6 +62,12 @@
 
 - `cmake/FamilyDependencies.cmake` declares Abseil, googletest, GSL and Corrosion for FetchContent. AccelerANTgine and BeschleunigerBallett each held the same four pins, and OmniAccelerANT holds googletest twice. One Renovate update here now moves them all.
 - googletest is the release asset, whose digest GitHub publishes, not a generated tag archive. Its SHA256 is checked, so its bump stays manual: the URL and the hash move together.
+
+## 2026-12-21 — the consumer inventory drops its two empty requirements classes
+
+- `linux-shared-requirements` and `linux-requirements` matched nothing after the uv-export refactor deleted their last files, so the nightly *Consumers · inventory* run refused to grade anything (develop-red #980). `.github/consumers.json`, their two mutation entries and `consumer-inventory.md` drop them.
+- `test-consumer-inventory.sh` now expands every class of the real inventory against the hub checkout, so deleting a class's last file fails the PR instead of the next nightly run. The filename-alias cases keep a fixture class of their own.
+- With that fixed, the run stopped on an owned repository the hub did not declare. `consumers.json` lists `gardien-du-velo` like the other repositories that vendor no hub.
 
 ## 2026-12-21 — `setup-uv` keeps no cache on GitHub
 
