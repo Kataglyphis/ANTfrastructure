@@ -11,12 +11,16 @@
   "class": "required",
   "importance": "the configure fails on the chain ORT's imported target",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "draft in windows/upstream/opencv-findonnx-imported-target"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31834",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "OPENCV_VERSION at the first release with the FindONNX fix",
-  "next": "file the draft PR on `4.x`",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn1"
   ]
@@ -33,17 +37,20 @@
   "class": "required",
   "importance": "arm64 loses the NEON fp16 and dotprod dispatch",
   "status": {
-   "state": "draft-ready",
+   "state": "filed",
    "refs": [
+    {
+     "ref": "opencv/opencv#31836",
+     "upstream": "draft"
+    },
     {
      "ref": "opencv/opencv#25052",
      "upstream": "open"
     }
-   ],
-   "note": "draft in windows/upstream/opencv-neon-probes-clang-cl"
+   ]
   },
   "retired_by": "OPENCV_VERSION at the first release whose probes accept clang-cl",
-  "next": "file the draft PR on `4.x`",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn2"
   ]
@@ -147,11 +154,17 @@
   "class": "workaround",
   "importance": "the arm64 probes get GCC's flag syntax",
   "status": {
-   "state": "wont-file",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31836",
+     "upstream": "draft"
+    }
+   ],
+   "note": "WN2's PR; it leaves out bf16 and i8mm"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "keep until the probe PR (WN2) lands",
+  "retired_by": "OPENCV_VERSION at the first release that passes clang-cl the flags",
+  "next": "once it merges, drop the dotprod and fp16 overrides",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
   ]
@@ -253,12 +266,16 @@
   "class": "required",
   "importance": "the arm64 CUDA build fails on the x86 `_mm_popcnt_u64`",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "5.x still has it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv_contrib#4334",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "OPENCV_VERSION at the first release with an ARM64 popcount",
-  "next": "draft PR",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn12"
   ]
@@ -275,11 +292,16 @@
   "class": "required",
   "importance": "the AVX2 build fails on an intrinsic clang-cl lacks",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv_contrib#4333",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "OPENCV_VERSION at the first release with the clang guard",
-  "next": "draft PR",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn13"
   ]
@@ -340,11 +362,16 @@
   "class": "required",
   "importance": "the build needs MSVC's ml64, which the clang lane lacks",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25538",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with a MASM variable",
-  "next": "send with the ELF PR (WN14)",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn16"
   ]
@@ -361,11 +388,16 @@
   "class": "required",
   "importance": "genrules fail: no image has a bare `python3`",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25536",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with the configured Python",
-  "next": "draft PR",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -403,11 +435,17 @@
   "class": "required",
   "importance": "the HIP driver finds no TheRock or Adrenalin runtime",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25535",
+     "upstream": "draft"
+    }
+   ],
+   "note": "no HIP device to test on"
   },
   "retired_by": "IREE_VERSION at the first release that knows the versioned DLLs",
-  "next": "file issue (DCO PR)",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn19"
   ]
@@ -471,11 +509,16 @@
   "class": "required",
   "importance": "the `cpXYt` twin builds abi3 modules it cannot load",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25537",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file issue: the SOABI test never matches `cpXYt-win_amd64`",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -492,12 +535,16 @@
   "class": "required",
   "importance": "every Windows cross build misses its host tools",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "draft in out/"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25534",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at the first release that adds `.exe`",
-  "next": "file the drafted issue",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn23"
   ]

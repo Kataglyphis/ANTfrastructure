@@ -68,6 +68,16 @@
 - With the disk cache alone, sccache missed nothing in rebuilt entries: 314 hits in AccelerANTgine's debug build and 40 in OxidANT's `kataglyphis_vision_core` tests.
 - `test-compiler-cache-pack.sh` covers the round trip, damaged streams and the wiring; `actions-selftest.yml` proves the hits with a real sccache on a runner.
 
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
+
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
