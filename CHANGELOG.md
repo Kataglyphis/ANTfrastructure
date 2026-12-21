@@ -30,6 +30,13 @@
 - `docs/sccache-standard.md` gains the section "Native builds on the host". `test-sccache-host-server.sh` and `Host.SccacheHostServer.Tests.ps1` cover the choice of level, the restart rules and that the key reaches only the server.
 - The systemd service now starts with the session. The timer alone came 5 to 15 s late, so a build in a cold WSL started a disk-only server first, and a busy one keeps that until a quiet check. A compile that takes the port during the start no longer costs the S3 level.
 
+## 2026-12-21 — CI saves a compiler cache as one stream
+
+- The new action `compiler-cache-pack` writes the sccache entries as one zstd stream before the save and rebuilds them after the restore. OmniAccelerANT's Linux cache falls from 1,355 to 734 MB, a part of OxidANT's Windows cache from 600 to 376 MB, for 8 to 15 s on four cores. `compiler-cache-restore`, `compiler-cache-save` and `container-ci-windows.yml` call it.
+- A cache that shrinks by less than a fifth is saved as before: BeschleunigerBallett's C++20 module files give 7 %.
+- With the disk cache alone, sccache missed nothing in rebuilt entries: 314 hits in AccelerANTgine's debug build and 40 in OxidANT's `kataglyphis_vision_core` tests.
+- `test-compiler-cache-pack.sh` covers the round trip, damaged streams and the wiring; `actions-selftest.yml` proves the hits with a real sccache on a runner.
+
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.

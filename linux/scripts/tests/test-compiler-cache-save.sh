@@ -42,8 +42,10 @@ t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "enabled must be auto, true or false"
 
 t_case "container-ci-windows.yml saves on the same events as auto"
-windows="$(sed -n '/- name: Save the compiler cache$/,/uses:/p' "${ACTION%/actions/*}/workflows/container-ci-windows.yml")"
+lane="${ACTION%/actions/*}/workflows/container-ci-windows.yml"
+windows="$(sed -n '/- name: Pack the compiler cache$/,/uses:/p' "${lane}")"
 t_assert_contains "${windows}" "&& (github.event_name == 'push' || github.event_name == 'schedule')"
 t_assert_contains "${windows}" "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"
+t_assert_contains "$(sed -n '/- name: Save the compiler cache$/,/uses:/p' "${lane}")" "steps.pack.outcome == 'success'"
 
 t_summary

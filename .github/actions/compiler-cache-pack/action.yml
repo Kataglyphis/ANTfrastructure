@@ -1,0 +1,25 @@
+name: 'Pack compiler cache'
+description: >-
+  Swaps a compiler-cache directory for one packed stream before a save, and
+  back after a restore, so the entry spends less of the repository's cache
+  quota. compiler-cache-restore and compiler-cache-save do this themselves;
+  this action is for a lane that restores and saves elsewhere, such as
+  container-ci-windows.yml's compiler-cache-key.
+
+inputs:
+  mode:
+    description: '`unpack` after the restore, `pack` before the save.'
+    required: true
+  path:
+    description: 'The directory that actions/cache restores and saves.'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Pack or unpack the compiler cache
+      shell: bash
+      env:
+        PACK_MODE: ${{ inputs.mode }}
+        PACK_PATH: ${{ inputs.path }}
+      run: bash "${GITHUB_ACTION_PATH}/pack.sh" "${PACK_MODE}" "${PACK_PATH}"

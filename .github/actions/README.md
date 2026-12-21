@@ -419,10 +419,7 @@ Keep a Linux container lane's compiler cache across runs. `run-in-linux-containe
 starts every step in a fresh `--rm` container, so `/var/cache/sccache`
 dies with it. Restore brings the newest cache of a lane back from
 `actions/cache` into a runner directory and creates the mount points; save
-stores it again under a per-run key. Measured in AccelerANTgine's linux-x64 lane
-against a same-time control (2026-09-29): the clang job fell from 25.1 to
-14.4 min, its four builds from 14.7 to 3.9 min, and the 405 MB cache restored in
-about 7 s.
+stores it again under a per-run key.
 
 ```yaml
 - id: cc
@@ -466,6 +463,11 @@ A repository has 10 GB of cache: budget one key per preset that is worth it, and
 Linux only. A Windows container lane uses `container-ci-windows.yml`'s
 `compiler-cache-key` input instead, because sccache cannot write to a mounted
 directory there, and prunes with `compiler-cache-prune`.
+
+### `compiler-cache-pack`
+Packs a compiler cache into one stream before a save and unpacks it after a restore. The cache actions and
+`container-ci-windows.yml` call it themselves:
+[`docs/ci-compiler-cache-pack.md`](../../docs/ci-compiler-cache-pack.md).
 
 ### `compiler-cache-prune`
 Deletes a compiler-cache key's entries from older runs on the same ref, the step
