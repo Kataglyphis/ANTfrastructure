@@ -1931,8 +1931,9 @@ job then restored nothing: its only entry had been evicted, while two stale x64
 duplicates, read more recently, survived. A scheduled clean-up job would come too
 late for this, because GitHub evicts at the moment a save passes the quota.
 
-The deletion needs `permissions: actions: write` in the saving job. Without it the
-action warns and saves anyway. Budget a repository so one generation of all its
+The saving job needs `actions: write`. A cache is stored
+[as one stream](ci-compiler-cache-pack.md) where that is clearly smaller.
+Budget a repository so one generation of all its
 lanes, plus one entry being saved, fits inside the quota:
 - one key per preset that is worth it;
 - each capped with the `env` input (sccache keeps its most recent entries under the cap).

@@ -130,6 +130,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 |---|---|
 | The sccache standard on every host | [`sccache-standard.md`](sccache-standard.md) |
 | What is cached where, the shared S3 level, caching discipline | [`build-cache-tiers.md`](build-cache-tiers.md) |
+| How CI makes a compiler cache smaller before GitHub stores it | [`ci-compiler-cache-pack.md`](ci-compiler-cache-pack.md) |
 | Job counts, per-job memory, CPU caps, small hosts | [`build-parallelism-memory-tuning.md`](build-parallelism-memory-tuning.md) |
 | Watching resources; finding the real error in a build log | [`build-resource-monitoring.md`](build-resource-monitoring.md) |
 | Giving a build a credential without baking it in | [`build-secrets.md`](build-secrets.md) |
