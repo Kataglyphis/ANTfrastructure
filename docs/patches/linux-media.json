@@ -175,14 +175,17 @@
    "state": "filed",
    "refs": [
     {
+     "ref": "intel/libvpl#200",
+     "upstream": "draft"
+    },
+    {
      "ref": "intel/libvpl#197",
      "upstream": "open"
     }
-   ],
-   "note": "no PR yet"
+   ]
   },
   "retired_by": "LIBVPL_VERSION at the release that sets CXX_LIB",
-  "next": "send a small PR citing #197",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-media.md#64-libvpl-cxx_lib-is-never-set"
   ]

@@ -4,7 +4,7 @@
 
 # Prepared upstream submissions — Windows lane
 
-**Nothing below has been posted. Do not post anything without the owner saying so.**
+**Do not post anything without the owner saying so.**
 
 Each directory holds one submission: a `git format-patch` generated against a
 named upstream commit, and a `PR.md` with the description to paste, what was and
@@ -17,10 +17,7 @@ upstream has already fixed — is
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
-| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | A |
 | [`onnxruntime-tunable-error-macro`](onnxruntime-tunable-error-macro/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | B |
-| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | A |
-| [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | `main` | GitHub PR | A |
@@ -37,6 +34,14 @@ OpenCV 5.1.0 made three former submissions moot, so their directories are gone: 
 cudev `ulong` fix merged as opencv_contrib#4144, and upstream stopped building
 bundled MLAS under clang-cl on Windows (opencv#29343, opencv#30332), which retired the
 MLAS force-include and NEON-alias fixes.
+
+## Filed as drafts
+
+| Directory | Upstream | Branch | Draft |
+|---|---|---|---|
+| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747) |
+| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | `5.x` | [opencv#31834](https://github.com/opencv/opencv/pull/31834) |
+| [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | `5.x` | [opencv#31836](https://github.com/opencv/opencv/pull/31836) |
 
 ## Superseded — do NOT file
 
@@ -55,9 +60,7 @@ carries and when it can be retired. The useful action there is a comment on
 1. **GStreamer does not take GitHub pull requests.** `github.com/gstreamer/gstreamer`
    is a mirror; merge requests go to
    <https://gitlab.freedesktop.org/gstreamer/gstreamer>.
-2. **OpenCV wants the maintenance branch.** A defect present on `4.x` is fixed on
-   `4.x` and merged forward; `5.x` is only correct when the code does not exist
-   on `4.x`. The PR
+2. **OpenCV fixes go to `5.x`.** We build OpenCV 5 and test only that. The PR
    template has a "The PR is proposed to the proper branch" checkbox, and the
    wiki FAQ is mostly about people getting it wrong.
 3. **OpenCV asks automated agents to mark the PR title with 🤖🤖🤖.** Its PR

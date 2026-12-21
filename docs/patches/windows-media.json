@@ -538,11 +538,17 @@
   "class": "workaround",
   "importance": "a bare `#if __GNUC__` fails under clang-cl",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ebassi/graphene#251",
+     "upstream": "open"
+    }
+   ],
+   "note": "another author's PR"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "send a `defined()` guard",
+  "next": "wait for the merge",
   "evidence": [
    "docs/upstream-windows-media.md#wm25"
   ]
@@ -974,11 +980,17 @@
   "class": "workaround",
   "importance": "libvpl's `/MT` option never applies",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "intel/libvpl#201",
+     "upstream": "draft"
+    }
+   ],
+   "note": "covers the policy, not the `.pc` edits"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "PR: move the policy after `project()`",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-media.md#wm45"
   ]
