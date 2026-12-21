@@ -2,6 +2,8 @@
 # Sourced: a consumer's lane script stops unless it runs in the CI image. docs/shared-script-libraries.md#container-guardsh
 [ -n "${_CONTAINER_GUARD_LOADED:-}" ] && return 0
 _CONTAINER_GUARD_LOADED=1
+# shellcheck source=log-bootstrap.sh
+source "$(dirname "${BASH_SOURCE[0]}")/log-bootstrap.sh"
 
 require_container_run() {
   [[ "${KATAGLYPHIS_IN_CONTAINER:-}" == 1 ]] && return 0
