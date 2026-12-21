@@ -29,6 +29,12 @@
 - Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
 - `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
 
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
 ## 2026-12-21 — The test report verifier grades every report of a leg, skips included
 
 - `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report

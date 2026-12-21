@@ -134,5 +134,21 @@
   "replace": "if ($false -and $null -eq $Config['Bundle']",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "MSIX packaging without a bundle or a MsixStage hook would copy a bundle nothing made, after the whole build"
+ },
+ {
+  "id": "windows-lane.cmake-product-ci-cache-in",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "        $ciCache = Restore-CiCompilerCache -Context $context\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "every CI run would compile cold, and sccache would try to write into the read-only mounted cache"
+ },
+ {
+  "id": "windows-lane.cmake-product-ci-cache-back",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    $null = Save-CiCompilerCache -Restored $ciCache\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the run's compiles would never reach the cache the workflow saves, so the next run starts cold again"
  }
 ]
