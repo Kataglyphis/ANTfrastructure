@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — the consumer inventory drops its two empty requirements classes
+
+- `linux-shared-requirements` and `linux-requirements` matched nothing after the uv-export refactor deleted their last files, so the nightly *Consumers · inventory* run refused to grade anything (develop-red #980). `.github/consumers.json`, their two mutation entries and `consumer-inventory.md` drop them.
+- `test-consumer-inventory.sh` now expands every class of the real inventory against the hub checkout, so deleting a class's last file fails the PR instead of the next nightly run. The filename-alias cases keep a fixture class of their own.
+
 ## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
 
 - `cmake/FamilyDependencies.cmake` declares Abseil, googletest, GSL and Corrosion for FetchContent. AccelerANTgine and BeschleunigerBallett each held the same four pins, and OmniAccelerANT holds googletest twice. One Renovate update here now moves them all.

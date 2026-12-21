@@ -232,20 +232,6 @@
       "why": "Shared shell libraries are also sourced by basename through dynamically selected module directories."
     },
     {
-      "kind": "linux-shared-requirements",
-      "glob": "linux/scripts/lib/*.requirements.txt",
-      "needle": "path",
-      "alias": "filename",
-      "why": "Shared bootstrap dependencies can be opened by basename beside their library."
-    },
-    {
-      "kind": "linux-requirements",
-      "glob": "linux/scripts/*.requirements.txt",
-      "needle": "path",
-      "alias": "filename",
-      "why": "Consumer scripts can install a shared root-level bootstrap file by path or basename."
-    },
-    {
       "kind": "docs-gate",
       "glob": "docs/scripts/*.py",
       "needle": "path",
