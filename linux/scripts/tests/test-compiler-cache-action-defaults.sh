@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# compiler-cache-restore and container-ci-riscv64.yml default to sccache alone, with the same defaults. Not a runner, a cache save or a consumer's own inputs.
+# compiler-cache-restore and container-ci-riscv64.yml default to sccache alone, with the same defaults, and no setup-uv step spends the quota they share. Not a runner, a cache save or a consumer's own inputs.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -34,5 +34,30 @@ mounts=sccache:/var/cache/sccache" "${action}" "compiler-cache-restore's default
 
 t_case "the riscv64 lane passes the action's defaults unchanged"
 t_assert_eq "${action}" "${workflow}" "container-ci-riscv64.yml's cache-mounts and cache-env defaults"
+
+# _uv_caches <dir>...: one line per setup-uv step whose cache is not off, then whether any step was read.
+_uv_caches() {
+  "${_PY}" - "$@" <<'PY'
+import pathlib
+import sys
+
+import yaml
+
+count = 0
+for root in sys.argv[1:]:
+    for path in sorted(pathlib.Path(root).rglob("*.yml")):
+        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        jobs = [*(doc.get("jobs") or {}).values(), doc.get("runs") or {}]
+        for step in (step for job in jobs for step in job.get("steps") or []):
+            if str(step.get("uses", "")).startswith("astral-sh/setup-uv@"):
+                count += 1
+                if str((step.get("with") or {}).get("enable-cache", "auto")).lower() != "false":
+                    print(f"{path.name}: {step.get('name', 'setup-uv')} keeps a cache")
+print(f"read {'some' if count else 'none'}")
+PY
+}
+
+t_case "no setup-uv step stores a cache: its copies filled the quota and saved no time"
+t_assert_eq "read some" "$(_uv_caches "${ROOT}/.github/workflows" "${ROOT}/.github/actions")" "every setup-uv step sets enable-cache: 'false'"
 
 t_summary
