@@ -437,15 +437,64 @@ Describe 'Import-CmakeProductHooks' {
     }
 }
 
+Describe 'Invoke-CmakeProductMsix' {
+
+    It 'refuses a missing makeappx and a manifest template or logo that is missing or a directory, and verifies only a signed package it made' {
+        $prelude = @'
+function Resolve-PathFromRoot { param($Root, $Path) Join-Path $Root $Path }
+function Resolve-WindowsSdkToolPath { $State.MakeAppx }
+function Get-PackageVersion { '1.2.3.0' }
+function Get-CmakeProductMsixPlan { [pscustomobject]@{ FileName = 'product.msix'; TokenMap = @{}; ExeRelPath = 'product.exe' } }
+function Get-CmakeProductMsixStage { $State.Calls.Add('stage'); @{ StagingDir = 'staging' } }
+function Invoke-MsixPackage { param($OutputPath, [switch]$Sign) $State.Calls.Add("package $(Split-Path -Leaf $OutputPath) signed=$Sign") }
+function Invoke-CmakeProductHook { param($Point, $Arguments) $State.Calls.Add("$Point $(Split-Path -Leaf $Arguments.Msix)") }
+function Write-BuildLog { }
+'@
+        $cases = @(
+            @{ MakeAppx = ''; Template = 'file'; Logo = 'file'; Pattern = 'makeappx\.exe not found' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'none'; Logo = 'file'; Pattern = 'MSIX manifest template not found' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'dir'; Logo = 'file'; Pattern = 'MSIX manifest template not found' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'none'; Pattern = 'MSIX project logo not found' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'dir'; Pattern = 'MSIX project logo not found' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = '' }
+        )
+        foreach ($case in $cases) {
+            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Invoke-CmakeProductMsix' `
+                -Prelude $prelude -FixtureState (New-TestCallState -Properties @{ MakeAppx = $case.MakeAppx }) -Body { param($state)
+                Invoke-InTestDir { param($dir)
+                    foreach ($entry in @(@{ Path = 'AppxManifest.xml.in'; Kind = $case.Template }, @{ Path = 'logo.png'; Kind = $case.Logo })) {
+                        $path = Join-Path $dir 'msix' $entry.Path
+                        if ($entry.Kind -eq 'dir') { $null = New-Item -ItemType Directory -Force -Path $path }
+                        if ($entry.Kind -eq 'file') { $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path); [IO.File]::WriteAllText($path, 'fixture') }
+                    }
+                    $product = [pscustomobject]@{
+                        Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist')
+                        Settings = @{ Msix = @{ ManifestTemplate = 'msix/AppxManifest.xml.in'; Logo = 'msix/logo.png' } }
+                    }
+                    if ($case.Pattern) {
+                        Assert-Throws { Invoke-MutCmakeProductMsix -Product $product -Step $null } -MessagePattern $case.Pattern
+                        Assert-Equal '' ($state.Calls -join '|') "nothing staged or packed when $($case.Pattern)"
+                        return
+                    }
+                    Invoke-MutCmakeProductMsix -Product $product -Step $null
+                    Assert-Equal 'stage|package product.msix signed=True|MsixVerify product.msix' ($state.Calls -join '|') 'staged, packed and signed, then handed to MsixVerify'
+                }
+            }
+        }
+    }
+}
+
 Describe 'Invoke-CmakeProduct' {
 
-    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step, and returns 0 when green' {
+    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step, and returns 0 when green, the CI cache around every step' {
         $prelude = @'
 function Get-CmakeProductStepPlan { param($Product) $State.Plan }
 function Write-CmakeProductBanner { param($Product) }
 function Invoke-CmakeProductPass { param($Product, $Step) $State.Calls.Add($Step.Name) }
 function Invoke-CmakeProductFail { param($Product, $Step) $State.Calls.Add($Step.Name); throw "$($Step.Name) broke" }
 function Stop-Process { [CmdletBinding()] param([string[]]$Name, [switch]$Force) $State.Calls.Add("stop $($Name -join ',')") }
+function Restore-CiCompilerCache { param($Context) $State.Calls.Add('restore'); [pscustomobject]@{ Cache = 'sccache' } }
+function Save-CiCompilerCache { param($Restored) $State.Calls.Add("save $($Restored.Cache)"); $true }
 '@
         $step = { param($Name, $Kind, $Critical) [pscustomobject]@{ Name = $Name; Kind = $Kind; Row = ''; Critical = $Critical } }
         $cases = @(
@@ -464,7 +513,7 @@ function Stop-Process { [CmdletBinding()] param([string[]]$Name, [switch]$Force)
                         Assert-Equal $case.Code (Invoke-MutCmakeProduct -Product $product 3>$null 6>$null)
                         Assert-Equal 'error' $env:CTEST_NO_TESTS_ACTION 'so ctest fails a tree that registered no test'
                     }
-                    Assert-Equal "stop product,crash|$($case.Calls)" ($state.Calls -join '|') 'the locking processes first, then every step up to a critical failure'
+                    Assert-Equal "stop product,crash|restore|$($case.Calls)|save sccache" ($state.Calls -join '|') 'the locking processes, the cache in, every step up to a critical failure, the cache back'
                     Assert-Equal $case.Failed ($product.Context.Results.Failed -join '|')
                     Assert-Match $case.Log ([IO.File]::ReadAllText($product.Context.LogPath))
                 }
