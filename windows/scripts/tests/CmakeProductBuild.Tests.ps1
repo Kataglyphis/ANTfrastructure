@@ -468,7 +468,7 @@ function Write-BuildLog { }
                         if ($entry.Kind -eq 'file') { $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path); [IO.File]::WriteAllText($path, 'fixture') }
                     }
                     $product = [pscustomobject]@{
-                        Context = $null; Workspace = $dir; DistDir = (Join-Path $dir 'dist')
+                        Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist')
                         Settings = @{ Msix = @{ ManifestTemplate = 'msix/AppxManifest.xml.in'; Logo = 'msix/logo.png' } }
                     }
                     if ($case.Pattern) {
