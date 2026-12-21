@@ -316,13 +316,13 @@ $litertCmake = Join-Path $SourceDir 'cmake\packages\litert\litert.cmake'
     $c.Replace($lcAnchor, '-isystem ${PROTOBUF_INSTALL_PREFIX}/include -isystem ${FLATBUFFERS_INCLUDE_DIR} -w"')
 })
 
-# std::filesystem::path is wide on Windows, so dynamic_loading.cc needs .string(); via the patcher, as the EP git-resets.
+# The winfix block (STATIC conversions, tool exes EXCLUDE_FROM_ALL, examples removal) goes through the patcher, as the EP git-resets.
 $litertPatcher = Join-Path $SourceDir 'cmake\packages\litert\litert_patcher.cmake'
 $dlPatch = Get-Content -Raw (Join-Path $scriptAssetRoot 'patches\litert-lm\litert-patcher-winfix.cmake')
 # Print what THIS container read: makes stale-bind vs. non-execution decidable from the log.
 Write-Host ("litert-patcher-winfix.cmake read: {0} chars; examples REMOVE_RECURSE block present: {1}" -f $dlPatch.Length, $dlPatch.Contains('REMOVE_RECURSE'))
-[void](Add-FileBlockOnce -Path $litertPatcher -Marker 'LiteRTLM-winfix dynamic-loading' -Content $dlPatch -Encoding ASCII `
-        -Description 'litert_patcher.cmake: dynamic_loading.cc std::filesystem::path narrowing')
+[void](Add-FileBlockOnce -Path $litertPatcher -Marker 'LiteRTLM-winfix' -Content $dlPatch -Encoding ASCII `
+        -Description 'litert_patcher.cmake: LiteRTLM winfix block')
 
 # SetWeightCacheFd takes a POSIX fd and GPU is off here; this repo's own source, so patched directly.
 [void](Edit-LitertLmSourceText -SourceDir $SourceDir -Target 'runtime\executor\litert_compiled_model_executor_utils.cc' -Marker 'LiteRTLM-winfix.*SetWeightCacheFd' -Description 'litert_compiled_model_executor_utils.cc: guard SetWeightCacheFd on Windows' -WarnMessage 'SetWeightCacheFd anchor not found in executor utils' -Transform {

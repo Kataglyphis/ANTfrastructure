@@ -33,6 +33,22 @@
 - Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
 - The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON360.
 
+## 2026-12-21 — Native builds on a developer host use disk plus S3
+
+- `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
+- `WindowsScripts.Shared` owns two pieces the new script shares: `Get-HostSccacheS3Setting`, which `Get-HostSccacheS3ExecEnv` now calls for the container runs, and `Register-HostUserTask`, which `Install-WslcMaintenance.ps1` now calls.
+- `docs/sccache-standard.md` gains the section "Native builds on the host". `test-sccache-host-server.sh` and `Host.SccacheHostServer.Tests.ps1` cover the choice of level, the restart rules and that the key reaches only the server.
+- The systemd service now starts with the session. The timer alone came 5 to 15 s late, so a build in a cold WSL started a disk-only server first, and a busy one keeps that until a quiet check. A compile that takes the port during the start no longer costs the S3 level.
+
+## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
+
+- LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
+
+## 2026-12-20 — Five LiteRT-family fixes are filed upstream; the dormant CMake-lane issue is closed
+
+- WL2, WL3, WL5, WL14 and WL17 are now `filed` with their pull requests: google-ai-edge/LiteRT#13398 (C-API export macro order), google/XNNPACK#12490 (Windows ARM64 asm `.arch`), google-ml-infra/rules_ml_toolchain#390 (`base_url = ""` vs rules_python 2.2.0), google-ai-edge/LiteRT#13397 (Dawn source sha256) and tensorflow/tensorflow#131532 (dotted `ANDROID_NDK_VERSION`). Each was verified on the upstream default branch before filing with a positive and a negative build check; all six LiteRT-family PRs including LiteRT-LM#5234 pass `cla/google`.
+- The 13 records referencing google-ai-edge/LiteRT-LM#3245 now store the issue as `closed` (owner-closed as completed after LiteRT-LM#5234 was published); their `next` becomes `keep local while the lane stays dormant`. No verdict changed: the CMake-lane patches stay local. The gate `patch-register` passes (295 records, 72 patch files).
+
 ## 2026-12-20 — Delegated one-shot reclaims 318.55 GiB and returns to recurring cleanup
 
 - The recurring reclaim selector now protects Final/SDK/merge and unrelated tags explicitly; `Stevedore.Delegation.Portable.Tests.ps1` covers those cases and the `windows-lane.delegation-selector` mutation fails without the guard.

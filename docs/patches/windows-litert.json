@@ -33,11 +33,16 @@
   "class": "required",
   "importance": "the tflite plugin has no C API DLL to link",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13398",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file issue: the export macro order",
+  "next": "address feedback on #13398",
   "evidence": [
    "docs/upstream-windows-litert.md#wl2"
   ]
@@ -54,11 +59,16 @@
   "class": "workaround",
   "importance": "the arm64 cross cannot assemble the kernels",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google/XNNPACK#12490",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "issue: reuse the SME clang-cl branch",
+  "next": "address feedback on #12490",
   "evidence": [
    "docs/upstream-windows-litert.md#wl3"
   ]
@@ -102,11 +112,16 @@
   "class": "required",
   "importance": "rules_python 2.2.0 refuses the argument",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ml-infra/rules_ml_toolchain#390",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "LITERT_VERSION once its rules_ml_toolchain has the fix",
-  "next": "PR removing the line",
+  "next": "address feedback on #390",
   "evidence": [
    "docs/upstream-windows-litert.md#wl5"
   ]
@@ -302,11 +317,16 @@
   "class": "policy",
   "importance": "nothing breaks; the fetch is unhashed",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13397",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "draft PR to `third_party/dawn`",
+  "next": "address feedback on #13397",
   "evidence": [
    "docs/upstream-windows-litert.md#wl14"
   ]
@@ -365,11 +385,16 @@
   "class": "workaround",
   "importance": "`int()` fails on a dotted NDK revision",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "tensorflow/tensorflow#131532",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "one-line major-version parse",
+  "next": "address feedback on #131532",
   "evidence": [
    "docs/upstream-windows-litert.md#wl17"
   ]
@@ -413,12 +438,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -439,12 +464,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -466,12 +491,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -493,12 +518,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -520,12 +545,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -546,12 +571,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -572,12 +597,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -598,12 +623,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -625,12 +650,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -651,12 +676,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -704,12 +729,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -730,12 +755,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -757,12 +782,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ]
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
-  "next": "comment on #3245",
+  "next": "keep local while the lane stays dormant",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
   ]
@@ -831,27 +856,6 @@
   "next": "keep local",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
-  ]
- },
- {
-  "id": "WL36",
-  "group": "windows-litert-lm-cmake",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "`dynamic_loading.cc` narrows a path with `.string()`",
-  "paths": [
-   "windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake"
-  ],
-  "class": "workaround",
-  "importance": "nothing since LiteRT v2.4.0",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": []
-  },
-  "retired_by": "LITERT_VERSION v2.4.0, passed",
-  "next": "delete this hunk",
-  "evidence": [
-   "docs/upstream-windows-litert.md#wl36"
   ]
  },
  {
