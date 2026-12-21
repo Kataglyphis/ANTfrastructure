@@ -653,6 +653,49 @@ function Get-SccacheS3Level {
     return $level
 }
 
+function Get-HostSccacheS3Setting {
+    <#
+    .SYNOPSIS
+        This host's S3 level as a sccache server's environment, the key included; empty when it is off, incomplete or unreachable.
+    .DESCRIPTION
+        An unreachable bucket leaves the level out, because a server whose S3 level fails its startup check caches nothing.
+    #>
+    param(
+        [string]$WebdavEndpoint = '',
+        # Reads a KATAGLYPHIS_SCCACHE_S3_* setting by name; the default also finds one set after this shell started.
+        [scriptblock]$Lookup = { param($name) Get-HostSettingValue $name },
+        [ValidateRange(1, 10)][int]$Tries = 1,
+        [string]$Fallback = 'the build runs on its other levels'
+    )
+    $endpoint = & $Lookup 'KATAGLYPHIS_SCCACHE_S3_ENDPOINT'
+    $s3 = Get-SccacheS3Level -WebdavEndpoint $WebdavEndpoint -S3Endpoint $endpoint -S3Bucket (& $Lookup 'KATAGLYPHIS_SCCACHE_S3_BUCKET') `
+        -S3Region (& $Lookup 'KATAGLYPHIS_SCCACHE_S3_REGION') -Lookup $Lookup
+    if ($s3.Note) { Write-Warning "sccache: $($s3.Note); $Fallback" }
+    if ($s3.Settings.Count -eq 0) { return [ordered]@{} }
+    if (-not (1..$Tries | Where-Object { Test-UrlPortOpen $endpoint } | Select-Object -First 1)) {
+        Write-Warning "sccache: the S3 level $endpoint does not answer from the host; $Fallback"
+        return [ordered]@{}
+    }
+    $s3.Settings['AWS_ACCESS_KEY_ID'] = & $Lookup 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID'
+    $s3.Settings['AWS_SECRET_ACCESS_KEY'] = & $Lookup 'KATAGLYPHIS_SCCACHE_S3_SECRET_ACCESS_KEY'
+    return $s3.Settings
+}
+
+function Register-HostUserTask {
+    # A scheduled task that runs as the signed-in user without elevation, on battery too, one instance at a time.
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][ciminstance]$Action,
+        [Parameter(Mandatory)][ciminstance[]]$Trigger,
+        [Parameter(Mandatory)][timespan]$TimeLimit,
+        [string]$Description = ''
+    )
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -ExecutionTimeLimit $TimeLimit
+    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+    $null = Register-ScheduledTask -TaskName $Name -Action $Action -Trigger $Trigger -Settings $settings -Principal $principal -Force -Description $Description
+}
+
 function Set-SccacheChainWithout {
     # Takes -Level out of SCCACHE_MULTILEVEL_CHAIN and returns the chain left: one level needs none, and a chain naming a missing level fails the server.
     param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Level)
@@ -1066,6 +1109,8 @@ Export-ModuleMember -Function @(
     'Invoke-S5cmdWithKey',
     'Invoke-WithProcessEnvironment',
     'Get-SccacheS3Level',
+    'Get-HostSccacheS3Setting',
+    'Register-HostUserTask',
     'Set-SccacheChainWithout',
     'Remove-SccacheS3Level',
     'Test-SccacheRemoteConfigured',

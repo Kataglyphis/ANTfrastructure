@@ -18,6 +18,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $moduleRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules'
+Import-Module (Join-Path $moduleRoot 'WindowsScripts.Shared.psm1') -Force
 Import-Module (Join-Path $moduleRoot 'WindowsWslc.Common.psm1') -Force
 Import-Module (Join-Path $moduleRoot 'WindowsWslc.Maintenance.psm1') -Force
 $taskName = Get-WslcMaintenanceTaskName
@@ -40,11 +41,8 @@ function Register-MaintenanceTask {
     $action = New-ScheduledTaskAction -Execute $pwsh -Argument (Get-WslcMaintenanceTaskArgument -PayloadRoot $PayloadRoot)
     $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
     $logon.Delay = 'PT30M'
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -AllowStartIfOnBatteries `
-        -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
-    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    $null = Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @((New-ScheduledTaskTrigger -Daily -At $At), $logon) `
-        -Settings $settings -Principal $principal -Force -Description 'Frees wslc session storage; see docs/linux-containers-on-windows.md.'
+    Register-HostUserTask -Name $taskName -Action $action -Trigger @((New-ScheduledTaskTrigger -Daily -At $At), $logon) `
+        -TimeLimit (New-TimeSpan -Hours 2) -Description 'Frees wslc session storage; see docs/linux-containers-on-windows.md.'
 }
 
 function Install-MaintenanceTask {

@@ -4,7 +4,7 @@
 Set-StrictMode -Version Latest
 
 # Only if absent, no -Force: see docs/windows-build-invariants.md § Import-Module -Force only at entry-script top level
-if (-not (Get-Command Get-SccacheS3Level -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command Get-HostSccacheS3Setting -ErrorAction SilentlyContinue)) {
     Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1') -DisableNameChecking
 }
 
@@ -644,20 +644,8 @@ function Get-HostSccacheS3ExecEnv {
         [scriptblock]$Lookup = { param($name) Get-HostSettingValue $name }
     )
 
-    $hostValue = $Lookup
-    $endpoint = & $hostValue 'KATAGLYPHIS_SCCACHE_S3_ENDPOINT'
-    $s3 = Get-SccacheS3Level -WebdavEndpoint $WebdavEndpoint -S3Endpoint $endpoint -S3Bucket (& $hostValue 'KATAGLYPHIS_SCCACHE_S3_BUCKET') `
-        -S3Region (& $hostValue 'KATAGLYPHIS_SCCACHE_S3_REGION') -Lookup $hostValue
-    if ($s3.Note) { Write-Warning "sccache: $($s3.Note); the build runs on its other levels" }
-    if ($s3.Settings.Count -eq 0) { return [ordered]@{} }
-    if (-not (Test-UrlPortOpen $endpoint)) {
-        Write-Warning "sccache: the S3 level $endpoint does not answer from the host; the build runs on its other levels"
-        return [ordered]@{}
-    }
-    $execEnv = [ordered]@{}
-    foreach ($name in $s3.Settings.Keys) { $execEnv[$name] = $s3.Settings[$name] }
-    $execEnv['AWS_ACCESS_KEY_ID'] = & $hostValue 'KATAGLYPHIS_SCCACHE_S3_ACCESS_KEY_ID'
-    $execEnv['AWS_SECRET_ACCESS_KEY'] = & $hostValue 'KATAGLYPHIS_SCCACHE_S3_SECRET_ACCESS_KEY'
+    $execEnv = Get-HostSccacheS3Setting -WebdavEndpoint $WebdavEndpoint -Lookup $Lookup
+    if ($execEnv.Count -eq 0) { return $execEnv }
     # The app's own build starts its server, with no fallback: a bucket that stalls the startup check must not stop it.
     $execEnv['SCCACHE_SKIP_CACHE_CHECK'] = 'true'
     return $execEnv
