@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
 ## 2026-12-21 — The test report verifier grades every report of a leg, skips included
 
 - `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report

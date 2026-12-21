@@ -439,13 +439,15 @@ Describe 'Import-CmakeProductHooks' {
 
 Describe 'Invoke-CmakeProduct' {
 
-    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step, and returns 0 when green' {
+    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step, and returns 0 when green, the CI cache around every step' {
         $prelude = @'
 function Get-CmakeProductStepPlan { param($Product) $State.Plan }
 function Write-CmakeProductBanner { param($Product) }
 function Invoke-CmakeProductPass { param($Product, $Step) $State.Calls.Add($Step.Name) }
 function Invoke-CmakeProductFail { param($Product, $Step) $State.Calls.Add($Step.Name); throw "$($Step.Name) broke" }
 function Stop-Process { [CmdletBinding()] param([string[]]$Name, [switch]$Force) $State.Calls.Add("stop $($Name -join ',')") }
+function Restore-CiCompilerCache { param($Context) $State.Calls.Add('restore'); [pscustomobject]@{ Cache = 'sccache' } }
+function Save-CiCompilerCache { param($Restored) $State.Calls.Add("save $($Restored.Cache)"); $true }
 '@
         $step = { param($Name, $Kind, $Critical) [pscustomobject]@{ Name = $Name; Kind = $Kind; Row = ''; Critical = $Critical } }
         $cases = @(
@@ -464,7 +466,7 @@ function Stop-Process { [CmdletBinding()] param([string[]]$Name, [switch]$Force)
                         Assert-Equal $case.Code (Invoke-MutCmakeProduct -Product $product 3>$null 6>$null)
                         Assert-Equal 'error' $env:CTEST_NO_TESTS_ACTION 'so ctest fails a tree that registered no test'
                     }
-                    Assert-Equal "stop product,crash|$($case.Calls)" ($state.Calls -join '|') 'the locking processes first, then every step up to a critical failure'
+                    Assert-Equal "stop product,crash|restore|$($case.Calls)|save sccache" ($state.Calls -join '|') 'the locking processes, the cache in, every step up to a critical failure, the cache back'
                     Assert-Equal $case.Failed ($product.Context.Results.Failed -join '|')
                     Assert-Match $case.Log ([IO.File]::ReadAllText($product.Context.LogPath))
                 }

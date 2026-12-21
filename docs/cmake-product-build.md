@@ -54,7 +54,8 @@ Exit code 0 is green, and 1 is a failed step. A refusal before the log opens thr
 ## Steps and what stops the run
 
 The driver plans its steps first. Then it runs them under one log, `logs\build-windows-*.log`, with a
-summary JSON beside it.
+summary JSON beside it. Around them it moves `CI_COMPILER_CACHE`'s sccache in and back out, as
+`container-ci-windows.yml`'s `compiler-cache` needs.
 
 1. **Fast build cache**, with a fast directory only: `Initialize-BuildCacheEnvironment` on
    `<FastBuildDir>\<Variant>`. An in-place build keeps its own sccache and cargo homes.
