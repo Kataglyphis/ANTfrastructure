@@ -18,7 +18,7 @@
  {
   "id": "windows-lane.crash-dump-compiles-into-the-target",
   "target": "cmake/CrashDump.cmake",
-  "find": "  target_sources(\"${target}\" PRIVATE \"${_KATAGLYPHIS_CRASH_DUMP_SOURCE}\")\n",
+  "find": "  target_sources(\"${target}\" PRIVATE \"${_source}\")\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-crash-dump.sh",
   "why": "the call would look wired while the executable carries no handler, so a crash leaves no dump again"
@@ -46,5 +46,13 @@
   "replace": "  if(FALSE)\n",
   "test": "bash linux/scripts/tests/test-cmake-crash-dump.sh",
   "why": "a library would take the handler's static initializer into every executable that links it"
+ },
+ {
+  "id": "windows-lane.crash-dump-source-from-the-function-dir",
+  "target": "cmake/CrashDump.cmake",
+  "find": "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/crash_dump/",
+  "replace": "${CMAKE_CURRENT_LIST_DIR}/crash_dump/",
+  "test": "bash linux/scripts/tests/test-cmake-crash-dump.sh",
+  "why": "inside the function that names the caller's directory, so the target lists a handler path that does not exist"
  }
 ]
