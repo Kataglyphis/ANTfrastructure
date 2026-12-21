@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — Consumer inventory drops the retired requirements classes
+
+- #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.
+- The new real-inventory regression failed before the fix with the reported empty-glob error and passes now. The two obsolete class recipes are removed with their classes; all 10,954 remaining anchors apply and parse, and the six remaining inventory/class guards bite. The full inventory suite passes 64/64 assertions and UV lock single-source 52/52.
+
 ## 2026-12-21 — The riscv64 docs fallback respects the dartdoc parser pin
 
 - The first default runtime run published no new `:latest` manifest: its riscv64 docs fallback resolved `myst-parser 5.2.1` and `markdown-it-py 4.4.0`, then the dartdoc lock installed `markdown-it-py 4.2.0` and the mandatory `uv pip check` failed. The fallback now exports that lock as constraints before resolution, so the resolver chooses a compatible parser instead of breaking it afterward.

@@ -146,10 +146,10 @@ by full path:
   and writes `include(Sanitizers)`.
 - `shared-python` grades the `shared/python/*.py` verifiers consumers run by hub
   path, such as `verify_ort_profile.py` and `compare_detector_parity.py`.
-- `linux-shared-library`, `linux-shared-requirements` and `linux-requirements`
-  also scan complete filenames, including dynamic sibling paths. An unqualified
-  consumer basename is an ambiguous mention, even when a local file has the same
-  name; it blocks a "named by nobody" conclusion without claiming a proven call.
+- `linux-shared-library` also scans complete filenames, including dynamic sibling
+  paths. An unqualified consumer basename is an ambiguous mention, even when a
+  local file has the same name; it blocks a "named by nobody" conclusion without
+  claiming a proven call.
 
 Windows-module and CMake aliases are discarded when the consumer owns a file of
 that basename: its own module shadows the hub's. The conservative filename aliases
