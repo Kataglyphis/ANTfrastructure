@@ -28,6 +28,8 @@ jobs:
           submodules: 'true'
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: 'false'
       - name: Check docs configuration types
         run: bash linux/scripts/lint-python-types.sh --docs-conf
       - name: Upload docs type report

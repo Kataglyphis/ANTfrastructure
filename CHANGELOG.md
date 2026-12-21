@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — `setup-uv` keeps no cache on GitHub
+
+- Every `astral-sh/setup-uv` step sets `enable-cache: 'false'`. Its default stored about 95 MB per lock file and branch: 8.9 of the 10.6 GB in this repository's Actions cache and 5.3 of 8.3 GB in AccelerANTgine's, next to the compiler caches GitHub then evicts.
+- It saved no time. In AccelerANTgine and OmniAccelerANT the uv step took 2 to 3 s without a cache (14 jobs) and 3 to 4 s with one (60 jobs), and the step after it took the same time in both. This repository's own Linux lane had no run without the cache to compare.
+- `test-compiler-cache-action-defaults.sh` fails when a `setup-uv` step keeps a cache again.
+
 ## 2026-12-21 — Native builds on a developer host use disk plus S3
 
 - `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
