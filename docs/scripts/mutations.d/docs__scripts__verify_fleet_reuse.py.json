@@ -1,0 +1,10 @@
+[
+ {
+  "id": "consumer-inventory.private-name-is-not-printed",
+  "target": "docs/scripts/verify_fleet_reuse.py",
+  "find": "        shown = f\"(private, owned list line {line_no})\" if visibility == \"private\" else full",
+  "replace": "        shown = full",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "the run log and the integrity issue are public, so an undeclared private repository would be disclosed by name"
+ }
+]

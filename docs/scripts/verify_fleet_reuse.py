@@ -19,22 +19,24 @@ class FleetReuseError(Exception):
 
 
 def owned_names(path: Path, owner: str, known: set[str], hub_name: str) -> list[str]:
-    """Read the GitHub API's filtered full_name rows and prove inventory coverage."""
+    """Read the API's full_name rows, a private one marked, and prove inventory coverage."""
     if not path.is_file():
         raise FleetReuseError(f"owned repository list is missing: {path}")
     names: list[str] = []
     for line_no, raw in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-        full = raw.strip()
+        full, _, visibility = raw.strip().partition("\t")
         if not full:
             continue
+        # The run log and the issue it feeds are public, so a private repository is never named.
+        shown = f"(private, owned list line {line_no})" if visibility == "private" else full
         parts = full.split("/")
         if len(parts) != 2 or parts[0].casefold() != owner.casefold() or not parts[1]:
-            raise FleetReuseError(f"{path}:{line_no}: unexpected repository identity {full!r}")
+            raise FleetReuseError(f"{path}:{line_no}: unexpected repository identity {shown!r}")
         name = parts[1]
         if name in names:
-            raise FleetReuseError(f"{path}:{line_no}: duplicate repository {full}")
+            raise FleetReuseError(f"{path}:{line_no}: duplicate repository {shown}")
         if name not in known:
-            raise FleetReuseError(f"active owned repository {full} has no declared checkout")
+            raise FleetReuseError(f"active owned repository {shown} has no declared checkout")
         names.append(name)
     if hub_name not in names or len(names) < 2:
         raise FleetReuseError(f"{path}: expected {hub_name} and at least one owned consumer")

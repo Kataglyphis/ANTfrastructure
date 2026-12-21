@@ -86,7 +86,7 @@ jobs:
             login="$(gh api user --jq .login)"
             [ "${login,,}" = kataglyphis ] || { echo "::error::GHCR_TOKEN belongs to ${login}, not the owner"; exit 1; }
             gh api --paginate '/user/repos?affiliation=owner&visibility=all&per_page=100' \
-              --jq '.[] | select(.fork == false and .archived == false) | .full_name' \
+              --jq '.[] | select(.fork == false and .archived == false) | .full_name + (if .private then "\tprivate" else "" end)' \
               > logs/reports/owned-active-repos.txt
           else
             gh api --paginate '/users/Kataglyphis/repos?type=owner&per_page=100' \

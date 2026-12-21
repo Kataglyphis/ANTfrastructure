@@ -71,6 +71,22 @@ class FleetReuseTests(unittest.TestCase):
         self.assertIn("has no declared checkout", result.stderr)
         self.assertFalse(self.report.exists())
 
+    def test_an_undeclared_private_repository_fails_without_its_name(self) -> None:
+        self.owned.write_text(self.owned.read_text(encoding="utf-8")
+                              + "Kataglyphis/hidden-project\tprivate\n", encoding="utf-8")
+        result = self.scan()
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertIn("has no declared checkout", result.stderr)
+        self.assertNotIn("hidden-project", result.stdout + result.stderr)
+
+    def test_a_declared_private_repository_is_scanned(self) -> None:
+        self.owned.write_text(self.owned.read_text(encoding="utf-8")
+                              .replace("Kataglyphis/alpha", "Kataglyphis/alpha\tprivate"),
+                              encoding="utf-8")
+        result = self.scan()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("alpha/scripts/alpha.sh:1", self.report.read_text(encoding="utf-8"))
+
     def test_mutated_repository_owner_is_refused(self) -> None:
         self.owned.write_text(self.owned.read_text(encoding="utf-8")
                               .replace("Kataglyphis/alpha", "Elsewhere/alpha"),

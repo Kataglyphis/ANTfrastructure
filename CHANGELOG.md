@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — The consumer scan no longer names a private repository
+
+- The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
+
 ## 2026-12-21 — The test report verifier grades every report of a leg, skips included
 
 - `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
