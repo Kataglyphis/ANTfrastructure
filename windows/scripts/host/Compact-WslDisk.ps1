@@ -24,6 +24,16 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Assert-LocalScriptPath {
+    param([string]$ScriptRoot)
+    # A script on its own distro's UNC share can restart that distro after shutdown.
+    if ($ScriptRoot.StartsWith('\\wsl.localhost\', [StringComparison]::OrdinalIgnoreCase) -or
+        $ScriptRoot.StartsWith('\\wsl$\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Run this script from a local Windows drive, not through WSL UNC: accessing the script can restart the distro after shutdown.'
+    }
+}
+Assert-LocalScriptPath -ScriptRoot $PSScriptRoot
+
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
 

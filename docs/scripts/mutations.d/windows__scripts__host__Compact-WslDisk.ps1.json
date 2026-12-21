@@ -78,5 +78,21 @@
   "replace": "        $name = $target.Name\n        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $name --set-sparse true }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskCompact.Tests.ps1",
   "why": "the manage step must receive the distro name, not the native step label"
+ },
+ {
+  "id": "host.wsl-compact-unc-path-refused",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "[StringComparison]::OrdinalIgnoreCase) -or\n        $ScriptRoot.StartsWith",
+  "replace": "[StringComparison]::OrdinalIgnoreCase) -and\n        $ScriptRoot.StartsWith",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskCompact.Tests.ps1",
+  "why": "a UNC-hosted script must be refused before it can restart its own distro"
+ },
+ {
+  "id": "host.wsl-compact-unc-guard-wired",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Assert-LocalScriptPath -ScriptRoot $PSScriptRoot\n\n$scriptAssetRoot",
+  "replace": "Write-Verbose -Message 'UNC guard removed'\n\n$scriptAssetRoot",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskCompact.Tests.ps1",
+  "why": "the entry point must invoke the UNC guard before module import"
  }
 ]

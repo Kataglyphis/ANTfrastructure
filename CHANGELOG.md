@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
+
+- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
+- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
+
 ## 2026-12-21 — WSL compaction passes the distro name, not the step label
 
 - `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
