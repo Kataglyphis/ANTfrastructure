@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — WSL compaction passes the distro name, not the step label
+
+- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
+- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
 ## 2026-12-21 — Consumer inventory drops the retired requirements classes
 
 - #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.

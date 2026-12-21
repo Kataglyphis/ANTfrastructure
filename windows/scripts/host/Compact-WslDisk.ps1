@@ -187,8 +187,8 @@ function Invoke-CompactWslDisk {
     Clear-SparseFlag -Path $target.Vhdx -ReserveGB $ReserveGB
     Invoke-DiskpartCompact -Path $target.Vhdx
     if ($PSCmdlet.ShouldProcess($target.Name, 'wsl --manage --set-sparse true')) {
-        $name = $target.Name
-        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $name --set-sparse true }
+        $distroName = $target.Name
+        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $distroName --set-sparse true }
     }
     $null = Show-VhdxState -Label 'end' -Path $target.Vhdx
 }

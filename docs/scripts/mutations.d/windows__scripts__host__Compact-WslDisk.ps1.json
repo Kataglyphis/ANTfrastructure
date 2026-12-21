@@ -70,5 +70,13 @@
   "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
   "why": "the WSL compact must stay behind the shared elevation guard"
+ },
+ {
+  "id": "host.wsl-compact-manage-uses-distro-name",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "        $distroName = $target.Name\n        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $distroName --set-sparse true }",
+  "replace": "        $name = $target.Name\n        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $name --set-sparse true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskCompact.Tests.ps1",
+  "why": "the manage step must receive the distro name, not the native step label"
  }
 ]
