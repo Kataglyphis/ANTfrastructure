@@ -9,11 +9,9 @@ PY="${PREFLIGHT_PYTHON:-python3}"
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 
-# _replay <python>: one clean family repository Fam, edited by the given statements; prints the file's path.
-_replay() {
-  "${PY}" - "${_work}/replay.json" "$1" <<'PY' || return 1
+# One clean family repository Fam, as the API would describe it.
+cat > "${_work}/fam.py" <<'PY'
 import json
-import sys
 
 base = "/repos/Kataglyphis/Fam"
 on = {"status": "enabled"}
@@ -38,10 +36,17 @@ a = {
     base + "/rulesets/7": standard,
 }
 gone = {"http_errors": [404], "answer": None}
-exec(sys.argv[2])
-with open(sys.argv[1], "w", encoding="utf-8") as handle:
-    json.dump(a, handle)
+
+
+def write(path):
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(a, handle)
 PY
+
+# _replay <python>: Fam edited by the given statements; prints the replay file's path.
+_replay() {
+  "${PY}" -c "import sys; sys.path.insert(0, sys.argv[1]); from fam import *; $1; write(sys.argv[2])" \
+    "${_work}" "${_work}/replay.json" || return 1
   printf '%s' "${_work}/replay.json"
 }
 

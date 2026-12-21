@@ -107,15 +107,17 @@ def ruleset(client: develop_red.Client, base: str) -> list[Drift]:
              [("PUT", f"/rulesets/{listed[0]['id']}", wanted)])]
 
 
-CHECKS: tuple[Callable[[develop_red.Client, str], list[Drift]], ...] = (
-    reporting, alerts, secrets, token, codeql, ruleset)
+CHECKS: dict[str, Callable[[develop_red.Client, str], list[Drift]]] = {
+    "reporting": reporting, "alerts": alerts, "secrets": secrets,
+    "token": token, "codeql": codeql, "ruleset": ruleset,
+}
 
 
 def settle(client: develop_red.Client, repo: str, apply: bool) -> tuple[int, int]:
     """One repository: how many settings differ, and how many checks or writes the API refused."""
     base = f"/repos/{develop_red.OWNER}/{repo}"
     differs = failed = 0
-    for check in CHECKS:
+    for name, check in CHECKS.items():
         try:
             for what, writes in check(client, base):
                 differs += 1
@@ -124,7 +126,7 @@ def settle(client: develop_red.Client, repo: str, apply: bool) -> tuple[int, int
                     client.call(method, base + path, body)
         except (urllib.error.HTTPError, *develop_red.TRANSIENT) as error:
             failed += 1
-            print(f"FAILED: {repo}: {check.__name__}: {error}", file=sys.stderr)
+            print(f"FAILED: {repo}: {name}: {error}", file=sys.stderr)
     return differs, failed
 
 
