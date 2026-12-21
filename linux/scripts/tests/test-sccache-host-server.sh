@@ -109,7 +109,8 @@ t_assert_eq 0 "${RC}" "the install exits 0"
 t_assert_contains "$(sed '/^\[/,$d' "${CONF}")" "server_startup_timeout_ms = 30000" "the start limit stands above the first table"
 t_assert_contains "$(cat "${CONF}")" 'chain = ["disk"]' "the config names disk alone"
 t_assert_contains "$(cat "${CONF}")" "size = 2147483648" "the size is in bytes"
-t_assert_eq "" "$(grep -iE 's3|secret' "${CONF}")" "no bucket and no key in the config"
+# The sandbox's random name can hold "s3" itself.
+t_assert_eq "" "$(sed "s#${CASE_DIR}##" "${CONF}" | grep -iE 's3|secret')" "no bucket and no key in the config"
 t_assert_contains "$(_calls)" "enable kataglyphis-sccache.service kataglyphis-sccache.timer" "the service and the timer are enabled"
 t_assert_contains "$(cat "${CASE_DIR}/home/.config/systemd/user/kataglyphis-sccache.service")" "WantedBy=default.target" "the server starts with the session, before the timer"
 SUBJECT_ARG=--uninstall _run
