@@ -789,8 +789,8 @@ function Invoke-CmakeProductPlanStep([pscustomobject]$Product, [pscustomobject]$
 .SYNOPSIS
     Runs the plan under one build log and returns the exit code: 0, or 1 when a step failed or an error escaped every step.
 .DESCRIPTION
-    Build.StopProcesses are stopped before the log opens. A critical step's failure stops the run; any other failed step fails it
-    at its end, after the summary.
+    Build.StopProcesses are stopped before the log opens. CI_COMPILER_CACHE's sccache moves in before the first step and back after
+    the last. A critical step's failure stops the run; any other failed step fails it at its end, after the summary.
 #>
 function Invoke-CmakeProduct {
     [CmdletBinding()]
@@ -803,8 +803,11 @@ function Invoke-CmakeProduct {
     $context = $Product.Context
     Open-BuildLog -Context $context
     $unhandled = $false
+    $ciCache = $null
     Push-Location -LiteralPath $Product.Workspace
     try {
+        # sccache cannot write to CI's mounted cache directory, so the cache moves into the container and back after the run.
+        $ciCache = Restore-CiCompilerCache -Context $context
         # ctest exits 0 on a tree that registered no test, so every ctest run here fails that instead.
         $env:CTEST_NO_TESTS_ACTION = 'error'
         Write-CmakeProductBanner $Product
@@ -815,6 +818,8 @@ function Invoke-CmakeProduct {
         $unhandled = $true
         Write-BuildLogError -Context $context -Message "Unhandled critical error: $($_.Exception.Message)"
     } finally { Pop-Location }
+    # Warns itself when a move fails: a lost cache costs the next run time, never this build's verdict.
+    $null = Save-CiCompilerCache -Restored $ciCache
     $failed = $context.Results.Failed.Count
     if ($failed -gt 0) { Write-BuildLogError -Context $context -Message "Windows build completed with failures ($failed steps failed)." }
     if ((Complete-CiBuildSession -Context $context) -or $unhandled) { return 1 }
