@@ -14,13 +14,16 @@ _sandbox() {
   t_listen_tcp; SERVER_PORT="${T_PORT}"; LISTENERS+=("${T_LISTENER}")
   CASE_DIR="$(t_mktemp -d)"
   mkdir -p "${CASE_DIR}/stubs" "${CASE_DIR}/home"
+  echo "${T_LISTENER}" > "${CASE_DIR}/listener"
   cat > "${CASE_DIR}/stubs/sccache" <<'SH'
 #!/usr/bin/env bash
 state="${STUB_DIR}/level"
 case "$1" in
   --start-server)
     if [ "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,s3 ]; then
-      [ ! -e "${STUB_DIR}/refuse-s3" ] || { echo "start s3 refused" >> "${STUB_DIR}/calls.log"; exit 2; }
+      # A refused server is gone, so its port closes; a taken port stays open under the other server.
+      [ ! -e "${STUB_DIR}/refuse-s3" ] || { echo "start s3 refused" >> "${STUB_DIR}/calls.log"; kill "$(cat "${STUB_DIR}/listener")"; exit 2; }
+      if [ -e "${STUB_DIR}/port-taken" ]; then rm "${STUB_DIR}/port-taken"; echo "start s3 port taken" >> "${STUB_DIR}/calls.log"; exit 2; fi
       echo s3 > "${state}"
     else
       echo disk > "${state}"
@@ -84,12 +87,19 @@ _run
 t_assert_eq 0 "${RC}" "the run exits 0"
 t_assert_eq "stop|start s3 refused|stop|start disk key=none webdav=none idle=0" "$(_calls)" "disk follows the refused start"
 
+t_case "a compile that takes the port first does not cost the S3 level"
+_sandbox; echo disk > "${CASE_DIR}/level"
+touch "${CASE_DIR}/port-taken"
+_run
+t_assert_eq "stop|start s3 port taken|stop|start s3 key=s3cret webdav=none idle=0" "$(_calls)" "the S3 start is tried again"
+t_assert_contains "${OUT}" "disk -> s3" "the server ends on S3"
+
 t_case "KATAGLYPHIS_SCCACHE_S3=off leaves the S3 level out"
 _sandbox; echo s3 > "${CASE_DIR}/level"
 _run KATAGLYPHIS_SCCACHE_S3=off
 t_assert_eq "stop|start disk key=none webdav=none idle=0" "$(_calls)" "the server moves to disk"
 
-t_case "--install writes a disk-only config and enables the timer; --uninstall removes both"
+t_case "--install writes a disk-only config and enables both units; --uninstall removes both"
 _sandbox; echo disk > "${CASE_DIR}/level"
 t_write_exec_stub "${CASE_DIR}/stubs/systemctl"
 echo 'echo "systemctl $*" >> "${STUB_DIR}/calls.log"' >> "${CASE_DIR}/stubs/systemctl"
@@ -99,8 +109,10 @@ t_assert_eq 0 "${RC}" "the install exits 0"
 t_assert_contains "$(sed '/^\[/,$d' "${CONF}")" "server_startup_timeout_ms = 30000" "the start limit stands above the first table"
 t_assert_contains "$(cat "${CONF}")" 'chain = ["disk"]' "the config names disk alone"
 t_assert_contains "$(cat "${CONF}")" "size = 2147483648" "the size is in bytes"
-t_assert_eq "" "$(grep -iE 's3|secret' "${CONF}")" "no bucket and no key in the config"
-t_assert_contains "$(_calls)" "enable kataglyphis-sccache.timer" "the timer is enabled"
+# The sandbox's random name can hold "s3" itself.
+t_assert_eq "" "$(sed "s#${CASE_DIR}##" "${CONF}" | grep -iE 's3|secret')" "no bucket and no key in the config"
+t_assert_contains "$(_calls)" "enable kataglyphis-sccache.service kataglyphis-sccache.timer" "the service and the timer are enabled"
+t_assert_contains "$(cat "${CASE_DIR}/home/.config/systemd/user/kataglyphis-sccache.service")" "WantedBy=default.target" "the server starts with the session, before the timer"
 SUBJECT_ARG=--uninstall _run
 t_assert_eq "" "$(find "${CASE_DIR}/home/.config" "${CASE_DIR}/home/.local" -type f)" "no file stays behind"
 
