@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
 - `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the

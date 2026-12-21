@@ -37,12 +37,16 @@
   "class": "required",
   "importance": "the Android AAR build fails with current Gradle and JDK",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still pins 7.4.2"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34772",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release on AGP 8",
-  "next": "issue with the patch; AGP version is theirs",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling"
   ]
@@ -171,28 +175,6 @@
   ]
  },
  {
-  "id": "102",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "google/dawn",
-  "change": "`-Wno-error=invalid-constexpr` for Dawn under GCC 16",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh::-Wno-error=invalid-constexpr"
-  ],
-  "class": "workaround",
-  "importance": "the WebGPU build fails on a constexpr diagnostic",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "diagnostic never captured"
-  },
-  "retired_by": "n/a: no defect named yet",
-  "next": "capture the diagnostic, then file with Dawn",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
-  ]
- },
- {
   "id": "103",
   "group": "linux-onnxruntime",
   "lane": "linux",
@@ -229,10 +211,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "PRs are for collaborators only"
+   "note": "PRs are for collaborators only; the branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor",
-  "next": "issue with the patch attached",
+  "next": "issue with the branch link",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -251,10 +233,11 @@
   "importance": "the kernel registry leaks and its creation races",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "PRs are for collaborators only; the branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit owning its registry",
-  "next": "issue with the patch, together with 104",
+  "next": "issue with the branch link",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -296,10 +279,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "eleven entries, no URL_HASH"
+   "note": "PRs are for collaborators only; the branch is on our fork"
   },
   "retired_by": "n/a: our seeds stay under the hash rule",
-  "next": "issue asking for URL_HASH",
+  "next": "issue with the branch link",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]

@@ -279,10 +279,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "owner unknown"
+   "note": "SDK 1.4.363.1 on x86-64 with GCC 16.2.0: all 21 components build without them"
   },
   "retired_by": "n/a: the warnings are uncaptured",
-  "next": "capture the warnings without the shims",
+  "next": "remove the shims and let a chain build confirm",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -556,11 +556,16 @@
   "class": "workaround",
   "importance": "the riscv64 engine compiles through ccache, not our launcher",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "flutter/flutter#199150",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument",
-  "next": "issue or PR for a launcher gn argument",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

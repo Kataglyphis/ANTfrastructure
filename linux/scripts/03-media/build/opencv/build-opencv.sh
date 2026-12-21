@@ -91,7 +91,6 @@ done
 : "${OPENCV_VERSION:?OPENCV_VERSION not set; pass --opencv-version or forward versions.env}"
 echo "build-opencv: version=${OPENCV_VERSION} prefix=${OPENCV_PREFIX} buildtype=${BUILD_TYPE}"
 
-# GNU ld, not lld, accepts OpenCV's vendored duplicate symbols with --allow-multiple-definition; GCC is pinned over clang on PATH.
 _opencv_gstreamer_libdir() {
     local _gst_prefix="$1" _gst_triplet _gst_cand _gst_lib=""
     _gst_triplet="$(arch_deb_multiarch_triplet_for "${TARGET_ARCH:-${TARGETARCH:-amd64}}" 2>/dev/null || true)"
@@ -125,13 +124,12 @@ configure_opencv_build_env() {
         fi
     fi
 
-    unset LDFLAGS
+    export LDFLAGS=""
     export USE_LLD=false
     if [ -n "${GCC_VERSION:-}" ]; then
         export CMAKE_C_COMPILER="/opt/gcc-${GCC_VERSION}/bin/gcc"
         export CMAKE_CXX_COMPILER="/opt/gcc-${GCC_VERSION}/bin/g++"
     fi
-    export LDFLAGS="-Wl,--allow-multiple-definition"
     # detect_ffmpeg's try_compile inherits env LDFLAGS and needs our libdir for avcodec's transitive libs, or HAVE_FFMPEG goes FALSE.
     if [ -d "${FFMPEG_PREFIX:-/opt/ffmpeg}/lib" ]; then
         export LDFLAGS="${LDFLAGS} -L${FFMPEG_PREFIX:-/opt/ffmpeg}/lib -Wl,-rpath-link,${FFMPEG_PREFIX:-/opt/ffmpeg}/lib"

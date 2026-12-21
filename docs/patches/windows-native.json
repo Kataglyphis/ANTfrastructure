@@ -857,17 +857,9 @@
   ],
   "class": "workaround",
   "importance": "MIGraphX's configure fails on a file the dist lacks",
-  "status": {
-   "state": "not-filed",
-   "refs": [
-    {
-     "ref": "ROCm/TheRock#8608",
-     "upstream": "draft"
-    }
-   ]
-  },
+  "status": {"state": "filed", "refs": [{"ref": "ROCm/TheRock#10906", "upstream": "draft"}]},
   "retired_by": "ROCM_WINDOWS_RELEASE at the first release shipping the natvis",
-  "next": "file a short issue",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-native.md#wn37"
   ]

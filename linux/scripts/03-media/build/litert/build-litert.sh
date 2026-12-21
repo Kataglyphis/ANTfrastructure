@@ -100,11 +100,8 @@ append_litert_preferred_cmake_compiler_args() {
           "-DCMAKE_C_COMPILER=${native_clang}"
           "-DCMAKE_CXX_COMPILER=${native_clangxx}"
           "-DCMAKE_ASM_COMPILER=${native_clang}"
-          "-DCMAKE_C_FLAGS=-Wno-c2y-extensions"
-          "-DCMAKE_CXX_FLAGS=-Wno-c2y-extensions"
       )
       info Using native Clang toolchain for LiteRT: ${native_clang} / ${native_clangxx}
-      info Disabling Clang C2y extension pedantic errors for bundled googlebenchmark
   fi
 }
 

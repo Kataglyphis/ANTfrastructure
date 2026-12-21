@@ -112,28 +112,6 @@
   ]
  },
  {
-  "id": "62",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "FFmpeg/FFmpeg",
-  "change": "riscv64 links with -z notext",
-  "paths": [
-   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-Wl,-z,notext"
-  ],
-  "class": "workaround",
-  "importance": "riscv64 shared libraries fail to link on text relocations",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "no text relocation visible upstream"
-  },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "capture the link error without -z,notext",
-  "evidence": [
-   "docs/upstream-patches-media.md#61-to-63-ffmpeg"
-  ]
- },
- {
   "id": "63",
   "group": "linux-media",
   "lane": "linux",
@@ -203,12 +181,17 @@
   "class": "workaround",
   "importance": "the riscv64 GCC 16 build stops on warnings and an undefined shared symbol",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "unexplained"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "fraunhoferhhi/vvdec#495",
+     "upstream": "draft"
+    }
+   ],
+   "note": "the warning waiver; upstream main linked on riscv64 without the second flag"
   },
   "retired_by": "n/a: the cause is unproven",
-  "next": "capture a riscv64 GCC 16 log; try -DVVDEC_ENABLE_WERROR=OFF",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-media.md#83-vvdec"
   ]
@@ -225,12 +208,17 @@
   "class": "required",
   "importance": "a cross build archives an x86-64 object",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main and develop still have it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#172",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release using $(CC) there",
-  "next": "draft PR",
+  "next": "link the branch on the issue",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -248,12 +236,17 @@
   "class": "workaround",
   "importance": "sources missing <cstdint> and <algorithm> fail under GCC 16",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "affected files unknown"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#174",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "build without the force-include to list the files",
+  "next": "link the branch on the issue",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -291,11 +284,17 @@
   "class": "workaround",
   "importance": "gst-nvvideotestsrc misses GStreamer headers outside /usr/include",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#173",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release using pkg-config there",
-  "next": "PR with a pkg-config call",
+  "next": "link the branch on the issue",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -312,11 +311,17 @@
   "class": "workaround",
   "importance": "the legacy mux reads unmapped buffer data, NULL from GStreamer 1.28",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#171",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release fixing the legacy mux",
-  "next": "issue with the two-line swap",
+  "next": "link the branch on the issue",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
