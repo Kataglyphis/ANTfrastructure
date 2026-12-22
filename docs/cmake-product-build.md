@@ -178,6 +178,26 @@ hook. A hook's result is the last table it writes, so the output of a hub call i
 `$Product` carries the paths, the target, the selected configurations, the settings, the options and the
 log context.
 
+## The Pester lane
+
+A consumer runs its Windows Pester suites through the hub's reusable
+[`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml), one job on `windows-2025`:
+
+```yaml
+  pester-tests:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/cmake-product-pester.yml@develop
+    with:
+      formatter-wiring: true
+      generated-artifacts: true
+      cmake-presets: true
+```
+
+`suites` is the caller's own suite path, `scripts/windows/tests` by default, and empty runs none. Each
+boolean adds one of the hub's checks: `Test-CmakeUvProjectWiring.ps1` over this driver's format step, and the
+`Repo.GeneratedArtifacts` and `CMakePresets.Integrity` suites. Every suite runs at `pester-version`, and
+empty means the hub's `PESTER_VERSION`. The checkout is not recursive, since the hub's nested submodules
+overflow Windows paths.
+
 ## Tests
 
 `windows/scripts/tests/CmakeProductBuild.Tests.ps1` runs on Linux. It covers the settings checks, the

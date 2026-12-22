@@ -2,11 +2,12 @@
 # The action's script against stubbed Pester of both dialects; real Pester, the install and GitHub's shell flags are out of scope.
 
 $script:actionDir = Join-Path (Get-RepoRoot) '.github/actions/run-pester-suite'
+$script:hubPin = [regex]::Escape((Get-TestVersionPin -Key 'PESTER_VERSION').ToString())
 $script:suiteScript = Join-Path $script:actionDir 'Invoke-PesterSuite.ps1'
 
 # Invoke-ActionSuite: runs the script in a child pwsh whose Invoke-Pester returns $Result; legacy or modern by $Version.
 function Invoke-ActionSuite {
-    param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Result)
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Version, [Parameter(Mandatory)][string]$Result)
     $prelude = @(
         'function Import-Module { param($Name, $RequiredVersion, $ErrorAction) }'
         'function Install-PinnedPowerShellModule { param($Name, $Version, [switch]$SkipPublisherCheck) }'
@@ -22,7 +23,7 @@ function Invoke-ActionSuite {
 
 # Assert-ActionCase: the script's exit code, and the lines its output must and must not hold, for one stubbed result.
 function Assert-ActionCase {
-    param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Result, [int]$Exit, [string[]]$Pattern = @(), [string[]]$Absent = @())
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Version, [Parameter(Mandatory)][string]$Result, [int]$Exit, [string[]]$Pattern = @(), [string[]]$Absent = @())
     $probe = Invoke-ActionSuite -Version $Version -Result $Result
     Assert-Equal $Exit $probe.ExitCode $probe.Output
     foreach ($line in $Pattern) { Assert-Match $line $probe.Output }
@@ -63,6 +64,8 @@ $script:ActionCases = @(
         Result = (New-ModernResult 0 0); Exit = 1; Pattern = @('matched no Pester test') }
     @{ Group = 'Pester 5 and later'; It = 'fails a run whose tests were all skipped'; Version = '6.2.0'
         Result = (New-ModernResult 1 0); Exit = 1; Pattern = @('had no passing test') }
+    @{ Group = 'No version given'; It = "takes the hub's PESTER_VERSION and runs it as the modern dialect"; Version = ''
+        Result = (New-ModernResult 1 1); Exit = 0; Pattern = @("(?m)^run-pester-suite: Pester $script:hubPin\r?`$", 'MODERN path=') }
 )
 
 foreach ($group in @($script:ActionCases | ForEach-Object { $_.Group } | Select-Object -Unique)) {
@@ -77,6 +80,21 @@ foreach ($group in @($script:ActionCases | ForEach-Object { $_.Group } | Select-
 }
 
 Describe 'Reusable Pester action wiring' {
+    It 'refuses to guess a version when its hub checkout names none' {
+        Invoke-InTestDir {
+            param($dir)
+            Copy-Item -LiteralPath $script:suiteScript -Destination $dir
+            $probe = Invoke-TestPwshProbe -Source "& $(ConvertTo-TestPwshLiteral -Value (Join-Path $dir 'Invoke-PesterSuite.ps1')) -Path 'fixture.Tests.ps1'; exit `$LASTEXITCODE"
+            Assert-Equal 1 $probe.ExitCode $probe.Output
+            Assert-Match '(?s)no version given, and .*versions\.env names no PESTER_VERSION' $probe.Output
+        }
+    }
+
+    It 'defaults the version input to empty, so callers follow the hub' {
+        $yaml = Get-Content -Raw -LiteralPath (Join-Path $script:actionDir 'action.yml')
+        Assert-Match "(?m)^  version:\r?\n(?:    .*\r?\n)+?    default: ''\r?$" $yaml
+    }
+
     It 'hands the inputs to the script through the environment, never into the script text' {
         $yaml = Get-Content -Raw -LiteralPath (Join-Path $script:actionDir 'action.yml')
         $run = [regex]::Match($yaml, '(?ms)^      run: \|\r?\n(.*?)(?=^\S|\z)').Groups[1].Value
