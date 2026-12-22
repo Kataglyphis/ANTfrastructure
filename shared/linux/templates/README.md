@@ -13,8 +13,7 @@ Run ShellCheck with `-x -P SCRIPTDIR` so the copied bootstrap resolves that sibl
 **A consumer with no submodule is a supported shape.** `ANTFRASTRUCTURE_DIR`
 still wins when set; otherwise the bootstrap takes `third_party/ANTfrastructure`
 when it exists and `antfrastructure-tools` (a plain sibling clone at the repo
-root) when it does not. One repo hand-rolled that probe because this template
-could not express it, which is how a seventh bootstrap variant gets born. The
+root) when it does not. The
 error text follows the same fact: it only offers `git submodule update` when
 `.gitmodules` actually names that path, and otherwise says to clone or to point
 `ANTFRASTRUCTURE_DIR` at a checkout — a `git submodule update` in a repo with no
@@ -24,9 +23,7 @@ a submodule that never existed.
 `renovate-local.sh` beside it is the second template: a copy-and-edit wrapper
 whose header is one link to
 [`dependency-updates.md`](../../../docs/dependency-updates.md) plus a two-line
-per-repo slot. Seven copies of that wrapper existed with headers between 50 and
-106 lines, each carrying a different half of the same explanation and most of it
-stale. The hub driver now resolves `GITHUB_COM_TOKEN` from `GH_TOKEN`, `gh` or
+per-repo slot. The hub driver now resolves `GITHUB_COM_TOKEN` from `GH_TOKEN`, `gh` or
 `gh.exe`, then refuses a live run without one. It also fails when Renovate leaves
 any dependency unchecked, so a rate-limited lookup cannot look up to date.
 Use `antfrastructure_renovate_exec` in that wrapper. If its pinned hub submodule is missing,
@@ -35,6 +32,10 @@ driver. Report and dry-run do not clone. A fatal failure restores the previous u
 state and the parent's Git config; status 2 leaves the checkout for review. Sync both templates
 and the Git mode companion to consumers when this bootstrap changes. In a WSL checkout written
 by Windows Git, bootstrap uses `git.exe` for its Git index check and submodule commands.
+
+`run-in-container.sh` is the third: the wrapper every local run goes through. Copy it to
+`scripts/linux/run-in-container.sh`, put this repo's runner options on its `RUN_IN_CONTAINER_ARGS=(...)`
+line and declare it as `run-in-container-sh`. The drift gate compares everything below the header.
 
 `git-hooks/pre-commit` and `git-hooks/pre-push` are the files here a consumer does
 **not** copy: `git config core.hooksPath
