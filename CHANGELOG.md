@@ -28,19 +28,20 @@
 - gersemi 0.30.0, locked in `quality/gersemi`, replaces cmake-format, whose last release is from 2020 and needs our
   lexer patch on CPython 3.15. The preflight slug `cmake-format` is now `gersemi`, the root `.gersemirc` replaces
   `.cmake-format.yaml`, and the gates image carries the new tool. `docs/cpp-and-python-tooling.md#gersemi`.
+- `code_quality_gate_cmake_format` is the one CMake formatter gate, for the hub and for consumers. Where
+  `.cmake-format.yaml` exists and `.gersemirc` does not, it still runs cmake-format, as `Invoke-CmakeFormatStep` does on
+  Windows, and `Test-CmakeUvProjectWiring.ps1` accepts either project. So this pin alone changes no consumer;
+  `shared/config/README.md#from-cmake-format-to-gersemi` has the steps to move.
 - `code_quality_ensure_gersemi` accepts only the locked release and never builds one from source.
-  `code_quality_run_gersemi` fails on a missing `.gersemirc`, on a key gersemi does not know and on CR line endings,
-  which gersemi itself accepts.
-- `Invoke-CmakeFormatStep` hands gersemi every file in one call. In a workspace that has `.cmake-format.yaml` and no
-  `.gersemirc` it still runs cmake-format, and `Test-CmakeUvProjectWiring.ps1` accepts either project. So this pin
-  alone changes no consumer; `shared/config/README.md#from-cmake-format-to-gersemi` has the steps to move.
-- `test-gersemi.sh` (25 assertions) and 12 recipes are new. Three recipes were renamed one to one and still bite:
-  `cmake-format.empty-walk-refused`, `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are
-  `gersemi.empty-walk-refused`, `gersemi.runs-first-alone` and `gersemi.uv-missing-refuses-once`.
-- Two commits format 35 of the 39 CMake files, and only whitespace changed. 32 recipes follow the new text;
-  `.git-blame-ignore-revs` names both commits. The next Linux chain compiles ONNX Runtime Web once more, because
+  `code_quality_run_gersemi` fails on a missing `.gersemirc`, on a key gersemi does not know and on a CR or a BOM, which
+  gersemi itself accepts; its rewrite removes both. On both systems each run gets an empty cache of its own, because
+  gersemi's cache passes a file by size and time.
+- `test-gersemi.sh` (47 assertions) and 26 recipes are new. The recipes `cmake-format.gate-runs`,
+  `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are now `gersemi.*`.
+- Three commits format 36 of the 40 CMake files, and only whitespace changed. 35 recipes follow the new text;
+  `.git-blame-ignore-revs` names the three commits. The next Linux chain compiles ONNX Runtime Web once more, because
   `wasm.cmake` is part of its cache key.
-- Not covered: the layout of arguments of a command gersemi does not know, and CR line endings on Windows.
+- Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
 
 ## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
 

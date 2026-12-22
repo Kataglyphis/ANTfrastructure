@@ -5,3 +5,6 @@
 
 # chore(cmake): format the image-closure files with gersemi
 ea2677c9c35e3644347f35af41aa50dad02dbe1f
+
+# chore(cmake): format the three merged modules with gersemi
+f7861e0f7dc355ebfe0f5d6777e4f22bbebbdbb9
