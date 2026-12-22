@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""fix|check PREFIX: every compiler tool the X.Yt tree's sysconfig names runs here. See docs/consumer-image-contract.md#the-free-threaded-python"""
+"""fix|check PREFIX: the X.Yt tree names only compiler tools that run here, and links libpython into nothing. See docs/consumer-image-contract.md#the-free-threaded-python"""
 
 import ast
 import glob
@@ -14,9 +14,30 @@ from collections.abc import Sequence
 # What setuptools and meson read to compile, archive and link an extension.
 TOOL_VARS = ("CC", "CXX", "AR", "LDSHARED", "LDCXXSHARED", "BLDSHARED", "LINKCC")
 
+# Every place that hands LIBPYTHON to a build, as (before)(value); only an embedding program needs it, so -embed.pc and LIBS_EMBED keep it. docs/linux-cross-failures.md#could-not-run-sizeof-test-binary
+LIBPYTHON_AT = (
+    ("lib/pkgconfig/python-3.*t.pc", r"(?m)^(Libs:.*)(-lpython[\w.]+)"),
+    ("lib/python3.*t/_sysconfig*_t_*", r"""(["']LIBPYTHON["']: ["'])([^"']+)"""),
+    ("lib/python3.*t/config-*/Makefile", r"(?m)^(LIBPYTHON=[ \t]*)(\S+)"),
+    ("bin/python3.*t-config", r'(?m)^(LIBS=")(-lpython[\w.]+)'),
+)
+
 
 def say(msg: str) -> None:
     print(f"[ft-sysconfig] {msg}", flush=True)
+
+
+def read(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def save(path: str, old: str, new: str, what: str) -> None:
+    if new == old:
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new)
+    say(f"{path}: {what}")
 
 
 def tree_files(prefix: str) -> tuple[str, list[str]]:
@@ -29,9 +50,12 @@ def tree_files(prefix: str) -> tuple[str, list[str]]:
     return data[0], sorted(twins)
 
 
+def libpython_at(prefix: str) -> list[tuple[str, str]]:
+    return [(path, pattern) for name, pattern in LIBPYTHON_AT for path in sorted(glob.glob(os.path.join(prefix, name)))]
+
+
 def build_time_vars(path: str) -> dict[str, object]:
-    with open(path, encoding="utf-8") as f:
-        tree = ast.parse(f.read(), path)
+    tree = ast.parse(read(path), path)
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "build_time_vars" for t in node.targets):
             return ast.literal_eval(node.value)
@@ -56,10 +80,15 @@ def missing(variables: dict[str, object]) -> list[tuple[str, str]]:
 def check(prefix: str) -> int:
     data, _ = tree_files(prefix)
     bad = missing(build_time_vars(data))
+    errors = [f"{path} links libpython: {hit[0]}" for path, pattern in libpython_at(prefix)
+              for hit in re.finditer(pattern, read(path))]
     if bad:
-        say("ERROR: " + data + " names tools this image lacks: " + " ".join(f"{v}={t}" for v, t in bad))
+        errors.append(f"{data} names tools this image lacks: " + " ".join(f"{v}={t}" for v, t in bad))
+    for error in errors:
+        say("ERROR: " + error)
+    if errors:
         return 1
-    say(f"every compiler tool {os.path.basename(data)} names runs here")
+    say(f"every compiler tool {os.path.basename(data)} names runs here, and the tree links libpython into nothing")
     return 0
 
 
@@ -69,16 +98,14 @@ def fix(prefix: str) -> int:
     swaps = {tool: os.path.basename(tool) for _, tool in missing(build_time_vars(data))
              if os.path.isabs(tool) and shutil.which(os.path.basename(tool))}
     for path in [data, *twins]:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-        new = text
+        text = new = read(path)
         for old, name in swaps.items():
             # The lookahead keeps .../riscv64-linux-gnu-gcc from matching inside .../riscv64-linux-gnu-gcc-ar.
             new = re.sub(re.escape(old) + r"(?![\w.+-])", name, new)
-        if new != text:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(new)
-            say(f"{path}: " + ", ".join(f"{old} -> {name}" for old, name in swaps.items()))
+        save(path, text, new, ", ".join(f"{old} -> {name}" for old, name in swaps.items()))
+    for path, pattern in libpython_at(prefix):
+        text = read(path)
+        save(path, text, re.sub(pattern, r"\1", text), "links no libpython any more")
     return check(prefix)
 
 
