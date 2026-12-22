@@ -28,10 +28,13 @@ chmod +x "${w}/bin/nerdctl"
 # The runner mounts the host's S3 key file on its own, so the suite points it at a path that does not exist.
 export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 
+# The host may export its own limits and age; the suite sets each case's.
+unset RUN_IN_CI_IMAGE_MAX_AGE_DAYS RUN_IN_CI_IMAGE_MEMORY RUN_IN_CI_IMAGE_CPUS
+
 # _run [NAME=VALUE...]: one runner call over the fake engine, its stderr in ${w}/err.
 _run() {
   rm -f "${w}/run.args" "${w}/pull.args" "${w}/manifest.args"
-  env -u RUN_IN_CI_IMAGE_MAX_AGE_DAYS "$@" bash "${RUNNER}" "${w}/repo" \
+  env "$@" bash "${RUNNER}" "${w}/repo" \
     --engine "${w}/bin/nerdctl" --image example/ci:latest --platform linux/arm64 -- true 2>"${w}/err"
 }
 _days_ago() { date -u -d "$1 days ago" +%Y-%m-%dT%H:%M:%SZ; }

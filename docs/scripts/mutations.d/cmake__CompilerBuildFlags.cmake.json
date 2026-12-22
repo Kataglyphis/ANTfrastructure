@@ -1,0 +1,18 @@
+[
+ {
+  "id": "cmake-options.asan-runtime-not-moved",
+  "target": "cmake/CompilerBuildFlags.cmake",
+  "find": "      set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreadedDLL\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "ASan would strip /MDd from the flags while CMake still adds it for the runtime, and the binary dies at startup"
+ },
+ {
+  "id": "cmake-options.debug-runtime-unnamed",
+  "target": "cmake/CompilerBuildFlags.cmake",
+  "find": "      set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreadedDebugDLL\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "MsvcRuntime skips its check without a named runtime, so a Debug target on another CRT would only fail in the linker"
+ }
+]

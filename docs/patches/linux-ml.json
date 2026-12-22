@@ -12,12 +12,12 @@
   "class": "required",
   "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
   "status": {
-   "state": "not-filed",
-   "refs": [],
+   "state": "filed",
+   "refs": [{"ref": "google-ai-edge/LiteRT#13436", "upstream": "open"}],
    "note": "CMake pip builds are unsupported upstream"
   },
   "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
-  "next": "file the issue, with 81",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override"
   ]
@@ -116,12 +116,12 @@
    "refs": [
     {
      "ref": "opencv/opencv#31835",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -133,39 +133,22 @@
   "repo": "opencv/opencv",
   "change": "riscv64 uses an external libpng",
   "paths": [
-   "linux/scripts/03-media/build/opencv/build-opencv.sh::vendored libpng fails its RVV probe"
+   "linux/scripts/03-media/build/opencv/build-opencv.sh::_ota_riscv64_png"
   ],
-  "class": "workaround",
-  "importance": "the riscv64 configure stops at the vendored libpng's RVV check",
+  "class": "policy",
+  "importance": "the vendored libpng 1.6.57 has CVE-2026-46675",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "OpenCV or libpng unproven"
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31381",
+     "upstream": "merged"
+    }
+   ],
+   "note": "1.6.59 is on 4.x, 5.x bundles 1.6.57; the RVV check passes with GCC 16.2.0"
   },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "capture the configure log; try -DPNG_RISCV_RVV=off",
-  "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
-  ]
- },
- {
-  "id": "68",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "opencv/opencv",
-  "change": "link with --allow-multiple-definition",
-  "paths": [
-   "linux/scripts/03-media/build/opencv/build-opencv.sh::--allow-multiple-definition"
-  ],
-  "class": "workaround",
-  "importance": "the link fails on duplicate vendored symbols",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "symbols not recorded"
-  },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "record the symbols from a linker log",
+  "retired_by": "OPENCV_VERSION at a release bundling libpng 1.6.59",
+  "next": "drop it at that release",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -208,35 +191,13 @@
    "refs": [
     {
      "ref": "opencv/opencv#31837",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "found by reading; no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "add your own review comment, then mark it ready",
-  "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
-  ]
- },
- {
-  "id": "71",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "opencv/opencv",
-  "change": "RVV HAL off for the Android riscv64 build",
-  "paths": [
-   "linux/scripts/03-media/build/opencv/android/build-android.sh::-DWITH_HAL_RVV=OFF"
-  ],
-  "class": "workaround",
-  "importance": "the NDK clang rejects RVV lambda captures in the HAL",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "OpenCV or clang unproven"
-  },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "reduce it to tell OpenCV from clang",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -327,12 +288,17 @@
   "class": "required",
   "importance": "CMake 4.5 rejects the empty source_group name at configure",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main and v26.12 still have it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ARM-software/armnn#832",
+     "upstream": "open"
+    }
+   ],
+   "note": "#832, by another author, quotes the same line"
   },
   "retired_by": "ARMNN_VERSION at a release quoting the name",
-  "next": "send on Gerrit",
+  "next": "wait for #832",
   "evidence": [
    "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
   ]
@@ -341,26 +307,20 @@
   "id": "76",
   "group": "linux-ml",
   "lane": "linux",
-  "repo": "ARM-software/armnn",
-  "change": "-Wno-array-bounds for Arm NN, Werror=0 for the Compute Library",
+  "repo": "ARM-software/ComputeLibrary",
+  "change": "`Werror=0` for the Compute Library",
   "paths": [
-   "linux/scripts/03-media/build/armnn/build-armnn.sh::-Wno-array-bounds",
    "linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0"
   ],
   "class": "workaround",
-  "importance": "GCC 16 array-bounds errors stop both builds",
+  "importance": "GCC 16 `-Wmaybe-uninitialized` in libstdc++ `std_function.h` fails `-Werror`",
   "status": {
    "state": "not-filed",
-   "refs": [
-    {
-     "ref": "ARM-software/armnn#824",
-     "upstream": "closed"
-    }
-   ],
-   "note": "#824 went away with a GCC update"
+   "refs": [],
+   "note": "56 warnings, all at one `std_function.h` line"
   },
-  "retired_by": "n/a: may already be gone with our GCC",
-  "next": "build without both waivers",
+  "retired_by": "n/a: no owner until reduced",
+  "next": "reduce it, then report it to GCC",
   "evidence": [
    "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
   ]
@@ -426,11 +386,11 @@
   "class": "policy",
   "importance": "the build would fetch vendor SDKs without a hash",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [{"ref": "google-ai-edge/LiteRT#13437", "upstream": "open"}]
   },
   "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
-  "next": "file the issue",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -447,11 +407,16 @@
   "class": "workaround",
   "importance": "the gemma3 example fails under clang on sentencepiece v0.2.0",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13434",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
-  "next": "PR bumping sentencepiece",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -468,17 +433,21 @@
   "class": "workaround",
   "importance": "the extension cannot be imported under its init symbol",
   "status": {
-   "state": "not-filed",
+   "state": "filed",
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT#4757",
      "upstream": "closed"
+    },
+    {
+     "ref": "google-ai-edge/LiteRT#13436",
+     "upstream": "open"
     }
    ],
    "note": "an earlier rename PR closed unmerged"
   },
   "retired_by": "LITERT_VERSION at a release naming the target _pywrap_litert",
-  "next": "send with 13",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -488,21 +457,25 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "google-ai-edge/LiteRT",
-  "change": "C API library copy, policy minimum, c2y waiver",
+  "change": "C API library copy, policy minimum",
   "paths": [
    "linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*",
-   "linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM",
-   "linux/scripts/03-media/build/litert/build-litert.sh::-Wno-c2y-extensions"
+   "linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM"
   ],
   "class": "workaround",
-  "importance": "the bundled dependencies fail CMake 4 and clang",
+  "importance": "the bundled neon2sse fails CMake 4",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "no culprit assigned"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13435",
+     "upstream": "open"
+    }
+   ],
+   "note": "the policy minimum; the C API copy is our packaging"
   },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "build v2.5.0 without the three and log it",
+  "retired_by": "LITERT_VERSION at the first release with the neon2sse fix",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -519,12 +492,16 @@
   "class": "workaround",
   "importance": "the free-threaded wheel is tagged abi3 and will not load",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "`main` exempts free-threaded builds; a GIL build has no switch"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25544",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "decide whether a GIL build still needs the opt-out",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -545,7 +522,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25526",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "another author's PR"

@@ -158,14 +158,17 @@ _code_quality_find_extension_sources() {
   _code_quality_find_sources "$@"
 }
 
+# A module interface is a unit of its own, with a compile-DB entry like any source.
+_CQ_UNIT_EXTENSIONS='c cc cpp cxx ixx cppm ccm cxxm mpp mxx'
+
 # Extensions come from CODE_QUALITY_CPP_FORMAT_EXTENSIONS.
 code_quality_find_cpp_files() {
-  _code_quality_find_extension_sources CODE_QUALITY_CPP_FORMAT_EXTENSIONS 'c cc cpp cxx h hh hpp hxx ixx cppm ccm cxxm mpp' "$@"
+  _code_quality_find_extension_sources CODE_QUALITY_CPP_FORMAT_EXTENSIONS "${_CQ_UNIT_EXTENSIONS} h hh hpp hxx ipp inl" "$@"
 }
 
 # Headers are excluded: clang-tidy needs a compile-DB entry.
 code_quality_find_clang_tidy_files() {
-  _code_quality_find_extension_sources CODE_QUALITY_CLANG_TIDY_EXTENSIONS 'c cc cpp cxx' "$@"
+  _code_quality_find_extension_sources CODE_QUALITY_CLANG_TIDY_EXTENSIONS "${_CQ_UNIT_EXTENSIONS}" "$@"
 }
 
 # IWYU's own clang cannot load the build's module files, so it reads only units that neither declare nor import one.
@@ -404,4 +407,109 @@ code_quality_run_clang_tidy() {
 
   info "Running clang-tidy on $# files..."
   clang-tidy "${args[@]}" "$@"
+}
+
+# Whole gates over a project's roots, each red when it graded nothing. docs/cpp-and-python-tooling.md#whole-gates-for-a-project
+
+# <count> <what> <gate>: a walk that found no file is a broken scope, never a pass.
+_code_quality_require_files() {
+  [[ "$1" -eq 0 ]] || return 0
+  err "No $2: the $3 gate would grade nothing."
+  return 1
+}
+
+# <root>...: every C/C++ file is formatted as the pinned clang-format would.
+code_quality_gate_clang_format() {
+  local files=()
+  mapfile -t files < <(code_quality_find_cpp_files "$@")
+  _code_quality_require_files "${#files[@]}" "C/C++ file under $*" clang-format || return 1
+  code_quality_require_pinned_clang_format || return 1
+  code_quality_check_clang_format "${files[@]}"
+  if [[ "${CODE_QUALITY_CLANG_FORMAT_DEVIATIONS}" -gt 0 ]]; then
+    err "${CODE_QUALITY_CLANG_FORMAT_DEVIATIONS} file(s) deviate from .clang-format; rewrite them with ${CODE_QUALITY_CLANG_FORMAT} -i."
+    return 1
+  fi
+}
+
+# Every CMake file the walk finds; it checks and never rewrites the checkout.
+code_quality_gate_cmake_format() {
+  local files=() config="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
+  mapfile -t files < <(code_quality_find_cmake_files)
+  _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" cmake-format || return 1
+  code_quality_ensure_cmake_format || return 1
+  info "checking ${#files[@]} CMake file(s) against ${config}"
+  if ! code_quality_run_cmake_format --check "${files[@]}"; then
+    err "CMake file(s) deviate from ${config}; rewrite them with cmake-format -i."
+    return 1
+  fi
+}
+
+# clang-tidy and IWYU match a compile DB's entries by path, and it records absolute ones.
+_code_quality_absolute_paths() {
+  local file
+  while IFS= read -r file; do
+    [[ "${file}" == /* ]] || file="$(pwd)/${file#./}"
+    printf '%s\n' "${file}"
+  done
+}
+
+# <build-dir> <runner> <argument>...: the runner over a readable copy of the compile DB, which is removed whatever the verdict.
+_code_quality_over_compile_db() {
+  local runner="$2" status=0
+  code_quality_prepare_compile_db "$1" || return 1
+  # A subshell: err exits, and the temporary copy must still go.
+  ("${runner}" "${CODE_QUALITY_COMPILE_DB_DIR}" "${@:3}") || status=$?
+  code_quality_cleanup_compile_db
+  return "${status}"
+}
+
+# <compile-db-dir> <log> <unit>...
+_code_quality_logged_clang_tidy() {
+  local log="$2" status=0
+  mkdir -p "$(dirname "${log}")"
+  code_quality_run_clang_tidy "$1" "${@:3}" >"${log}" 2>&1 || status=$?
+  cat "${log}"
+  return "${status}"
+}
+
+# <build-dir> <log> <root>...: clang-tidy over every unit, its findings in the log and on stdout.
+code_quality_gate_clang_tidy() {
+  local units=()
+  mapfile -t units < <(code_quality_find_clang_tidy_files "${@:3}" | _code_quality_absolute_paths)
+  _code_quality_require_files "${#units[@]}" "C++ unit under ${*:3}" clang-tidy || return 1
+  _code_quality_over_compile_db "$1" _code_quality_logged_clang_tidy "$2" "${units[@]}"
+}
+
+# <build-dir> <log> <root>...: the IWYU report over the units without modules.
+code_quality_gate_iwyu() {
+  local units=()
+  mapfile -t units < <(code_quality_find_iwyu_files "${@:3}" | _code_quality_absolute_paths)
+  _code_quality_over_compile_db "$1" code_quality_run_iwyu "$2" "${units[@]}"
+}
+
+# <configure-preset> <target> <scan-tree> <report-dir>: Clang's analyzer over the target; both directories are deleted first.
+code_quality_gate_scan_build() {
+  local preset="$1" target="$2" tree="${3:?scan tree required}" reports="${4:?report directory required}" units
+  # ccc-analyzer falls back to gcc without these.
+  local compilers=("--use-cc=clang" "--use-c++=clang++")
+  rm -rf -- "${tree}" "${reports}"
+  mkdir -p "${reports}"
+  # A built tree or a cache hit compiles nothing, so nothing is analysed; the preset names clang++, so the wrappers are passed.
+  scan-build "${compilers[@]}" bash -c \
+    'cmake --preset "$1" -B "$2" -D COMPILER_CACHE= -D CMAKE_C_COMPILER="${CC}" -D CMAKE_CXX_COMPILER="$3"' \
+    configure "${preset}" "${tree}" "${_CQ_LIB_DIR%/*}/scan-build-cxx.sh" || return 1
+  scan-build "${compilers[@]}" -o "${reports}" -plist-html --keep-empty --status-bugs \
+    --exclude /_deps/ --exclude /third_party/ \
+    cmake --build "${tree}" --target "${target}" || return 1
+  # A unit the analyzer could not parse lands in failures/ and was never analysed.
+  if [[ -n "$(find "${reports}" -type d -name failures)" ]]; then
+    err "scan-build could not analyse some units; their preprocessed sources are under ${reports}/*/failures."
+    return 1
+  fi
+  units="$(find "${reports}" -type f -name '*.plist' | wc -l)"
+  info "scan-build: ${units} translation unit(s) analysed"
+  if [[ "${units}" -eq 0 ]]; then
+    err "scan-build analysed no translation unit; it graded nothing."
+    return 1
+  fi
 }

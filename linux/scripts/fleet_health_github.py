@@ -347,7 +347,7 @@ def read_json(directory: str, name: str | None = None) -> Any:
 
 
 def on_develop(run: dict[str, Any]) -> bool:
-    return run.get("head_branch") == "develop"
+    return github.own_run(run, "develop")
 
 
 def security_audit(client: develop_red.Client, repo: str, dest: str) -> Metrics:

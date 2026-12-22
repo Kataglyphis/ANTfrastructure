@@ -30,6 +30,46 @@
   arm64 packages carry the GStreamer plugin for a Pi's CSI camera and no libcamera, which has to match the host's kernel
   and tuning files, so their job was red although every package started, decoded text and found the cats.
 
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
+## 2026-12-22 — A refused endpoint answer ends its request
+
+- `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
+  It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
+
+- Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
+  inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
+  copies leave the volumes out now, as a bind mount does.
+- The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
+
 ## 2026-12-22 — The security audit runs without the family image
 
 - `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
@@ -38,10 +78,6 @@
   eight. The two cargo tools gate in each Rust repository's own lane, as before.
 - `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
   stopped at every pin that was newer than the image.
-## 2026-12-22 — A refused endpoint answer ends its request
-
-- `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
-  It left the response open, so the server went on generating for nobody.
 
 ## 2026-12-22 — A finished backlog row fails the drift gate
 
@@ -197,6 +233,51 @@
   (`flatpak_finish_args` for more grants) and a privileged container.
 - `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
 
+## 2026-12-22 — The C++ products share more of their build policy
+
+- `ProjectOptionsCommon.cmake` has `myproject_set_exceptions` and `myproject_require_cpp_modules`. AccelerANTgine and
+  BeschleunigerBallett each held a copy of both, in different words.
+- `myproject_apply_compiler_build_flags(<ASan>)` also names the Debug build's `CMAKE_MSVC_RUNTIME_LIBRARY` under
+  clang-cl: the release DLL with ASan, else the debug DLL. Until now each consumer had to match the `/MDd` it strips.
+- `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` is 2, so a consumer that calls the new names can ask for it.
+- `kataglyphis_add_test_suites(DEBUG <suite>... RELWITHDEBINFO <suite>... RELEASE <suite>...)` in
+  `KataglyphisFuzzTest.cmake` adds the `Test/<suite>` directories of the build type. Release needs
+  `KATAGLYPHIS_RELEASE_TESTS`, and `fuzz` a tree that builds FuzzTest. Both products spelled that out in 30 lines.
+- `shared/native/log_level.hpp` has `to_spdlog<spdlog::level::level_enum>(Level)`, a switch both products held.
+
+## 2026-12-22 — Whole C++ quality gates, and a scan-build that analyses
+
+- `linux/scripts/lib/code-quality.sh` has five whole gates, `code_quality_gate_clang_format`, `_cmake_format`,
+  `_clang_tidy`, `_iwyu` and `_scan_build`. A project names its roots, logs and preset; AccelerANTgine and
+  BeschleunigerBallett each held the rest as script text. Every gate is red when it graded nothing.
+- The scan-build gate builds in a fresh, uncached tree of its own and fails on a finding, or on a unit the analyzer could
+  not parse. BeschleunigerBallett ran scan-build over the tree its job had just built, so it compiled no file and
+  reported "No bugs found"; its `clang++ --analyze` step stopped at a missing header in 59 of 65 files.
+- `scan-build-cxx.sh` came from AccelerANTgine. It restores the module map and `-pthread` that ccc-analyzer drops.
+- The library's default file lists hold the module interfaces, which AccelerANTgine had to add by hand.
+- `preflight.sh` checks the hub's own CMake files through the same gate.
+- `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
+
+## 2026-12-22 — A test program that cannot start names its missing DLL
+
+- `Invoke-ManualTestExecutable` reads the imports of a program the Windows loader refused, and of that program's DLLs.
+  It logs each DLL that was not found with the file that imports it, and the paths and versions of the C++ and
+  sanitizer runtimes it did find. The exit code names none of them. The report came from AccelerANTgine's
+  `Start-Windows.ps1`.
+
+## 2026-12-22 — The container starter creates the `HOME` it is given
+
+- `run-in-ci-image.sh` creates the `HOME` a caller names. Git wrote no config into a missing one, so with
+  `--env HOME=/tmp/home` its `safe.directory` was lost without a word.
+- Two suites failed on a host that exports `RUN_IN_CI_IMAGE_MEMORY` or `_CPUS`; they no longer read them.
+
+## 2026-12-22 — A fork's `develop` is no baseline
+
+- The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
+  of a develop run. They told it by the branch name alone, so a fork's pull request from its own `develop` could have
+  handed in the numbers develop is judged against. `own_run` in `quality_report_github.py` now asks for this
+  repository's own branch, and all three use it. No artifact on record came from a fork.
+
 ## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
 
 - `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
@@ -327,11 +408,9 @@
 
 - WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
 
-
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 
 - `Clear-DiskSpace.ps1` has imported `modules\WindowsHostElevation.Common.psm1` since the 2026-12-15 host-elevation refactor, but `Get-DelegatedMaintenancePayload` never listed it: the installer shipped a payload missing a module its own script imports, and every preview receipt recorded the load failure as an `Issue`, which stops a reclaim run. The payload list now includes the module, and `Stevedore.Delegation.Manifest.Tests.ps1` pins the closure at 11 files. Verified live on the build host: after one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, the non-elevated preview returns zero `Issues`.
-
 
 ## 2026-12-18 — The Windows final stage builds and passes its smoke gate
 
@@ -354,7 +433,6 @@
 - `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
 - `test-wsl-quality.sh` now skips on Git Bash (`t_skip_unless` a Linux shell). There Windows resolves the real `pwsh.exe` ahead of the suite's stub, so its interop cases failed for the host's sake and blocked every pre-push from Git Bash that selected it. It still runs in full under WSL and Linux.
 - Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
-
 
 ## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
 
