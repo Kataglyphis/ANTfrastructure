@@ -17,9 +17,12 @@ inputs:
     description: 'Path to the suite (file or directory).'
     required: true
   version:
-    description: 'Exact Pester version to install and import; 5.0.0 and later run through a Pester configuration.'
+    description: >-
+      Exact Pester version to install and import; 5.0.0 and later run through a
+      Pester configuration. Empty, the default, takes PESTER_VERSION from the hub's
+      versions.env at the ref this action was called at. A 3.x suite passes 3.4.0.
     required: false
-    default: '3.4.0'
+    default: ''
 
 runs:
   using: 'composite'
