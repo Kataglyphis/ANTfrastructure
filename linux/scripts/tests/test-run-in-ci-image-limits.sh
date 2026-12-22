@@ -67,7 +67,7 @@ elif [ -z "${_image}" ] || ! "${_engine}" image inspect "${_image}" >/dev/null 2
 fi
 # _real <size>: python3 writes 256 MB under that cap; the timeout turns a runner that never returns into 124.
 _real() {
-  env -u RUN_IN_CI_IMAGE_MEMORY -u RUN_IN_CI_IMAGE_CPUS timeout 300 bash "${RUNNER}" "${w}/repo" \
+  env -u RUN_IN_CI_IMAGE_MEMORY -u RUN_IN_CI_IMAGE_CPUS RUN_IN_CI_IMAGE_MAX_AGE_DAYS=0 timeout 300 bash "${RUNNER}" "${w}/repo" \
     --engine "${_engine}" --image "${_image}" --memory "$1" --name "${_real_name}-$1" \
     -- python3 -c 'data = b"x" * (256 << 20); print("wrote", len(data))' >"${w}/real.out" 2>"${w}/err"
 }

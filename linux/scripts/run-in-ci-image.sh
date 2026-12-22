@@ -381,17 +381,23 @@ INNER="{ mkdir -p \"\${HOME}\" && git config --global --add safe.directory '*'; 
 if [ -z "${CI_USER}" ]; then
   ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; ${INNER}")
 else
-  # ctime, not mtime: a tool that restores old mtimes still changes it, so every file the run wrote goes back.
+  # What is in a volume stays there, as on a bind mount: a cargo target/ would cost tens of GB in each direction.
+  VOLUME_EXCLUDES=()
+  for volume in "${VOLUMES[@]}"; do
+    volume="${volume%/}"
+    case "${volume#*:}" in /workspace/?*) VOLUME_EXCLUDES+=("--exclude=./${volume#*:/workspace/}") ;; esac
+  done
+  # ctime also finds a file whose old mtime a tool restored; posix keeps an mtime's nanoseconds; tar's exit 1 only says a file changed meanwhile.
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
-  COPY_RUN='u="$1"; g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { echo "run-in-ci-image.sh: the image has no user $u" >&2; exit 2; }
-cp -a /host-checkout/. /workspace/ && chown -R "$u:$g" /workspace || { echo "run-in-ci-image.sh: could not copy the checkout for $u" >&2; exit 2; }
+  COPY_RUN='u="$1"; cmd="$2"; shift 2; g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { echo "run-in-ci-image.sh: the image has no user $u" >&2; exit 2; }
+(set -o pipefail; tar -C /host-checkout --format=posix --anchored --no-wildcards "$@" -cf - . | tar -C /workspace -xpf -) || [ "$?" -eq 1 ] && chown -R "$u:$g" /workspace || { echo "run-in-ci-image.sh: could not copy the checkout for $u" >&2; exit 2; }
 if [ -e /run/secrets/sccache_s3 ]; then install -m 600 -o "$u" -g "$g" /run/secrets/sccache_s3 /tmp/sccache_s3 && export SCCACHE_S3_SECRET_FILE=/tmp/sccache_s3 || exit 2; fi
 touch /tmp/run-in-ci-image.copied
-HOME="$h" setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$2"; rc=$?
-(cd /workspace && find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0 | tar --null -T - -cf - | tar -C /host-checkout -xf - --no-same-owner) \
+HOME="$h" setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"; rc=$?
+(cd /workspace && find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0 | tar --anchored --no-wildcards "$@" --null -T - -cf - | tar -C /host-checkout -xf - --no-same-owner) \
   || { echo "run-in-ci-image.sh: could not copy the run'"'"'s files back to the checkout" >&2; [ "$rc" -ne 0 ] || rc=2; }
 exit "$rc"'
-  ARGS+=("${IMAGE}" bash -c "${EMPTY_CHECK}; ${COPY_RUN}" run-in-ci-image "${CI_USER}" "${INNER}")
+  ARGS+=("${IMAGE}" bash -c "${EMPTY_CHECK}; ${COPY_RUN}" run-in-ci-image "${CI_USER}" "${INNER}" "${VOLUME_EXCLUDES[@]}")
 fi
 
 exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE_CMD[@]}" "$@"; }

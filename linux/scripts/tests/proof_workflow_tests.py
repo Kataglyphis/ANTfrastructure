@@ -621,8 +621,8 @@ class RunnerTests(
         self.assertEqual((run[run.index("--user") + 1], mounts), ("0:0", ["/host-checkout"]))
         self.assertEqual(run[-3:-1], ["run-in-ci-image", "ci"])
         self.assertNotIn("TAR_OPTIONS=--no-same-owner", run)
-        steps = ["cp -a /host-checkout/. /workspace/", 'chown -R "$u:$g" /workspace',
-                 'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$2"',
+        steps = ["tar -C /host-checkout", "tar -C /workspace -xpf -", 'chown -R "$u:$g" /workspace',
+                 'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"',
                  "find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0",
                  "tar -C /host-checkout -xf - --no-same-owner"]
         self.assertEqual(sorted(steps, key=script.find), steps)
