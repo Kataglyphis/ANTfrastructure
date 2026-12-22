@@ -4,6 +4,7 @@ set -u
 # test-deps: docs/scripts/*.py
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+t_skip_unless "ssh-keygen (openssh-client)" command -v ssh-keygen
 SCRIPTS="${TESTS_DIR}/.."
 PR="${SCRIPTS}/proof_receipt.py"
 WRAP="${SCRIPTS}/ci-proof-receipt.sh"

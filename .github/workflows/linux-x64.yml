@@ -66,6 +66,7 @@ jobs:
         if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: 'false'
           version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'
@@ -147,6 +148,7 @@ jobs:
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: 'false'
           version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
@@ -194,6 +196,7 @@ jobs:
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: 'false'
           version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
@@ -272,6 +275,7 @@ jobs:
         if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          enable-cache: 'false'
           version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'

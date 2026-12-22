@@ -5,8 +5,6 @@
 
 include_guard(GLOBAL)
 
-set(_KATAGLYPHIS_CRASH_DUMP_SOURCE "${CMAKE_CURRENT_LIST_DIR}/crash_dump/kataglyphis_crash_dump.cpp")
-
 # KATAGLYPHIS_CRASH_DUMP_DIR at run time turns an unhandled exception into a minidump and its frames on stderr.
 function(kataglyphis_add_crash_dump target)
   if(NOT TARGET "${target}")
@@ -26,10 +24,12 @@ function(kataglyphis_add_crash_dump target)
     message(WARNING "kataglyphis_add_crash_dump: '${target}' gets no crash reporter; it needs cl or clang-cl.")
     return()
   endif()
-  target_sources("${target}" PRIVATE "${_KATAGLYPHIS_CRASH_DUMP_SOURCE}")
+  # Read at call time: a directory whose include() the guard skipped never saw a variable set at include time.
+  set(_source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/crash_dump/kataglyphis_crash_dump.cpp")
+  target_sources("${target}" PRIVATE "${_source}")
   # The consumer's warning, lint, unity and module policies are for its own code.
   set_source_files_properties(
-    "${_KATAGLYPHIS_CRASH_DUMP_SOURCE}" TARGET_DIRECTORY "${target}"
+    "${_source}" TARGET_DIRECTORY "${target}"
     PROPERTIES COMPILE_OPTIONS "/w"
                SKIP_LINTING ON
                SKIP_PRECOMPILE_HEADERS ON

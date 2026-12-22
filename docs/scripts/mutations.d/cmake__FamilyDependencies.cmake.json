@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.family-deps-clang-cl-system",
+  "target": "cmake/FamilyDependencies.cmake",
+  "find": "STREQUAL \"MSVC\")\n        set(_system \"\")",
+  "replace": "STREQUAL \"MSVC\")\n        set(_system SYSTEM)",
+  "test": "bash linux/scripts/tests/test-cmake-family-dependencies.sh",
+  "why": "Under SYSTEM clang-cl misparses Abseil's function_ref.h."
+ },
+ {
+  "id": "lib.family-deps-absl-system",
+  "target": "cmake/FamilyDependencies.cmake",
+  "find": "      set(_system SYSTEM)\n      if(",
+  "replace": "      set(_system \"\")\n      if(",
+  "test": "bash linux/scripts/tests/test-cmake-family-dependencies.sh",
+  "why": "Without SYSTEM a consumer's -Werror fails on Abseil's headers."
+ },
+ {
+  "id": "lib.family-deps-gtest-hash",
+  "target": "cmake/FamilyDependencies.cmake",
+  "find": "        URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-family-dependencies.sh",
+  "why": "An unchecked archive would let a changed download into every suite."
+ },
+ {
+  "id": "lib.family-deps-unknown",
+  "target": "cmake/FamilyDependencies.cmake",
+  "find": "      message(FATAL_ERROR \"kataglyphis_declare_dependencies: the hub pins no",
+  "replace": "      message(WARNING \"kataglyphis_declare_dependencies: the hub pins no",
+  "test": "bash linux/scripts/tests/test-cmake-family-dependencies.sh",
+  "why": "A misspelt name must fail here, not later as an undeclared FetchContent package."
+ },
+ {
+  "id": "lib.family-deps-empty",
+  "target": "cmake/FamilyDependencies.cmake",
+  "find": "    message(FATAL_ERROR \"kataglyphis_declare_dependencies: name",
+  "replace": "    message(WARNING \"kataglyphis_declare_dependencies: name",
+  "test": "bash linux/scripts/tests/test-cmake-family-dependencies.sh",
+  "why": "A call that declares nothing is an unset list in the consumer."
+ }
+]

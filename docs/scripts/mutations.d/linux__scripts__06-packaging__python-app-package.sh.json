@@ -86,5 +86,21 @@
   "replace": "ARTIFACT_ID=\"${APP_ID}\"",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
   "why": "an AMD artifact must not collide with the CPU artifact"
+ },
+ {
+  "id": "packaging.python-app-flatpak-gpu",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "[ -z \"${required_provider}\" ] || err \"a GPU bundle has no Flatpak",
+  "replace": "true || err \"a GPU bundle has no Flatpak",
+  "test": "bash linux/scripts/tests/test-python-app-package-flatpak.sh",
+  "why": "A sandbox cannot see the host GPU runtime, so a GPU bundle must not become a Flatpak."
+ },
+ {
+  "id": "packaging.python-app-flatpak-wrapper-resolves-links",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "$(dirname \"$(readlink -f \"$0\")\")/bin/%s",
+  "replace": "$(dirname \"$0\")/bin/%s",
+  "test": "bash linux/scripts/tests/test-python-app-package-flatpak.sh",
+  "why": "/app/bin links into /app/lib, so the launcher must resolve the link to find its bundle."
  }
 ]

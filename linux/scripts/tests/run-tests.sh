@@ -46,8 +46,10 @@ if [ -n "${RUN_TESTS_RANGE:-}" ]; then
     echo "run-tests: the selector failed or picked nothing; running every suite" >&2
   fi
 fi
+# RUN_TESTS_ONLY: these suite files and no other; a name that matches none leaves nothing to run, which fails.
+for _name in ${RUN_TESTS_ONLY:-}; do PICKED["${_name}"]=1; done
 # A suite that drives run-tests.sh itself must not inherit this run's selection.
-unset RUN_TESTS_RANGE RUN_TESTS_TIER
+unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY
 
 SUITE_NAMES=()
 for suite in "${TESTS_DIR}"/test-*.sh; do

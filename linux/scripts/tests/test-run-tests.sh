@@ -154,4 +154,12 @@ t_assert_contains "${crlf}" "RC=0"
 t_assert_eq "test-crlf-a.sh test-crlf-b.sh" "$(_blocks "${crlf}")"
 rm -f "${_WORK}/tests/test-crlf-a.sh" "${_WORK}/tests/test-crlf-b.sh" "${_WORK}/fakebin/crlf-python"
 
+t_case "RUN_TESTS_ONLY runs the named suites and no other"
+_suite test-a.sh 0 ''; _suite test-b.sh 0 ''; _suite test-c.sh 0 ''
+only="$(_runner RUN_TESTS_JOBS=2 RUN_TESTS_ONLY="test-c.sh test-a.sh")"
+t_assert_contains "${only}" "RC=0"
+t_assert_eq "test-a.sh test-c.sh" "$(_blocks "${only}")"
+t_assert_contains "$(_runner RUN_TESTS_ONLY="test-gone.sh")" "RC=1" "a name that matches no suite runs nothing"
+rm -f "${_WORK}/tests/"test-[abc].sh
+
 t_summary

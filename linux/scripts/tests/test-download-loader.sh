@@ -67,7 +67,8 @@ t_assert_eq "function" "$(_run 'set -euo pipefail; SCRIPTS_ROOT="$1/linux/script
 t_case "Flutter retains its unverified fallback when the checkout has no checksum pin"
 _flutter_root="${WORK}/flutter-unverified/linux/scripts"
 mkdir -p "${_flutter_root}/05-frameworks/flutter" "${_flutter_root}/01-core"
-cp "${FLUTTER}" "${_flutter_root}/05-frameworks/flutter/setup-flutter.sh"
+# The CI image's /opt/scripts holds a checksum pin of its own, so the copy looks nowhere there.
+sed "s#/opt/scripts/core#${WORK}/no-image-scripts#g" "${FLUTTER}" > "${_flutter_root}/05-frameworks/flutter/setup-flutter.sh"
 cp "${HELPER}" "${_flutter_root}/01-core/download-loader.sh"
 DOWNLOAD_LOG="${WORK}/flutter-download"
 export DOWNLOAD_LOG
