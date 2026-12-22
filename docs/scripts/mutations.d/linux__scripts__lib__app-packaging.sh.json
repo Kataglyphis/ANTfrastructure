@@ -294,5 +294,21 @@
   "replace": "${APP_PACKAGING_BUNDLE_DIR-build/linux/${matrix_arch}/release/bundle}",
   "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
   "why": "An empty override retains the documented default Flutter tree rather than becoming an empty path."
+ },
+ {
+  "id": "packaging.flatpak-cmake-grants-permissions",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  \"finish-args\": [\n${finish_json}\n  ],\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "without finish-args a CMake flatpak gets no display, GPU or network"
+ },
+ {
+  "id": "packaging.flatpak-install-private-bus",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "DBUS_SYSTEM_BUS_ADDRESS=\"${bus}\" flatpak install",
+  "replace": "flatpak install",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "A user install asks malcontent on the system bus, which a CI container does not have."
  }
 ]

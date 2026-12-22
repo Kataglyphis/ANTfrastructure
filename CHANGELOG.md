@@ -105,6 +105,24 @@
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
 
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
+
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
 - `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
