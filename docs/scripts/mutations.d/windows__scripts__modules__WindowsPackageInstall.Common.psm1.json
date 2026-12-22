@@ -102,5 +102,29 @@
   "replace": "$again = @(if ($Upgrade) { , { & $silent $path \"/D=$root\" } })",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/nsis-upgrade-checked-again.json",
   "why": "a setup that breaks the program when it runs over an older install would pass"
+ },
+ {
+  "id": "windows-lane.msix-still-installed",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { if (Get-AppxPackage -Name $name) { throw 'the package is still installed' } }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-still-installed.json",
+  "why": "a package that Windows cannot remove would count as removed"
+ },
+ {
+  "id": "windows-lane.msix-signer-distrusted",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { Remove-Item -LiteralPath \"Cert:\\LocalMachine\\TrustedPeople\\$($trusted.Thumbprint)\" -ErrorAction Stop }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-signer-distrusted.json",
+  "why": "a later check on the same machine would trust whatever the test certificate signed"
+ },
+ {
+  "id": "windows-lane.msix-copy-is-installed",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { Add-AppxPackage -Path $signed ",
+  "replace": "        { Add-AppxPackage -Path $path ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-copy-is-installed.json",
+  "why": "Windows refuses an unsigned package, so three products' MSIX would never install"
  }
 ]
