@@ -29,6 +29,17 @@
   the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#418 on Linux and Android.
 - The bug and the fix are reproduced with the pinned cpuinfo source; no chain has built the library with the patch.
 
+## 2026-12-22 — CI installs the MSI and the setup of every Windows product
+
+- New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a
+  finished package on a throwaway Windows, start its program on a bare `PATH`, and uninstall it. Nothing may stay.
+  `Test-InstalledPackages.ps1` does that for a folder ([page](docs/windows-installed-package-check.md)).
+- `container-ci-windows.yml`: `installed-run-command` now installs an x64 product too, on the runner. The arm64 device
+  job installs each MSI as well, not just the setup `.exe`, and `run-command` can call `Assert-InstalledProgram`.
+- `New-PythonAppPackage.ps1` installs its MSI on hosted runners as well, not just in a container.
+- `Get-MsiRow` reads an MSI's tables, and `Invoke-NativeProbeProcess` takes `-WorkingDirectory`.
+- BACKLOG: CON360 is done; AccelerANTgine and OrchestrANT use the shared notices core.
+
 ## 2026-12-22 — The patch register follows its pull requests
 
 - WN1 is merged upstream as opencv#31834 and goes with the OpenCV release that has it.

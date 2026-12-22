@@ -52,6 +52,17 @@ Describe 'MSI license tables on a real database' {
             }
         }
 
+        It 'returns each row of a query as strings, numbers included' {
+            Invoke-InTestDir { param($dir)
+                $msi = Join-Path $dir 'rows.msi'
+                New-MsiLicenseTableFixture -Path $msi
+                $rows = @(Get-MsiRow -Path $msi -Query 'SELECT `File`, `Sequence` FROM `File` WHERE `FileName` = ''same.txt''')
+                Assert-Equal 'payloadB=2 payloadC=3' (($rows | ForEach-Object { $_ -join '=' }) -join ' ')
+                Assert-Equal 1 @(Get-MsiRow -Path $msi -Query 'SELECT `Cabinet` FROM `Media` WHERE `DiskId` = 1').Count
+                Assert-Equal 0 @(Get-MsiRow -Path $msi -Query 'SELECT `File` FROM `File` WHERE `FileName` = ''none''').Count
+            }
+        }
+
         It 'batches exact filename mappings across cabinets in one verifier call' {
             Invoke-InTestDir { param($dir)
                 $msi = Join-Path $dir 'batch.msi'; $verifier = Join-Path $dir 'verifier.py'

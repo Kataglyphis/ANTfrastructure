@@ -547,12 +547,11 @@ is the same file an x64 lane uses with `target-arch: amd64`:
 5. With a `run-command`, a second job on `windows-11-arm` downloads the product and runs that
    command in it natively. The hub's bundle device gate ([§ Verification](#verification)) is the
    other place an arm64 binary from the family executes.
-   - **Each `packages/*.exe` is installed there**, since the gate cannot see into it: silently
-     (`/S /D=<dir>`), emulated. Every `.exe` and `.dll` it laid down must be ARM64 (ARM64EC and
-     ARM64X count). Then `installed-run-command` runs in the install directory, if set
-     (AccelerANTgine: `./bin/AccelerANTgine.exe`), and the uninstaller runs in place (`_?=`).
-     It must leave no file behind but `Uninstall.exe`, which `_?=` keeps; the error lists each one.
-     A product without a setup `.exe` says so and passes.
+   - **Each MSI and setup `.exe` in `packages/` is installed there**, since the gate cannot see
+     into it. Every binary it laid down must be ARM64 (ARM64EC and ARM64X count), then
+     `installed-run-command` runs in the install folder, if set. The uninstall must leave
+     nothing behind but a setup's `Uninstall.exe`. A product without an installer says so and passes.
+     Details: [windows-installed-package-check.md](windows-installed-package-check.md).
 6. With a `test-artifact-dir` and a `test-command` (CON43, 2026-10-01), the build also stages
    test binaries. They get the same arch gate as the product, because Windows on Arm runs x64
    code transparently and an amd64 test would pass there by emulation. They are uploaded as
