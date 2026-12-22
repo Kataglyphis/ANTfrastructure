@@ -23,6 +23,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — One median for the perf-host text metrics
+
+- `linux/scripts/lib/perf-text.sh` holds the loop that AccelerANTgine's and OxidANT's `perf-host.sh` each wrote.
+  `perf_text_median RUNS COMMAND...` runs a text CLI RUNS times, reads the `<n> tokens, <ms> ms to the first,
+  <rate> tokens/s` line from each run's stderr and prints the median of both figures as one JSON object.
+- It fails closed. The copies ignored a crashed run unless it was the last, and a run with no figure line silently
+  moved the median to another run. Now either fails the command, so `quality-report.sh --perf-host` reports the run
+  incomplete.
+- `test-perf-text.sh` replays a plan through a stub CLI, and five recipes back it. `docs/fleet-health.md#perf-host`
+  documents the function.
+
+## 2026-12-22 — The CMake product driver takes -ContinueOnError
+
+- `Invoke-CmakeProductBuild.ps1 -ContinueOnError` opens the build context without `-StopOnError`, so a failed critical
+  step no longer ends the run. Every later step still runs, the summary lists each failure, and the exit code stays 1.
+  AccelerANTgine's `Build-Windows.ps1` had this switch before CON350, and the port lost it.
+- `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
+  `cmake-product-build.md` lists the switch.
+
 ## 2026-12-22 — One run-in-container.sh for every consumer
 
 - `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
