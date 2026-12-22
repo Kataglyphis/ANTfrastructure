@@ -194,4 +194,10 @@ OUT="$(bash "${SYNC}" --repo-root "${_d}" --check --ignore .not-managed 2>&1)"; 
 t_assert_eq "2" "${rc}" "a typo'd ignore name would silently protect nothing"
 t_assert_contains "${OUT}" "names nothing this script manages"
 
+t_case "the web shell's brand files are the pinned theme's; CI's preflight has no submodule and the Docs type check proves it"
+t_assert_contains "$(cat "${HUB}/.github/workflows/docs.yml")" "--manifest shared/web/theme.manifest --check"
+if [ -f "${HUB}/third_party/DocumANTation/style/brand.css" ]; then
+  t_assert_rc 0 bash "${SYNC}" --repo-root "${HUB}" --manifest "${HUB}/shared/web/theme.manifest" --check
+fi
+
 t_summary

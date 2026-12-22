@@ -119,8 +119,10 @@ class StageTests(unittest.TestCase):
         self.assertNotIn(':caption: Reference', self.index)
 
     def test_the_documentation_table_becomes_cards_before_the_other_sections(self) -> None:
-        self.assertIn('{grid-item-card} Lab\n:link: lab/README.html\n:link-type: url\n\nThe lab\n', self.index)
-        self.assertIn('{grid-item-card} Usage\n:link: docs/guide.html#usage\n:link-type: url\n\nWhat to type', self.index)
+        lab = '{grid-item-card} Lab\n:link: lab/README.html\n:link-type: url\n:link-alt: Lab\n\nThe lab\n'
+        self.assertIn(lab, self.index)
+        usage = '{grid-item-card} Usage\n:link: docs/guide.html#usage\n:link-type: url\n:link-alt: Usage\n\nWhat to type'
+        self.assertIn(usage, self.index)
         self.assertIn('- The hub: [hub page](https://hub.example/hub-guide.html)', self.index)
         for gone in ('| Topic |', '- Rules', 'This site'):
             self.assertNotIn(gone, self.index)
@@ -134,8 +136,10 @@ class StageTests(unittest.TestCase):
     def test_a_topic_that_repeats_the_title_is_not_shown_twice(self) -> None:
         page = S.StartPage(self.root, S.Linker(REPO, 'develop', self.pages, self.pages), api=True)
         cards = page.cards('## Documentation\n\n| lab | [x](lab/README.md) |\n')
-        self.assertIn('Lab\n:link: lab/README.html\n:link-type: url\n\n\n```', cards)
+        self.assertIn('Lab\n:link: lab/README.html\n:link-type: url\n:link-alt: Lab\n```', cards)
         self.assertIn('{grid-item-card} API reference\n:link: api/index.html', cards)
+        self.assertEqual(S.without_title('Scenes: how they load', 'Scenes'), 'How they load')
+        self.assertEqual(S.without_title('Scenes and lights', 'Scenes'), 'Scenes and lights')
 
     def test_shown_images_are_published_wherever_they_lie(self) -> None:
         self.assertTrue((self.dest / 'lab/plot.png').is_file())
@@ -160,7 +164,8 @@ class StageTests(unittest.TestCase):
         self.assertIn('[lab](../lab/README.md)', guide)
 
     def test_the_start_page_is_the_title_and_the_tagline_without_logo_or_badges(self) -> None:
-        self.assertTrue(self.index.startswith('# Thing\n\n<p class="hero-section">A calm tagline.</p>\n\nSee '))
+        hero = '```{rst-class} hero-section\nA calm tagline.\n```\n\n'
+        self.assertTrue(self.index.startswith(f'# Thing\n\n{hero}See '))
         for gone in ('<h1>', '<img src="images/logo.svg"', 'readme-badges', 'img.example'):
             self.assertNotIn(gone, self.index)
 

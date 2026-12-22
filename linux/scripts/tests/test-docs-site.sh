@@ -151,7 +151,11 @@ t_case "stage: the hub's .htaccess and 404 page go in, then the link gate passes
 _site plain
 t_assert_ok _stage "${SITE}"
 t_assert_eq "" "$(_staged docs-site.htaccess "${SITE}/.htaccess")"
-t_assert_eq "" "$(_staged docs-site-404.html "${SITE}/404.html")"
+page="$(cat "${SITE}/404.html")"
+t_assert_contains "${page}" '<a class="kg-button kg-button--primary" href="/">' "the hub's template"
+t_assert_contains "${page}" "--kg-page: light-dark(" "the brand's sheet is inside, as no address of it holds at every depth"
+t_assert_contains "${page}" "customElements.define('kg-sky'" "and so is the script that draws the sky"
+t_assert_eq "" "$(printf '%s\n' "${page}" | grep -F -e '/* brand.css */' -e '/* sky-compass.js */')" "no placeholder is left"
 
 t_case "stage: a site's own 404 page is kept"
 _site own404
