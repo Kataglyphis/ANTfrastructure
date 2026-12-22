@@ -62,9 +62,9 @@ Moved to [Windows sources, smoke tests and lane notes](windows-sources-and-smoke
 
 Moved to [Windows script reference](windows-script-reference.md#windows-script-reference).
 
-## Why the pin suite runs on a Windows runner, under Pester 3.4.0
+## Why the pin suite runs on a Windows runner, under the hub's Pester pin
 
-Moved to [Windows script reference](windows-script-reference.md#why-the-pin-suite-runs-on-a-windows-runner-under-pester-340).
+Moved to [Windows script reference](windows-script-reference.md#why-the-pin-suite-runs-on-a-windows-runner-under-the-hubs-pester-pin).
 
 ## Reusable module: WindowsContainerBuild.Reuse
 

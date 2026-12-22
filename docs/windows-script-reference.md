@@ -640,20 +640,18 @@ as the sccache probe: `PROBE_NONCE` (a re-run with an unchanged script otherwise
 replays an old verdict) and a `probe complete` marker check. `--no-cache` is not the alternative, it
 empties cache mounts (#96).
 
-## Why the pin suite runs on a Windows runner, under Pester 3.4.0
+## Why the pin suite runs on a Windows runner, under the hub's Pester pin
 
 Written here once because three consumers each carried a 40-line copy of it in their own
 `submodule-pins.yml`, and they had begun to disagree.
 
-- **Windows runner.** `.github/actions/run-pester-suite` installs **Pester 3.4.0** by default, the
-  dialect BeschleunigerBallett's Windows lane pins, and 3.4.0 is a Windows PowerShell-era module.
-  So the lane needs a **Windows** runner, not one of the cheaper `ubuntu-26.04` ones the rest of the
-  Linux jobs use.
+- **Pester follows the hub.** The workflow installs the checked-out hub's `PESTER_VERSION`
+  (`linux/scripts/01-core/versions.env`) unless a caller sets `pester-version`. A caller that pins
+  3.4.0, a Windows PowerShell-era module, needs the **Windows** runner.
 - **The suite is version-agnostic**: `shared/windows/tests/Submodule.Pins.Tests.ps1` asserts with
   `throw` rather than `Should`, verified under both 3.4.0 and 6.1.0. The action runs Pester 5.0.0 and
-  later through a Pester configuration, so a caller may pass `pester-version: '6.2.0'`. The lane can
-  then move to a cheaper runner; the workflow's `pester-version` and `runner` inputs are the switch,
-  and nothing else has to change.
+  later through a Pester configuration. Under the hub's pin the lane may move to a cheaper runner
+  through the `runner` input.
 - **The label is `windows-2025`, pinned**, not `windows-latest`. The alias resolves to windows-2025
   today, so pinning is a no-op right now; a future repoint would swap the OS image, and with it the
   Windows PowerShell 5.1 that Pester 3.4.0 needs, under a green build with no commit to blame.
