@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Exercises formatting-to-uv forwarding; it does not run a native formatter.
 
 BeforeAll {
@@ -34,7 +36,7 @@ Describe 'Locked formatting project' {
     Should -Invoke Initialize-UvVenv -ModuleName WindowsFormatting.Common -Times 0 -Exactly
   }
 
-  # Real files instead of a mocked Test-Path, so the suite also runs on Linux; one call must cover both CMake files.
+  # One call must cover both CMake files.
   It 'runs <Tool> <Mode> once over every file when the workspace has "<Has>"' -ForEach @(
     @{ Tool = 'gersemi'; Mode = '--check'; Has = '.gersemirc .cmake-format.yaml'; Options = '--warnings-as-errors --config'; Config = '.gersemirc' }
     @{ Tool = 'gersemi'; Mode = '--in-place'; Has = '.gersemirc'; Options = '--warnings-as-errors --config'; Config = '.gersemirc' }
