@@ -23,6 +23,34 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

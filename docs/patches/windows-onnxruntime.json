@@ -16,12 +16,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34747",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo1"
   ]
@@ -168,13 +168,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34750",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "new test fails without the fix on an RTX 2080"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo7"
   ]
@@ -190,14 +190,19 @@
    "windows/scripts/build/Build-OnnxFromSource.ps1::007-pybind"
   ],
   "class": "required",
-  "importance": "the free-threaded twin builds without the define",
+  "importance": "the cross-built free-threaded twin builds without the define",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "FindPython sets the define on Windows, and ORT passes on `Python::Module`'s definitions"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34777",
+     "upstream": "draft"
+    }
+   ],
+   "note": "CMake 4.4.5 and newer add no define when cross-compiling"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "build once without the edit, then drop it",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo8"
   ]
@@ -219,12 +224,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34752",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo9"
   ]
@@ -266,13 +271,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34751",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not rebuilt for ARM64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo11"
   ]
@@ -426,12 +431,12 @@
    "refs": [
     {
      "ref": "NVIDIA/cutlass#4133",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "n/a: CUTLASS follows ORT's deps.txt, no fix yet",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo18"
   ]
@@ -596,12 +601,16 @@
   "class": "workaround",
   "importance": "a NuGet DXC restore regenerates shaders that ship pre-built",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main renamed the target variable"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime-genai#3123",
+     "upstream": "draft"
+    }
+   ]
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a skip option",
-  "next": "issue asking for an option; our anchor misses main",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3123",
+  "next": "the owner marks #3123 ready",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo26"
   ]
@@ -622,12 +631,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3116",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]

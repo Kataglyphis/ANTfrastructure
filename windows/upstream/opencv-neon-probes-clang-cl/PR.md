@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Target | `opencv/opencv` `5.x` — filed as the draft [opencv#31836](https://github.com/opencv/opencv/pull/31836) |
+| Target | `opencv/opencv` `5.x` — filed as [opencv#31836](https://github.com/opencv/opencv/pull/31836) |
 | Patch | [`0001-cmake-checks-accept-clang-cl-in-the-NEON-dotprod-and.patch`](0001-cmake-checks-accept-clang-cl-in-the-NEON-dotprod-and.patch) |
 | Gates | no CLA/DCO · **title needs 🤖🤖🤖** if filed as an automated agent |
 | Related | [#25052](https://github.com/opencv/opencv/issues/25052) |

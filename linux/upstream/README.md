@@ -8,7 +8,7 @@ stay under `linux/scripts/patches/`, applied by the image build. The Windows lan
 | Directory | Upstream | Kind | Status |
 |---|---|---|---|
 | [`flutter-unwinder-cherry-pick`](flutter-unwinder-cherry-pick/ISSUE.md) | flutter/flutter | cherry-pick request for #196451 (a comment on #196402) | posted; waiting for the `cp:` labels |
-| [`litert-pybind11-header`](litert-pybind11-header/PR.md) | google-ai-edge/LiteRT | one-line CMake fix behind our patch 002 | posted as draft #13371 |
+| [`litert-pybind11-header`](litert-pybind11-header/PR.md) | google-ai-edge/LiteRT | one-line CMake fix behind our patch 002 | posted as #13371 |
 
 **Do not post anything here without the owner saying so.** A fix that upstream already merged gets a
 cherry-pick request, not a second issue: search the closed issues first.

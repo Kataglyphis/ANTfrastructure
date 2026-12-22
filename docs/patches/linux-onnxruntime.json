@@ -15,12 +15,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3115",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -37,12 +37,16 @@
   "class": "required",
   "importance": "the Android AAR build fails with current Gradle and JDK",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still pins 7.4.2"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34772",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release on AGP 8",
-  "next": "issue with the patch; AGP version is theirs",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling"
   ]
@@ -86,13 +90,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34749",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not built on `main`; #34516 covers only x64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the guard",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed"
   ]
@@ -135,13 +139,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34748",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not rebuilt with the fix on `main`"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -151,43 +155,21 @@
   "group": "linux-onnxruntime",
   "lane": "linux",
   "repo": "microsoft/cpp_client_telemetry",
-  "change": "telemetry off: the 1DS SDK's sqlite fails GCC 16 -Werror",
+  "change": "telemetry off",
   "paths": [
    "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry"
   ],
-  "class": "workaround",
-  "importance": "the build fails in the vendored sqlite",
+  "class": "policy",
+  "importance": "telemetry stays off",
   "status": {
-   "state": "not-filed",
+   "state": "wont-file",
    "refs": [],
-   "note": "warning never captured"
+   "note": "the sqlite warning does not reproduce with v1.31.1"
   },
   "retired_by": "n/a: telemetry stays off by policy",
-  "next": "capture the GCC 16 warning, then report",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
-  ]
- },
- {
-  "id": "102",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "google/dawn",
-  "change": "`-Wno-error=invalid-constexpr` for Dawn under GCC 16",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh::-Wno-error=invalid-constexpr"
-  ],
-  "class": "workaround",
-  "importance": "the WebGPU build fails on a constexpr diagnostic",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "diagnostic never captured"
-  },
-  "retired_by": "n/a: no defect named yet",
-  "next": "capture the diagnostic, then file with Dawn",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -227,12 +209,17 @@
   "class": "required",
   "importance": "deleting through OrtNodeComputeInfo is undefined behaviour at cleanup",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "PRs are for collaborators only"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#205",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor",
-  "next": "issue with the patch attached",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -250,11 +237,17 @@
   "class": "required",
   "importance": "the kernel registry leaks and its creation races",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#204",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit owning its registry",
-  "next": "issue with the patch, together with 104",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -294,12 +287,17 @@
   "class": "policy",
   "importance": "unhashed downloads enter the build",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "eleven entries, no URL_HASH"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#203",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "n/a: our seeds stay under the hash rule",
-  "next": "issue asking for URL_HASH",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -320,12 +318,12 @@
    "refs": [
     {
      "ref": "onnxruntime/onnxruntime-qnn#1327",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ORT_QNN_EP_VERSION at the first release without the import",
-  "next": "sign the CLA, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
   ]
@@ -392,12 +390,12 @@
    "refs": [
     {
      "ref": "guidance-ai/llguidance#506",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance",
-  "next": "mark it ready; ask GenAI to re-pin after the merge",
+  "next": "address review feedback; ask GenAI to re-pin after the merge",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
   ]

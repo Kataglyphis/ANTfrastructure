@@ -15,12 +15,12 @@
    "refs": [
     {
      "ref": "opencv/opencv#31834",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "OPENCV_VERSION at the first release with the FindONNX fix",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn1"
   ]
@@ -41,7 +41,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31836",
-     "upstream": "draft"
+     "upstream": "open"
     },
     {
      "ref": "opencv/opencv#25052",
@@ -50,7 +50,7 @@
    ]
   },
   "retired_by": "OPENCV_VERSION at the first release whose probes accept clang-cl",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn2"
   ]
@@ -132,12 +132,16 @@
   "class": "workaround",
   "importance": "`arm_neon.h` fails with a `__builtin_bit_cast` error on arm64",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "the issue draft is in out/"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31852",
+     "upstream": "draft"
+    }
+   ]
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "file the issue proposing a rename",
+  "retired_by": "OPENCV_VERSION at the first release with #31852",
+  "next": "the owner marks #31852 ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn6"
   ]
@@ -158,7 +162,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31836",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "WN2's PR; it leaves out bf16 and i8mm"
@@ -270,12 +274,12 @@
    "refs": [
     {
      "ref": "opencv/opencv_contrib#4334",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "OPENCV_VERSION at the first release with an ARM64 popcount",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn12"
   ]
@@ -296,14 +300,41 @@
    "refs": [
     {
      "ref": "opencv/opencv_contrib#4333",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "OPENCV_VERSION at the first release with the clang guard",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn13"
+  ]
+ },
+ {
+  "id": "WN54",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "bundled libpng raised to 1.6.59",
+  "paths": [
+   "windows/scripts/patches/opencv/002-libpng-1.6.59.patch"
+  ],
+  "class": "policy",
+  "importance": "the bundled libpng 1.6.57 has CVE-2026-46675",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31381",
+     "upstream": "merged"
+    }
+   ],
+   "note": "on 4.x only; 5.x bundles 1.6.57"
+  },
+  "retired_by": "OPENCV_VERSION at a release bundling libpng 1.6.59",
+  "next": "drop it at that release",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn54"
   ]
  },
  {
@@ -322,13 +353,12 @@
    "refs": [
     {
      "ref": "iree-org/iree#25531",
-     "upstream": "draft"
+     "upstream": "open"
     }
-   ],
-   "note": "build-verified on current main; see PR body"
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with the x64 match",
-  "next": "owner opens the draft; accept the Google CLA when the bot asks",
+  "next": "address feedback on #25531",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn14"
   ]
@@ -349,13 +379,12 @@
    "refs": [
     {
      "ref": "iree-org/iree#25532",
-     "upstream": "draft"
+     "upstream": "open"
     }
-   ],
-   "note": "build-verified on current main; see PR body"
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with the linkage fix",
-  "next": "owner opens the draft; accept the Google CLA when the bot asks",
+  "next": "address feedback on #25532",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn15"
   ]
@@ -376,12 +405,12 @@
    "refs": [
     {
      "ref": "iree-org/iree#25538",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "IREE_VERSION at the first release with a MASM variable",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn16"
   ]
@@ -402,12 +431,12 @@
    "refs": [
     {
      "ref": "iree-org/iree#25536",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "IREE_VERSION at the first release with the configured Python",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -449,13 +478,13 @@
    "refs": [
     {
      "ref": "iree-org/iree#25535",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "no HIP device to test on"
   },
   "retired_by": "IREE_VERSION at the first release that knows the versioned DLLs",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn19"
   ]
@@ -499,10 +528,11 @@
   "importance": "the wheel build loses the egg-info it just made",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "one wheel build runs egg_info once; not reproducible outside"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "reduce to a repro outside our tree, then file",
+  "next": "drop it after an IREE wheel build without it",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn21"
   ]
@@ -519,16 +549,16 @@
   "class": "required",
   "importance": "the `cpXYt` twin builds abi3 modules it cannot load",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25537",
-     "upstream": "draft"
+     "upstream": "merged"
     }
    ]
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "mark it ready",
+  "retired_by": "IREE_VERSION at the first release with #25537",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -545,16 +575,16 @@
   "class": "required",
   "importance": "every Windows cross build misses its host tools",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25534",
-     "upstream": "draft"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "IREE_VERSION at the first release that adds `.exe`",
-  "next": "mark it ready",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn23"
   ]
@@ -867,17 +897,9 @@
   ],
   "class": "workaround",
   "importance": "MIGraphX's configure fails on a file the dist lacks",
-  "status": {
-   "state": "not-filed",
-   "refs": [
-    {
-     "ref": "ROCm/TheRock#8608",
-     "upstream": "draft"
-    }
-   ]
-  },
+  "status": {"state": "filed", "refs": [{"ref": "ROCm/TheRock#10906", "upstream": "open"}, {"ref": "ROCm/TheRock#10907", "upstream": "open"}, {"ref": "ROCm/TheRock#8608", "upstream": "draft"}], "note": "#8608 is AMD's scratch PR"},
   "retired_by": "ROCM_WINDOWS_RELEASE at the first release shipping the natvis",
-  "next": "file a short issue",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-native.md#wn37"
   ]
@@ -1003,18 +1025,19 @@
   "group": "windows-rocm",
   "lane": "windows",
   "repo": "ggml-org/llama.cpp",
-  "change": "`-Wno-error=incompatible-pointer-types` and two warning flags",
+  "change": "`-Wno-ignored-attributes` and `-Wno-nested-anon-types`",
   "paths": [
-   "windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-error=incompatible-pointer-types"
+   "windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-ignored-attributes"
   ],
-  "class": "workaround",
-  "importance": "AMD clang errors out on the HIP build",
+  "class": "optimisation",
+  "importance": "over 100k warning lines per HIP build",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "wont-file",
+   "refs": [],
+   "note": "log noise from MSVC headers"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "build without the flag to name file and line, then file",
+  "retired_by": "n/a: log noise, not a defect",
+  "next": "keep",
   "evidence": [
    "docs/upstream-windows-native.md#wn43"
   ]
@@ -1081,7 +1104,7 @@
    "windows/scripts/modules/WindowsSlang.Common.psm1::depthTexturePatches"
   ],
   "class": "workaround",
-  "importance": "WGSL output drops `@location` and fails validation",
+  "importance": "the validator rejects `@location` gaps that naga accepts",
   "status": {
    "state": "not-filed",
    "refs": [
@@ -1089,10 +1112,11 @@
      "ref": "shader-slang/slang#10802",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "naga 31 accepts the 2026.23.1 output"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "reduce to a minimal shader on the pin, then join or open an issue",
+  "next": "narrow the validator to entry-point structs; declare DepthTexture2D",
   "evidence": [
    "docs/upstream-windows-native.md#wn46"
   ]

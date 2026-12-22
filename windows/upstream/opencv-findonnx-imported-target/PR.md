@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Target | `opencv/opencv` `5.x` — filed as the draft [opencv#31834](https://github.com/opencv/opencv/pull/31834) |
+| Target | `opencv/opencv` `5.x` — filed as [opencv#31834](https://github.com/opencv/opencv/pull/31834) |
 | Patch | [`0001-FindONNX-use-add_library-for-the-imported-target.patch`](0001-FindONNX-use-add_library-for-the-imported-target.patch) |
 | Gates | no CLA/DCO · **title needs 🤖🤖🤖** if filed as an automated agent |
 
