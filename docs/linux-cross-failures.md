@@ -695,32 +695,38 @@ a second list:
 | `build_python.sh _python_cross_stage_target_dev_pkgs` | `cpython_ext_dev_packages` + `cpython_ext_dev_packages_required` | one atomic apt install, then a per-package `dpkg-query`; a missing REQUIRED package is **fatal** |
 | `build_python.sh _python_dynload_audit` | `cpython_ext_modules` | audits each staged `lib-dynload`; a missing `.so` **warns**, on every row |
 
-The class column therefore governs the *package*, not the `.so`. The audit is
-warn-only on purpose: promoting the required rows to fatal there flips all three
-arches at once and only a cross rebuild can price that, so the decision stays
-open rather than being smuggled in with a refactor. The free-threaded trees are the
+The class column governs the *package*, not the `.so`. The audit only warns:
+making the required rows fatal there would flip all three arches at once, and
+only a cross rebuild can price that. The free-threaded trees are the
 exception: they ship as the image's runtime interpreter, so a missing `_ssl`,
 `_hashlib`, `_sqlite3`, `zlib`, `_bz2`, `_lzma` or `_ctypes` is fatal there
 ([`consumer-image-contract.md` § The free-threaded Python](consumer-image-contract.md#the-free-threaded-python)).
-Earlier the audit
-carried its own hand-written array instead — seven modules that had never gained
-`readline` after LOG23 added it to the table, which is the same desync in
-miniature.
 
 **The parsing trap.** `build_python.sh` runs under `IFS=$'\n\t'`, where an
 unpinned `read` does not split on spaces: a row naming two modules
-(`libssl-dev required _ssl _hashlib`) would arrive as one word and the audit
-would look for an extension called `_ssl _hashlib`. Every accessor in the table
-file pins `IFS=' '` on its `read` for exactly that reason, and
+(`libssl-dev required _ssl _hashlib`) would arrive as one word. Every accessor in
+the table file therefore pins `IFS=' '` on its `read`, and
 `tests/test-cpython-ext-table.sh` runs `cpython_ext_modules` and
 `cpython_ext_dev_packages` under both values of `IFS`.
 
-**What only a real build shows.** Whether the five modules the audit gained (`_zstd`, `readline`, `_curses`, `_uuid`, `_decimal`) actually land in
-`lib-dynload` on arm64 and riscv64. Four of them are `optional` rows and
-`readline` is `required`, which makes its package fatal at the install step, not
-its `.so`. The audit warns on every row, so a warning there is information, not
-a failure, and the toolchain smoke's own stdlib battery is what turns a
-genuinely broken interpreter red.
+**What only a real build shows.** Whether `_zstd`, `readline`, `_curses`, `_uuid`
+and `_decimal` land in `lib-dynload` on arm64 and riscv64. The audit's warning is
+information; the toolchain smoke's own stdlib battery turns a broken interpreter
+red.
+
+### `Could not run sizeof test binary`
+
+**Symptom.** Meson stops with this error while it configures numpy for the
+free-threaded Python. Only riscv64 compiles numpy for it, so only that arch fails.
+
+**Cause.** The test binary needs `libpython3.15t.so.1.0`, and the loader does not
+search `/opt/python-freethreaded/lib`. CPython's configure links libpython into
+everything built against it when `ANDROID_API_LEVEL` is set, and `versions.env`
+exports it.
+
+**Fix.** The torch stage runs `free-threaded-sysconfig-tools.py fix`, which takes
+the library out of every file but the `-embed` one. Do not put the folder on the
+loader's path instead: it also holds a `libpython3.so`.
 
 ### The delete guard denies its own legitimate work
 

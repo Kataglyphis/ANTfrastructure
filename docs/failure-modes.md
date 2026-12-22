@@ -226,6 +226,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [apt: `libc6:i386` install is unsatisfiable after an archive/ports drift](linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift)
 - [Windows CPython zlib-ng loses AVX-512 features](linux-cross-failures.md#windows-cpython-zlib-ng-loses-avx-512-features)
 - [A from-source CPython silently drops an extension module](linux-cross-failures.md#a-from-source-cpython-silently-drops-an-extension-module)
+- [`Could not run sizeof test binary`](linux-cross-failures.md#could-not-run-sizeof-test-binary)
 - [The delete guard denies its own legitimate work](linux-cross-failures.md#the-delete-guard-denies-its-own-legitimate-work)
 - [OpenCV: `std::complex` breaks on a shadowed `complex.h`](linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh)
 - [A smoke that never passed and always excused itself](linux-cross-failures.md#a-smoke-that-never-passed-and-always-excused-itself)

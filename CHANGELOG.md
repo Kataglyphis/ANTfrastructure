@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
+
+- The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
+  because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
+  `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
+  the config Makefile and `python3.15t-config`. `check` names each file and value that is left.
+- In the amd64 image of the day, Meson's sizeof probe failed before `fix` and passed after it.
+- `test-free-threaded-sysconfig-tools.sh` (34 assertions) and nine recipes.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
