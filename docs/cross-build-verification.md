@@ -1295,7 +1295,7 @@ counted in the summary. Anything that is not that exact quadruple still
 FAILS. (KNOWN_DRIFT is empty on 2026-09-25: no case is tolerated.) It uses each module's __version__ (the actual runtime
 version) -- which for onnxruntime intentionally differs from its pip dist
 metadata (source-built lib vs locked wheel; the build pin governs). Also
-asserts the torch/vision build VARIANT (+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
+asserts the torch/vision build VARIANT (+openblas/+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.

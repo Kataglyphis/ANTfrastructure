@@ -46,5 +46,21 @@
   "replace": "\"${FLUTTER_ROOT}/bin/flutter\"",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "flutter, as root, would restore the gradle-wrapper tarball's owner ids, which rootless BuildKit cannot map, and fail the package stage"
+ },
+ {
+  "id": "flet-build.engine-frontend-server-own-arch",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  fc_own_arch_frontend_server \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the client build downloads Google's arm64 engine, whose frontend server is x86-64; the image gate finds it hours later"
+ },
+ {
+  "id": "flet-build.engine-frontend-server-checked",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    assert_elf_arch \"${copy}\" \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a Dart SDK of another arch would be copied over the archive's file and pass"
  }
 ]
