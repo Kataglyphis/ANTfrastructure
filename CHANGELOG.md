@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The CMake product driver reports Windows coverage
+
+- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
+  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
+  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
+  floor. The step fails on no profile, on a missing object, and on cover under the floor.
+- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
+  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

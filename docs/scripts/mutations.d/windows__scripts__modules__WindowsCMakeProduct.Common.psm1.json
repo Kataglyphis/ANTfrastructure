@@ -198,5 +198,53 @@
   "replace": "-StopOnError",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "-ContinueOnError would still end the run at the first failed critical step, hiding every later failure"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-floor",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($null -ne $floor -and $percent -lt [double]$floor) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "line cover under Coverage.MinLinePercent would pass the run"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-profile-per-process",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "Join-Path $profiles '%p-%m.profraw'",
+  "replace": "Join-Path $profiles 'default.profraw'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "parallel test processes would write one profile file and lose each other's counts"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-stale-profiles",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (Test-Path -LiteralPath $profiles) { Remove-Item -LiteralPath $profiles -Recurse -Force }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an earlier run's profiles would reach the merge and count code this run never executed"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-row-only",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "$covered = $Product.Options['Coverage'] -and $Row.Name -eq (Get-ConfigValue -Config $Product.Settings -Path 'Tests.Row')",
+  "replace": "$covered = $Product.Options['Coverage']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the instrumentation would reach the product and benchmark builds, slowing and bloating what ships"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-missing-object",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($missing.Count -gt 0) { throw \"Coverage.Objects not in",
+  "replace": "if ($false) { throw \"Coverage.Objects not in",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a renamed test binary would drop out of the report silently and the cover would look higher"
+ },
+ {
+  "id": "windows-lane.cmake-product-coverage-refuses-cross",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($Product.Options['Coverage'] -and ($Product.IsCross -or $Product.Options['SkipTests'])) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "-Coverage on a cross build or with -SkipTests would fail late, after the build, on no profiles"
  }
 ]

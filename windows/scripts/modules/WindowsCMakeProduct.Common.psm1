@@ -15,15 +15,16 @@ foreach ($sibling in 'WindowsScripts.Shared', 'WindowsBuild.Common', 'WindowsCon
 
 $script:Owner = 'Invoke-CmakeProductBuild.ps1'
 $script:HubRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..' '..' '..'))
-$script:GateKinds = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Benchmarks')
+$script:GateKinds = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Benchmarks')
 $script:SettingKeys = @{
-    '' = 'Build', 'Format', 'ClangTidy', 'Tests', 'Benchmarks', 'Bundle', 'StageTests', 'Msix', 'WarningCensus', 'Hooks'
+    '' = 'Build', 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Benchmarks', 'Bundle', 'StageTests', 'Msix', 'WarningCensus', 'Hooks'
     'Build' = 'WorkspaceRootEnv', 'LogDir', 'FastBuildDir', 'LlvmBinPath', 'BuildOutputLogDir', 'Order', 'ProductRow',
         'CrossConfigurations', 'CrossConfigureArgs', 'Toolchain', 'CriticalGates', 'StopProcesses', 'EarlyWebDavDownload', 'Configurations'
     'Build.Toolchain' = 'Tools', 'Required'
     'Format' = 'Mode', 'CmakeExcludePattern'
     'ClangTidy' = 'Row', 'Checks', 'Extension', 'PreferCompilerTidy', 'FallbackModuleImportPattern'
     'Tests' = 'Row', 'AsanOptions'
+    'Coverage' = 'ConfigureArgs', 'Objects', 'IgnoreRegex', 'MinLinePercent'
     'Benchmarks' = 'Row', 'Exe', 'Args'
     'Bundle' = 'RequireCompleteInstall', 'ForbidBuildTimeFiles', 'PeHardening'
     'StageTests' = 'ConfigureArgs', 'CrossConfigureArgs', 'SearchBuildBin', 'Suites', 'DebugSuite', 'Directories', 'Files'
@@ -155,6 +156,19 @@ function Assert-CmakeProductSettings {
     Assert-CmakeProductReferences -Config $Config -Source $Source -Order $order
     Assert-CmakeProductSuites -Config $Config -Source $Source -Order $order
     Assert-CmakeProductValues -Config $Config -Source $Source
+    Assert-CmakeProductCoverage -Config $Config -Source $Source
+}
+
+# Coverage profiles Tests.Row's run, so it needs that row and the binaries llvm-cov reads; a floor is a percentage.
+function Assert-CmakeProductCoverage([System.Collections.IDictionary]$Config, [string]$Source) {
+    $coverage = $Config['Coverage']
+    if ($null -eq $coverage) { return }
+    if (-not (Get-ConfigValue -Config $Config -Path 'Tests.Row')) { throw "$Source sets Coverage without Tests.Row, the configuration whose test run it profiles" }
+    if (@(Get-CmakeProductList -Config $Config -Path 'Coverage.Objects').Count -eq 0) { throw "$Source gives Coverage no Objects, the test binaries llvm-cov reads" }
+    $floor = $coverage['MinLinePercent']
+    if ($null -ne $floor -and -not ($floor -is [ValueType] -and [double]$floor -ge 0 -and [double]$floor -le 100)) {
+        throw "$Source sets Coverage.MinLinePercent to '$floor', not a number from 0 to 100"
+    }
 }
 
 <#
@@ -286,8 +300,12 @@ function New-CmakeProductState {
 function Assert-CmakeProductSelection {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Product)
-    foreach ($section in 'WarningCensus', 'StageTests') {
+    foreach ($section in 'WarningCensus', 'StageTests', 'Coverage') {
         if ($Product.Options[$section] -and $null -eq $Product.Settings[$section]) { throw "-$section needs a $section section in $($Product.ConfigPath)" }
+    }
+    # The profiles come from the test run here, which a cross build and -SkipTests leave out.
+    if ($Product.Options['Coverage'] -and ($Product.IsCross -or $Product.Options['SkipTests'])) {
+        throw "-Coverage profiles the test run on this host, so it takes neither a cross -TargetArch nor -SkipTests"
     }
     if (-not $Product.IsCross) { return }
     $cross = @(Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigurations')
@@ -343,6 +361,7 @@ function Get-CmakeProductRowSteps([pscustomobject]$Product, [string]$Name) {
     if (-not $options['SkipTidy'] -and (& $owns 'ClangTidy.Row')) { New-CmakeProductStep 'clang-tidy (Src)' 'Tidy' $Name (Test-CmakeProductCriticalGate $Product 'ClangTidy') }
     # A cross build's tests run on the target, from the staged tree.
     if ($native -and -not $options['SkipTests'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Tests: $Name" 'Tests' $Name (Test-CmakeProductCriticalGate $Product 'Tests') }
+    if ($options['Coverage'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Coverage: $Name" 'Coverage' $Name (Test-CmakeProductCriticalGate $Product 'Coverage') }
     if ($native -and -not $options['SkipPerfTests'] -and (& $owns 'Benchmarks.Row')) { New-CmakeProductStep 'Benchmarks' 'Benchmarks' $Name (Test-CmakeProductCriticalGate $Product 'Benchmarks') }
     if ($Name -eq $Product.ProductRow) { Get-CmakeProductProducerSteps $Product }
     if ($Product.FastRoot) { New-CmakeProductStep "Sync $Name artifacts" 'Sync' $Name }
@@ -389,11 +408,13 @@ function Get-CmakeProductConfigureArgs {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][pscustomobject]$Product, [Parameter(Mandatory)][pscustomobject]$Row, [string[]]$HookArgs = @())
     $staged = $Product.StageTests -and $Row.Name -eq $Product.ProductRow
+    $covered = $Product.Options['Coverage'] -and $Row.Name -eq (Get-ConfigValue -Config $Product.Settings -Path 'Tests.Row')
     $flags = @{}
     foreach ($name in Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigureArgs') { $flags[$name] = $true }
     return @(
         $Row.ConfigureArgs
         $HookArgs
+        if ($covered) { Get-CmakeProductList -Config $Product.Settings -Path 'Coverage.ConfigureArgs' }
         if ($staged) { Get-CmakeProductList -Config $Product.Settings -Path 'StageTests.ConfigureArgs' }
         if ($staged -and $Product.IsCross) { Get-CmakeProductList -Config $Product.Settings -Path 'StageTests.CrossConfigureArgs' }
         Get-CrossConfigureArgs -Arch $Product.Arch @flags
@@ -646,9 +667,76 @@ function Invoke-CmakeProductTests([pscustomobject]$Product, [pscustomobject]$Ste
     # The hub logs sanitizer reports to files beside the tests; a later log_path wins, so they reach ctest's output.
     $asan = Get-ConfigValue -Config $Product.Settings -Path 'Tests.AsanOptions'
     if ($asan) { $environment['ASAN_OPTIONS'] = $asan }
+    if ($Product.Options['Coverage']) {
+        $profiles = Get-CmakeProductCoverageProfileDir $row
+        if (Test-Path -LiteralPath $profiles) { Remove-Item -LiteralPath $profiles -Recurse -Force }
+        $null = New-Item -ItemType Directory -Force -Path $profiles
+        # %p and %m: one file per process and binary, so parallel ctest runs never write the same profile.
+        $environment['LLVM_PROFILE_FILE'] = Join-Path $profiles '%p-%m.profraw'
+    }
     Invoke-WithProcessEnvironment -Environment $environment -ScriptBlock {
         Invoke-CtestDiscoveredTests -Context $Product.Context -BuildRoot $row.BuildPath -Configuration $row.Configuration -RuntimeFlavor 'Clang'
     }
+}
+
+function Get-CmakeProductCoverageProfileDir([pscustomobject]$Row) { return Join-Path $Row.BuildPath 'coverage-profiles' }
+
+# The LLVM tool beside the configured clang, or the one on PATH when Build.LlvmBinPath names none.
+function Resolve-CmakeProductLlvmTool([pscustomobject]$Product, [string]$Name) {
+    if ($Product.LlvmBinPath) {
+        $path = Join-Path $Product.LlvmBinPath "$Name.exe"
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+    return $Name
+}
+
+# The TOTAL row's line cover, the tenth column of llvm-cov report: regions (3), functions (3), lines (3).
+function Get-CmakeProductCoverageLinePercent([string[]]$Report) {
+    $total = @($Report | Where-Object { $_ -match '^TOTAL\s' }) | Select-Object -Last 1
+    if (-not $total) { throw 'llvm-cov report printed no TOTAL row' }
+    $fields = @(-split $total)
+    if ($fields.Count -lt 10 -or $fields[9] -notmatch '^([0-9.]+)%$') { throw "llvm-cov report's TOTAL row has no line cover: $total" }
+    return [double]$Matches[1]
+}
+
+<#
+.SYNOPSIS
+    Merges Tests.Row's profiles and writes the line cover of Coverage.Objects under <LogDir>\coverage.
+.DESCRIPTION
+    coverage.profdata, report.txt (llvm-cov report) and coverage.lcov; Coverage.IgnoreRegex leaves files out of both. A run
+    that wrote no profile, a missing object, or line cover under Coverage.MinLinePercent throws.
+#>
+function Invoke-CmakeProductCoverage([pscustomobject]$Product, [pscustomobject]$Step) {
+    $context = $Product.Context
+    $coverage = $Product.Settings['Coverage']
+    $row = $Product.Rows[$Step.Row]
+    $profiles = @(Get-ChildItem -LiteralPath (Get-CmakeProductCoverageProfileDir $row) -Filter '*.profraw' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    if ($profiles.Count -eq 0) { throw "No test wrote a profile under $(Get-CmakeProductCoverageProfileDir $row); does Coverage.ConfigureArgs instrument $($Step.Row)?" }
+    $found = [ordered]@{}
+    foreach ($name in @($coverage['Objects'])) { $found[$name] = Resolve-TestExecutable -BuildRoot $row.BuildPath -ExecutableName $name }
+    $missing = @($found.Keys | Where-Object { -not $found[$_] })
+    if ($missing.Count -gt 0) { throw "Coverage.Objects not in $($row.BuildPath): $($missing -join ', ')" }
+    $objects = @($found.Values)
+    $logs = if ([IO.Path]::IsPathRooted($Product.LogDir)) { $Product.LogDir } else { Join-Path $Product.Workspace $Product.LogDir }
+    $out = Join-Path $logs 'coverage'
+    $null = New-Item -ItemType Directory -Force -Path $out
+    $profdata = Join-Path $out 'coverage.profdata'
+    $null = Invoke-BuildExternal -Context $context -File (Resolve-CmakeProductLlvmTool $Product 'llvm-profdata') -Parameters (@('merge', '-sparse') + $profiles + @('-o', $profdata))
+    $common = @($objects[0]) + @($objects | Select-Object -Skip 1 | ForEach-Object { '-object', $_ }) + @("-instr-profile=$profdata")
+    if ($coverage['IgnoreRegex']) { $common += "-ignore-filename-regex=$($coverage['IgnoreRegex'])" }
+    $cov = Resolve-CmakeProductLlvmTool $Product 'llvm-cov'
+    $report = [System.Collections.Generic.List[string]]::new()
+    $null = Invoke-BuildExternal -Context $context -File $cov -Parameters (@('report') + $common) -OutputBuffer $report
+    [IO.File]::WriteAllLines((Join-Path $out 'report.txt'), [string[]]$report)
+    # The lcov text runs to megabytes, so it goes to its file and not line by line through the build log.
+    $lcov = Join-Path $out 'coverage.lcov'
+    Write-BuildLog -Context $context -Message "CMD: $cov export -format=lcov $($common -join ' ') > $lcov"
+    & $cov export -format=lcov @common > $lcov
+    if ($LASTEXITCODE -ne 0) { throw "llvm-cov export exited $LASTEXITCODE" }
+    $percent = Get-CmakeProductCoverageLinePercent $report
+    Write-BuildLog -Context $context -Message "Coverage: $percent% of lines over $($objects.Count) binaries from $($profiles.Count) profiles; $out"
+    $floor = $coverage['MinLinePercent']
+    if ($null -ne $floor -and $percent -lt [double]$floor) { throw "Line cover $percent% is under Coverage.MinLinePercent $floor%" }
 }
 
 function Invoke-CmakeProductBenchmarks([pscustomobject]$Product, [pscustomobject]$Step) {

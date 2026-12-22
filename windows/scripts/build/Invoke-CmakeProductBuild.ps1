@@ -46,6 +46,8 @@ param(
     [switch]$WarningCensus,
     # Past a failed critical step too, so one local run lists every failure; the exit code is still 1.
     [switch]$ContinueOnError,
+    # Instruments Tests.Row with Coverage.ConfigureArgs and reports its test run's line cover; needs a Coverage section.
+    [switch]$Coverage,
     [hashtable]$HookArguments = @{}
 )
 

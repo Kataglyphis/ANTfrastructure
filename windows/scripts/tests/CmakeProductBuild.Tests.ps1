@@ -45,6 +45,7 @@ function script:New-CmakeProductConfig {
         Format = @{ Mode = 'check' }
         ClangTidy = @{ Row = 'debug' }
         Tests = @{ Row = 'debug' }
+        Coverage = @{ ConfigureArgs = @('-DCOV=ON'); Objects = @('core_test.exe', 'debug_test.exe'); IgnoreRegex = 'third_party' }
         Benchmarks = @{ Row = 'profile'; Exe = 'bench.exe' }
         Bundle = @{ PeHardening = $true }
         WarningCensus = @{ Census = 'census.txt' }
@@ -137,7 +138,11 @@ Describe 'Read-CmakeProductSettings' {
                 @{ Change = { param($c) $c['Hooks'] = @{ PreConfigure = @{ ghost = 'Invoke-Nothing' } } }; Pattern = "names 'ghost' in Hooks\.PreConfigure, which Build\.Order does not list$" }
                 @{ Change = { param($c) $c['Hooks'] = @{ PostBuild = 'Invoke-Nothing' } }; Pattern = 'sets Hooks\.PostBuild to a value that maps no configuration to a hook$' }
                 @{ Change = { param($c) $c.Format.Mode = 'fix' }; Pattern = "sets Format\.Mode to 'fix', which is none of check, rewrite$" }
-                @{ Change = { param($c) $c.Build.CriticalGates = @('Bundle') }; Pattern = "sets Build\.CriticalGates to 'Bundle', which is none of Toolchain, Format, ClangTidy, Tests, Benchmarks$" }
+                @{ Change = { param($c) $c.Build.CriticalGates = @('Bundle') }; Pattern = "sets Build\.CriticalGates to 'Bundle', which is none of Toolchain, Format, ClangTidy, Tests, Coverage, Benchmarks$" }
+                @{ Change = { param($c) $c.Remove('Tests') }; Pattern = 'sets Coverage without Tests\.Row, the configuration whose test run it profiles$' }
+                @{ Change = { param($c) $c.Coverage.Objects = @() }; Pattern = 'gives Coverage no Objects, the test binaries llvm-cov reads$' }
+                @{ Change = { param($c) $c.Coverage['MinLinePercent'] = 'most' }; Pattern = "sets Coverage\.MinLinePercent to 'most', not a number from 0 to 100$" }
+                @{ Change = { param($c) $c.Coverage['MinLinePercent'] = 101 }; Pattern = "sets Coverage\.MinLinePercent to '101', not a number from 0 to 100$" }
                 @{ Change = { param($c) $c.Build.Remove('BuildOutputLogDir') }; Pattern = 'sets WarningCensus without Build\.BuildOutputLogDir, which it needs$' }
                 @{ Change = { param($c) $c.Msix.Remove('FileName') }; Pattern = 'sets Msix without Msix\.FileName, which it needs$' }
                 @{ Change = { param($c) $c.StageTests.DebugSuite.Suite = 'other.exe' }; Pattern = "names 'other\.exe' in StageTests\.DebugSuite\.Suite, which no StageTests\.Suites entry stages as its Exe$" }
@@ -189,7 +194,7 @@ Describe 'New-CmakeProductState' {
         }
     }
 
-    It 'builds in place or under <FastBuildDir>\<Variant>, with -<arch> on a cross build''s dirs and -<Variant> on every dir' {
+    It 'builds in place or under the fast dir''s variant subdirectory, with the arch suffix on a cross build''s dirs and the variant suffix on every dir' {
         Invoke-InTestDir { param($dir)
             $config = New-CmakeProductConfig
             $inPlace = New-CmakeProductFixture -Dir $dir -Config $config
@@ -213,7 +218,7 @@ Describe 'New-CmakeProductState' {
 
 Describe 'Assert-CmakeProductSelection' {
 
-    It 'refuses on a cross build a configuration outside Build.CrossConfigurations and the benchmarks one without -SkipPerfTests, and a switch without its section' {
+    It 'refuses on a cross build a configuration outside Build.CrossConfigurations and the benchmarks one without -SkipPerfTests, a switch without its section, and -Coverage on a cross build or without tests' {
         Invoke-InTestDir { param($dir)
             $config = New-CmakeProductConfig
             $all = New-CmakeProductFixture -Dir $dir -Config $config -Options @{ TargetArch = 'arm64' }
@@ -226,6 +231,14 @@ Describe 'Assert-CmakeProductSelection' {
             Assert-Throws { Assert-CmakeProductSelection -Product $bare } -MessagePattern '^-WarningCensus needs a WarningCensus section in .*settings\.psd1$'
             $none = New-CmakeProductFixture -Dir $dir -Config $config -Options @{ TargetArch = 'arm64'; Configurations = @('release') }
             Assert-Throws { Assert-CmakeProductSelection -Product $none } -MessagePattern '^-TargetArch arm64 builds no configuration, not release '
+            Assert-CmakeProductSelection -Product (New-CmakeProductFixture -Dir $dir -Config $config -Options @{ Coverage = $true })
+            foreach ($options in @(@{ Coverage = $true; TargetArch = 'arm64'; Configurations = @('profile'); SkipPerfTests = $true }, @{ Coverage = $true; SkipTests = $true })) {
+                $refused = New-CmakeProductFixture -Dir $dir -Config $config -Options $options
+                Assert-Throws { Assert-CmakeProductSelection -Product $refused } -MessagePattern '^-Coverage profiles the test run on this host, so it takes neither a cross -TargetArch nor -SkipTests$'
+            }
+            $config.Remove('Coverage')
+            $uncovered = New-CmakeProductFixture -Dir $dir -Config $config -Options @{ Coverage = $true }
+            Assert-Throws { Assert-CmakeProductSelection -Product $uncovered } -MessagePattern '^-Coverage needs a Coverage section in .*settings\.psd1$'
         }
     }
 }
@@ -282,17 +295,19 @@ Describe 'Get-CmakeProductStepPlan' {
             )
             Assert-Equal ($expected -join "`n") (Format-CmakeProductPlan (New-CmakeProductFixture -Dir $dir -Config $config -Options $options))
             $gated = New-CmakeProductConfig
-            $gated.Build.CriticalGates = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Benchmarks')
-            $plan = @(Get-CmakeProductStepPlan -Product (New-CmakeProductFixture -Dir $dir -Config $gated -Options @{ Configurations = @('debug,profile') }))
-            $gates = @($plan | Where-Object Kind -In 'Toolchain', 'ClangFormatCheck', 'Tidy', 'Tests', 'Benchmarks' | ForEach-Object { "$($_.Kind)=$($_.Critical)" })
-            Assert-Equal 'Toolchain=True,ClangFormatCheck=True,Tidy=True,Tests=True,Benchmarks=True' ($gates -join ',')
+            $gated.Build.CriticalGates = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Benchmarks')
+            $plan = @(Get-CmakeProductStepPlan -Product (New-CmakeProductFixture -Dir $dir -Config $gated -Options @{ Configurations = @('debug,profile'); Coverage = $true }))
+            $gates = @($plan | Where-Object Kind -In 'Toolchain', 'ClangFormatCheck', 'Tidy', 'Tests', 'Coverage', 'Benchmarks' | ForEach-Object { "$($_.Kind)=$($_.Critical)" })
+            Assert-Equal 'Toolchain=True,ClangFormatCheck=True,Tidy=True,Tests=True,Coverage=True,Benchmarks=True' ($gates -join ',')
+            $debugSteps = @($plan | Where-Object Row -EQ 'debug' | ForEach-Object Kind) -join ','
+            Assert-Equal 'RowBuild,Tidy,Tests,Coverage' $debugSteps '-Coverage reports right after Tests.Row''s tests'
         }
     }
 }
 
 Describe 'Get-CmakeProductConfigureArgs' {
 
-    It 'orders the configuration''s own arguments, the hook''s, the staged-test ones and then the cross ones' {
+    It 'orders the configuration''s own arguments, the hook''s, the coverage or staged-test ones and then the cross ones' {
         Invoke-InTestDir { param($dir)
             $config = New-CmakeProductConfig
             $crossArgs = @(Get-CrossConfigureArgs -Arch 'arm64' -Corrosion)
@@ -305,6 +320,10 @@ Describe 'Get-CmakeProductConfigureArgs' {
             Assert-Equal '-DROW=1 -DHOOK=1 -DSTAGE=1' (@(Get-CmakeProductConfigureArgs -Product $native -Row $native.Rows['release'] -HookArgs '-DHOOK=1') -join ' ')
             $plain = New-CmakeProductFixture -Dir $dir -Config $config
             Assert-Equal '-DROW=1' (@(Get-CmakeProductConfigureArgs -Product $plain -Row $plain.Rows['release']) -join ' ') 'without -StageTests, no staged-test arguments'
+            Assert-Equal '' (@(Get-CmakeProductConfigureArgs -Product $plain -Row $plain.Rows['debug']) -join ' ') 'without -Coverage, Tests.Row is not instrumented'
+            $covered = New-CmakeProductFixture -Dir $dir -Config $config -Options @{ Coverage = $true }
+            Assert-Equal '-DHOOK=1 -DCOV=ON' (@(Get-CmakeProductConfigureArgs -Product $covered -Row $covered.Rows['debug'] -HookArgs '-DHOOK=1') -join ' ') 'Coverage.ConfigureArgs after the hook''s, on Tests.Row'
+            Assert-Equal '-DROW=1' (@(Get-CmakeProductConfigureArgs -Product $covered -Row $covered.Rows['release']) -join ' ') 'and on no other configuration'
         }
     }
 }
@@ -484,6 +503,95 @@ function Write-BuildLog { }
     }
 }
 
+Describe 'Invoke-CmakeProductCoverage' {
+
+    It 'merges every profile, reports and exports the objects with the ignore regex, logs the line cover, and refuses no profile, a missing object or cover under the floor' {
+        $prelude = @'
+function Resolve-TestExecutable { param($BuildRoot, $ExecutableName) if ($State.Missing -contains $ExecutableName) { return $null } Join-Path $BuildRoot $ExecutableName }
+function Invoke-BuildExternal { param($Context, $File, $Parameters, $OutputBuffer) $State.Calls.Add("$(Split-Path -Leaf $File) $($Parameters -join ' ')"); if ($null -ne $OutputBuffer) { $OutputBuffer.AddRange([string[]]$State.Report) }; 0 }
+function llvm-cov { $State.Calls.Add("export $($args -join ' ')"); 'SF:Src/a.cpp'; 'end_of_record'; $global:LASTEXITCODE = 0 }
+function Write-BuildLog { param($Context, $Message) $State.Calls.Add("log $Message") }
+'@
+        $report = @(
+            'Filename  Regions  Missed Regions  Cover  Functions  Missed Functions  Executed  Lines  Missed Lines  Cover  Branches  Missed Branches  Cover'
+            'Src/a.cpp      10      3   70.00%      4      1   75.00%      16      6   62.50%      8      4   50.00%'
+            'TOTAL          10      3   70.00%      4      1   75.00%      16      6   62.50%      8      4   50.00%'
+        )
+        $cases = @(
+            @{ Profiles = @(); Missing = @(); Pattern = '^No test wrote a profile under .*coverage-profiles; does Coverage\.ConfigureArgs instrument debug\?$' }
+            @{ Profiles = @('1-a.profraw'); Missing = @('debug_test.exe'); Pattern = '^Coverage\.Objects not in .*build: debug_test\.exe$' }
+            @{ Profiles = @('1-a.profraw', '2-b.profraw'); Missing = @(); Floor = 70; Pattern = '^Line cover 62\.5% is under Coverage\.MinLinePercent 70%$' }
+            @{ Profiles = @('1-a.profraw', '2-b.profraw'); Missing = @(); Floor = 60; Pattern = '' }
+        )
+        foreach ($case in $cases) {
+            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' `
+                -FunctionName 'Invoke-CmakeProductCoverage', 'Get-CmakeProductCoverageProfileDir', 'Resolve-CmakeProductLlvmTool', 'Get-CmakeProductCoverageLinePercent' `
+                -Prelude $prelude -FixtureState (New-TestCallState -Properties @{ Missing = $case.Missing; Report = $report }) -Body { param($state)
+                Invoke-InTestDir { param($dir)
+                    $build = Join-Path $dir 'build'
+                    $null = New-Item -ItemType Directory -Force -Path (Join-Path $build 'coverage-profiles')
+                    foreach ($name in $case.Profiles) { [IO.File]::WriteAllText((Join-Path $build 'coverage-profiles' $name), 'raw') }
+                    $coverage = @{ Objects = @('core_test.exe', 'debug_test.exe'); IgnoreRegex = 'third_party' }
+                    if ($case.ContainsKey('Floor')) { $coverage['MinLinePercent'] = $case.Floor }
+                    $product = [pscustomobject]@{
+                        Context = $null; Workspace = $dir; LogDir = 'logs'; LlvmBinPath = ''
+                        Rows = @{ debug = [pscustomobject]@{ BuildPath = $build } }; Settings = @{ Coverage = $coverage }
+                    }
+                    $step = [pscustomobject]@{ Row = 'debug' }
+                    if ($case.Pattern -and $case.Profiles.Count -lt 2) {
+                        Assert-Throws { Invoke-MutCmakeProductCoverage -Product $product -Step $step } -MessagePattern $case.Pattern
+                        Assert-Equal '' ($state.Calls -join '|') 'nothing merged before the inputs are complete'
+                        return
+                    }
+                    if ($case.Pattern) { Assert-Throws { Invoke-MutCmakeProductCoverage -Product $product -Step $step } -MessagePattern $case.Pattern }
+                    else { Invoke-MutCmakeProductCoverage -Product $product -Step $step }
+                    $out = Join-Path $dir 'logs' 'coverage'
+                    $profdata = Join-Path $out 'coverage.profdata'
+                    $raw = Join-Path $build 'coverage-profiles'
+                    $objects = "$(Join-Path $build 'core_test.exe') -object $(Join-Path $build 'debug_test.exe') -instr-profile=$profdata -ignore-filename-regex=third_party"
+                    Assert-Equal "llvm-profdata merge -sparse $(Join-Path $raw '1-a.profraw') $(Join-Path $raw '2-b.profraw') -o $profdata" $state.Calls[0]
+                    Assert-Equal "llvm-cov report $objects" $state.Calls[1]
+                    Assert-Equal "export export -format=lcov $objects" $state.Calls[3] 'the lcov export goes straight to its file'
+                    Assert-Equal ($report -join "`n") ([IO.File]::ReadAllText((Join-Path $out 'report.txt')).TrimEnd() -replace "`r", '')
+                    Assert-Equal "SF:Src/a.cpp`nend_of_record" ([IO.File]::ReadAllText((Join-Path $out 'coverage.lcov')).TrimEnd() -replace "`r", '')
+                    Assert-Match '^log Coverage: 62\.5% of lines over 2 binaries from 2 profiles; ' $state.Calls[4]
+                }
+            }
+        }
+    }
+
+    It 'reads the TOTAL row''s line cover, the tenth column, and refuses a report without one' {
+        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Get-CmakeProductCoverageLinePercent' -Body {
+            Assert-Equal 62.5 (Get-MutCmakeProductCoverageLinePercent @('x', 'TOTAL  10  3  70.00%  4  1  75.00%  16  6  62.50%  8  4  50.00%'))
+            Assert-Equal 100 (Get-MutCmakeProductCoverageLinePercent @('TOTAL  1  0  100.00%  1  0  100.00%  1  0  100.00%'))
+            Assert-Throws { Get-MutCmakeProductCoverageLinePercent @('Filename  Regions') } -MessagePattern '^llvm-cov report printed no TOTAL row$'
+            Assert-Throws { Get-MutCmakeProductCoverageLinePercent @('TOTAL  10  3  70.00%') } -MessagePattern '^llvm-cov report''s TOTAL row has no line cover: '
+        }
+    }
+
+    It 'runs Tests.Row''s tests with one profile per process and binary in a fresh profile directory under -Coverage' {
+        $prelude = @'
+function Invoke-CtestDiscoveredTests { param($Context, $BuildRoot, $Configuration, $RuntimeFlavor) $State.Calls.Add("$env:LLVM_PROFILE_FILE|$(@(Get-ChildItem -LiteralPath (Join-Path $BuildRoot 'coverage-profiles') -ErrorAction SilentlyContinue).Count)") }
+function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invoke-WithEnv $Environment $ScriptBlock }
+'@
+        foreach ($covered in $true, $false) {
+            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Invoke-CmakeProductTests', 'Get-CmakeProductCoverageProfileDir' `
+                -Prelude $prelude -FixtureState (New-TestCallState) -Body { param($state)
+                Invoke-InTestDir { param($dir)
+                    $build = Join-Path $dir 'build'
+                    $null = New-Item -ItemType Directory -Force -Path (Join-Path $build 'coverage-profiles')
+                    [IO.File]::WriteAllText((Join-Path $build 'coverage-profiles' 'stale.profraw'), 'old run')
+                    $product = [pscustomobject]@{ Context = $null; Options = @{ Coverage = $covered }; Settings = @{ Tests = @{ Row = 'debug' } }
+                        Rows = @{ debug = [pscustomobject]@{ BuildPath = $build; Configuration = 'Debug' } } }
+                    Invoke-WithEnv @{ LLVM_PROFILE_FILE = $null } { Invoke-MutCmakeProductTests -Product $product -Step ([pscustomobject]@{ Row = 'debug' }) }
+                    $expected = if ($covered) { "$(Join-Path $build 'coverage-profiles' '%p-%m.profraw')|0" } else { '|1' }
+                    Assert-Equal $expected ($state.Calls -join ';') 'a stale profile from an earlier run never reaches the merge'
+                }
+            }
+        }
+    }
+}
+
 Describe 'Invoke-CmakeProduct' {
 
     It 'returns 1 after a failed gate with every later step run, stops at a failed critical step unless -ContinueOnError, and returns 0 when green, the CI cache around every step' {
@@ -540,7 +648,7 @@ Describe 'Invoke-CmakeProductBuild.ps1' {
     It 'runs as a consumer wrapper calls it: the wrapper''s hook module, the settings, the cross refusal before the Validate hook, the exit code, and no Hooks or HubModules' {
         Invoke-InTestDir { param($dir)
             $config = New-CmakeProductConfig
-            foreach ($section in 'Format', 'ClangTidy', 'Tests', 'Bundle', 'WarningCensus', 'StageTests', 'Msix') { $config.Remove($section) }
+            foreach ($section in 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Bundle', 'WarningCensus', 'StageTests', 'Msix') { $config.Remove($section) }
             foreach ($key in 'Toolchain', 'EarlyWebDavDownload') { $config.Build.Remove($key) }
             $config['Hooks'] = @{ Validate = 'Assert-CmakeProductFixture'; HubModules = @('WindowsPerfBaseline.Common') }
             Write-CmakeProductSettings -Path (Join-Path $dir 'scripts' 'windows' 'Build-Windows.config.psd1') -Config $config
