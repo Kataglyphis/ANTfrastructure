@@ -70,6 +70,11 @@ t_assert_contains "$(FAKE_RUFF='ruff 0.16.4' _smoke)" "FAIL ruff-pin"
 t_assert_contains "$(FAKE_TY='ty 0.0.114' _smoke)" "FAIL ty-pin"
 t_assert_contains "$(FAKE_GERSEMI='gersemi 0.0.1' _smoke)" "FAIL gersemi-pin"
 
+t_case "a pin the row cannot read fails it, even beside a tool that prints no version"
+sed 's/\["gersemi/[\n"gersemi/' "${_gersemi_project}" > "${_work}/gates/quality/gersemi/pyproject.toml"
+t_assert_contains "$(FAKE_GERSEMI=crashed _smoke)" "FAIL gersemi-pin"
+cp "${_gersemi_project}" "${_work}/gates/quality/gersemi/pyproject.toml"
+
 t_case "a tool missing from PATH fails its row"
 mv "${_sbin}/actionlint" "${_work}/actionlint.off"
 t_assert_contains "$(_smoke)" "FAIL actionlint-pin"

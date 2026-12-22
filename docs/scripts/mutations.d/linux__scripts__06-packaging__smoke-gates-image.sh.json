@@ -2,7 +2,7 @@
  {
   "id": "packaging.gates-smoke-pin-compare",
   "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
-  "find": "  smoke_is \"${got}\" \"${pin}\"\n}",
+  "find": "  smoke_is \"${got}\" \"${pin:-a pin}\"\n}",
   "replace": "  return 0\n}",
   "test": "bash linux/scripts/tests/test-gates-image.sh",
   "why": "A gate tool off its tool-pins.env pin must fail its row, or the image grades with another version than the hosts."
@@ -13,7 +13,15 @@
   "find": "smoke_row gersemi-pin _gersemi\n",
   "replace": "smoke_row gersemi-pin true\n",
   "test": "bash linux/scripts/tests/test-gates-image.sh",
-  "why": "an image built before a gersemi bump would send its gate to uv, which has no network there"
+  "why": "a gersemi that does not run, or is not the release the image's lock names"
+ },
+ {
+  "id": "packaging.gates-smoke-unreadable-pin",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "\"${pin:-a pin}\"",
+  "replace": "\"${pin}\"",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "an unreadable pin equals the empty version of a tool that does not run, so the row would pass"
  },
  {
   "id": "packaging.gates-smoke-python-modules",

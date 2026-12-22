@@ -17,7 +17,7 @@ _pin() {
   local tool="$1" pin="$2" filter="$3" got
   command -v "${tool}" >/dev/null 2>&1 || { printf '  %s is not on PATH\n' "${tool}" >&2; return 1; }
   got="$("${tool}" --version 2>&1 | sed -n "${filter}" | head -n1)" || true
-  smoke_is "${got}" "${pin}"
+  smoke_is "${got}" "${pin:-a pin}"
 }
 _uid() { smoke_is "$(id -u)" "${RUNTIME_UID}"; }
 _shellcheck() { _pin shellcheck "${SHELLCHECK_VERSION#v}" 's/^version: //p'; }
