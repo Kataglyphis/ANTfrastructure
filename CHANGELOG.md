@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
 ## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
 
 - `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
