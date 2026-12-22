@@ -728,16 +728,17 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | row | what the image ships | pin | arches |
 | --- | --- | --- | --- |
 | `auditwheel` | `auditwheel` and `patchelf` in `/opt/venv` (CON190) | `PY_AUDITWHEEL_VERSION`, `PY_PATCHELF_VERSION` | all |
-| `rust-codegen` | `cargo expand` and `cxxbridge`, each run on a real crate or bridge (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
+| `woff2` | `brotli`, so fontTools writes WOFF2 | `PY_BROTLI_VERSION` | all |
+| `rust-codegen` | `cargo expand` and `cxxbridge`, each run on real input (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
 | `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
-| `vulkan-dev` | `pkg-config vulkan` from the SDK under `/opt/vulkan`, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
+| `vulkan-dev` | `pkg-config vulkan` from `/opt/vulkan`'s SDK, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
-| `playwright` | Playwright for Python, rendering a page in Chromium and Firefox (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*` | amd64, arm64 |
+| `playwright` | Playwright for Python, rendering in Chromium and Firefox (CON137, CON312) | `PY_PLAYWRIGHT_VERSION`, `PLAYWRIGHT_FIREFOX_*` | amd64, arm64 |
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
-| `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
-| `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
-| `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
+| `mingw` | a PE from `x86_64-w64-mingw32-gcc` and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
+| `flet-build` | Flet's Android prerequisites: libpython and PyO3 config per ABI, Rust Android targets, writable caches, template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
+| `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step

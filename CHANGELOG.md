@@ -29,6 +29,23 @@
 - Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
 - `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
 
+## 2026-12-22 — One run-in-container.sh for every consumer
+
+- `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
+  copied bootstrap, refuses a run with no command or with `-h`, and hands the repo root, this repo's runner options and
+  the command to `run-in-ci-image.sh`. The options sit on one line, `RUN_IN_CONTAINER_ARGS=(...)`.
+- `shared-assets.manifest` enrols it as `run-in-container-sh`, a body-mode asset whose knob is that line, so the
+  drift gate lets each copy keep its own header and volumes and compares the rest.
+- `test-run-in-container-template.sh` runs the copy over a stub runner and through the drift gate. Four recipes.
+
+## 2026-12-22 — The pin suite's Pester follows the hub pin
+
+- `submodule-pins.yml` gets an empty `pester-version` default. A new step then reads `PESTER_VERSION` (6.3.0) from the
+  checked-out hub's `versions.env`: the hub-checkout path, `third_party/ANTfrastructure`, or the hub itself. Before,
+  the default was 3.4.0, so four consumers passed 6.2.0 by hand. A caller that pins a version keeps it, and a
+  checkout whose `versions.env` names no `PESTER_VERSION` fails the step.
+- `windows-script-reference.md` says the version follows the hub; the section's anchor in `windows-builds.md` follows.
+
 ## 2026-12-22 — One MSI test fixture
 
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
@@ -77,6 +94,12 @@
   path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
   empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
   `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
+## 2026-12-21 — `brotli` in `/opt/venv`, so fontTools writes WOFF2
+
+- `install_image_python_tools` adds `brotli` at `PY_BROTLI_VERSION` (1.2.1, MIT) to `/opt/venv` on every arch. PyPI has no cp315 wheel, so it builds with `--no-build-isolation` against the venv's pinned setuptools rather than a fetched one.
+- Without it fontTools stops at "No module named brotli" when it saves a WOFF2: jotrockenmitlocken ships the engine's Noto Color Emoji chunks whole, 739 KB on a page with a few emoji, instead of subsetting them (CON359).
+- Contract row `woff2` checks the version and saves and reopens a WOFF2 built with `fontBuilder`. In the current image the probe prints `woff2=no`; with brotli 1.2.1 on its path it writes a 244-byte font. `runtime-consumer-cases.sh` turns the row red when the image reports no brotli.
 
 ## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
 

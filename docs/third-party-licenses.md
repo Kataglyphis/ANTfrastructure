@@ -1,13 +1,12 @@
 # Third-Party Software & Licenses
 
-The container images published by this project bundle several open-source and
-proprietary software components.  This document lists the major components,
-their versions, and their licenses.
+The images this project publishes bundle open-source and proprietary
+components. This page lists the major ones, their versions and their licenses.
 
-The project's own code is licensed under MIT — see the [`LICENSE`](../LICENSE)
-file, the `SPDX-License-Identifier: MIT` header on every source file, and the
-`org.opencontainers.image.licenses="MIT"` label on the published images.  Each
-upstream component below carries its own license terms.
+The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
+`SPDX-License-Identifier: MIT` header on every source file and the
+`org.opencontainers.image.licenses="MIT"` label on the published images. Each
+upstream component below keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
@@ -21,8 +20,8 @@ not the complete linked binary's licence closure.
 Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
-The selected source files must be nonempty regular files and match the same
-members in that invocation's source archive. Missing, rewritten or linked inputs,
+The selected sources must be nonempty regular files matching the same
+members of that invocation's source archive. Missing, rewritten or linked inputs,
 invalid output paths and raw extraction, hashing, installation or metadata failures
 abort before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
@@ -698,6 +697,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
+| brotli (`/opt/venv`, fontTools' WOFF2 codec) | 1.2.1 | [github.com/google/brotli](https://github.com/google/brotli) | MIT |
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
 | Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
@@ -1275,7 +1275,7 @@ instead of shipping it avoids that question.
   `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX.
 - **The gate** (`Assert-PackageMsvcRuntimeNotice`, `WindowsMsvcRuntimeNotice.Common.psm1`) fails a
   finished package that carries the runtime without a `Redist.txt` byte-equal to the staged one. It
-  reads the package's members, so it does not depend on the staging step having run.
+  reads the package's members, so it needs no staging step.
   `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate does not judge the terms. It does
   not check a setup's licence page either.
 

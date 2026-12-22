@@ -110,5 +110,13 @@
   "replace": "hip-probe-native-main | shared/native/hip_probe_main.cpp | runtime_support/hip_probe_main.cpp | body |",
   "test": "bash linux/scripts/tests/test-shared-config-sync.sh",
   "why": "Every declared native-worker companion remains exact, including its header."
+ },
+ {
+  "id": "shared-assets.run-in-container-body-mode",
+  "target": "shared/config/shared-assets.manifest",
+  "find": "run-in-container-sh     | shared/linux/templates/run-in-container.sh           | scripts/linux/run-in-container.sh          | body  | RUN_IN_CONTAINER_ARGS=(",
+  "replace": "run-in-container-sh     | shared/linux/templates/run-in-container.sh           | scripts/linux/run-in-container.sh          | exact |",
+  "test": "bash linux/scripts/tests/test-run-in-container-template.sh",
+  "why": "an exact comparison would refuse every consumer's own header and volume line, so no repo could take the wrapper"
  }
 ]
