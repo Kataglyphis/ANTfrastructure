@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -18,7 +19,7 @@ SCRIPT_DIR = Path(__file__).resolve().parents[1] / "06-packaging"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 
-def _load(name: str):
+def _load(name: str) -> types.ModuleType:
     spec = importlib.util.spec_from_file_location(name, SCRIPT_DIR / f"{name}.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -183,13 +184,21 @@ class Tree(unittest.TestCase):
         self.assertTrue(notices.startswith("Demo third-party notices\n"))
         self.assertIn("Demo's own license: LICENSE", notices)
         for line in (
-            "zlib\n  Version: 1.3.1\n  License: Zlib\n  Homepage: https://zlib.net\n  File: bin/ZLIB1.DLL\n"
-            "  License text: licenses/third-party/zlib/LICENSE\n",
-            "ONNX Runtime\n  Version: 1.31.0\n  License: MIT\n  Notice: the upstream notices ship beside the DLL\n"
-            "  File: bin/onnxruntime.dll\n  License text: licenses/ort/LICENSE\n",
-            "Abseil\n  Version: 20250814\n  License: Apache-2.0\n  File: (statically linked into this project's binaries)\n"
-            "  License text: licenses/third-party/abseil/licenses/LICENSE\n"
-            "  License text: licenses/third-party/abseil/licenses/sub/LICENSE\n",
+            (
+                "zlib\n  Version: 1.3.1\n  License: Zlib\n  Homepage: https://zlib.net\n  File: bin/ZLIB1.DLL\n"
+                "  License text: licenses/third-party/zlib/LICENSE\n"
+            ),
+            (
+                "ONNX Runtime\n  Version: 1.31.0\n  License: MIT\n"
+                "  Notice: the upstream notices ship beside the DLL\n"
+                "  File: bin/onnxruntime.dll\n  License text: licenses/ort/LICENSE\n"
+            ),
+            (
+                "Abseil\n  Version: 20250814\n  License: Apache-2.0\n"
+                "  File: (statically linked into this project's binaries)\n"
+                "  License text: licenses/third-party/abseil/licenses/LICENSE\n"
+                "  License text: licenses/third-party/abseil/licenses/sub/LICENSE\n"
+            ),
         ):
             self.assertIn(line, notices)
         self.assertNotIn("Demo.exe", notices)

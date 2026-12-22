@@ -23,7 +23,13 @@ from typing import Any
 
 # A consumer runs this file by path under python3 -I, which keeps its directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from third_party_notices_core import NoticeError, native_kind, parse_pairs, read_env_file, read_text
+from third_party_notices_core import (
+    NoticeError,
+    native_kind,
+    parse_pairs,
+    read_env_file,
+    read_text,
+)
 from third_party_notices_core import name_matches as matches
 
 PE_SUFFIXES = (".dll", ".exe", ".pyd")
