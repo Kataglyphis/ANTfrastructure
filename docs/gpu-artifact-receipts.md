@@ -226,14 +226,14 @@ The CPU-only two-cats score oracle applies to the first result alone. `--pairwis
 results that a CPU baseline has already validated. Pairwise checks must not replace the default CPU-baseline
 checks.
 
-**The three-process run.** `shared/python/check_detector_parity.py` is the run a consumer's Windows GPU
-lane makes around the comparator: the packaged detector in three processes (CPU, the GPU, the GPU again),
-each writing an output, a repeat and one provider profile; `verify_ort_profile.py --min-runs 2` on each
-profile; and the comparator over all six outputs. Each child gets a clean environment (no inherited `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or
-`GST_` variable), the package's own `onnxruntime.dll`, which must be a regular file in the stage, and
-on DirectML the adapter index that `verify-dxgi-adapter.py` checked. The photo must match its SHA-256.
-A consumer's `scripts/windows/check_gpu_detector_parity.py` keeps only the launcher command and its
-model check, and calls `check_parity(hub, stage, device, index, work, launch, run)`.
+**The three-process run.** `shared/python/check_detector_parity.py` runs the packaged detector on Windows in
+three processes (CPU, the GPU, the GPU again). Each writes an output, a repeat and one provider profile, and has
+three minutes. `verify_ort_profile.py --min-runs 2` reads each profile and the comparator all six outputs. A child
+inherits no `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or `GST_` variable and gets the package's own `onnxruntime.dll`,
+which must be a regular file in the stage. The photo must match its SHA-256, the model files OxidANT's
+`models.lock`, and a DirectML index an adapter that `verify-dxgi-adapter.py` accepts.
+A consumer's `scripts/windows/check_gpu_detector_parity.py` describes its `Product` (executable, command line,
+place of OxidANT's sources) and ends in `main(product, repo)`.
 `linux/scripts/tests/test-detector-parity.sh` runs both with a fake detector as a real subprocess.
 
 ### Tensor diagnosis

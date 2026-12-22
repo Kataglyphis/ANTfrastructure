@@ -39,6 +39,13 @@
   `Get-MsiInstalledFileNames` and `Get-MsiCabinetPattern`.
 - File names outside ASCII are read in the database's own code page.
 
+## 2026-12-22 — One entry point for the Windows detector parity check
+
+- `check_detector_parity.py` now checks a whole extracted package: model files, photo, runtime and adapter first, then
+  the three runs. A repository's `check_gpu_detector_parity.py` only names its executable, its command line and where
+  OxidANT's sources lie, and calls `main`. OmniAccelerANT and OxidANT each kept their own copy of this part.
+- A run that hangs fails after three minutes; OxidANT's had no limit.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
