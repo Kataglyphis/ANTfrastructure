@@ -534,7 +534,7 @@ function Write-BuildLog { param($Context, $Message) $State.Calls.Add("log $Messa
                     $coverage = @{ Objects = @('core_test.exe', 'debug_test.exe'); IgnoreRegex = 'third_party' }
                     if ($case.ContainsKey('Floor')) { $coverage['MinLinePercent'] = $case.Floor }
                     $product = [pscustomobject]@{
-                        Context = $null; Workspace = $dir; LogDir = 'logs'; LlvmBinPath = ''
+                        Workspace = $dir; Context = $null; LogDir = 'logs'; LlvmBinPath = ''
                         Rows = @{ debug = [pscustomobject]@{ BuildPath = $build } }; Settings = @{ Coverage = $coverage }
                     }
                     $step = [pscustomobject]@{ Row = 'debug' }
