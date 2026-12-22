@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 Facts for the BACKLOG item on GPL parts beside the MSVC runtime. This page lists what the sources ship and where each file list is defined. It makes no licence judgement. Every licence point is marked for the owner in section 4.
 
-Sources read: the hub at `origin/develop` e929864d3, and the consumers at their develop refs, read with `git show` and `ls-tree`: OxidANT 211a658, AccelerANTgine ac983db, OmniAccelerANT 2518acd, OrchestrANT 69b6935, BeschleunigerBallett 2a29047e. ObservANT has no clone; its packaging is in `scripts/windows/observant/` of OmniAccelerANT. ANThology 6c7c442 has no Windows installer definition.
+Sources read: the hub at `origin/develop` e929864d3, and the consumers at their develop refs, read with `git show` and `ls-tree`: OxidANT 211a658, AccelerANTgine ac983db, OmniAccelerANT 2518acd, OrchestrANT 69b6935, BeschleunigerBallett 2a29047e. ObservANT has no clone; its packaging is in `scripts/windows/observant/` of OmniAccelerANT. ANThology 6c7c442 has no Windows installer definition. The AG and BB rows of section 2 and AG's staging facts in section 3 were read again at the CON350 port merges, AG 0387eb3 and BB 4bf44a5 (2026-12-22).
 
 No release payload is held locally, so no binary was scanned for this page. Binary evidence is cited from BACKLOG (earlier scan) and from the [hub inventory](third-party-licenses.md#gpl-parts-beside-the-msvc-runtime-inventory), and is marked as cited.
 
@@ -18,11 +18,11 @@ Abbreviations: AG AccelerANTgine, Omni OmniAccelerANT, Orch OrchestrANT, Oxid Ox
 | Consumer | Installers | Files beside the MSVC runtime are set by |
 |---|---|---|
 | Orch | ZIP, WiX MSI, MSIX of the Python app | `windows/scripts/python/New-PythonAppBundle.ps1`: `cv2\bin` (l. 135-144, `chain_opencv` true in `packaging/app.json`) and the VC++ closure into `runtime\` (l. 152-160). `New-PythonAppPackage.ps1` builds the ZIP, MSI and MSIX. The MSI takes every bundle file (`windows/scripts/modules/WindowsPythonApp.Common.psm1` l. 655-689). |
-| AG | ZIP and WiX MSI on GPU (`cmake/CPackOptions.cmake` l. 49); NSIS and ZIP on CPU (CPack default, `cmake/CPackCommon.cmake` l. 656); MSIX | `scripts/windows/Build-Windows.ps1` l. 559-592 (`package-dlls`, passed as `KATAGLYPHIS_PACKAGE_DLL_DIR`, installed to `bin` by `CPackCommon.cmake` l. 195-206); l. 571; MSIX staging l. 686-702 |
+| AG | ZIP and WiX MSI on GPU (`cmake/CPackOptions.cmake` l. 49); NSIS and ZIP on CPU (CPack default, `cmake/CPackCommon.cmake` l. 656); MSIX | Hooks in `scripts/windows/modules/Accelerant.BuildHooks.psm1` that the hub's `Invoke-CmakeProductBuild.ps1` calls: `Get-AccelerantReleaseConfigureArgs` (l. 233) passes `package-dlls` as `KATAGLYPHIS_PACKAGE_DLL_DIR`, installed to `bin` by `CPackCommon.cmake` l. 195-206, and the release row's `PostBuild` hook `Complete-AccelerantReleaseBuild` (l. 258) fills it; MSIX staging `New-AccelerantMsixStage` (l. 350) |
 | Omni | WiX MSI and MSIX | `scripts/windows/Package-OmniAccelerANT.ps1`: the MSI payload is every file of the app folder (`WindowsAppInstallers.Common.psm1`). `scripts/windows/Build-Windows.ps1` l. 581-609 fills the folder. |
 | ObsA (in Omni) | WiX MSI and MSIX | `scripts/windows/observant/Package-ObservANT.ps1` l. 88-127 |
 | Oxid | WiX MSI (`wix/main.wxs`), NSIS, MSIX, portable bundle | `scripts/windows/Build-Windows.ps1` steps "Stage GStreamer Plugins" (l. 197) and "Stage DLL Closure" (l. 215); `scripts/windows/Build-Windows.config.psd1` l. 8-12 |
-| BB | NSIS, portable bundle, MSIX | `New-PortableBundle` (`windows/scripts/modules/WindowsCrossBundle.Common.psm1` l. 164-200): the PE import closure of the install tree. BB's CMake adds no DLL install rule. |
+| BB | NSIS, portable bundle, MSIX | The bundle step of the hub's `Invoke-CmakeProductBuild.ps1` (`Invoke-CmakeProductBundle`, `WindowsCMakeProduct.Common.psm1` l. 669) calls `New-PortableBundle` (`windows/scripts/modules/WindowsCrossBundle.Common.psm1` l. 198-243): the PE import closure of the install tree. BB's CMake adds no DLL install rule, and its hooks (`scripts/windows/modules/Ballett.BuildHooks.psm1`) add none to a package. |
 
 ## 2. GPL-family and LGPL-family entries (16)
 
@@ -51,8 +51,8 @@ Not counted, because not GPL-family: MPL-2.0 for the rswebrtc and rsrtp plugins 
 
 ## 3. Facts about the staging
 
-- AG `Copy-BuildMediaRuntime` (`Build-Windows.ps1` l. 571) has no variant check. It copies every `*.dll` of the GStreamer bin and the chain ONNX Runtime directories, "by directory, not name list" (`WindowsMediaRuntime.Common.psm1` l. 146-185). Which DLLs those are depends on the image, and no repo holds the image.
-- AG FFmpeg DLLs reach `package-dlls` only through `gstlibav.dll` (`$search += $ffmpegBin`, l. 588). No step found copies FFmpeg DLLs into `C:\runtime\bin`. FFmpeg installs to `C:\runtime\ffmpeg\bin` (`Build-FfmpegFromSource.ps1` l. 26-27).
+- AG `Copy-BuildMediaRuntime` (`Accelerant.BuildHooks.psm1` l. 113, called by `Complete-AccelerantReleaseBuild`) has no variant check. It copies every `*.dll` of the GStreamer bin and the chain ONNX Runtime directories, "by directory, not name list" (`WindowsMediaRuntime.Common.psm1` l. 146-185). Which DLLs those are depends on the image, and no repo holds the image.
+- AG FFmpeg DLLs reach `package-dlls` only through `gstlibav.dll` (`$search += $ffmpegBin`, `Accelerant.BuildHooks.psm1` l. 282). No step found copies FFmpeg DLLs into `C:\runtime\bin`. FFmpeg installs to `C:\runtime\ffmpeg\bin` (`Build-FfmpegFromSource.ps1` l. 26-27).
 - OpenCV is built with `WITH_FFMPEG=ON` and `WITH_GSTREAMER=ON` (`Build-OpencvFromSource.ps1` l. 153). The `cv2` closure search includes `C:\runtime\bin` (`WindowsPythonApp.Common.psm1` l. 449-456). Orch's notice names no Windows GStreamer or GLib file, so the sources do not settle whether `cv2\bin` holds GStreamer DLLs.
 - `Assert-PackageSourceOffer` is called only by `New-PythonAppPackage.ps1` (l. 98, 124, 184). No consumer repo references the source-offer gate, and `New-PortableBundle` does not call it.
 - FFmpeg version: `FFMPEG_VERSION` defaults to n9.1 in `Build-FfmpegFromSource.ps1` l. 24 and in `versions.env`. The script's own comments still say n9.0.2 (l. 156, 172). The earlier scan's payloads carry n9.0.2 (BACKLOG).
