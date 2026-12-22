@@ -651,9 +651,9 @@ on a closure DLL of the wrong machine. A DLL loaded by name at run time (ONNX Ru
 `load-dynamic`, a GStreamer plugin) is in neither import table, so the build passes it in as
 a seed. Names found in no search directory are left to the device, and the walk grades them.
 
-OxidANT, AccelerANTgine and BeschleunigerBallett take the search directories from
-`Get-ProductDllSearchPath`, each in its `scripts/windows/Build-Windows.ps1`. So does the hub's
-`Invoke-CmakeProductBuild.ps1`, and all look in the same order:
+OxidANT's `scripts/windows/Build-Windows.ps1` and the hub's `Invoke-CmakeProductBuild.ps1`, which
+AccelerANTgine and BeschleunigerBallett run, take the search directories from
+`Get-ProductDllSearchPath` and all look in the same order:
 1. `$env:ONNX_ROOT\bin`, so an ORT-family import resolves to the chain build;
 2. `C:\runtime\bin`, the media stack;
 3. `VCToolsRedistDir\<x64|arm64>\Microsoft.VC*.{CRT,OpenMP}`, the VC++ runtime, app-local.
@@ -663,8 +663,8 @@ OxidANT, AccelerANTgine and BeschleunigerBallett take the search directories fro
 added in that order, and the build dir's `.msi`, `.zip`, NSIS setups and an `.exe` named like one of
 them copied to `packages`. An NSIS setup is found by its first header at a 512-byte boundary
 (`Test-NsisSetup`), so a test `.exe` is never shipped and a setup of any name is. With `-RequireCompleteInstall` a DLL the closure has to add throws, because
-the installers pack the install tree and would all lack it. AccelerANTgine wants that, and
-BeschleunigerBallett does not set it yet. `-Runner` takes the build's logged cmake call.
+the installers pack the install tree and would all lack it. AccelerANTgine sets
+`Bundle.RequireCompleteInstall`, BeschleunigerBallett does not. `-Runner` takes the build's logged cmake call.
 
 `New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own). A bundle once carried 52 gtest and gmock files. `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
 
@@ -720,8 +720,8 @@ A cross lane builds Release, Profile and the Debug (ASan) configuration:
 VS 2026's toolset carries the aarch64 runtime DLL and `lib/arm64` the import libs, and
 `Sanitizers.cmake` picks dir and lib names from `CMAKE_SYSTEM_PROCESSOR`. The Debug suite is a
 `/MDd` build, so the run job supplies the debug CRT and `ucrtbased.dll` from its own VS and
-Windows SDK; neither is redistributable. A `tests.json` entry with `debug_crt` has
-`Invoke-StagedTests.ps1` put them on PATH itself. Anything that runs a test, a benchmark or a PGO
+Windows SDK; neither is redistributable. `Invoke-StagedTests.ps1` puts them on PATH for a
+`tests.json` entry with `debug_crt`, which the driver writes for `StageTests.DebugSuite`. Anything that runs a test, a benchmark or a PGO
 training pass cannot run on the amd64 host: that is what the run job is for.
 
 ## Sequencing: rebuild base twice, on purpose

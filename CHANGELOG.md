@@ -32,6 +32,17 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
+## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
+
+- AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
+  `Invoke-CmakeProductBuild.ps1`. Their steps live in `Build-Windows.config.psd1`, and what only they do in a hook
+  module. Both merged on their PR checks. AccelerANTgine's Windows run 50916802853 passed x64 and the arm64 cross
+  lane, and BeschleunigerBallett's run 50914392694 its arm64 cross build and its run on `windows-11-arm`.
+- `gpl-windows-installers.md` names those hook functions and the driver's bundle step. `windows-cross-builds.md`
+  says both consumers run the driver, that AccelerANTgine asks for `Bundle.RequireCompleteInstall`, and that the
+  driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
+- BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
+
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
 - `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
