@@ -28,6 +28,18 @@
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
 
+## 2026-12-22 — One check for every finished Linux GPU package
+
+- New page [linux-gpu-package-checks.md](docs/linux-gpu-package-checks.md). Four repositories opened, proved and ran
+  the same three formats with copies of their own, and their lists of settings to clear had drifted apart.
+- `ort_package_verify_gpu_tree` proves one unpacked package, and `verify-ort-appimage-payload.sh` uses it. On AMD every
+  in-tree provider beside the plugin now fails. The new `--plugin-notices` also proves the plugin's texts.
+- `gpu_package_open`, `gpu_package_env` and `gpu_package_only` in `gpu-profile-env.sh` open a package and start its
+  programs without the host's settings.
+- `compare_detector_parity.py` takes any number of GPU results and compares every pair.
+- `gpu_artifact_metadata.py` passes an upload's identity from one job to the next.
+- Removed: `ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`, which no repository called.
+
 ## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
 
 - Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
