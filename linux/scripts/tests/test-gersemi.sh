@@ -34,6 +34,9 @@ _stub() {
   printf '#!/usr/bin/env bash\n%s\n' "$3" > "$1/$2"
   chmod +x "$1/$2"
 }
+# The locked gersemi a host may have would answer before the bootstrap does.
+_stub "${WORK}/none" gersemi 'exit 1'
+PATH="${WORK}/none:${PATH}"
 
 t_case "a well-formatted corpus passes, with gersemi from the locked project"
 _clean
