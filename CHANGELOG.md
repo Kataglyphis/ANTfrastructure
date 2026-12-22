@@ -23,6 +23,23 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — One run-in-container.sh for every consumer
+
+- `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
+  copied bootstrap, refuses a run with no command or with `-h`, and hands the repo root, this repo's runner options and
+  the command to `run-in-ci-image.sh`. The options sit on one line, `RUN_IN_CONTAINER_ARGS=(...)`.
+- `shared-assets.manifest` enrols it as `run-in-container-sh`, a body-mode asset whose knob is that line, so the
+  drift gate lets each copy keep its own header and volumes and compares the rest.
+- `test-run-in-container-template.sh` runs the copy over a stub runner and through the drift gate. Four recipes.
+
+## 2026-12-22 — The pin suite's Pester follows the hub pin
+
+- `submodule-pins.yml` gets an empty `pester-version` default. A new step then reads `PESTER_VERSION` (6.3.0) from the
+  checked-out hub's `versions.env`: the hub-checkout path, `third_party/ANTfrastructure`, or the hub itself. Before,
+  the default was 3.4.0, so four consumers passed 6.2.0 by hand. A caller that pins a version keeps it, and a
+  checkout whose `versions.env` names no `PESTER_VERSION` fails the step.
+- `windows-script-reference.md` says the version follows the hub; the section's anchor in `windows-builds.md` follows.
+
 ## 2026-12-22 — One MSI test fixture
 
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
