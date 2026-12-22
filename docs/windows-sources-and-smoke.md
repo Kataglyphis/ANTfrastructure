@@ -50,7 +50,7 @@ postconditions, without building OpenCV or proving compiler behavior.
    `Update-NinjaFile` calls in `Build-OnnxFromSource.ps1` / `Build-OnnxGenaiFromSource.ps1` that
    strip MSVC-only flags from CMake-generated `build.ninja` (varies per CMake configure). The
    canonical form for both: inline `-replace` on invariant sub-sequences (`-showIncludes`,
-   `EXTRALIBS-lib*=`, `/experimental:external`, `/Qspectre`).
+   `/experimental:external`, `/Qspectre`).
 
 2. **Fetched third-party deps whose pinned version floats.** `Edit-CppKeywordAlternatives` walks the
    CUTLASS headers ONNX Runtime's ExternalProject fetches at configure time, plus the

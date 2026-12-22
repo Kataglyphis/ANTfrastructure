@@ -105,10 +105,6 @@ _ffmpeg_cross_args() {
             _ffca_out+=("--extra-cflags=-I/usr/include -I/usr/include/${_ma_triplet}")
             echo "Cross: added multiarch lib/include dirs for ${_ma_triplet} (-L/-I incl /usr/include) so apt-installed target codecs link"
         fi
-        if [ "$(cross_target_arch)" = "riscv64" ]; then
-            # RVV assembly uses absolute relocations, so shared libs need text relocations.
-            _ffca_out+=("--extra-ldflags=-Wl,-z,notext")
-        fi
     fi
 }
 

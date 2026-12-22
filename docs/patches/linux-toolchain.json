@@ -162,10 +162,10 @@
    "refs": [
     {
      "ref": "mozilla/sccache#3095",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ],
-   "note": "#3095 covers the dead server; the write retry is not filed"
+   "note": "sccache#3142 closed #3095; the write retry is not filed"
   },
   "retired_by": "n/a: no upstream fix yet",
   "next": "file the write-retry issue",
@@ -255,12 +255,20 @@
   "class": "workaround",
   "importance": "fetched ORT, LiteRT and torch trees skip our compiler cache",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "also google/pthreadpool"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google/pthreadpool#105",
+     "upstream": "open"
+    },
+    {
+     "ref": "google/XNNPACK#12491",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
-  "next": "PR to each: no launcher override without `FORCE`",
+  "next": "address feedback on #105 and #12491",
   "evidence": [
    "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
   ]
@@ -279,10 +287,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "owner unknown"
+   "note": "SDK 1.4.363.1 on x86-64 with GCC 16.2.0: all 21 components build without them"
   },
   "retired_by": "n/a: the warnings are uncaptured",
-  "next": "capture the warnings without the shims",
+  "next": "remove the shims and let a chain build confirm",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -326,12 +334,16 @@
   "class": "workaround",
   "importance": "riscv64 stops at `Unsupported processor architecture`",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branch `dawn-url-only-with-wgpu` on our slang-rhi fork"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "shader-slang/slang-rhi#1052",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
-  "next": "the owner reviews it, signs the CLA and opens the PR",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -352,12 +364,12 @@
    "refs": [
     {
      "ref": "SaschaWillems/VulkanCapsViewer#292",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -454,13 +466,13 @@
    "refs": [
     {
      "ref": "apache/tvm-tirx#298",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "covers the cross fallback only"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]
@@ -556,11 +568,16 @@
   "class": "workaround",
   "importance": "the riscv64 engine compiles through ccache, not our launcher",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "flutter/flutter#199150",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument",
-  "next": "issue or PR for a launcher gn argument",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

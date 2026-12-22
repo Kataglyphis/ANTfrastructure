@@ -245,7 +245,7 @@ Switch-BuildPhase '2. Meson via source CPython'
     log "Using Python: $pyExe"
     Install-CpythonPip -Python $py
 
-    # Pinned: the build-subproject fixes below match meson's source by regex, and a floating meson moves under them.
+    # Pinned: a floating meson would change the build with no versions.env change.
     $mesonPin = [string]$env:PY_MESON_VERSION
     if ([string]::IsNullOrWhiteSpace($mesonPin)) { throw 'PY_MESON_VERSION is not set (versions.env not loaded?) -- refusing an unpinned meson' }
     # truststore lets meson's wrap downloads verify through CryptoAPI, which fetches roots Server Core's store lacks (CON88).
@@ -281,14 +281,6 @@ Switch-BuildPhase '2. Meson via source CPython'
     $env:PATH = "$pythonScripts;$env:PATH"
     $mesonVer = & $mesonExe --version 2>&1 | Select-Object -First 1
     log "Meson version: $mesonVer"
-
-    # meson 1.12.0 build-subproject fixes, found via the module so a moved site-packages cannot skip them.
-    $mesonInterp = (cmd.exe /c """$pyExe"" -c ""import mesonbuild.interpreter.interpreter as m; print(m.__file__)""" | Select-Object -First 1)
-    if ($mesonInterp) { $mesonInterp = "$mesonInterp".Trim() }
-    if (-not $mesonInterp -or -not (Test-Path $mesonInterp)) {
-        throw "mesonbuild.interpreter.interpreter is not importable from $pyExe (got '$mesonInterp') -- cannot apply the build-subproject fixes"
-    }
-    [void](Invoke-MesonBuildSubprojectPatch -InterpreterPath $mesonInterp)
 
 
     return $mesonExe

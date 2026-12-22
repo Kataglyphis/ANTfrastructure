@@ -17,7 +17,7 @@ _webgpu_args() {
   printf '<%s>' "${_owgp_args[@]}"
 }
 _wgp_base='<--config><Release><CALLER=value with spaces>'
-_wgp_flags='<--use_webgpu><static_plugin><--use_external_dawn><--cmake_extra_defines><CMAKE_CXX_FLAGS=-Wno-error=invalid-constexpr -Wno-invalid-constexpr>'
+_wgp_flags='<--use_webgpu><static_plugin><--use_external_dawn>'
 for _wgp_arch in amd64 x86_64 arm64 riscv64; do
   t_case "${_wgp_arch}: native WebGPU uses the static plugin ABI with external Dawn"
   t_assert_eq "${_wgp_base}${_wgp_flags}" "$(_webgpu_args true "${_wgp_arch}" true false)"
