@@ -82,6 +82,14 @@
   "why": "cmake-format 0.6.13 dies on Python 3.15's re.Scanner unless the bootstrap patches its lexer"
  },
  {
+  "id": "lib.code-quality-units-hold-modules",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "_CQ_UNIT_EXTENSIONS='c cc cpp cxx ixx ",
+  "replace": "_CQ_UNIT_EXTENSIONS='c cc cpp cxx ",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "Without the module interfaces clang-tidy grades a modules project by its classic sources alone."
+ },
+ {
   "id": "lib.code-quality-extension-config",
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "local -n configured=\"$configured_name\"",
@@ -246,8 +254,8 @@
   "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
   "id": "lib.iwyu-driver-status-is-captured",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": ">\"${log}\" 2>&1 || status=$?",
-  "replace": ">\"${log}\" 2>&1"
+  "find": "\"${CODE_QUALITY_IWYU_ARGS[@]}\" >\"${log}\" 2>&1 || status=$?",
+  "replace": "\"${CODE_QUALITY_IWYU_ARGS[@]}\" >\"${log}\" 2>&1"
  },
  {
   "id": "lib.iwyu-fatal-error-is-red",
@@ -288,5 +296,157 @@
   "replace": "\n",
   "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
   "why": "an agent's git worktree under .claude/worktrees is another checkout; cmake-format graded its 11 files and failed the hub's preflight"
+ },
+ {
+  "id": "lib.gate-clang-format-empty",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_require_files \"${#files[@]}\" \"C/C++ file under $*\" clang-format || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a renamed source root would leave the format gate green over no file at all"
+ },
+ {
+  "id": "lib.gate-clang-format-drift",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ \"${CODE_QUALITY_CLANG_FORMAT_DEVIATIONS}\" -gt 0 ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "the check returns 0 by design, so without this verdict drift grows under a green gate"
+ },
+ {
+  "id": "lib.gate-cmake-format-checks",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if ! code_quality_run_cmake_format --check \"${files[@]}\"; then",
+  "replace": "  if ! code_quality_run_cmake_format \"${files[@]}\"; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "without --check it rewrites the CI checkout and stays green; 11 files drifted that way in BeschleunigerBallett"
+ },
+ {
+  "id": "lib.gate-cmake-format-empty",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_require_files \"${#files[@]}\" \"CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}\" cmake-format || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "an exclude that swallows every file would leave the gate green over nothing"
+ },
+ {
+  "id": "lib.gate-absolute-units",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    [[ \"${file}\" == /* ]] || file=\"$(pwd)/${file#./}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "clang-tidy and IWYU find a unit in the compile DB by its absolute path, and miss a relative one"
+ },
+ {
+  "id": "lib.gate-tidy-empty",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_require_files \"${#units[@]}\" \"C++ unit under ${*:3}\" clang-tidy || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a source root without a unit would pass clang-tidy ungraded"
+ },
+ {
+  "id": "lib.gate-tidy-log",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "\"${@:3}\" >\"${log}\" 2>&1 || status=$?",
+  "replace": "\"${@:3}\" | tee \"${log}\" || status=$?",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "stderr carries the warning counts, which the quality report reads from the log"
+ },
+ {
+  "id": "lib.gate-tidy-status",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  cat \"${log}\"\n  return \"${status}\"\n}\n",
+  "replace": "  cat \"${log}\"\n}\n",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a clang-tidy error, or a unit it could not parse, must fail the gate"
+ },
+ {
+  "id": "lib.gate-compile-db-status",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  code_quality_cleanup_compile_db\n  return \"${status}\"\n",
+  "replace": "  code_quality_cleanup_compile_db\n",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "removing the temporary compile DB would turn every clang-tidy and IWYU verdict green"
+ },
+ {
+  "id": "lib.gate-iwyu-plain-units",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "< <(code_quality_find_iwyu_files \"${@:3}\" | _code",
+  "replace": "< <(code_quality_find_clang_tidy_files \"${@:3}\" | _code",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a module unit handed to the image's IWYU fails on the newer module format"
+ },
+ {
+  "id": "lib.gate-iwyu-cleans-up",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  (\"${runner}\" \"${CODE_QUALITY_COMPILE_DB_DIR}\" \"${@:3}\") || status=$?",
+  "replace": "  \"${runner}\" \"${CODE_QUALITY_COMPILE_DB_DIR}\" \"${@:3}\" || status=$?",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "an unread unit exits through err, which skipped the cleanup and left a compile DB in TMPDIR"
+ },
+ {
+  "id": "lib.gate-scan-fresh-tree",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  rm -rf -- \"${tree}\" \"${reports}\"\n",
+  "replace": "  rm -rf -- \"${reports}\"\n",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a reused scan tree compiles nothing; BeschleunigerBallett read \"No bugs found\" over 0 units that way"
+ },
+ {
+  "id": "lib.gate-scan-uncached",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "-B \"$2\" -D COMPILER_CACHE= -D",
+  "replace": "-B \"$2\" -D",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a compiler-cache hit skips the analyzer, so the scan tree must run uncached"
+ },
+ {
+  "id": "lib.gate-scan-wrapper",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "\"${_CQ_LIB_DIR%/*}/scan-build-cxx.sh\" || return 1",
+  "replace": "clang++ || return 1",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "without the wrapper ccc-analyzer cannot load a module BMI and analyses nothing"
+ },
+ {
+  "id": "lib.gate-scan-names-clang",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "(\"--use-cc=clang\" \"--use-c++=clang++\")",
+  "replace": "(\"--use-cc=clang\")",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "ccc-analyzer compiles with g++ unless it is told clang++, and g++ refuses the clang flags"
+ },
+ {
+  "id": "lib.gate-scan-finding",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "-plist-html --keep-empty --status-bugs",
+  "replace": "-plist-html --keep-empty",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a scan-build finding must fail the gate"
+ },
+ {
+  "id": "lib.gate-scan-failures",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -n \"$(find \"${reports}\" -type d -name failures)\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a unit the analyzer could not parse was never analysed"
+ },
+ {
+  "id": "lib.gate-scan-units",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ \"${units}\" -eq 0 ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a scan-build that analysed no unit graded nothing"
+ },
+ {
+  "id": "lib.gate-scan-tree-named",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "tree=\"${3:?scan tree required}\"",
+  "replace": "tree=\"${3:-}\"",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "the gate deletes both directories, so a missing name must stop it first"
  }
 ]

@@ -574,5 +574,13 @@
   "replace": "if EOL_WARNING=",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "Only a Windows-drive clone pays for the scan."
+ },
+ {
+  "id": "host.run-image-home-created",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "mkdir -p \\\"\\${HOME}\\\" && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "with HOME=/tmp/home git writes no config, so a checkout of another owner is refused as dubious"
  }
 ]

@@ -193,6 +193,51 @@
   (`flatpak_finish_args` for more grants) and a privileged container.
 - `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
 
+## 2026-12-22 — The C++ products share more of their build policy
+
+- `ProjectOptionsCommon.cmake` has `myproject_set_exceptions` and `myproject_require_cpp_modules`. AccelerANTgine and
+  BeschleunigerBallett each held a copy of both, in different words.
+- `myproject_apply_compiler_build_flags(<ASan>)` also names the Debug build's `CMAKE_MSVC_RUNTIME_LIBRARY` under
+  clang-cl: the release DLL with ASan, else the debug DLL. Until now each consumer had to match the `/MDd` it strips.
+- `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` is 2, so a consumer that calls the new names can ask for it.
+- `kataglyphis_add_test_suites(DEBUG <suite>... RELWITHDEBINFO <suite>... RELEASE <suite>...)` in
+  `KataglyphisFuzzTest.cmake` adds the `Test/<suite>` directories of the build type. Release needs
+  `KATAGLYPHIS_RELEASE_TESTS`, and `fuzz` a tree that builds FuzzTest. Both products spelled that out in 30 lines.
+- `shared/native/log_level.hpp` has `to_spdlog<spdlog::level::level_enum>(Level)`, a switch both products held.
+
+## 2026-12-22 — Whole C++ quality gates, and a scan-build that analyses
+
+- `linux/scripts/lib/code-quality.sh` has five whole gates, `code_quality_gate_clang_format`, `_cmake_format`,
+  `_clang_tidy`, `_iwyu` and `_scan_build`. A project names its roots, logs and preset; AccelerANTgine and
+  BeschleunigerBallett each held the rest as script text. Every gate is red when it graded nothing.
+- The scan-build gate builds in a fresh, uncached tree of its own and fails on a finding, or on a unit the analyzer could
+  not parse. BeschleunigerBallett ran scan-build over the tree its job had just built, so it compiled no file and
+  reported "No bugs found"; its `clang++ --analyze` step stopped at a missing header in 59 of 65 files.
+- `scan-build-cxx.sh` came from AccelerANTgine. It restores the module map and `-pthread` that ccc-analyzer drops.
+- The library's default file lists hold the module interfaces, which AccelerANTgine had to add by hand.
+- `preflight.sh` checks the hub's own CMake files through the same gate.
+- `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
+
+## 2026-12-22 — A test program that cannot start names its missing DLL
+
+- `Invoke-ManualTestExecutable` reads the imports of a program the Windows loader refused, and of that program's DLLs.
+  It logs each DLL that was not found with the file that imports it, and the paths and versions of the C++ and
+  sanitizer runtimes it did find. The exit code names none of them. The report came from AccelerANTgine's
+  `Start-Windows.ps1`.
+
+## 2026-12-22 — The container starter creates the `HOME` it is given
+
+- `run-in-ci-image.sh` creates the `HOME` a caller names. Git wrote no config into a missing one, so with
+  `--env HOME=/tmp/home` its `safe.directory` was lost without a word.
+- Two suites failed on a host that exports `RUN_IN_CI_IMAGE_MEMORY` or `_CPUS`; they no longer read them.
+
+## 2026-12-22 — A fork's `develop` is no baseline
+
+- The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
+  of a develop run. They told it by the branch name alone, so a fork's pull request from its own `develop` could have
+  handed in the numbers develop is judged against. `own_run` in `quality_report_github.py` now asks for this
+  repository's own branch, and all three use it. No artifact on record came from a fork.
+
 ## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
 
 - `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no

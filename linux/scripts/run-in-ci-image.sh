@@ -376,7 +376,8 @@ if [ -n "${SECRET_FILE}" ]; then
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
   WRAP_CLOSE=' ); __run_rc=$?; bash /opt/scripts/core/sccache-s3-level.sh drain; __drain_rc=$?; [ "${__run_rc}" -eq 0 ] || exit "${__run_rc}"; exit "${__drain_rc}"'
 fi
-INNER="git config --global --add safe.directory '*' >/dev/null 2>&1 || true; ${WRAP_OPEN}$(printf '%q ' "${CMD[@]}")${WRAP_CLOSE}"
+# HOME may name a directory the image lacks (--env HOME=/tmp/home); git writes no config into a missing one.
+INNER="{ mkdir -p \"\${HOME}\" && git config --global --add safe.directory '*'; } >/dev/null 2>&1 || true; ${WRAP_OPEN}$(printf '%q ' "${CMD[@]}")${WRAP_CLOSE}"
 if [ -z "${CI_USER}" ]; then
   ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; ${INNER}")
 else
