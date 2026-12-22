@@ -112,7 +112,7 @@
   "why": "A rocm chain without named arches would fall back to riscv64 and be refused."
  },
  {
-  "id": "packaging.flutter-stage-applies-to-riscv64",
+  "id": "stage-graph.flutter-applies-to-riscv64",
   "target": "linux/scripts/01-core/stage-defs.sh",
   "find": "  [flutter]=\"riscv64\"\n",
   "replace": "  [flutter]=\"arm64\"\n",

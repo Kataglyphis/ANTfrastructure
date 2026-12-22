@@ -1773,12 +1773,12 @@ tests pass in Chrome, including all four of the native plugin's.
 `dart:io` (*"Unsupported operation: Platform._script"*, *"_Namespace"*), and one
 `webrtc_settings_test.dart` case asserts the off-web behaviour.
 
-`06-packaging/install-chrome-for-testing.sh` is the package stage's last RUN, after the
-emulator, so a Chrome bump re-runs one layer of about 0.45 GB (+0.2 GB compressed per
-arch). It installs the zip's `deb.deps` under their Ubuntu 26.04 names (only
-`fonts-liberation` was new), checks every ELF with `ldd`, compares both binaries with
-the pin, and renders a JavaScript page headless. The runtime smoke's `chrome` row
-repeats the last two as uid 1001.
+`06-packaging/install-chrome-for-testing.sh` is the package stage's last RUN, so a
+Chrome bump re-runs one layer of about 0.45 GB (+0.2 GB compressed per arch). It
+installs the zip's `deb.deps` under their Ubuntu 26.04 names (only `fonts-liberation`
+was new), checks every ELF with `ldd`, compares both binaries with the pin, and renders
+a JavaScript page headless. The runtime smoke's `chrome` row repeats the last two as
+uid 1001.
 
 The image's Chrome starts through `/usr/local/bin/chrome`; its emulator is amd64-only.
 `CHROME_EXECUTABLE` names that wrapper, which adds `--no-sandbox --no-zygote`: never point it at
@@ -1996,8 +1996,8 @@ Our build does not make the second row in full. Upstream turns `wasm-opt` off in
 To move the pin, change these together:
 
 1. `FLUTTER_RISCV64_MAIN_COMMIT` in `versions.env`.
-2. `riscv64-engine.lock`: `relock-riscv64-engine.sh <commit> <version>` prints it. `<version>` is the newest
-   `X.Y.Z-N.M.pre` tag the commit contains. Do not redirect onto the lock itself: the script reads its header.
+2. `riscv64-engine.lock`: `relock-riscv64-engine.sh <commit> <version>` prints it. The script's header says
+   which version belongs to a commit.
 3. The DEPS snapshot `riscv64-engine-DEPS` and its row in `engine-deps.allow`.
 4. riscv64's [Flet lock](#flets-desktop-and-web-client).
 

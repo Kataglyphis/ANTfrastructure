@@ -382,5 +382,13 @@
   "replace": "ARG SMOKE_BASE=package-image\n",
   "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
   "why": "a wrapper-smoke build by hand would grade the half-assembled stage below the package"
+ },
+ {
+  "id": "chrome-emulator.chrome-is-the-last-run",
+  "target": "linux/Dockerfile.package",
+  "find": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\n",
+  "replace": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\nRUN true\n",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "every step after Chrome's is rebuilt by a Chrome bump, and the old order test compared two sorted line numbers"
  }
 ]

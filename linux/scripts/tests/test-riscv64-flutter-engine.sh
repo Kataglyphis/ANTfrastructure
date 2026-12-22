@@ -433,11 +433,16 @@ over_net() {
 # <commit> <lock> <work>: the builder into net's SDK and storage.
 build_engine() { over_net build-riscv64-engine.sh --commit "$1" --lock "$2" --work "$3" --sdk "${net}/sdk" --storage "${net}/storage" 2>&1; }
 
-t_case "relock-riscv64-engine.sh prints the commit, its version and the sha256 of each file Google's host serves for it (mutation)"
-over_net relock-riscv64-engine.sh "${net_commit}" "${VERSION}" > "${net}/lock"
-t_assert_eq "commit ${net_commit}
+t_case "relock-riscv64-engine.sh prints a whole lock, also straight onto the old one: header, commit, version and the sha256 of each file Google's host serves for it (mutation)"
+mkdir -p "${net}/tree/05-frameworks"
+ln -s "${CORE_SRC}" "${net}/tree/01-core"
+cp -R "${FLUTTER_DIR}" "${net}/tree/05-frameworks/flutter"
+FLUTTER_DIR="${net}/tree/05-frameworks/flutter" over_net relock-riscv64-engine.sh "${net_commit}" "${VERSION}" > "${net}/tree/05-frameworks/flutter/riscv64-engine.lock"
+mv "${net}/tree/05-frameworks/flutter/riscv64-engine.lock" "${net}/lock"
+t_assert_eq "$(grep '^#' "${FLUTTER_DIR}/riscv64-engine.lock")
+commit ${net_commit}
 version ${VERSION}
-$(while read -r from _; do printf '%s %s\n' "$(sha256sum < "${net}/storage.googleapis.com/${from}" | cut -d' ' -f1)" "${from}"; done <<< "${HOSTED}")" "$(grep -v '^#' "${net}/lock")"
+$(while read -r from _; do printf '%s %s\n' "$(sha256sum < "${net}/storage.googleapis.com/${from}" | cut -d' ' -f1)" "${from}"; done <<< "${HOSTED}")" "$(cat "${net}/lock")"
 
 t_case "the builder refuses a lock for another commit before it fetches anything (mutation)"
 out="$(build_engine "${GOOD}" "${net}/lock" "${net}/refused")"; rc=$?
