@@ -173,6 +173,13 @@
   (`flatpak_finish_args` for more grants) and a privileged container.
 - `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
 
+## 2026-12-22 — A fork's `develop` is no baseline
+
+- The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
+  of a develop run. They told it by the branch name alone, so a fork's pull request from its own `develop` could have
+  handed in the numbers develop is judged against. `own_run` in `quality_report_github.py` now asks for this
+  repository's own branch, and all three use it. No artifact on record came from a fork.
+
 ## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
 
 - `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
