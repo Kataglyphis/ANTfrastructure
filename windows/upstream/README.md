@@ -4,7 +4,7 @@
 
 # Prepared upstream submissions — Windows lane
 
-**Nothing below has been posted. Do not post anything without the owner saying so.**
+**Do not post anything without the owner saying so.**
 
 Each directory holds one submission: a `git format-patch` generated against a
 named upstream commit, and a `PR.md` with the description to paste, what was and
@@ -17,10 +17,7 @@ upstream has already fixed — is
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
-| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | A |
 | [`onnxruntime-tunable-error-macro`](onnxruntime-tunable-error-macro/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | B |
-| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | A |
-| [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 
@@ -42,6 +39,9 @@ MLAS force-include and NEON-alias fixes.
 | [`battery-plus-clangcl-status-event`](battery-plus-clangcl-status-event/PR.md) | fluttercommunity/plus_plugins | [#4056](https://github.com/fluttercommunity/plus_plugins/pull/4056) | open (undrafted by the owner) |
 | [`connectivity-plus-clangcl-encodable-value`](connectivity-plus-clangcl-encodable-value/PR.md) | fluttercommunity/plus_plugins | [#4057](https://github.com/fluttercommunity/plus_plugins/pull/4057) | open (undrafted by the owner) |
 | [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | [#4058](https://github.com/fluttercommunity/plus_plugins/pull/4058) | open (undrafted by the owner) |
+| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | [#34747](https://github.com/microsoft/onnxruntime/pull/34747) | draft; targets `main` |
+| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | [#31834](https://github.com/opencv/opencv/pull/31834) | draft; targets `5.x` |
+| [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | [#31836](https://github.com/opencv/opencv/pull/31836) | draft; targets `5.x` |
 
 ## Superseded — do NOT file
 
@@ -60,9 +60,7 @@ carries and when it can be retired. The useful action there is a comment on
 1. **GStreamer does not take GitHub pull requests.** `github.com/gstreamer/gstreamer`
    is a mirror; merge requests go to
    <https://gitlab.freedesktop.org/gstreamer/gstreamer>.
-2. **OpenCV wants the maintenance branch.** A defect present on `4.x` is fixed on
-   `4.x` and merged forward; `5.x` is only correct when the code does not exist
-   on `4.x`. The PR
+2. **OpenCV fixes go to `5.x`.** We build OpenCV 5 and test only that. The PR
    template has a "The PR is proposed to the proper branch" checkbox, and the
    wiki FAQ is mostly about people getting it wrong.
 3. **OpenCV asks automated agents to mark the PR title with 🤖🤖🤖.** Its PR
