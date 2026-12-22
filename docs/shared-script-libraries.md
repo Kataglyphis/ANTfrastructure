@@ -700,13 +700,11 @@ landed on 2026-09-17:
   before installing too (CON2, 2026-09-17): the CI image installs the pair
   system-wide as root while the container runs as uid 1001, so its unconditional
   `--user install` was pulling that second copy on every flatpak-packaging run.
-* **`app_packaging_flatpak_finish_args_block`** — the manifest's `finish-args`
-  list: the four generated entries (network, the two display sockets, DRI) plus
-  whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds, space-separated. **Appended,
-  never replaced** (CON6, 2026-09-17). V4L2 capture needs `--device=all` (there
-  is no per-device video grant in flatpak) and a user-chosen model path needs a
-  `--filesystem=`; the knob exists because the omission is invisible to every
-  gate — the bundle ships, the window opens, and only the camera stays silent.
+* **`app_packaging_flatpak_finish_args`** — the manifest's `finish-args`, one per line
+  (`..._block` indents them for YAML, the CMake manifest writes JSON). Network, Wayland, X11 fallback and DRI come first.
+  `KATAGLYPHIS_FLATPAK_FINISH_ARGS`, space-separated, appends and never replaces.
+  A camera needs `--device=all`, and a user-chosen model path needs a `--filesystem=`.
+  Without them the window opens and the camera stays silent.
 * **`app_packaging_package_cmake_install_flatpak <build_dir> <out_dir> <app_id>
   <project_name> <version_suffix> [runtime] [sdk] [version] [branch] [arch]`** —
   `cmake --install` into a container-native staging prefix, rename the

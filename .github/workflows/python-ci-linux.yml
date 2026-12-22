@@ -120,6 +120,13 @@ on:
         required: false
         type: string
         default: auto
+      flatpak:
+        description: >-
+          Also build a Flatpak of the app bundle, in a privileged step: packaging/app.json
+          must name flatpak_id. Source packages only; riscv64 and GPU bundles get none.
+        required: false
+        type: boolean
+        default: false
       host-gpu-runtime:
         description: >-
           Build a GPU Python app bundle against the selected image's CUDA or MIGraphX
@@ -424,6 +431,17 @@ jobs:
           script: >-
             bash -lc "bash scripts/linux/ci_packaging.sh
             '${{ inputs.packaging-python-version }}'"
+
+      # flatpak-builder and flatpak run sandbox with bubblewrap, which needs a privileged container.
+      - name: Packaging Flatpak
+        if: inputs.flatpak && !inputs.host-gpu-runtime && matrix.arch != 'riscv64'
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
+        with:
+          image: ${{ env.CONTAINER_IMAGE }}
+          extra-args: --privileged --platform ${{ matrix.platform }}
+          script: >-
+            bash -lc "bash third_party/ANTfrastructure/linux/scripts/06-packaging/python-app-package.sh
+            --bundle build/app-bundle --out-dir dist/packages --formats flatpak"
 
       - name: Check GPU candidate formats
         if: inputs.host-gpu-runtime

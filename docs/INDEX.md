@@ -153,6 +153,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| A Flatpak of that Python app, `flatpak_id` and its sandbox grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |

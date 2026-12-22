@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
