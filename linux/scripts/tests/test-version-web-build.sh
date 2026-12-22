@@ -62,8 +62,12 @@ t_assert_contains "${rules}" "# Begin .htaccess"
 t_assert_contains "${rules}" 'Header set Cache-Control "no-cache"'
 pattern="$(sed -nE 's/.*<FilesMatch "(.*)">.*/\1/p' "${w}/web/.htaccess")"
 _asks() { printf '%s\n%s\n' "${pattern}" "$1" | "${PY}" -c 'import re, sys; r, s = sys.stdin.read().split("\n")[:2]; print(1 if re.search(r, s) else 0)'; }
-for f in index.html sqlite3.wasm AssetManifest.bin.json favicon.png; do t_assert_eq 1 "$(_asks "${f}")" "${f}"; done
+for f in index.html sqlite3.wasm AssetManifest.bin.json favicon.png NOTICES; do t_assert_eq 1 "$(_asks "${f}")" "${f}"; done
 for f in main.dart.wasm main.dart.mjs skwasm.js cookie.css; do t_assert_eq 0 "$(_asks "${f}")" "${f}"; done
+
+t_case "fonts and the text the app fetches are compressed, the extensionless NOTICES too"
+t_assert_contains "${rules}" "AddOutputFilter DEFLATE ttf otf mjs json md csv txt"
+t_assert_contains "${rules}" $'<Files "NOTICES">\n        SetOutputFilter DEFLATE'
 
 t_case "a second run over the same folder changes nothing"
 before="$(_sums "${w}/web")"

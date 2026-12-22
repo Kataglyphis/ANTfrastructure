@@ -1,0 +1,93 @@
+# Copyright (c) 2026 Kataglyphis
+# SPDX-License-Identifier: MIT
+
+# A CMake product's Windows Pester lane: its own suites and the hub's checks of its wiring, as one job.
+name: CMake product · Pester (reusable)
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      suites:
+        description: The caller's own Pester suites, a file or directory relative to its root; empty runs none.
+        required: false
+        type: string
+        default: scripts/windows/tests
+      formatter-wiring:
+        description: >-
+          Checks that the hub's CMake product driver runs the locked formatter
+          (shared/windows/tests/Test-CmakeUvProjectWiring.ps1).
+        required: false
+        type: boolean
+        default: false
+      generated-artifacts:
+        description: >-
+          Runs the hub's Repo.GeneratedArtifacts suite over the caller's
+          scripts/windows/generated-artifacts.txt.
+        required: false
+        type: boolean
+        default: false
+      cmake-presets:
+        description: Runs the hub's CMakePresets.Integrity suite over the caller's presets and Build-Windows.config.psd1.
+        required: false
+        type: boolean
+        default: false
+      pester-version:
+        description: Exact Pester version for every suite; empty runs the hub's PESTER_VERSION.
+        required: false
+        type: string
+        default: ''
+      runs-on:
+        description: The Windows runner.
+        required: false
+        type: string
+        default: windows-2025
+      timeout-minutes:
+        description: Time limit of the job.
+        required: false
+        type: number
+        default: 15
+
+jobs:
+  pester:
+    name: Pester suites
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      # Not recursive: a recursive checkout dies with "Filename too long" in the hub's nested chain.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      # Rooted: the hub harness resolves a relative -ScriptPath against the hub, not this checkout.
+      - name: Check the locked formatter wiring
+        if: ${{ inputs.formatter-wiring }}
+        shell: pwsh
+        run: pwsh -NoProfile -File third_party/ANTfrastructure/shared/windows/tests/Test-CmakeUvProjectWiring.ps1 -ScriptPath (Join-Path $PWD 'third_party/ANTfrastructure/windows/scripts/modules/WindowsCMakeProduct.Common.psm1') -CommandName Invoke-CmakeFormatStep
+
+      - name: Run the caller's suites
+        if: ${{ inputs.suites != '' }}
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-pester-suite@develop
+        with:
+          path: ${{ inputs.suites }}
+          version: ${{ inputs.pester-version }}
+
+      # It finds the caller through GITHUB_WORKSPACE.
+      - name: Run the hub's generated-artifacts suite
+        if: ${{ inputs.generated-artifacts }}
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-pester-suite@develop
+        with:
+          path: third_party/ANTfrastructure/shared/windows/tests/Repo.GeneratedArtifacts.Tests.ps1
+          version: ${{ inputs.pester-version }}
+
+      - name: Run the hub's CMake presets suite
+        if: ${{ inputs.cmake-presets }}
+        uses: Kataglyphis/ANTfrastructure/.github/actions/run-pester-suite@develop
+        with:
+          path: third_party/ANTfrastructure/shared/windows/tests/CMakePresets.Integrity.Tests.ps1
+          version: ${{ inputs.pester-version }}

@@ -115,7 +115,7 @@ python3 linux/scripts/05-frameworks/flutter/version-web-build.py build/web
 - Flutter takes only a folder for its engine, so the engine is copied to `canvaskit-<engine revision>/`.
   `canvaskit/` stays for the smoke test.
 - The built `.htaccess` makes the browser ask again for everything without a version. It also compresses the
-  fonts and drops ETags, which Apache never matches for a compressed file.
+  fonts, the app's text files and `NOTICES`. It drops ETags, which Apache never matches for a compressed file.
 - The app's `web/flutter_bootstrap.js` must carry the `fontFallbackBaseUrl` line of
   [the fallback fonts](#fallback-fonts-from-the-site); the engine's folder goes in after it.
 - A second run over the same folder changes nothing.

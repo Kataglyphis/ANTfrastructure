@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.cmake-product-pester-gated",
+  "target": ".github/workflows/cmake-product-pester.yml",
+  "find": "        if: ${{ inputs.cmake-presets }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-product-pester-workflow.sh",
+  "why": "a caller without CMake presets would fail the lane on a suite it never asked for"
+ },
+ {
+  "id": "windows-lane.cmake-product-pester-one-version",
+  "target": ".github/workflows/cmake-product-pester.yml",
+  "find": "          path: ${{ inputs.suites }}\n          version: ${{ inputs.pester-version }}",
+  "replace": "          path: ${{ inputs.suites }}\n          version: '6.2.0'",
+  "test": "bash linux/scripts/tests/test-cmake-product-pester-workflow.sh",
+  "why": "the caller's own suites would run at a copied Pester while the hub's ran at the pin, the drift the default ended"
+ },
+ {
+  "id": "windows-lane.cmake-product-pester-flat-checkout",
+  "target": ".github/workflows/cmake-product-pester.yml",
+  "find": "        with:\n          submodules: true\n",
+  "replace": "        with:\n          submodules: recursive\n",
+  "test": "bash linux/scripts/tests/test-cmake-product-pester-workflow.sh",
+  "why": "a recursive checkout dies with 'Filename too long' in the hub's nested submodule chain"
+ }
+]
