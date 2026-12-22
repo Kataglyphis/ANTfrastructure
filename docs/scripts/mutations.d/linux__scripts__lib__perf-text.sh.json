@@ -1,0 +1,42 @@
+[
+ {
+  "id": "quality-report.perf-text-pipefail",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "line=\"$(set -o pipefail; \"$@\" 2>&1",
+  "replace": "line=\"$(\"$@\" 2>&1",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "a CLI that crashes after printing its figures fails the metric"
+ },
+ {
+  "id": "quality-report.perf-text-numeric-sort",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "| sort -g |",
+  "replace": "| sort |",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "the median is numeric, so 12.5 ranks above 7.25"
+ },
+ {
+  "id": "quality-report.perf-text-stdout-ignored",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "\"$@\" 2>&1 >/dev/null |",
+  "replace": "\"$@\" 2>&1 |",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "only stderr carries the figures; a stdout echo of the line does not count"
+ },
+ {
+  "id": "quality-report.perf-text-usage-guard",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "&& $# -gt 1 ]]",
+  "replace": "&& $# -gt 0 ]]",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "a run count with no command is a usage error before any run"
+ },
+ {
+  "id": "quality-report.perf-text-finish-suffix",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "tokens\\/s(,.*)?$/",
+  "replace": "tokens\\/s$/",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "OxidANT's CLI appends ', finish <reason>' after the rate"
+ }
+]
