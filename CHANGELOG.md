@@ -23,6 +23,39 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
+## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
+
+- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
+  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
+  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
+  CON359 records that the duplicate scanner reads that test file as one unit.
+- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
+  presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
+## 2026-12-21 — The test report verifier grades every report of a leg, skips included
+
+- `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
+  fails. With `--no-skips`, any skipped, disabled or not-run testcase fails and is named, ctest's `status`
+  attribute included. The Python legs call it as before. AccelerANTgine's own `check-junit-skips.py` can go
+  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 36 assertions, with six more recipes.
+
+## 2026-12-21 — The crash handler reaches every directory that calls it
+
+- `kataglyphis_add_crash_dump` reads the handler's path at call time from `CMAKE_CURRENT_FUNCTION_LIST_DIR`. Before, the
+  path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
+  empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
+  `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
 ## 2026-12-21 — `brotli` in `/opt/venv`, so fontTools writes WOFF2
 
 - `install_image_python_tools` adds `brotli` at `PY_BROTLI_VERSION` (1.2.1, MIT) to `/opt/venv` on every arch. PyPI has no cp315 wheel, so it builds with `--no-build-isolation` against the venv's pinned setuptools rather than a fetched one.
@@ -33,6 +66,12 @@
 
 - `cmake/FamilyDependencies.cmake` declares Abseil, googletest, GSL and Corrosion for FetchContent. AccelerANTgine and BeschleunigerBallett each held the same four pins, and OmniAccelerANT holds googletest twice. One Renovate update here now moves them all.
 - googletest is the release asset, whose digest GitHub publishes, not a generated tag archive. Its SHA256 is checked, so its bump stays manual: the URL and the hash move together.
+
+## 2026-12-21 — the consumer inventory drops its two empty requirements classes
+
+- `linux-shared-requirements` and `linux-requirements` matched nothing after the uv-export refactor deleted their last files, so the nightly *Consumers · inventory* run refused to grade anything (develop-red #980). `.github/consumers.json`, their two mutation entries and `consumer-inventory.md` drop them.
+- `test-consumer-inventory.sh` now expands every class of the real inventory against the hub checkout, so deleting a class's last file fails the PR instead of the next nightly run. The filename-alias cases keep a fixture class of their own.
+- With that fixed, the run stopped on an owned repository the hub did not declare. `consumers.json` lists `gardien-du-velo` like the other repositories that vendor no hub.
 
 ## 2026-12-21 — `setup-uv` keeps no cache on GitHub
 

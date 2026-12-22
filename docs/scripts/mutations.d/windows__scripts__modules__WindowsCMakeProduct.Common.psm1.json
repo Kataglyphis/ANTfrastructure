@@ -134,5 +134,61 @@
   "replace": "if ($false -and $null -eq $Config['Bundle']",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "MSIX packaging without a bundle or a MsixStage hook would copy a bundle nothing made, after the whole build"
+ },
+ {
+  "id": "windows-lane.cmake-product-ci-cache-in",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "        $ciCache = Restore-CiCompilerCache -Context $context\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "every CI run would compile cold, and sccache would try to write into the read-only mounted cache"
+ },
+ {
+  "id": "windows-lane.cmake-product-ci-cache-back",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    $null = Save-CiCompilerCache -Restored $ciCache\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the run's compiles would never reach the cache the workflow saves, so the next run starts cold again"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-makeappx",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    if (-not $makeAppx) { throw 'makeappx.exe not found. Install Windows SDK or add it to PATH.' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a run without makeappx would fail later inside the packager, with no hint that the Windows SDK is missing"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-template-leaf",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (-not (Test-Path -LiteralPath $template -PathType Leaf))",
+  "replace": "if (-not (Test-Path -LiteralPath $template))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a directory named like the manifest template would pass, and the packager would read no manifest"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-logo",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $logo -PathType Leaf)) { throw \"MSIX project logo not found: $logo\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an MSIX would pack without the project's logo instead of failing the critical step"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-verify",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    $null = Invoke-CmakeProductHook -Product $Product -Point 'MsixVerify' -Arguments @{ Msix = $output }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the consumer's check of the finished package, its licenses among them, would never run"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-signed",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "Sign = $true; SigningRoot",
+  "replace": "Sign = $false; SigningRoot",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the MSIX would ship unsigned even where the workspace holds the certificate"
  }
 ]
