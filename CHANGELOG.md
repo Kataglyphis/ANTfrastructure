@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — One Windows Pester lane for the CMake products
+
+- `cmake-product-pester.yml` is the Pester job that AccelerANTgine and BeschleunigerBallett each copied, about 35
+  lines apiece. The job checks out the caller without recursion and runs the caller's suites. On request it also runs
+  `Test-CmakeUvProjectWiring.ps1` over the driver's format step and the hub's `Repo.GeneratedArtifacts` and
+  `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
+  `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
+- `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
 ## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
 
 - `run-pester-suite`'s `version` input defaults to empty. The script then reads `PESTER_VERSION` from the hub's
