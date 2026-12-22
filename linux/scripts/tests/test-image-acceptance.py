@@ -6,6 +6,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import types
@@ -379,6 +380,17 @@ class ReceiptTests(unittest.TestCase):
         runs = [call.args[0] for call in calls if call.args[0][1] == "run" and "chown" not in call.args[0]]
         self.assertEqual(len(runs), 2)
         self.assertTrue(all(IMAGE in command and "never" in command for command in runs))
+
+    def test_the_consumers_container_guard_lets_the_run_in(self) -> None:
+        _, calls = self.run_check()
+        command = next(call.args[0] for call in calls if call.args[0][1] == "run" and "chown" not in call.args[0])
+        passed = dict(command[index + 1].split("=", 1) for index, word in enumerate(command) if word == "-e")
+        guard = f'source "{SOURCE.parent / "lib/container-guard.sh"}"; require_container_run'
+        for extra, expected in ((passed, 0), ({}, 2)):
+            with self.subTest(expected=expected):
+                result = subprocess.run(["bash", "-c", guard], env={"PATH": os.environ["PATH"], **extra},
+                                        capture_output=True, text=True, check=False, timeout=30)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_linux_bind_owner_is_restored_after_success_failure_and_timeout(self) -> None:
         for code, timeout in ((0, False), (1, False), (0, True)):
