@@ -54,5 +54,21 @@
   "replace": "($Result.Total -eq 0)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
   "why": "a file that broke before its tests ran must say so, not that the path matched nothing"
+ },
+ {
+  "id": "windows-lane.pester-default-reads-hub-pin",
+  "target": ".github/actions/run-pester-suite/Invoke-PesterSuite.ps1",
+  "find": "if (-not $Version) { $Version = Get-HubPesterVersion -VersionsFile (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/versions.env') }",
+  "replace": "if (-not $Version) { $Version = '6.2.0' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
+  "why": "a caller without a version would run a copied pin that lags the hub's, the drift the default exists to end"
+ },
+ {
+  "id": "windows-lane.pester-default-refuses-missing-pin",
+  "target": ".github/actions/run-pester-suite/Invoke-PesterSuite.ps1",
+  "find": "if (-not $match) { throw \"run-pester-suite: no version given, and $VersionsFile names no PESTER_VERSION\" }",
+  "replace": "if (-not $match) { return '3.4.0' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
+  "why": "a moved versions.env would silently run every modern suite under Pester 3, whose dialect they do not parse"
  }
 ]
