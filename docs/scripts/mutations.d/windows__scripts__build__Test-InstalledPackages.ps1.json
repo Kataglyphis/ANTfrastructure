@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.installed-packages-command-ran",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": "    if ($Command) { throw \"no MSI and no setup .exe in $Path, so nothing ran: $Command\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-command-ran.json",
+  "why": "a renamed packages folder would turn the caller's check into one that never runs"
+ },
+ {
+  "id": "windows-lane.installed-packages-graded",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": "    & (Join-Path $PSScriptRoot 'Test-TargetArch.ps1') -Path $root -Arch $Arch\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-graded.json",
+  "why": "an x64 binary inside an arm64 MSI runs emulated, so the command alone would not notice it"
+ },
+ {
+  "id": "windows-lane.installed-packages-native-exit",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": "$PSNativeCommandUseErrorActionPreference = $true\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-native-exit.json",
+  "why": "a command of several programs would count only the last one's exit code"
+ },
+ {
+  "id": "windows-lane.installed-packages-setups-too",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": " | Where-Object Extension -In '.msi', '.exe')",
+  "replace": " | Where-Object Extension -In '.msi')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-setups-too.json",
+  "why": "a product's setup would ship without ever having been installed"
+ }
+]

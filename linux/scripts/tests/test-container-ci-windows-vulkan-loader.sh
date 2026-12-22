@@ -10,11 +10,11 @@ workflow_lane_fixture_init .github/workflows/container-ci-windows.yml build run-
 _loader_contract() {
   workflow_require_queries \
     '[V.value(V.value(inputs,"vulkan-loader"),k) for k in ("type","default","required")] == ["boolean","false","false"]' \
-    'any(V.value(s,"name") == "Get the Vulkan loader installer from the hub" and V.value(s,"if") == "${{ inputs.vulkan-loader }}" and str(V.value(s,"uses")).startswith("actions/checkout@") and [V.value(V.value(s,"with"),k) for k in ("repository","ref","path","persist-credentials")] == ["Kataglyphis/ANTfrastructure","develop","antfrastructure-tools","false"] for s in steps)' \
-    'all("\n            " + p + "\n" in raw.split("- name: Get the Vulkan loader installer from the hub\n", 1)[1].split("- name: ", 1)[0] for p in ("windows/scripts/host","windows/scripts/modules","linux/scripts/01-core"))' \
+    'any(V.value(s,"name") == "Get the device tools from the hub" and V.value(s,"if") is None and str(V.value(s,"uses")).startswith("actions/checkout@") and [V.value(V.value(s,"with"),k) for k in ("repository","ref","path","persist-credentials")] == ["Kataglyphis/ANTfrastructure","develop","antfrastructure-tools","false"] for s in steps)' \
+    'all("\n            " + p + "\n" in raw.split("- name: Get the device tools from the hub\n", 1)[1].split("- name: ", 1)[0] for p in ("windows/scripts/host","windows/scripts/modules","linux/scripts/01-core"))' \
     'any(V.value(s,"name") == "Install the Vulkan loader" and V.value(s,"if") == "${{ inputs.vulkan-loader }}" and V.value(s,"shell") == "pwsh" for s in steps)' \
     '(lambda run: "$loader = & antfrastructure-tools/windows/scripts/host/Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly\n" in run and "Add-Content -LiteralPath $env:GITHUB_PATH -Value $loader.LoaderDir\n" in run and "${{" not in run)(raw.split("- name: Install the Vulkan loader\n", 1)[1].split("- name: ", 1)[0].split("run: |", 1)[1])' \
-    '(lambda n: n.index("Get the Vulkan loader installer from the hub") < n.index("Install the Vulkan loader") < n.index("Run it natively") < n.index("Install the setup .exe natively") < n.index("Test it natively"))([V.value(s,"name") for s in steps])' \
+    '(lambda n: n.index("Get the device tools from the hub") < n.index("Install the Vulkan loader") < n.index("Run it natively") < n.index("Install the packages natively") < n.index("Test it natively"))([V.value(s,"name") for s in steps])' \
     '"sdk.lunarg.com" not in raw and "VulkanRT-" not in raw'
 }
 
@@ -43,7 +43,7 @@ t_assert_fails _mutated_loader_contract "${work}/no-pins.yml"
 
 t_case "a loader installed after run-command, or a copied LunarG URL, breaks the contract"
 awk '/^      # GITHUB_PATH reaches every later step/ { cut = 1 } /^      - name: Run it natively$/ { cut = 0 }
-  cut { held = held $0 "\n"; next } /^      # NSIS has no arm64 stub/ { printf "%s", held } { print }' "${LANE}" > "${work}/late.yml"
+  cut { held = held $0 "\n"; next } /^      # The arch gate cannot see into an installer/ { printf "%s", held } { print }' "${LANE}" > "${work}/late.yml"
 t_assert_eq "$(wc -l < "${LANE}")" "$(wc -l < "${work}/late.yml")" "the step moves, nothing is lost"
 t_assert_fails cmp -s "${LANE}" "${work}/late.yml"
 t_assert_fails _mutated_loader_contract "${work}/late.yml"
