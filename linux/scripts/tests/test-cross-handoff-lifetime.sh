@@ -41,7 +41,7 @@ t_assert_eq "media-amd64" "$(cross_handoff_consumers sdk amd64)"
 t_assert_eq "flutter-riscv64 media-riscv64" "$(cross_handoff_consumers sdk riscv64 | tr '\n' ' ' | sed 's/ $//')"
 t_assert_eq "android-arm64" "$(cross_handoff_consumers media arm64)"
 t_assert_eq "runtime" "$(cross_handoff_consumers android amd64)" "the runtime lane reads android's layout"
-# The package build takes riscv64's engine by tag (FLUTTER_ENGINE_FROM), never from flutter's layout.
+# The package takes riscv64's SDK and engine from the published image, by digest (FLUTTER_ENGINE_FROM), never from flutter's layout.
 t_assert_fails cross_handoff_has_consumer flutter riscv64
 
 t_case "a stage outside the run's range reads nothing"

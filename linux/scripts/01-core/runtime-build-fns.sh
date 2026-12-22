@@ -404,10 +404,10 @@ _runtime_run_package_smoke() {
     return 0
   fi
 
-  local package_image package_context_dir
+  local package_image parent_context_dir
   local -a build_args=()
   append_common_build_args build_args "${arch}"
-  _runtime_resolve_parent_context package "${arch}" package_image package_context_dir build_args || return 1
+  _runtime_resolve_parent_context package "${arch}" package_image parent_context_dir build_args || return 1
   build_args+=(--build-arg "SMOKE_BASE=${package_image}" --build-arg "TARGET_ARCH=${arch}")
 
   log "[smoke] running wrapper-smoke gate for ${arch} (target wrapper-smoke)"
@@ -575,22 +575,24 @@ _runtime_push_wrapper_tag() {
 runtime_build_chain() {
   local arch="$1"
   local rootfs_dir="${2:-}"
+  local -a wrapper=(runtime_build_wrapper_image "${arch}")
+  [ -z "${rootfs_dir}" ] || wrapper=(runtime_build_wrapper_rootfs "${arch}" "${rootfs_dir}")
   # This arch's BuildKit output goes to its own log; the chain log keeps the status lines.
   # shellcheck disable=SC2034 # build-helpers.sh reads this per-arch path in run_nerdctl_build.
   RUN_NERDCTL_LOG="$(cross_stage_log_redirect "runtime-${arch}")"
   export RUN_NERDCTL_LOG
 
-  # Explicit || return 1 on every step: run_parallel_arch_loop's `if !` disables errexit for the whole tree.
-  _runtime_timed base "${arch}" runtime_build_base_image "${arch}" || return 1
-  _runtime_timed package "${arch}" runtime_build_package_image "${arch}" || return 1
-  _runtime_smoke_start "${arch}" || return 1
-
-  if [ -n "${rootfs_dir}" ]; then
-    _runtime_timed wrapper "${arch}" runtime_build_wrapper_rootfs "${arch}" "${rootfs_dir}" || return 1
+  # One && chain, since run_parallel_arch_loop's `if !` disables errexit for the whole tree.
+  if _runtime_timed base "${arch}" runtime_build_base_image "${arch}" &&
+    _runtime_timed package "${arch}" runtime_build_package_image "${arch}" &&
+    _runtime_smoke_start "${arch}" &&
+    _runtime_timed wrapper "${arch}" "${wrapper[@]}"; then
     return 0
   fi
-
-  _runtime_timed wrapper "${arch}" runtime_build_wrapper_image "${arch}" || return 1
+  # A failed step leaves its parent's tree behind, and the next arch's lane needs that space.
+  runtime_remove_stage_context base "${arch}"
+  runtime_remove_stage_context package "${arch}"
+  return 1
 }
 
 _RUNTIME_SMOKE_PID=""

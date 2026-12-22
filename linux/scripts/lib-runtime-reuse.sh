@@ -46,6 +46,7 @@ runtime_build_key() {
   # The digest alone: --image-repo moves the repo prefix without changing the parent.
   case "${android}" in *@sha256:*) android="${android##*@}" ;; *) return 1 ;; esac
   flutter="$(runtime_flutter_pin "${arch}")" || return 1
+  case "${flutter}" in ''|*@sha256:*) ;; *) return 1 ;; esac
   append_version_build_args args "${arch}"
   {
     printf 'closure %s\narch %s\nandroid %s\n' "${closure}" "${arch}" "${android}"
@@ -70,7 +71,7 @@ runtime_build_keys_export() {
       printf -v "${var}" '%s' "${key}"
       export "${var?}"
     else
-      warn "[runtime-reuse] ${arch}: no build key (closure or android pin unresolvable), so its published child cannot be reused"
+      warn "[runtime-reuse] ${arch}: no build key (closure, android or flutter pin unresolvable), so its published child cannot be reused"
       unset "${var}"
     fi
   done

@@ -8,6 +8,38 @@
   "why": "a rebuilt android parent must change the key, or a child built on the old one is reused"
  },
  {
+  "id": "handoff.reuse-key-ignores-flutter",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "    [ -z \"${flutter}\" ] || printf 'flutter %s\\n' \"${flutter##*@}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "riscv64's package copies its SDK and engine out of the flutter image, so a rebuilt one must change the key"
+ },
+ {
+  "id": "handoff.reuse-key-without-flutter-image",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "  flutter=\"$(runtime_flutter_pin \"${arch}\")\" || return 1",
+  "replace": "  flutter=\"$(runtime_flutter_pin \"${arch}\")\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a key that says nothing about an unresolvable flutter image could match a child built on another one"
+ },
+ {
+  "id": "handoff.reuse-key-flutter-by-tag",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "  case \"${flutter}\" in ''|*@sha256:*) ;; *) return 1 ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a tag moves, so a key that names one is no identity"
+ },
+ {
+  "id": "handoff.reuse-exports-flutter-pin",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "      export \"$(runtime_flutter_pin_varname \"${arch}\")=${pin}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "the package must build on the image its key names, not on what the tag names later"
+ },
+ {
   "id": "handoff.reuse-key-ignores-knobs",
   "target": "linux/scripts/lib-runtime-reuse.sh",
   "find": "      printf 'knob %s=%s\\n' \"${name}\" \"${!name:-}\"",

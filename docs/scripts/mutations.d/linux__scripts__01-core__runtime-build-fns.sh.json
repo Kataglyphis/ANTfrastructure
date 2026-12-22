@@ -18,8 +18,8 @@
  {
   "id": "wheels-source.timed-steps",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
-  "find": "  _runtime_timed wrapper \"${arch}\" runtime_build_wrapper_image \"${arch}\" || return 1",
-  "replace": "  runtime_build_wrapper_image \"${arch}\" || return 1",
+  "find": "    _runtime_timed wrapper \"${arch}\" \"${wrapper[@]}\"; then",
+  "replace": "    \"${wrapper[@]}\"; then",
   "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
   "why": "every runtime-lane step prints its [runtime-timing] line; the wrapper's is one the A/B measures"
  },
@@ -82,10 +82,10 @@
  {
   "id": "runtime-smoke.wait-before-export",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
-  "find": "  _runtime_smoke_wait \"${arch}\" || return 1\n  \"${ship}\" ship \"${tag}\" \"${arch}\" \"$@\"",
-  "replace": "  \"${ship}\" ship \"${tag}\" \"${arch}\" \"$@\"",
+  "find": "  # Nothing ships past a red wrapper-smoke gate.\n  _runtime_smoke_wait \"${arch}\" || return 1\n  # Only now: the gate reads the package's layout as well.\n  runtime_remove_stage_context package \"${arch}\"\n",
+  "replace": "  # Nothing ships past a red wrapper-smoke gate.\n  _runtime_smoke_wait \"${arch}\" || true\n  # Only now: the gate reads the package's layout as well.\n  runtime_remove_stage_context package \"${arch}\"\n",
   "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
-  "why": "the rootfs path would export a wrapper whose package failed its smoke"
+  "why": "both paths wait here, so an ignored verdict would export and push a wrapper whose package failed its smoke"
  },
  {
   "id": "runtime-smoke.reaped-on-wrapper-failure",
@@ -94,6 +94,62 @@
   "replace": "  _runtime_timed wrapper-build \"${arch}\" _runtime_build_wrapper \"${arch}\" tag parent_image build_args || return 1",
   "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
   "why": "a failed wrapper build would leave its gate running into the next arch's lane"
+ },
+ {
+  "id": "runtime-smoke.layout-kept-until-verdict",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  # Nothing ships past a red wrapper-smoke gate.\n  _runtime_smoke_wait \"${arch}\" || return 1\n  # Only now: the gate reads the package's layout as well.\n  runtime_remove_stage_context package \"${arch}\"\n",
+  "replace": "  # Only now: the gate reads the package's layout as well.\n  runtime_remove_stage_context package \"${arch}\"\n  # Nothing ships past a red wrapper-smoke gate.\n  _runtime_smoke_wait \"${arch}\" || return 1\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "a gate that outlasts the wrapper build would lose the package's layout in the middle of its smoke"
+ },
+ {
+  "id": "runtime-smoke.layout-gone-before-ship",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  # Only now: the gate reads the package's layout as well.\n  runtime_remove_stage_context package \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the package's layout would take the space the rootfs export and the next arch's lane need"
+ },
+ {
+  "id": "runtime-smoke.base-gone-after-package",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_finish_stage package \"${arch}\" \"${tag}\" base",
+  "replace": "  _runtime_finish_stage package \"${arch}\" \"${tag}\"",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "nothing reads base's directory after the package build, and the wrapper build needs its space"
+ },
+ {
+  "id": "runtime-smoke.failed-arch-leaves-no-package",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  runtime_remove_stage_context package \"${arch}\"\n  return 1\n",
+  "replace": "  return 1\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "after a red gate or a failed wrapper the package's layout would stay for the whole lane of the next arch"
+ },
+ {
+  "id": "runtime-smoke.failed-arch-leaves-no-base",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  runtime_remove_stage_context base \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "after a failed package build base's directory would stay for the whole lane of the next arch"
+ },
+ {
+  "id": "runtime-smoke.failed-arch-keeps-its-neighbour",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  runtime_remove_stage_context base \"${arch}\"\n  runtime_remove_stage_context package \"${arch}\"\n  return 1\n",
+  "replace": "  runtime_cleanup_local_context_chain\n  return 1\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "with --parallel-archs the arches share one workdir, and the other one still reads its directories"
+ },
+ {
+  "id": "runtime-smoke.red-in-turn-stops-the-lane",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    _runtime_smoke_start \"${arch}\" &&\n",
+  "replace": "    { _runtime_smoke_start \"${arch}\" || true; } &&\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "in turn the verdict is this step's status; a red one must not reach the wrapper build"
  },
  {
   "id": "runtime-smoke.package-artifact-pin",
@@ -256,6 +312,38 @@
   "why": "the gate is on unless WRAPPER_SMOKE_GATE=0 says otherwise"
  },
  {
+  "id": "runtime-smoke.gate-reads-the-package",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_resolve_parent_context package \"${arch}\" package_image parent_context_dir build_args || return 1",
+  "replace": "  _runtime_resolve_parent_context base \"${arch}\" package_image parent_context_dir build_args || return 1",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "the gate grades the package the wrapper builds on, not the base below it"
+ },
+ {
+  "id": "runtime-smoke.gate-unresolved-package-fails",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_resolve_parent_context package \"${arch}\" package_image parent_context_dir build_args || return 1",
+  "replace": "  _runtime_resolve_parent_context package \"${arch}\" package_image parent_context_dir build_args || true",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "a package that does not resolve must fail the gate, not start a smoke of something else"
+ },
+ {
+  "id": "runtime-smoke.gate-smoke-base",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  build_args+=(--build-arg \"SMOKE_BASE=${package_image}\" --build-arg \"TARGET_ARCH=${arch}\")",
+  "replace": "  build_args+=(--build-arg \"TARGET_ARCH=${arch}\")",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "without it the smoke stage starts from its default: the whole package once more, and a sibling of the one that ships"
+ },
+ {
+  "id": "runtime-smoke.gate-result-unnamed",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    --output type=image \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "nerdctl's default output loads the whole smoked image into containerd"
+ },
+ {
   "id": "handoff.runtime-wheels-stage-context",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
   "find": "    _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context \"runtime_wheels=${_wheels_ctx}\")",
@@ -266,10 +354,34 @@
  {
   "id": "packaging.riscv64-flutter-engine-from",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
-  "find": "  if [ \"${arch}\" = riscv64 ]; then\n    _apba_out+=(--build-arg \"FLUTTER_ENGINE_FROM=$(cross_flutter_tag \"${arch}\")\")\n  fi\n",
+  "find": "    _apba_out+=(--build-arg \"FLUTTER_ENGINE_FROM=${_apba_flutter}\")",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "without this build arg Dockerfile.package's default ships a riscv64 image that has no Flutter"
+ },
+ {
+  "id": "packaging.flutter-pin-failure-fatal",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _apba_flutter=\"$(runtime_flutter_pin \"${arch}\")\" || return 1",
+  "replace": "  _apba_flutter=\"$(runtime_flutter_pin \"${arch}\")\" || true",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "a flutter tag that names no image must stop riscv64's package, or it builds hours without an SDK"
+ },
+ {
+  "id": "packaging.flutter-pin-only-where-built",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  cross_stage_applies flutter \"${arch}\" || return 0\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-host-payload.sh",
-  "why": "without the riscv64 engine build arg the package stage copies no engine store, and the client has nothing to serve"
+  "why": "amd64 and arm64 have no flutter image; looking one up would stop their package"
+ },
+ {
+  "id": "packaging.flutter-pin-from-this-run",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  resolve_pin \"${!var:-}\" \"$(cross_flutter_tag \"${arch}\")\"",
+  "replace": "  resolve_pin \"\" \"$(cross_flutter_tag \"${arch}\")\"",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "the package builds on the digest this run pinned; the tag may name another chain's image by then"
  },
  {
   "id": "gpu-runtime.backend-pair-needs-cuda-pin",
