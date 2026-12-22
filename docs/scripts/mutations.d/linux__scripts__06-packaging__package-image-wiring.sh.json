@@ -190,5 +190,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
   "why": "pwsh would ship without Pester, so Invoke-Tests.ps1 skips every suite in the image and no pwsh recipe proves there (CON273)"
+ },
+ {
+  "id": "packaging.openmp-missing-library-is-no-error",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if [ ! -e \"${lib}\" ]; then\n        echo \"KEEP: ${GCC_PREFIX} ships no libgomp\"\n        return 0\n    fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "arm64's and riscv64's GCC build no libgomp, and their package stage must not stop on that"
  }
 ]

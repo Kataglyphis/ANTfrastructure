@@ -1355,8 +1355,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       redistributable license and a row in `docs/third-party-licenses.md`. Done when a bundle on a clean host runs an
       explicit DNNL session with its operators on that provider, which is also the AI-fleet goal's open DNNL proof on
       amd64. Listing the provider proves nothing; arm64 does not build it.
-      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`). The amd64 image of 2026-12-22 holds `libdnnl.so.3`, and AccelerANTgine's
-      two DNNL tests run on that provider once `/opt/opencv5/lib` names no ONNX Runtime. Left: the bundle on a clean host.
+      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`). The amd64 image of 2026-12-22 holds `libdnnl.so.3`, but a C++ program
+      could not load the provider and crashed after it. The package stage fixes both
+      ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)), and AccelerANTgine's two DNNL tests pass. Left: the bundle on
+      a clean host, and oneDNN linked with `-z nodelete` at the next media build.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):

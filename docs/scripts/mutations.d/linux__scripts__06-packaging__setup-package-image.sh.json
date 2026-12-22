@@ -294,5 +294,13 @@
   "replace": "not a link into the chain\" >&2\n            return 0",
   "test": "bash linux/scripts/tests/test-setup-package-image.sh",
   "why": "a real file there is another ONNX Runtime, which the loader would take before the chain's"
+ },
+ {
+  "id": "packaging.openmp-marked-in-the-package-stage",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    keep_openmp_loaded\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "ONNX Runtime unloads libgomp under its idle threads, and every C++ program that used DNNL crashes at its end"
  }
 ]

@@ -46,6 +46,22 @@ check_onnx_execution_provider() {
     echo ""
 }
 
+# Only amd64 builds the DNNL provider; the image compiles and runs the program. See docs/ort-run-paths.md#the-openmp-runtime-stays-loaded
+check_ort_dnnl_from_cpp() {
+  # shellcheck disable=SC2034  # _rt_run reads image_tag and target_arch by dynamic scope.
+  local image_tag="$1" target_arch="$2" out rc verdict
+  [ "${target_arch}" = amd64 ] || return 0
+  echo "--- Functional: a C++ program computes on ONNX Runtime's DNNL provider (${target_arch}) ---"
+  out="$(_rt_run_shell_probe ORT_DNNL_SH ORT-DNNL-EMPTY "$(cat "${_SCRIPT_DIR}/ort-dnnl-probe.sh")" 2>&1)" && rc=0 || rc=$?
+  verdict="$(grep -E -m 1 '^ORT-DNNL (OK|SKIP|FAIL): ' <<< "${out}" || true)"
+  case "${rc}:${verdict}" in
+    '0:ORT-DNNL OK: '*) pass "${verdict#*OK: } (${target_arch})" ;;
+    '0:ORT-DNNL SKIP: '*) echo "  SKIP: ${verdict#*SKIP: } (${target_arch})" ;;
+    *) fail "ONNX Runtime's DNNL provider from C++ (${target_arch}, rc=${rc}): ${verdict:-no verdict: ${out:0:400}}" ;;
+  esac
+  echo ""
+}
+
 # A pass needs the GENAI-BIND sentinel in the output, not exit 0 (docs/gen1-riscv64-genai.md).
 check_genai_binding() {
   local image_tag="$1"

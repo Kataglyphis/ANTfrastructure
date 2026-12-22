@@ -1,0 +1,26 @@
+[
+ {
+  "id": "probe.ort-dnnl-cpp-exit-status",
+  "target": "linux/scripts/06-packaging/ort-dnnl-probe.sh",
+  "find": "[ \"${rc}\" -eq 0 ] || say_fail",
+  "replace": "[ \"${rc}\" -ge 0 ] || say_fail",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "the program prints its result before it crashes, so only its exit status shows the crash"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-threads-spin",
+  "target": "linux/scripts/06-packaging/ort-dnnl-probe.sh",
+  "find": "OMP_WAIT_POLICY=active ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "sleeping threads survive the unload most of the time, and the check would pass on a broken image"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-missing-provider-fails",
+  "target": "linux/scripts/06-packaging/ort-dnnl-probe.sh",
+  "find": "  [ \"${ENABLE_NVIDIA:-false}\" = true ] || say_fail",
+  "replace": "  [ \"${ENABLE_NVIDIA:-false}\" = false ] || say_fail",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "only the CUDA build ships no DNNL provider"
+ }
+]

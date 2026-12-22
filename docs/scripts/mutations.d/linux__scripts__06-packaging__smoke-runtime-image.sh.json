@@ -910,5 +910,13 @@
   "replace": " gnu-time auditwheel rust-codegen ",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "without the row the shipped-image smoke never asks fontTools to write WOFF2"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-runs",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_ort_dnnl_from_cpp \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "the check must run in the final smoke, not only exist"
  }
 ]

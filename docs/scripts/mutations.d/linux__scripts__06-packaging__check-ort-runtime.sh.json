@@ -150,5 +150,21 @@
   "replace": "  elif false; then",
   "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
   "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-status-counts",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  case \"${rc}:${verdict}\" in\n",
+  "replace": "  case \"0:${verdict}\" in\n",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "an OK line from a run that failed is no pass"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-only-amd64",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  [ \"${target_arch}\" = amd64 ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "arm64 and riscv64 build no DNNL provider, and their images would fail for it"
  }
 ]

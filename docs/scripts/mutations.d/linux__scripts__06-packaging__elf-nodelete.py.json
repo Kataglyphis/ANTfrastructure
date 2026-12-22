@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.nodelete-flag-is-set",
+  "target": "linux/scripts/06-packaging/elf-nodelete.py",
+  "find": " | DF_1_NODELETE",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "a rewritten entry without the flag leaves the library unloadable and the crash in place"
+ },
+ {
+  "id": "packaging.nodelete-keeps-other-flags",
+  "target": "linux/scripts/06-packaging/elf-nodelete.py",
+  "find": "dict(entries).get(DT_FLAGS_1, 0) | DF_1_NODELETE",
+  "replace": "DF_1_NODELETE",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "the linker's own flags, such as NOW, must stay"
+ },
+ {
+  "id": "packaging.nodelete-refuses-a-full-section",
+  "target": "linux/scripts/06-packaging/elf-nodelete.py",
+  "find": "    if row == len(tags) and (len(spare) < 2 * size or any(spare)):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "overwriting the last DT_NULL leaves the loader without an end of the section"
+ }
+]

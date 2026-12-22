@@ -1842,8 +1842,7 @@ check_healthcheck_exec() {
 
 # Warn only: same gst-plugins-rs webrtc lane as the known webrtcbin2 gap, but keep it visible.
 check_webrtc_signalling() {
-  local image_tag="$1"
-  local target_arch="$2"
+  local image_tag="$1" target_arch="$2"
     echo "--- Functional: WebRTC signalling-server binary (informational) ---"
     if _rt_run \
          bash -lc 's="$(command -v gst-webrtc-signalling-server || echo /opt/gstreamer/bin/gst-webrtc-signalling-server)"; [ -x "$s" ] && "$s" --help >/dev/null 2>&1'; then
@@ -2154,6 +2153,7 @@ main() {
     check_torchless_sentinel "${image_tag}" "${target_arch}"
     check_app_wheel_smoke "${image_tag}" "${target_arch}"
     check_onnx_execution_provider "${image_tag}" "${target_arch}"
+    check_ort_dnnl_from_cpp "${image_tag}" "${target_arch}"
     check_webgpu_factories "${image_tag}" "${target_arch}"
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"

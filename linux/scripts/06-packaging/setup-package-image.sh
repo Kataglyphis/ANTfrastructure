@@ -701,6 +701,7 @@ main() {
     pin_clang_alternatives
     wire_python_symlinks "${python_mm}"
     preserve_custom_gcc "${GCC_VERSION}"
+    keep_openmp_loaded
     wire_pinned_llvm_tools
     unshadow_pinned_llvm_tools
     write_clang_gcc_toolchain_cfg

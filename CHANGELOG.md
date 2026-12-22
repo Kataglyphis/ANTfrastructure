@@ -23,15 +23,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — The acceptance can pass again, and a C++ program can load DNNL
+## 2026-12-22 — The acceptance can pass again, and C++ programs can use DNNL
 
 - `image-acceptance.py` starts each consumer with `KATAGLYPHIS_IN_CONTAINER=1`. AccelerANTgine, OxidANT and WebDavClient
   refuse a run without it since the container guard, so no image could have passed and `:latest` could not have moved.
+  A failed fetch of a consumer's sources is tried once more.
 - `/opt/opencv5/lib` names no ONNX Runtime in the image any more. `LD_LIBRARY_PATH` reads that folder, and ONNX Runtime
   looks for its provider libraries beside the name the loader took, so an explicit DNNL session of a C++ program ended in
-  `Failed to load library /opt/opencv5/lib/libonnxruntime_providers_shared.so`. AccelerANTgine's two DNNL tests failed in the
-  amd64 image of 2026-12-22 and pass without the links; OpenCV, GStreamer and FFmpeg still find the chain's file.
-- The contract row `ort-crate-env` reads where the loader takes `libonnxruntime.so.1` from.
+  `Failed to load library /opt/opencv5/lib/libonnxruntime_providers_shared.so`. OpenCV, GStreamer and FFmpeg still find the
+  chain's file.
+- Our GCC's `libgomp.so.1` stays loaded. ONNX Runtime unloads DNNL with a program's last environment while OpenMP's threads
+  still run, so every real C++ program that had used DNNL crashed at its end ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)).
+- The amd64 smoke compiles and runs a C++ program on DNNL, and the contract row `ort-crate-env` reads where the loader takes
+  `libonnxruntime.so.1` from. AccelerANTgine's two DNNL tests fail in the amd64 image of 2026-12-22 and pass with both changes.
+- 23 files of the LiteRT.js payload were readable for root only. The package stage opens every copied payload for the image's
+  user, and the media smoke checks the web payloads.
 
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
