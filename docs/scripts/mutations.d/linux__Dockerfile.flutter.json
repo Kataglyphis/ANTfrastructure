@@ -6,5 +6,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
   "why": "the builder and the smoke read the lock beside themselves; without the mount the engine stage fails"
+ },
+ {
+  "id": "packaging.flutter-stage-builds-on-riscv64",
+  "target": "linux/Dockerfile.flutter",
+  "find": "    if [ \"${TARGET_ARCH:-${TARGETARCH:-amd64}}\" = \"riscv64\" ]; then \\\n",
+  "replace": "    if [ \"${TARGETARCH:-amd64}\" = \"riscv64\" ]; then \\\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "TARGETARCH is amd64 in every cross stage, so a condition on it alone turns the riscv64 flutter image into a pass-through without an SDK"
  }
 ]
