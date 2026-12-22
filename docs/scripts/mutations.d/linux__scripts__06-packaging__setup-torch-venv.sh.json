@@ -254,5 +254,13 @@
   "replace": "source_required_symbol uv_lock_export 'FATAL: uv-lock-export.sh (uv_lock_export) not found' \\\n  /opt/scripts/core/uv-lock-exporter.sh",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "the helper must be sourced from the path Dockerfile.torch copies it to, or the RUN fails on the first image build"
+ },
+ {
+  "id": "packaging.torch-venv-brotli-installed",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "uv pip install --python \"${VENV}/bin/python\" --no-build-isolation \"brotli==${br}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "without brotli the image's fontTools cannot write WOFF2 and web builds ship their font slices whole"
  }
 ]

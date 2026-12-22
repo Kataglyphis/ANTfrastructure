@@ -23,9 +23,45 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-21 — The consumer scan no longer names a private repository
+## 2026-12-22 — The consumer scan no longer names a private repository
 
 - The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
+
+## 2026-12-22 — One median for the perf-host text metrics
+
+- `linux/scripts/lib/perf-text.sh` holds the loop that AccelerANTgine's and OxidANT's `perf-host.sh` each wrote.
+  `perf_text_median RUNS COMMAND...` runs a text CLI RUNS times, reads the `<n> tokens, <ms> ms to the first,
+  <rate> tokens/s` line from each run's stderr and prints the median of both figures as one JSON object.
+- It fails closed. The copies ignored a crashed run unless it was the last, and a run with no figure line silently
+  moved the median to another run. Now either fails the command, so `quality-report.sh --perf-host` reports the run
+  incomplete.
+- `test-perf-text.sh` replays a plan through a stub CLI, and five recipes back it. `docs/fleet-health.md#perf-host`
+  documents the function.
+
+## 2026-12-22 — The CMake product driver takes -ContinueOnError
+
+- `Invoke-CmakeProductBuild.ps1 -ContinueOnError` opens the build context without `-StopOnError`, so a failed critical
+  step no longer ends the run. Every later step still runs, the summary lists each failure, and the exit code stays 1.
+  AccelerANTgine's `Build-Windows.ps1` had this switch before CON350, and the port lost it.
+- `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
+  `cmake-product-build.md` lists the switch.
+
+## 2026-12-22 — One run-in-container.sh for every consumer
+
+- `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
+  copied bootstrap, refuses a run with no command or with `-h`, and hands the repo root, this repo's runner options and
+  the command to `run-in-ci-image.sh`. The options sit on one line, `RUN_IN_CONTAINER_ARGS=(...)`.
+- `shared-assets.manifest` enrols it as `run-in-container-sh`, a body-mode asset whose knob is that line, so the
+  drift gate lets each copy keep its own header and volumes and compares the rest.
+- `test-run-in-container-template.sh` runs the copy over a stub runner and through the drift gate. Four recipes.
+
+## 2026-12-22 — The pin suite's Pester follows the hub pin
+
+- `submodule-pins.yml` gets an empty `pester-version` default. A new step then reads `PESTER_VERSION` (6.3.0) from the
+  checked-out hub's `versions.env`: the hub-checkout path, `third_party/ANTfrastructure`, or the hub itself. Before,
+  the default was 3.4.0, so four consumers passed 6.2.0 by hand. A caller that pins a version keeps it, and a
+  checkout whose `versions.env` names no `PESTER_VERSION` fails the step.
+- `windows-script-reference.md` says the version follows the hub; the section's anchor in `windows-builds.md` follows.
 
 ## 2026-12-22 — One MSI test fixture
 
@@ -75,6 +111,12 @@
   path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
   empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
   `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
+## 2026-12-21 — `brotli` in `/opt/venv`, so fontTools writes WOFF2
+
+- `install_image_python_tools` adds `brotli` at `PY_BROTLI_VERSION` (1.2.1, MIT) to `/opt/venv` on every arch. PyPI has no cp315 wheel, so it builds with `--no-build-isolation` against the venv's pinned setuptools rather than a fetched one.
+- Without it fontTools stops at "No module named brotli" when it saves a WOFF2: jotrockenmitlocken ships the engine's Noto Color Emoji chunks whole, 739 KB on a page with a few emoji, instead of subsetting them (CON359).
+- Contract row `woff2` checks the version and saves and reopens a WOFF2 built with `fontBuilder`. In the current image the probe prints `woff2=no`; with brotli 1.2.1 on its path it writes a 244-byte font. `runtime-consumer-cases.sh` turns the row red when the image reports no brotli.
 
 ## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
 
