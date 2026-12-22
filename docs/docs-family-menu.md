@@ -11,7 +11,7 @@ For dartdoc and rustdoc, `docs-site.sh build <site>` runs
 
 - It renders the theme's own template, `family.json`, styles and script into `kataglyphis-family/` at
   the site's root, and adds one stylesheet link and one script tag to each generated page. A new site
-  in `family.json` changes that folder only, not thousands of pages.
+  or demo in `family.json` changes that folder only, not thousands of pages.
 - The current site is the one whose `repo` matches the checkout's `origin`.
 - Redirect pages, web apps and pages with the menu stay as they are.
 
