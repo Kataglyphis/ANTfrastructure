@@ -3,9 +3,15 @@
 
 # The install checks around stand-in installers; the installed program is a real process. No package is installed here.
 BeforeAll {
-    Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules/WindowsPackageInstall.Common.psm1') -Force -DisableNameChecking -ErrorAction Stop
+    foreach ($name in 'WindowsMsix.Signing', 'WindowsPackageInstall.Common') {
+        Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) "modules/$name.psm1") -Force -DisableNameChecking -ErrorAction Stop
+    }
 
     $script:Module = 'WindowsPackageInstall.Common'
+    # Pester mocks a command only where it exists, and these are Windows' own.
+    foreach ($name in 'Add-AppxPackage', 'Get-AppxPackage', 'Remove-AppxPackage', 'Import-Certificate', 'Get-AuthenticodeSignature') {
+        if (-not (Get-Command $name -ErrorAction Ignore)) { Set-Item "function:global:$name" { [CmdletBinding()] param([string]$Path, [string]$LiteralPath, [string]$Name, [string]$FilePath, [string]$CertStoreLocation, [Parameter(ValueFromPipeline)]$Package) $null = $PSBoundParameters } }
+    }
     $script:Program = if ($IsWindows) { 'bin/app.cmd' } else { 'bin/app' }
 
     # Writes its argument, folder and PATH to KG_APP_REPORT, waits KG_APP_WAIT seconds, and exits KG_APP_EXIT.
@@ -55,17 +61,41 @@ exit "$KG_APP_EXIT"
         return [pscustomobject]@{ ExitCode = [int]$script:Case.RemoveExit }
     }
 
+    # What Windows would do with an MSIX: it knows the signer of a signed file, and one package under its manifest's name.
+    function Set-StandInAppx {
+        Mock -ModuleName $script:Module Get-AuthenticodeSignature {
+            [pscustomobject]@{ SignerCertificate = $(if ($script:Case.Signed -or $LiteralPath -eq $script:SignedCopy) { $script:Signer }) }
+        }
+        Mock -ModuleName $script:Module Invoke-SdkTool { $script:Calls.Add("$Tool $($Arguments[0])"); $script:SignedCopy = $Arguments[-1] }
+        Mock -ModuleName $script:Module Import-Certificate { $script:Calls.Add("trust in $CertStoreLocation"); [Security.Cryptography.X509Certificates.X509Certificate2]::new($FilePath) }
+        Mock -ModuleName $script:Module Remove-Item { Microsoft.PowerShell.Management\Remove-Item @PesterBoundParameters }
+        Mock -ModuleName $script:Module Remove-Item { $script:Calls.Add("distrust $($LiteralPath -replace '^.*\\')") } -ParameterFilter { $LiteralPath -like 'Cert:*' }
+        Mock -ModuleName $script:Module Add-AppxPackage {
+            $script:Calls.Add("add $(Split-Path -Leaf $Path)")
+            $script:Added = $Path
+            if ($script:Case.InstallExit) { throw "deployment failed with $($script:Case.InstallExit)" }
+            $script:Root = Join-Path (Split-Path -Parent $script:Package) 'WindowsApps/Pub.App_1.0'
+            Set-StandInProgram -Root $script:Root
+        }
+        Mock -ModuleName $script:Module Get-AppxPackage { if ($script:Root -and $Name -eq 'Pub.App') { [pscustomobject]@{ InstallLocation = $script:Root; PackageFullName = 'Pub.App_1.0' } } }
+        Mock -ModuleName $script:Module Remove-AppxPackage { $script:Calls.Add('remove'); if (-not $script:Case.Left) { $script:Root = '' } }
+    }
+
     # Runs one check on stand-in packages; returns the installer calls, the program's report, the output and the refusal.
     function Invoke-InstallCase([scriptblock]$Body, [hashtable]$Case = @{}) {
-        $script:Case = @{ InstallExit = 0; RemoveExit = 0; Left = ''; NoProgram = $false; AppExit = 0; AppWait = 0; Throwaway = $true; Packages = @('App 1.0.pkg'); Folders = @('ProgramFiles6432Folder', 'INSTALL_ROOT') }
+        $script:Case = @{ InstallExit = 0; RemoveExit = 0; Left = ''; NoProgram = $false; AppExit = 0; AppWait = 0; Throwaway = $true; Packages = @('App 1.0.pkg'); Signed = $true; Folders = @('ProgramFiles6432Folder', 'INSTALL_ROOT') }
         foreach ($key in $Case.Keys) { $script:Case[$key] = $Case[$key] }
         $script:Calls = [Collections.Generic.List[string]]::new()
         $script:Root = ''
         Mock -ModuleName $script:Module Start-Process { Invoke-StandInInstaller -FilePath $FilePath -ArgumentList $ArgumentList }
         Mock -ModuleName $script:Module Test-ThrowawaySystem { $script:Case.Throwaway }
         Mock -ModuleName $script:Module Get-MsiRow { foreach ($name in $script:Case.Folders) { , @($name) } }
+        $script:SignedCopy = $script:Added = ''
+        Set-StandInAppx
         Invoke-InTestDir { param($dir)
-            foreach ($name in $script:Case.Packages) { [IO.File]::WriteAllText("$dir/$name", 'package') }
+            $manifest = '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="Pub.App" Publisher="CN=Pub" Version="1.0.0.0" /></Package>'
+            foreach ($name in $script:Case.Packages) { New-TestZipFile -Path "$dir/$name" -Member @{ 'AppxManifest.xml' = $manifest } }
+            $script:Package = "$dir/App 1.0.pkg"
             $report = "$dir/report.txt"
             $output = Invoke-WithEnv @{ KG_APP_REPORT = $report; KG_APP_EXIT = "$($script:Case.AppExit)"; KG_APP_WAIT = "$($script:Case.AppWait)" } {
                 try { & $Body "$dir/*.pkg" 6>&1 } catch { $_ }
@@ -82,10 +112,14 @@ exit "$KG_APP_EXIT"
     $script:Body = @{
         MSI   = { param($package) Assert-MsiInstall -Msi $package -Check $script:Start }
         setup = { param($package) Assert-NsisInstall -Setup $package -Check $script:Start }
+        MSIX  = { param($package) Assert-MsixInstall -Msix $package -Check $script:Start }
     }
+    $pfx = Join-Path $TestDrive 'signer.pfx'
+    $null = New-TestSigningCertificate -Subject 'CN=Pub' -PfxPath $pfx
+    $script:Signer = Get-PfxCertificate -FilePath $pfx -NoPromptForPassword
 }
 
-Describe 'both install checks' {
+Describe 'every install check' {
     It 'install the <Kind> into a folder with a space, run the check, and remove it' -ForEach @(
         @{ Kind = 'MSI'; Install = '^msiexec\.exe /i ".*App 1\.0\.pkg" INSTALL_ROOT=".* .*app" /qn /norestart /l\*v ".*install\.log"$'
             Remove = '^msiexec\.exe /x ".*App 1\.0\.pkg" /qn /norestart /l\*v ".*uninstall\.log"$' }
@@ -155,6 +189,33 @@ Describe 'the check of an installed NSIS setup' {
         Assert-Equal 'App 1.0.pkg exited 2' $run.Failure
         Assert-Equal 1 $run.Calls.Count
         Assert-Equal 'App 1.0.pkg: Uninstall.exe exited 1' (Invoke-InstallCase $script:Body.setup @{ RemoveExit = 1 }).Failure
+    }
+}
+
+Describe 'the check of an installed MSIX' {
+    It 'trusts the signer only while the package is installed' {
+        $run = Invoke-InstallCase $script:Body.MSIX
+        Assert-Equal '' $run.Failure
+        Assert-Equal "trust in Cert:\LocalMachine\TrustedPeople,add App 1.0.pkg,remove,distrust $($script:Signer.Thumbprint)" ($run.Calls -join ',')
+        Assert-Equal '--check' $run.Report[0]
+        Assert-Match 'App 1\.0\.pkg: installed, checked, and removed' $run.Output
+    }
+
+    It 'installs a signed copy of an unsigned package, and leaves the package as it was' {
+        $run = Invoke-InstallCase $script:Body.MSIX @{ Signed = $false }
+        Assert-Equal '' $run.Failure
+        Assert-Equal 'signtool.exe sign' $run.Calls[0]
+        Assert-Equal $script:SignedCopy $script:Added
+        Assert-False ($script:Added -eq $script:Package) 'the package itself is not signed'
+    }
+
+    It 'removes the package and the trust after a failure, and names what went wrong' {
+        $run = Invoke-InstallCase $script:Body.MSIX @{ AppExit = 7; Left = 'package' }
+        Assert-Match '^App 1\.0\.pkg: .*--check exited 7; the package is still installed$' $run.Failure
+        Assert-Match 'remove,distrust \w+$' ($run.Calls -join ',')
+        $run = Invoke-InstallCase $script:Body.MSIX @{ InstallExit = 5 }
+        Assert-Equal 'App 1.0.pkg: deployment failed with 5' $run.Failure
+        Assert-Match '^distrust ' $run.Calls[-1]
     }
 }
 

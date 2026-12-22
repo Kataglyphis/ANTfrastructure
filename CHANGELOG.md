@@ -23,13 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+## 2026-12-22 — CI installs the MSIX of every Windows product
 
-- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
-  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#457 on Linux and Android.
-- Until an image has it, `AVD_CORES=2` avoids the crash: an arm64 app reads two cores there, whatever the emulator has.
-- The bug and the fix are reproduced with the pinned cpuinfo source and on the emulator; no chain has built the library
-  with the patch. LiteRT's own cpuinfo has the same bug (CON364).
+- New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
+  trusts the package's signer only meanwhile, and signs a copy of an unsigned one.
+- `Test-InstalledPackages.ps1`, and so `container-ci-windows.yml`, installs each `*.msix` in `packages/` and the
+  `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
+- `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
@@ -75,6 +75,14 @@
 - No chain build has run with the five removed.
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
+
+## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+
+- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
+  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#457 on Linux and Android.
+- Until an image has it, `AVD_CORES=2` avoids the crash: an arm64 app reads two cores there, whatever the emulator has.
+- The bug and the fix are reproduced with the pinned cpuinfo source and on the emulator; no chain has built the library
+  with the patch. LiteRT's own cpuinfo has the same bug (CON364).
 
 ## 2026-12-22 — A refused endpoint answer ends its request
 

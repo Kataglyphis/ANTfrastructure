@@ -2341,7 +2341,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       OmniAccelerANT proves the extracted AppImage with its own check.
       (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
       OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
-      `:latest`), and AccelerANTgine's `verify_plugin_texts` (its #76).
+      `:latest`).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is

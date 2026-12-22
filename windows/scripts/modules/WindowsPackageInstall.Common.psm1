@@ -1,9 +1,9 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Installs a finished MSI or NSIS setup, checks it as a user finds it, and removes it; see docs/windows-installed-package-check.md
+# Installs a finished MSI, NSIS setup or MSIX, checks it as a user finds it, and removes it; see docs/windows-installed-package-check.md
 Set-StrictMode -Version Latest
-foreach ($sibling in 'WindowsScripts.Shared', 'WindowsNative.Common', 'WindowsMsiLicense.Common') {
+foreach ($sibling in 'WindowsScripts.Shared', 'WindowsNative.Common', 'WindowsMsiLicense.Common', 'WindowsSmokeTest.Common', 'WindowsMsix.Common', 'WindowsMsix.Signing') {
     Import-Module (Join-Path $PSScriptRoot "$sibling.psm1") -DisableNameChecking -ErrorAction Stop
 }
 
@@ -146,4 +146,42 @@ function Assert-NsisInstall {
     Remove-WorkFolder $work
 }
 
-Export-ModuleMember -Function Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Assert-MsiInstall, Assert-NsisInstall
+# Windows installs no unsigned MSIX, so a copy of one is signed as the publisher its manifest names.
+function Copy-SignedMsix([string]$Msix, [string]$Publisher, [string]$Destination) {
+    $copy = Join-Path $Destination (Split-Path -Leaf $Msix)
+    Copy-Item -LiteralPath $Msix -Destination $copy
+    $pfx = Join-Path $Destination 'test-signing.pfx'
+    $null = New-TestSigningCertificate -Subject $Publisher -PfxPath $pfx
+    Invoke-SdkTool 'signtool.exe' @('sign', '/fd', 'SHA256', '/f', $pfx, $copy) | Out-Host
+    return $copy
+}
+
+function Assert-MsixInstall {
+    <#
+    .SYNOPSIS
+        Installs the one MSIX -Msix matches, runs -Check with its folder, removes it, and throws if a step failed or it stayed.
+    .DESCRIPTION
+        The package's signer is trusted only meanwhile. An unsigned package is installed as a copy with a throwaway signature.
+        A Windows container cannot install an MSIX.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Msix, [Parameter(Mandatory)][scriptblock]$Check)
+    $path = Resolve-InstallPackage $Msix
+    $work = New-TemporaryDirectory 'msix install '
+    $identity = (Get-MsixArchiveInfo -Path $path).Manifest.SelectSingleNode('/*/*[local-name()="Identity"]')
+    $name = $identity.GetAttribute('Name')
+    # Not named $package: the steps run inside Complete-InstallCheck and would see its -Package instead.
+    $signed = if ((Get-AuthenticodeSignature -LiteralPath $path).SignerCertificate) { $path } else { Copy-SignedMsix $path $identity.GetAttribute('Publisher') $work }
+    $cer = Join-Path $work 'signer.cer'
+    [IO.File]::WriteAllBytes($cer, (Get-AuthenticodeSignature -LiteralPath $signed).SignerCertificate.Export('Cert'))
+    $trusted = Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople'
+    Complete-InstallCheck -Package $path -Step @(
+        { Add-AppxPackage -Path $signed -ErrorAction Stop; & $Check (Get-AppxPackage -Name $name).InstallLocation }
+        { Get-AppxPackage -Name $name | Remove-AppxPackage -ErrorAction Stop }
+        { if (Get-AppxPackage -Name $name) { throw 'the package is still installed' } }
+        { Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPeople\$($trusted.Thumbprint)" -ErrorAction Stop }
+    )
+    Remove-WorkFolder $work
+}
+
+Export-ModuleMember -Function Test-WindowsContainer, Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Assert-MsiInstall, Assert-NsisInstall, Assert-MsixInstall
