@@ -108,6 +108,29 @@ README away from GitHub, and a relative link is a 404 in each:
 Such a README loads its logo from `raw.githubusercontent.com` and gives every code block a
 language, so that rustdoc runs none of them as a doc test.
 
+## The shared GitHub settings
+
+Every family repository holds the same settings on GitHub. `linux/scripts/repo_settings.py`
+reports what differs. With `--apply` it sets them.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Private vulnerability reporting | on | [Contact](#contact) sends reporters to that form |
+| Dependabot alerts | on | Renovate reads advisories from them |
+| Secret scanning and push protection | on | a secret is refused before it is public |
+| Default workflow token | read-only, approves no pull request | each workflow declares what it writes |
+| CodeQL default setup | off beside `codeql.yml` | GitHub refuses the hub lane's upload while it is on |
+| `standard` ruleset | no deletion or force push on the default branch and `main` | releases come from `main` |
+
+```bash
+GH_TOKEN="$(gh auth token)" python3 linux/scripts/repo_settings.py          # report
+GH_TOKEN="$(gh auth token)" python3 linux/scripts/repo_settings.py --apply  # set
+```
+
+The family is what `develop_red.py` watches: the owner's public repositories on `develop`,
+without forks and archived ones. The `Nightly verdict` rule is not set here
+([The `main` ruleset](branch-and-release-strategy.md#the-main-ruleset)).
+
 ## Contributing
 
 Issues and pull requests are welcome in every repository. Fork it, branch in your fork, and open

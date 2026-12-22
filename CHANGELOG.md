@@ -27,6 +27,12 @@
 
 - The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
 
+## 2026-12-22 — One tool for the GitHub settings the family shares
+
+- `linux/scripts/repo_settings.py` reports, and with `--apply` sets, the settings every family repository holds: private vulnerability reporting, Dependabot alerts, secret scanning, a read-only workflow token, no CodeQL default setup beside `codeql.yml`, and the `standard` ruleset on the default branch and `main`.
+- Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
+- `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
+
 ## 2026-12-22 — One Windows Pester lane for the CMake products
 
 - `cmake-product-pester.yml` is the Pester job that AccelerANTgine and BeschleunigerBallett each copied, about 35
