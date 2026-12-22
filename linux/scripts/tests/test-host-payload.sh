@@ -218,4 +218,77 @@ t_assert_contains "${_out}" "RC=1"
 t_assert_contains "${_out}" "Failed to resolve registry digest for repo:cross-flutter-riscv64"
 t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^BUILD' || true)" "the default would ship an image without Flutter"
 
+# _step <Dockerfile> <step label>: the shell text of that RUN, its /opt and /var paths under ${CHAIN}.
+_step() {
+  "${PREFLIGHT_PYTHON:-python3}" - "${SCRIPTS}" "$1" "$2" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from verify_dockerfile_context_paths import logical_lines
+from verify_run_and_lists import run_body
+
+dockerfile = Path(sys.argv[1], "..", sys.argv[2])
+lines = [text.strip() for _line, text in logical_lines(dockerfile.read_text(encoding="utf-8"))]
+body = next(filter(None, map(run_body, lines[lines.index(f"LABEL kataglyphis.step={sys.argv[3]}"):])))
+print(re.sub(r"(?<![\w.}/-])(?=/(?:opt|var)\b)", "${CHAIN}", body))
+PY
+}
+# _run_step <arch> <arch of the build platform> <shell text>: the RUN with no command on PATH: an installer leaves its tool, any other call does nothing.
+_run_step() {
+  STEP="$3" CHAIN="${CHAIN}" TOOLS="${PATH}" TARGET_ARCH="$1" TARGETARCH="$2" \
+    FLUTTER_VERSION=1.2.3 FLUTTER_RISCV64_MAIN_COMMIT=c0 RUNTIME_UID=1001 bash -c '
+    command_not_found_handle() {
+      local tool
+      case "$* " in
+        */setup-flutter.sh\ *|*/build-riscv64-engine.sh\ *) tool=flutter/bin/flutter ;;
+        */install-flet-client.sh\ *) tool=flet-client/linux/flet ;;
+        *) return 0 ;;
+      esac
+      PATH="${TOOLS}" install -D -m 755 /dev/null "${CHAIN}/opt/${tool}"
+    }
+    PATH="${CHAIN}/no-command"
+    eval "${STEP}"'
+}
+# _engine_from <arch>: the FLUTTER_ENGINE_FROM the runtime lane passes the package build, a registry pin being the tag itself.
+_engine_from() {
+  env -u CROSS_VARIANT -u "RUNTIME_FLUTTER_PIN_$1" ARTIFACT_BUILD_MODE=cross bash -c '
+    REPO_ROOT="$1/../.."; source "$1/lib-orchestrator.sh" >/dev/null 2>&1
+    resolve_pin() { printf "%s" "${1:-$2}"; }
+    declare -a args=(); append_package_build_args args "$2" base artifact package-image >/dev/null || exit 1
+    printf "%s\n" "${args[@]}" | sed -n "s/^FLUTTER_ENGINE_FROM=//p"' _ "${SCRIPTS}" "$1"
+}
+# _sdk_image <FLUTTER_ENGINE_FROM or empty>: the image behind the package's /opt/flutter, its stage followed through the FROM lines.
+_sdk_image() {
+  local at from _hop
+  at="$(sed -nE 's#^COPY .*--from=([^ ]+) /opt/flutter /opt/flutter$#\1#p' "${DF}")"
+  for _hop in 1 2 3 4; do
+    from="$(awk -v at="${at}" '$1 == "FROM" && $(NF - 1) == "AS" && $NF == at { print $(NF - 2) }' "${DF}")"
+    [ -n "${from}" ] || break
+    at="${from/'${FLUTTER_ENGINE_FROM}'/${1:-$(sed -n 's/^ARG FLUTTER_ENGINE_FROM=//p' "${DF}")}}"
+  done
+  printf '%s' "${at}"
+}
+
+# The final gate asks every arch for Flutter and Flet's client (check_flutter, dart-tool, flutter-owner, flet-client), so an arch nobody builds them for must go red here.
+t_case "every arch of the chain gets its Flutter from an image that holds one, and Flet's client in the package"
+_SDK_STEP="$(_step Dockerfile.sdk flutter)"
+_ENGINE_STEP="$(_step Dockerfile.flutter riscv64-flutter-engine)"
+_CLIENT_STEP="$(_step Dockerfile.package flet-client)"
+for _arch in $(sed -n 's/^CROSS_DEFAULT_ARCHES=//p' "${SCRIPTS}/01-core/versions.env" | tr , ' '); do
+  CHAIN="${ROOT}/chain-${_arch}"
+  _engine="$(_engine_from "${_arch}")"
+  _image="$(_sdk_image "${_engine}")"
+  t_assert_ok _run_step "${_arch}" amd64 "${_SDK_STEP}"
+  # The flutter image is the sdk stage plus its own RUN; as far as /opt/flutter goes, the artifact is the sdk stage.
+  if [ "${_image}" = "${_engine}" ]; then t_assert_ok _run_step "${_arch}" amd64 "${_ENGINE_STEP}"; else t_assert_eq '${ARTIFACT_IMAGE}' "${_image}" "${_arch}"; fi
+  t_assert_ok _run_step "${_arch}" "${_arch}" "${_CLIENT_STEP}"
+  t_assert_eq "flet-client/linux/flet flutter/bin/flutter " "$(find "${CHAIN}/opt" -type f -perm -u+x -printf '%P\n' | LC_ALL=C sort | tr '\n' ' ')" \
+    "${_arch}: its package takes /opt/flutter from ${_image}"
+done
+
+t_case "the engine store the package's flutter runs ask comes from the image that gave the SDK"
+t_assert_eq flutter-engine-src "$(grep -oE 'from=[^ ,]+[ ,](source=)?/opt/flutter(-engine)?[ ,]' "${DF}" | sed -E 's/^from=([^ ,]+).*/\1/' | sort -u)"
+
 t_summary

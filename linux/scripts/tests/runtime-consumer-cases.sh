@@ -18,7 +18,6 @@ ENV android-sdk-root
 DIR android-platform-tools yes
 FACT android-path no
 FACT android-payload-off no
-FACT flutter-sdk yes
 FACT flutter-foreign 37
 FACT flutter-foreign-examples /opt/flutter/.git/FETCH_HEAD /opt/flutter/.git/refs/tags
 CCPROBE_DONE'
@@ -40,7 +39,6 @@ ENV android-sdk-root /opt/android-sdk
 DIR android-platform-tools yes
 FACT android-path yes
 FACT android-payload-off no
-FACT flutter-sdk yes
 FACT flutter-foreign 0
 FACT flutter-foreign-examples
 CCPROBE_DONE'
@@ -211,59 +209,84 @@ _CC_RV="$(_cc_verdicts 'WRITE ccache-dir yes
 ENV ccache-dir /var/cache/ccache
 WRITE dart-tool yes
 ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
-FACT flutter-sdk yes
 FACT flutter-foreign 0
+FACT flatpak-runtimes 0
+FACT appimage-runtime no
 CCPROBE_DONE' riscv64)"
 t_assert_contains "${_CC_RV}" "OK dart-tool" "the stage's writable .dart_tool passes the row"
 t_assert_contains "${_CC_RV}" "OK flutter-owner" \
   "an SDK owned by the runtime uid is the row PASSING, not a row to skip"
 t_assert_eq 0 "$(printf '%s\n' "${_CC_RV}" | grep -c '^EXEMPT dart-tool')" \
   "no riscv64 exemption hides the dart-tool row"
+t_assert_contains "${_CC_RV}" $'EXEMPT flatpak-runtimes\nEXEMPT appimage-runtime\n' \
+  "a riscv64 image that ships Flutter still has neither Flathub's runtimes nor the AppImage one"
 t_assert_eq 1 "$(_cc_verdicts 'WRITE dart-tool no
 ENV dart-tool /opt/flutter/packages/flutter_tools/.dart_tool
-FACT flutter-sdk yes
 CCPROBE_DONE' riscv64 dart-tool | grep -c '^BAD dart-tool')" \
   "an absent riscv64 .dart_tool is a defect: flutter pub get dies without it"
 
-t_case "a root-owned riscv64 /opt/flutter is now a DEFECT there too"
+t_case "a root-owned riscv64 /opt/flutter is a DEFECT there too"
 # A root-owned riscv64 SDK is a defect whatever the dart-tool row says.
-t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk no
-FACT flutter-foreign 37
+t_assert_contains "$(_cc_verdicts 'FACT flutter-foreign 37
 FACT flutter-foreign-examples /opt/flutter/bin
 CCPROBE_DONE' riscv64 flutter-owner)" "BAD flutter-owner 37 path(s)" \
   "the ownership row must be able to go red on every arch"
 
-t_case "the exemption fails the day a riscv64 ESP32 toolchain appears"
-t_assert_contains "$(_cc_verdicts 'FACT esp32-present yes
-CCPROBE_DONE' riscv64 esp32)" "STALE esp32 FACT esp32-present says it IS present on riscv64" \
+_CC_CONTRACT="${SMOKE%/*}/runtime-consumer-contract.sh"
+# "<arch>:<row>" per arm, so the cases below judge the whole table and a new arm without an edit here.
+_CC_ARMS="$(_extract _consumer_contract_exempt | grep -oE '(amd64|arm64|riscv64):[a-z0-9-]+' | LC_ALL=C sort -u)"
+t_assert_contains "${_CC_ARMS}" "riscv64:flatpak-runtimes" "the exemption table moved -- the cases below judge nothing"
+
+# _cc_arms <own values> <value of every other row's fact>: "<value> <arch> <verdict>" per arm, judged in one shell; "-" leaves the arm's own fact out.
+_cc_arms() {
+  NL=$'\n' bash -c 'source "$1"
+    facts() { local k; for k in "$1" "$1-present" "$1-readable"; do probe+="FACT ${k} $2${NL}"; done; }
+    for arch in amd64 arm64 riscv64; do
+      for row in $2; do
+        _consumer_contract_exempt "${arch}" "${row}" || continue
+        for value in $3; do
+          probe=""
+          for other in $2; do [ "${other}" = "${row}" ] || facts "${other}" "$4"; done
+          [ "${value}" = - ] || facts "${row}" "${value}"
+          _CONSUMER_CONTRACT_ROWS="${row}"
+          verdict="$(_consumer_contract_verdicts "${arch}" "${probe}")"
+          printf "%s %s %s\n" "${value}" "${arch}" "${verdict%%"${NL}"*}"
+        done
+      done
+    done' _ "${_CC_CONTRACT}" "${_CONSUMER_CONTRACT_ROWS}" "$1" "$2"
+}
+
+# _cc_arms_are <own values> <other rows' value> <verdict, \1 the arch and \2 the row> <why>: every arm gives it, reading a fact named after its row.
+_cc_arms_are() {
+  local value
+  t_assert_eq "" "$(diff <(for value in $1; do sed -E "s/^([a-z0-9]+):(.*)/${value} \\1 $3/" <<<"${_CC_ARMS}"; done | LC_ALL=C sort) \
+    <(_cc_arms "$1" "$2" | sed -E 's/ FACT ([a-z0-9-]+)-(present|readable)([ ,])/ FACT \1\3/' | LC_ALL=C sort))" "$4"
+}
+
+t_case "an exemption whose own fact says present, or counts 1 or more, is STALE whatever the other rows say"
+_cc_arms_are "yes 1 7 12" no 'STALE \2 FACT \2 says it IS present on \1 -- delete the \1:\2 arm from _consumer_contract_exempt' \
   "a table that cannot rot: the arm names itself for deletion"
 
-t_case "each exemption is re-checked by its OWN fact, not by another row's"
-# Checked against another row's fact, a riscv64 appimagetool would read EXEMPT forever.
-_CC_AI="$(_cc_verdicts 'FACT flutter-sdk no
-FACT appimagetool-readable yes
-ENV appimagetool /usr/local/bin/appimagetool
-CCPROBE_DONE' riscv64 appimagetool)"
-t_assert_contains "${_CC_AI}" "STALE appimagetool FACT appimagetool-readable says it IS present on riscv64" \
-  "an appimagetool that appeared on riscv64 must name its own arm for deletion"
-t_assert_contains "$(_cc_verdicts 'FACT flutter-sdk no
-FACT appimagetool-readable no
-CCPROBE_DONE' riscv64 appimagetool)" "EXEMPT appimagetool" \
-  "and the measured riscv64 shape -- packaging-deps.sh ships no riscv64 asset -- stays exempt"
+t_case "an exemption whose own fact says absent, or counts 0, is EXEMPT whatever the other rows say"
+_cc_arms_are "no 0" yes 'EXEMPT \2' "a tool of another row ends no exemption"
 
-t_case "every per-arch exemption's rot fact is a fact the probe really emits"
-# A rot fact the probe never prints is a NOFACT on every run.
-_CC_PROBE_SRC="${_CC_PROBE_FNS}"
-while IFS= read -r _row; do
-  [ -n "${_row}" ] || continue
-  _f="$(bash -c "$(_extract _consumer_exempt_fact)"$'\n'"_consumer_exempt_fact '${_row}'")"
-  t_assert_contains "${_CC_PROBE_SRC}" "FACT ${_f} " "row ${_row} is re-checked by FACT ${_f}"
-done < <(_extract _consumer_contract_exempt | sed -n 's/^ *\([a-z0-9|:-]*\)) return 0 ;;/\1/p' \
-           | tr '|' '\n' | sed 's/^[a-z0-9]*://')
+t_case "an exemption whose own fact is missing or no answer is NOFACT, never a grant"
+for _o in no yes; do
+  _cc_arms_are "- unknown" "${_o}" 'NOFACT \2 no FACT \2, so the exemption cannot be re-checked' "the other rows say ${_o}"
+done
 
-t_case "an exemption whose rot signal is missing fails too"
-t_assert_contains "$(_cc_verdicts 'CCPROBE_DONE' riscv64 dart-tool)" "NOFACT dart-tool" \
-  "without FACT flutter-sdk the exemption cannot be re-checked, so it may not be granted"
+t_case "an exempt row without a fact of its own fails the gate, whatever the probe says"
+_CC_NOMAP="$(bash -c '
+    '"${_STUBS}"'
+    source "$1"
+    _CONSUMER_CONTRACT_ROWS="libsecret no-such-tool"
+    _consumer_contract_exempt() { [ "$2" = no-such-tool ]; }
+    _consumer_contract_probe() { :; }
+    _rt_image_config_value() { printf kataglyphis; }
+    _rt_run_shell_probe() { printf "%s\n" "WHO 1001 kataglyphis" "FACT libsecret yes" "FACT no-such-tool no" "FACT no-such-tool-present no" CCPROBE_DONE; }
+    check_consumer_contract img riscv64' _ "${_CC_CONTRACT}" 2>&1)"
+t_assert_contains "${_CC_NOMAP}" "FAIL CONSUMER CONTRACT no-such-tool (riscv64): no FACT , so the exemption cannot be re-checked" \
+  "an arm added to one table only must not pass as an exemption"
 
 t_case "the fixed image asserts every row"
 _CC_OK="$(_cc_verdicts "${_CC_FIXED}" amd64)"
@@ -291,9 +314,10 @@ t_case "the probe is one program and reports every verb the verdicts read"
 # Run on the host: the probe's shell is the code under test, not the image.
 _CC_TMP="$(mktemp -d)"
 # The fixture, not the probe, creates the dirs: a missing dir is one the consumer's `[ -w ]` calls false.
-mkdir -p "${_CC_TMP}"/{cc,sc,ru/tmp,ca,sdk/platform-tools,ort}
+mkdir -p "${_CC_TMP}"/{cc,sc,ru/tmp,ca,sdk/platform-tools,ort,home,staged/.local/share/appimagekit}
 : > "${_CC_TMP}/ort/libonnxruntime.so"
-_CC_RAW="$(CCACHE_DIR="${_CC_TMP}/cc" SCCACHE_DIR="${_CC_TMP}/sc" RUSTUP_HOME="${_CC_TMP}/ru" \
+: > "${_CC_TMP}/staged/.local/share/appimagekit/runtime-x86_64"
+_CC_RAW="$(HOME="${_CC_TMP}/home" CCACHE_DIR="${_CC_TMP}/cc" SCCACHE_DIR="${_CC_TMP}/sc" RUSTUP_HOME="${_CC_TMP}/ru" \
   CARGO_HOME="${_CC_TMP}/ca" ANDROID_HOME="${_CC_TMP}/sdk" ANDROID_SDK_ROOT="${_CC_TMP}/sdk" \
   ORT_LIB_LOCATION="${_CC_TMP}/ort" ORT_DYLIB_PATH="${_CC_TMP}/ort/libonnxruntime.so" ORT_SKIP_DOWNLOAD=1 CARGO_NET_OFFLINE='' \
   _cc_host_probe "" -u ORT_LIB_PATH 2>&1)"
@@ -305,7 +329,6 @@ for _r in ccache-dir sccache-dir rustup-tmp cargo-home dart-tool; do
 done
 t_assert_contains "${_CC_RAW}" "DIR android-platform-tools " "the android row reads a directory, not a variable"
 t_assert_contains "${_CC_RAW}" "FACT android-path " "the android row also reads PATH, where adb and sdkmanager are found"
-t_assert_contains "${_CC_RAW}" "FACT flutter-sdk " "the exemption rot signal must be emitted"
 t_assert_contains "${_CC_RAW}" "FACT flutter-foreign " "the ownership count must be emitted"
 # G3: the ort crate env as set, where it resolves, the linker name, and the completion fact.
 for _f in "ENV ort-lib-location ${_CC_TMP}/ort" "FACT ort-lib-real $(readlink -e -- "${_CC_TMP}/ort")" \
@@ -315,10 +338,21 @@ done
 t_assert_eq 1 "$(printf '%s\n' "${_CC_RAW}" | grep -cx -e 'ENV cargo-net-offline ' || true)" "set-but-empty is set: ort-sys reads it"
 t_assert_contains "${_CC_RAW}" "FACT gnu-time " "the gnu-time row reads it"
 
+t_case "what the probe really prints answers every exemption, so no arm is NOFACT on a real image"
+for _a in arm64 riscv64; do
+  _rows="$(sed -n "s/^${_a}://p" <<<"${_CC_ARMS}")"
+  _judged="$(_cc_verdicts "${_CC_RAW}" "${_a}" "${_rows}")"
+  t_assert_eq "$(grep -c . <<<"${_rows}")" "$(grep -cE '^(EXEMPT|STALE) ' <<<"${_judged}")" "${_a}: ${_judged}"
+done
+
 t_case "host tools cannot enter a consumer probe fixture"
-_CC_HOST_RAW="$(PATH="${_CC_HOST_TOOL_BIN}:${PATH}" _cc_host_probe "" 2>&1)"
+_CC_HOST_RAW="$(HOME="${_CC_TMP}/staged" PATH="${_CC_HOST_TOOL_BIN}:${PATH}" _cc_host_probe "" 2>&1)"
 t_assert_contains "${_CC_HOST_RAW}" "CCPROBE_DONE" "the real probe must still finish"
 t_assert_ok test ! -e "${_CC_HOST_TOOL_MARK}"
+
+t_case "the probe answers for an AppImage runtime in the image user's home, there or not"
+t_assert_contains "${_CC_RAW}" "FACT appimage-runtime no"
+t_assert_contains "${_CC_HOST_RAW}" "FACT appimage-runtime yes"
 
 t_case "the probe answers YES only where it really wrote"
 t_assert_contains "${_CC_RAW}" "WRITE ccache-dir yes" "a writable directory must read as writable"
@@ -643,7 +677,7 @@ FACT esp32 espup=0.19.0 espflash=4.6.0 rust=1.97.0.0 idf=5.5.6 esp-who=b6ac2be40
 _cc_tool() {
   PY_AUDITWHEEL_VERSION=6.8.2 PY_PATCHELF_VERSION=0.19.3.0 CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 \
     SLANG_VERSION=2026.23.1 VULKAN_VERSION=1.4.363.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 \
-    FLET_BUILD_VERSION=1.1.4 FLUTTER_VERSION=3.50.2 \
+    FLET_BUILD_VERSION=1.1.4 FLUTTER_VERSION=3.50.2 FLUTTER_RISCV64_MAIN_COMMIT="${_FLUTTER_RV_COMMIT}" \
     ESPUP_VERSION=v0.19.0 ESPFLASH_VERSION=v4.6.0 ESP_RUST_TOOLCHAIN_VERSION=1.97.0.0 ESP_IDF_VERSION=v5.5.6 \
     ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 _cc_tr "$@"
 }
@@ -677,6 +711,16 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/web=yes/web=no}" amd64 flet-client
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)" "BAD esp32" "ESP-IDF's hello_world did not build"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
+
+t_case "flet-client must name the Flutter its arch ships: the pinned commit on riscv64, the release elsewhere"
+_CC_FC_COMMIT="${_CC_TOOLS_OK/flutter=3.50.2/flutter=${_FLUTTER_RV_COMMIT}}"
+t_assert_contains "$(_cc_tool "${_CC_FC_COMMIT}" riscv64 flet-client)" "OK flet-client flet=1.1.4 flutter=${_FLUTTER_RV_COMMIT} "
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK}" riscv64 flet-client)" "the contract is \"flet=1.1.4 flutter=${_FLUTTER_RV_COMMIT} " \
+  "riscv64 ships no FLUTTER_VERSION release to build on"
+for _a in amd64 arm64; do
+  t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK}" "${_a}" flet-client)" "OK flet-client flet=1.1.4 flutter=3.50.2 " "${_a}"
+  t_assert_contains "$(_cc_tool "${_CC_FC_COMMIT}" "${_a}" flet-client)" 'the contract is "flet=1.1.4 flutter=3.50.2 ' "${_a} ships the release"
+done
 
 t_case "a :latest without the ESP stack SKIPs esp32, as the Android rows do"
 _CC_ESP_OFF='ENV esp32-env 
