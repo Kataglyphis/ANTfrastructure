@@ -233,6 +233,21 @@ t_assert_eq "True False" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
 import mutation_push as m, sys
 print(m.entry_needs_pwsh({"target": "mod.psm1", "test": "bash plain-test.sh"}, sys.argv[1]), m.entry_needs_pwsh({"target": "lib.sh", "test": "bash plain-test.sh"}, sys.argv[1]))' "${_work}/repo")"
 
+t_case "a push budget proves the cheapest commands that fit and hands the rest to CI, by name"
+_rig
+printf '{"bash plain-test.sh": {"baseline": 2, "per_entry": 3}, "bash other-test.sh": {"baseline": 40, "per_entry": 50}}\n' \
+  > "${_work}/repo/docs/scripts/mutation-costs.json"
+_out="$(_gate --delegate-webgpu --push-budget 60 --only probe.plain --only probe.other)"; _rc=$?
+t_assert_eq "0" "${_rc}" "the red, dear suite never ran: ${_out}"
+t_assert_contains "${_out}" "bites   probe.plain"
+t_assert_contains "${_out}" "delegated 1 entr(ies) to CI, over this host's push budget: bash other-test.sh"
+t_assert_contains "${_out}" "coverage: proved 1 of 2 selected; 1 delegated to CI"
+_out="$(_gate --delegate-webgpu --push-budget 95 --only probe.plain --only probe.other)"; _rc=$?
+t_assert_eq "1" "${_rc}" "5 + 90 seconds fit, so the red suite runs and fails"
+_out="$(_gate --delegate-webgpu --push-budget 1 --only probe.plain)"
+t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI" "the cheapest command runs even past the budget"
+t_assert_eq "2" "$(t_rc _gate --push-budget 60 --only probe.plain)" "a budget without delegation has nowhere to hand entries"
+
 t_case "only a run that proved every entry may call itself whole, and CI's shards cannot delegate"
 _rig
 _manifest "$(_entry probe.plain plain.sh GUARD=on GUARD=off 'bash plain-test.sh')"
@@ -257,9 +272,9 @@ cmds = {e["test"] for e in mutation_manifest.load(mutation_manifest.default_mani
 print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
 t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
 for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do
-  t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
+  t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' -e '--push-budget' "${REPO}/${_f}")" "${_f} proves every entry"
 done
-t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' "${REPO}/.github/workflows/linux-x64.yml")" "CI has the adapter, so no CI job delegates"
+t_assert_eq "0" "$(cat "${REPO}/.github/workflows/linux-x64.yml" "${REPO}/linux/scripts/preflight-ci.sh" | grep -c -e '--delegate-webgpu' -e '--push-budget' -e RUN_TESTS_BUDGET)" "CI is where entries are handed, so no CI job delegates"
 t_assert_eq "2" "$(grep -c -e '--push-range' "${REPO}/.github/workflows/linux-x64.yml")" "only the pull request job scopes, in its scope step and its run; the shards prove every entry"
 
 _external_gate() {

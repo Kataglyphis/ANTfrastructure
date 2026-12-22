@@ -70,5 +70,13 @@
   "replace": "            for cmd in sorted(seen)}\n",
   "test": "bash linux/scripts/tests/test-mutation-shards.sh",
   "why": "a table that keeps retired commands grows without bound and still describes suites nobody runs"
+ },
+ {
+  "id": "mutations.push-budget-keeps-one",
+  "target": "docs/scripts/mutation_shards.py",
+  "find": "        if picked and spent > budget:\n",
+  "replace": "        if spent > budget:\n",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "an empty selection makes run-tests.sh run every suite, the opposite of a budget"
  }
 ]

@@ -154,6 +154,13 @@
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
 
+## 2026-12-22 — A slow host can cap what its push proves
+
+- `git config kataglyphis.prePushBudget <seconds>` makes the hub's pre-push hook run only the cheapest suites and
+  mutation commands that fit, and name the ones it leaves to the pull request's checks. Pushes to `develop`
+  and `main` still prove everything, and without the setting nothing changes
+  ([the push budget](docs/push-budget.md)).
+
 ## 2026-12-22 — A Python app can ship a Flatpak
 
 - `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
