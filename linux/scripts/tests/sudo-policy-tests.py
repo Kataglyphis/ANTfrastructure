@@ -86,6 +86,13 @@ def read_pins(scripts: Path) -> str:
     return "\n".join(kept) + "\n"
 
 
+def drop_inherited_pins(scripts: Path) -> None:
+    # The CI image exports the pins; inherited, they would stand in for the fixture's own versions.env.
+    for line in (scripts / "01-core/versions.env").read_text().splitlines():
+        if re.match(r"[A-Z]", line):
+            os.environ.pop(line.split("=", 1)[0], None)
+
+
 def populate(work: Path, scripts: Path) -> str:
     for folder in ("common-core", "01-core", "toolchain", "no-installed"):
         (work / folder).mkdir()
@@ -402,6 +409,7 @@ def check_changed_directory(scripts: Path, style: str, strict: int, context: str
 
 def main() -> None:
     scripts = Path(sys.argv[1]).resolve()
+    drop_inherited_pins(scripts)
     rows = json.loads(Path(__file__).with_name("sudo-policy-receipts.json").read_text())
     assert len(rows) == 904
     with tempfile.TemporaryDirectory(prefix="sudo-policy-") as directory:
