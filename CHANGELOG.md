@@ -23,9 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — The consumer scan no longer names a private repository
+## 2026-12-22 — A refused endpoint answer ends its request
 
-- The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
+- `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
+  It left the response open, so the server went on generating for nobody.
 
 ## 2026-12-22 — One tool for the GitHub settings the family shares
 
@@ -41,6 +42,10 @@
   `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
+## 2026-12-22 — The consumer scan no longer names a private repository
+
+- The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
 
 ## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
 
