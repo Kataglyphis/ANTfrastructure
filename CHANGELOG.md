@@ -57,6 +57,14 @@
   inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
   copies leave the volumes out now, as a bind mount does.
 - The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
+## 2026-12-22 — The security audit runs without the family image
+
+- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
+  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
+  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
+  eight. The two cargo tools gate in each Rust repository's own lane, as before.
+- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
+  stopped at every pin that was newer than the image.
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

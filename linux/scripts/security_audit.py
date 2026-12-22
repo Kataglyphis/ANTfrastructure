@@ -172,15 +172,6 @@ def load_findings(report: dict, root: Path, base: dict[str, set[tuple[str, str]]
     return sorted(findings, key=lambda f: (f.lockfile, f.name, f.version, f.id)), seen
 
 
-def read_cargo(path: Path | None) -> list[dict]:
-    rows = []
-    if path is None:
-        return rows
-    for line in path.read_text(encoding="utf-8").splitlines():
-        lockfile, code = line.split("\t")
-        rows.append({"lockfile": lockfile, "exit_code": int(code), "status": "pass" if code == "0" else "fail"})
-    return rows
-
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -190,7 +181,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--mode", choices=("gate", "report"), required=True)
     ap.add_argument("--base", default="", help="the base commit, recorded in the output")
     ap.add_argument("--base-dir", type=Path, help="gate mode: the base commit's lockfiles at their relative paths")
-    ap.add_argument("--cargo", type=Path, help="lockfile<TAB>exit code per cargo_security_checks.sh run")
+
     ap.add_argument("--scanner-version", default="")
     ap.add_argument("--output", type=Path, required=True)
     return ap.parse_args(argv)
@@ -223,7 +214,7 @@ def run(args: argparse.Namespace) -> int:
         "base": args.base or None,
         "lockfiles": lockfiles,
         "findings": [asdict(f) for f in findings],
-        "cargo_checks": read_cargo(args.cargo),
+
         "blocking": [asdict(f) for f in blocking],
         "verdict": "fail" if blocking else "pass",
     }
@@ -231,8 +222,7 @@ def run(args: argparse.Namespace) -> int:
     for f in findings:
         state = "" if f.in_base is None else (" known" if f.in_base else " NEW")
         print(f"  {f.severity:<8} {f.id} {f.package} {f.lockfile}{state}")
-    for row in out["cargo_checks"]:
-        print(f"  cargo_security_checks.sh {row['lockfile']}: {row['status']} (exit {row['exit_code']})")
+
     print(f"security-audit: {len(lockfiles)} lockfile(s), {len(findings)} finding(s), mode {args.mode}")
     for f in blocking:
         print(f"BLOCKING: {f.severity} {f.id} {f.package} is new in {f.lockfile} since {args.base}", file=sys.stderr)

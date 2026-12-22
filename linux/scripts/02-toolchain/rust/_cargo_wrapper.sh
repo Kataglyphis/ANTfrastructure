@@ -36,8 +36,8 @@ cargo_install_pinned() {
     return 0
   fi
   info "Installing ${crate} ${version}${have:+ (found ${have})}"
-  # --locked too: --version alone still resolves the crate's dependencies afresh.
-  cargo install --locked --version "${version}" "${crate}"
+  # --version alone resolves the dependencies afresh; without --force cargo refuses to replace the image's binary.
+  cargo install --locked --force --version "${version}" "${crate}"
 }
 
 # cargo_step <start-msg> <done-msg> -- <command...>; the -- lets messages contain spaces.
