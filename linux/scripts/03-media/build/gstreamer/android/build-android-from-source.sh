@@ -379,6 +379,8 @@ cerbero_compiler_cache_shim() {
     {
         printf '#!/usr/bin/env bash\nlauncher=%s\n' "${q}"
         cat <<'SHIM'
+# vvdec's CMake launches ccache on top of cerbero's; sccache refuses a wrapper, and the pair waits for two compile slots.
+while [ "${1##*/}" = ccache ]; do shift; done
 case "${1:-}" in ""|-*) printf 'ccache shim: "%s" is a ccache command; this build caches through %s\n' "${1:-}" "${launcher}" >&2; exit 2 ;; esac
 exec "${launcher}" "$@"
 SHIM

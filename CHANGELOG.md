@@ -65,6 +65,18 @@
   eight. The two cargo tools gate in each Rust repository's own lane, as before.
 - `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
   stopped at every pin that was newer than the image.
+## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
+
+- vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
+  slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
+  in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
+- `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
+- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
+  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
+  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
+- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
+  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
