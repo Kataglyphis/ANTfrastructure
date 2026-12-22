@@ -185,6 +185,19 @@
   `KATAGLYPHIS_RELEASE_TESTS`, and `fuzz` a tree that builds FuzzTest. Both products spelled that out in 30 lines.
 - `shared/native/log_level.hpp` has `to_spdlog<spdlog::level::level_enum>(Level)`, a switch both products held.
 
+## 2026-12-22 — Whole C++ quality gates, and a scan-build that analyses
+
+- `linux/scripts/lib/code-quality.sh` has five whole gates, `code_quality_gate_clang_format`, `_cmake_format`,
+  `_clang_tidy`, `_iwyu` and `_scan_build`. A project names its roots, logs and preset; AccelerANTgine and
+  BeschleunigerBallett each held the rest as script text. Every gate is red when it graded nothing.
+- The scan-build gate builds in a fresh, uncached tree of its own and fails on a finding, or on a unit the analyzer could
+  not parse. BeschleunigerBallett ran scan-build over the tree its job had just built, so it compiled no file and
+  reported "No bugs found"; its `clang++ --analyze` step stopped at a missing header in 59 of 65 files.
+- `scan-build-cxx.sh` came from AccelerANTgine. It restores the module map and `-pthread` that ccc-analyzer drops.
+- The library's default file lists hold the module interfaces, which AccelerANTgine had to add by hand.
+- `preflight.sh` checks the hub's own CMake files through the same gate.
+- `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
+
 ## 2026-12-22 — A fork's `develop` is no baseline
 
 - The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact

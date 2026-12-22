@@ -8,7 +8,7 @@ source "${TESTS_DIR}/../lib/code-quality.sh"
 
 w="$(mktemp -d)"
 trap 'rm -rf "${w}"' EXIT
-for f in src/app.cpp src/app.h src/CMakeLists.txt windows/flutter/generated_plugin_registrant.cc \
+for f in engine/log.ixx src/app.cpp src/app.h src/CMakeLists.txt windows/flutter/generated_plugin_registrant.cc \
          .opencode/node_modules/msgpackr-extract/src/extract.cpp node_modules/addon/CMakeLists.txt \
          .pub-cache/hosted/fl_chart/example/linux/main.cc .dart_tool/gen.h android/app/.cxx/gen.cpp \
          android/.gradle/gen.c .cargo/registry/src/cc/x.c windows/flutter/ephemeral/cpp_client_wrapper/core.cc \
@@ -20,10 +20,10 @@ done
 walk() ( cd "${w}" && "$1" . | LC_ALL=C sort | tr '\n' ' ' )
 
 t_case "the clang-format walk grades the repository's own files and no dependency tree"
-t_assert_eq "./src/app.cpp ./src/app.h ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_cpp_files)"
+t_assert_eq "./engine/log.ixx ./src/app.cpp ./src/app.h ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_cpp_files)"
 
-t_case "the clang-tidy walk skips the same trees, and headers"
-t_assert_eq "./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_clang_tidy_files)"
+t_case "the clang-tidy walk takes module interfaces, and skips the same trees and headers"
+t_assert_eq "./engine/log.ixx ./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_clang_tidy_files)"
 
 t_case "the CMake walk skips them by default, and a consumer's list adds to them"
 t_assert_eq "./src/CMakeLists.txt " "$(cd "${w}" && CODE_QUALITY_CMAKE_SEARCH_ROOT=. code_quality_find_cmake_files | LC_ALL=C sort | tr '\n' ' ')"
@@ -42,8 +42,8 @@ t_assert_eq "./src/own.custom " "$(walk code_quality_find_clang_tidy_files)"
 t_case "an empty first configured extension restores each distinct default list"
 CODE_QUALITY_CPP_FORMAT_EXTENSIONS=('' custom)
 CODE_QUALITY_CLANG_TIDY_EXTENSIONS=()
-t_assert_eq "./src/app.cpp ./src/app.h ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_cpp_files)"
-t_assert_eq "./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_clang_tidy_files)"
+t_assert_eq "./engine/log.ixx ./src/app.cpp ./src/app.h ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_cpp_files)"
+t_assert_eq "./engine/log.ixx ./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(walk code_quality_find_clang_tidy_files)"
 
 code_quality_find_cpp_files "${w}" >/dev/null
 code_quality_find_clang_tidy_files "${w}" >/dev/null
@@ -64,6 +64,6 @@ _no_roots() (
 t_assert_eq "" "$(_no_roots)"
 
 t_case "caller IFS does not change the default extensions"
-t_assert_eq "./extra/second.cpp ./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(IFS=:; walk code_quality_find_clang_tidy_files)"
+t_assert_eq "./engine/log.ixx ./extra/second.cpp ./src/app.cpp ./windows/flutter/generated_plugin_registrant.cc " "$(IFS=:; walk code_quality_find_clang_tidy_files)"
 
 t_summary

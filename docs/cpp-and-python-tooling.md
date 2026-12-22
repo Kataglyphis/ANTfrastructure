@@ -28,15 +28,10 @@ $CF = 'C:\Program Files\LLVM\bin\clang-format.exe'
 $CT = 'C:\Program Files\LLVM\bin\clang-tidy.exe'
 ```
 
-On Linux there is no equivalent resolution step, and
-`linux/scripts/lib/code-quality.sh` is not one: it is a **library you source**,
-not a wrapper that locates binaries. It invokes bare `clang-format -i`
-(in `code_quality_run_clang_format`) and bare `clang-tidy` (in `code_quality_run_clang_tidy`) straight
-off `PATH`, and there is no `CODE_QUALITY_*_BIN` knob among its caller
-variables (table below). Nothing checks for the binaries first either: the
-library sources `has_tool`/`require_tools` from `01-core/tool-checks.sh` but
-calls neither for the LLVM tools, so a missing LLVM tool surfaces as the shell's
-own `command not found` at the call site. Put LLVM on `PATH` yourself.
+On Linux `linux/scripts/lib/code-quality.sh` is a **library you source**, and it
+looks up only [clang-format](#the-pinned-clang-format). `clang-tidy`, `scan-build`
+and `iwyu_tool` run straight off `PATH`; a missing one surfaces as the shell's own
+`command not found`, so call `require_tools` first.
 
 `cmake-format` is the one tool the library will provision: when it is not on
 `PATH`, `code_quality_ensure_cmake_format` (`code-quality.sh`) creates a venv
@@ -123,18 +118,8 @@ first include.
 - **Per change:** format the files you touched (the `git diff` variant).
 - **Weekly / before a PR:** full check across your own sources; fix what is
   yours.
-- **Periodically:** a clang-tidy pass over the non-module TUs. On Linux, drive it
-  from `linux/scripts/lib/code-quality.sh` — a library your project's own quality
-  script sources, exposing `code_quality_run_clang_format`,
-  `code_quality_check_clang_format`, `code_quality_prepare_compile_db`,
-  `code_quality_run_clang_tidy`, `code_quality_run_iwyu` and `code_quality_run_cmake_format` as separate
-  steps to call in whatever order it wants. It is not a command you run: it has
-  no `main`. Inside this repo only the `cmake-format` preflight slug
-  (`check_cmake_format` in `preflight.sh`) and
-  `05-frameworks/flutter/flutter_checks.sh` source it, for the cmake-format and
-  tracked-file helpers; per
-  [`shared/config/README.md`](../shared/config/README.md) the consumers of its
-  C++ steps are the downstream C++ projects.
+- **Periodically:** a clang-tidy pass over the non-module TUs. On Linux your
+  project's quality script calls [the library's gates](#whole-gates-for-a-project).
 
 ### include-what-you-use, a report on the files without modules
 
@@ -181,9 +166,9 @@ the caller's shell options.
 | `CODE_QUALITY_CMAKE_EXCLUDE_PATHS` | `find -not -path` globs for that walk, added to the built-in `CODE_QUALITY_UNTRACKED_EXCLUDES` | empty |
 | `CODE_QUALITY_UNTRACKED_EXCLUDES` | the dependency and output trees git never lists, skipped by the C/C++ and CMake walks | `*/node_modules/*` `*/.pub-cache/*` `*/.dart_tool/*` `*/.gradle/*` `*/.cxx/*` `*/.cargo/*` `*/flutter/ephemeral/*` |
 | `CODE_QUALITY_CMAKE_FORMAT_CONFIG` | cmake-format config, passed with `-c` only if it exists | `.cmake-format.yaml` |
-| `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | `c cc cpp cxx h hh hpp hxx ixx cppm ccm cxxm mpp` |
+| `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | clang-tidy's, `h hh hpp hxx ipp inl` |
 | `CODE_QUALITY_CLANG_FORMAT_CANDIDATES` | clang-formats `code_quality_require_pinned_clang_format` tries before `PATH`'s | `/usr/local/llvm-target/bin/clang-format` |
-| `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx` |
+| `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx ixx cppm ccm cxxm mpp mxx` |
 | `CODE_QUALITY_CLANG_TIDY_ARGS` | extra clang-tidy arguments, e.g. per-project `-checks=` | empty (see axis 4) |
 | `CODE_QUALITY_CLANG_TIDY_FIX` | `true` appends `-fix` | `false` |
 | `CODE_QUALITY_IWYU_ARGS` | arguments after `--`, passed to each IWYU run | empty |
@@ -201,6 +186,21 @@ Anything the wrapper does not provide is discovered from the environment:
 logging from `01-core/logging.sh` via `lib/log-bootstrap.sh` (or minimal
 fallbacks), tool presence from the caller's `require_tools`/`has_tool`, or else
 `01-core/tool-checks.sh`.
+
+#### Whole gates for a project
+
+Each prints its verdict and returns non-zero when it is red, also when it graded nothing.
+
+| Gate | Red on |
+|---|---|
+| `code_quality_gate_clang_format <root>...` | a file the pinned clang-format would change |
+| `code_quality_gate_cmake_format` | a CMake file that deviates |
+| `code_quality_gate_clang_tidy <build-dir> <log> <root>...` | clang-tidy's own failure |
+| `code_quality_gate_iwyu <build-dir> <log> <root>...` | a unit IWYU could not read |
+| `code_quality_gate_scan_build <configure-preset> <target> <scan-tree> <report-dir>` | a finding, or a unit the analyzer could not parse |
+
+The scan-build gate deletes and configures its own uncached tree. A built tree compiles nothing, so scan-build
+reports "No bugs found" over it. `scan-build-cxx.sh` restores the module map and `-pthread` that ccc-analyzer drops.
 
 #### The pinned clang-format
 
