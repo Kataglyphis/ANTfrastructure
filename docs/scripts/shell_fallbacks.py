@@ -7,6 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from pin_rewrite import assert_write_within_root
+
 # The trees a build or gate script lives in; third_party and generated logs are not ours to rewrite.
 ROOTS = ("linux", "windows", "shared", ".github", "cmake", "scripts")
 SKIP_DIRS = {".git", "third_party", "node_modules", "logs", "__pycache__"}
@@ -67,6 +69,7 @@ def _sync(root: Path, versions: dict[str, str], write: bool) -> list[str]:
         rel = path.relative_to(root).as_posix()
         report.extend(f"{rel}: {s}" for s in stale)
         if write:
+            assert_write_within_root(root, path)
             with open(path, "w", encoding="utf-8", newline="") as fh:
                 fh.write(new)
     return report

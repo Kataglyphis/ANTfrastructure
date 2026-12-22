@@ -154,6 +154,13 @@ happen:
   without a full chain. The `find` also covers whatever a FUTURE root command in
   this stage leaves behind, which running one command as the user would not.
 
+### Flutter's arm64 engine archive holds an x86-64 file
+
+Google's `linux-arm64` engine archive carries an x86-64 `frontend_server_aot.dart.snapshot`
+([flutter#156309](https://github.com/flutter/flutter/issues/156309)). Flutter runs the Dart SDK's
+copy, so nothing breaks, but the tree-arch gate rightly refuses the file. After the Flet client
+build, `fc_own_arch_frontend_server` puts the SDK's copy in its place.
+
 ### The runtime uid is a contract
 
 `Dockerfile.package` chowns `/opt/flutter` to `ARG RUNTIME_UID` at COPY time,
@@ -211,11 +218,9 @@ carries x86-64, and the unconditional COPY ships it into the arm64/riscv64 runti
 image unchanged. Two members of that class shipped for months — the 2 GB `rustup`
 whose `rustc` exited 127 on every foreign image, and Flutter's cached Dart SDK,
 which executes *natively on the build host* and so passes any run-only check.
-Both are fixed, and each has its own gate. What was missing is the general audit:
-nothing read the ELF machine of what a foreign image actually carries, so a third
-member would ship the same way.
+Both are fixed, and each has its own gate.
 
-`smoke-runtime-image.sh` `check_manifest_tree_arch` closes that. It is
+`smoke-runtime-image.sh` `check_manifest_tree_arch` finds the next one. It is
 manifest-driven — every path in `runtime-artifacts.manifest`, resolved the way the
 image sees it — and it reads bytes, not behaviour:
 
@@ -229,9 +234,7 @@ image sees it — and it reads bytes, not behaviour:
   `/usr/local/llvm-target`, and the target arch's free-threaded CPython,
   `/opt/python-cross-ft/${TARGET_ARCH:-${TARGETARCH}}/opt/python-freethreaded` →
   `/opt/python-freethreaded` (2026-10-07). The relocation is applied before the
-  unresolved-token check, because the resolver cannot expand a `${VAR:-...}`. The
-  old `/opt/vulkan` → `/opt/vulkan/active` arm is **gone**: it existed to look past a
-  builder-arch SDK that no longer ships. See [below](#the-vulkan-tree-ships-only-what-the-image-runs).
+  unresolved-token check, because the resolver cannot expand a `${VAR:-...}`.
 * One in-image scanner reads the ELF header of every object under those trees and
   aggregates `(tree, machine) → count`. Header reads in a single process, never a
   `readelf` exec per file, which under QEMU would cost minutes; the walk is sorted

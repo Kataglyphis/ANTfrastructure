@@ -306,6 +306,108 @@
 - On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
 - The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
+## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
+
+- Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
+- `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
+- This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
+
+## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
+
+- vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
+  slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
+  in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
+- `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
+- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
+  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
+  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
+- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
+  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
+
+## 2026-12-22 — CPython's configure no longer sees the Android API level
+
+- `build_python.sh` unsets `ANDROID_API_LEVEL` once its modules are loaded. Since 2026-12-11 it sources `common.sh`,
+  which exports every pin, and CPython's configure takes this one as the sign of an Android build. It then sets
+  `LIBPYTHON`, so both Pythons told everything built against them to link libpython, on all three arches.
+- The sysconfig gate refuses a `LIBPYTHON` that is not empty, after the native install and after each cross stage.
+  It refuses both Pythons of the amd64 image of the day.
+- In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
+  and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
+- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set,
+  and `test-python-cross-cache.sh` fails when a cross stage stops calling the gate. Six new recipes.
+- Rebuild wheels for the GIL 3.15 that an image built since 2026-12-11 made with Meson or `python3.15-config`: all 19
+  modules of numpy 2.5.5 needed `libpython3.15.so.1.0`, and outside the image uv's 3.15.2 could not import them.
+
+## 2026-12-22 — The image's two Pythons no longer link libpython into other programs
+
+- The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
+  because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
+  `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
+  the config Makefile and the `-config` script. `check` names each file and value that is left, and each file it
+  should read and cannot find.
+- The torch stage runs it on `/usr/local`'s 3.15 as well, so a wrapper on an older toolchain stage ships two clean
+  Pythons. In all three images of the day it cleaned both, and a module built with each then needed no libpython.
+- On riscv64, numpy 2.5.5 compiled against the repaired 3.15t from an empty cache in 18 minutes, with no library path
+  set. None of its 19 modules needs libpython.
+- The caches `uv-seed` and `ft-probe-deps` start again as `-v2-<arch>`, because uv reuses a built wheel without looking
+  at the interpreter's link flags. The seed in the riscv64 image of the day held linked numpy, matplotlib and contourpy
+  wheels for 3.15 and 3.15t. The probe's cache held a linked numpy that was put there by hand. The next riscv64 wrapper
+  compiles them once more ([what a cold seed costs](docs/consumer-image-contract.md#the-riscv64-uv-cache-seed)).
+- `/opt/venv` on riscv64 keeps such wheels from its own uv cache until their versions move. That is harmless: the
+  image's Python loads the same libpython itself.
+- `test-free-threaded-sysconfig-tools.sh` (56 assertions) and sixteen recipes, three of them for `Dockerfile.torch`.
+
+## 2026-12-22 — The final image check judges the torch the chain builds
+
+- The amd64 image failed its own torch check twice, though its torch was right. The version probe still asked for
+  `+cpu`, and the chain has built `+openblas` since CON263. The smoke looked for `USE_MKLDNN=ON`, and torch prints `=1`.
+- The probe now asks for `+openblas` on amd64 and for `+cpu` on arm64. The smoke profiles one convolution, wants oneDNN
+  to have run it, and wants no MKL. Mounted over the image of the day, both pass; with oneDNN switched off the smoke fails.
+- The probe no longer takes a pre-release for its release. That let riscv64's `2.15.0a0` pass where the tag was local.
+  A torch without a variant, such as PyPI's plain `2.15.0`, now fails on amd64 and arm64.
+- Both scripts run from inside the image, so the images of the day fail until their package stage is built again.
+
+## 2026-12-22 — riscv64's torch carries its release version
+
+- Its wheel called itself `2.15.0a0+gitunknown`, so nothing that needs `torch>=2.15` could install beside it. Since
+  2026-12-07 torch is built from the release tarball, which has no `.git`, and upstream's own CI stamps the version.
+- `build-app-wheelhouse.sh` stamps a release tag's version for both interpreters. A git ref keeps its `a0+git<sha>`.
+- A torch wheel under another version now stops the media stage, not the final check hours later. Three recipes.
+- No riscv64 media stage has run with it yet.
+
+## 2026-12-22 — arm64 ships no x86-64 Flutter file
+
+- Google's `linux-arm64` engine archive holds an x86-64 `frontend_server_aot.dart.snapshot` (flutter/flutter#156309).
+  The image has carried it since the package stage builds the Flet client, and the tree-arch gate refused the image.
+- `install-flet-client.sh` puts the Dart SDK's own copy in its place and checks its arch
+  ([why](docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file)). Two recipes.
+- The gate's message names both causes: a tree installed on the build host, or a vendor's archive.
+
+## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
+
+- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
+- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
+
+## 2026-12-21 — WSL compaction passes the distro name, not the step label
+
+- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
+- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
+## 2026-12-21 — Consumer inventory drops the retired requirements classes
+
+- #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.
+- The new real-inventory regression failed before the fix with the reported empty-glob error and passes now. The two obsolete class recipes are removed with their classes; all 10,954 remaining anchors apply and parse, and the six remaining inventory/class guards bite. The full inventory suite passes 64/64 assertions and UV lock single-source 52/52.
+
+## 2026-12-21 — The riscv64 docs fallback respects the dartdoc parser pin
+
+- The first default runtime run published no new `:latest` manifest: its riscv64 docs fallback resolved `myst-parser 5.2.1` and `markdown-it-py 4.4.0`, then the dartdoc lock installed `markdown-it-py 4.2.0` and the mandatory `uv pip check` failed. The fallback now exports that lock as constraints before resolution, so the resolver chooses a compatible parser instead of breaking it afterward.
+- Proof: a real two-venv reproduction fails `uv pip check` without the constraint and passes with it. `test-dartdoc-python.sh` fails 8/66 assertions against the original script and passes 66/66 with the fix; removing only the constraint makes exactly 1/66 fail. The chain-wheel suite passes 12/12 and the loader suite 43/43. The separate CRLF lock-reader finding is CON362.
+- The sharded mutation proof exposed a second, independent defect: `version-snapshot.shell-fallback-versions-only` made the version writer broaden its edits, and the symlink farm wrote 86 files back into the mirror, poisoning later baselines. Every `sync_versions.py --write` path and the website license generator now refuse a resolved target outside their root. The isolated reproduction went from 86 unintended diffs to only the intentional target; `test-version-snapshot.sh` passes 99/99 without changing the checkout, and the new `version-snapshot.write-stays-inside-root` mutation bites. The formerly poisoned LiteRT and sccache baselines pass beside it.
+- A permission-denied `TMPDIR` then exposed a false-green preflight: `oj_run` returned 1, but its unchecked call site printed `All preflight checks passed` although no recorded gate had run. The recorded-run call now exits 1 on scheduler setup or transport failure. `test-preflight-parallel.sh` forces `mktemp` to fail, passes 27/27 with the fix and proves no green summary follows; `crlf-guard.ordered-runner-failure-is-fatal` bites. The false-green journal is preserved under ignored `logs/` and is not counted as evidence.
+- Independent review proved two more gaps: the license generator resolved `__file__` through a farm symlink and rewrote the original assets (their mtime changed despite green tests), and `oj_run` returned 0 after an injected late `rm -rf` failure. Farms now copy the generator and both assets as real files, the generator writes only changed content, and `oj_run` returns cleanup and trap-restore failures. `test-version-snapshot.sh` passes 102/102 with original mtime and hashes unchanged, lifecycle passes 51/51, preflight 27/27, and `ordered-jobs.cleanup-status-returned` bites. The real dartdoc export test now verifies `mdurl` too and passes 69/69; all 10,955 mutation anchors apply and parse.
+- Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
+- The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON363.
+
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
 - `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.

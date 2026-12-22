@@ -1367,8 +1367,8 @@ The rules:
      `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
-   - Keep the sccache mount on every heavy RUN; no RUN keeps a ccache mount. The only `ccache` is the
-     cerbero run's shim: it runs the resolver's launcher and refuses ccache's own commands.
+   - Every heavy RUN keeps the sccache mount and no ccache mount. The only `ccache` is the
+     cerbero run's shim: it drops a doubled `ccache`, refuses ccache's own commands and runs the launcher.
      `USE_SCCACHE=0` writes no shim.
    - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
      the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and
@@ -2252,6 +2252,6 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 
 ## The CPython sysconfig names no launcher
 
-`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.
+`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. Downstream C builds read these values, so the gate then fails the native build if a name survives there, or if [`LIBPYTHON` is not empty](linux-cross-failures.md#could-not-run-sizeof-test-binary).
 
-A cross configure is the only build that takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and fails the stage if a cache name survives.
+Only a cross configure takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and applies the same gate.

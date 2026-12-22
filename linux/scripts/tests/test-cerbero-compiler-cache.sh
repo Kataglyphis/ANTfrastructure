@@ -34,6 +34,12 @@ t_assert_contains "${_out}" "USE=True"
 t_assert_contains "${_out}" "LAUNCHER clang -c a b.c -o a.o"
 _lacks "${_out}" "REAL-CCACHE"
 
+t_case "a second ccache, which vvdec's CMake adds to cerbero's, is dropped, by name or by path"
+_out="$(_run "printf '%s\n' '${LAUNCHER}'" 'PATH="${CERBERO_CACHE_SHIM_DIR}:${PATH}" ccache ccache clang++ -c "a b.cpp"; "${CERBERO_CACHE_SHIM_DIR}/ccache" "${CERBERO_CACHE_SHIM_DIR}/ccache" clang -c c.c; "${CERBERO_CACHE_SHIM_DIR}/ccache" ccache -s; echo "rc=$?"')"
+t_assert_contains "${_out}" "LAUNCHER clang++ -c a b.cpp"
+t_assert_contains "${_out}" "LAUNCHER clang -c c.c"
+t_assert_contains "${_out}" "rc=2" "a doubled ccache command is still refused"
+
 t_case "the shim is the ccache cerbero finds first on PATH"
 _out="$(_run "printf '%s\n' '${LAUNCHER}'" 'PATH="${CERBERO_CACHE_SHIM_DIR}:'"${W}"'/real:${PATH}" command -v ccache; printf "DIR=%s\n" "${CERBERO_CACHE_SHIM_DIR}"')"
 _dir="$(printf '%s\n' "${_out}" | sed -n 's/^DIR=//p')"

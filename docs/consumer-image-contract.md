@@ -942,11 +942,12 @@ ships no hadolint.
   `pyproject.toml` is edited), and runs ci_tests' own sync, `uv sync --locked --dev
   --extra test`, without the project, twice through one cache: on `X.Y+gil` and on the
   free-threaded `X.Yt` (CON110), each on the image's interpreter with
-  `UV_PYTHON_DOWNLOADS=never`; a venv that comes back as the other build fails the stage.
-  The `uv-seed-<arch>` cache mount keeps the builds
-  between chains. The seed is a copy of that cache after `uv cache prune --ci`, which
-  drops every download and unpacked sdist and keeps the built wheels, and after removing
-  every version neither sync installed.
+  `UV_PYTHON_DOWNLOADS=never`; a wrong-build venv fails the stage ([FT loader requirement](riscv64-uv-cache-seed.md#fix)).
+  The `uv-seed-v2-<arch>` cache mount keeps the builds
+  between chains. uv reuses a built wheel without looking at the interpreter's link flags:
+  raise the number, and `ft-probe-deps-v2-<arch>`'s, when those change.
+  The seed is a copy of that cache after `uv cache prune --ci`, which keeps only the built
+  wheels. Versions neither sync installed are removed.
 - **How it is proved.** At build, a fresh copy syncs the same lock into a fresh venv per
   interpreter, and the stage fails when uv prints a `Built` line or adds a wheel under `sdists-v*/`.
   `seed-record.txt` names the arch, the app commit, the extras, uv, both Pythons, every
@@ -983,8 +984,7 @@ arch, riscv64 included (CON66), so a `3.15t` leg downloads no interpreter. Since
 Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-threaded and GIL legs](python-ci.md#free-threaded-and-gil-legs-in-one-container)).
 
 - **It is built from source in the toolchain stage**, from the same SHA256-pinned
-  tarball as the GIL build (owner decision 2026-10-07). Until then the package stage
-  installed uv's python-build-standalone download. `build_python.sh` builds each of its
+  tarball as the GIL build (owner decision 2026-10-07). `build_python.sh` builds each of its
   `PYTHON_VARIANTS` (`gil,freethreaded`) in turn. The second one is `--disable-gil`,
   with PGO and LTO on the build arch and LTO alone for each cross arch, where PGO would
   have to run the foreign interpreter. The cost lands in the toolchain stage, and every
@@ -1026,13 +1026,14 @@ Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-thre
   - The `free-threaded-python` contract row checks the same on the shipped image, and
     that `sysconfig`'s prefix is `/opt/python-freethreaded`, which tells the source build
     from a python-build-standalone one.
-- **Its sysconfig names only tools the image runs.** A cross arch's tree (arm64, riscv64)
+- **Its sysconfig names only tools the image runs, and no libpython.** A cross arch's tree
   records the toolchain stage's `/opt/gcc-<ver>/bin/<triplet>-ar`, and the target image's GCC
-  prefix has no `ar`: on riscv64, pillow's `cp314t` build died with exit 127 (measured 2026-10-20
-  in `:latest`; arm64's `aarch64-linux-gnu-ar` is missing the same way). The torch stage runs `06-packaging/free-threaded-sysconfig-tools.py fix`, which
-  points every compiler tool (`CC`, `CXX`, `AR`, the link commands) that does not exist at the
-  same name on `PATH` (`riscv64-linux-gnu-ar`, from binutils), in the sysconfig data, its JSON
-  twin and the config `Makefile`, then fails the build if any tool still does not run. Test:
+  prefix has no `ar`: on riscv64, pillow's `cp314t` build died with exit 127. The torch stage
+  runs `06-packaging/free-threaded-sysconfig-tools.py fix` on this tree and on `/usr/local`'s.
+  It points every compiler tool (`CC`, `CXX`, `AR`, the link commands) that does not exist at the
+  same name on `PATH`, and takes out
+  [a leaked libpython](linux-cross-failures.md#could-not-run-sizeof-test-binary). The build fails
+  while a tool does not run, a libpython is left or a file it reads is gone. Test:
   `test-free-threaded-sysconfig-tools.sh`.
 
 ### The free-threaded wheels
@@ -1207,7 +1208,7 @@ output directory. So it builds beside the pool, and only the wheel moves in. The
 BuildKit cache retains the wheel and receipt; every reuse rechecks input/output hashes and runs
 a normal NumPy import in a fresh offline venv with the GIL checked before and after. Source builds
 use the shared compiler-cache launcher, report its statistics to stderr and drain the shared S3
-layer. No cache-size or GC policy changes are part of this layer.
+layer.
 
 The receipt binds the upstream URL/hash, NumPy version, Python FT tag, architecture and exact
 wheel hash. Validation also checks wheel metadata, the original license, ELF class/byte order

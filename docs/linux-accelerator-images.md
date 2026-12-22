@@ -2028,13 +2028,13 @@ the ROCm one:
 
 | Gate | Runs in | Fails when |
 | --- | --- | --- |
-| `_torch_assert_openblas_omp` | the build stage | `CMakeCache.txt` lacks `BLAS:STRING=OpenBLAS`, `OPENBLAS_USES_LIBGOMP:BOOL=TRUE` or `USE_MKLDNN:BOOL=ON` |
+| `_torch_assert_openblas_omp` | the build stage | `CMakeCache.txt` lacks `BLAS:STRING=OpenBLAS` or `OPENBLAS_USES_LIBGOMP:BOOL=TRUE`; `env_forwarded.txt` lacks `USE_MKLDNN` |
 | `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+openblas` wheel; a `Requires-Dist` on `mkl*`; an MKL library inside a wheel |
 | `openblas_torch_runtime_install` | media final, the wrapper | the install fails, or `libopenblas.so.0` does not resolve to the OpenMP build |
 | `repair-wheels.sh` | media final | it skips auditwheel for a `+openblas` wheel, which would graft this stage's pthread OpenBLAS |
-| `smoke-torch-venv.sh` `assert_openblas_torch` | the wrapper smoke | `BLAS_INFO` is not `open`; MKL is on; oneDNN is off; the mapped `libopenblas` is not under `openblas-openmp/`; torchvision is not `+openblas` |
+| `smoke-torch-venv.sh` `assert_openblas_torch` | the final smoke | `BLAS_INFO` is not `open`; MKL is on; `conv2d` skips oneDNN; the mapped `libopenblas` is not under `openblas-openmp/`; torchvision is not `+openblas` |
 
-No cold build time and no benchmark on the chain torch exist yet. Consumers that run `uv sync`
+No cold build time or chain-torch benchmark exists yet. Consumers that run `uv sync`
 outside the wrapper still lock download.pytorch.org's torch.
 
 ### The ROCm release is in every package name

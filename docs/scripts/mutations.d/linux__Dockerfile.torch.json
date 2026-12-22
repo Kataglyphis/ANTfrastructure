@@ -176,6 +176,22 @@
   "why": "The runtime layer must actually build the offline pool."
  },
  {
+  "id": "probe.ft-deps-cache-drops-the-libpython-wheels",
+  "target": "linux/Dockerfile.torch",
+  "find": "id=ft-probe-deps-v2-${TARGETARCH}",
+  "replace": "id=ft-probe-deps-${TARGETARCH}",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "the first cache holds a numpy linked to libpython, and with it no riscv64 build ever compiles against the repaired tree"
+ },
+ {
+  "id": "probe.uv-seed-cache-drops-the-libpython-wheels",
+  "target": "linux/Dockerfile.torch",
+  "find": "id=uv-seed-v2-${TARGETARCH}",
+  "replace": "id=uv-seed-${TARGETARCH}",
+  "test": "bash linux/scripts/tests/test-uv-cache-seed.sh",
+  "why": "uv reuses a built wheel without looking at the interpreter's link flags, so the first cache would hand the seed wheels linked to libpython"
+ },
+ {
   "id": "lib.full-preflight-ft-run-drain",
   "target": "linux/Dockerfile.torch",
   "find": "    TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
@@ -230,5 +246,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "the package image predates the helper, so the torch stage must bring its own copy"
+ },
+ {
+  "id": "python.torch-stage-cures-the-gil-python",
+  "target": "linux/Dockerfile.torch",
+  "find": " fix /usr/local /opt/python-freethreaded",
+  "replace": " fix /opt/python-freethreaded",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the image's normal Python would go on linking libpython into every wheel built with Meson, the riscv64 seed's included"
  }
 ]

@@ -99,7 +99,7 @@ SIGKILL of the suite still skips the trap.
 
 **Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
 
-**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins.
+**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins. It names libpython only while [`LIBPYTHON` leaks](#could-not-run-sizeof-test-binary), but its headers are always amd64's.
 
 **Fix.** `cross_prepend_target_python_pkg_config_path` puts the target's pkg-config dir first; the libcamera step also fails before Meson when no target Python is ready. See [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
@@ -695,32 +695,40 @@ a second list:
 | `build_python.sh _python_cross_stage_target_dev_pkgs` | `cpython_ext_dev_packages` + `cpython_ext_dev_packages_required` | one atomic apt install, then a per-package `dpkg-query`; a missing REQUIRED package is **fatal** |
 | `build_python.sh _python_dynload_audit` | `cpython_ext_modules` | audits each staged `lib-dynload`; a missing `.so` **warns**, on every row |
 
-The class column therefore governs the *package*, not the `.so`. The audit is
-warn-only on purpose: promoting the required rows to fatal there flips all three
-arches at once and only a cross rebuild can price that, so the decision stays
-open rather than being smuggled in with a refactor. The free-threaded trees are the
+The class column governs the *package*, not the `.so`. The audit only warns,
+because only a cross rebuild can price a fatal row there. The free-threaded trees are the
 exception: they ship as the image's runtime interpreter, so a missing `_ssl`,
 `_hashlib`, `_sqlite3`, `zlib`, `_bz2`, `_lzma` or `_ctypes` is fatal there
 ([`consumer-image-contract.md` § The free-threaded Python](consumer-image-contract.md#the-free-threaded-python)).
-Earlier the audit
-carried its own hand-written array instead — seven modules that had never gained
-`readline` after LOG23 added it to the table, which is the same desync in
-miniature.
 
 **The parsing trap.** `build_python.sh` runs under `IFS=$'\n\t'`, where an
 unpinned `read` does not split on spaces: a row naming two modules
-(`libssl-dev required _ssl _hashlib`) would arrive as one word and the audit
-would look for an extension called `_ssl _hashlib`. Every accessor in the table
-file pins `IFS=' '` on its `read` for exactly that reason, and
+(`libssl-dev required _ssl _hashlib`) would arrive as one word. Every accessor in
+the table file therefore pins `IFS=' '` on its `read`, and
 `tests/test-cpython-ext-table.sh` runs `cpython_ext_modules` and
 `cpython_ext_dev_packages` under both values of `IFS`.
 
-**What only a real build shows.** Whether the five modules the audit gained (`_zstd`, `readline`, `_curses`, `_uuid`, `_decimal`) actually land in
-`lib-dynload` on arm64 and riscv64. Four of them are `optional` rows and
-`readline` is `required`, which makes its package fatal at the install step, not
-its `.so`. The audit warns on every row, so a warning there is information, not
-a failure, and the toolchain smoke's own stdlib battery is what turns a
-genuinely broken interpreter red.
+**What only a real build shows.** Whether `_zstd`, `readline`, `_curses`, `_uuid`
+and `_decimal` land in `lib-dynload` on arm64 and riscv64. The toolchain smoke's
+own stdlib battery turns a broken interpreter red.
+
+### `Could not run sizeof test binary`
+
+**Symptom.** Meson stops with this error while it configures numpy for the
+free-threaded Python. Only riscv64 does. A wheel Meson built with the image's GIL
+Python fails outside the image:
+`ImportError: libpython3.15.so.1.0: cannot open shared object file`.
+
+**Cause.** CPython's configure links libpython into everything built against it when
+`ANDROID_API_LEVEL` is set, and `versions.env` exports it. The loader does not search
+`/opt/python-freethreaded/lib`, and Meson's modules look only in the image's `/usr/local/lib`.
+
+**Fix.** `build_python.sh` unsets the name, and its sysconfig gate refuses a
+`LIBPYTHON` that is not empty. The torch stage's `free-threaded-sysconfig-tools.py fix`
+cures both Pythons of an older toolchain. Their `-embed` files keep the library they need.
+Rebuild each wheel whose modules name libpython in `readelf -d`. Never
+put the folder on the loader's path for more than the
+[seed's uv](riscv64-uv-cache-seed.md#fix): it also holds a `libpython3.so`.
 
 ### The delete guard denies its own legitimate work
 
@@ -732,11 +740,8 @@ deleted something harmless and merely *mentioned* a system path was denied:
 rm -rf scratch && cc -o x /opt/gcc-16.2.0/bin/gcc     # denied: "a system directory"
 ```
 
-The `/opt` here is a compiler, not a delete target. This fired five times
-against a scratch directory under the job tmpdir, each time costing a
-tool call and a rewrite. Two earlier variants of the same shape are recorded in
-the file's own header: `--rm` matching `\brm\b`, and `sed 's/^/  /'` reading as
-the filesystem root.
+The `/opt` here is a compiler, not a delete target. Two earlier variants had the same
+shape: `--rm` matching `\brm\b`, and `sed 's/^/  /'` reading as the filesystem root.
 
 <a id="delete-guard-scope"></a>
 **The fix.** Split the command on `;`, `&&`, `||`, `|` and newlines, never inside
@@ -747,9 +752,7 @@ still denies — the relative delete cannot escape the directory it was given.
 
 **The transferable lesson.** A guard whose two halves are matched independently
 across a whole command is not checking a relationship, it is checking
-co-occurrence. Co-occurrence guards look strict and behave randomly: they deny
-safe work and, worse, teach the operator to phrase commands to avoid the guard
-rather than to be safe. Bind the dangerous verb to its own argument. Both
+co-occurrence. Bind the dangerous verb to its own argument. Both
 directions are pinned in `test-delete-guard.sh` — widening the scope
 back to the whole command turns the allow-cases red, and dropping the `cd`
 tracking turns the deny-cases red; the recorded mutation,

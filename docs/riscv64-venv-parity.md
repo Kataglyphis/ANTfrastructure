@@ -52,15 +52,17 @@ deps. The extras' whole closure was missing. `uv_lock_regen` and
 ## What is closed
 
 `ensure_project_package_installed` now follows the project install with
-`uv pip install "${APP_DIR}[docs]"` (3 attempts, best-effort). The whole `docs`
-closure is pure-Python; the only sdist-only member is `pyyaml`, and the project
-install one line earlier has already satisfied it, so nothing source-builds
-under QEMU. That is ~24 of the 109.
+`uv pip install "${APP_DIR}[docs]"` (3 attempts, best-effort), constrained by
+the exported `quality/dartdoc/uv.lock`. The whole `docs` closure is pure-Python;
+the only sdist-only member is `pyyaml`, and the project install one line earlier
+has already satisfied it, so nothing source-builds under QEMU. That is ~24 of the 109.
 
 Ordering is load-bearing: the extras install must come **after** the project
 install, and it must not replace it — if the extras resolution fails, the
 project itself must still be installed or the runtime app-wheel smoke dies on
-`No module named 'loguru'`.
+`No module named 'loguru'`. The constraint keeps `myst-parser` compatible with
+the renderer's `markdown-it-py` pin. Without it, the fallback selects a newer
+parser and the later parser install fails `uv pip check`.
 
 ## optuna
 

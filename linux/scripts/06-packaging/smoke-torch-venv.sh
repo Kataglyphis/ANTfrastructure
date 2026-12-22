@@ -333,13 +333,21 @@ from pathlib import Path
 
 import torch
 
+
+def conv_ops():
+    # Batch 2: torch keeps a small single image off oneDNN.
+    with torch.inference_mode(), torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU]) as run:
+        torch.nn.functional.conv2d(torch.zeros(2, 16, 32, 32), torch.zeros(16, 16, 3, 3))
+    return {event.key for event in run.key_averages()}
+
+
 config = torch.__config__.show()
 vision = md.version("torchvision")
 blas = sorted({os.path.realpath(tok) for tok in Path("/proc/self/maps").read_text(encoding="utf-8").split() if "/libopenblas" in tok})
 checks = [
     ("BLAS_INFO=open" in config, "torch's BLAS is OpenBLAS (BLAS_INFO=open)"),
-    ("USE_MKL=ON" not in config, "torch links no MKL"),
-    ("USE_MKLDNN=ON" in config, "oneDNN serves the convolutions (USE_MKLDNN=ON)"),
+    (not torch.backends.mkl.is_available(), "torch links no MKL"),
+    ("aten::mkldnn_convolution" in conv_ops(), "oneDNN serves the convolutions (aten::mkldnn_convolution ran)"),
     (torch.backends.openmp.is_available(), "torch runs on OpenMP"),
     (bool(blas) and all("/openblas-openmp/" in path for path in blas), f"the OpenBLAS torch maps is the OpenMP build: {blas or 'none'}"),
     (vision.endswith("+openblas"), f"torchvision {vision} is the chain's +openblas build"),

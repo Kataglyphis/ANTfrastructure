@@ -2831,6 +2831,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `PY_BROTLI_VERSION` against the venv's pinned setuptools (no cp315 wheel); contract row `woff2` checks the
       version and saves and reopens a WOFF2. Left: the next chain's `OK woff2` on every arch, then the
       jotrockenmitlocken build that subsets its emoji chunks.
+- [ ] **CON362 — Dartdoc's lock reader tolerates CRLF checkouts** [S, ★]. Found 2026-12-21:
+      `test-dartdoc-python.sh` reads `quality/dartdoc/uv.lock` with an LF-only `sed` anchor; a Windows
+      checkout with `core.autocrlf=true` returns an empty pin and fails 1/52 before any test double.
+      Done when lock readers accept LF and CRLF without changing the parsed pin, with both line-ending
+      fixtures and a mutation that restores the LF-only read.
+- [ ] **CON363 — browser suites diagnose a long TMPDIR before Chrome aborts** [S, ★]. Found 2026-12-21:
+      Chrome exits with `FATAL: ... Socket path too long` when the nested suite TMPDIR and its
+      `org.chromium.Chromium.* /SingletonSocket` path exceed the AF_UNIX limit; Node then waits for a
+      DevTools endpoint that never appears. Done when browser launch uses a bounded short socket root or
+      refuses the path immediately with its length, covered by a long-TMPDIR regression and mutation;
+      a suite timeout is not an acceptable diagnostic.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14

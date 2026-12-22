@@ -193,16 +193,16 @@ COPY --chmod=755 linux/scripts/06-packaging/install-lint-tools.sh /opt/scripts/p
 LABEL kataglyphis.step=lint-tools
 RUN --mount=type=secret,id=asset_mirror,required=false bash /opt/scripts/packaging/install-lint-tools.sh
 
-# A cross-built X.Yt names the toolchain stage's <triplet>-ar, which this image has only on PATH. docs/consumer-image-contract.md#the-free-threaded-python
+# A cross-built X.Yt names the toolchain stage's <triplet>-ar, which this image has only on PATH, and a leaked libpython breaks what is built with it. docs/consumer-image-contract.md#the-free-threaded-python
 COPY --chmod=755 linux/scripts/06-packaging/free-threaded-sysconfig-tools.py /opt/scripts/packaging/free-threaded-sysconfig-tools.py
 LABEL kataglyphis.step=free-threaded-sysconfig
-RUN python3 -I /opt/scripts/packaging/free-threaded-sysconfig-tools.py fix /opt/python-freethreaded
+RUN python3 -I /opt/scripts/packaging/free-threaded-sysconfig-tools.py fix /usr/local /opt/python-freethreaded
 
 # The wheels the app lock's test extra builds from source under QEMU, on X.Y and X.Yt, as a uv cache. docs/consumer-image-contract.md#the-riscv64-uv-cache-seed
 ARG TARGETARCH
 COPY --chmod=755 linux/scripts/06-packaging/uv-cache-seed.sh /opt/scripts/packaging/uv-cache-seed.sh
 LABEL kataglyphis.step=uv-cache-seed
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/uv-seed,id=uv-seed-${TARGETARCH} \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/uv-seed,id=uv-seed-v2-${TARGETARCH} \
     set -euo pipefail; \
     export UV_HTTP_TIMEOUT=1200; \
     bash /opt/scripts/packaging/uv-cache-seed.sh build --app-url https://github.com/Kataglyphis/OrchestrANT.git \
@@ -216,7 +216,7 @@ COPY linux/scripts/06-packaging/free-threaded-probe-deps.json /opt/scripts/packa
 LABEL kataglyphis.step=free-threaded-probe-deps
 RUN --mount=type=secret,id=asset_mirror,required=false \
     --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/var/cache/ft-probe-deps,sharing=locked,id=ft-probe-deps-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/ft-probe-deps,sharing=locked,id=ft-probe-deps-v2-${TARGETARCH} \
     --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
     --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
