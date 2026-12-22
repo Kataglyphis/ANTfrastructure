@@ -366,8 +366,7 @@ a wrong verdict once, and none announces itself:
 
 ## The tree, as AGENTS.md drew it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since
-only to keep it current. [`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
+[`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
 per-file detail, the deletion history and the consumer-surface notes are here.
 
 ```
@@ -748,10 +747,7 @@ It expands the caller's glob and changes no shell option, so hidden files count 
 ## `06-packaging/package_archive.sh` — one binary, four formats
 
 One release binary, a tar always, and by `--package-types` a deb, an AppImage and
-a flatpak. The types are comma- or space-separated, in any case. Until 2026-10-06 it wrote the tar and stopped: its
-`create_deb()` was deleted on 2026-08-08 as unreachable, and `--flatpak-manifest`,
-`--desktop-file` and `--appdata-file` were checked for existence and then never
-read.
+a flatpak. The types are comma- or space-separated, in any case.
 
 It requires the project's nonempty `LICENSE` (or `--license-file`) and stages it
 with the binary in the tar and bundle. `app_packaging_stage_project_license`
@@ -954,6 +950,17 @@ package is used.
 
 `linux/scripts/tests/test-linker-select.sh` pins it with stub drivers and a stubbed
 download.
+
+## `container-guard.sh`
+
+A host toolchain is not CI's. So a consumer's build, test or package script refuses a
+host run. `require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which
+`run-in-ci-image.sh` sets. Otherwise it prints one line with the command to use and exits 2.
+
+```bash
+antfrastructure_source linux/scripts/lib/container-guard.sh
+require_container_run
+```
 
 ## `rust-toolchain.sh` — the wasm32 std and a locked wasm-bindgen
 
