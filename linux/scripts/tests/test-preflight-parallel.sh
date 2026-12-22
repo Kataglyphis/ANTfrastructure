@@ -99,4 +99,12 @@ for _bad in 0 x; do
   t_assert_eq "2" "$(PREFLIGHT_JOBS="${_bad}" PREFLIGHT_ONLY=crlf-guard bash "${PREFLIGHT}" >/dev/null 2>&1; echo $?)"
 done
 
+t_case "an ordered-job setup failure cannot report green"
+printf 'not a directory\n' > "${_work}/tmp-file"
+out="$(TMPDIR="${_work}/tmp-file" PREFLIGHT_JOBS=2 PREFLIGHT_ONLY=crlf-guard bash "${PREFLIGHT}" 2>&1)"
+rc=$?
+t_assert_eq "1" "${rc}" "the scheduler failure must reach the preflight exit status"
+t_assert_contains "${out}" "ordered-job runner failed" "the infrastructure failure is named"
+t_assert_eq "" "$(printf '%s\n' "${out}" | grep -e 'All preflight checks passed')" "no green summary may follow a scheduler failure"
+
 t_summary

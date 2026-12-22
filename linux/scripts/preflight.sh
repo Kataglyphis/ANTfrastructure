@@ -350,7 +350,11 @@ run_check stage-graph "cross stage graph validation" bash -c '
   source linux/scripts/01-core/stage-defs.sh
   IMAGE_REPO="${IMAGE_REPO:-preflight-check}" cross_stage_validate_graph'
 
-_pf_run_recorded
+# See docs/gate-operations.md#the-gates-run-side-by-side.
+if ! _pf_run_recorded; then
+  printf "${RED}ordered-job runner failed; refusing a green summary${NC}\n" >&2
+  exit 1
+fi
 
 # Warn-only: a submodule pin unreachable on its remote breaks every job that clones it.
 _probe_submodule_pushed() {  # dir

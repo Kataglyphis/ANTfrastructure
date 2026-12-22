@@ -309,6 +309,19 @@ _oj_wait_below() {
   done
 }
 
+# <old-term> <active-term> <old-int> <active-int>: cleanup status is part of the run verdict.
+_oj_finish() {
+  local old_term="$1" active_term="$2" old_int="$3" active_int="$4" cleanup_rc=0
+  if rm -rf "${OJ_DIR}"; then
+    OJ_DIR=""
+  else
+    cleanup_rc=1
+  fi
+  _oj_restore_signal "${old_term}" "${active_term}" TERM || cleanup_rc=1
+  _oj_restore_signal "${old_int}" "${active_int}" INT || cleanup_rc=1
+  return "${cleanup_rc}"
+}
+
 # <jobs> <report-fn> [first] [last]: every recorded command; first and last are index lists run alone, before and after the rest.
 oj_run() {
   local jobs="$1" report="$2" first=" ${3:-} " last=" ${4:-} " i launched=0 old_term old_int active_term active_int
@@ -339,8 +352,5 @@ oj_run() {
   done
   _oj_flush "${report}"
   for i in "${!OJ_WORKERS[@]}"; do _oj_join "${i}"; done
-  rm -rf "${OJ_DIR}"
-  OJ_DIR=""
-  _oj_restore_signal "${old_term}" "${active_term}" TERM
-  _oj_restore_signal "${old_int}" "${active_int}" INT
+  _oj_finish "${old_term}" "${active_term}" "${old_int}" "${active_int}"
 }

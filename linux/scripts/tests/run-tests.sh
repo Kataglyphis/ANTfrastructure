@@ -100,7 +100,11 @@ _report() {
   fi
   rm -rf "${_RUN_TMP:?}/$1" "${_RUN_TMP:?}/$1.gitconfig"
 }
-oj_run "${JOBS}" _report
+# See docs/gate-operations.md#the-gates-run-side-by-side.
+if ! oj_run "${JOBS}" _report; then
+  printf 'ordered-job runner failed; refusing a green summary\n' >&2
+  exit 1
+fi
 
 # Listed before the verdict, so a red run still says how much it never ran.
 for suite in "${SKIPPED[@]}"; do

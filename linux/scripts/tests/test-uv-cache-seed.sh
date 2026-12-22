@@ -29,7 +29,10 @@ case "$1" in
           [ -n "${FAKE_UV_NO_FT:-}" ] || { v=3.14.4t abi=cp314t; } ;;
     esac
     mkdir -p "$d/bin"
-    printf '#!/bin/sh\necho %s\n' "${v}" > "$d/bin/python"; chmod +x "$d/bin/python"
+    libdir=/usr/local/lib
+    case "${abi}" in *t) libdir=/opt/python-freethreaded/lib ;; esac
+    printf '#!/bin/sh\ncase " $* " in\n  *LIBDIR*) echo %s ;;\n  *) echo %s ;;\nesac\n' "${libdir}" "${v}" > "$d/bin/python"
+    chmod +x "$d/bin/python"
     echo "${abi}" > "$d/abi.txt"
     : > "$d/installed.txt"; exit 0 ;;
   cache)
@@ -44,6 +47,7 @@ case "$1" in
     sed 's/ /==/' "${venv}/installed.txt"; exit 0 ;;
   sync)
     [ -z "${FAKE_UV_SYNC_FAIL:-}" ] || { echo "error: resolution failed" >&2; exit 1; }
+    printf '%s\n' "${LD_LIBRARY_PATH:-}" >> "${FAKE_UV_LD_LOG:-/dev/null}"
     cache="${UV_CACHE_DIR}"; venv="${UV_PROJECT_ENVIRONMENT}"; abi="$(cat "${venv}/abi.txt")"
     while read -r name version kind; do
       [ -n "${name}" ] || continue
@@ -119,6 +123,13 @@ t_assert_contains "${_rec}" "built antlr4_python3_runtime 4.13.2 none"
 t_assert_contains "${_rec}" "proof 3.14.4t a fresh copy synced the lock and built nothing: ok"
 t_assert_ok test -f "${_work}/s1/sdists-v9/pypi/pyyaml/6.0.3/REV/pyyaml-6.0.3-cp314-cp314t-linux_riscv64.whl"
 t_assert_eq $'3.14+gil never\n3.14t never\n3.14+gil never\n3.14t never' "$(cat "${_work}/venvs.log")" "work and proof venvs, never a downloaded interpreter"
+
+t_case "each sync puts its own interpreter's LIBDIR on the loader path without duplicating it"
+: > "${_work}/ld.log"
+t_assert_ok env LD_LIBRARY_PATH=/usr/local/lib:/existing/lib FAKE_UV_LD_LOG="${_work}/ld.log" PYTHON_MAJOR_MINOR=3.14 \
+  bash "${SEED}" build --app-dir "${_work}/app" --out "${_work}/s-ld" --work-cache "${_work}/w-ld" --arches "${ARCH}"
+t_assert_eq $'/usr/local/lib:/existing/lib\n/opt/python-freethreaded/lib:/usr/local/lib:/existing/lib\n/usr/local/lib:/existing/lib\n/opt/python-freethreaded/lib:/usr/local/lib:/existing/lib' \
+  "$(cat "${_work}/ld.log")" "GIL keeps its existing path; FT prepends its own libdir on work and proof"
 
 t_case "a free-threaded pass that uv cannot or does not serve fails the seed"
 t_assert_contains "$(FAKE_UV_NO_T_PYTHON=1 t_out _seed build --app-dir "${_work}/app" --out "${_work}/s7" --work-cache "${_work}/w1" --arches "${ARCH}")" \

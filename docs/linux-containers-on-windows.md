@@ -380,27 +380,29 @@ returns to Windows only while the file is sparse. Work through three steps.
    powershell -ExecutionPolicy Bypass -File windows\scripts\host\Compact-WslDisk.ps1
    ```
 
-   It runs in Windows PowerShell 5.1 as Administrator and takes 5 to 20 minutes.
-   It finds the vhdx of the default distro in the registry (`-Distro` picks another)
-   and logs to `%USERPROFILE%\claude-logs`. `-WhatIf` shows the steps and changes nothing.
-   It shuts WSL down and clears the sparse flag, which `diskpart compact vdisk` needs.
-   It compacts the file and sets it sparse again. Each step prints the file's allocated
-   size and the drive's free space.
+   Run from a local Windows drive in PowerShell 5.1 as Administrator for 5 to 20 minutes.
+   WSL UNC paths (`\\wsl.localhost\`, `\\wsl$\`) are refused before module import:
+   reading the script can restart its own distro after shutdown. It finds the default distro's
+   vhdx in the registry (`-Distro` picks another), logs to `%USERPROFILE%\claude-logs`; `-WhatIf` changes
+   nothing. Shutdown, sparse clearing, `diskpart compact vdisk`, compaction and sparse
+   restoration print allocated size and free space.
 
 `sparseVhd=true` in `.wslconfig` applies only to a distro created after it was set.
 An older file stays dense until `wsl --manage <distro> --set-sparse true`.
 
 Traps:
 
-- Setting the flag alone, then `sudo fstrim -v /`, gives back almost nothing. While
-  the file was dense, the guest already discarded its freed blocks. The host marked
-  them unmapped, and a later trim never releases them again. Only the compact does.
+- Setting the flag alone, then `sudo fstrim -v /`, gives back almost nothing. A dense
+  file already discarded its freed blocks; the host marked them unmapped, so later
+  trims cannot release them. Only compaction does.
 - Clearing the sparse flag writes zeros into every hole. The drive needs that much
   free space, plus a reserve. The script checks it before it clears the flag.
-- `wsl --manage --set-sparse` writes "Sparse VHDs are experimental" to stderr. Windows
-  PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` and `2>&1` turns that line
-  into a terminating error, although the command succeeded. The script treats a native
-  tool's stderr as output and lets its exit code decide.
+- `wsl --manage --set-sparse` writes "Sparse VHDs are experimental" to stderr. With
+  `$ErrorActionPreference = 'Stop'` and `2>&1`, PowerShell 5.1 makes that line terminating
+  despite exit 0. Native stderr is output; the exit code decides.
+- PowerShell variables are case-insensitive and dynamically scoped: `$name` resolves to
+  `Invoke-NativeStep`'s `$Name` label. The final `wsl --manage` uses `$distroName`; the
+  fake-`wsl.exe` regression pins its arguments.
 - The script omits `#requires -Version 7.0`, unlike the hub's other scripts: a fresh
   Administrator shell is 5.1. Its suite keeps it 5.1-parsable.
 

@@ -118,7 +118,8 @@ class VolumeHandOverChecks(unittest.TestCase):
         for path in ("target/old", "deep/target/old", "src/target/kept", "src/code"):
             (host / path).parent.mkdir(parents=True, exist_ok=True)
             (host / path).write_text("host")
-        os.utime(host / "src/code", ns=(1_700_000_000_123_456_789,) * 2)
+        stamp = 1_700_000_000_123_456_789
+        os.utime(host / "src/code", ns=(stamp, stamp))
         for path in (work / "target", work / "deep/target", stub):
             path.mkdir(parents=True)
         (stub / "setpriv").write_text('#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n')

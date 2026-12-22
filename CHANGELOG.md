@@ -315,6 +315,37 @@
 - Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
 - OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
 
+## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
+
+- Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
+- `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
+- This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
+
+## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
+
+- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
+- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
+
+## 2026-12-21 — WSL compaction passes the distro name, not the step label
+
+- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
+- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
+## 2026-12-21 — Consumer inventory drops the retired requirements classes
+
+- #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.
+- The new real-inventory regression failed before the fix with the reported empty-glob error and passes now. The two obsolete class recipes are removed with their classes; all 10,954 remaining anchors apply and parse, and the six remaining inventory/class guards bite. The full inventory suite passes 64/64 assertions and UV lock single-source 52/52.
+
+## 2026-12-21 — The riscv64 docs fallback respects the dartdoc parser pin
+
+- The first default runtime run published no new `:latest` manifest: its riscv64 docs fallback resolved `myst-parser 5.2.1` and `markdown-it-py 4.4.0`, then the dartdoc lock installed `markdown-it-py 4.2.0` and the mandatory `uv pip check` failed. The fallback now exports that lock as constraints before resolution, so the resolver chooses a compatible parser instead of breaking it afterward.
+- Proof: a real two-venv reproduction fails `uv pip check` without the constraint and passes with it. `test-dartdoc-python.sh` fails 8/66 assertions against the original script and passes 66/66 with the fix; removing only the constraint makes exactly 1/66 fail. The chain-wheel suite passes 12/12 and the loader suite 43/43. The separate CRLF lock-reader finding is CON362.
+- The sharded mutation proof exposed a second, independent defect: `version-snapshot.shell-fallback-versions-only` made the version writer broaden its edits, and the symlink farm wrote 86 files back into the mirror, poisoning later baselines. Every `sync_versions.py --write` path and the website license generator now refuse a resolved target outside their root. The isolated reproduction went from 86 unintended diffs to only the intentional target; `test-version-snapshot.sh` passes 99/99 without changing the checkout, and the new `version-snapshot.write-stays-inside-root` mutation bites. The formerly poisoned LiteRT and sccache baselines pass beside it.
+- A permission-denied `TMPDIR` then exposed a false-green preflight: `oj_run` returned 1, but its unchecked call site printed `All preflight checks passed` although no recorded gate had run. The recorded-run call now exits 1 on scheduler setup or transport failure. `test-preflight-parallel.sh` forces `mktemp` to fail, passes 27/27 with the fix and proves no green summary follows; `crlf-guard.ordered-runner-failure-is-fatal` bites. The false-green journal is preserved under ignored `logs/` and is not counted as evidence.
+- Independent review proved two more gaps: the license generator resolved `__file__` through a farm symlink and rewrote the original assets (their mtime changed despite green tests), and `oj_run` returned 0 after an injected late `rm -rf` failure. Farms now copy the generator and both assets as real files, the generator writes only changed content, and `oj_run` returns cleanup and trap-restore failures. `test-version-snapshot.sh` passes 102/102 with original mtime and hashes unchanged, lifecycle passes 51/51, preflight 27/27, and `ordered-jobs.cleanup-status-returned` bites. The real dartdoc export test now verifies `mdurl` too and passes 69/69; all 10,955 mutation anchors apply and parse.
+- Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
+- The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON363.
+
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
 - `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the

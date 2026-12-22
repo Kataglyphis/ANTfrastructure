@@ -85,6 +85,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The riscv64 RVA23 floor | [`riscv64-rva23-baseline.md`](riscv64-rva23-baseline.md) |
 | riscv64 consumer lanes: build on amd64, test under QEMU | [`riscv64-cross-test-lanes.md`](riscv64-cross-test-lanes.md) |
 | riscv64 `/opt/venv` parity | [`riscv64-venv-parity.md`](riscv64-venv-parity.md) |
+| riscv64 uv cache seed: the free-threaded Meson loader path | [`riscv64-uv-cache-seed.md`](riscv64-uv-cache-seed.md) |
 | onnxruntime-genai on riscv64 | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | IREE's two-stage cross build | [`iree-two-stage-build.md`](iree-two-stage-build.md) |
 | QNN and QAIRT on Linux arm64 | [`qnn-linux.md`](qnn-linux.md) |

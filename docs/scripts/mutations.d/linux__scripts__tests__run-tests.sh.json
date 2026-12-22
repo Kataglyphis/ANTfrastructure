@@ -119,5 +119,14 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "the image rerun asks for the red suites alone; without the filter it runs them all"
+ },
+ {
+  "id": "script-tests.ordered-runner-failure-is-fatal",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "if ! oj_run \"${JOBS}\" _report; then\n  printf 'ordered-job runner failed; refusing a green summary\\n' >&2\n  exit 1\nfi\n",
+  "replace": "oj_run \"${JOBS}\" _report\n",
+  "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
+  "timeout": 90,
+  "why": "the nested suite runner must not discard a late scheduler or cleanup failure and print a green aggregate"
  }
 ]

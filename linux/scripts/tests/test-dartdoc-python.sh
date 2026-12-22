@@ -45,6 +45,13 @@ t_case "the pin is read from quality/dartdoc's uv.lock, the one copy"
 t_assert_eq 1 "$(printf '%s\n' "${PIN}" | grep -cE '^[0-9]+\.[0-9]+')" "the export of quality/dartdoc must pin markdown-it-py==X.Y"
 t_assert_eq "${PIN}" "$(sed -n '/^name = "markdown-it-py"$/{n;s/^version = "\(.*\)"$/\1/p;}' "${LOCK}")" "the pin is the lock's markdown-it-py"
 
+t_case "the real lock export carries markdown-it-py and mdurl"
+_export="${_WORK}/dartdoc-requirements.txt"
+t_assert_rc 0 bash "${LIB}/../01-core/uv-lock-export.sh" "${LIB}/../../../quality/dartdoc" "${_export}"
+_mdurl="$(sed -n '/^name = "mdurl"$/{n;s/^version = "\(.*\)"$/\1/p;}' "${LOCK}")"
+t_assert_contains "$(cat "${_export}")" "markdown-it-py==${PIN}" "the export carries the renderer pin"
+t_assert_contains "$(cat "${_export}")" "mdurl==${_mdurl}" "the export also carries the parser's mdurl dependency"
+
 t_case "a python3 that imports the pinned parser is used, inside or outside the image"
 out="$(_prepare "${PIN}" "${IMAGE}" CI=true)"
 t_assert_contains "${out}" "python=${_WORK}/py." "the image's python3 carries the parser"
@@ -114,10 +121,17 @@ t_assert_rc 1 _host_prepare DARTDOC_TEST_RC=42
 t_assert_rc 1 _host_prepare DARTDOC_TEST_RC=42 DARTDOC_BUILD_REQUIREMENTS="${_WORK}/req.txt"
 
 STV="${TESTS_DIR}/../06-packaging/setup-torch-venv.sh"
+ASSEMBLE="${TESTS_DIR}/../03-media/runtime/assemble-torch-app.sh"
 _STV_FNS="$(t_fn_src "${STV}" cross_skip && t_fn_src "${STV}" install_dartdoc_guide_parser \
-  && t_fn_src "${STV}" dartdoc_guide_parser_requirers_met)" || exit 1
-# _image_install [VAR=value...]: install_dartdoc_guide_parser under the script's set -e, the export and each uv call recorded into uv.log; UV_CHECK_* is uv pip check's report.
+  && t_fn_src "${STV}" dartdoc_guide_parser_requirers_met \
+  && t_fn_src "${ASSEMBLE}" install_fallback_project_extras)" || exit 1
+# _image_install [VAR=value...]: one recording harness for both venv install paths; UV_CHECK_* feeds pip check.
 _image_install() {
+  local install_fn=install_dartdoc_guide_parser
+  if [ "${1:-}" = --fallback ]; then
+    install_fn=install_fallback_project_extras
+    shift
+  fi
   rm -f "${_WORK}/uv.log" "${_WORK}/req.last"
   env UV_LOG="${_WORK}/uv.log" UV_RC=0 EXPORT_RC=0 UV_CHECK_RC=0 UV_CHECK_OUT="Checked 3 packages in 1ms" REQ_LAST="${_WORK}/req.last" "$@" bash -c '
     set -euo pipefail
@@ -126,7 +140,7 @@ _image_install() {
     uv_lock_export() {
       printf "export %s\n" "$1" >> "${UV_LOG}"
       printf "%s" "$2" > "${REQ_LAST}"
-      printf "markdown-it-py==1.0 \\\n    --hash=sha256:00\n" > "$2"
+      printf "markdown-it-py==1.0 \\\n    --hash=sha256:00\nmdurl==0.1.2 \\\n    --hash=sha256:00\n" > "$2"
       return "${EXPORT_RC}"
     }
     uv() {
@@ -135,7 +149,7 @@ _image_install() {
       printf "%s\n" "${UV_CHECK_OUT}"
       return "${UV_CHECK_RC}"
     }
-    install_dartdoc_guide_parser' _ "${_STV_FNS}"
+    "${2}"' _ "${_STV_FNS}" "${install_fn}"
 }
 
 t_case "the image installs the parser from an export of the copied lock, by hash"
@@ -149,6 +163,36 @@ t_assert_fails _image_install BUILD_MODE=native EXPORT_RC=1
 t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(cat "${_WORK}/uv.log" 2>/dev/null)" "a failed export installs nothing"
 t_assert_rc 0 _image_install BUILD_MODE=cross
 t_assert_eq absent "$([ -e "${_WORK}/uv.log" ] && echo present || echo absent)" "a pure cross artifact has no venv to install into"
+
+t_case "the riscv64 docs fallback resolves with the dartdoc lock as constraints"
+t_assert_rc 0 _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT
+_log="$(cat "${_WORK}/uv.log")"
+_req="$(cat "${_WORK}/req.last")"
+t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(printf '%s\n' "${_log}" | head -n 1)" \
+  "the renderer lock is exported before resolution"
+t_assert_contains "${_log}" "pip install --constraints ${_req} /opt/OrchestrANT[docs]" \
+  "the docs resolver receives the renderer pin as a constraint"
+t_assert_contains "${_log}" "pip install optuna" "the existing optuna fallback stays in place"
+t_assert_eq gone "$([ -n "${_req}" ] && [ ! -e "${_req}" ] && echo gone || echo left)" \
+  "the temporary constraints are removed after success"
+t_assert_contains "$(cat "${ASSEMBLE}")" "source_required_symbol uv_lock_export" \
+  "the child process loads the exporter instead of inheriting it from the parent"
+
+t_case "a failed constraint export installs nothing and honors the extras override"
+t_assert_fails _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT EXPORT_RC=7
+t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(cat "${_WORK}/uv.log")" \
+  "a failed export cannot fall back to an unconstrained resolution"
+t_assert_rc 0 _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT EXPORT_RC=7 APP_EXTRAS_REQUIRED=0
+t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(cat "${_WORK}/uv.log")" \
+  "the override still refuses an unconstrained resolution"
+
+t_case "the docs retry and required-override behavior stays unchanged"
+t_assert_fails _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT UV_RC=1
+t_assert_eq 3 "$(rg -c 'pip install .*\[docs\]' "${_WORK}/uv.log")" "three docs attempts"
+_req="$(cat "${_WORK}/req.last")"
+t_assert_eq gone "$([ -n "${_req}" ] && [ ! -e "${_req}" ] && echo gone || echo left)" \
+  "the temporary constraints are removed after the final failure"
+t_assert_rc 0 _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT UV_RC=1 APP_EXTRAS_REQUIRED=0
 
 t_case "the install fails when the pin breaks a package that requires markdown-it-py or mdurl"
 t_assert_fails _image_install BUILD_MODE=native UV_CHECK_RC=1 \
