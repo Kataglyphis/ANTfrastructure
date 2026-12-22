@@ -857,9 +857,9 @@
   ],
   "class": "workaround",
   "importance": "MIGraphX's configure fails on a file the dist lacks",
-  "status": {"state": "filed", "refs": [{"ref": "ROCm/TheRock#10906", "upstream": "draft"}]},
+  "status": {"state": "filed", "refs": [{"ref": "ROCm/TheRock#10906", "upstream": "draft"}, {"ref": "ROCm/TheRock#10907", "upstream": "open"}, {"ref": "ROCm/TheRock#8608", "upstream": "draft"}], "note": "#8608 is AMD's scratch PR"},
   "retired_by": "ROCM_WINDOWS_RELEASE at the first release shipping the natvis",
-  "next": "mark it ready",
+  "next": "mark #10906 ready",
   "evidence": [
    "docs/upstream-windows-native.md#wn37"
   ]

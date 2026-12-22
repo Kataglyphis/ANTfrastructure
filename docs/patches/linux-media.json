@@ -218,7 +218,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release using $(CC) there",
-  "next": "link the branch on the issue",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -246,7 +246,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "link the branch on the issue",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -294,7 +294,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release using pkg-config there",
-  "next": "link the branch on the issue",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -321,7 +321,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release fixing the legacy mux",
-  "next": "link the branch on the issue",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]

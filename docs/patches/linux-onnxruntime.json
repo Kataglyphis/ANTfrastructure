@@ -209,12 +209,17 @@
   "class": "required",
   "importance": "deleting through OrtNodeComputeInfo is undefined behaviour at cleanup",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "PRs are for collaborators only; the branch is on our fork"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#205",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor",
-  "next": "issue with the branch link",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -232,12 +237,17 @@
   "class": "required",
   "importance": "the kernel registry leaks and its creation races",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "PRs are for collaborators only; the branch is on our fork"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#204",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit owning its registry",
-  "next": "issue with the branch link",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -277,12 +287,17 @@
   "class": "policy",
   "importance": "unhashed downloads enter the build",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "PRs are for collaborators only; the branch is on our fork"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#203",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "n/a: our seeds stay under the hash rule",
-  "next": "issue with the branch link",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
