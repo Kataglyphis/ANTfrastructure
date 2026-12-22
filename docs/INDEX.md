@@ -188,7 +188,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Where |
 |---|---|
 | CI composite actions and their self-test | [`../.github/actions/README.md`](../.github/actions/README.md) |
-| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml` |
+| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
 | Canonical tool configs: clang-format, clang-tidy, cmake-format, gcovr, pre-commit, Dart analysis | [`../shared/config/README.md`](../shared/config/README.md) |
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |

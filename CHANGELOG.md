@@ -23,18 +23,24 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — A Python app can ship a Flatpak
+## 2026-12-22 — One Windows Pester lane for the CMake products
 
-- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
-  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
-  (`flatpak_finish_args` for more grants) and a privileged container.
-- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+- `cmake-product-pester.yml` is the Pester job that AccelerANTgine and BeschleunigerBallett each copied, about 35
+  lines apiece. The job checks out the caller without recursion and runs the caller's suites. On request it also runs
+  `Test-CmakeUvProjectWiring.ps1` over the driver's format step and the hub's `Repo.GeneratedArtifacts` and
+  `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
+  `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
+- `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
 
-## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
 
-- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
-  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
-  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+- `run-pester-suite`'s `version` input defaults to empty. The script then reads `PESTER_VERSION` from the hub's
+  `versions.env` at the ref the action was called at, and prints the version it installs. The old default was 3.4.0,
+  which no caller used. All eleven consumer calls copy `6.2.0`, while the hub pins 6.3.0. They can drop the line and
+  follow the hub; a 3.x suite still passes `3.4.0`. A checkout without the pin fails instead of guessing.
+- `actions-selftest.yml` runs its modern suite through the default. `Ci.PesterActionExit.Tests.ps1` gains the
+  default case, the refusal and the input's default; three new recipes prove them. Both Pester action suites read
+  the pin through the harness's `Get-TestVersionPin`.
 
 ## 2026-12-22 — One median for the perf-host text metrics
 
@@ -88,6 +94,24 @@
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
 
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
+
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
 - `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
@@ -100,11 +124,6 @@
   CON359 records that the duplicate scanner reads that test file as one unit.
 - BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
   presets with the agreed names, and the hub's Windows lane has run the presets suites.
-
-## 2026-12-22 — The pre-push hook passes on an arm64 host again
-
-- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
-- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
