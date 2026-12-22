@@ -37,6 +37,9 @@
 - `test-gersemi.sh` (25 assertions) and 12 recipes are new. Three recipes were renamed one to one and still bite:
   `cmake-format.empty-walk-refused`, `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are
   `gersemi.empty-walk-refused`, `gersemi.runs-first-alone` and `gersemi.uv-missing-refuses-once`.
+- Two commits format 35 of the 39 CMake files, and only whitespace changed. 32 recipes follow the new text;
+  `.git-blame-ignore-revs` names both commits. The next Linux chain compiles ONNX Runtime Web once more, because
+  `wasm.cmake` is part of its cache key.
 - Not covered: the layout of arguments of a command gersemi does not know, and CR line endings on Windows.
 
 ## 2026-12-22 — A refused endpoint answer ends its request
