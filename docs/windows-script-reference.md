@@ -16,7 +16,7 @@ linkable, and a refusal condition or a trap gets its own paragraph, not a table 
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: their own page, [Windows diagnostic probes](windows-diagnostic-probes.md)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
-- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
+- **No entry here yet** (the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
 
 ### Chain components — `windows/scripts/build/`
 
@@ -383,9 +383,9 @@ Not covered: a husk the reclaim script keeps (younger than 7 days, foreign owner
 
 #### `Clear-DiskSpace.ps1`
 
-HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (2026-08-21
-incident: an improvised one went past the container stores into the installed programs and the user
-profile, and the host had to be rebuilt by hand).
+HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (an improvised
+one once wiped installed programs
+and the user profile).
 
 - **Cleans exactly the regenerable classes**: **unused container layers**
   (`buildctl prune --free-storage`, `docker image prune -f`; the daemon knows what is still
@@ -512,7 +512,7 @@ separate phases; caller definitions retain their final override position.
 
 #### `WindowsSmokeTest.Common.psm1`
 
-Smoke-test assertion harness, extracted 2026-08-08: counters plus `Initialize-SmokeTestRun`,
+Smoke-test assertion harness: counters plus `Initialize-SmokeTestRun`,
 `Get-SmokeTestSummary`, `Assert-Test`,
 `Assert-CommandExists/FileExists/DirectoryExists/ArtifactPresent/NativeLinkRun/DllLoads/EnvVarSet`,
 `Skip-Test`, `Write-TestHeader`. **Call `Initialize-SmokeTestRun -ExitOnFirstFailure:$ExitOnFirstFailure`
@@ -573,7 +573,7 @@ The top-level scripts a human or CI actually invokes.
 *`windows/`*
 
 Not a script: the automatic verification stage (backlog #44), solved against the finished image as
-the last step of every BK chain, on **both lanes** since 2026-08-24 (arm64: its own floors, 76/20).
+the last step of every BK chain, on **both lanes** (arm64: its own floors, 76/20).
 Runs a buildctl solve rather than `nerdctl run`, because containerd's pipe is admin-only while the
 driver is non-admin. Invokes the test **through `entrypoint.cmd`** and **bind-mounts** the current
 script + modules; why both: § Smoke Testing. Knobs: `-SkipSmokeGate`, `-SmokeMinPassed`,
@@ -813,7 +813,11 @@ removes stale files, and requires a failed directory allocation to propagate.
 `WindowsStageDirectory.Fixture.Tests.ps1` breaks each of those guarantees to prove
 the checks fail. It does not build or run the staged application payload.
 
-Four test fixtures share what source-build and host suites used to copy:
+`WindowsMsiDatabase.Fixture.psm1` writes real MSI packages for package checks, on
+Windows only: `New-TestMsiCabinet`, `New-TestMsi`, `Set-TestMsiCabinet` and
+`Invoke-TestMsiStatement`. `MsiDatabaseFixture.Tests.ps1` reads its output back.
+
+Four test fixtures serve the source-build and host suites:
 
 - `WindowsSourceBuild.OrderFixture.psm1`: `Select-TestScriptCall` picks the calls to one
   command, optionally only top-level ones, filtered and counted. `Assert-TestCallOrder`

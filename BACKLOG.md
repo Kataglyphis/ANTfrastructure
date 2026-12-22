@@ -2783,6 +2783,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       suites may read. Done when cleanup removes only the lifted root and preserves every pre-existing
       module's exports and state, with a two-lift regression that checks the second lift's command lookup
       on pwsh 7.6 and 7.7; mutation-test the preservation guard.
+- [ ] **CON359 — let a web build write WOFF2: brotli in `/opt/venv`** [S, ★]. Found 2026-12-21: fontTools 4.66
+      in `/opt/venv` stops at "No module named brotli" when it saves a WOFF2, so jotrockenmitlocken cannot subset
+      the engine's Noto Color Emoji chunks and ships them whole, 739 KB on a page with a few emoji.
+      **In source 2026-12-21, unproved in an image:** `install_image_python_tools` builds `brotli`
+      `PY_BROTLI_VERSION` against the venv's pinned setuptools (no cp315 wheel); contract row `woff2` checks the
+      version and saves and reopens a WOFF2. Left: the next chain's `OK woff2` on every arch, then the
+      jotrockenmitlocken build that subsets its emoji chunks.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14
