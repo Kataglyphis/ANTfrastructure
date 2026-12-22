@@ -140,7 +140,7 @@ t_assert_contains "$(_chain CROSS_VARIANT=nvidia bash "${STAGE_SH}" --stage sdk 
 t_case "CROSS_RUNTIME_SKIP_MANIFEST=1: the runtime lane pushes the children and leaves the published index alone"
 _CSB="${TESTS_DIR}/../01-core/cross-stage-build.sh"
 _helper_args() {
-  env -i PATH="${PATH}" "$@" bash -c "$(t_fn_src "${_CSB}" cross_stage_assemble_runtime_helper_args)"'
+  env -i PATH="${PATH}" "$@" bash -c "$(t_fn_src "${_CSB}" cross_stage_assemble_runtime_helper_args; t_fn_src "${_CSB}" _cross_stage_export_runtime_pins)"'
 cross_android_tag_prefix() { printf repo:cross-android-nvidia; }
 arch_list_to_words() { printf "%s" "$1"; }
 _bool_truthy() { [ "$1" = true ]; }
@@ -152,6 +152,35 @@ t_assert_eq "0" "$(_helper_args | grep -c -- --skip-manifest)" "builds the index
 t_assert_eq "1" "$(_helper_args CROSS_RUNTIME_SKIP_MANIFEST=1 | grep -c -- --skip-manifest)" "the knob adds --skip-manifest beside --push (the completeness gate would refuse an arm64-only index against the published amd64 one)"
 t_assert_eq "1" "$(_helper_args CROSS_NO_PUSH=1 | grep -c -- --skip-manifest)" "--no-push skips it as before"
 t_assert_eq "0 1" "$(_helper_args CROSS_RUNTIME_DEFER_PUBLISH=1 | grep -cx -- --push) $(_helper_args CROSS_RUNTIME_DEFER_PUBLISH=1 | grep -c -- --skip-manifest)" "a deferred publish (family-run.sh) gates the wrappers and pushes neither them nor the index"
+
+t_case "the chain hands this run's android and flutter digests to the runtime lane, under the names that lane reads"
+# <pin maps>: the pin variables a child of the chain gets, then what the lane's own functions make of them beside a registry that names an older image.
+_handed_over() {
+  env -i PATH="${PATH}" PINS="$1" bash -c '
+set -euo pipefail
+source "$1/artifact-common.sh"
+eval "${PINS}"
+TARGET_ARCHES=amd64,arm64,riscv64 FINAL_IMAGE=repo:latest out=()
+cross_stage_assemble_runtime_helper_args out
+env | { grep "^RUNTIME_.*_PIN_" || true; } | sort
+bash -c '\''source "$1/artifact-common.sh"; registry_pin_ref() { printf older; }
+  for a in amd64 riscv64; do echo "${a} reads [$(runtime_android_pin "${a}")] [$(runtime_flutter_pin "${a}")]"; done'\'' _ "$1"' _ "${CORE}" 2>&1
+}
+_out="$(_handed_over 'declare -A ANDROID_PIN=([amd64]=repo@sha256:a1 [arm64]="" [riscv64]=repo@sha256:a3) FLUTTER_PIN=([riscv64]=repo@sha256:f3)')"
+t_assert_eq "RUNTIME_ANDROID_PIN_amd64=repo@sha256:a1
+RUNTIME_ANDROID_PIN_riscv64=repo@sha256:a3
+RUNTIME_FLUTTER_PIN_riscv64=repo@sha256:f3" "$(grep '^RUNTIME_' <<<"${_out}")" "an arch without a pin exports nothing"
+t_assert_contains "${_out}" "amd64 reads [repo@sha256:a1] []"
+t_assert_contains "${_out}" "riscv64 reads [repo@sha256:a3] [repo@sha256:f3]"
+
+t_case "a run without a flutter build, and a variant without that stage, hand over no flutter pin and still their android one"
+for _flutter in "declare -A FLUTTER_PIN" ":"; do
+  _out="$(_handed_over "declare -A ANDROID_PIN=([riscv64]=repo@sha256:a3); ${_flutter}")"
+  t_assert_eq "RUNTIME_ANDROID_PIN_riscv64=repo@sha256:a3" "$(grep '^RUNTIME_' <<<"${_out}")" "${_flutter}"
+  t_assert_contains "${_out}" "riscv64 reads [repo@sha256:a3] [older]" "the lane resolves the tag itself"
+done
+t_assert_eq "amd64 reads [older] []
+riscv64 reads [older] [older]" "$(_handed_over :)" "a chain that starts at the runtime lane has no pin at all"
 
 t_case "an nvidia stage push names only the private package: tag, push, registry cache, parent pin (real entry points, dry runs)"
 # <stage>: that stage's pushing build command, one argument per line.

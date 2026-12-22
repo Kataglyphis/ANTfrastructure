@@ -73,16 +73,25 @@ t_assert_rc 0 python3 "${KEY_PY}" --root "${SCRIPTS}/../.." --dockerfile linux/D
   --dockerfile linux/Dockerfile.package --dockerfile linux/Dockerfile.torch \
   --extra linux/scripts/01-core/versions.env --extra linux/scripts/01-core/tool-pins.env
 
-# _lib <body>: the library with its collaborators stubbed; REC_<arch> holds "<run-id> <build-key>", PIN_<arch> the android ref.
+# The flutter pin runs as shipped: a stubbed one would grade the stub's idea of which arch has such an image.
+_FLUTTER_PIN_FNS="$(t_fn_src "${SCRIPTS}/01-core/runtime-build-fns.sh" runtime_flutter_pin &&
+  t_fn_src "${SCRIPTS}/01-core/cross-stage-build.sh" resolve_pin)" || exit 1
+
+# _lib <body>: the library with its collaborators stubbed; REC_<arch> holds "<run-id> <build-key>", PIN_<arch> the android ref, FLU_<arch> what flutter's tag names.
 _lib() {
   (
     set +e
     REPO_ROOT="${ctx}" BASE_DOCKERFILE_PATH=Dockerfile PACKAGE_DOCKERFILE_PATH=Dockerfile WRAPPER_DOCKERFILE_PATH=Dockerfile
+    export IMAGE_REPO="${STAGE_REPO:-repo}"
     mkdir -p "${ctx}/linux/scripts/01-core"
     : > "${ctx}/linux/scripts/01-core/versions.env"; : > "${ctx}/linux/scripts/01-core/tool-pins.env"
+    source "${SCRIPTS}/01-core/platform.sh"; source "${SCRIPTS}/01-core/tag-naming.sh"; source "${SCRIPTS}/01-core/stage-defs.sh"
+    eval "${_FLUTTER_PIN_FNS}"
     # shellcheck source=linux/scripts/lib-runtime-reuse.sh
     source "${LIB}"
-    warn() { printf 'WARN %s\n' "$*"; }
+    # On stderr, as shipped: a warning inside $( ) must not read as the pin.
+    warn() { printf 'WARN %s\n' "$*" >&2; }
+    retry() { shift 3; "$@"; }
     log()  { printf 'LOG %s\n' "$*"; }
     run()  { printf 'RUN %s\n' "$*"; [ "${RUN_FAILS:-0}" = 0 ]; }
     runtime_wrapper_tag() { printf 'img:latest-%s' "$1"; }
@@ -91,11 +100,17 @@ _lib() {
     _rec() { local a="${1##*-}" v; v="REC_${a}"; printf '%s' "${!v:-}"; }
     ancestry_recorded_run_id() { local r; r="$(_rec "$1")"; [ -n "${r}" ] || return 2; printf '%s' "${r%% *}"; }
     ancestry_recorded_provenance() { local r; r="$(_rec "$1")"; [ -n "${r#* }" ] && [ "${r#* }" != "${r}" ] || return 2; printf '%s' "${r#* }"; }
-    registry_pin_ref() { local a="${2##*-}" v; v="DIG_${a}"; [ -n "${!v:-}" ] || return 1; printf 'img@%s' "${!v}"; }
+    registry_pin_ref() {
+      local v="DIG_${2##*-}"
+      case "$2" in *:cross-flutter-*) v="FLU_${2##*-}" ;; esac
+      [ -n "${!v:-}" ] || return 1
+      printf '%s@%s' "${2%:*}" "${!v}"
+    }
     eval "$1"
   ) 2>&1
 }
-export STUB_VERSION=1 PIN_amd64="repo/android@sha256:aaa" PIN_arm64="repo/android@sha256:bbb" PIN_riscv64="repo/android@sha256:ccc"
+unset CROSS_VARIANT ENABLE_NVIDIA ENABLE_AMD ENABLE_DEEPSTREAM ENABLE_TENSORRT "${!RUNTIME_FLUTTER_PIN_@}"
+export STUB_VERSION=1 PIN_amd64="repo/android@sha256:aaa" PIN_arm64="repo/android@sha256:bbb" PIN_riscv64="repo/android@sha256:ccc" FLU_riscv64="sha256:f1"
 
 t_case "an arch's key changes with its android parent, its version args and the knobs, not with the repo prefix"
 base="$(_lib 'runtime_build_key amd64')"
@@ -111,6 +126,46 @@ t_assert_contains "$(PIN_amd64="repo/android:tag" _lib 'runtime_build_key amd64;
 out="$(PIN_amd64="" _lib 'runtime_build_keys_export amd64; echo "SET=${RUNTIME_BUILD_KEY_amd64-unset}"')"
 t_assert_contains "${out}" "SET=unset"
 t_assert_contains "${out}" "cannot be reused"
+
+# _key_input <arch>: the text the arch's key is the hash of.
+_key_input() { _lib 'sha256sum() { cat >&2; }; runtime_build_key '"$1"; }
+
+t_case "riscv64's key changes with its flutter image's digest, not with the repo that holds it"
+k_flutter="$(_lib 'runtime_build_key riscv64')"
+t_assert_eq 64 "${#k_flutter}" "the riscv64 fixture must produce a key, or the comparisons below prove nothing"
+t_assert_eq "${k_flutter}" "$(STAGE_REPO=other/repo _lib 'runtime_build_key riscv64')"
+t_assert_ok test "${k_flutter}" != "$(FLU_riscv64=sha256:f2 _lib 'runtime_build_key riscv64')"
+t_assert_eq "flutter sha256:f1" "$(_key_input riscv64 | grep '^flutter')"
+
+t_case "an arch without a flutter image has no flutter line in its key and asks no registry for one"
+for a in amd64 arm64; do
+  key_input="$(FLU_amd64=sha256:f3 FLU_arm64=sha256:f3 _key_input "${a}")"
+  t_assert_contains "${key_input}" "arch ${a}" "the capture must hold the key's input"
+  t_assert_eq 0 "$(printf '%s\n' "${key_input}" | grep -ci flutter || true)" "${a}"
+  t_assert_eq 64 "$(FLU_riscv64="" _lib "runtime_build_key ${a}" | tr -d '\n' | wc -c)" "${a} must not need riscv64's image"
+done
+
+t_case "a flutter image without a digest means no key, so riscv64 is never reused"
+t_assert_contains "$(FLU_riscv64="" _lib 'runtime_build_key riscv64; echo "RC=$?"')" "RC=1"
+t_assert_contains "$(RUNTIME_FLUTTER_PIN_riscv64=repo:cross-flutter-riscv64 _lib 'runtime_build_key riscv64; echo "RC=$?"')" "RC=1" \
+  "a tag can move without the key noticing"
+out="$(FLU_riscv64="" RUNTIME_BUILD_KEY_riscv64=stale _lib 'runtime_build_keys_export riscv64; echo "SET=${RUNTIME_BUILD_KEY_riscv64-unset} PIN=${RUNTIME_FLUTTER_PIN_riscv64-unset}"')"
+t_assert_contains "${out}" "SET=unset PIN=unset"
+t_assert_contains "${out}" "riscv64: no build key (closure, android or flutter pin unresolvable)" "the warning must name every input that can be missing"
+
+t_case "the exported flutter pin is the image the key names, also after the tag moved"
+out="$(_lib 'runtime_build_keys_export amd64 arm64 riscv64
+  env | grep "^RUNTIME_FLUTTER_PIN_"
+  named="${RUNTIME_BUILD_KEY_riscv64}"
+  FLU_riscv64=sha256:f2
+  echo "PACKAGE=$(runtime_flutter_pin riscv64)"
+  [ "$(runtime_build_key riscv64)" != "${named}" ] || echo SAME-KEY')"
+t_assert_eq "RUNTIME_FLUTTER_PIN_riscv64=repo@sha256:f1" "$(printf '%s\n' "${out}" | grep '^RUNTIME_FLUTTER_PIN_')" "in the environment of the package build, and riscv64's alone"
+t_assert_contains "${out}" "PACKAGE=repo@sha256:f1"
+t_assert_contains "${out}" "SAME-KEY"
+
+t_case "a flutter pin the chain handed over names the key, and no registry is asked"
+t_assert_eq "flutter sha256:f9" "$(RUNTIME_FLUTTER_PIN_riscv64=repo@sha256:f9 FLU_riscv64="" _key_input riscv64 | grep '^flutter')"
 
 t_case "a mistyped RUNTIME_REUSE_CHILDREN stops the lane"
 t_assert_contains "$(RUNTIME_REUSE_CHILDREN=yes _lib 'runtime_reuse_mode; echo "RC=$?"')" "RC=2"
@@ -133,7 +188,8 @@ k_amd64="$(_lib 'runtime_build_key amd64')"
 k_arm64="$(_lib 'runtime_build_key arm64')"
 export PUBLISHED="amd64 arm64 riscv64" CROSS_RUN_ID=run-new DIG_amd64=sha256:a1 DIG_arm64=sha256:b1
 export REC_amd64="run-old ${k_amd64}" REC_arm64="run-old not-this-key"
-_plan() { _lib 'runtime_reuse_plan img:latest riscv64; printf "INDEX=%s\n" "${RUNTIME_INDEX_ARCHES}"; printf "REUSED=%s\n" "${RUNTIME_REUSED_REFS}"; '"${1:-}"; }
+_plan_for() { _lib "runtime_reuse_plan img:latest $1"'; printf "INDEX=%s\n" "${RUNTIME_INDEX_ARCHES}"; printf "REUSED=%s\n" "${RUNTIME_REUSED_REFS}"; '"${2:-}"; }
+_plan() { _plan_for riscv64 "${1:-}"; }
 
 t_case "a riscv64-only run keeps the published child built from the same inputs, pinned by digest"
 out="$(_plan)"
@@ -145,6 +201,16 @@ t_case "a child whose build key differs is not reused, and the warning says how 
 t_assert_contains "${out}" "img:latest-arm64 is stale"
 t_assert_contains "${out}" "add arm64 to --target-arches"
 t_assert_eq "0" "$(printf '%s\n' "${out}" | grep -c -e 'arm64 img@' || true)"
+
+t_case "a run without riscv64 keeps its published child only on the flutter image it was built from"
+_plan_amd64() { REC_riscv64="run-old ${k_flutter}" DIG_riscv64=sha256:c1 _plan_for amd64; }
+t_assert_contains "$(_plan_amd64)" "REUSED=riscv64 img@sha256:c1"
+for f in sha256:f2 ""; do
+  out="$(FLU_riscv64="${f}" _plan_amd64)"
+  t_assert_contains "${out}" "INDEX=amd64
+REUSED=" "flutter's tag names '${f}'"
+  t_assert_contains "${out}" "img:latest-riscv64 is stale"
+done
 
 t_case "RUNTIME_REUSE_CHILDREN=0 restores the strict index: only this run's arches"
 t_assert_contains "$(RUNTIME_REUSE_CHILDREN=0 _plan)" "INDEX=riscv64

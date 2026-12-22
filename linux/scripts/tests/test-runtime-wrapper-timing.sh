@@ -20,6 +20,7 @@ is_dry_run() { return 1; }
 runtime_pushes_wrapper_images() { return 1; }
 _runtime_build_wrapper() { local -n _t=$2; _t="repo:latest-$1"; sleep 1; }
 _runtime_smoke_wait() { sleep 3; return 0; }
+runtime_remove_stage_context() { :; }
 _runtime_push_wrapper_tag() { :; }
 
 t_case "the wrapper-build timer reads the build, not the gate wait"

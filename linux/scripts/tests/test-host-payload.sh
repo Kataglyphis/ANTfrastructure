@@ -175,8 +175,47 @@ t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" '--build-arg 
 t_assert_ok grep -q '^  runtime_host_payload_arches >/dev/null || exit 2$' "${SCRIPTS}/build-cross-chain.sh"
 runtime_test_preparation_step "${SCRIPTS}" 'hailo_validate_knobs || exit 2' '  runtime_host_payload_arches >/dev/null || exit 2'
 
-t_case "riscv64's package build takes its engine store from its flutter stage; no SDK arg (CON70)"
-t_assert_contains "$(t_fn_src "${RBF}" append_package_build_args)" 'FLUTTER_ENGINE_FROM=$(cross_flutter_tag "${arch}")'
-t_assert_eq 0 "$(t_fn_src "${RBF}" append_package_build_args | grep -c FLUTTER_SDK_FROM)" "the SDK comes from artifact-source, which riscv64's media builds on"
+# _package <arch> [VAR=value...]: the real package build up to the engine; prints ASKED per registry lookup, BUILD and each build arg, then RC. FLU is the digest flutter's tag names.
+_package() {
+  local arch="$1"
+  shift
+  env -i PATH="${PATH}" IMAGE_REPO=repo RUNTIME_IMAGE_PREFIX=repo:runtime ARTIFACT_IMAGE_PREFIX=repo:cross-android ARTIFACT_BUILD_MODE=cross \
+    RUNTIME_ANDROID_PIN_amd64=repo@sha256:a RUNTIME_ANDROID_PIN_arm64=repo@sha256:a RUNTIME_ANDROID_PIN_riscv64=repo@sha256:a \
+    RUNTIME_CONTEXT_WORKDIR="${ROOT}" PACKAGE_DOCKERFILE_PATH="${DF}" FLU="" "$@" bash -c '
+      source "$1/01-core/artifact-common.sh" || exit 9
+      # The full table forks twice per pin, seconds a call.
+      _VERSION_BUILD_ARG_VARS=(GCC_VERSION)
+      log() { :; }
+      retry() { shift 3; "$@"; }
+      registry_pin_ref() { echo "ASKED $2" >&2; [ -n "${FLU}" ] || return 1; printf "%s@%s" "${2%:*}" "${FLU}"; }
+      run_nerdctl_build() { echo BUILD; printf "%s\n" "$@"; }
+      _runtime_finish_stage() { :; }
+      runtime_build_package_image "$2"; echo "RC=$?"' _ "${SCRIPTS}" "${arch}" 2>&1
+}
+_flutter_arg() { printf '%s\n' "$1" | sed -n 's/^FLUTTER_ENGINE_FROM=//p'; }
+
+t_case "riscv64's package takes its Flutter SDK and engine from its flutter image, by digest"
+_out="$(_package riscv64 FLU=sha256:f1)"
+t_assert_contains "${_out}" "RC=0"
+t_assert_contains "${_out}" "ASKED repo:cross-flutter-riscv64"
+t_assert_eq "repo@sha256:f1" "$(_flutter_arg "${_out}")" "a tag could move between the reuse key and this build"
+_out="$(_package riscv64 FLU=sha256:f1 RUNTIME_FLUTTER_PIN_riscv64=repo@sha256:f2)"
+t_assert_eq "repo@sha256:f2" "$(_flutter_arg "${_out}")" "the digest this run pinned wins over what the tag names now"
+t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^ASKED' || true)" "and no registry is asked"
+
+t_case "amd64 and arm64 pass no flutter image and look none up"
+for _a in amd64 arm64; do
+  _out="$(_package "${_a}" FLU=sha256:f1)"
+  t_assert_contains "${_out}" "BUILD"
+  t_assert_contains "${_out}" "TARGET_ARCH=${_a}"
+  t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -ci flutter_engine || true)" "${_a}: Dockerfile.package's default is the artifact's own SDK"
+  t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^ASKED' || true)" "${_a}"
+done
+
+t_case "a flutter tag that names no image stops riscv64's package before the engine starts"
+_out="$(_package riscv64)"
+t_assert_contains "${_out}" "RC=1"
+t_assert_contains "${_out}" "Failed to resolve registry digest for repo:cross-flutter-riscv64"
+t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^BUILD' || true)" "the default would ship an image without Flutter"
 
 t_summary
