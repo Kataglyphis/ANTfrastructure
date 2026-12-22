@@ -51,20 +51,6 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
-## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
-
-- Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
-  inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
-  copies leave the volumes out now, as a bind mount does.
-- The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
-## 2026-12-22 — The security audit runs without the family image
-
-- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
-  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
-  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
-  eight. The two cargo tools gate in each Rust repository's own lane, as before.
-- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
-  stopped at every pin that was newer than the image.
 ## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
 
 - vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
@@ -102,6 +88,22 @@
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
+
+- Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
+  inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
+  copies leave the volumes out now, as a bind mount does.
+- The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
+
+## 2026-12-22 — The security audit runs without the family image
+
+- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
+  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
+  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
+  eight. The two cargo tools gate in each Rust repository's own lane, as before.
+- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
+  stopped at every pin that was newer than the image.
 
 ## 2026-12-22 — A finished backlog row fails the drift gate
 
@@ -463,11 +465,9 @@
 
 - WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
 
-
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 
 - `Clear-DiskSpace.ps1` has imported `modules\WindowsHostElevation.Common.psm1` since the 2026-12-15 host-elevation refactor, but `Get-DelegatedMaintenancePayload` never listed it: the installer shipped a payload missing a module its own script imports, and every preview receipt recorded the load failure as an `Issue`, which stops a reclaim run. The payload list now includes the module, and `Stevedore.Delegation.Manifest.Tests.ps1` pins the closure at 11 files. Verified live on the build host: after one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, the non-elevated preview returns zero `Issues`.
-
 
 ## 2026-12-18 — The Windows final stage builds and passes its smoke gate
 
@@ -490,7 +490,6 @@
 - `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
 - `test-wsl-quality.sh` now skips on Git Bash (`t_skip_unless` a Linux shell). There Windows resolves the real `pwsh.exe` ahead of the suite's stub, so its interop cases failed for the host's sake and blocked every pre-push from Git Bash that selected it. It still runs in full under WSL and Linux.
 - Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
-
 
 ## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
 
