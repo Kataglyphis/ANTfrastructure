@@ -404,6 +404,8 @@
 - **dartdoc** (WH16): `Invoke-FlutterApiDocs` runs `dart doc --validate-links` and no longer fetches the newest
   dartdoc on every run. The old crash needs CRLF sources, as in the Windows SDK zip. On a CRLF copy the bundled
   dartdoc writes all of OmniAccelerANT's pages. The page text differs slightly from dartdoc 10.0.0's.
+  It lacks dartdoc#4294, so a doc comment that names the bare prefix of a prefixed `@docImport` stops it.
+  On Windows the function documents a small CRLF package with Dart 3.14.2.
 - **FFmpeg on Windows** (WM35): our copy of `makedef` is gone, with its suite and five recipes. Upstream's script
   reads response files. One edit of `config.mak` names `llvm-ar` and `llvm-nm` for it and fails a DLL whose export
   list is empty. All seven export lists are byte-identical with both scripts, on x64 and arm64.

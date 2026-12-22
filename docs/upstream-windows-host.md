@@ -79,7 +79,8 @@ left with sccache 0.18.0 and 0.19.0.
 
 ## Host tools
 
-WH16 is retired: since 3.50.0 Flutter bundles a dartdoc that reads CRLF sources.
+WH16 is retired: since 3.50.0 Flutter bundles a dartdoc that reads CRLF sources. One kind of doc
+comment still stops it ([the API generator](shared-script-libraries.md#the-api-generator)).
 
 <!-- generated:patch-register.windows-host-tools:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->

@@ -157,7 +157,7 @@
   "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
   "replace": "-DHLSL_INCLUDE_TESTS=OFF",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
-  "why": "MEASURED 2026-09-09: without it the riscv64 cross-build dies at external/SPIRV-Tools/source/util/timer.h on GCC 16 -Warray-bounds promoted by -Werror, and the lane silently ships 23/24"
+  "why": "Without it DXC's vendored SPIRV-Tools builds with -Werror, which no run has shown to pass (record 39)."
  },
  {
   "id": "vulkan.dxc-nonsdk-prune-wired",

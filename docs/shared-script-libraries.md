@@ -1131,11 +1131,9 @@ and an explicit `DARTDOC_BUILD_DOC_CMD` bypasses resolution. The SDK, app depend
 caller's global tool cache are untouched. This follows the host-tool bootstrap convention;
 the Dart executable still comes from the image.
 
-The image's bundled dartdoc 9.0.6 crashes while stripping dependency `@docImport` comments
-(`RangeError (end)`, offset 80 in a 79-character comment). Upstream
-[9.0.8 fixes the offset drift](https://github.com/dart-lang/dartdoc/blob/main/CHANGELOG.md#908).
-On 2026-10-22, the exact published image reproduced that crash on ANThology; the pinned tool
-completed its full themed site and the link gate found zero issues across 1179 documents.
+The pin is needed while the image's bundled dartdoc lacks
+[dartdoc#4294](https://github.com/dart-lang/dartdoc/pull/4294): it stops with `Bad state: No element`
+when a doc comment names the bare prefix of a prefixed `@docImport`.
 `tests/test-dartdoc-tool.sh` checks pin, cache, caller override and error propagation with
 recording executables; it does not substitute for that real documentation build.
 

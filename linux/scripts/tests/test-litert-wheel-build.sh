@@ -75,9 +75,9 @@ t_assert_contains "${calls}" "patches/litert/002-tensorflow-headers-pybind11-lib
 t_case "wheel preparation links tensorflow/lite itself, for the pip script"
 t_assert_contains "${calls}" "link-tensorflow-lite"
 
-t_case "LITERT_VERSION builds the C API without that link (LiteRT 9128db947a, v2.4.0)"
+t_case "LITERT_VERSION builds the C API without that link (LiteRT v2.4.0)"
 _litert_pin="$(sed -n 's/^LITERT_VERSION=v\{0,1\}//p' "${TESTS_DIR}/../01-core/versions.env")"
-t_assert_eq "2.4.0" "$(printf '%s\n' 2.4.0 "$_litert_pin" | sort -V | head -n 1)" "LITERT_VERSION=$_litert_pin predates LiteRT 9128db947a: the C API configure needs TF_SOURCE_DIR and the link again"
+t_assert_eq "2.4.0" "$(printf '%s\n' 2.4.0 "$_litert_pin" | sort -V | head -n 1)" "LITERT_VERSION=$_litert_pin predates v2.4.0: the C API configure needs TF_SOURCE_DIR and the link again"
 
 t_case "patch 002 adds pybind11_lib.h at the hash LiteRT's Bazel shim pins"
 fixture="${WORK}/tree/tflite/tools/cmake/modules"
