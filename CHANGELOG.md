@@ -23,6 +23,26 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
+
+- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
+  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
+  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
+  through the same function, which links the aarch64 runtime on arm64.
+- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
+  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
+  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
+  overrides the path. `docs/cmake-product-build.md#pgo`.
+- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
+  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
+  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
+  this way. `docs/cmake-product-build.md#pgo`.
+- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
+  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
+  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
+  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
+  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
+
 ## 2026-12-22 — The CMake product driver reports Windows coverage
 
 - `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its

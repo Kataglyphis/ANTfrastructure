@@ -1,0 +1,42 @@
+[
+ {
+  "id": "windows-lane.pgo-silences-stale-profile-warnings",
+  "target": "cmake/ProfileGuidedOptimization.cmake",
+  "find": "    ${_driver}-Wno-profile-instr-out-of-date\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "a profile trained on an older commit would fail every warnings-as-errors Release build"
+ },
+ {
+  "id": "windows-lane.pgo-refuses-gcc",
+  "target": "cmake/ProfileGuidedOptimization.cmake",
+  "find": "if(NOT CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "GCC would get Clang's flags and fail far from the option, or write .gcda files llvm-profdata cannot merge"
+ },
+ {
+  "id": "windows-lane.pgo-use-needs-the-profile",
+  "target": "cmake/ProfileGuidedOptimization.cmake",
+  "find": " OR NOT EXISTS \"${KATAGLYPHIS_PGO_PROFILE}\")",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "a missing profile would only fail inside the first compile, or silently optimize nothing"
+ },
+ {
+  "id": "windows-lane.pgo-runtime-per-arch",
+  "target": "cmake/ProfileGuidedOptimization.cmake",
+  "find": "    set(_arch aarch64)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "an arm64 clang-cl would link the x64 profile runtime and fail at link time"
+ },
+ {
+  "id": "windows-lane.pgo-clang-cl-links-runtime",
+  "target": "cmake/ProfileGuidedOptimization.cmake",
+  "find": "      kataglyphis_link_clang_profile_runtime(${target} \"KATAGLYPHIS_PGO=GENERATE\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "lld-link would fail on __llvm_profile symbols, since /clang: flags add no runtime"
+ }
+]

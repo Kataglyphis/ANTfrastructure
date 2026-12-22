@@ -32,17 +32,12 @@ lts() {
 
 TAG_0817='set(absl_TAG 20260817.0)'
 
-# joined <text>: the text on one line, since CMake wraps its error blocks at its own width.
-joined() {
-  printf '%s\n' "$1" | tr '\n' ' ' | tr -s ' '
-}
-
 # configures <rc> <body> <text>: the configure exits <rc>, and its output, joined onto one line, names the text.
 configures() {
   local out status
   t_capture_command out status cmake_fixture_output "$2"
   t_assert_eq "$1" "${status}" "the configure's exit status for: $3"
-  t_assert_contains "$(joined "${out}")" "$3"
+  t_assert_contains "$(cmake_fixture_joined "${out}")" "$3"
 }
 
 # nominmax <WIN32 line>: each fake FuzzTest target's NOMINMAX define as name=value pairs.

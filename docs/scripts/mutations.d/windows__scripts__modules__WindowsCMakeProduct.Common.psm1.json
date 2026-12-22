@@ -210,15 +210,15 @@
  {
   "id": "windows-lane.cmake-product-coverage-profile-per-process",
   "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
-  "find": "Join-Path $profiles '%p-%m.profraw'",
-  "replace": "Join-Path $profiles 'default.profraw'",
+  "find": "return Join-Path $Path '%p-%m.profraw'",
+  "replace": "return Join-Path $Path 'default.profraw'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "parallel test processes would write one profile file and lose each other's counts"
  },
  {
   "id": "windows-lane.cmake-product-coverage-stale-profiles",
   "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
-  "find": "if (Test-Path -LiteralPath $profiles) { Remove-Item -LiteralPath $profiles -Recurse -Force }",
+  "find": "if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "an earlier run's profiles would reach the merge and count code this run never executed"
@@ -246,5 +246,69 @@
   "replace": "if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "-Coverage on a cross build or with -SkipTests would fail late, after the build, on no profiles"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-trains-alone",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($Options['PgoTrain'] -and $pgoRow) { $configurations = @($pgoRow) }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "-PgoTrain would also build the other configurations, and the instrumented row's neighbours would package and ship"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-refuses-cross",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": " + @(if ($Product.IsCross) { \"-TargetArch $($Product.Arch)\" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a cross build cannot run its instrumented binaries on this host, so the training step would fail after the whole build"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-never-packages",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($row.Name -eq $Product.ProductRow -and -not $Product.Options['PgoTrain']) { Invoke-CmakeProductPackage",
+  "replace": "if ($row.Name -eq $Product.ProductRow) { Invoke-CmakeProductPackage",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the instrumented build would leave installers in packages\\ that write profiles on a user's machine"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-off-resets",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($pgo) { \"-DKATAGLYPHIS_PGO=$pgo\" }",
+  "replace": "if ($pgo -and $pgo -ne 'OFF') { \"-DKATAGLYPHIS_PGO=$pgo\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a reused build tree would keep a cached GENERATE or USE, so a build without a profile could still instrument or read a gone one"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-cross-reads-none",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (-not $Product.IsCross -and (Test-Path -LiteralPath $Product.PgoProfile -PathType Leaf)) { return 'USE' }",
+  "replace": "if (Test-Path -LiteralPath $Product.PgoProfile -PathType Leaf) { return 'USE' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an arm64 build would read a profile trained on x64 code, whose function hashes do not match"
+ },
+ {
+  "id": "windows-lane.cmake-product-no-profile-throws",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($profiles.Count -eq 0) { throw $Missing }",
+  "replace": "if ($false) { throw $Missing }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a coverage or training run that wrote no profile would still merge, failing in llvm-profdata or replacing the last good profile"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-warns-without-profile",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "            Write-BuildLogWarning -Context $context -Message \"PGO: $($Row.Name) builds without PGO: $why\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a Release build without the training artifact would silently lose its optimization, and no log would say so"
+ },
+ {
+  "id": "windows-lane.cmake-product-pgo-train-needs-exe",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "-Allowed 'Exe', 'Args' -Key 'Exe'",
+  "replace": "-Allowed 'Exe', 'Args' -Key @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a training run without a binary would only fail at the end of a full instrumented build"
  }
 ]

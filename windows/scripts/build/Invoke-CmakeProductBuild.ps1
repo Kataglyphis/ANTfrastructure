@@ -48,6 +48,10 @@ param(
     [switch]$ContinueOnError,
     # Instruments Tests.Row with Coverage.ConfigureArgs and reports its test run's line cover; needs a Coverage section.
     [switch]$Coverage,
+    # Builds Pgo.Row instrumented, runs Pgo.Train and merges its profiles into Pgo.Profile; nothing is packaged.
+    [switch]$PgoTrain,
+    # The profile -PgoTrain writes and a build reads, instead of Pgo.Profile.
+    [string]$PgoProfile = '',
     [hashtable]$HookArguments = @{}
 )
 
