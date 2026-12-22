@@ -15,7 +15,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3115",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -90,7 +90,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34749",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not built on `main`; #34516 covers only x64"
@@ -139,7 +139,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34748",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not rebuilt with the fix on `main`"
@@ -318,7 +318,7 @@
    "refs": [
     {
      "ref": "onnxruntime/onnxruntime-qnn#1327",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -390,7 +390,7 @@
    "refs": [
     {
      "ref": "guidance-ai/llguidance#506",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },

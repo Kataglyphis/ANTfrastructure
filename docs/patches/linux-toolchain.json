@@ -162,10 +162,10 @@
    "refs": [
     {
      "ref": "mozilla/sccache#3095",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ],
-   "note": "#3095 covers the dead server; the write retry is not filed"
+   "note": "sccache#3142 closed #3095; the write retry is not filed"
   },
   "retired_by": "n/a: no upstream fix yet",
   "next": "file the write-retry issue",
@@ -255,12 +255,20 @@
   "class": "workaround",
   "importance": "fetched ORT, LiteRT and torch trees skip our compiler cache",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "also google/pthreadpool"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google/pthreadpool#105",
+     "upstream": "open"
+    },
+    {
+     "ref": "google/XNNPACK#12491",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
-  "next": "PR to each: no launcher override without `FORCE`",
+  "next": "address feedback on #105 and #12491",
   "evidence": [
    "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
   ]
@@ -326,12 +334,16 @@
   "class": "workaround",
   "importance": "riscv64 stops at `Unsupported processor architecture`",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branch `dawn-url-only-with-wgpu` on our slang-rhi fork"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "shader-slang/slang-rhi#1052",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
-  "next": "the owner reviews it, signs the CLA and opens the PR",
+  "next": "the owner reviews the draft and signs the CLA",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -352,7 +364,7 @@
    "refs": [
     {
      "ref": "SaschaWillems/VulkanCapsViewer#292",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -454,7 +466,7 @@
    "refs": [
     {
      "ref": "apache/tvm-tirx#298",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "covers the cross fallback only"

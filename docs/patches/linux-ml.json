@@ -116,7 +116,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31835",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -191,7 +191,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31837",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "found by reading; no NDK build"
@@ -288,12 +288,17 @@
   "class": "required",
   "importance": "CMake 4.5 rejects the empty source_group name at configure",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main and v26.12 still have it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ARM-software/armnn#832",
+     "upstream": "open"
+    }
+   ],
+   "note": "#832, by another author, quotes the same line"
   },
   "retired_by": "ARMNN_VERSION at a release quoting the name",
-  "next": "send on Gerrit",
+  "next": "wait for #832",
   "evidence": [
    "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
   ]
@@ -302,26 +307,20 @@
   "id": "76",
   "group": "linux-ml",
   "lane": "linux",
-  "repo": "ARM-software/armnn",
-  "change": "-Wno-array-bounds for Arm NN, Werror=0 for the Compute Library",
+  "repo": "ARM-software/ComputeLibrary",
+  "change": "`Werror=0` for the Compute Library",
   "paths": [
-   "linux/scripts/03-media/build/armnn/build-armnn.sh::-Wno-array-bounds",
    "linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0"
   ],
   "class": "workaround",
-  "importance": "GCC 16 array-bounds errors stop both builds",
+  "importance": "GCC 16 `-Wmaybe-uninitialized` in libstdc++ `std_function.h` fails `-Werror`",
   "status": {
    "state": "not-filed",
-   "refs": [
-    {
-     "ref": "ARM-software/armnn#824",
-     "upstream": "closed"
-    }
-   ],
-   "note": "#824 went away with a GCC update"
+   "refs": [],
+   "note": "56 warnings, all at one `std_function.h` line"
   },
-  "retired_by": "n/a: may already be gone with our GCC",
-  "next": "build without both waivers",
+  "retired_by": "n/a: no owner until reduced",
+  "next": "reduce it, then report it to GCC",
   "evidence": [
    "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
   ]
@@ -519,7 +518,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25526",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "another author's PR"

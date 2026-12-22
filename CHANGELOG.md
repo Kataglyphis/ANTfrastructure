@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
 ## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
 
 - Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of

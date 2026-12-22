@@ -16,7 +16,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34747",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -168,7 +168,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34750",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "new test fails without the fix on an RTX 2080"
@@ -224,7 +224,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34752",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -271,7 +271,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34751",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "not rebuilt for ARM64"
@@ -431,7 +431,7 @@
    "refs": [
     {
      "ref": "NVIDIA/cutlass#4133",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -601,12 +601,16 @@
   "class": "workaround",
   "importance": "a NuGet DXC restore regenerates shaders that ship pre-built",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main renamed the target variable"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime-genai#3123",
+     "upstream": "draft"
+    }
+   ]
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a skip option",
-  "next": "issue asking for an option; our anchor misses main",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3123",
+  "next": "the owner marks #3123 ready",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo26"
   ]
@@ -627,7 +631,7 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3116",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },

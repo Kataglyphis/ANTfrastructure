@@ -72,17 +72,18 @@ Pins: `LITERT_LM_VERSION`, `LITERT_LM_BAZEL_WINDOWS_VERSION`. Repo:
 | [WL14](#wl14) | google-ai-edge/LiteRT | Dawn's source download gets a `sha256` | `windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmDawnSourcePin` | policy | nothing breaks; the fetch is unhashed | filed; [google-ai-edge/LiteRT#13397](https://github.com/google-ai-edge/LiteRT/issues/13397) open | n/a: no upstream fix yet | address feedback on #13397 |
 | [WL15](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | bare Android rules commented out | `windows/scripts/build/Build-LitertLmBazel.ps1::Edit-LitertLmAndroidRepository` | workaround | a no-op on the pin | wont-file | n/a: local choice | keep local |
 | [WL16](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | minizip from the GitHub release, not zlib.net | `windows/scripts/build/Build-LitertLmBazel.ps1::zlib.net/fossils` | workaround | the zlib.net fossils fetch is flaky | wont-file | n/a: local choice | keep local |
-| [WL17](#wl17) | tensorflow/tensorflow | `ANDROID_NDK_VERSION` emptied | `windows/scripts/build/Build-LitertLmBazel.ps1::ANDROID_NDK_VERSION` | workaround | `int()` fails on a dotted NDK revision | filed; [tensorflow/tensorflow#131532](https://github.com/tensorflow/tensorflow/issues/131532) open | n/a: no upstream fix yet | address feedback on #131532 |
+| [WL17](#wl17) | tensorflow/tensorflow | `ANDROID_NDK_VERSION` emptied | `windows/scripts/build/Build-LitertLmBazel.ps1::ANDROID_NDK_VERSION` | workaround | `int()` fails on a dotted NDK revision | wont-file; [tensorflow/tensorflow#131532](https://github.com/tensorflow/tensorflow/issues/131532) closed; TensorFlow closed #131532 as low priority | n/a: no upstream fix yet | keep local |
 | [WL18](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | clang-cl toolchain, ISA floor, `/DEBUG:NONE`, `python3` shim | `windows/scripts/build/Build-LitertLmBazel.ps1::Write-BazelPython3Shim`, `windows/scripts/build/Build-LitertLmBazel.ps1::/DEBUG:NONE`, `windows/scripts/modules/WindowsBazel.Common.psm1::Get-BazelClangClArg` | policy | the build would use MSVC and no ISA floor | wont-file | n/a: local choice | keep local |
 
 <!-- generated:patch-register.windows-litert-lm-bazel:end -->
 
 ## google-ai-edge/LiteRT-LM, the dormant CMake lane
 
-[LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) is open and reports that
-the CMake lane is stale against Bazel. The rows filed under #3245 are covered by it. Their anchors
+[LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245), now closed, reported that
+the CMake lane is stale against Bazel; [LiteRT-LM#5234](https://github.com/google-ai-edge/LiteRT-LM/pull/5234)
+carries what still broke its preset builds. The rows filed under #3245 were part of that report. Their anchors
 target an older release, and most only warn on a miss, so several may be silent no-ops at the pin.
-Re-check them before adding anything to #3245. Two sentencepiece edits went: upstream fixed both.
+Re-check them before filing any of them. Two sentencepiece edits went: upstream fixed both.
 
 <!-- generated:patch-register.windows-litert-lm-cmake:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
@@ -131,7 +132,7 @@ What the check against upstream's current code found, per record.
 - <a id="wl9"></a>WL9, protobuf `java/context.h`: protobuf v32.0 and later include `field_common.h` there. The rewrite goes when LiteRT pins that protobuf. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3765ff4fb855e08bb5e8ef692c539e2048eae366), [`context.h:15`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/compiler/java/context.h#L15)
 - <a id="wl10"></a>WL10, `UntypedMessage`: from protobuf v32.0 it holds its values through `unique_ptr`, a different fix from ours. Build once under clang-cl at LiteRT's protobuf bump. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3b1ba48c73), [`untyped_message.h:243`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/json/internal/untyped_message.h#L243)
 - <a id="wl14"></a>WL14, Dawn: the download in `third_party/dawn/workspace.bzl` still has no sha256. A one-line hash is a supply-chain gain for everyone and ends our `patch_cmd`. [`workspace.bzl:206`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff4c/third_party/dawn/workspace.bzl#L206)
-- <a id="wl17"></a>WL17, `android_configure.bzl`: it still calls `int()` on a dotted NDK revision, in TensorFlow and in LiteRT's copy. A one-line major-version parse, though it only tidies our environment. [`android_configure.bzl:70`](https://github.com/tensorflow/tensorflow/blob/1d59e426ec/third_party/android/android_configure.bzl#L70-L71)
+- <a id="wl17"></a>WL17, `android_configure.bzl`: it still calls `int()` on a dotted NDK revision, in TensorFlow and in LiteRT's copy. A one-line major-version parse, though it only tidies our environment. TensorFlow closed [#131532](https://github.com/tensorflow/tensorflow/pull/131532) as low priority. [`android_configure.bzl:70`](https://github.com/tensorflow/tensorflow/blob/1d59e426ec/third_party/android/android_configure.bzl#L70-L71)
 - <a id="wl29"></a>WL29, tokenizers-cpp: it tests `WIN32` instead of `MSVC` since #97, and LiteRT-LM pins a fixed commit from v0.20.1. LiteRT-LM's own import is fixed on `main`, not in v0.20.2. [`CMakeLists.txt:128`](https://github.com/mlc-ai/tokenizers-cpp/blob/c586c52f93/CMakeLists.txt#L128-L132), [tokenizers-cpp#97](https://github.com/mlc-ai/tokenizers-cpp/pull/97)
 - <a id="wl34"></a>WL34, sentencepiece: it sets `-fPIC` only under `if(NOT WIN32)` since v0.2.2, and it dropped its own `minloglevel` flag for `absl::log`. Both of our edits for them are gone. [`CMakeLists.txt:305`](https://github.com/google/sentencepiece/blob/9a5cb47/src/CMakeLists.txt#L305-L307), [sentencepiece commit](https://github.com/google/sentencepiece/commit/7d25ca771b)
 - <a id="wl36"></a>WL36, `dynamic_loading.cc` (retired): since LiteRT v2.4.0 it is not compiled under WIN32, and `dynamic_loading_windows.cc` takes over, so the narrowing hunk was deleted at LITERT_VERSION v2.5.0. [`CMakeLists.txt:62`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/litert/core/CMakeLists.txt#L62)

@@ -81,7 +81,7 @@ build_armnn() {
   mkdir -p "${ARMNN_BUILD_DIR}"
   cd "${ARMNN_BUILD_DIR}"
 
-  # -Wno-array-bounds: GCC 16 false positives in ACL/Arm NN; CL stays off because no OpenCL is staged for cross.
+  # CL stays off because no OpenCL is staged for cross.
   cmake "${ARMNN_SRC_DIR}" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="${ARMNN_INSTALL_DIR}" \
@@ -94,8 +94,6 @@ build_armnn() {
     -DBUILD_TESTS=0 \
     -DBUILD_BENCHMARK_TESTS=0 \
     -DBUILD_BENCHMARK_EXECUTABLE=0 \
-    -DCMAKE_CXX_FLAGS="-Wno-array-bounds" \
-    -DCMAKE_C_FLAGS="-Wno-array-bounds" \
     "${cross_args[@]}"
 
   cmake --build . -j"$(media_jobs)"

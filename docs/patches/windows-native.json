@@ -15,7 +15,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31834",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -41,7 +41,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31836",
-     "upstream": "draft"
+     "upstream": "open"
     },
     {
      "ref": "opencv/opencv#25052",
@@ -132,12 +132,16 @@
   "class": "workaround",
   "importance": "`arm_neon.h` fails with a `__builtin_bit_cast` error on arm64",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "the issue draft is in out/"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31852",
+     "upstream": "draft"
+    }
+   ]
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "file the issue proposing a rename",
+  "retired_by": "OPENCV_VERSION at the first release with #31852",
+  "next": "the owner marks #31852 ready",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn6"
   ]
@@ -158,7 +162,7 @@
    "refs": [
     {
      "ref": "opencv/opencv#31836",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "WN2's PR; it leaves out bf16 and i8mm"
@@ -270,7 +274,7 @@
    "refs": [
     {
      "ref": "opencv/opencv_contrib#4334",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -296,7 +300,7 @@
    "refs": [
     {
      "ref": "opencv/opencv_contrib#4333",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -345,12 +349,16 @@
   "class": "required",
   "importance": "arm64 assembles the x64 MASM trampoline and fails",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "draft in windows/upstream/iree-elf-arch-x64-match"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25531",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with the x64 match",
-  "next": "file the draft PR (DCO)",
+  "next": "address feedback on #25531",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn14"
   ]
@@ -367,12 +375,16 @@
   "class": "required",
   "importance": "the arm64 link misses the tile symbol",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "draft in windows/upstream/iree-ukernel-i8mm-linkage"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25532",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "IREE_VERSION at the first release with the linkage fix",
-  "next": "file the draft PR (DCO)",
+  "next": "address feedback on #25532",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn15"
   ]
@@ -393,7 +405,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25538",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -419,7 +431,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25536",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -466,7 +478,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25535",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "no HIP device to test on"
@@ -541,7 +553,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25537",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
@@ -567,7 +579,7 @@
    "refs": [
     {
      "ref": "iree-org/iree#25534",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },

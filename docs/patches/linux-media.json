@@ -59,10 +59,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "owner unproven: libcamera or GCC"
+   "note": "the amd64 build of v0.8.0 warns nowhere with every part enabled"
   },
   "retired_by": "n/a: no owner until the diagnostic is captured",
-  "next": "capture the diagnostic; report to GCC if it reproduces",
+  "next": "drop the waiver, sharing the FFmpeg triplet lookup in the same change",
   "evidence": [
    "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
   ]
@@ -81,10 +81,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "warnings not captured"
+   "note": "arm64 and riscv64 compile without warnings with gstreamer and pycamera off"
   },
   "retired_by": "n/a: no owner until the warnings are captured",
-  "next": "log the cross build without the waiver",
+  "next": "log a cross build with both on",
   "evidence": [
    "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
   ]
@@ -154,7 +154,7 @@
    "refs": [
     {
      "ref": "intel/libvpl#200",
-     "upstream": "draft"
+     "upstream": "open"
     },
     {
      "ref": "intel/libvpl#197",
