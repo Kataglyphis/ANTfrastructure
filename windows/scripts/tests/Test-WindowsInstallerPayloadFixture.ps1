@@ -4,25 +4,14 @@ param([string]$AdditionalReader = '', [switch]$IncludeRoundtrip)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'TestHarness.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'WindowsMsiDatabase.Fixture.psm1') -DisableNameChecking
 
 function New-SizeFixture([string]$Path) {
-    $installer = New-Object -ComObject WindowsInstaller.Installer
-    $database = $installer.OpenDatabase($Path, 3)
-    try {
-        foreach ($statement in @(
-                'CREATE TABLE `File` (`File` CHAR(72) NOT NULL, `FileSize` LONG NOT NULL PRIMARY KEY `File`)',
-                'INSERT INTO `File` (`File`, `FileSize`) VALUES (''first'', 123)',
-                'INSERT INTO `File` (`File`, `FileSize`) VALUES (''second'', 472)'
-            )) {
-            $view = $database.OpenView($statement)
-            try { [void]$view.Execute(); [void]$view.Close() }
-            finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view) }
-        }
-        [void]$database.Commit()
-    } finally {
-        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
-        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
-    }
+    Invoke-TestMsiStatement -Path $Path -Create -Statement @(
+        'CREATE TABLE `File` (`File` CHAR(72) NOT NULL, `FileSize` LONG NOT NULL PRIMARY KEY `File`)'
+        'INSERT INTO `File` (`File`, `FileSize`) VALUES (''first'', 123)'
+        'INSERT INTO `File` (`File`, `FileSize`) VALUES (''second'', 472)'
+    )
 }
 
 function Assert-FixtureSize([string]$Msi, [string]$Additional) {

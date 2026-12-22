@@ -29,6 +29,11 @@
 - Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
 - `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
 
+## 2026-12-22 — One MSI test fixture
+
+- `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
+  and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
