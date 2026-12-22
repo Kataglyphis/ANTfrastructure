@@ -6,7 +6,7 @@ source "${script_dir}/../01-core/platform.sh"
 source "${script_dir}/appimage-verification.sh"
 source "${script_dir}/ort-runtime-bundle.sh"
 source "${script_dir}/ort-package-proof.sh"
-declare image target work
+declare target work
 # A bundle may stage only the bare soname its ORT binding dlopens; the versioned one stays the default.
 nvidia_core=libonnxruntime.so.1
 plugin_notice_dir=''
@@ -33,12 +33,8 @@ case "$variant" in
   amd) [ "$target" = amd64 ] || { echo 'AMD GPU AppImages require Linux x64' >&2; exit 2; }; kind=migraphx core=libonnxruntime.so.1 ;;
   *) printf 'Invalid GPU variant: %s\n' "$variant" >&2; exit 2 ;;
 esac
-appimage_create_work
-(
-  cd "$work"
-  "$image" --appimage-extract > /dev/null
-  root="$(realpath -e squashfs-root)"
-  ort_package_verify_gpu_tree ${plugin_notice_dir:+--plugin-notices "${root}/${plugin_notice_dir}"} \
-    "$kind" "$root" "${root}/${lib_dir}" "${root}/${notice_dir}" "$core"
-  printf 'PASS: finished AppImage ORT payload and notices match one GPU wheel (%s)\n' "$kind"
-)
+appimage_unpack
+root="$(realpath -e -- "$work/squashfs-root")"
+ort_package_verify_gpu_tree ${plugin_notice_dir:+--plugin-notices "${root}/${plugin_notice_dir}"} \
+  "$kind" "$root" "${root}/${lib_dir}" "${root}/${notice_dir}" "$core"
+printf 'PASS: finished AppImage ORT payload and notices match one GPU wheel (%s)\n' "$kind"

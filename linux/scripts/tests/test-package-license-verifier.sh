@@ -18,6 +18,17 @@ t_assert_ok python3 "$SCRIPT" "$work/tree" --require "share/doc/app/LICENSE=$wor
 t_assert_ok python3 "$SCRIPT" "$work/app.tar.gz" --require "app/LICENSE=$work/LICENSE"
 t_assert_ok python3 "$SCRIPT" "$work/app.zip" --require "share/doc/*/LICENSE=$work/LICENSE"
 
+t_case 'a folder stands for every text below it, and an empty one for a mistake'
+mkdir -p "$work/texts/a [x]" "$work/none/below" "$work/crates/licenses"
+printf 'First crate\n' > "$work/texts/a [x]/LICENSE"
+printf 'Second crate\n' > "$work/texts/NOTICE"
+cp -a "$work/texts/." "$work/crates/licenses/"
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses/=$work/texts")" '2 declared license text(s)'
+t_assert_ok python3 "$SCRIPT" "$work/crates" --require "*licenses=$work/texts"
+printf 'Another crate\n' > "$work/crates/licenses/a [x]/LICENSE"
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses=$work/texts" 2>&1)" 'missing or incorrect license text: licenses/a [[]x]/LICENSE'
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses=$work/none" 2>&1)" "no license text in folder: $work/none"
+
 t_case 'a compressed Flutter notice contains the entire expected text'
 t_assert_ok python3 "$SCRIPT" "$work/app.zip" --require "assets/NOTICES.Z=$work/LICENSE"
 

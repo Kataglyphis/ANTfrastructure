@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Check declared license texts in a package; does not discover its dependency obligations.
 
-Each --require is an archive path glob and a source text, separated by '='.
+Each --require is an archive path glob and a source text, separated by '='. A source folder stands for every file below it.
 Supported inputs are directories, ZIP/MSIX/APK/wheels, tar, Debian, MSI, NSIS setups (.exe), AppImage and Flatpak.
 Gzip-compressed entries such as Flutter NOTICES.Z are checked after decompression.
 MSI, NSIS and AppImage require 7-Zip; NSIS paths are relative to $INSTDIR. Multiple-cabinet MSI rules use cabinet::file-id,
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import glob
 import gzip
 import io
 import re
@@ -311,17 +312,28 @@ def package_entries(path: Path, rules: list[tuple[str, bytes]]) -> Iterator[tupl
             yield from tar_entries(stream, rules)
 
 
+def rule_texts(pattern: str, source: Path) -> list[tuple[str, Path]]:
+    """A folder names every file below it, each at its own path below the pattern."""
+    if not source.is_dir():
+        return [(pattern, source)]
+    texts = sorted(entry for entry in source.rglob("*") if entry.is_file())
+    if not texts:
+        raise ValueError(f"no license text in folder: {source}")
+    return [(f"{pattern.rstrip('/')}/{glob.escape(text.relative_to(source).as_posix())}", text) for text in texts]
+
+
 def load_rules(items: list[str]) -> list[tuple[str, bytes]]:
     rules = []
     for item in items:
         pattern, separator, source = item.partition("=")
         if not separator or not pattern or not source:
             raise ValueError(f"invalid rule: {item!r}; expected GLOB=SOURCE")
-        with Path(source).open("rb") as stream:
-            expected = normalized(limited_read(stream))
-        if not expected:
-            raise ValueError(f"empty expected license: {source}")
-        rules.append((safe_name(pattern), expected))
+        for member, text in rule_texts(pattern, Path(source)):
+            with text.open("rb") as stream:
+                expected = normalized(limited_read(stream))
+            if not expected:
+                raise ValueError(f"empty expected license: {text}")
+            rules.append((safe_name(member), expected))
     return rules
 
 
@@ -351,7 +363,8 @@ def main() -> int:
     parser.add_argument("--require", action="append", required=True, metavar="GLOB=SOURCE")
     args = parser.parse_args()
     try:
-        missing = check_package(args.package, load_rules(args.require))
+        rules = load_rules(args.require)
+        missing = check_package(args.package, rules)
     except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError, subprocess.CalledProcessError, zlib.error) as exc:
         print(failure_text(exc), file=sys.stderr)
         return 1
@@ -359,7 +372,7 @@ def main() -> int:
         for pattern in missing:
             print(f"FAIL: missing or incorrect license text: {pattern}", file=sys.stderr)
         return 1
-    print(f"PASS: {args.package}: {len(args.require)} declared license text(s)")
+    print(f"PASS: {args.package}: {len(rules)} declared license text(s)")
     return 0
 
 

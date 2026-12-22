@@ -31,6 +31,16 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — One licence check for every finished Linux package
+
+- New `06-packaging/verify-package-licenses.sh PACKAGE MEMBER=TEXT...` checks all texts of a package in one call,
+  whatever its format. An AppImage unpacks itself once, not once per text. It replaces
+  `verify-native-appimage-license.sh`, which took one text per call and AppImages only.
+- A folder in place of a text stands for every text below it, also in `verify_package_license.py`.
+- `verify_ort_wheel_package_licenses` reads an AppImage too, so `verify_ort_wheel_appimage_licenses` is gone.
+- The bundle packagers in `app-packaging.sh` report the file they wrote and the bundle's folder inside it, as
+  `APP_PACKAGING_ARTIFACT` and `APP_PACKAGING_PREFIX`.
+
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
 - New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a

@@ -3431,10 +3431,6 @@
   "baseline": 1.43,
   "per_entry": 1.26
  },
- "bash linux/scripts/tests/test-verify-native-appimage-license.sh": {
-  "baseline": 1.01,
-  "per_entry": 0.83
- },
  "bash linux/scripts/tests/test-verify-ort-loader-trace.sh": {
   "baseline": 5.93,
   "per_entry": 5.42
@@ -3442,6 +3438,10 @@
  "bash linux/scripts/tests/test-verify-ort-profile.sh": {
   "baseline": 4.9,
   "per_entry": 2.3
+ },
+ "bash linux/scripts/tests/test-verify-package-licenses.sh": {
+  "baseline": 2.4,
+  "per_entry": 2.0
  },
  "bash linux/scripts/tests/test-verify-parity-checks.sh": {
   "baseline": 0.76,

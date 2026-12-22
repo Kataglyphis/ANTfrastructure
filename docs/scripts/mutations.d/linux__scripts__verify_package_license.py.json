@@ -150,5 +150,29 @@
   "replace": "        print(f\"FAIL: {exc}\", file=sys.stderr)",
   "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
   "why": "a failed flatpak, ostree or extractor names its own stderr; the bare command line left OxidANT's red Flatpak check unexplained"
+ },
+ {
+  "id": "packaging.license-folder-every-text",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "texts = sorted(entry for entry in source.rglob(\"*\") if entry.is_file())",
+  "replace": "texts = sorted(entry for entry in source.glob(\"*\") if entry.is_file())",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A folder rule covers the texts below its subfolders too, or a crate text could go missing unseen."
+ },
+ {
+  "id": "packaging.license-folder-empty",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "    if not texts:\n        raise ValueError(f\"no license text in folder: {source}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "An empty source folder means that staging failed; no rule at all would pass every package."
+ },
+ {
+  "id": "packaging.license-folder-literal-names",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "glob.escape(text.relative_to(source).as_posix())",
+  "replace": "text.relative_to(source).as_posix()",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A file name with brackets is a name, not a pattern."
  }
 ]
