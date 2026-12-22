@@ -161,7 +161,7 @@ cross_stage_dockerfile() {
   printf '%s' "${CROSS_STAGE_DOCKERFILE[$1]}"
 }
 
-# Parent stage; empty for base. An <arch> picks its per-arch edge (riscv64's media sits on flutter).
+# Parent stage; empty for base. An <arch> picks its per-arch edge where one is set.
 cross_stage_parent() {
   local stage="$1" arch="${2:-}"
   if [ -n "${arch}" ] && [ -n "${CROSS_STAGE_PARENT_ARCH_MAP[${arch}/${stage}]+set}" ]; then

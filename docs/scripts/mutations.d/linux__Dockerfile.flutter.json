@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.riscv64-engine-lock-mounted",
+  "target": "linux/Dockerfile.flutter",
+  "find": "    --mount=type=bind,source=linux/scripts/05-frameworks/flutter/riscv64-engine.lock,target=/opt/scripts/frameworks/flutter/riscv64-engine.lock,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the builder and the smoke read the lock beside themselves; without the mount the engine stage fails"
+ }
+]

@@ -975,6 +975,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flutter-SDK-riscv64-main-1a20c826",
+      "name": "Flutter SDK (riscv64, main)",
+      "versionInfo": "d2ed487e5b1552fb14459160f83229151411779a",
+      "downloadLocation": "https://github.com/flutter/flutter",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
       "name": "flet-cli (`flet-build`, amd64)",
       "versionInfo": "1.1.4",
@@ -988,8 +1001,8 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-a-94d73739",
-      "name": "Flet desktop and web client (built from client/, amd64 and arm64)",
+      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-12def77d",
+      "name": "Flet desktop and web client (built from client/)",
       "versionInfo": "1.1.4",
       "downloadLocation": "https://pub.dev/",
       "filesAnalyzed": false,
@@ -3229,12 +3242,17 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flutter-SDK-riscv64-main-1a20c826"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-a-94d73739"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-12def77d"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

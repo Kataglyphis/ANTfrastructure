@@ -114,6 +114,12 @@ runtime_android_pin_varname() {
   printf 'RUNTIME_ANDROID_PIN_%s' "${arch//[^A-Za-z0-9_]/_}"
 }
 
+# The same for the flutter image, whose SDK and engine the package takes.
+runtime_flutter_pin_varname() {
+  local arch="$1"
+  printf 'RUNTIME_FLUTTER_PIN_%s' "${arch//[^A-Za-z0-9_]/_}"
+}
+
 runtime_artifact_image_ref() {
   local arch="$1"
   case "${ARTIFACT_BUILD_MODE:-cross}" in

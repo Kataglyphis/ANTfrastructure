@@ -1,0 +1,10 @@
+[
+ {
+  "id": "flet-build.client-lock-hashes-every-package",
+  "target": "linux/scripts/06-packaging/flet-client.pubspec.lock",
+  "find": "      name: async\n      sha256: ",
+  "replace": "      name: async\n      sha1: ",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "pub checks a download against the lock's sha256 alone; a package without one is not pinned"
+ }
+]

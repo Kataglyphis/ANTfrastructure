@@ -31,7 +31,7 @@ ALLOWED_RELOCATIONS=(
   "/opt/python-cross-ft/\${TARGET_ARCH:-\${TARGETARCH}}/opt/python-freethreaded /opt/python-freethreaded"
 )
 
-# "SRC DST" per single-line `COPY --from=artifact-source` in the package-image stage, flags anywhere.
+# "SRC DST" per single-line COPY from artifact-source, or from the stage that picks its flutter image, in the package-image stage.
 extract_artifact_copy_pairs() {
   # Strip CR first: on an autocrlf checkout the last token would carry an invisible \r and never equal its twin.
   awk '
@@ -40,7 +40,7 @@ extract_artifact_copy_pairs() {
       in_stage = ($0 ~ /[[:space:]]AS[[:space:]]+package-image([[:space:]]|$)/)
       next
     }
-    in_stage && $1 == "COPY" && $0 ~ /[[:space:]]--from=artifact-source([[:space:]]|$)/ {
+    in_stage && $1 == "COPY" && $0 ~ /[[:space:]]--from=(artifact-source|flutter-engine-src)([[:space:]]|$)/ {
       n = 0
       for (i = 2; i <= NF; i++) {
         if ($i ~ /^--/) continue

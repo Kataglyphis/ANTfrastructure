@@ -3,6 +3,7 @@
 
 RE_UPSTREAM="https://github.com/flutter/flutter.git"
 RE_DEPOT_TOOLS="https://chromium.googlesource.com/chromium/tools/depot_tools.git"
+RE_STORAGE="https://storage.googleapis.com"
 
 re_log() { echo "[riscv64-engine] $*" >&2; }
 
@@ -28,6 +29,78 @@ re_checkout() {
   if [ "$(git -C "${root}" rev-parse HEAD)" != "${commit}" ]; then
     re_die "checkout is not ${commit}"
   fi
+}
+
+# <lock> <commit|version>: the lock's one value for that key.
+re_lock_value() {
+  local value=""
+  value="$(awk -v key="$2" '$1 == key { print $2 }' "$1")" || value=""
+  if ! [[ "${value}" =~ ^[0-9A-Za-z.-]+$ ]]; then
+    re_log "$1 names no single $2"
+    return 1
+  fi
+  printf '%s\n' "${value}"
+}
+
+# <checkout>: the engine's content hash, the name the flutter tool asks for its archives by.
+re_engine_hash() {
+  local hash=""
+  hash="$(bash "$1/bin/internal/content_aware_hash.sh")" || hash=""
+  if ! re_valid_commit "${hash}"; then
+    re_log "no engine content hash in $1"
+    return 1
+  fi
+  printf '%s\n' "${hash}"
+}
+
+# <checkout>: the Dart revision its DEPS pins.
+re_dart_revision() {
+  local revision=""
+  revision="$(sed -n "s/^ *'dart_revision': '\([^']*\)',\$/\1/p" "$1/DEPS")" || revision=""
+  if ! re_valid_commit "${revision}"; then
+    re_log "$1/DEPS pins no single Dart revision"
+    return 1
+  fi
+  printf '%s\n' "${revision}"
+}
+
+# <checkout>: "<path on Google's host> <path in the store>" of each file the tool fetches and the engine build does not make in full.
+re_hosted_files() {
+  local root="$1" engine="" dart="" name path
+  engine="$(re_engine_hash "${root}")" || return 1
+  dart="$(re_dart_revision "${root}")" || return 1
+  # Upstream turns wasm-opt off in an SDK the engine builds, and `flutter build web --wasm` runs it.
+  printf '%s %s\n' "dart-archive/channels/dev/raw/hash/${dart}/sdk/dartsdk-linux-riscv64-release.zip" \
+    "flutter_infra_release/flutter/${engine}/dart-sdk-linux-riscv64.zip"
+  # Only an emsdk build puts CanvasKit in the web SDK.
+  for name in engine_stamp.json sky_engine.zip flutter_gpu.zip flutter-web-sdk.zip; do
+    path="flutter_infra_release/flutter/${engine}/${name}"
+    printf '%s %s\n' "${path}" "${path}"
+  done
+  # Upstream keeps the whole path of these two in a version file.
+  for name in material_fonts gradle_wrapper; do
+    path=""
+    read -r path < "${root}/bin/internal/${name}.version" || [ -n "${path}" ] || return 1
+    path="${path%$'\r'}"
+    printf '%s %s\n' "${path}" "${path}"
+  done
+}
+
+# <lock> <path>: the sha256 the lock holds for that path; nothing when it has none.
+re_locked_sha() { awk -v path="$2" '$2 == path { print $1 }' "$1"; }
+
+# <checkout> <lock> <storage>: those files from Google's host, each checked against the lock.
+re_publish_hosted() {
+  local root="$1" lock="$2" storage="$3" files="" from to sha
+  files="$(re_hosted_files "${root}")" || re_die "cannot name the hosted files of ${root}"
+  while read -r from to; do
+    sha="$(re_locked_sha "${lock}" "${from}")"
+    if ! [[ "${sha}" =~ ^[0-9a-f]{64}$ ]]; then
+      re_die "${lock} has no sha256 for ${from}; print a new lock with relock-riscv64-engine.sh"
+    fi
+    mkdir -p "$(dirname "${storage}/${to}")"
+    download_verified_file "${RE_STORAGE}/${from}" "${sha}" "${storage}/${to}" || re_die "could not fetch ${from}"
+  done <<< "${files}"
 }
 
 # <DEPS file>: the depot_tools commit DEPS pins; exactly one, or the pin is not trusted.
@@ -58,6 +131,8 @@ re_depot_tools() {
     re_die "depot_tools is not ${pin}"
   fi
   export DEPOT_TOOLS_UPDATE=0
+  # About 1 GB of vpython environments, kept out of the layer.
+  export VPYTHON_VIRTUALENV_ROOT="${work}/vpython-root"
   export PATH="${work}/depot_tools:${PATH}"
 }
 
@@ -127,21 +202,17 @@ re_gn_args() {
     --no-lto|--thin-lto) ;;
     *) return 1 ;;
   esac
-  local -a full_sdk=()
-  # The web SDK archive needs --full-dart-sdk, which upstream allows only on steps that make an SDK.
-  if [ "$2" = debug ]; then full_sdk=(--full-dart-sdk); fi
   printf '%s\n' --target-dir "ci/$1" --runtime-mode "$2" --target-os=linux --linux-cpu=riscv64 \
-    --enable-fontconfig --no-prebuilt-dart-sdk "$3" "${full_sdk[@]}"
+    --enable-fontconfig --no-prebuilt-dart-sdk "$3"
 }
 
 # <config>: the ninja targets upstream builds for that config; each one feeds an archive re_publish copies.
 re_ninja_targets() {
   case "$1" in
     linux_debug_riscv64)
-      printf '%s\n' flutter/build/archives:artifacts flutter/build/archives:dart_sdk_archive \
-        flutter/tools/font_subset flutter/shell/platform/linux:flutter_gtk \
-        flutter/impeller/toolkit/interop:sdk flutter/build/archives:embedder \
-        flutter/build/archives:flutter_patched_sdk flutter/web_sdk:flutter_web_sdk_archive ;;
+      printf '%s\n' flutter/build/archives:artifacts flutter/tools/font_subset \
+        flutter/shell/platform/linux:flutter_gtk flutter/impeller/toolkit/interop:sdk \
+        flutter/build/archives:embedder flutter/build/archives:flutter_patched_sdk ;;
     linux_profile_riscv64) printf '%s\n' flutter/shell/platform/linux:flutter_gtk ;;
     linux_release_riscv64)
       printf '%s\n' flutter/shell/platform/linux:flutter_gtk flutter/build/archives:flutter_patched_sdk ;;
@@ -231,11 +302,10 @@ re_copy() {
 
 # <root> <store>: copies each archive to the path the flutter tool requests it from under <store>.
 re_publish() {
-  local root="$1" store="$2" out patched product web
+  local root="$1" store="$2" out patched product
   out="${root}/engine/src/out/ci"
   patched="$(re_find_one "${out}/linux_debug_riscv64/zip_archives" flutter_patched_sdk.zip)"
   product="$(re_find_one "${out}/linux_release_riscv64/zip_archives" flutter_patched_sdk_product.zip)"
-  web="$(re_find_one "${out}/linux_debug_riscv64/zip_archives" flutter-web-sdk.zip)"
   re_copy "${out}/linux_debug_riscv64/zip_archives/linux-riscv64/artifacts.zip" "${store}/linux-riscv64/artifacts.zip"
   re_copy "${out}/linux_debug_riscv64/zip_archives/linux-riscv64/font-subset.zip" "${store}/linux-riscv64/font-subset.zip"
   re_copy "${out}/linux_debug_riscv64/zip_archives/linux-riscv64/impeller_sdk.zip" "${store}/linux-riscv64/impeller_sdk.zip"
@@ -247,26 +317,44 @@ re_publish() {
     "${store}/linux-riscv64-profile/linux-riscv64-flutter-gtk.zip"
   re_copy "${out}/linux_release_riscv64/zip_archives/linux-riscv64-release/linux-riscv64-flutter-gtk.zip" \
     "${store}/linux-riscv64-release/linux-riscv64-flutter-gtk.zip"
-  re_copy "${out}/linux_debug_riscv64/zip_archives/dart-sdk-linux-riscv64.zip" "${store}/dart-sdk-linux-riscv64.zip"
-  re_copy "${web}" "${store}/flutter-web-sdk.zip"
-  re_copy "${patched}" "${store}/common/flutter_patched_sdk.zip"
-  re_copy "${product}" "${store}/common/flutter_patched_sdk_product.zip"
+  re_copy "${patched}" "${store}/flutter_patched_sdk.zip"
+  re_copy "${product}" "${store}/flutter_patched_sdk_product.zip"
 }
 
-# <root> <sdk> <profile-dir> <commit>: the SDK tree (its .git kept, so flutter reports the pin) and its profile.d lines.
+# <root> <sdk> <version>: the checkout's tracked files and its .git, tagged, since the tool reads its version from a tag alone.
 re_install() {
-  local root="$1" sdk="$2" profile="$3" commit="$4"
+  local root="$1" sdk="$2" version="$3" rc=0
   if [ -z "${sdk}" ] || [ "${sdk}" = "/" ]; then
     re_die "refusing to replace SDK dir '${sdk}'"
   fi
   rm -rf -- "${sdk}"
   mkdir -p "${sdk}"
-  tar -C "${root}" --exclude=./engine --exclude='./.gclient*' --exclude='./gclient-sync.log' \
-    --exclude='./gn-*.log' --exclude='./ninja-*.log' -cf - . | tar -C "${sdk}" -xf -
+  # Tracked files only: gclient leaves x86-64 tools in the same tree.
+  git -C "${root}" ls-files -z -- . ':(exclude)engine' \
+    | tar -C "${root}" -cf - .git --null --files-from=- | tar -C "${sdk}" -xf -
   if [ ! -x "${sdk}/bin/flutter" ]; then
     re_die "SDK at ${sdk} has no bin/flutter"
   fi
-  mkdir -p "${profile}"
-  printf '%s\n' "export PATH=\"/opt/flutter/bin:\${PATH}\"" 'export FLUTTER_ROOT=/opt/flutter' > "${profile}/flutter.sh"
-  printf 'export FLUTTER_PREBUILT_ENGINE_VERSION=%s\n' "${commit}" > "${profile}/flutter-engine.sh"
+  # The engine's githooks need vpython3, which the image does not have; 5 means the key is not set.
+  git -C "${sdk}" config --unset-all core.hooksPath || rc=$?
+  if [ "${rc}" -ne 0 ] && [ "${rc}" -ne 5 ]; then
+    re_die "could not clear core.hooksPath in ${sdk}"
+  fi
+  git -C "${sdk}" tag -f "${version}" HEAD > /dev/null
+}
+
+# <dir>: every ELF file under dir, .git left out.
+re_elf_files() {
+  python3 -I -c '
+import os, sys
+for top, dirs, files in os.walk(sys.argv[1]):
+    dirs[:] = [d for d in dirs if d != ".git"]
+    for name in files:
+        path = os.path.join(top, name)
+        if os.path.islink(path):
+            continue
+        with open(path, "rb") as f:
+            if f.read(4) == b"\x7fELF":
+                print(path)
+' "$1"
 }
