@@ -84,6 +84,20 @@ on:
           the working directory of the run job.
         required: true
         type: string
+      input-artifact:
+        description: >-
+          An artifact of THIS run, uploaded by an earlier job of the caller that this
+          one needs, unpacked into input-artifact-dir before the build. Same-run
+          downloads need no actions: read. A missing one is a warning, and the build
+          script decides what its absence means (AccelerANTgine's PGO profile).
+        required: false
+        type: string
+        default: ''
+      input-artifact-dir:
+        description: Where input-artifact lands, relative to the repository root.
+        required: false
+        type: string
+        default: ''
       arch-gate-min-inspected:
         description: >-
           arm64 only: the arch gate's -MinInspected floor. A tree with fewer PE
@@ -226,6 +240,15 @@ jobs:
           fetch-depth: ${{ inputs.fetch-depth }}
           submodules: ${{ inputs.submodules }}
           exclude-submodules: ${{ inputs.exclude-submodules }}
+
+      # Same run, so no actions: read; a missing artifact leaves its meaning to the build script.
+      - name: Fetch the input artifact
+        if: ${{ inputs.input-artifact != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.input-artifact }}
+          path: ${{ steps.prep.outputs.workspace }}/${{ inputs.input-artifact-dir }}
 
       # Before the build, so the packages and the product carry the CI version.
       - name: Resolve the version
