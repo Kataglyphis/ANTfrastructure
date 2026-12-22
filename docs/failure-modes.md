@@ -7,6 +7,10 @@ SPDX-License-Identifier: MIT
 
 The sections below moved to topic pages. Each heading stays here as a pointer, so links still resolve.
 
+## riscv64 free-threaded Meson probe cannot run
+
+Moved to [the uv cache seed loader path](riscv64-uv-cache-seed.md#cause).
+
 The Windows notes are on eight pages:
 
 - [Windows failures](windows-failures.md): Stevedore, networking and buildkitd

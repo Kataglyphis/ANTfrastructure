@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
+
+- Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
+- `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
+- This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
+
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 
 - The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.

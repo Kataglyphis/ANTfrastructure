@@ -941,7 +941,7 @@ ships no hadolint.
   `pyproject.toml` is edited), and runs ci_tests' own sync, `uv sync --locked --dev
   --extra test`, without the project, twice through one cache: on `X.Y+gil` and on the
   free-threaded `X.Yt` (CON110), each on the image's interpreter with
-  `UV_PYTHON_DOWNLOADS=never`; a venv that comes back as the other build fails the stage.
+  `UV_PYTHON_DOWNLOADS=never`; a wrong-build venv fails the stage ([FT loader requirement](riscv64-uv-cache-seed.md#fix)).
   The `uv-seed-<arch>` cache mount keeps the builds
   between chains. The seed is a copy of that cache after `uv cache prune --ci`, which
   drops every download and unpacked sdist and keeps the built wheels, and after removing
