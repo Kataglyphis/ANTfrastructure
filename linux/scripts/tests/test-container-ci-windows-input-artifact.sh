@@ -27,15 +27,17 @@ t_case "a missing artifact that fails the lane, or a fetch after the build, brea
 sed '/- name: Fetch the input artifact/,/uses:/{/continue-on-error: true/d}' "${LANE}" > "${work}/fails.yml"
 t_assert_fails _mutated_input_contract "${work}/fails.yml"
 python3 - "${LANE}" "${work}/late.yml" <<'PY'
+import pathlib
 import sys
-text = open(sys.argv[1], encoding="utf-8").read()
+
+text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 start = text.index("      # Same run, so no actions: read")
 end = text.index("      # Before the build, so the packages")
 step = text[start:end]
 text = text[:start] + text[end:]
 anchor = "      # Default-branch pushes and scheduled runs only"
 text = text.replace(anchor, step + anchor, 1)
-open(sys.argv[2], "w", encoding="utf-8").write(text)
+pathlib.Path(sys.argv[2]).write_text(text, encoding="utf-8")
 PY
 t_assert_fails _mutated_input_contract "${work}/late.yml"
 
