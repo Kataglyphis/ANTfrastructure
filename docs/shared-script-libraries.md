@@ -1474,9 +1474,9 @@ is; the consumers' CI lanes run privileged, so a local run that should match the
 
 **Under a rootless engine on Linux the command runs as the image's user, as in CI.** Only the
 container's root maps to the host user, so only root can write the bind mount, and a refusal test
-never refuses for root. Without `--user` the container starts as root with the checkout at
-`/host-checkout`, copies it to `/workspace` for the image's user and runs the command as that user
-through `setpriv`. Every file whose ctime then changed goes back; deletions do not. A root image, or
+never refuses for root. Without `--user` the container starts as root, copies the checkout from
+`/host-checkout` to `/workspace` and runs the command as the image's user through `setpriv`.
+Files whose ctime changed go back; deletions do not. What is in a `--volume` stays there. A root image, or
 `--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=--no-same-owner`
 ([why](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)). A caller's
 `--user` and `TAR_OPTIONS` are kept.

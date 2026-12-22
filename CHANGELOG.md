@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
+
+- Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
+  inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
+  copies leave the volumes out now, as a bind mount does.
+- The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
