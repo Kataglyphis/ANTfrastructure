@@ -1367,8 +1367,8 @@ The rules:
      `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
-   - Keep the sccache mount on every heavy RUN; no RUN keeps a ccache mount. The only `ccache` is the
-     cerbero run's shim: it runs the resolver's launcher and refuses ccache's own commands.
+   - Every heavy RUN keeps the sccache mount and no ccache mount. The only `ccache` is the
+     cerbero run's shim: it drops a doubled `ccache`, refuses ccache's own commands and runs the launcher.
      `USE_SCCACHE=0` writes no shim.
    - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
      the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and

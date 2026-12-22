@@ -208,6 +208,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [`has no linux/amd64 child`](addon-images.md#has-no-linuxamd64-child)
 - [`installer_pin_defaults: command not found` in an add-on](addon-images.md#installer_pin_defaults-command-not-found)
 - [Terminal freeze during a long build](linux-cross-failures.md#terminal-freeze-during-a-long-build)
+- [cerbero's `vvdec` compiles nothing for 30 minutes](sccache-standard.md#traps)
 - [LiteRT configure: `fatal: expected flush after ref listing`](linux-cross-failures.md#litert-configure-fatal-expected-flush-after-ref-listing)
 - [LiteRT wheel: `'tensorflow/python/lib/core/pybind11_lib.h' file not found`](linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)
 - [`logging.sh: line NNN: action: unbound variable` instead of the real error](linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error)
