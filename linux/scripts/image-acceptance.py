@@ -177,15 +177,26 @@ def git(root: Path, *args: str) -> str:
                           text=True, capture_output=True, check=True, timeout=300).stdout.strip()
 
 
+def git_over_network(root: Path, *args: str) -> None:
+    """Once more after a failure: a fetch or submodule update goes on where the failed one stopped."""
+    try:
+        git(root, *args)
+    except subprocess.SubprocessError:
+        # A git the timeout killed leaves its locks, and they stop every later one.
+        for lock in (root / ".git").rglob("*.lock"):
+            lock.unlink()
+        git(root, *args)
+
+
 def source_snapshot(root: Path, spec: ConsumerSpec, expected: dict[str, Any] | None = None) -> SourceSnapshot:
     if not (root / ".git").exists():
         root.mkdir(parents=True, exist_ok=True)
         git(root, "init", "--quiet")
         git(root, "remote", "add", "origin", "https://github.com/" + spec["repository"] + ".git")
         revision = expected["revision"] if expected else "refs/heads/" + spec["ref"]
-        git(root, "fetch", "--quiet", "--depth", "1", "origin", revision)
+        git_over_network(root, "fetch", "--quiet", "--depth", "1", "origin", revision)
         git(root, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-        git(root, "submodule", "update", "--init", "--recursive", "--depth", "1")
+        git_over_network(root, "submodule", "update", "--init", "--recursive", "--depth", "1")
     if git(root, "status", "--porcelain", "--ignore-submodules=none"):
         raise ValueError(f"{spec['name']}: acceptance source checkout is dirty")
     revision = git(root, "rev-parse", "HEAD")
@@ -332,9 +343,10 @@ def run_consumer(args: EngineArgs, plan: AcceptancePlan, work: Path, index: int,
     log = work / (spec["name"] + ".log")
     name = f"image-acceptance-{os.getpid()}-{index}"
     owner = None
+    # The consumers' entry scripts refuse a run without the mark: docs/shared-script-libraries.md#container-guardsh
     command = [args.engine, "run", "--rm", "--init", "--pull", "never", "--name", name,
                "--platform", plan["platform"], "-v", f"{checkout}:/workspace", "-w", "/workspace",
-               "-v", f"{ROOT}:/opt/antfrastructure:ro"]
+               "-v", f"{ROOT}:/opt/antfrastructure:ro", "-e", "KATAGLYPHIS_IN_CONTAINER=1"]
     if sys.platform.startswith("linux"):
         command += ["--user", "0:0", "-e", "TAR_OPTIONS=--no-same-owner"]
         if not rootless:

@@ -370,6 +370,19 @@ create_runtime_venv() {
     uv pip install --python "${VIRTUAL_ENV}/bin/python" "${pkgs[@]}"
 }
 
+# LD_LIBRARY_PATH reads OpenCV's folder, and ONNX Runtime looks for its provider libraries beside the name the loader took.
+drop_opencv_ort_links() {
+    local name
+    for name in "${OPENCV_PREFIX:?}"/lib/libonnxruntime*; do
+        if [ -L "${name}" ]; then
+            rm -f -- "${name}"
+        elif [ -e "${name}" ]; then
+            echo "ERROR: ${name} is a second ONNX Runtime, not a link into the chain" >&2
+            return 1
+        fi
+    done
+}
+
 # Safety net for configure-runtime.sh's multiarch link, run before the dev surface is asserted.
 repair_gstreamer_multiarch_link() {
     local prefix="${GSTREAMER_PREFIX:-/opt/gstreamer}" cand dir
@@ -691,6 +704,7 @@ main() {
     pin_clang_alternatives
     wire_python_symlinks "${python_mm}"
     preserve_custom_gcc "${GCC_VERSION}"
+    keep_openmp_loaded
     wire_pinned_llvm_tools
     unshadow_pinned_llvm_tools
     write_clang_gcc_toolchain_cfg
@@ -708,6 +722,7 @@ main() {
 
     add_prefix_python_paths_to_venv "/opt/opencv5" "${VIRTUAL_ENV}/bin/python"
 
+    drop_opencv_ort_links
     bash /opt/scripts/03-media/final/configure-runtime.sh
     ldconfig
 

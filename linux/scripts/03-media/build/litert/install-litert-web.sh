@@ -54,6 +54,8 @@ _fetch_npm_package() {
   # npm tarballs unpack under a top-level `package/`; strip it.
   tar xzf "${tmp}/pkg.tgz" -C "${dest}" --strip-components=1 package/ 2>/dev/null \
     || tar xzf "${tmp}/pkg.tgz" -C "${dest}" 2>/dev/null
+  # npm keeps the packer's modes, and @litertjs packs files only their owner can read.
+  chmod -R a+rX "${dest}"
   rm -rf "${tmp}"
   info "vendored ${spec}@${version} -> ${dest}"
 }

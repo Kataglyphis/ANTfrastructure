@@ -196,7 +196,7 @@ Otherwise it runs the image's user on a copy
 - When the default Ubuntu archive mirror is slow, add both `--build-arg USE_FAST_UBUNTU_MIRROR=true`
   and `--build-arg FAST_UBUNTU_MIRROR_URL=...`. A German mirror, for example:
   `--build-arg FAST_UBUNTU_MIRROR_URL=http://de.archive.ubuntu.com/ubuntu/`.
-- The helper rewrites archive **and** `security.ubuntu.com` entries to the mirror by default (AS1: a
+- The helper rewrites archive and `security.ubuntu.com` entries to the mirror by default (AS1: a
   host `-security` on a different archive than the target pocket reproduces the Multi-Arch:same
   skew); `FAST_UBUNTU_REWRITE_SECURITY=false` is the explicit opt-out, and a mirror must carry
   `-security` for the arches you build.
@@ -267,7 +267,7 @@ and LLVM_RELEASE forwarding through SDK rebuilds: `docs/linux-cross-builds.md`.
 > **QEMU/binfmt:** If foreign-architecture builds/runs fail with `exec format error`, register the
 > QEMU emulators first. On this **rootless** host use `linux/scripts/setup-rootless-binfmt.sh`
 > (**no sudo**): a plain `nerdctl run --rm --privileged tonistiigi/binfmt --install all` prints "OK"
-> but does **not** take effect rootless (it registers in a throwaway namespace; why: *Host
+> but does not take effect rootless (it registers in a throwaway namespace; why: *Host
 > prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`). `build-runtime-manifest.sh`
 > auto-registers before its runtime smokes. Registration is per-boot; `--install-service` makes it
 > persistent.
@@ -407,7 +407,7 @@ a binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a small demo, t
 Its PE twin is `Assert-PeHardening -Path <files> [-NoCfg <leaf names>]` in
 `windows/scripts/modules/WindowsPeHardening.Common.psm1`: it reads each file's DllCharacteristics
 and throws naming every PE without DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA (PE32+) or GUARD_CF,
-the bit BeschleunigerBallett's binaries lacked before CON290; `-NoCfg` waives CFG for a
+the bit BeschleunigerBallett's binaries once lacked; `-NoCfg` waives CFG for a
 third-party DLL built without it. `windows/scripts/tests/PeHardening.Tests.ps1` holds it on synthetic PEs. Six refusal mutations check the required bits, header offset and fatal verdict; they do not inspect a real linked consumer binary.
 
 ### glibc travels, and a newer host glibc wins
@@ -480,57 +480,39 @@ MIGraphX provider. It checks all requested inputs before writing and copies thei
 The caller must prove provenance, match all staged ORT files to their wheel, and carry its license
 texts. Staging does not test a GPU or make vendor runtime libraries available.
 An AMD package `--protect`s the staged plugin module in its closure, because its checks compare
-the module with the image's byte for byte; the closure then gives it no `$ORIGIN` RUNPATH (its own
-names image paths only), and the package's G6 call states the launcher's library path instead
+the module with the image's byte for byte. The closure then gives it no `$ORIGIN` RUNPATH; its own
+names image paths only. So the package's bundle proof states the launcher's library path instead
 ([`consumer-image-contract.md`](consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)).
 
 `bundle-loader.sh --external-library-path` preserves nonempty `LD_LIBRARY_PATH` entries for host
 SDK libraries while putting the bundle's private library directory first. It supports either the
 normal layout or `--beside`, on both host and bundled glibc paths. CMake callers opt in with
 `kataglyphis_install_linux_closure(LOADER EXTERNAL_LIBRARY_PATH ...)`. An existing launcher made
-without the option must be restaged. Specify the vendor libraries separately as host dependencies;
-an empty path element never adds the current directory to the loader search. The staging and closure
+without the option must be restaged. Specify the vendor libraries separately as host dependencies.
+An empty path element never adds the current directory to the loader search. The staging and closure
 suites exercise these behaviors, but do not establish GPU compatibility or runtime redistribution.
 
 `bundle-loader.sh --library-path DIR[:DIR...]` puts bundle directories on both glibc paths of the
-launcher: after `<lib>` in the bundled loader's `--library-path`, and in an exported
-`LD_LIBRARY_PATH` for the host-glibc `exec`, which takes no option. With `--external-library-path`
-they sit between `<lib>` and the host's entries. The entries follow the census's rules, so the path
-the closure and G6 are told is the one the launcher writes. A rerun with another path is refused.
+launcher. The bundled loader gets them after `<lib>` in its `--library-path`. The host-glibc `exec`
+takes no option, so it gets an exported `LD_LIBRARY_PATH`. With `--external-library-path` they sit between `<lib>` and the host's entries. The entries follow the census's rules, so the path
+the closure and the bundle proof are told is the one the launcher writes. A rerun with another path is refused.
 
 `bundle-loader.sh --gcc-unwinder` preloads the bundle's `libgcc_s.so.1` so GCC's unwinder owns
 `_Unwind_*` ahead of a Flutter engine's own; an AMD bundle needs it
 ([the failure](linux-cross-failures.md#a-flutter-app-on-rocm-aborts-with-filesystem_error)).
 
-`LOADER` turns `dpkg-shlibdeps` off (it reads the bundled glibc as the system's and pins
-`libc6 (<< 2.44)`), so `DEBIAN_DEPENDS` names what the system still brings; it also hands CPack's
-AppImage generator `patchelf-keep-glibc.sh`, because the generator patches every library without a
+`LOADER` turns `dpkg-shlibdeps` off, because that reads the bundled glibc as the system's and pins
+`libc6 (<< 2.44)`. So `DEBIAN_DEPENDS` names what the system still brings. `LOADER` also hands CPack's
+AppImage generator `patchelf-keep-glibc.sh`: the generator patches every library without a
 RUNPATH, and a patched loader segfaults. AccelerANTgine's `.deb`, tarball and AppImage start on
 Debian 13 (a Raspberry Pi 5) and Ubuntu 26.04 this way. Without `LOADER` the packages need glibc 2.43:
 Ubuntu 26.04 and newer.
 
-Native AMD packages load the CPU ORT core and carry `libmigraphx-ep.so` separately. Source
-`ort-runtime-bundle.sh` before `ort-package-proof.sh`, then call
-`ort_package_stage_amdgpu_licenses ROOT LIB_DIR NEW_LICENSE_DIR` after staging the module.
-An optional fourth `NEW_PROVENANCE_FILE` also stages the image's original `provenance.txt`.
-Keep this file outside the exact license tree, with an existing parent inside `ROOT`.
-Pass the same fourth path to `ort_package_verify_amdgpu` when checking finished payloads.
-Missing, empty or linked originals, changed or linked payloads, escaping parents and existing
-stage targets fail. Copy failures retain their raw status; staging is not atomic.
-The destination parent must already exist inside `ROOT`; stale destinations refuse. The helper
-copies the image's complete original license tree, preserving transitive texts, and requires its
-original plugin LICENSE before writing. Allocation and copy errors retain their raw statuses.
-A native AMD package stages with this helper. It writes the layout of `stage_plugin_ep_notices`.
-It also checks the module and keeps every path inside `ROOT`. The other helper serves the Python
-bundle and other plugin roots
+Native AMD packages load the CPU ORT core and carry `libmigraphx-ep.so` separately. After staging the
+module, stage its texts with `stage_plugin_ep_notices`
 ([third-party-licenses.md](third-party-licenses.md#a-plugin-eps-own-texts)).
 
-Run `ort_package_verify_amdgpu ROOT LIB_DIR PLUGIN_LICENSE_DIR` on every extracted finished
-format. It refuses an escaping or different module, the legacy in-tree provider, missing or
-changed original texts and extra inventory entries. This supplements the CPU wheel's core/notice
-proof; it does not prove ELF architecture, runtime linkage, provider registration or GPU inference.
-Use `ort_package_require_program ROOT FILE` for required launchers and native companions;
-it checks regular executable files and containment, while callers bind their exact bytes separately.
+Prove every finished format afterwards ([linux-gpu-package-checks.md](linux-gpu-package-checks.md)).
 
 ### GStreamer loads from the package alone
 

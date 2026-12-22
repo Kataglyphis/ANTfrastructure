@@ -21,7 +21,7 @@ media-core: run `Test-PatchesApplyClean.ps1` after every pin bump.
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WN1](#wn1) | opencv/opencv | FindONNX: `add_library` for the IMPORTED ORT target | `windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch` | required | the configure fails on the chain ORT's imported target | filed; [opencv/opencv#31834](https://github.com/opencv/opencv/issues/31834) open | OPENCV_VERSION at the first release with the FindONNX fix | address review feedback |
+| [WN1](#wn1) | opencv/opencv | FindONNX: `add_library` for the IMPORTED ORT target | `windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch` | required | the configure fails on the chain ORT's imported target | fixed-upstream; [opencv/opencv#31834](https://github.com/opencv/opencv/issues/31834) merged | OPENCV_VERSION at the first release with #31834 | drop after the bump |
 | [WN2](#wn2) | opencv/opencv | NEON dotprod and fp16 probes accept clang-cl | `windows/scripts/build/Build-OpencvFromSource.ps1::Invoke-OpencvArmPatches` | required | arm64 loses the NEON fp16 and dotprod dispatch | filed; [opencv/opencv#31836](https://github.com/opencv/opencv/issues/31836) open, [opencv/opencv#25052](https://github.com/opencv/opencv/issues/25052) open | OPENCV_VERSION at the first release whose probes accept clang-cl | address review feedback |
 | [WN3](#wn3) | opencv/opencv | CUDA allowed under clang-cl; clang-only flags kept from nvcc's host pass | `windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch` | workaround | OpenCV turns CUDA off for the clang-cl lane | wont-file; patch 001, hunks 3 to 5 | n/a: upstream refuses clang-cl as nvcc host on purpose | keep local |
 | [WN4](#wn5) | opencv/opencv | CMP0146 and CMP0148 set to `NEW` | `windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch` | workaround | CMake 4 deprecation noise; CMP0148 NEW is what needs the FindPythonInterp stub | wont-file; patch 001, hunk 1 | n/a: local policy, never retires | drop the CMP0148 part with the stub (WN5) |
@@ -67,8 +67,8 @@ needs a sign-off.
 
 Each entry is what a check of upstream's current code found for one row.
 
-- <a id="wn1"></a>WN1, FindONNX: FindONNX still calls `ocv_add_library` for an IMPORTED target on 5.x.
-  Filed as [opencv#31834](https://github.com/opencv/opencv/pull/31834).
+- <a id="wn1"></a>WN1, FindONNX: the pinned release calls `ocv_add_library` for an IMPORTED target.
+  [opencv#31834](https://github.com/opencv/opencv/pull/31834) fixed it on 5.x.
   [`FindONNX.cmake:52`](https://github.com/opencv/opencv/blob/a27e213/cmake/FindONNX.cmake#L52)
 - <a id="wn2"></a>WN2, NEON probes: the NEON dotprod and fp16 probes still exclude Windows ARM64 wholesale, and
   #25052 is open. [opencv#31836](https://github.com/opencv/opencv/pull/31836)

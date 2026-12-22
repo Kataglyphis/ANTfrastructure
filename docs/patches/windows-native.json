@@ -11,16 +11,16 @@
   "class": "required",
   "importance": "the configure fails on the chain ORT's imported target",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "opencv/opencv#31834",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
-  "retired_by": "OPENCV_VERSION at the first release with the FindONNX fix",
-  "next": "address review feedback",
+  "retired_by": "OPENCV_VERSION at the first release with #31834",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn1"
   ]

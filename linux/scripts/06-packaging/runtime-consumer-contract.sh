@@ -245,6 +245,11 @@ _consumer_ort_env_problem() {
     *) printf 'ORT_DYLIB_PATH (%s) resolves to %s, not a chain libonnxruntime.so' \
          "$(_consumer_contract_fact "${p}" ENV ort-dylib-path)" "${dreal:-nothing}"; return 0 ;;
   esac
+  v="$(_consumer_contract_fact "${p}" FACT ort-loaded-from)"
+  case "${v}" in
+    /usr/local/lib/onnxruntime-cpu/lib|/usr/local/lib/onnxruntime-gpu/lib) ;;
+    *) printf 'the loader takes libonnxruntime.so.1 from %s, and ONNX Runtime looks for its provider libraries there' "${v:-nowhere}"; return 0 ;;
+  esac
   for v in ort-prefer-dynamic ort-skip-download; do
     case "$(_consumer_contract_fact "${p}" ENV "${v}" | tr '[:upper:]' '[:lower:]')" in
       1|true) ;;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stubbed package fixtures cover vendoring order and failure policy, not registry downloads or tar extraction.
+# Stubbed package fixtures cover vendoring order, failure policy and the modes of an unpacked package, not registry downloads.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -95,5 +95,18 @@ t_assert_contains "${output}" 'curl unavailable; cannot vendor LiteRT web assets
 t_assert_ok test -d "${work}/js"
 t_assert_ok test -d "${work}/lm"
 t_assert_eq '' "$(cat "${work}/calls")"
+
+t_case "an unpacked package is readable for every user, whatever modes its packer left (mutation)"
+mkdir -p "${work}/pkg/package/dist"
+touch "${work}/pkg/package/dist/index.js"
+chmod 640 "${work}/pkg/package/dist/index.js"
+chmod 750 "${work}/pkg/package/dist"
+tar czf "${work}/pkg.tgz" -C "${work}/pkg" package
+bash -c '
+  root="$1" LITERTJS_VERSION=x MEDIAPIPE_GENAI_VERSION=x
+  source "${root}/vendor.sh"
+  curl() { [ "${5:-}" = -o ] && cp "${root}/pkg.tgz" "$6"; }
+  _fetch_npm_package @litertjs/core x "${root}/unpacked"' _ "${work}" > /dev/null 2>&1
+t_assert_eq "755 644" "$(stat -c %a "${work}/unpacked/dist" "${work}/unpacked/dist/index.js" | xargs)"
 
 t_summary
