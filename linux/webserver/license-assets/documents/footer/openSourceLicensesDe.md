@@ -362,7 +362,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | smile (fork of LukasPietzschmann/smile) | git submodule | [github.com/Kataglyphis/smile](https://github.com/Kataglyphis/smile) | BSD 3-Clause |
 
 
-## Host Build Infrastructure (runs on the build host, not inside any image)
+## Host Build Infrastructure (runs on the build host)
 
 ### Container Engines & Builders
 
@@ -700,7 +700,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
 
-### gersemi — Host Build Infrastructure (runs on the build host, not inside any image)
+### gersemi — Host Build Infrastructure (runs on the build host)
 
 - **Licence:** MPL-2.0
 - **Source:** <https://github.com/BlankSpruce/gersemi>

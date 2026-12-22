@@ -41,9 +41,9 @@ VS Code, clangd and every IDE format-on-save look for `.clang-format` in the
 tree. Dropping the local copy would silently stop formatting in the editor while
 CI kept passing, which is worse than the duplication.
 
-`.gersemirc` is found the same way by an editor. The runners, `code_quality_run_gersemi` and
-`Invoke-CmakeFormatStep`, read the copy at the consumer's root and fail without it, so gersemi never
-falls back to its own 80 columns.
+`.gersemirc` is found the same way by an editor. The runners fail without it, because gersemi's default
+is 80 columns. `code_quality_run_gersemi` reads it in the current folder, `Invoke-CmakeFormatStep` in the
+workspace.
 
 So the copy stays, and drift is made **impossible instead of unnoticed**:
 
@@ -89,19 +89,20 @@ takes the same way every consumer does, in the root
 
 ## From cmake-format to gersemi
 
-gersemi replaced cmake-format. Until a consumer moves, all it uses stays: the `cmake-format` row with
-its `.cmake-format.yaml`, `quality/cmake-format`, and `code_quality_ensure_cmake_format` and
-`code_quality_run_cmake_format`. `Invoke-CmakeFormatStep` runs the old tool in a workspace that has
-`.cmake-format.yaml` and no `.gersemirc`. So a new hub pin alone changes nothing. To move:
+Until a consumer moves, a new hub pin changes nothing. `code_quality_gate_cmake_format` and
+`Invoke-CmakeFormatStep` run the old tool where `.cmake-format.yaml` exists and `.gersemirc` does not.
+To move:
 
 1. In `.antfrastructure-shared.manifest`, write `gersemi` for `cmake-format`. Delete
-   `.cmake-format.yaml` and run the sync with `--write`.
-2. In the scripts, call `code_quality_ensure_gersemi` and `code_quality_run_gersemi`. On Windows, pass
-   `quality/gersemi` as `-UvProjectPath`.
-3. Reformat the CMake files, and fix each test that searches their text.
+   `.cmake-format.yaml` and sync with `--write`.
+2. In the scripts, check with `code_quality_gate_cmake_format`, and rewrite with `code_quality_run_gersemi`
+   after `code_quality_ensure_gersemi`. On Windows, call `Invoke-CmakeFormatStep` with `quality/gersemi` as
+   `-UvProjectPath`. Then search for `cmake-format` in tool checks, error texts, test stubs, the
+   pre-commit hook, `pyproject.toml` and `uv.lock`.
+3. Reformat the CMake files, and fix each test and mutation recipe that searches their text.
 
 A row leaves `shared-assets.manifest` only when no consumer's manifest names its id. The
-[consumer inventory](../../docs/consumer-inventory.md) does not count those rows, so search for them.
+[consumer inventory](../../docs/consumer-inventory.md) does not count those rows, so search.
 
 ## MISSING is not DRIFTED
 

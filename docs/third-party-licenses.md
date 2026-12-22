@@ -92,7 +92,7 @@ The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
 hub layout. Synthetic tests share the real-Git fixture and cover both producer and
-transport failures.
+transport failures, not a built image.
 
 This transport does not authenticate producer records, associate selected binaries
 with source, preserve complete corresponding sources or collect all native and
@@ -883,7 +883,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | smile (fork of LukasPietzschmann/smile) | git submodule | [github.com/Kataglyphis/smile](https://github.com/Kataglyphis/smile) | BSD 3-Clause |
 
 
-## Host Build Infrastructure (runs on the build host, not inside any image)
+## Host Build Infrastructure (runs on the build host)
 
 ### Container Engines & Builders
 
@@ -1221,7 +1221,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
 
-### gersemi — Host Build Infrastructure (runs on the build host, not inside any image)
+### gersemi — Host Build Infrastructure (runs on the build host)
 
 - **Licence:** MPL-2.0
 - **Source:** <https://github.com/BlankSpruce/gersemi>

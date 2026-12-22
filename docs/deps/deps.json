@@ -1958,7 +1958,7 @@
       ]
     },
     {
-      "title": "Host Build Infrastructure (runs on the build host, not inside any image)",
+      "title": "Host Build Infrastructure (runs on the build host)",
       "subsections": [
         {
           "title": "Container Engines & Builders",

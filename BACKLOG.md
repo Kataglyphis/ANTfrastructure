@@ -528,7 +528,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
          output printed per suite in order (`RUN_TESTS_JOBS`, 1 = in turn). Feeds preflight and CI.
       4. `lint-shell.sh`: one shellcheck per file, two passes over 545 files (~105 s) → `xargs -P`.
       5. `preflight.sh`: 39 slugs in turn (secret scan ~170 s alone) → read-only slugs side by side,
-         tree-writing ones (cmake-format's venv) first and alone (`PREFLIGHT_JOBS`, 1 = in turn).
+         tree-writing ones (gersemi's venv) first and alone (`PREFLIGHT_JOBS`, 1 = in turn).
       6. Mutation gate: mirrors copied one at a time before any shard starts, entries dealt
          round-robin, pre-push at `--jobs 4` → copies in parallel, a shared work queue, the gate's
          default in the hook.
@@ -3511,14 +3511,23 @@ The hub formats with gersemi. Each consumer moves by
 BeschleunigerBallett's `buildIntegrityAppSuite.cpp` search for.
 
 - [ ] BeschleunigerBallett, and first the hub's canonical `.pre-commit-config.yaml`, whose hook still runs
-      cmake-format. BeschleunigerBallett alone declares that file, so its next pin is red until it moves. S ★★
-- [ ] AccelerANTgine. Its pull requests skip the format check: run `ci-run-all.sh --part static` by hand. S ★★
-- [ ] OmniAccelerANT: `container-steps.sh`, `Build-Windows.ps1` and, in the hub, the `--skip-quality` help line of
-      `shared/agentic-loop/templates/Run-AgenticLoop.sh`, which its shared-config check compares. S ★★
+      cmake-format. BeschleunigerBallett alone declares that file, so its next pin is red until it moves. It also
+      needs `CMakeLists.txt` and `*.cmake` as `text eol=lf` in its `.gitattributes`. Its `pyproject.toml` and
+      `uv.lock` pin cmake-format. S ★★
+- [ ] AccelerANTgine. Its own pre-commit hook runs cmake-format too, and its `pyproject.toml` and `uv.lock` pin it.
+      Its pull requests skip the format check: run `ci-run-all.sh --part static` by hand. S ★★
+- [ ] OmniAccelerANT: `container-steps.sh`, `Build-Windows.ps1`, and line 334 of `windows-x64.yml`, which must pass
+      `-CommandName Invoke-CmakeFormatStep`. In the hub, the `--skip-quality` help line of
+      `shared/agentic-loop/templates/Run-AgenticLoop.sh`, which its shared-config check compares, and the same
+      line in that folder's `README.md`. S ★★
+- [ ] WebDavClient: drop `cmake-format` from the `docs` extra in `pyproject.toml` and from `uv.lock`. It has no
+      CMake file. S ★
 - [ ] When no consumer's `.antfrastructure-shared.manifest` on `develop` names `cmake-format`, delete the old half:
       the registry row and its file, both sync scripts' legacy name, `quality/cmake-format`,
-      `lib/cmakelang-py315.py` with its patch record, the two `code_quality_*_cmake_format` functions, the
-      fallback in `Invoke-CmakeFormatStep` and the second path in `Test-CmakeUvProjectWiring.ps1`. S ★
+      `lib/cmakelang-py315.py` with its patch record and its call in `Install-UvRequirements`,
+      `code_quality_ensure_cmake_format`, `code_quality_run_cmake_format`, the old tool's branch in
+      `code_quality_gate_cmake_format` and in `Invoke-CmakeFormatStep`, the second path in
+      `Test-CmakeUvProjectWiring.ps1`, and what a search for `cmakelang` and `cmake-format` still finds. S ★
 
 ## Optional and later
 

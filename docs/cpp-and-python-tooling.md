@@ -169,7 +169,7 @@ library leaves the caller's shell options alone.
 | `CODE_QUALITY_CMAKE_SEARCH_ROOT` | root of the CMake file walk | `.` |
 | `CODE_QUALITY_CMAKE_EXCLUDE_PATHS` | `find -not -path` globs for that walk, added to the built-in `CODE_QUALITY_UNTRACKED_EXCLUDES` | empty |
 | `CODE_QUALITY_UNTRACKED_EXCLUDES` | the dependency and output trees git never lists, skipped by the C/C++ and CMake walks | `*/node_modules/*` `*/.pub-cache/*` `*/.dart_tool/*` `*/.gradle/*` `*/.cxx/*` `*/.cargo/*` `*/flutter/ephemeral/*` |
-| `CODE_QUALITY_CMAKE_FORMAT_CONFIG` | config of the old `code_quality_run_cmake_format`, passed only if it exists | `.cmake-format.yaml` |
+| `CODE_QUALITY_CMAKE_FORMAT_CONFIG` | cmake-format's config; the gate uses it where `.gersemirc` is missing | `.cmake-format.yaml` |
 | `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | clang-tidy's, `h hh hpp hxx ipp inl` |
 | `CODE_QUALITY_CLANG_FORMAT_CANDIDATES` | clang-formats `code_quality_require_pinned_clang_format` tries before `PATH`'s | `/usr/local/llvm-target/bin/clang-format` |
 | `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx ixx cppm ccm cxxm mpp mxx` |
