@@ -137,13 +137,6 @@ function Invoke-MsiAppPackage {
     }
 }
 
-function Invoke-SdkTool([string]$Tool, [string[]]$Arguments) {
-    $exe = Resolve-WindowsSdkToolPath -ToolName $Tool -OverridePath ''
-    if (-not $exe) { throw "$Tool not found; it comes with the Windows SDK" }
-    & $exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Tool $($Arguments[0]) failed (exit $LASTEXITCODE)" }
-}
-
 function Invoke-MsixAppPackage {
     $png = Get-AppIconPng "the MSIX's logos"
     $msix = Join-Path $OutDir "$stem.msix"
@@ -179,7 +172,7 @@ function Invoke-MsixAppPackage {
     $unpacked = New-EmptyWorkDir 'msix-test'
     Invoke-SdkTool 'makeappx.exe' @('unpack', '/o', '/p', $msix, '/d', $unpacked)
     Test-StartedFrom $unpacked 'the unpacked MSIX'
-    # Server Core cannot install an MSIX at all; the signature is what a client host checks first.
+    # The container's Server Core cannot install an MSIX; the signature is what a client host checks first.
     if (-not $throwaway) {
         Write-Warning 'Not an elevated container or hosted runner: the MSIX signature chain is not verified, since that needs the test root trusted'
         return
@@ -192,6 +185,8 @@ function Invoke-MsixAppPackage {
         Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($trusted.Thumbprint)" -Force
     }
     Write-Host '  signature verified against the shipped test certificate: ok'
+    if (Test-WindowsContainer) { return }
+    Assert-MsixInstall -Msix $msix -Check { param($installed) $null = Invoke-PythonAppSelfTest -Bundle $installed -Command $app['self_test'] -Root $installed }
 }
 
 foreach ($format in @($Formats -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
