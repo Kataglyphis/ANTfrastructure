@@ -27,6 +27,8 @@ ort_package_verify_gpu_tree --plugin-notices "$root/$texts" migraphx "$root" "$r
 `verify-ort-appimage-payload.sh` runs the same proof on an AppImage. `ort_package_require_program ROOT FILE` checks a
 required launcher: a regular, executable file inside `ROOT`. None of this proves GPU inference.
 
+The packaged model has a check of its own: [Checking packaged files](data-repositories.md#checking-packaged-files).
+
 ## Open a package and run its programs
 
 Source `linux/scripts/lib/gpu-profile-env.sh`:
