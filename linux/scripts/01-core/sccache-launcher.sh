@@ -33,7 +33,11 @@ _governor_acquire() {
     sleep "${KATAGLYPHIS_COMPILE_GOVERNOR_POLL}"
   done
 }
-_governor_acquire
+# A launcher under a launcher would wait for the slot its own parent holds.
+if [ -z "${KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED:-}" ]; then
+  _governor_acquire
+  export KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED=1
+fi
 
 # Disabled caching starts no server and retries nothing; the slot stays held. docs/build-cache-tiers.md#disabled-caching-and-the-error-log
 if [ "${SCCACHE_DISABLE:-0}" = 1 ]; then

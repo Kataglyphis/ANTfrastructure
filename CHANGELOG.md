@@ -29,6 +29,11 @@
   slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
   in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
 - `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
+- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
+  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
+  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
+- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
+  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
 
 ## 2026-12-22 — A refused endpoint answer ends its request
 
