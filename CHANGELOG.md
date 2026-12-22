@@ -173,6 +173,18 @@
   (`flatpak_finish_args` for more grants) and a privileged container.
 - `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
 
+## 2026-12-22 — The C++ products share more of their build policy
+
+- `ProjectOptionsCommon.cmake` has `myproject_set_exceptions` and `myproject_require_cpp_modules`. AccelerANTgine and
+  BeschleunigerBallett each held a copy of both, in different words.
+- `myproject_apply_compiler_build_flags(<ASan>)` also names the Debug build's `CMAKE_MSVC_RUNTIME_LIBRARY` under
+  clang-cl: the release DLL with ASan, else the debug DLL. Until now each consumer had to match the `/MDd` it strips.
+- `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` is 2, so a consumer that calls the new names can ask for it.
+- `kataglyphis_add_test_suites(DEBUG <suite>... RELWITHDEBINFO <suite>... RELEASE <suite>...)` in
+  `KataglyphisFuzzTest.cmake` adds the `Test/<suite>` directories of the build type. Release needs
+  `KATAGLYPHIS_RELEASE_TESTS`, and `fuzz` a tree that builds FuzzTest. Both products spelled that out in 30 lines.
+- `shared/native/log_level.hpp` has `to_spdlog<spdlog::level::level_enum>(Level)`, a switch both products held.
+
 ## 2026-12-22 — A fork's `develop` is no baseline
 
 - The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
