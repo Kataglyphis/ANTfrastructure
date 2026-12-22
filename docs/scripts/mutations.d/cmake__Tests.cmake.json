@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.coverage-links-the-profile-runtime",
+  "target": "cmake/Tests.cmake",
+  "find": "        kataglyphis_link_clang_profile_runtime(${project_name} \"Coverage\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "a clang-cl coverage build would fail to link its instrumented tests"
+ }
+]

@@ -38,12 +38,12 @@
   "class": "workaround",
   "importance": "the cross lldb CTF plugin cannot find `zlib.h`",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "main still has it"
+   "note": "branch `lldb-ctf-zlib` on our llvm-project fork"
   },
   "retired_by": "LLVM_RELEASE at the first release with the `LINK_LIBS` fix",
-  "next": "draft PR",
+  "next": "the owner writes the PR, as LLVM asks",
   "evidence": [
    "docs/upstream-patches-toolchain.md#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it"
   ]
@@ -138,10 +138,10 @@
   "status": {
    "state": "draft-ready",
    "refs": [],
-   "note": "main does not know emcc"
+   "note": "branches `detection-probe-env` and `emcc-support` on our sccache fork"
   },
   "retired_by": "SCCACHE_SOURCE_REV once both PRs merge",
-  "next": "file two PRs: probe environment, then emcc",
+  "next": "the owner writes both PRs, the probe environment first",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -326,11 +326,12 @@
   "class": "workaround",
   "importance": "riscv64 stops at `Unsupported processor architecture`",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "draft-ready",
+   "refs": [],
+   "note": "branch `dawn-url-only-with-wgpu` on our slang-rhi fork"
   },
   "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
-  "next": "draft PR guarding the block on WGPU",
+  "next": "the owner reviews it, signs the CLA and opens the PR",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -347,11 +348,16 @@
   "class": "workaround",
   "importance": "the viewer links the host's `/lib/libvulkan.so`",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "SaschaWillems/VulkanCapsViewer#292",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "PR: `find_package(Vulkan)` fallback",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -444,12 +450,17 @@
   "class": "workaround",
   "importance": "the cross build runs the target `llvm-config`; Torch-ROCm crashes",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "FindLLVM moved to tvm-tirx"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "apache/tvm-tirx#298",
+     "upstream": "draft"
+    }
+   ],
+   "note": "covers the cross fallback only"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "PR to tvm-tirx",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]

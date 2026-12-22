@@ -62,5 +62,21 @@
   "replace": "&& github.event_name == 'push'",
   "test": "bash linux/scripts/tests/test-compiler-cache-save.sh",
   "why": "the Windows lane in a nightly run must save its cache like the Linux lanes"
+ },
+ {
+  "id": "windows-lane.input-artifact-missing-warns",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "        if: ${{ inputs.input-artifact != '' }}\n        continue-on-error: true\n",
+  "replace": "        if: ${{ inputs.input-artifact != '' }}\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-input-artifact.sh",
+  "why": "a caller whose artifact job found nothing to upload would fail its whole Windows build, though the build script can run without it"
+ },
+ {
+  "id": "windows-lane.input-artifact-before-build",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": "          path: ${{ steps.prep.outputs.workspace }}/${{ inputs.input-artifact-dir }}\n",
+  "replace": "          path: ${{ runner.temp }}/${{ inputs.input-artifact-dir }}\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-input-artifact.sh",
+  "why": "the artifact would land outside the workspace, the container's only bind mount, so the build would never see it"
  }
 ]

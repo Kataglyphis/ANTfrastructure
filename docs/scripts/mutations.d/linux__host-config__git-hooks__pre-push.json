@@ -2,8 +2,8 @@
  {
   "id": "mutations.push-stale-check-aborts",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 1",
-  "replace": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 0",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
  },
@@ -66,8 +66,8 @@
  {
   "id": "mutations.push-delegates-webgpu",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "\"${_ranges[@]}\" --delegate-webgpu ${PREPUSH",
-  "replace": "\"${_ranges[@]}\" ${PREPUSH",
+  "find": "\"${_ranges[@]}\" --delegate-webgpu ${_budget",
+  "replace": "\"${_ranges[@]}\" ${_budget",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a pwsh suite on a host without pwsh, or a WebGPU-adapter suite, would fail the push; CI proves them"
  },
@@ -218,8 +218,8 @@
  {
   "id": "script-tests.push-runs-selected-suites",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "RUN_TESTS_RANGE=\"${_suite_ranges[*]}\" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >\"${_log}\" 2>&1 || {",
-  "replace": "true || {",
+  "find": "RUN_TESTS_BUDGET=\"${_budget}\" RUN_TESTS_RANGE=\"${_suite_ranges[*]}\" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >\"${_log}\" 2>&1 || _src=$?",
+  "replace": "true || _src=$?",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "the pre-push hook runs the unit suites the push can break, so a red suite never reaches a pull request"
  },
@@ -230,5 +230,37 @@
   "replace": "for ((_i = 1; _i < 2; _i += 2)); do",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "every pushed ref is a range the selector reads, or a second branch in one push goes untested"
+ },
+ {
+  "id": "mutations.push-red-suites-graded-in-image",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_runner} \"bash linux/scripts/tests/rerun-host-red.sh ${_red}\" </dev/null >\"${_log}\" 2>&1 || _src=$?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a suite red on the host must be run in the image and that run must decide, or a red suite is pushed"
+ },
+ {
+  "id": "mutations.push-budget-not-on-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "*\" refs/heads/develop \"* | *\" refs/heads/main \"*) _budget=\"\" ;;",
+  "replace": "*\" refs/heads/nothing \"*) _budget=\"\" ;;",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "no pull request checks a push to develop or main, so an entry handed to CI there is proven by nobody before it lands"
+ },
+ {
+  "id": "mutations.push-budget-reaches-the-gate",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_budget:+--push-budget \"${_budget}\"} ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "without the flag a slow host proves every selected entry again and the push takes an hour"
+ },
+ {
+  "id": "mutations.push-budget-typo-refused",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  0* | *[!0-9]*)\n",
+  "replace": "  nothing)\n",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a budget git cannot read as seconds must stop the push with its name, not fail inside the gate as a survivor"
  }
 ]

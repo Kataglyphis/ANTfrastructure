@@ -112,12 +112,16 @@
   "class": "workaround",
   "importance": "G-API includes a Windows-only DML header and fails on Linux",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "4.x and 5.x still have it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31835",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
-  "next": "PR gating HAVE_ONNX_DML on WIN32",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -200,11 +204,17 @@
   "class": "workaround",
   "importance": "the Android configure fails on the undefined add_android_project",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31837",
+     "upstream": "draft"
+    }
+   ],
+   "note": "found by reading; no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "pass -DBUILD_ANDROID_EXAMPLES=OFF; send the guard",
+  "next": "add your own review comment, then mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -511,10 +521,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "main still has it"
+   "note": "`main` exempts free-threaded builds; a GIL build has no switch"
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "PR with a DCO sign-off",
+  "next": "decide whether a GIL build still needs the opt-out",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -531,12 +541,17 @@
   "class": "workaround",
   "importance": "the first configure links an empty libbacktrace target",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still has it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25526",
+     "upstream": "draft"
+    }
+   ],
+   "note": "another author's PR"
   },
   "retired_by": "IREE_VERSION at a release adding libbacktrace first",
-  "next": "PR moving one line, DCO-signed",
+  "next": "drop the second configure once it merges",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]

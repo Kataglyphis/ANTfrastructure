@@ -216,6 +216,22 @@
   "why": "os.path.relpath gives backslashes on Windows, so a nested toctree entry looks unlisted"
  },
  {
+  "id": "agents-drift.backlog-done",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if DONE_ROW.match(line):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "a finished row leaves BACKLOG.md; git keeps its history"
+ },
+ {
+  "id": "agents-drift.backlog-done-row-only",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "DONE_ROW = re.compile(r\"^- \\[[xX]\\]\")",
+  "replace": "DONE_ROW = re.compile(r\"^ *- \\[[xX]\\]\")",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "an open row may tick its own steps"
+ },
+ {
   "id": "agents-drift.backlog-lai",
   "target": "linux/scripts/verify_agents_drift.py",
   "find": "        if lai.startswith(f\"LAI-{letter}\") and not names(lai, backlog):",

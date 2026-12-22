@@ -38,6 +38,7 @@ NUMBERED = re.compile(r"^## (\d+)\. ")
 FENCE = re.compile(r"^\s*(```|~~~)")
 ID_CELL = re.compile(r"^LAI-[A-Z]\d+(, LAI-[A-Z]\d+)*( and spikes)?$")
 LAI_ID = re.compile(r"LAI-[A-Z]\d+")
+DONE_ROW = re.compile(r"^- \[[xX]\]")
 ADD_EXECUTABLE = re.compile(r"\badd_executable\s*\(\s*([^\s)]+)", re.IGNORECASE)
 INSTALL_TARGETS = re.compile(r"\binstall\s*\(\s*TARGETS\s+([^)]*)\)", re.IGNORECASE)
 CMAKE_KEYWORD = re.compile(r"^[A-Z_]+$")
@@ -362,12 +363,15 @@ def repo_name(root: str) -> str:
 
 
 def check_backlog(root: str, hub: str) -> Iterator[Finding]:
-    """Open language-AI work the owning repo's backlog forgot."""
+    """Finished rows the backlog still holds, and open language-AI work the owning repo's backlog forgot."""
+    path = os.path.join(root, BACKLOG)
+    backlog = read_text(root, BACKLOG) if os.path.isfile(path) else ""
+    for number, line in enumerate(backlog.splitlines(), 1):
+        if DONE_ROW.match(line):
+            yield Finding("backlog-done", BACKLOG, number, "delete the finished row, git keeps its history")
     letter = LAI_LETTERS.get(repo_name(root))
     if letter is None:
         return
-    path = os.path.join(root, BACKLOG)
-    backlog = read_text(root, BACKLOG) if os.path.isfile(path) else ""
     for lai in open_lai_ids(read_text(hub, LANGUAGE_AI)):
         if lai.startswith(f"LAI-{letter}") and not names(lai, backlog):
             yield Finding("backlog-lai", BACKLOG, 1, f"open {lai} of the hub's {LANGUAGE_AI} is missing")

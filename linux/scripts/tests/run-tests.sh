@@ -32,21 +32,27 @@ export HADOLINT_CACHE_DIR="${HADOLINT_CACHE_DIR:-${TMPDIR:-/tmp}}" ACTIONLINT_CA
 # RUN_TESTS_TIER: unit, integration or all; only a '# test-tier: integration' line makes a suite integration. See docs/test-tiers.md
 TIER="${RUN_TESTS_TIER:-all}"
 case "${TIER}" in unit | integration | all) ;; *) echo "run-tests: RUN_TESTS_TIER is unit, integration or all, not '${TIER}'" >&2; exit 2 ;; esac
+# RUN_TESTS_BUDGET: the pre-push hook's seconds on a slow host; the suites past it are CI's. See docs/push-budget.md
+: "${RUN_TESTS_BUDGET:=}"
 # RUN_TESTS_RANGE: space-separated git ranges; only test_impact.py's suites run, and a selector that fails runs every suite.
 declare -A PICKED=()
 if [ -n "${RUN_TESTS_RANGE:-}" ]; then
   _sel_args=(--tier "${TIER}")
   read -r -a _ranges <<< "${RUN_TESTS_RANGE}"
   for _r in "${_ranges[@]}"; do _sel_args+=(--range "${_r}"); done
+  [ -z "${RUN_TESTS_BUDGET}" ] || _sel_args+=(--budget "${RUN_TESTS_BUDGET}")
   # shellcheck disable=SC2086 # PREFLIGHT_PYTHON may be a command line
   if _sel="$(${PREFLIGHT_PYTHON:-python3} "${TESTS_DIR}/../test_impact.py" select "${_sel_args[@]}")" && [ -n "${_sel}" ]; then
-    while IFS= read -r _name; do PICKED["${_name}"]=1; done <<< "${_sel}"
+    # Windows python writes CRLF into the pipe; an unstripped CR keeps every key from matching a suite basename.
+    while IFS= read -r _name; do PICKED["${_name%$'\r'}"]=1; done <<< "${_sel}"
   else
     echo "run-tests: the selector failed or picked nothing; running every suite" >&2
   fi
 fi
+# RUN_TESTS_ONLY: these suite files and no other; a name that matches none leaves nothing to run, which fails.
+for _name in ${RUN_TESTS_ONLY:-}; do PICKED["${_name}"]=1; done
 # A suite that drives run-tests.sh itself must not inherit this run's selection.
-unset RUN_TESTS_RANGE RUN_TESTS_TIER
+unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY RUN_TESTS_BUDGET
 
 SUITE_NAMES=()
 for suite in "${TESTS_DIR}"/test-*.sh; do

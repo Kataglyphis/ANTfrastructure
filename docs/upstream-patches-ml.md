@@ -20,11 +20,11 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [126](#126-litert-the-cmake-header-list-lacks-pybind11_libh) | google-ai-edge/LiteRT | pybind11_lib.h added to the CMake header list | `linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::002-tensorflow-headers-pybind11-lib.patch` | required | the CMake wheel fails to compile interpreter_wrapper_pybind11.cc | filed; [google-ai-edge/LiteRT#13371](https://github.com/google-ai-edge/LiteRT/issues/13371) open; our PR | LITERT_VERSION at the first release with LiteRT PR 13371 | follow #13371 |
 | [14](#14-torchvision-setuppy-cannot-be-pointed-at-a-staged-torch) | pytorch/vision | setup.py can point at a staged torch | `linux/scripts/patches/torchvision/001-torch-staging-paths.patch`, `linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh::TORCHVISION_TORCH_STAGING` | workaround | torchvision builds against the importable host torch, not the target one | wont-file; the mechanism is not upstreamable | n/a: local cross-build mechanism | keep local; at most a feature request |
 | [65](#65-to-71-opencv) | opencv/opencv | HAVE_ONNXRUNTIME preset to skip dnn's ORT download | `linux/scripts/03-media/build/opencv/opencv-ort.sh::-DHAVE_ONNXRUNTIME=1` | workaround | dnn downloads a second ONNX Runtime despite DOWNLOAD_ONNXRUNTIME=OFF | fixed-upstream; [opencv/opencv#31339](https://github.com/opencv/opencv/issues/31339) merged; not in 5.1.0 | OPENCV_VERSION 5.2.0 or later | drop after 5.2.0, with its critical-fixes pair |
-| [66](#65-to-71-opencv) | opencv/opencv | DirectML headers removed from the ORT tree OpenCV sees | `linux/scripts/03-media/build/opencv/opencv-ort.sh::core/providers/dml` | workaround | G-API includes a Windows-only DML header and fails on Linux | not-filed; 4.x and 5.x still have it | OPENCV_VERSION at a release gating DML on WIN32 | PR gating HAVE_ONNX_DML on WIN32 |
+| [66](#65-to-71-opencv) | opencv/opencv | DirectML headers removed from the ORT tree OpenCV sees | `linux/scripts/03-media/build/opencv/opencv-ort.sh::core/providers/dml` | workaround | G-API includes a Windows-only DML header and fails on Linux | filed; [opencv/opencv#31835](https://github.com/opencv/opencv/issues/31835) draft | OPENCV_VERSION at a release gating DML on WIN32 | add your own review comment, then mark it ready |
 | [67](#65-to-71-opencv) | opencv/opencv | riscv64 uses an external libpng | `linux/scripts/03-media/build/opencv/build-opencv.sh::vendored libpng fails its RVV probe` | workaround | the riscv64 configure stops at the vendored libpng's RVV check | not-filed; OpenCV or libpng unproven | n/a: the cause is unproven | capture the configure log; try -DPNG_RISCV_RVV=off |
 | [68](#65-to-71-opencv) | opencv/opencv | link with --allow-multiple-definition | `linux/scripts/03-media/build/opencv/build-opencv.sh::--allow-multiple-definition` | workaround | the link fails on duplicate vendored symbols | not-filed; symbols not recorded | n/a: the cause is unproven | record the symbols from a linker log |
 | [69](#65-to-71-opencv) | harfbuzz/harfbuzz | harfbuzz.pc Requires.private moved to Requires | `linux/scripts/03-media/build/opencv/install-deps.sh::Requires, not Requires.private` | policy | our static link without --static misses libfreetype | wont-file; upstream's file is right | n/a: our static-link layout, never retires | keep local |
-| [70](#65-to-71-opencv) | opencv/opencv | add_android_project stubbed for the Android build | `linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project` | workaround | the Android configure fails on the undefined add_android_project | not-filed | OPENCV_VERSION at a release guarding samples/android | pass -DBUILD_ANDROID_EXAMPLES=OFF; send the guard |
+| [70](#65-to-71-opencv) | opencv/opencv | add_android_project stubbed for the Android build | `linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project` | workaround | the Android configure fails on the undefined add_android_project | filed; [opencv/opencv#31837](https://github.com/opencv/opencv/issues/31837) draft; found by reading; no NDK build | OPENCV_VERSION at a release guarding samples/android | add your own review comment, then mark it ready |
 | [71](#65-to-71-opencv) | opencv/opencv | RVV HAL off for the Android riscv64 build | `linux/scripts/03-media/build/opencv/android/build-android.sh::-DWITH_HAL_RVV=OFF` | workaround | the NDK clang rejects RVV lambda captures in the HAL | not-filed; OpenCV or clang unproven | n/a: the cause is unproven | reduce it to tell OpenCV from clang |
 | [72](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | pyhailort's forced LTO turned off | `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::hailo_pyhailort_ipo` | workaround | lld links GCC LTO objects into an empty module | not-filed; forum only; GitHub issues are off | HAILORT_VERSION at a release that checks IPO support | forum post suggesting check_ipo_supported |
 | [73](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | requires-python widened past <3.14 | `linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python` | workaround | pip refuses the wheel on the image's Python | filed; [https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851](https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851) open; someone else's forum thread | HAILORT_VERSION at a release allowing Python 3.15 | add our finding to the forum thread |
@@ -37,8 +37,8 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [80](#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | not-filed | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | PR bumping sentencepiece |
 | [81](#77-to-82-litert) | google-ai-edge/LiteRT | pywrap extension renamed inside the wheel | `linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name` | workaround | the extension cannot be imported under its init symbol | not-filed; [google-ai-edge/LiteRT#4757](https://github.com/google-ai-edge/LiteRT/issues/4757) closed; an earlier rename PR closed unmerged | LITERT_VERSION at a release naming the target _pywrap_litert | send with 13 |
 | [82](#77-to-82-litert) | google-ai-edge/LiteRT | C API library copy, policy minimum, c2y waiver | `linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*`, `linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM`, `linux/scripts/03-media/build/litert/build-litert.sh::-Wno-c2y-extensions` | workaround | the bundled dependencies fail CMake 4 and clang | not-filed; no culprit assigned | n/a: the cause is unproven | build v2.5.0 without the three and log it |
-| [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the free-threaded wheel is tagged abi3 and will not load | not-filed; main still has it | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI | PR with a DCO sign-off |
-| [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | not-filed; main still has it | IREE_VERSION at a release adding libbacktrace first | PR moving one line, DCO-signed |
+| [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the free-threaded wheel is tagged abi3 and will not load | not-filed; `main` exempts free-threaded builds; a GIL build has no switch | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI | decide whether a GIL build still needs the opt-out |
+| [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | filed; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) draft; another author's PR | IREE_VERSION at a release adding libbacktrace first | drop the second configure once it merges |
 | [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | wont-file; the cause is ours | n/a: our fix is -DPython_SOABI | pass -DPython_SOABI instead |
 
 <!-- generated:patch-register.linux-ml:end -->
@@ -109,7 +109,8 @@ opencv#29455). `build-opencv.sh` now stops on a C `<complex.h>` include before a
   `DOWNLOAD_ONNXRUNTIME=OFF`. opencv#31339 fixed the condition after 5.1.0.
 - 66. The same script removes the DirectML headers from the ORT tree it hands OpenCV.
   `FindONNX.cmake` sets `HAVE_ONNX_DML` on any OS when the header exists, and contrib's G-API then
-  includes a Windows-only header. A `WIN32` guard is a one-liner for 4.x and 5.x
+  includes a Windows-only header. The draft
+  [opencv#31835](https://github.com/opencv/opencv/pull/31835) adds a `WIN32` guard on 5.x
   ([`FindONNX.cmake:29`](https://github.com/opencv/opencv/blob/a27e213/cmake/FindONNX.cmake#L29)).
 - 67. OpenCV's vendored libpng 1.6.57 stops at a failed RVV check under GCC 16, so riscv64 uses
   `install-deps.sh`'s libpng. Without a configure log the fault is neither OpenCV's nor libpng's yet;
@@ -121,7 +122,8 @@ opencv#29455). `build-opencv.sh` now stops on a C `<complex.h>` include before a
 - 70. OpenCV 5 always adds `samples/`, and `add_android_project` is undefined with
   `BUILD_ANDROID_PROJECTS=OFF`, so `android/build-android.sh` stubs it. With `BUILD_JAVA=OFF` the SDK
   detection never loads, yet `BUILD_ANDROID_EXAMPLES` stays on. The local fix is
-  `-DBUILD_ANDROID_EXAMPLES=OFF` instead of the stub; upstream needs a small guard
+  `-DBUILD_ANDROID_EXAMPLES=OFF` instead of the stub; the draft
+  [opencv#31837](https://github.com/opencv/opencv/pull/31837) adds the guard upstream
   ([`CMakeLists.txt:843`](https://github.com/opencv/opencv/blob/de043f6/CMakeLists.txt#L843)).
 - 71. The Android riscv64 build turns the RVV HAL off: the NDK's clang rejects a by-copy lambda capture
   of sizeless RVV types. Reduce it to tell an OpenCV bug from a clang one.
@@ -180,11 +182,13 @@ The same GCC 16 error in Arm NN went away with a GCC update
 IREE requires a DCO sign-off on every commit. PyTorch entries 84 and 85 are retired: PyTorch 2.15.0
 sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
 
-- 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later. On
-  Windows `cpXYt-win_amd64` never matches `^cpython-[0-9]+t` either
+- 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later. `main`
+  now exempts free-threaded builds there. On Windows `cpXYt-win_amd64` never matches
+  `^cpython-[0-9]+t` either, which the draft [iree#25537](https://github.com/iree-org/iree/pull/25537) fixes
   ([`CMakeLists.txt:808`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L808-L817)).
 - 87. IREE is configured twice, because the top-level `CMakeLists.txt` adds `runtime` before
-  `libbacktrace`, so the target is empty on the first configure. Moving one line fixes it
+  `libbacktrace`, so the target is empty on the first configure. Another author's draft,
+  [iree#25526](https://github.com/iree-org/iree/pull/25526), fixes it
   ([`CMakeLists.txt:1230`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L1230)).
 - 88. IREE's bytecode genrules call a bare `python3`. Nothing changes on Linux, where `PATH` has the
   right one; the Windows register carries the edit.

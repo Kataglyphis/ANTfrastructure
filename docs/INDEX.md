@@ -60,6 +60,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
+| A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
@@ -153,6 +154,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| A Flatpak of that Python app, `flatpak_id` and its sandbox grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
@@ -162,6 +164,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Capping what a push proves on a slow host | [`push-budget.md`](push-budget.md) |
 | Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |

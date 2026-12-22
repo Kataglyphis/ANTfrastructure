@@ -12,11 +12,16 @@
   "class": "required",
   "importance": "clang-cl in MS mode fails on the ISO-646 keyword",
   "status": {
-   "state": "draft-ready",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34747",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "file the draft PR (onnxruntime-cuda-softmax-alt-token)",
+  "next": "mark it ready; sign the CLA if the bot asks",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo1"
   ]
@@ -159,11 +164,17 @@
   "class": "required",
   "importance": "a 1-D right input gives a silently wrong product",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34750",
+     "upstream": "draft"
+    }
+   ],
+   "note": "new test fails without the fix on an RTX 2080"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "repro issue with the patch first",
+  "next": "mark it ready; sign the CLA if the bot asks",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo7"
   ]
@@ -182,10 +193,11 @@
   "importance": "the free-threaded twin builds without the define",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "FindPython sets the define on Windows, and ORT passes on `Python::Module`'s definitions"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "one-line PR",
+  "next": "build once without the edit, then drop it",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo8"
   ]
@@ -203,11 +215,16 @@
   "class": "required",
   "importance": "clang-cl gets GCC's -include and the CUDA plugin fails",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34752",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "draft PR",
+  "next": "mark it ready; sign the CLA if the bot asks",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo9"
   ]
@@ -245,11 +262,17 @@
   "class": "required",
   "importance": "Ninja cannot find the ARM64 DirectML redist",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34751",
+     "upstream": "draft"
+    }
+   ],
+   "note": "not rebuilt for ARM64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "issue with the fix inline",
+  "next": "mark it ready; sign the CLA if the bot asks",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo11"
   ]
@@ -399,12 +422,16 @@
   "class": "required",
   "importance": "clang-cl lacks the _udiv128 intrinsic",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still has it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/cutlass#4133",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "n/a: CUTLASS follows ORT's deps.txt, no fix yet",
-  "next": "issue with the one-line fix",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo18"
   ]
@@ -591,12 +618,16 @@
   "class": "required",
   "importance": "clang-cl rejects the zero-argument optional emplace",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main and v0.20.0 still have it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime-genai#3116",
+     "upstream": "draft"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "one-line PR",
+  "next": "mark it ready; sign the CLA if the bot asks",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]

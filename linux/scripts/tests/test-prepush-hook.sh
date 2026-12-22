@@ -20,6 +20,7 @@ cat > "${_work}/bin/git" <<'STUB'
 [[ "$*" == *"cat-file -e 1111"* ]] && exit 1
 [[ "$*" == *"--verify origin/develop"* ]] && exit "${HOOK_TEST_NO_DEVELOP:-0}"
 [[ "$*" == *"fetch -q origin +refs/heads/develop:refs/remotes/origin/develop"* ]] && { echo fetch >> "${HOOK_TEST_ARGV}.fetch"; exit "${HOOK_TEST_FETCH_RC:-0}"; }
+[[ "$*" == *kataglyphis.prePushBudget* ]] && { echo "${HOOK_TEST_BUDGET:-}"; exit 0; }
 [[ "$*" == *kataglyphis.imageRunner* ]] && { echo "${HOOK_TEST_RUNNER:-}"; exit 0; }
 case "$*" in
   *"rev-parse --show-toplevel"*) printf '%s\n' "${HOOK_TEST_ROOT}" ;;
@@ -33,7 +34,7 @@ chmod +x "${_work}/bin/fake-runner"
 _stub_gate() { gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"; }
 mkdir -p "${_root}/linux/scripts/tests"
 printf 'echo docnumbers >> "${HOOK_TEST_ARGV}.cheap"; exit "${HOOK_TEST_DOCS_RC:-0}"\n' > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
-printf 'printf "%%s|%%s\\n" "${RUN_TESTS_RANGE:-}" "${RUN_TESTS_TIER:-}" > "${HOOK_TEST_ARGV}.suites"\necho "test-impact: selected by 1 changed path(s); 3 of 9 suites, tier unit" >&2\nexit "${HOOK_TEST_SUITES_RC:-0}"\n' > "${_root}/linux/scripts/tests/run-tests.sh"
+printf 'printf "%%s" "${RUN_TESTS_BUDGET:-}" > "${HOOK_TEST_ARGV}.budget"\nprintf "%%s|%%s\\n" "${RUN_TESTS_RANGE:-}" "${RUN_TESTS_TIER:-}" > "${HOOK_TEST_ARGV}.suites"\necho "test-impact: selected by 1 changed path(s); 3 of 9 suites, tier unit" >&2\n[ -z "${HOOK_TEST_SUITES_SAY:-}" ] || echo "${HOOK_TEST_SUITES_SAY}" >&2\nexit "${HOOK_TEST_SUITES_RC:-0}"\n' > "${_root}/linux/scripts/tests/run-tests.sh"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write("comments\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_COMMENT_RC", "0")))\n' > "${_root}/linux/scripts/verify_comment_size.py"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".guard", "w").write(" ".join(sys.argv[1:]) + "\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_GUARD_RC", "0")))\n' > "${_root}/linux/scripts/develop_red_guard.py"
 
@@ -138,6 +139,27 @@ t_assert_eq "--push-range origin/develop...abc123 --delegate-webgpu" "$(_call 2)
 _push 1282f76d abc123 refs/heads/main >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123" "main moves to develop's commits, which develop proved"
 
+t_case "a slow host's budget reaches the suites and the gate for a branch; develop and main still prove everything"
+export HOOK_TEST_BUDGET=120
+_push 1282f76d abc123 refs/heads/feat >/dev/null
+t_assert_eq "--push-range origin/develop...abc123 --delegate-webgpu --push-budget 120" "$(_call 2)"
+t_assert_eq "120" "$(cat "${_ARGV}.budget")"
+_push 1282f76d abc123 refs/heads/develop-tidy >/dev/null
+t_assert_contains "$(_call 2)" "--push-budget 120" "a branch that only starts like develop is a branch"
+for _ref in develop main; do
+  _push 1282f76d abc123 "refs/heads/${_ref}" >/dev/null
+  t_assert_eq "0" "$(_call 2 | grep -c -e '--push-budget')" "no pull request checks a push to ${_ref}"
+  t_assert_eq "" "$(cat "${_ARGV}.budget")" "nor its suites"
+done
+printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\n' | _push_refs >/dev/null
+t_assert_eq "0" "$(_call 2 | grep -c -e '--push-budget')" "develop beside a branch proves everything"
+for _bad in 0 2m -5; do
+  _out="$(HOOK_TEST_BUDGET="${_bad}" _push 1282f76d abc123 refs/heads/feat; echo "rc=$?")"
+  t_assert_contains "${_out}" "rc=1" "a budget of ${_bad} is a typo, not a size"
+  t_assert_contains "${_out}" "kataglyphis.prePushBudget is whole seconds above 0, not '${_bad}'"
+done
+unset HOOK_TEST_BUDGET
+
 t_case "a missing develop is fetched, and never replaced by main"
 export HOOK_TEST_NO_DEVELOP=1
 _push "${_zero}" >/dev/null
@@ -189,6 +211,22 @@ _out="$(HOOK_TEST_SUITES_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
 t_assert_contains "${_out}" "a selected suite failed"
 t_assert_eq "1" "$(_calls)" "only the staleness pass ran; the mutation gate did not"
+
+t_case "suites red on this host run again in the image, and that run decides the push"
+# <runner> <runner rc> [report]: a push whose host run is red; leaves what the runner was asked in ${_ARGV}.runner.
+_red_suites() {
+  rm -f "${_ARGV}.runner"
+  HOOK_TEST_SUITES_RC=1 HOOK_TEST_SUITES_SAY="${3-2 suite(s) failed: test-one.sh test-two.sh}" \
+    HOOK_TEST_RUNNER="$1" HOOK_TEST_RUNNER_RC="$2" _run_hook 0 0
+}
+_out="$(_red_suites "fake-runner --" 0)"
+t_assert_contains "${_out}" "rc=0"
+t_assert_contains "${_out}" "pre-push: red on this host, so again in the image: test-one.sh test-two.sh"
+t_assert_eq "-- bash linux/scripts/tests/rerun-host-red.sh test-one.sh test-two.sh" "$(cat "${_ARGV}.runner")"
+t_assert_contains "$(_red_suites "fake-runner --" 1)" "rc=1" "red in the image too"
+t_assert_contains "$(_red_suites "" 0)" "rc=1" "no runner: the push stops"
+t_assert_contains "$(_red_suites "fake-runner --" 0 "")" "rc=1" "a run that names no suite stops the push"
+t_assert_fails test -e "${_ARGV}.runner"
 
 t_case "the develop-red guard hears the push URL and every updated ref, and a refusal stops the push before any check"
 rm -f "${_ARGV}.guard"

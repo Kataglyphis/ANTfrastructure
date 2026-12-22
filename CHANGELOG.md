@@ -28,6 +28,11 @@
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
 
+## 2026-12-22 — A finished backlog row fails the drift gate
+
+- `agents-drift` fails on a `- [x]` row in a consumer's `BACKLOG.md` (`backlog-done`). The backlog protocol prunes such
+  rows, but only the agentic loop did it: OmniAccelerANT had kept 23 and OxidANT 5.
+
 ## 2026-12-22 — One tool for the GitHub settings the family shares
 
 - `linux/scripts/repo_settings.py` reports, and with `--apply` sets, the settings every family repository holds: private vulnerability reporting, Dependabot alerts, secret scanning, a read-only workflow token, no CodeQL default setup beside `codeql.yml`, and the `standard` ruleset on the default branch and `main`.
@@ -76,6 +81,11 @@
 - `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
   `cmake-product-build.md` lists the switch.
 
+## 2026-12-22 — One Cython wheel build
+
+- `shared/python/kataglyphis_wheel.py` now also sets up clang, holds the compiler directives and provides the
+  `build_ext` and `bdist_wheel` commands that OrchestrANT's and WebDavClient's `setup.py` each spelled out.
+
 ## 2026-12-22 — One run-in-container.sh for every consumer
 
 - `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
@@ -98,6 +108,55 @@
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
   and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
 
+## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
+
+- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
+  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
+  the order of the moves. The owner said to build it.
+- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
+  uses the newest one, or warns without one.
+
+## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
+
+- `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
+  detection by magic, license-text reading that refuses missing, empty, dangling and oversized texts, name and package
+  path matching, `versions.env` reading, and a Python distribution's license from its metadata.
+- `third_party_notices_tree.py` is AccelerANTgine's tree stager, moved here on top of that core. It now takes
+  `--project` as a required option instead of defaulting to AccelerANTgine. AccelerANTgine's own fixture suite passes
+  against it unchanged.
+- `docs/third-party-notices.md` covers the inventory, the options and the outputs. `test-third-party-notices.sh` runs
+  14 unit tests, and 13 `packaging.notices-*` recipes prove the refusals. CON360's next step moves OrchestrANT's
+  archive reader onto the same core.
+
+## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
+
+- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
+  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
+  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
+  through the same function, which links the aarch64 runtime on arm64.
+- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
+  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
+  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
+  overrides the path. `docs/cmake-product-build.md#pgo`.
+- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
+  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
+  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
+  this way. `docs/cmake-product-build.md#pgo`.
+- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
+  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
+  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
+  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
+  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
+
+## 2026-12-22 — The CMake product driver reports Windows coverage
+
+- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
+  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
+  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
+  floor. The step fails on no profile, on a missing object, and on cover under the floor.
+- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
+  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
@@ -108,6 +167,31 @@
   says both consumers run the driver, that AccelerANTgine asks for `Bundle.RequireCompleteInstall`, and that the
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
+
+## 2026-12-22 — A slow host can cap what its push proves
+
+- `git config kataglyphis.prePushBudget <seconds>` makes the hub's pre-push hook run only the cheapest suites and
+  mutation commands that fit, and name the ones it leaves to the pull request's checks. Pushes to `develop`
+  and `main` still prove everything, and without the setting nothing changes
+  ([the push budget](docs/push-budget.md)).
+
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
@@ -121,6 +205,16 @@
   CON359 records that the duplicate scanner reads that test file as one unit.
 - BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
   presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
 
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
@@ -183,6 +277,10 @@
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
 
+## 2026-12-20 — Test discovery strips CR from selector output (#973)
+
+- Windows python writes CRLF into pipes, and `run-tests.sh` kept the trailing CR in each picked key, so no key matched a suite basename; command substitution strips the final CR with the newline, which let exactly the last selected suite leak through — a CRLF selection could report green on 1 of 851 suites. The runner now strips the CR, `test-run-tests.sh` gains a CRLF-emitting selector case, and an end-to-end run over the real 851-suite ALL range discovered 851 blocks with the fix against 1 without.
+
 ## 2026-12-20 — Five LiteRT-family fixes are filed upstream; the dormant CMake-lane issue is closed
 
 - WL2, WL3, WL5, WL14 and WL17 are now `filed` with their pull requests: google-ai-edge/LiteRT#13398 (C-API export macro order), google/XNNPACK#12490 (Windows ARM64 asm `.arch`), google-ml-infra/rules_ml_toolchain#390 (`base_url = ""` vs rules_python 2.2.0), google-ai-edge/LiteRT#13397 (Dawn source sha256) and tensorflow/tensorflow#131532 (dotted `ANDROID_NDK_VERSION`). Each was verified on the upstream default branch before filing with a positive and a negative build check; all six LiteRT-family PRs including LiteRT-LM#5234 pass `cla/google`.
@@ -205,6 +303,11 @@
 - The ladder is now one-shot → leftovers → cache → intermediates. Missing pinned tags skip idempotently; changed identities, duplicate matches and kept-container references refuse. Only disposable referrers are removed before images, and an applied one-shot refreshes the husk list for leftovers. The recurring selector still covers only the seven media-branch families below 150 GiB; Final/Torch/merged Media/SDK/TensorRT/toolchain/base/handoffs, ROCm Llama/MigraphX and unrelated tags stay protected. No timer was added.
 - Independent review found an automatic-Apply approval gap, prefix-sensitive matching and a Config-only final recheck. The build gate uses `-RecurringOnly`; client and recurring worker refuse an installed plan. The conditional third task gives the reader GR without TASK_EXECUTE, and one-shot Apply requires an elevated Owner shell. Its fixed action carries the canonical `one_shot_approval_sha256`; Apply instead takes `one_shot_preview_approval_sha256` and `run_id`. The client writes a protected ten-minute `logs\one-shot-approval-<run_id>.json`, binding both hashes, the run ID and the raw preview SHA256. The worker requires that artifact even for an elevated direct Scheduler start, then revalidates and consumes it with the preview under the maintenance lock as `owner-approval.json` and `approval-preview.json`. Latest-receipt publication shares that lock, so one preview cannot authorize two Applies. Report-only previews carry no one-shot hash, and the worker rejects an artifact lifetime over ten minutes. Matching normalizes only `docker.io/` and rejects normalized duplicate aliases; final removal rechecks Manifest and Config. Preview rows project earlier selections and mark `ladder_estimate`.
 - Proof: full `Invoke-Tests.ps1` passed 3758/3758 tests with 16 coverage reports and no skipped or broken suites (`logs/windows-tests/summary-20261220-013052-25260.json`). Lint passed 747 files with zero errors or warnings; strict complexity passed 4642 units with zero findings. Code and docs duplication, prose, links, comment size and version gates are green. Independent turn-7 review found no release blocker. The non-destructive installer preview selected 17 identities with bundle SHA256 `ebf4081289d807837e75d374727f137948421bb0abcfdc538ade9f2e1c15fb6d` and removed nothing; independent hash recomputation matched, and the installed manifest remains schema 2. Live non-admin ACL/UAC proof, elevated reinstall and delegated preview/Apply remain pending; nothing from the new policy has been installed or applied.
+
+## 2026-12-20 — The two IREE fixes are filed as draft PRs and build-verified on current main
+
+- WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
+
 
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 

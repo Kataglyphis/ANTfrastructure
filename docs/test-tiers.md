@@ -28,6 +28,10 @@ selection is the union. `--stdin` reads changed paths instead of a range.
 | `RUN_TESTS_RANGE` | Space-separated git ranges. Only the suites the selector prints run. |
 | `RUN_TESTS_TIER` | `unit`, `integration` or `all` (the default). Any other value exits 2. |
 
+The runner strips a trailing CR from each selected name: Windows python writes CRLF into the pipe,
+and an unstripped CR matches no suite basename — every line but the last (command substitution
+strips the final CR with the newline), so a CRLF selection silently ran one arbitrary suite.
+
 Neither knob is set by default, so `make preflight` still runs every suite.
 
 ## How the selector picks
@@ -142,3 +146,19 @@ It also holds the nightly docs publish, which needs the whole Linux lane.
 
 This does not cover a suite that turns red on a pull request's merge commit only through
 `develop`: the selection reads the pull request's own diff. The nightly run catches it.
+
+## Suites red on a host
+
+CI runs the suites on an x86-64 runner. Another host can lack a tool they need. In a clone
+that sets `git config kataglyphis.imageRunner "<command> --"`, the pre-push hook runs the
+suites that are red on the host again through that command, and that run decides.
+
+[`rerun-host-red.sh`](../linux/scripts/tests/rerun-host-red.sh) is what it runs:
+
+- The image starts as root, so the script switches to the checkout's owner, or to the
+  image's own user where a rootless engine hides it. As root, a read-only fixture is writable.
+- A suite whose only failures read `prerequisite missing:` is named and left to CI. Any
+  other failure stops the push, and so does a suite that ends without a verdict.
+
+A suite must not depend on what the image holds: its `/opt/scripts`, its exported
+variables, its `cc` wrapper. Point such a path or variable at the fixture in the suite.

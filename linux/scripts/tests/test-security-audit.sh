@@ -8,7 +8,8 @@ FIXTURES="${TESTS_DIR}/fixtures/security-audit"
 
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
-export HOME="${_work}/home" CARGO_SAFE_DIRECTORY=""
+# CARGO_HOME too: the image's is read-only to an ordinary user, and the guard would leave one in TMPDIR.
+export HOME="${_work}/home" CARGO_SAFE_DIRECTORY="" CARGO_HOME="${_work}/cargo-home"
 mkdir -p "${HOME}" "${_work}/bin"
 
 # The fake scanner records its arguments and replays one fixture with @ROOT@ set to the scanned tree.
@@ -21,8 +22,11 @@ while [ "$#" -gt 0 ]; do [ "$1" = --output-file ] && out="$2"; shift; done
 sed "s|@ROOT@|${FAKE_OSV_ROOT}|g" "${FAKE_OSV_FIXTURE}" > "${out}"
 exit 1
 EOF
-printf '#!/bin/sh\necho "$PWD cargo $*" >> "%s/cargo.log"\n' "${_work}" > "${_work}/bin/cargo"
-chmod +x "${_work}/bin/osv-scanner" "${_work}/bin/cargo"
+chmod +x "${_work}/bin/osv-scanner"
+# A function, not a file on PATH: in the CI image the Rust toolchain guard puts the real cargo first.
+cargo() { echo "$PWD cargo $*" >> "${FAKE_CARGO_LOG}"; }
+export -f cargo
+export FAKE_CARGO_LOG="${_work}/cargo.log"
 export SECURITY_AUDIT_OSV_SCANNER="${_work}/bin/osv-scanner" FAKE_OSV_ARGS="${_work}/args"
 export PATH="${_work}/bin:${PATH}"
 
