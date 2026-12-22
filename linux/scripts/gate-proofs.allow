@@ -117,9 +117,6 @@ mutation-family:lint-gates
 mutation-family:ci-image-ref
 mutation-family:consumer-inventory
 mutation-family:develop-red
-# windows/scripts/patches/ffmpeg/makedef writes every FFmpeg DLL's EXPORTS list: an
-# ordinary build input no slug owns. Proof: linux/scripts/tests/test-ffmpeg-makedef.sh.
-mutation-family:ffmpeg-makedef
 # linux/scripts/lib/compiler-llvm-tools.sh picks a build tree's own LLVM tools: a
 # library no slug owns. Proof: linux/scripts/tests/test-compiler-llvm-tools.sh.
 mutation-family:compiler-llvm-tools

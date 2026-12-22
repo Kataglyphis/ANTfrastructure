@@ -1067,10 +1067,6 @@
   "baseline": 0.16,
   "per_entry": 0.2
  },
- "bash linux/scripts/tests/test-ffmpeg-makedef.sh": {
-  "baseline": 0.34,
-  "per_entry": 0.29
- },
  "bash linux/scripts/tests/test-ffmpeg-probes.sh": {
   "baseline": 0.3,
   "per_entry": 0.28
