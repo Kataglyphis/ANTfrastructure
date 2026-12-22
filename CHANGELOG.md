@@ -27,6 +27,11 @@
 
 - The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
 
+## 2026-12-22 — One MSI test fixture
+
+- `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
+  and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
