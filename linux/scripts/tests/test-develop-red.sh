@@ -193,4 +193,19 @@ t_case "a 4xx and a failed write are never retried"
 t_assert_eq "raised 404 1" "$(_flaky 404 GET 1)"
 t_assert_eq "raised 502 1" "$(_flaky 502 POST 1)"
 
+t_case "a 204 has no body, and the client reads it as an empty answer"
+_empty="$("${PY}" - "${SCRIPT}" <<'PY'
+import importlib.util
+import io
+import sys
+
+spec = importlib.util.spec_from_file_location("develop_red", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+mod.urllib.request.urlopen = lambda req, timeout: io.BytesIO(b"")
+print(mod.Client("", False, None).call("GET", "/x"))
+PY
+)"
+t_assert_eq "{}" "${_empty}"
+
 t_summary
