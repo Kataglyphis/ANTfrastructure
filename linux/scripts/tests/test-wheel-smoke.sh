@@ -16,7 +16,9 @@ _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
 python3 -m venv --without-pip "${_work}/venv"
 _site="$("${_work}/venv/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 _suffix="$("${_work}/venv/bin/python" -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
-_ext="$(python3 -c 'import sysconfig, glob; print((glob.glob(sysconfig.get_paths()["stdlib"] + "/lib-dynload/xxsubtype.*.so") + [""])[0])')"
+# xxsubtype where this Python ships it as a file; the CI image's builds it in, so another small one stands in.
+_ext="$(python3 -c 'import sysconfig, glob; d = sysconfig.get_paths()["stdlib"] + "/lib-dynload/"; print(next((f for m in ("xxsubtype", "_heapq", "_bisect", "_random", "_csv", "_json") for f in glob.glob(d + m + ".*.so")), ""))')"
+_mod="${_ext##*/}"; _mod="${_mod%%.*}"
 
 # <dist> <package> [compiled]: installs a distribution by hand, its RECORD naming every file.
 _install() {
@@ -28,8 +30,8 @@ _install() {
   printf 'Metadata-Version: 2.1\nName: %s\nVersion: 1.0\n' "${dist}" > "${info}/METADATA"
   printf '%s/__init__.py,,\n%s/METADATA,,\n%s/RECORD,,\n' "${pkg}" "${info##*/}" "${info##*/}" > "${info}/RECORD"
   if [ "${3:-}" = compiled ]; then
-    cp "${_ext}" "${_site}/${pkg}/xxsubtype${_suffix}"
-    printf '%s/xxsubtype%s,,\n' "${pkg}" "${_suffix}" >> "${info}/RECORD"
+    cp "${_ext}" "${_site}/${pkg}/${_mod}${_suffix}"
+    printf '%s/%s%s,,\n' "${pkg}" "${_mod}" "${_suffix}" >> "${info}/RECORD"
   fi
 }
 _smoke() { (cd "${_work}" && "${_work}/venv/bin/python" -I "${SMOKE_PY}" "$@"); }
