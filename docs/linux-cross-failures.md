@@ -695,9 +695,8 @@ a second list:
 | `build_python.sh _python_cross_stage_target_dev_pkgs` | `cpython_ext_dev_packages` + `cpython_ext_dev_packages_required` | one atomic apt install, then a per-package `dpkg-query`; a missing REQUIRED package is **fatal** |
 | `build_python.sh _python_dynload_audit` | `cpython_ext_modules` | audits each staged `lib-dynload`; a missing `.so` **warns**, on every row |
 
-The class column governs the *package*, not the `.so`. The audit only warns:
-making the required rows fatal there would flip all three arches at once, and
-only a cross rebuild can price that. The free-threaded trees are the
+The class column governs the *package*, not the `.so`. The audit only warns,
+because only a cross rebuild can price a fatal row there. The free-threaded trees are the
 exception: they ship as the image's runtime interpreter, so a missing `_ssl`,
 `_hashlib`, `_sqlite3`, `zlib`, `_bz2`, `_lzma` or `_ctypes` is fatal there
 ([`consumer-image-contract.md` § The free-threaded Python](consumer-image-contract.md#the-free-threaded-python)).
@@ -710,23 +709,23 @@ the table file therefore pins `IFS=' '` on its `read`, and
 `cpython_ext_dev_packages` under both values of `IFS`.
 
 **What only a real build shows.** Whether `_zstd`, `readline`, `_curses`, `_uuid`
-and `_decimal` land in `lib-dynload` on arm64 and riscv64. The audit's warning is
-information; the toolchain smoke's own stdlib battery turns a broken interpreter
-red.
+and `_decimal` land in `lib-dynload` on arm64 and riscv64. The toolchain smoke's
+own stdlib battery turns a broken interpreter red.
 
 ### `Could not run sizeof test binary`
 
 **Symptom.** Meson stops with this error while it configures numpy for the
-free-threaded Python. Only riscv64 compiles numpy for it, so only that arch fails.
+free-threaded Python. Only riscv64 compiles numpy for it.
 
 **Cause.** The test binary needs `libpython3.15t.so.1.0`, and the loader does not
 search `/opt/python-freethreaded/lib`. CPython's configure links libpython into
 everything built against it when `ANDROID_API_LEVEL` is set, and `versions.env`
 exports it.
 
-**Fix.** The torch stage runs `free-threaded-sysconfig-tools.py fix`, which takes
-the library out of every file but the `-embed` one. Do not put the folder on the
-loader's path instead: it also holds a `libpython3.so`.
+**Fix.** `build_python.sh` unsets the name, and its sysconfig gate refuses a
+`LIBPYTHON` that is not empty. The torch stage's `free-threaded-sysconfig-tools.py fix`
+cures an older tree, except for its `-embed` file, which needs the library. Do not
+put the folder on the loader's path instead: it also holds a `libpython3.so`.
 
 ### The delete guard denies its own legitimate work
 

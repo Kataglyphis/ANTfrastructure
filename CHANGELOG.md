@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — CPython's configure no longer sees the Android API level
+
+- `build_python.sh` unsets `ANDROID_API_LEVEL` once its modules are loaded. Since 2026-12-11 it sources `common.sh`,
+  which exports every pin, and CPython's configure takes this one as the sign of an Android build. It then sets
+  `LIBPYTHON`, so both Pythons told everything built against them to link libpython, on all three arches.
+- The sysconfig gate refuses a `LIBPYTHON` that is not empty, after the native install and after each cross stage.
+  It refuses both Pythons of the amd64 image of the day.
+- In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
+  and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
+- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set.
+  Four new recipes.
+
 ## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
 
 - The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,

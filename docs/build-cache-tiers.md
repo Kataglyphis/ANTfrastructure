@@ -2252,6 +2252,6 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 
 ## The CPython sysconfig names no launcher
 
-`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.
+`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. Downstream C builds read these values, so the gate then fails the native build if a name survives there, or if [`LIBPYTHON` is not empty](linux-cross-failures.md#could-not-run-sizeof-test-binary).
 
-A cross configure is the only build that takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and fails the stage if a cache name survives.
+Only a cross configure takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and applies the same gate.

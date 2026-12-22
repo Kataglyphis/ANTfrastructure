@@ -86,5 +86,21 @@
   "replace": "/*_binary-*_Packages*\"",
   "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
   "why": "the host arch's index is no index for the target, so it must not skip the update"
+ },
+ {
+  "id": "python.configure-never-sees-the-android-api-level",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "unset ANDROID_API_LEVEL",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "versions.env exports the level, and CPython's configure then links libpython into every extension: numpy's Meson build dies in the riscv64 wrapper, hours after the stage that caused it"
+ },
+ {
+  "id": "python.cross-sysconfig-gate-refuses-a-linked-libpython",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "python_sysconfig_file_clean \"${f}\" || rc=1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-cross-cache.sh",
+  "why": "arm64 and riscv64 ship the cross tree, and only a gate on it stops the next leak before a wrapper build finds it"
  }
 ]
