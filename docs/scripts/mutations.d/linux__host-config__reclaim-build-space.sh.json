@@ -216,7 +216,7 @@
   "why": "a dry run that deletes is the one outcome a preview must rule out"
  },
  {
-  "id": "reclaim.refused-volume-list-named",
+  "id": "host.reclaim-refused-volume-list-named",
   "target": "linux/host-config/reclaim-build-space.sh",
   "find": "  if ! unused=\"$(nerdctl volume ls -q --filter dangling=true 2>&1)\"; then\n",
   "replace": "  if ! unused=\"$(nerdctl volume ls -q --filter dangling=true 2>/dev/null || true)\"; then\n",
