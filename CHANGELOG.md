@@ -46,6 +46,12 @@
   OxidANT's sources lie, and calls `main`. OmniAccelerANT and OxidANT each kept their own copy of this part.
 - A run that hangs fails after three minutes; OxidANT's had no limit.
 
+## 2026-12-23 — One assertion for scripts that only run in the CI image
+
+- `t_assert_container_only <script>...` in the shared bash harness starts each script without the image's marker and
+  wants `container-guard.sh` to stop it. Five repositories each tested the guard anew, and three of them only searched
+  their scripts for the call.
+
 ## 2026-12-23 — Two more shared C++ headers
 
 - `shared/native/environment.hpp` reads, sets and restores environment variables. `shared/native/temp_files.hpp` gives

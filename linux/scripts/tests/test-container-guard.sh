@@ -52,6 +52,25 @@ _run scripts/linux/probe.sh KATAGLYPHIS_IN_CONTAINER=1
 t_assert_eq 0 "${rc}"
 t_assert_eq "guard passed" "${out}"
 
+# _graded <path>: a harness run's verdict on that lane script, under the marker the CI image sets.
+_graded() {
+  KATAGLYPHIS_IN_CONTAINER=1 bash -c 'source "$1"; t_case lane; t_assert_container_only "$2"; t_summary' \
+    _ "${TESTS_DIR}/test-harness.sh" "${_work}/$1" 2>&1
+}
+
+t_case "t_assert_container_only accepts a guarded lane script, also under the marker"
+printf 'echo "library loaded"\nsource %q\nrequire_container_run\ntouch %q\n' "${LIB}" "${_work}/worked" > "${_work}/guarded.sh"
+t_assert_contains "$(_graded guarded.sh)" "1 assertion(s) passed"
+
+t_case "t_assert_container_only fails a script without the call and does not start it"
+printf 'touch %q\n' "${_work}/worked" > "${_work}/unguarded.sh"
+t_assert_contains "$(_graded unguarded.sh)" "unguarded.sh does not call require_container_run"
+t_assert_fails test -e "${_work}/worked"
+
+t_case "t_assert_container_only fails a script that ends with the same exit code before the guard"
+printf 'echo "usage: early.sh"; exit 2\nrequire_container_run\n' > "${_work}/early.sh"
+t_assert_contains "$(_graded early.sh)" "passes the guard's line on a host (exit 2): usage: early.sh"
+
 t_case "the hub's image runner sets the marker the guard reads"
 t_assert_ok grep -qF 'KATAGLYPHIS_IN_CONTAINER=1' "${TESTS_DIR}/../run-in-ci-image.sh"
 

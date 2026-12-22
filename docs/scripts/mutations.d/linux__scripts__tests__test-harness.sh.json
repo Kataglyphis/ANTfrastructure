@@ -311,5 +311,29 @@
   "replace": "        if false; then\n",
   "test": "bash linux/scripts/tests/test-harness-guards.sh",
   "why": "a fixture path that came back empty would let git -C \"\" commit, branch and set core.bare in the real checkout"
+ },
+ {
+  "id": "lib.t-assert-container-only-drops-the-marker",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "env -u KATAGLYPHIS_IN_CONTAINER bash \"${_tco_script}\"",
+  "replace": "bash \"${_tco_script}\"",
+  "test": "bash linux/scripts/tests/test-container-guard.sh",
+  "why": "in the CI image, where the suites run, every lane script would start its real work"
+ },
+ {
+  "id": "lib.t-assert-container-only-needs-the-call",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    grep -qx 'require_container_run' \"${_tco_script}\" || {",
+  "replace": "    true || {",
+  "test": "bash linux/scripts/tests/test-container-guard.sh",
+  "why": "a lane script that lost its guard would build on the host inside the test that should report it"
+ },
+ {
+  "id": "lib.t-assert-container-only-reads-the-refusal",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      \"2 error: ${_tco_script##*/} runs in the CI image only: \"*) _t_pass ;;",
+  "replace": "      \"2 \"*) _t_pass ;;",
+  "test": "bash linux/scripts/tests/test-container-guard.sh",
+  "why": "a usage error ends with 2 as well, so a script that never reaches its guard would pass"
  }
 ]

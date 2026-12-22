@@ -953,9 +953,10 @@ download.
 
 ## `container-guard.sh`
 
-A host toolchain is not CI's. So a consumer's build, test or package script refuses a
-host run. `require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which
-`run-in-ci-image.sh` sets. Otherwise it prints one line with the command to use and exits 2.
+A consumer's build, test and package scripts refuse a host run, whose toolchain is not CI's.
+`require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which `run-in-ci-image.sh`
+sets. Otherwise it prints the command to use and exits 2. A suite hands its scripts to
+[`t_assert_container_only`](#libtest-harnesssh), which starts each and wants that refusal.
 
 ```bash
 antfrastructure_source linux/scripts/lib/container-guard.sh
@@ -1264,10 +1265,10 @@ It brings `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert
 `t_summary` removes every `t_mktemp` path. `t_logged` writes a command's output to a file,
 and `t_fn_src` prints one function's source.
 A suite runs under `set -u`, or under `set -euo pipefail` when each command that may fail sits
-inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` sets the exit
-code, `0` only when at least one assertion ran and none failed. It prints the same
-`N assertion(s) passed` line the consumers' own `passed` counters did. Like every `lib/` module it
-loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`, `warn` and `err` are there too.
+inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` prints
+`N assertion(s) passed` and sets the exit code, `0` only when at least one assertion ran and none
+failed. Like every `lib/` module it loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`,
+`warn` and `err` are there too.
 
 | A consumer's own helper | The harness |
 | --- | --- |
