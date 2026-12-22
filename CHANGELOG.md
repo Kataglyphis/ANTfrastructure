@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The security audit runs without the family image
+
+- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
+  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
+  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
+  eight. The two cargo tools gate in each Rust repository's own lane, as before.
+- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
+  stopped at every pin that was newer than the image.
+
 ## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
 
 - Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
@@ -33,6 +42,11 @@
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — A finished backlog row fails the drift gate
+
+- `agents-drift` fails on a `- [x]` row in a consumer's `BACKLOG.md` (`backlog-done`). The backlog protocol prunes such
+  rows, but only the agentic loop did it: OmniAccelerANT had kept 23 and OxidANT 5.
 
 ## 2026-12-22 — One tool for the GitHub settings the family shares
 
@@ -78,6 +92,11 @@
 - `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
   `cmake-product-build.md` lists the switch.
 
+## 2026-12-22 — One Cython wheel build
+
+- `shared/python/kataglyphis_wheel.py` now also sets up clang, holds the compiler directives and provides the
+  `build_ext` and `bdist_wheel` commands that OrchestrANT's and WebDavClient's `setup.py` each spelled out.
+
 ## 2026-12-22 — One run-in-container.sh for every consumer
 
 - `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
@@ -100,6 +119,55 @@
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
   and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
 
+## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
+
+- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
+  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
+  the order of the moves. The owner said to build it.
+- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
+  uses the newest one, or warns without one.
+
+## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
+
+- `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
+  detection by magic, license-text reading that refuses missing, empty, dangling and oversized texts, name and package
+  path matching, `versions.env` reading, and a Python distribution's license from its metadata.
+- `third_party_notices_tree.py` is AccelerANTgine's tree stager, moved here on top of that core. It now takes
+  `--project` as a required option instead of defaulting to AccelerANTgine. AccelerANTgine's own fixture suite passes
+  against it unchanged.
+- `docs/third-party-notices.md` covers the inventory, the options and the outputs. `test-third-party-notices.sh` runs
+  14 unit tests, and 13 `packaging.notices-*` recipes prove the refusals. CON360's next step moves OrchestrANT's
+  archive reader onto the same core.
+
+## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
+
+- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
+  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
+  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
+  through the same function, which links the aarch64 runtime on arm64.
+- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
+  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
+  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
+  overrides the path. `docs/cmake-product-build.md#pgo`.
+- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
+  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
+  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
+  this way. `docs/cmake-product-build.md#pgo`.
+- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
+  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
+  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
+  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
+  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
+
+## 2026-12-22 — The CMake product driver reports Windows coverage
+
+- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
+  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
+  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
+  floor. The step fails on no profile, on a missing object, and on cover under the floor.
+- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
+  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
@@ -110,6 +178,13 @@
   says both consumers run the driver, that AccelerANTgine asks for `Bundle.RequireCompleteInstall`, and that the
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
+
+## 2026-12-22 — A slow host can cap what its push proves
+
+- `git config kataglyphis.prePushBudget <seconds>` makes the hub's pre-push hook run only the cheapest suites and
+  mutation commands that fit, and name the ones it leaves to the pull request's checks. Pushes to `develop`
+  and `main` still prove everything, and without the setting nothing changes
+  ([the push budget](docs/push-budget.md)).
 
 ## 2026-12-22 — A Python app can ship a Flatpak
 
@@ -232,6 +307,10 @@
 - Owner self-ran the reviewed elevated schema-3 install (bundle `ebf4081289d807837e75d374727f137948421bb0abcfdc538ade9f2e1c15fb6d`). Ordinary preview run `20261220T0242360972872Z-a1ea24367b6e46eb8864680d64e23c53` matched all 17 exact tuples. A live non-admin direct one-shot start was refused with `0x80070005` and zero owner artifacts. Readback validated the fixed SYSTEM actions, recurring GRGX, one-shot GR without TASK_EXECUTE and canonical hash `f9315a35867d9ff25182a4b88952c56e71bb6211a2da342aa2cd8839c4c88b77`.
 - Separately approved Apply run `20261220T0245235001254Z-ead9dfab1c194a8bb0d633b37f26f3ed` completed with raw exit 0 and consumed preview hash `ae82274383abc2f2eaaf47e5d11ebd124d5fdb808376ae8e3b5f97d32b922ff5`. Exactly the 17 selected tags were removed (26 → 9 images); every other tuple and all six cache mounts were preserved, with no container, husk, issue or BuildKit restart. Free space rose from 217.53 to 536.09 GiB, reclaiming 342043967488 bytes (318.55 GiB). The consumed `owner-approval.json` and `approval-preview.json` were retained; the preview's raw SHA256 is `0e06ee01fca00c82a93fcadb5933254c5aeeeb8ed60c1d1d949d0d377a669bf7`.
 - Owner cleared the completed plan by elevated `-Replace` without a plan (bundle `f5207c8052cb896cbdc15c6d6b6857c17a978c6f289b37c725ab8af9c4633e08`). Current schema 3 has `one_shot=[]`, only the two recurring tasks and no third task or plan file. `C:\Program Files\ANTfrastructure Maintenance v2.revoked-20261220T0748342956196Z` retains the consumed evidence. Recurring preview run `20261220T0754022421229Z-737fa661d0504b6696c7108d812207b9` succeeded with empty one-shot hashes, no artifacts or restart and every step skipped: 9 images, 534.41 GiB free and zero unused regular cache. Evidence: `logs/one-shot-apply-verification.json`, `logs/recurring-clear-archive-verification.json` and `logs/recurring-preview-verification.json`.
+
+## 2026-12-20 — Windows-host suites: injectable bench clock and an apt-fixture skip (#974)
+
+- `bench-torch-cpu.py` divided by zero when instant fake-environment ops left every perf_counter sample at 0.0; the clock is now injectable and the run-flow tests drive a deterministic ticking clock, 42 tests OK on Windows and Linux. `test-apt-update-selection.sh` skips with rc=77 off Linux because its fixture embeds POSIX absolute paths a Windows python cannot execute; the guard reason joins the documented skip list in `docs/cross-build-verification.md`.
 
 ## 2026-12-19 — Delegated maintenance accepts a reviewed one-shot image plan
 

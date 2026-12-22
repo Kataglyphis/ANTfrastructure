@@ -233,6 +233,12 @@ macro(myproject_apply_static_analysis target)
   endif()
 endmacro()
 
+# KATAGLYPHIS_PGO on the target; OFF by default, so a caller that never sets it builds as before.
+macro(myproject_apply_pgo target)
+  include(ProfileGuidedOptimization)
+  kataglyphis_enable_pgo(${target})
+endmacro()
+
 # Only probes -Wl,--fatal-warnings for consumers: applying it did not behave consistently.
 macro(myproject_apply_warnings_as_errors_linker_check)
   if(myproject_WARNINGS_AS_ERRORS)

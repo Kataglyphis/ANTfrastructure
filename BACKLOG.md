@@ -2747,6 +2747,50 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 ## Open — hub tooling and the dev host
 
+- [ ] **CON360 — one third-party notices generator for the packaging repos** [M-L, ★★; owner OK 2026-12-22]. AccelerANTgine and OrchestrANT each write the notices a package ships and fail on a binary nobody licensed,
+      with two programs that share no code:
+      - AccelerANTgine's `scripts/packaging/third_party_notices.py` (614 lines, called from `cmake/ThirdPartyNotices.cmake`)
+        reads an installed tree. It picks the PE files by suffix and the ELF files by magic, matches each to a version-1
+        JSON inventory by name pattern, takes versions from env files, and stages each component's texts beside the
+        package.
+      - OrchestrANT's `scripts/third_party_notices.py` and `third_party_notices_binary.py` (1014 lines, 679 lines of
+        tests, called from `check-package-licenses.sh`) read the built archive: wheel, deb or zip. They take a Python
+        dist's license from its metadata, read Debian archives and ELF builds byte by byte, render
+        `THIRD-PARTY-NOTICES.txt`, and parse it back to check a package against it.
+
+      The plan:
+      1. A hub module, Python standard library only, that holds the shared core: the component model, name-pattern
+         coverage, PE and ELF detection, rendering and parsing of the notices text, and the check that every shipped
+         native file has a component.
+      2. Two readers behind one interface: an installed tree (AccelerANTgine's), and an archive with the Debian, ELF and
+         dist-metadata readers (OrchestrANT's).
+      3. One inventory schema for both. Version-1 JSON grows the fields OrchestrANT's components need, and an old file
+         still reads.
+      4. AccelerANTgine moves first, since it is the smaller one, then OrchestrANT. Each deletes its copy and runs its
+         fixture tests against the hub module.
+
+      Done when both repos call the hub module, the hub carries both repos' fixture tests, and recipes prove the
+      refusals: an unlicensed binary, a component whose files are gone, and a notices file that no longer matches the
+      package.
+      Status 2026-12-22: the core and the tree reader are hub #1013. AccelerANTgine and OrchestrANT move with their next
+      hub pin.
+
+- [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
+      AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
+      build. The owner chose real PGO, trained in its own workflow:
+      1. The hub's CMake learns `KATAGLYPHIS_PGO=GENERATE|USE`. For clang-cl, GENERATE adds `-fprofile-generate` and links
+         `clang_rt.profile`, and USE adds `-fprofile-use=<KATAGLYPHIS_PGO_PROFILE>`.
+      2. The driver gets a `Pgo` section and two modes. `-PgoTrain` builds the training configuration instrumented,
+         runs the training command with one profile per process, and merges the profiles into one `.profdata`. Without
+         it, the Release configuration builds with `-fprofile-use` when `Pgo.Profile` exists, and logs a warning when
+         it does not.
+      3. AccelerANTgine adds a training workflow, on request and nightly. It runs the perf suite (detector, session
+         and tiny text benchmarks) and uploads the `.profdata`. `windows-x64.yml` hands the newest such artifact to its
+         build.
+      Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
+      recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
+      Status 2026-12-22: the hub side is #1014. AccelerANTgine's training workflow follows with its next hub pin.
+
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
       (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there

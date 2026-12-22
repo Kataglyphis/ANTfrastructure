@@ -60,6 +60,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
+| A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
@@ -163,6 +164,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Capping what a push proves on a slow host | [`push-budget.md`](push-budget.md) |
 | Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |

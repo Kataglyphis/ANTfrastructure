@@ -58,9 +58,9 @@ _install_pinned() {
 t_case "the image's pinned tool is used as it is: no cargo install"
 t_assert_eq "" "$(_install_pinned 0.20.2)"
 
-t_case "another version, or none, is built at the pin with --locked"
-t_assert_eq "cargo install --locked --version 0.20.2 cargo-deny" "$(_install_pinned 0.19.0)"
-t_assert_eq "cargo install --locked --version 0.20.2 cargo-deny" "$(_install_pinned '')"
+t_case "another version, or none, is built at the pin with --locked, over the image's older binary"
+t_assert_eq "cargo install --locked --force --version 0.20.2 cargo-deny" "$(_install_pinned 0.19.0)"
+t_assert_eq "cargo install --locked --force --version 0.20.2 cargo-deny" "$(_install_pinned '')"
 
 t_case "every cargo_*.sh driver goes through the wrapper"
 for driver in "${RUST_DIR}"/cargo_*.sh; do

@@ -703,7 +703,7 @@ def prove_selected(args: argparse.Namespace, entries: list[MutationEntry]) -> in
     report = Report()
     entries, lane = lane_selection(entries, args.root, args.windows_lane, ON_WINDOWS, say)
     if args.delegate_webgpu:
-        runnable, delegated, refused_rc = set_aside(entries, args.root, lambda e: refuse_unparsable(e, args.root, report), say)
+        runnable, delegated, refused_rc = set_aside(entries, args.root, lambda e: refuse_unparsable(e, args.root, report), say, args.push_budget)
     else:
         if refuse_without_pwsh(entries, args.root, say):
             return 1
@@ -714,10 +714,8 @@ def prove_selected(args: argparse.Namespace, entries: list[MutationEntry]) -> in
     proved = len(runnable) - len(report.skipped) - len(report.failed.intersection(e["id"] for e in runnable))
     say(coverage_line(proved, len(entries) + len(lane), len(delegated) + len(lane), len(report.skipped), total))
     if rc == 0 and report.skipped:
-        say(
-            f"OK: every mutation this host can run is caught; {len(report.skipped)} "
-            "skipped here (listed above), Linux proves them"
-        )
+        say(f"OK: every mutation this host can run is caught; {len(report.skipped)} skipped here (listed above),"
+            " Linux proves them")
     elif rc == 0 and proved == total:
         say("OK: every recorded mutation is caught by its tests")
     elif rc == 0:
@@ -744,6 +742,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--delegate-webgpu", action="store_true",
                     help="count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it,"
                          " as CI's to prove, instead of running them here; refused with --shard, which is CI")
+    ap.add_argument("--push-budget", type=int, metavar="SECONDS", help="with --delegate-webgpu: prove the cheapest"
+                    " test commands that fit this many CI-runner seconds and hand the rest to CI")
     ap.add_argument("--windows-lane", action="store_true",
                     help="prove only the entries whose suite is marked for the Windows lane; Windows hosts only")
     ap.add_argument("--in-place", action="store_true",
@@ -777,7 +777,7 @@ def main() -> int:
     except ValueError as exc:
         sys.stderr.write(f"ERROR: {exc}\n")
         return 2
-    if clash := flag_clash(args.in_place, args.setup_script, args.workspace_root, args.windows_lane, args.delegate_webgpu, args.shard):
+    if clash := flag_clash(args.in_place, args.setup_script, args.workspace_root, args.windows_lane, args.delegate_webgpu, args.shard, args.push_budget):
         sys.stderr.write(f"ERROR: {clash}\n")
         return 2
     scope = f" (shard {args.shard}: {len(entries)} entr(ies))" if args.shard else ""

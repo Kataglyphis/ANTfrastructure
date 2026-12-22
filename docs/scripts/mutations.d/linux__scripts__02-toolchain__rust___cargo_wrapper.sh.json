@@ -26,10 +26,18 @@
  {
   "id": "rust.cargo-install-pinned-locked",
   "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
-  "find": "  cargo install --locked --version \"${version}\" \"${crate}\"",
-  "replace": "  cargo install --version \"${version}\" \"${crate}\"",
+  "find": "  cargo install --locked --force --version \"${version}\" \"${crate}\"",
+  "replace": "  cargo install --force --version \"${version}\" \"${crate}\"",
   "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
   "why": "--version alone still resolves the crate's dependencies afresh, so a bare-host build would not be the pinned tool"
+ },
+ {
+  "id": "rust.cargo-install-pinned-force",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "  cargo install --locked --force --version \"${version}\" \"${crate}\"",
+  "replace": "  cargo install --locked --version \"${version}\" \"${crate}\"",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "cargo exits 101 rather than replace the binary the image carries, so a pin newer than the image stops every audit and coverage step"
  },
  {
   "id": "rust.cargo-safe-directory-once",

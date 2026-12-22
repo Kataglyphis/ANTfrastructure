@@ -91,7 +91,7 @@
  {
   "id": "script-tests.selection-not-inherited",
   "target": "linux/scripts/tests/run-tests.sh",
-  "find": "unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY\n",
+  "find": "unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY RUN_TESTS_BUDGET\n",
   "replace": "\n",
   "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
   "why": "a suite that drives run-tests.sh itself must not run under the pre-push hook's selection"
