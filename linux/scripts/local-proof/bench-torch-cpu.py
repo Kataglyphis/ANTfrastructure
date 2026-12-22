@@ -142,12 +142,12 @@ def conv_flops(batch: int, kernel: int) -> float:
     return 2.0 * batch * CONV_CHANNELS * CONV_CHANNELS * kernel * kernel * CONV_SIZE * CONV_SIZE
 
 
-def measure(env: Any) -> dict[str, Any]:
+def measure(env: Any, clock: Callable[[], float] = time.perf_counter) -> dict[str, Any]:
     """Time every matmul and conv2d case on env, each as the best of REPEATS."""
     matmul = []
     for dtype in MATMUL_DTYPES:
         for backend in MATMUL_BACKENDS:
-            best, samples, _ = best_of(env.matmul(backend, dtype, MATMUL_SIZE))
+            best, samples, _ = best_of(env.matmul(backend, dtype, MATMUL_SIZE), clock)
             matmul.append({
                 "backend": backend,
                 "dtype": dtype,
@@ -160,7 +160,7 @@ def measure(env: Any) -> dict[str, Any]:
     for batch in CONV_BATCHES:
         for kernel in CONV_KERNELS:
             op, digest = env.conv(batch, kernel)
-            best, samples, first = best_of(op)
+            best, samples, first = best_of(op, clock)
             conv2d.append({
                 "batch": batch,
                 "kernel": kernel,
@@ -297,7 +297,8 @@ class HostEnv:
         }
 
 
-def run(args: argparse.Namespace, env: Any, say: Callable[[str], None] = print) -> dict[str, Any]:
+def run(args: argparse.Namespace, env: Any, say: Callable[[str], None] = print,
+        clock: Callable[[], float] = time.perf_counter) -> dict[str, Any]:
     """Apply every guard in order, then measure; a refusal is raised before any timing starts."""
     label = check_label(args.label)
     cores = parse_cores(args.cores, env.allowed_cpus())
@@ -329,7 +330,7 @@ def run(args: argparse.Namespace, env: Any, say: Callable[[str], None] = print) 
         "warmup": 1,
         "seed": SEED,
     }
-    record.update(measure(env))
+    record.update(measure(env, clock))
     # The after-run load includes this run's own threads, so it is recorded, not gated.
     record["load"]["after"] = list(env.loadavg())
     return record
@@ -370,11 +371,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, env: Any = None) -> int:
+def main(argv: list[str] | None = None, env: Any = None,
+         clock: Callable[[], float] = time.perf_counter) -> int:
     """Run the benchmark; a refused guard prints its reason and exits 2."""
     args = parse_args(argv)
     try:
-        record = run(args, env if env is not None else HostEnv())
+        record = run(args, env if env is not None else HostEnv(), clock=clock)
     except Refusal as exc:
         print(exc, file=sys.stderr)
         return 2
