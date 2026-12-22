@@ -415,11 +415,10 @@ is byte equality rather than existence. `--stdout` writes nothing. A
 
 ### The repo's own CMake format gate (`gersemi`)
 
-An inline preflight function drives `lib/code-quality.sh` end to end.
-`code_quality_ensure_gersemi` provisions the release that `quality/gersemi`
-locks through uv into `logs/tools/gersemi-linux`, unless it is on `PATH`.
-`code_quality_find_cmake_files` then walks the tree, and
-`code_quality_run_gersemi --check` is the verdict
+An inline preflight function calls `code_quality_gate_cmake_format`, the gate
+consumers share. It provisions the release that `quality/gersemi` locks through
+uv into `logs/tools/gersemi-linux`, unless it is on `PATH`, and fails on every
+file gersemi would change
 ([what it covers](cpp-and-python-tooling.md#gersemi)). In scope is every
 repo-owned `CMakeLists.txt`/`*.cmake`. Excluded are `third_party/`,
 `external/`, venvs, `out/`, and `windows/scripts/patches/`, whose shim bytes

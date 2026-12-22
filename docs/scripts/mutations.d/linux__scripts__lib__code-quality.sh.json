@@ -379,18 +379,42 @@
  {
   "id": "lib.gate-cmake-format-checks",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if ! code_quality_run_cmake_format --check \"${files[@]}\"; then",
-  "replace": "  if ! code_quality_run_cmake_format \"${files[@]}\"; then",
+  "find": "  if ! \"${run}\" --check \"${files[@]}\"; then",
+  "replace": "  if ! \"${run}\" \"${files[@]}\"; then",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "without --check it rewrites the CI checkout and stays green; 11 files drifted that way in BeschleunigerBallett"
  },
  {
   "id": "lib.gate-cmake-format-empty",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  _code_quality_require_files \"${#files[@]}\" \"CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}\" cmake-format || return 1\n",
+  "find": "  _code_quality_require_files \"${#files[@]}\" \"CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}\" \"CMake format\" || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "an exclude that swallows every file would leave the gate green over nothing"
+ },
+ {
+  "id": "lib.gate-cmake-format-legacy-consumer",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a consumer takes the hub pin first and moves later; gersemi would fail its lane on the missing .gersemirc"
+ },
+ {
+  "id": "lib.gate-cmake-format-moved-consumer",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if [[ -f \"${legacy}\" ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a consumer that moved but still has its .cmake-format.yaml would be graded by the old tool"
+ },
+ {
+  "id": "lib.gate-cmake-format-missing-config",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if [[ ! -f .gersemirc ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a tree that lost its .gersemirc would be graded by cmake-format's defaults instead of failing"
  },
  {
   "id": "lib.gate-absolute-units",

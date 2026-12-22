@@ -106,6 +106,6 @@ t_case "an empty walk is a refusal, not a green"
 rm "${FIXTURE}"
 _guard
 t_assert_eq "1" "${rc}" "zero files found must fail loud, not report green over nothing"
-t_assert_contains "${OUT}" "returned nothing" "the refusal must say the walk came back empty"
+t_assert_contains "${OUT}" "would grade nothing" "the refusal must say the walk came back empty"
 
 t_summary

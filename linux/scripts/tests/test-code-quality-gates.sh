@@ -20,6 +20,11 @@ SH
 stub cmake-format <<'SH'
 exit "${STUB_CMAKE_DRIFT:-0}"
 SH
+# The locked release, so no case reaches uv.
+stub gersemi <<SH
+[[ "\$1" == --version ]] && { echo "$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/gersemi \1/p' "${LIB_DIR}/../../../quality/gersemi/pyproject.toml")"; exit 0; }
+exit "\${STUB_CMAKE_DRIFT:-0}"
+SH
 stub clang-tidy <<'SH'
 echo "warning: suspicious division [bugprone-integer-division]"
 echo "1 warning generated." >&2
@@ -84,13 +89,32 @@ t_case "clang-format: roots without a C or C++ file fail, as nothing was graded"
 t_assert_fails gate code_quality_gate_clang_format build
 t_assert_contains "$(cat "${w}/out")" "No C/C++ file under build"
 
-t_case "cmake-format: it checks and never rewrites; drift and an empty walk fail"
-t_assert_ok gate code_quality_gate_cmake_format
-t_assert_eq "cmake-format --check ./CMakeLists.txt" "$(cat "${w}/calls")"
-STUB_CMAKE_DRIFT=1 t_assert_fails gate code_quality_gate_cmake_format
-t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .cmake-format.yaml"
-CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails gate code_quality_gate_cmake_format
-t_assert_contains "$(cat "${w}/out")" "No CMake file under Src"
+# cmake_gate [config]...: the CMake gate in a tree that has only these formatter configs.
+cmake_gate() {
+  local config
+  rm -f "${w}/tree/.gersemirc" "${w}/tree/.cmake-format.yaml"
+  for config in "$@"; do : > "${w}/tree/${config}"; done
+  gate code_quality_gate_cmake_format
+}
+t_case "CMake files: gersemi checks them and never rewrites, also beside the old config or without any"
+for configs in '.gersemirc' '.gersemirc .cmake-format.yaml' ''; do
+  # shellcheck disable=SC2086
+  t_assert_ok cmake_gate ${configs}
+  t_assert_contains "$(cat "${w}/calls")" " --check --warnings-as-errors --config .gersemirc -- ./CMakeLists.txt" "configs: ${configs}"
+  t_assert_no_grep "${w}/calls" "^cmake-format"
+done
+
+t_case "CMake files: a consumer with only .cmake-format.yaml keeps cmake-format"
+t_assert_ok cmake_gate .cmake-format.yaml
+t_assert_eq "cmake-format -c .cmake-format.yaml --check ./CMakeLists.txt" "$(cat "${w}/calls")"
+
+t_case "CMake files: drift names the config and the rewrite, and an empty walk fails"
+STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .gersemirc
+t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .gersemirc; rewrite them with code_quality_run_gersemi from ${LIB_DIR}/code-quality.sh."
+STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .cmake-format.yaml
+t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .cmake-format.yaml; rewrite them with code_quality_run_cmake_format from "
+CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails cmake_gate .gersemirc
+t_assert_contains "$(cat "${w}/out")" "No CMake file under Src: the CMake format gate would grade nothing."
 
 t_case "clang-tidy: every unit by its absolute path, the findings in the log and on stdout"
 t_assert_ok gate code_quality_gate_clang_tidy build logs/tidy.txt Src Test

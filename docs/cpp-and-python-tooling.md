@@ -147,20 +147,19 @@ before `CODE_QUALITY_IWYU_ARGS`. Without `clang++` on `PATH` it adds nothing.
 A clang-format check that **reports** a deviating count without **failing** the
 build lets drift grow indefinitely while every build stays green. One consumer
 went from 72 to 142 deviating files that way. If you wire the check into a build,
-decide explicitly whether it gates — and if it does not, track the number
-somewhere a test can assert on, so the growth is at least visible.
+decide whether it gates — and if it does not, track the number
+somewhere a test can assert on, so the growth is visible.
 
 Reformatting a large accumulated drift is a **decision, not a chore**: it
 touches most of the tree in one commit and collides with in-flight work. Do it
-deliberately, ideally right after a merge point, and add the commit to
+right after a merge point, and add the commit to
 `.git-blame-ignore-revs` so history stays readable.
 
 ### `linux/scripts/lib/code-quality.sh` — the shared library
 
 Project-agnostic core: a wrapper sets the `CODE_QUALITY_*` variables, sources
-the library, and calls the step functions in the order it wants. The library
-deliberately does not set `-e`/`-u`/`-o pipefail`, so sourcing it cannot change
-the caller's shell options.
+the library, and calls the step functions in the order it wants. Sourcing the
+library leaves the caller's shell options alone.
 
 #### Caller variables
 
@@ -196,7 +195,7 @@ Each prints its verdict and returns non-zero when it is red, also when it graded
 | Gate | Red on |
 |---|---|
 | `code_quality_gate_clang_format <root>...` | a file the pinned clang-format would change |
-| `code_quality_gate_cmake_format` | a CMake file that deviates |
+| `code_quality_gate_cmake_format` | a CMake file [gersemi](#gersemi) would change, or cmake-format in a tree with `.cmake-format.yaml` and no `.gersemirc` |
 | `code_quality_gate_clang_tidy <build-dir> <log> <root>...` | clang-tidy's own failure |
 | `code_quality_gate_iwyu <build-dir> <log> <root>...` | a unit IWYU could not read |
 | `code_quality_gate_scan_build <configure-preset> <target> <scan-tree> <report-dir>` | a finding, or a unit the analyzer could not parse |

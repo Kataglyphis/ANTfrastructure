@@ -478,13 +478,18 @@ code_quality_gate_clang_format() {
 
 # Every CMake file the walk finds; it checks and never rewrites the checkout.
 code_quality_gate_cmake_format() {
-  local files=() config="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
+  local files=() ensure=code_quality_ensure_gersemi run=code_quality_run_gersemi config=.gersemirc
+  local legacy="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
+  # A consumer that has not moved to gersemi keeps cmake-format, as in Invoke-CmakeFormatStep; see shared/config/README.md
+  if [[ -f "${legacy}" && ! -f .gersemirc ]]; then
+    ensure=code_quality_ensure_cmake_format run=code_quality_run_cmake_format config="${legacy}"
+  fi
   mapfile -t files < <(code_quality_find_cmake_files)
-  _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" cmake-format || return 1
-  code_quality_ensure_cmake_format || return 1
+  _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" "CMake format" || return 1
+  "${ensure}" || return 1
   info "checking ${#files[@]} CMake file(s) against ${config}"
-  if ! code_quality_run_cmake_format --check "${files[@]}"; then
-    err "CMake file(s) deviate from ${config}; rewrite them with cmake-format -i."
+  if ! "${run}" --check "${files[@]}"; then
+    err "CMake file(s) deviate from ${config}; rewrite them with ${run} from ${BASH_SOURCE[0]}."
     return 1
   fi
 }

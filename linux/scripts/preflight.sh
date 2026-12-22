@@ -301,15 +301,7 @@ check_gersemi() {
       './.git/*' './third_party/*' './external/*'
       './windows/scripts/patches/*' './.venv*' './out/*' './logs/*'
     )
-    code_quality_ensure_gersemi
-    local files=()
-    mapfile -t files < <(code_quality_find_cmake_files)
-    if [[ ${#files[@]} -eq 0 ]]; then
-      echo "gersemi gate: the CMake file walk returned nothing - a broken scope/exclude list must not pass vacuously" >&2
-      exit 1
-    fi
-    echo "checking ${#files[@]} CMake file(s) against .gersemirc"
-    code_quality_run_gersemi --check "${files[@]}"
+    code_quality_gate_cmake_format
   )
 }
 run_check gersemi "gersemi check" check_gersemi
