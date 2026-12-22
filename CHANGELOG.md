@@ -198,6 +198,12 @@
 - `preflight.sh` checks the hub's own CMake files through the same gate.
 - `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
 
+## 2026-12-22 — The container starter creates the `HOME` it is given
+
+- `run-in-ci-image.sh` creates the `HOME` a caller names. Git wrote no config into a missing one, so with
+  `--env HOME=/tmp/home` its `safe.directory` was lost without a word.
+- Two suites failed on a host that exports `RUN_IN_CI_IMAGE_MEMORY` or `_CPUS`; they no longer read them.
+
 ## 2026-12-22 — A fork's `develop` is no baseline
 
 - The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
