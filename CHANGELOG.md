@@ -77,6 +77,11 @@
 - `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
   `cmake-product-build.md` lists the switch.
 
+## 2026-12-22 — One Cython wheel build
+
+- `shared/python/kataglyphis_wheel.py` now also sets up clang, holds the compiler directives and provides the
+  `build_ext` and `bdist_wheel` commands that OrchestrANT's and WebDavClient's `setup.py` each spelled out.
+
 ## 2026-12-22 — One run-in-container.sh for every consumer
 
 - `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
