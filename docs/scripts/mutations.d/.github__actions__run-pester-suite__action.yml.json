@@ -6,5 +6,13 @@
   "replace": "-Path '${{ inputs.path }}'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
   "why": "an input expanded into the script text runs whatever a quote in the path closes"
+ },
+ {
+  "id": "windows-lane.pester-action-default-follows-hub",
+  "target": ".github/actions/run-pester-suite/action.yml",
+  "find": "    default: ''",
+  "replace": "    default: '3.4.0'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
+  "why": "a caller that drops its copied version would get Pester 3 instead of the hub's pin"
  }
 ]

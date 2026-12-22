@@ -22,5 +22,13 @@
   "replace": "Header set Cache-Control \"max-age=600\"",
   "test": "bash linux/scripts/tests/test-version-web-build.sh",
   "why": "index.html names the versioned files, so a cached one brings the old build back"
+ },
+ {
+  "id": "version-web-build.notices-compressed",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "SetOutputFilter DEFLATE",
+  "replace": "SetOutputFilter INCLUDES",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "NOTICES has no extension, so no extension rule compresses its 1.4 MB"
  }
 ]
