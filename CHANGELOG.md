@@ -38,8 +38,11 @@
   be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
 - `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
   matched. `--require -` reads the rules from standard input, and no rule at all now fails.
-- An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. 400 paths took 12
-  seconds before and now take 0.3.
+- An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. The 58 texts of
+  OrchestrANT's MSI, which holds 8340 files, took 40 seconds and now take 16.
+- `New-PortableBundle` compares every licence text of the install tree with each ZIP, MSI and NSIS setup, and the CMake
+  product driver does the same with the MSIX it stages. BeschleunigerBallett checked only its MSIX until now, and
+  AccelerANTgine compared three texts and never opened its setup.
 - `New-PythonAppPackage.ps1` checks each package in one function. Its test now runs that function on small packages.
 
 ## 2026-12-22 — One licence check for every finished Linux package

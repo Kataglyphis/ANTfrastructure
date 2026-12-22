@@ -101,7 +101,7 @@ Describe 'Every Windows package path stages and checks the notice' {
         }
         $text = $body.Definition
         Assert-True ($text.IndexOf('Copy-PeImportClosure') -lt $text.IndexOf('Copy-MsvcRuntimeNotice -Root $bundle')) 'stages after the closure'
-        Assert-Match '\$PackageCheck = \{ param\(\$Path, \$RedistText\) Assert-PackageMsvcRuntimeNotice -Path \$Path -RedistText \$RedistText \}' $body.ScriptBlock.Ast.Extent.Text
-        Assert-Match '& \$PackageCheck \$installer\.FullName \$redist' $text
+        Assert-Match '\$PackageCheck = \{ param\(\$Path, \$RedistText, \$Text\) Assert-CpackPackageTexts -Path \$Path -RedistText \$RedistText ' $body.ScriptBlock.Ast.Extent.Text
+        Assert-Match '& \$PackageCheck \$installer\.FullName \$redist \$texts' $text
     }
 }
