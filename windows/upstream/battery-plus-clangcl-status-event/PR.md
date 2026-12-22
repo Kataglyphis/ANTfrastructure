@@ -68,5 +68,4 @@ git am /path/to/0001-fix-battery_plus-*.patch
 ```
 
 Upstream merges commits with a
-`Co-authored-by: Claude` trailer (#3991, #3992), so the trailer can stay; drop the
-`Claude-Session` line if you would rather not link the session.
+`Co-authored-by: Claude` trailer (#3991, #3992), so the trailer can stay.
