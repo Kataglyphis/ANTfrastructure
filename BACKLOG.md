@@ -2431,36 +2431,20 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
-      **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
-      Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
-      x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
-      3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
-      the other arches stay on `FLUTTER_VERSION`.
-      **In source 2026-12-07:** `FLUTTER_RISCV64_MAIN_COMMIT` (main `d2ed487e`, which contains the merge)
-      and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
-      when a stable release descends from the merge, the switch-back signal. Left:
-      **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
-      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
-      `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
-      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. Step 2 in code:
-      riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
-      decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
-      `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
-      decision is open). Fixed locally in `a3891b3c7`: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
-      (commit pin, offline, RISC-V Dart SDK, ownership), unproven until a chain run. It calls
-      `/opt/flutter/bin/flutter` by path: riscv64 gets no `/etc/profile.d/flutter.sh`.
-      1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
-         `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
-         Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
-         build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
-         fetch that DEPS does not.
-      2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
-         `install-flet-client.sh` on riscv64 (in code since step 2: it builds from the store, and records `.flet-client-off` only without one) and OmniAccelerANT's lane.
-      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
-         and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
-      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
-      riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
-      carry this decision. The flutter engine itself has not been built. **2026-12-10:** the debug gn step passes `--full-dart-sdk`, and a warm checkout skips the engine's hooks. On the cache, gn and every debug target are proven; the compile and the chain are not.
+      Owner decisions: riscv64 ships Flutter and Flet's client like the other arches, without an exemption, and
+      `:latest` waits for them (2026-12-22). riscv64 uses Flutter main until a stable release holds the engine
+      (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`); the other arches stay on `FLUTTER_VERSION`
+      (2026-12-07). `bump_versions.py`'s report row says when. Media and android keep `sdk` as their parent (2026-12-08).
+      In source since 2026-12-22 (CHANGELOG): the engine stage, the SDK and store in the package stage, riscv64's Flet
+      lock and the smoke gate on the real package. How it works:
+      [the riscv64 Flutter engine](docs/consumer-image-contract.md#the-riscv64-flutter-engine). Left:
+      1. Rebuild and push the engine stage. The package takes the flutter image from the registry, even in a
+         `--no-push` run, and an image from before this change has the old store layout.
+      2. The image chain and its final gate pass on riscv64. Flet's web build (`flutter build web --wasm`) is the part
+         nothing has shown there yet.
+      3. OmniAccelerANT's riscv64 lane.
+      4. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET).
+      5. Add `verify_engine_deps_pins.py` to preflight. It passes on the real snapshot.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`

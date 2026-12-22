@@ -126,18 +126,14 @@ path, because that is the sentence someone will paste into a search.
 `_consumer_contract_exempt` is a `<arch>:<row>` table, same contract as
 `_parity_exempt`: listed means reviewed, and an arm that **stops** applying fails
 so the table cannot rot in place. Each arm is re-checked by **its own** probe
-fact, named by `_consumer_exempt_fact`; `yes` is `STALE` and names the arm for
-deletion, a missing fact is `NOFACT` and never a grant.
-
-Fourteen arms. The first two were measured on the image shipped 2026-09-05 rather
-than argued from the build graph, the next three on the CON50 proof images of 2026-10-01:
+fact, named by `_consumer_exempt_fact`. `yes`, or a count above zero, is `STALE` and
+names the arm for deletion. A missing fact is `NOFACT`, never a grant.
 
 | arm | rot fact | what the image reports |
 |---|---|---|
-| `dart-tool` | `flutter-sdk` | `packages/flutter_tools/.dart_tool` must exist and be writable. The riscv64 flutter stage creates it, owned by the runtime uid, so riscv64 is checked, not exempt |
-| `appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
-| `flatpak-runtimes` | `flutter-sdk` | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
-| `appimage-runtime` | `flutter-sdk` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
+| `riscv64:appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
+| `riscv64:flatpak-runtimes` | `flatpak-runtimes`, a count | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
+| `riscv64:appimage-runtime` | `appimage-runtime` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
 | `riscv64:chrome` | `chrome` | `CHROME_EXECUTABLE` is empty: Chrome for Testing publishes `linux64` and `linux-arm64` only |
 | `arm64:android-emulator` | `android-emulator` | no `$ANDROID_HOME/emulator`: Google publishes the Linux emulator for x86_64 hosts only |
 | `riscv64:android-emulator` | `android-emulator` | as on arm64 |
@@ -147,19 +143,12 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 | `arm64:flet-build`, `riscv64:flet-build` | `flet-build-present` | no `flet-build`: Flet's Android build needs the amd64-only SDK ([below](#flet-builds-android-apks-offline)) |
 | `riscv64:esp32` | `esp32-present` | no `$ESP32_ENV`: esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only ([below](#the-esp32-s3-firmware-toolchains)) |
 
-**Open gap (2026-09-25):** the `flatpak-runtimes` and `appimage-runtime` arms are re-checked by `flutter-sdk`,
-another row's fact, because `_consumer_exempt_fact` maps every row but
-`appimagetool` to it. A riscv64 image that gained Flatpak runtimes or an AppImage
-runtime would still read `EXEMPT`, which is the rot the next paragraph describes.
+Never re-check an arm by another row's fact. It then reads `EXEMPT` after its own tool
+arrived, and `STALE` as soon as the other row's does.
 
-`flutter-owner` was an arm too and is gone. The same probe measures
-`find /opt/flutter ! -uid 1001` as **0** on riscv64, which is the row *passing*,
-not a row to skip: the riscv64 SDK is handed to the runtime uid.
-Exempting it also hid the defect the row exists for — a root-written SDK would
-have read as a documented exception on that arch. Until 2026-09-05 the
-`appimagetool` arm was re-checked with `FACT flutter-sdk`, i.e. by another row's
-fact, so a riscv64 appimagetool could never have been noticed; that is what
-`_consumer_exempt_fact` fixes.
+riscv64's Flutter SDK and Flet client have no arm: both must ship. So `dart-tool`,
+`flutter-owner` and `flet-client` are graded there as on every arch. An arm would hide a
+missing SDK, and one that root wrote.
 
 The Android SDK is not exempt anywhere. `:latest-android`'s smoke asserts the
 `android-sdk` prefix. The row is *skipped*, not exempted, only when the
@@ -738,7 +727,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE from `x86_64-w64-mingw32-gcc` and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android prerequisites: libpython and PyO3 config per ABI, Rust Android targets, writable caches, template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
-| `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
+| `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION`; on riscv64 `FLUTTER_RISCV64_MAIN_COMMIT` | all |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
@@ -844,7 +833,7 @@ every `frontend` requirement is marked off riscv64 by the app's pyproject, so
 APP-PARITY records the absences and VENV-SET leaves the extra out of riscv64's contract.
 
 The clients come from the image too: `FLET_VIEW_PATH` and `FLET_WEB_PATH` name the ones built
-on `FLUTTER_VERSION` ([below](#flets-desktop-and-web-client)), so flet_desktop downloads nothing.
+on its Flutter ([below](#flets-desktop-and-web-client)), so flet_desktop downloads nothing.
 
 ### The dartdoc guide renderer's parser
 
@@ -1929,37 +1918,37 @@ uid 1001. A build that needs a new Maven or pub package fetches it.
 ## Flet's desktop and web client
 
 The package stage builds Flet's `client/` at `FLET_BUILD_VERSION` on the image's own Flutter,
-not on Flet's pin (owner decision, CON102). `06-packaging/install-flet-client.sh` does it on amd64
-and arm64:
+not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does it on every arch:
 
 | what | where | from |
 | --- | --- | --- |
 | the desktop client, `flet` and its `lib/` | `$FLET_VIEW_PATH` (`/opt/flet-client/linux`) | `flutter build linux --release` |
 | the web client | `$FLET_WEB_PATH` (`/opt/flet-client/web`) | `flutter build web --wasm --release` |
-| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion` |
+| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision` |
 
 - Core controls only. `flet-client-trim.py` drops every extension from `pubspec.yaml` and
   `main.dart`, and refuses a client whose two files disagree. OrchestrANT's UIs need only core
   controls, and the trimmed client links no libmpv, libsecret or GStreamer (37 MB).
-- The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. Its packages are locked in
-  `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
-  refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
-  in the image and review it: `bash install-flet-client.sh relock <out>`.
+- The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. A lock carries a sha256 per
+  package, and `pub get --enforce-lockfile` refuses anything else. riscv64 has its own,
+  `flet-client.riscv64.pubspec.lock`, because its newer Flutter pins other SDK packages. Every
+  other arch reads `flet-client.pubspec.lock`.
+- When `FLET_BUILD_VERSION` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
+  in an image with that Flutter: `bash install-flet-client.sh relock <out>`. Review the result. The
+  script names the file to commit.
 - Windows x64 builds the same client in `:winamd64`. The final RUN of `windows/Dockerfile` runs
   `windows/scripts/build/Install-FletClient.ps1 -Arch amd64` with the same pins, trim and lock, and
   writes `C:\opt\flet-client\windows` (`FLET_VIEW_PATH`) and `C:\opt\flet-client\web`
   (`FLET_WEB_PATH`). Only an image build on a Windows host proves it.
 - Windows arm64 has no client in its image. Flutter cannot cross-build Windows arm64, so its client
   is built on a `windows-11-arm` runner, not in the cross-built `:winarm64` image.
-- riscv64 builds its client on the pinned engine. The package stage copies the engine store from
-  the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's
-  mirror, for one build. Without the store, both directories stay empty beside `.flet-client-off`,
-  and the row fails. Nothing here shows riscv64 Flet works; a chain run does.
+- riscv64 builds its client on [our engine](#the-riscv64-flutter-engine). A failed build fails the
+  package stage, as on every arch. No chain has built this client yet.
 - **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
   `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
   (the PR's merge commit) with the stable `FLUTTER_COMMIT`. Once stable descends from it, the row
-  says so: build riscv64 on `FLUTTER_VERSION` and delete both keys.
+  says so: build riscv64 on `FLUTTER_VERSION`, and delete both keys and riscv64's Flet lock.
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
 - An app bundle carries this client when its `packaging/app.json` sets `flet_client`
@@ -1968,29 +1957,51 @@ and arm64:
 
 ## The riscv64 Flutter engine
 
-Google hosts no riscv64 Flutter artifacts at the pinned commit, so `linux/Dockerfile.flutter` builds them.
-Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes the other arches through.
+Google hosts no riscv64 engine, so `linux/Dockerfile.flutter` builds one from
+`FLUTTER_RISCV64_MAIN_COMMIT`. The stage runs on riscv64 only, beside `media` on `sdk`, and the package stage
+takes its SDK and its engine store through `FLUTTER_ENGINE_FROM`. No chain has shipped them yet
+([what is left](../BACKLOG.md)).
 
-- The builder is `05-frameworks/flutter/build-riscv64-engine.sh`; its functions are in
-  `riscv64-engine-lib.sh`. It runs gn with upstream's riscv64 arguments, then ninja on the targets
-  that produce the archives.
-- Its gn arguments are upstream's riscv64 set without `--rbe`, since a local build has no RBE.
-- The compile goes through the compiler-cache resolver, as every other stage does. `re_compile_cache` takes the launcher from `compiler_cache_launcher`, passes gn `--ccache`, and points the engine's `build/toolchain/linux/BUILD.gn` at an sccache path, since upstream hard-codes `ccache`. A ccache answer keeps upstream's prefix. The RUN carries both cache mounts and the S3 secret.
-- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs. Only gn's `--full-dart-sdk` puts the web SDK target in the graph, and upstream allows it only where an SDK is made, so the debug step alone passes it.
+The flutter tool asks for its archives under the engine's content hash, not under the Flutter commit. So they lie
+in `/opt/flutter-engine/flutter_infra_release/flutter/<content hash>/`. Only the fonts and the Gradle wrapper keep
+paths of their own.
+
+| what | from |
+| --- | --- |
+| the `linux-riscv64` archives, a GTK embedder per build mode, both patched SDKs | our build |
+| the riscv64 Dart SDK, the web SDK, `sky_engine`, `flutter_gpu`, fonts, Gradle wrapper, `engine_stamp.json` | Google's host, each file against its sha256 in `riscv64-engine.lock` |
+
+Our build does not make the second row in full. Upstream turns `wasm-opt` off in a Dart SDK the engine builds, and
+`flutter build web --wasm` runs it. Only an emsdk build puts CanvasKit in the web SDK.
+
+- `05-frameworks/flutter/build-riscv64-engine.sh` runs gn with upstream's riscv64 arguments, without `--rbe`,
+  since a local build has no RBE. ninja then builds only the targets behind those archives.
+- The compile goes through the compiler-cache resolver, as in every other stage. Upstream hard-codes `ccache`, so
+  `re_compile_cache` points the engine's `build/toolchain/linux/BUILD.gn` at our launcher.
 - A warm cache's checkout runs the engine's githooks, which need `vpython3`; `re_checkout` turns them off for that one checkout ([failure](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)).
-- The archives go to `/opt/flutter-engine/flutter_infra_release/flutter/<commit>/`, the layout the
-  flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
-- `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
-  ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
-- The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. The compile through the resolver has not run in a chain yet. See BACKLOG CON70.
+- `/opt/flutter` holds the checkout's tracked files and its `.git`. gclient also leaves x86-64 tools in the tree,
+  which the image's arch gate refuses. HEAD is tagged, since the flutter tool reads its version from a tag alone.
+- The store never ships. The package stage bind-mounts it into the RUNs that start flutter, and
+  `flutter-storage-mirror.py` serves it there on loopback for one command. An empty store, as on the other arches,
+  leaves Google's host in place.
+- `smoke-riscv64-flutter.sh` checks the commit, the tag, every file of the store and the machine of `bin/dart`.
+  It runs no riscv64 binary.
 - The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
   stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
-  its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
+  its row, `linux/scripts/engine-deps.allow`. It is not in preflight, so run it by hand.
 - One CIPD package is internal, so no tag can be read from outside. `linux/scripts/engine-cipd-digest.allow` lists
   it by instance digest; the gate accepts a digest only for the package its row names, and fails a row the
   DEPS no longer pins.
-- The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
-  until a chain run. The riscv64 `dart-tool` row is checked, not exempt: the stage creates `.dart_tool`.
+
+To move the pin, change these together:
+
+1. `FLUTTER_RISCV64_MAIN_COMMIT` in `versions.env`.
+2. `riscv64-engine.lock`: `relock-riscv64-engine.sh <commit> <version>` prints it. `<version>` is the newest
+   `X.Y.Z-N.M.pre` tag the commit contains. Do not redirect onto the lock itself: the script reads its header.
+3. The DEPS snapshot `riscv64-engine-DEPS` and its row in `engine-deps.allow`.
+4. riscv64's [Flet lock](#flets-desktop-and-web-client).
+
+The builder and a test refuse a lock for another commit.
 
 ## DeepStream in `:latest-nvidia`
 

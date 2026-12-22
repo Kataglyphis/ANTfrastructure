@@ -452,11 +452,14 @@ report_rust_provenance() {
 
 # See docs/artifact-copy-completeness.md § Bootstrapping Flutter in the package stage
 bootstrap_flutter_sdk() {
-    [ -x /opt/flutter/bin/flutter ] || return 0
     local arch out
     arch="$(dpkg --print-architecture)"
+    if [ ! -x /opt/flutter/bin/flutter ]; then
+        echo "ERROR: no Flutter SDK at /opt/flutter on ${arch}; Dockerfile.sdk brings it, on riscv64 Dockerfile.flutter" >&2
+        return 1
+    fi
     git config --system --add safe.directory /opt/flutter
-    if ! out="$(PATH="/opt/flutter/bin:${PATH}" flutter --suppress-analytics --version 2>&1)"; then
+    if ! out="$(python3 -I /tmp/flutter-storage-mirror.py /opt/flutter-engine -- /opt/flutter/bin/flutter --suppress-analytics --version 2>&1)"; then
         printf '%s\n' "${out}" | tail -20 >&2
         echo "ERROR: flutter --version failed while bootstrapping the ${arch} Dart SDK; the shipped Flutter would be unusable" >&2
         return 1

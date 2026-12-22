@@ -39,15 +39,17 @@ runtime_closure_key() {
 
 # <arch>: what this run would build that arch from; rc 1 when an input cannot be resolved.
 runtime_build_key() {
-  local arch="$1" closure android name
+  local arch="$1" closure android flutter name
   local -a args=()
   closure="$(runtime_closure_key)" || return 1
   android="$(runtime_android_pin "${arch}" 2>/dev/null || true)"
   # The digest alone: --image-repo moves the repo prefix without changing the parent.
   case "${android}" in *@sha256:*) android="${android##*@}" ;; *) return 1 ;; esac
+  flutter="$(runtime_flutter_pin "${arch}")" || return 1
   append_version_build_args args "${arch}"
   {
     printf 'closure %s\narch %s\nandroid %s\n' "${closure}" "${arch}" "${android}"
+    [ -z "${flutter}" ] || printf 'flutter %s\n' "${flutter##*@}"
     printf 'arg %s\n' "${args[@]}"
     for name in "${_RUNTIME_BUILD_KEY_KNOBS[@]}"; do
       printf 'knob %s=%s\n' "${name}" "${!name:-}"
@@ -57,8 +59,12 @@ runtime_build_key() {
 
 # <arches...>: exports each arch's key for the wrapper label; an arch without one is never reused.
 runtime_build_keys_export() {
-  local arch key var
+  local arch key var pin
   for arch in "$@"; do
+    # Exported, so the package builds on the flutter image this key names even when the tag moves.
+    if pin="$(runtime_flutter_pin "${arch}")" && [ -n "${pin}" ]; then
+      export "$(runtime_flutter_pin_varname "${arch}")=${pin}"
+    fi
     var="$(runtime_build_key_varname "${arch}")"
     if key="$(runtime_build_key "${arch}")" && [ -n "${key}" ]; then
       printf -v "${var}" '%s' "${key}"

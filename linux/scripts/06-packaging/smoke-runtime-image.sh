@@ -477,11 +477,6 @@ if [ -x "${JAVA_HOME:-/nonexistent}/bin/javac" ]; then
 else
   printf 'FACT javac no\n'
 fi
-if [ -x /opt/flutter/bin/flutter ]; then
-  printf 'FACT flutter-sdk yes\n'
-else
-  printf 'FACT flutter-sdk no\n'
-fi
 _n=0
 _ex=""
 while IFS= read -r _p; do

@@ -23,6 +23,41 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — riscv64 gets Flutter and Flet's client, and the smoke gate grades the real package
+
+- The final gate of the last image run failed on riscv64: the image had no Flutter SDK and no Flet client. The engine
+  stage existed, but nothing put its result into the image, and its store could not start the tool. The owner decided:
+  no exemption, and `:latest` waits for both (CON70).
+- The engine store is laid out by the engine's content hash, the name the flutter tool asks for. What our build does
+  not make in full comes from Google's host, each file against a sha256 in the new `riscv64-engine.lock`: the riscv64
+  Dart SDK, the web SDK, `sky_engine`, `flutter_gpu`, the fonts, the Gradle wrapper and `engine_stamp.json`. So gn's
+  `--full-dart-sdk` and two ninja targets are gone. `relock-riscv64-engine.sh` prints the next lock.
+- The SDK holds the checkout's tracked files and its `.git`, without the x86-64 tools and the githooks setting that
+  gclient leaves there. HEAD carries the version as a tag, the only place the tool reads it from.
+- The package stage takes `/opt/flutter` from riscv64's flutter image. The store is mounted into the two RUNs that
+  start flutter and no longer ships (about 304 MB); `/opt/flutter` is about 1 GB on riscv64 after the first start. A
+  missing SDK stops the stage on every arch. It was a silent return, which is how the gap stayed hidden.
+- riscv64's Flet client has its own lock, `flet-client.riscv64.pubspec.lock`, because its Flutter pins a newer
+  `test_api` and `vector_math`. Its stamp names the Flutter commit. `.flet-client-off` is gone, and
+  `flutter-storage-mirror.py` replaces `flet-engine-mirror.py`.
+- The consumer contract re-checks each exemption by its own fact. `flatpak-runtimes` and `appimage-runtime` hung on
+  `flutter-sdk`, so shipping Flutter would have turned both red. `flet-client` is compared with
+  `FLUTTER_RISCV64_MAIN_COMMIT` on riscv64.
+- The package names riscv64's flutter image by digest, and the reuse key contains that digest. A wrapper built on
+  another engine is never reused.
+- The `wrapper-smoke` gate runs on the exported package image, the one the wrapper reads. It used to rebuild the whole
+  package from the base directory (905 s and 1306 s in the last lanes) and graded that sibling. With a stand-in image
+  on the host it takes 2 to 3 s, passes a good one, fails a bad one and leaves no image behind. Base's directory now
+  goes right after the package build, and the package's layout after the smoke verdict.
+- `verify-artifact-copy-parity.sh` also reads the COPYs from `flutter-engine-src`, the stage that picks the flutter
+  image.
+- The licence list names riscv64's Flutter commit and its Flet lock, and the SBOM names the commit.
+- Measured under emulation in the current riscv64 image: the tool's first start takes 11.5 min from zero, 7.6 min with
+  resolved packages, and a second one 4 s. It starts offline as uid 1001. `flutter build linux --release` of Flet's
+  client takes 11.4 min.
+- Not proven: no chain has run with this, and the web client's build has not been shown to pass on riscv64. The engine
+  stage has to be rebuilt and pushed first, because the package takes the flutter image from the registry.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

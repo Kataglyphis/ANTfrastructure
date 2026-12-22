@@ -181,7 +181,8 @@ A layout weighs its image's blobs, not the unpacked size `nerdctl images` shows.
 - A stage marks its build done, then removes its parent's layout once no reader
   is left, before its own export.
 - A layout nobody reads is not written. riscv64's flutter is one: the package
-  build takes its engine by tag (`FLUTTER_ENGINE_FROM`).
+  build names the published image by digest (`FLUTTER_ENGINE_FROM`). So a
+  `--no-push` run does not package the flutter stage it built. Push that first.
 - `build-cross-stage.sh` has no stage range, so every layout counts as read.
 
 Two checks refuse instead of failing mid-`tar`. Before a no-push build, free
@@ -291,9 +292,10 @@ stage's current registry tag automatically.
 
 The cross lane is a sequence of separate `nerdctl build` invocations where each
 stage does `FROM ${BASE_IMAGE}`: `base → compiler → sdk → media → android →
-package → torch → wrapper → manifest`. On riscv64, `flutter` sits between `sdk` and `media`. See
-[the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine). The base-image handoff MUST NOT rely on a
-bare mutable tag, or a stage can silently consume a STALE locally-cached image.
+package → torch → wrapper → manifest`. riscv64 also builds `flutter`, beside `media` on `sdk`, and its package
+takes the SDK from there ([the riscv64 Flutter engine](consumer-image-contract.md#the-riscv64-flutter-engine)).
+The base-image handoff MUST NOT rely on a bare mutable tag, or a stage can silently consume a STALE
+locally-cached image.
 
 `--output type=image,name=...` does not reliably refresh the local containerd
 tag; BuildKit's default `FROM` prefers an already-present local image. So
@@ -867,25 +869,25 @@ The app wheelhouse (`05-frameworks/torch/build-app-wheelhouse.sh`) is built on t
 - `ARTIFACT_CONTEXT_ROOT` lets helpers consume previously saved artifacts from disk instead of pulling from a registry.
 - `ARTIFACT_CONTEXT_MODE=oci` resolves each `<arch>` within `ARTIFACT_CONTEXT_ROOT` as `oci-layout://...` (verified path for `out/local-oci/android/{arm64,riscv64}`).
 - One build still fails when consuming two named OCI contexts at once; the workaround is `runtime_artifact` as OCI layout + `runtime_base` as plain rootfs directory.
-- Each local stage context is deleted after the downstream build consumes it.
+- `base`'s directory goes right after the package build. `package`'s layout goes after the wrapper build and the [smoke verdict](#the-wrapper-smoke-gate-runs-beside-the-wrapper-build), its two readers.
 - `--manifest-only` (alias `--repair`) creates/pushes the manifest without rebuilding images — the recommended way to repair `:latest` from existing per-arch wrappers.
 
 ### The wrapper push runs beside the next build
 
-A wrapper push needs no CPU, and at 5 MiB/s a ~20 GB wrapper takes ~1.2 h (2026-10-20). Until
-2026-10-21 each arch's lane ended in that push, so the next arch started only after it.
+A wrapper push needs no CPU, and at 5 MiB/s a ~20 GB wrapper takes ~1.2 h. So it runs beside the
+next arch's build.
 
 - **Background pusher** (`lib-runtime-push.sh`, default `RUNTIME_ASYNC_PUSH=1`). The wrapper build
   queues its tag and returns, so the next arch's `base` starts at once. One pusher uploads the queue
   oldest first, one tag at a time, through `runtime_push_tag` and its retries. The index waits for
   the drain (`runtime_push_queue_finish`), and a failed push fails the lane there. A lane that fails
   earlier still lets the wrappers it built finish uploading; an interrupt stops the pusher.
-  `RUNTIME_ASYNC_PUSH=0` pushes inline, as before. Intermediate pushes (`--push-all`) stay inline,
+  `RUNTIME_ASYNC_PUSH=0` pushes inline. Intermediate pushes (`--push-all`) stay inline,
   since the next build pulls them.
 - **Gates beside the upload.** The content gates and then the smokes run for every arch at once
   while the uploads stream. Each arch's output is printed whole, in arch order, after its gate ends.
   `RUNTIME_GATE_JOBS=N` caps how many arches run at once; `1` runs them in turn and stops at the
-  first failure, as before. Content gates still all finish before any smoke starts.
+  first failure. Content gates still all finish before any smoke starts.
 - **What it does not change.** The arches still *build* one after another, but every wrapper stays
   local until the gates, so the disk gate sums the arches ([`build-cache-tiers.md` § 3.2](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches)). With the push out of the way, the lane's floor
   is the first build plus the summed upload. Parallel builds only help where builds outlast the
@@ -938,22 +940,21 @@ update`; the arches run side by side, so the lane waits for the slowest one.
 
 ### A failed arch re-runs alone
 
-On 2026-10-20 only riscv64 failed, yet the rerun rebuilt and re-uploaded amd64 and arm64 too (3–4 h),
-because the index accepted only children stamped with the current run-id (CON139). Since then a
-child is judged by **what built it**, not by the run that pushed it:
+A child is judged by **what built it**, not by the run that pushed it. So a rerun for one failed arch
+does not rebuild and upload the others:
 
 - **The build key.** Each wrapper carries `org.kataglyphis.build-key` beside its run-id: a sha256 over
   every build-context file `Dockerfile.base`, `Dockerfile.package` and `Dockerfile.torch` bind-mount
   or `COPY` (listed by `linux/scripts/runtime-build-key.py`), `versions.env` and `tool-pins.env`, the
-  arch's forwarded version args, the arch's android parent **digest**, and the wrapper knobs in
-  `lib-runtime-reuse.sh` (`APP_REF` resolved to a commit, `BUILD_TYPE`, the GPU pair, the wheels
-  delivery, …). The helper fails closed: a source with a variable, a glob, a whole-context bind or a
-  missing file gives no key, and an arch without a key is never reused.
+  arch's forwarded version args, the **digest** of its android parent and of riscv64's flutter image,
+  and the wrapper knobs in `lib-runtime-reuse.sh` (`APP_REF` resolved to a commit, `BUILD_TYPE`, the
+  GPU pair, the wheels delivery, …). The helper fails closed: a source with a variable, a glob, a
+  whole-context bind or a missing file gives no key, and an arch without a key is never reused.
 - **The plan.** `build-runtime-manifest.sh` reads the published index first. A published arch
   outside `--target-arches` joins this run's index only when its wrapper tag's key equals the key
-  this run computes for it; otherwise it is reported `stale` and the completeness gate refuses, as
-  before. So `--target-arches riscv64 --from-stage runtime` completes a 3-arch `:latest` whose
-  amd64 and arm64 children still match.
+  this run computes for it; otherwise it is reported `stale` and the completeness gate refuses.
+  So `--target-arches riscv64 --from-stage runtime` completes a 3-arch `:latest` whose amd64 and
+  arm64 children still match.
 - **Every gate reads every child.** Each reused child is pulled by its digest under its wrapper tag
   after the build loop; the content gate, the boot smoke and the image-env gate run over it as over a
   built one. Just before the index, `runtime_reuse_recheck` re-reads its key and digest from the
@@ -972,24 +973,20 @@ grep -nE '\[runtime-reuse\]' "$LOG"
 
 ### The wrapper-smoke gate runs beside the wrapper build
 
-The `wrapper-smoke` target (`Dockerfile.package`) and the wrapper (`Dockerfile.torch`) both build
-from the package image, and neither reads the other. The gate took 821–898 s on amd64 and
-1150–1265 s on arm64 (2026-10-21), and the wrapper build waited for it. Since 2026-10-21
-`runtime_build_chain` starts the gate in the background with its lines prefixed `[smoke <arch>]`,
-then builds the wrapper. Nothing of the arch ships before the gate's verdict: the wrapper's push (or
-the rootfs export) waits for it, and a red gate fails the arch. A failed wrapper build still collects
-the gate before it returns. `[runtime-timing] arch=<a> step=smoke-wait secs=<n>` shows how long the
-wrapper waited for it. `RUNTIME_SMOKE_OVERLAP=0` runs the gate first, as before.
+The `wrapper-smoke` target (`Dockerfile.package`) is a mandatory gate in `runtime_build_chain()`. It and
+the wrapper (`Dockerfile.torch`) both start from the package image, and neither reads the other. So the
+gate runs in the background, its lines prefixed `[smoke <arch>]`, while the wrapper builds.
 
-The `wrapper-smoke` target in `Dockerfile.package` is a mandatory gate in `runtime_build_chain()`.
-It builds after the package stage, reusing cached package layers, beside the wrapper build.
-`WRAPPER_SMOKE_GATE=0` skips it. `test-runtime-smoke-gate.sh` pins that it runs,
-`test-runtime-smoke-overlap.sh` that it gates.
+- It grades the package that ships. `SMOKE_BASE` names the finished package image, the one the wrapper
+  reads. The gate rebuilds nothing and leaves no image behind.
+- Nothing of the arch ships before its verdict: the push and the rootfs export wait, and a red gate
+  fails the arch. A failed wrapper build still collects the gate before it returns.
+- `[runtime-timing] arch=<a> step=smoke-wait secs=<n>` shows how long the wrapper waited for it.
+- `RUNTIME_SMOKE_OVERLAP=0` runs the gate first. `WRAPPER_SMOKE_GATE=0` skips it.
+- `test-runtime-smoke-gate.sh` pins that it runs, `test-runtime-smoke-overlap.sh` that it gates.
 
-Both wrapper entry points delegate to `_runtime_wrapper_then_ship`, which owns the build,
-failure reaping and smoke verdict before invoking either ship callback. The image callback
-queues the push; the rootfs callback exports first and then queues it. Keeping this sequence
-in one helper prevents the two publication paths from drifting apart.
+Both publication paths go through `_runtime_wrapper_then_ship`: the build, the verdict, then the push. The
+rootfs path exports before it pushes.
 
 ### Torch pin enforcement on GPU lines
 
@@ -1153,6 +1150,9 @@ nerdctl build --platform linux/amd64 \
   --build-arg FAST_UBUNTU_PORTS_MIRROR_URL=http://ports.ubuntu.com/ubuntu-ports/ \
   . 2>&1 | tee ./logs/build-logs/wrapper-smoke.log
 ```
+
+This builds the package stage first. `--build-arg SMOKE_BASE=<image>` grades a finished package image instead. A
+riscv64 build also needs `--build-arg FLUTTER_ENGINE_FROM=<flutter image>`, or it stops without a Flutter SDK.
 
 ## Centralized Version Management
 
@@ -1882,9 +1882,9 @@ reproduce here — [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md).
 
 ## Runtime lane helper commands
 
-Package builds and their smoke target resolve the android artifact through the same helper.
-A local context wins when enabled; otherwise an immutable android pin wins over the mutable
-artifact tag. Wrapper build, smoke wait and ship order are unchanged.
+The package build takes the android artifact from a local context when one is enabled, else from the
+immutable android pin, else from the mutable tag. On riscv64 it also reads the flutter image, always from
+the registry: `RUNTIME_FLUTTER_PIN_<arch>`, which a pushing chain exports, else the digest its tag names.
 
 Native ORT setup shares apt invocation and GPU launcher selection. CPU apt flags remain
 distinct from GPU flags, and installation failures propagate. The existing failed-update
