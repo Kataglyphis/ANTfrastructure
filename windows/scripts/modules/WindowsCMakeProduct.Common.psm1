@@ -799,7 +799,7 @@ function Invoke-CmakeProduct {
     $locking = @(Get-CmakeProductList -Config $Product.Settings -Path 'Build.StopProcesses')
     # A running copy of the product or its crash handler locks the files the build replaces.
     if ($locking.Count -gt 0) { Stop-Process -Name $locking -Force -ErrorAction SilentlyContinue }
-    $Product.Context = New-BuildContext -Workspace $Product.Workspace -LogDir $Product.LogDir -StopOnError
+    $Product.Context = New-BuildContext -Workspace $Product.Workspace -LogDir $Product.LogDir -StopOnError:(-not $Product.Options['ContinueOnError'])
     $context = $Product.Context
     Open-BuildLog -Context $context
     $unhandled = $false

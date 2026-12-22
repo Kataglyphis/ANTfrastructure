@@ -44,6 +44,8 @@ param(
     [ValidateRange(0, 1024)][int]$ParallelJobs = 0,
     [switch]$StageTests,
     [switch]$WarningCensus,
+    # Past a failed critical step too, so one local run lists every failure; the exit code is still 1.
+    [switch]$ContinueOnError,
     [hashtable]$HookArguments = @{}
 )
 
