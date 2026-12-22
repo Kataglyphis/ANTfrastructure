@@ -56,6 +56,10 @@
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
 
+## 2026-12-22 — The consumer scan no longer names a private repository
+
+- The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
+
 ## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
 
 - `run-pester-suite`'s `version` input defaults to empty. The script then reads `PESTER_VERSION` from the hub's
