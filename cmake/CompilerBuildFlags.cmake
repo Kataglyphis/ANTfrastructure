@@ -2,16 +2,15 @@
 # SPDX-License-Identifier: MIT
 
 # Pinned because auto-detection varies between clang-cl calls in one build and a .pcm then mismatches; tracks this repo's image VC Tools.
-set(MYPROJECT_CLANG_CL_MS_COMPATIBILITY_VERSION
-    "19.51.36231"
-    CACHE STRING "MSVC compatibility version clang-cl is pinned to (-fms-compatibility-version)")
+set(
+  MYPROJECT_CLANG_CL_MS_COMPATIBILITY_VERSION
+  "19.51.36231"
+  CACHE STRING
+  "MSVC compatibility version clang-cl is pinned to (-fms-compatibility-version)"
+)
 
 macro(myproject_strip_flag_from_var variable_name flag)
-  string(
-    REPLACE "${flag}"
-            ""
-            _myproject_updated_value
-            "${${variable_name}}")
+  string(REPLACE "${flag}" "" _myproject_updated_value "${${variable_name}}")
   set(${variable_name} "${_myproject_updated_value}")
 endmacro()
 
@@ -43,8 +42,9 @@ macro(myproject_apply_compiler_build_flags enable_sanitizer_address)
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3 -std=c++23 -DNDEBUG")
     set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -O3 -std=c++23 -DNDEBUG")
   elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND MSVC)
-    set(_MYPROJECT_CLANG_CL_SAFE_WARNINGS
-        "-fms-compatibility-version=${MYPROJECT_CLANG_CL_MS_COMPATIBILITY_VERSION} -fcolor-diagnostics -Wno-error=unused-command-line-argument -Wno-error=character-conversion -Wno-unknown-warning-option -Wno-error=unknown-warning-option"
+    set(
+      _MYPROJECT_CLANG_CL_SAFE_WARNINGS
+      "-fms-compatibility-version=${MYPROJECT_CLANG_CL_MS_COMPATIBILITY_VERSION} -fcolor-diagnostics -Wno-error=unused-command-line-argument -Wno-error=character-conversion -Wno-unknown-warning-option -Wno-error=unknown-warning-option"
     )
     myproject_strip_msvc_debug_runtime_flags()
     if(${enable_sanitizer_address})
@@ -52,8 +52,10 @@ macro(myproject_apply_compiler_build_flags enable_sanitizer_address)
     endif()
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /Od ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /O2 -DNDEBUG ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}")
-    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO
-        "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} /O2 -DNDEBUG ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}")
+    set(
+      CMAKE_CXX_FLAGS_RELWITHDEBINFO
+      "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} /O2 -DNDEBUG ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}"
+    )
   elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g -ggdb -std=c++23 -fcolor-diagnostics")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3 -DNDEBUG -std=c++23 -fcolor-diagnostics")

@@ -23,26 +23,31 @@ function(kataglyphis_declare_dependencies)
         # renovate: datasource=github-tags depName=abseil/abseil-cpp versioning=loose
         GIT_TAG 20260817.0
         GIT_SHALLOW 1
-        ${_system})
+        ${_system}
+      )
     elseif(_name STREQUAL "googletest")
       # The release asset, whose digest GitHub publishes; Renovate skips a hashed archive, so URL and hash move by hand.
       FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/releases/download/v1.18.0/googletest-1.18.0.tar.gz
         URL_HASH SHA256=6e3191c1455468b3fc35a417fb565c1c5071aee1b7e7f85e30cf48a98d37d8b5
-        EXCLUDE_FROM_ALL SYSTEM)
+        EXCLUDE_FROM_ALL
+        SYSTEM
+      )
     elseif(_name STREQUAL "GSL")
       FetchContent_Declare(
         GSL
         GIT_REPOSITORY https://github.com/microsoft/GSL.git
         # renovate: datasource=github-tags depName=microsoft/GSL
-        GIT_TAG v5.0.1)
+        GIT_TAG v5.0.1
+      )
     elseif(_name STREQUAL "Corrosion")
       # A commit, not v0.6.1: that tag lacks the CARGO_HOME and cxxbridge-cmd fixes; move to the first tag after it.
       FetchContent_Declare(
         Corrosion
         GIT_REPOSITORY https://github.com/corrosion-rs/corrosion.git
-        GIT_TAG c4786e7ae2d5ade784aca29448df362c874ed04e)
+        GIT_TAG c4786e7ae2d5ade784aca29448df362c874ed04e
+      )
     else()
       message(FATAL_ERROR "kataglyphis_declare_dependencies: the hub pins no '${_name}'.")
     endif()

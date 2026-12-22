@@ -8,25 +8,27 @@ include_guard(GLOBAL)
 include(GTestDiscovery)
 include(Sanitizers)
 
-option(KATAGLYPHIS_FUZZING_MODE
-       "Coverage-guided FuzzTest: its ASan and coverage on every target, the project's sanitizers off" OFF)
-option(KATAGLYPHIS_RELEASE_TESTS
-       "Also build the test suites, fuzz included in unit mode, in Release (the arm64 cross lane)" OFF)
+option(
+  KATAGLYPHIS_FUZZING_MODE
+  "Coverage-guided FuzzTest: its ASan and coverage on every target, the project's sanitizers off"
+  OFF
+)
+option(
+  KATAGLYPHIS_RELEASE_TESTS
+  "Also build the test suites, fuzz included in unit mode, in Release (the arm64 cross lane)"
+  OFF
+)
 
 # A macro: FuzzTest's flag setup writes CMAKE_<LANG>_FLAGS, which must reach the caller's directory scope.
 macro(kataglyphis_fuzztest_setup_flags fuzztest_source_dir)
   if(KATAGLYPHIS_FUZZING_MODE)
-    if(NOT
-       CMAKE_CXX_COMPILER_ID
-       MATCHES
-       ".*Clang"
-       OR MSVC)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES ".*Clang" OR MSVC)
       message(
-        FATAL_ERROR "KATAGLYPHIS_FUZZING_MODE needs clang with the GNU driver; FuzzTest has no clang-cl fuzzing engine")
+        FATAL_ERROR
+        "KATAGLYPHIS_FUZZING_MODE needs clang with the GNU driver; FuzzTest has no clang-cl fuzzing engine"
+      )
     endif()
-    if(myproject_ENABLE_SANITIZER_ADDRESS
-       OR myproject_ENABLE_SANITIZER_UNDEFINED
-       OR myproject_ENABLE_SANITIZER_THREAD)
+    if(myproject_ENABLE_SANITIZER_ADDRESS OR myproject_ENABLE_SANITIZER_UNDEFINED OR myproject_ENABLE_SANITIZER_THREAD)
       message(FATAL_ERROR "KATAGLYPHIS_FUZZING_MODE brings FuzzTest's own ASan; turn myproject's sanitizers off")
     endif()
     set(FUZZTEST_FUZZING_MODE ON)
@@ -41,23 +43,20 @@ endmacro()
 # Whether this tree builds FuzzTest and the suite: clang or clang-cl, Debug or a Release test tree, never under TSan.
 function(kataglyphis_fuzztest_enabled out_var)
   set(_enabled OFF)
-  if(BUILD_TESTING
-     AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
-     AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32)
-     AND NOT myproject_ENABLE_SANITIZER_THREAD
-     AND (CMAKE_BUILD_TYPE STREQUAL "Debug" OR (CMAKE_BUILD_TYPE STREQUAL "Release" AND KATAGLYPHIS_RELEASE_TESTS)))
+  if(
+    BUILD_TESTING
+    AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang"
+    AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32)
+    AND NOT myproject_ENABLE_SANITIZER_THREAD
+    AND (CMAKE_BUILD_TYPE STREQUAL "Debug" OR (CMAKE_BUILD_TYPE STREQUAL "Release" AND KATAGLYPHIS_RELEASE_TESTS))
+  )
     set(_enabled ON)
   endif()
-  set(${out_var}
-      ${_enabled}
-      PARENT_SCOPE)
+  set(${out_var} ${_enabled} PARENT_SCOPE)
 endfunction()
 
 function(_kataglyphis_fuzztest_compiled_targets dir out_var)
-  get_property(
-    _targets
-    DIRECTORY "${dir}"
-    PROPERTY BUILDSYSTEM_TARGETS)
+  get_property(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
   set(_found "")
   foreach(_target IN LISTS _targets)
     get_target_property(_type "${_target}" TYPE)
@@ -65,17 +64,12 @@ function(_kataglyphis_fuzztest_compiled_targets dir out_var)
       list(APPEND _found "${_target}")
     endif()
   endforeach()
-  get_property(
-    _subdirs
-    DIRECTORY "${dir}"
-    PROPERTY SUBDIRECTORIES)
+  get_property(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
   foreach(_subdir IN LISTS _subdirs)
     _kataglyphis_fuzztest_compiled_targets("${_subdir}" _sub_found)
     list(APPEND _found ${_sub_found})
   endforeach()
-  set(${out_var}
-      "${_found}"
-      PARENT_SCOPE)
+  set(${out_var} "${_found}" PARENT_SCOPE)
 endfunction()
 
 # Abseil's containers change layout under ASan, so abseil, FuzzTest and its fetches take the suite's ASan.
@@ -85,13 +79,7 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   endif()
   if(NOT TARGET kataglyphis_fuzztest_asan)
     add_library(kataglyphis_fuzztest_asan INTERFACE)
-    myproject_enable_sanitizers(
-      kataglyphis_fuzztest_asan
-      ON
-      OFF
-      OFF
-      OFF
-      OFF)
+    myproject_enable_sanitizers(kataglyphis_fuzztest_asan ON OFF OFF OFF OFF)
   endif()
   _kataglyphis_fuzztest_compiled_targets("${fuzztest_binary_dir}" _targets)
   FetchContent_GetProperties(abseil-cpp BINARY_DIR _abseil_binary_dir)
@@ -101,14 +89,8 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   endif()
   foreach(_target IN LISTS _targets)
     get_target_property(_libraries "${_target}" LINK_LIBRARIES)
-    if(NOT
-       "kataglyphis_fuzztest_asan"
-       IN_LIST
-       _libraries)
-      set_property(
-        TARGET "${_target}"
-        APPEND
-        PROPERTY LINK_LIBRARIES kataglyphis_fuzztest_asan)
+    if(NOT "kataglyphis_fuzztest_asan" IN_LIST _libraries)
+      set_property(TARGET "${_target}" APPEND PROPERTY LINK_LIBRARIES kataglyphis_fuzztest_asan)
     endif()
   endforeach()
 endfunction()
@@ -121,19 +103,22 @@ function(_kataglyphis_fuzztest_check_abseil_floor fuzztest_source_dir abseil_sou
   if(EXISTS "${_dependencies}")
     file(STRINGS "${_dependencies}" _tag_lines REGEX "${_tag_regex}")
   endif()
-  if(NOT
-     _tag_lines
-     MATCHES
-     "${_tag_regex}")
-    message(FATAL_ERROR "${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; "
-                        "check its Abseil before moving the pin")
+  if(NOT _tag_lines MATCHES "${_tag_regex}")
+    message(
+      FATAL_ERROR
+      "${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; "
+      "check its Abseil before moving the pin"
+    )
   endif()
   set(_wanted "${CMAKE_MATCH_1}")
 
   set(_config "${abseil_source_dir}/absl/base/config.h")
   if(NOT abseil_source_dir OR NOT EXISTS "${_config}")
-    message(FATAL_ERROR "No populated FetchContent abseil-cpp (no ${_config}); "
-                        "declare and populate Abseil before kataglyphis_add_fuzztest")
+    message(
+      FATAL_ERROR
+      "No populated FetchContent abseil-cpp (no ${_config}); "
+      "declare and populate Abseil before kataglyphis_add_fuzztest"
+    )
   endif()
   file(STRINGS "${_config}" _lts_lines REGEX "^#define[ \t]+ABSL_LTS_RELEASE_(VERSION|PATCH_LEVEL)[ \t]+[0-9]+")
   set(_version "")
@@ -150,8 +135,11 @@ function(_kataglyphis_fuzztest_check_abseil_floor fuzztest_source_dir abseil_sou
   endif()
   set(_have "${_version}.${_patch}")
   if(_have VERSION_LESS _wanted)
-    message(FATAL_ERROR "Abseil ${_have} is older than the ${_wanted} FuzzTest pins in ${_dependencies}; "
-                        "the first abseil-cpp declaration wins, so raise the consumer's tag")
+    message(
+      FATAL_ERROR
+      "Abseil ${_have} is older than the ${_wanted} FuzzTest pins in ${_dependencies}; "
+      "the first abseil-cpp declaration wins, so raise the consumer's tag"
+    )
   endif()
   message(STATUS "Abseil ${_have} meets FuzzTest's absl_TAG ${_wanted}")
 endfunction()
@@ -170,42 +158,29 @@ endfunction()
 # Adds FuzzTest (and its ANTLR, RE2 and grammar fetches) out of the default and install graphs; needs abseil declared first.
 function(kataglyphis_add_fuzztest fuzztest_source_dir)
   include(FetchContent)
-  set(FUZZTEST_FUZZING_MODE
-      ${KATAGLYPHIS_FUZZING_MODE}
-      CACHE BOOL "Set from KATAGLYPHIS_FUZZING_MODE (KataglyphisFuzzTest.cmake)" FORCE)
-  set(RE2_INSTALL
-      OFF
-      CACHE BOOL "No install rules for FuzzTest's RE2" FORCE)
-  set(ANTLR_BUILD_CPP_TESTS
-      OFF
-      CACHE BOOL "Skip the ANTLR runtime's own tests" FORCE)
+  set(
+    FUZZTEST_FUZZING_MODE
+    ${KATAGLYPHIS_FUZZING_MODE}
+    CACHE BOOL
+    "Set from KATAGLYPHIS_FUZZING_MODE (KataglyphisFuzzTest.cmake)"
+    FORCE
+  )
+  set(RE2_INSTALL OFF CACHE BOOL "No install rules for FuzzTest's RE2" FORCE)
+  set(ANTLR_BUILD_CPP_TESTS OFF CACHE BOOL "Skip the ANTLR runtime's own tests" FORCE)
   if(WIN32)
     # ANTLR's static-CRT default would put its objects on another runtime than the project's /MD.
-    set(WITH_STATIC_CRT
-        OFF
-        CACHE BOOL "The ANTLR runtime on the dynamic CRT" FORCE)
-    set(ANTLR_BUILD_SHARED
-        OFF
-        CACHE BOOL "Static-only ANTLR runtime" FORCE)
+    set(WITH_STATIC_CRT OFF CACHE BOOL "The ANTLR runtime on the dynamic CRT" FORCE)
+    set(ANTLR_BUILD_SHARED OFF CACHE BOOL "Static-only ANTLR runtime" FORCE)
   endif()
 
   set(_binary_dir "${CMAKE_CURRENT_BINARY_DIR}/FUZZTEST")
-  add_subdirectory(
-    "${fuzztest_source_dir}"
-    "${_binary_dir}"
-    EXCLUDE_FROM_ALL
-    SYSTEM)
+  add_subdirectory("${fuzztest_source_dir}" "${_binary_dir}" EXCLUDE_FROM_ALL SYSTEM)
   # Fails the configure below FuzzTest's absl_TAG, before generate reports it as a missing absl:: target.
   FetchContent_GetProperties(abseil-cpp SOURCE_DIR _abseil_source_dir)
   _kataglyphis_fuzztest_check_abseil_floor("${fuzztest_source_dir}" "${_abseil_source_dir}")
 
   # json_grammar runs a target-arch generator at build time, which a cross build cannot; no suite uses grammars.
-  foreach(
-    _grammar_target
-    json_grammar
-    antlr4_static
-    antlr4_shared
-    grammar_domain_code_generator)
+  foreach(_grammar_target json_grammar antlr4_static antlr4_shared grammar_domain_code_generator)
     if(TARGET ${_grammar_target})
       set_target_properties(${_grammar_target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
     endif()
@@ -235,12 +210,7 @@ endfunction()
 
 # kataglyphis_add_fuzz_suite(<target> SOURCES <src>... [LINK <lib>...] [WORKING_DIRECTORY <dir>]): one suite, ctest-registered.
 function(kataglyphis_add_fuzz_suite target)
-  cmake_parse_arguments(
-    _FUZZ
-    ""
-    "WORKING_DIRECTORY"
-    "SOURCES;LINK"
-    ${ARGN})
+  cmake_parse_arguments(_FUZZ "" "WORKING_DIRECTORY" "SOURCES;LINK" ${ARGN})
   if(_FUZZ_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "kataglyphis_add_fuzz_suite(${target}): unexpected argument(s) '${_FUZZ_UNPARSED_ARGUMENTS}'")
   endif()
@@ -248,8 +218,11 @@ function(kataglyphis_add_fuzz_suite target)
     message(FATAL_ERROR "kataglyphis_add_fuzz_suite(${target}): SOURCES is empty")
   endif()
   if(NOT COMMAND link_fuzztest)
-    message(FATAL_ERROR "kataglyphis_add_fuzz_suite(${target}): call kataglyphis_add_fuzztest first "
-                        "(and only where kataglyphis_fuzztest_enabled says ON)")
+    message(
+      FATAL_ERROR
+      "kataglyphis_add_fuzz_suite(${target}): call kataglyphis_add_fuzztest first "
+      "(and only where kataglyphis_fuzztest_enabled says ON)"
+    )
   endif()
 
   add_executable(${target} ${_FUZZ_SOURCES})

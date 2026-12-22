@@ -17,11 +17,15 @@ function(kataglyphis_register_gtest_target test_target)
     "${_kataglyphis_options}"
     "${_kataglyphis_one_value_args}"
     "${_kataglyphis_multi_value_args}"
-    ${ARGN})
+    ${ARGN}
+  )
 
   if(KATAGLYPHIS_GTEST_UNPARSED_ARGUMENTS)
-    message(FATAL_ERROR "kataglyphis_register_gtest_target(${test_target}): unexpected argument(s) "
-                        "'${KATAGLYPHIS_GTEST_UNPARSED_ARGUMENTS}'")
+    message(
+      FATAL_ERROR
+      "kataglyphis_register_gtest_target(${test_target}): unexpected argument(s) "
+      "'${KATAGLYPHIS_GTEST_UNPARSED_ARGUMENTS}'"
+    )
   endif()
 
   if(NOT TARGET ${test_target})
@@ -40,9 +44,7 @@ function(kataglyphis_register_gtest_target test_target)
   endif()
 
   # clang-cl ASan/UBSan binaries die with 0xc0000135 in the discovery run, outside CTest's environment.
-  if(WIN32
-     AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
-     AND MSVC)
+  if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND MSVC)
     set(_kataglyphis_use_discovery OFF)
   endif()
 
@@ -50,18 +52,16 @@ function(kataglyphis_register_gtest_target test_target)
     message(STATUS "kataglyphis_register_gtest_target: gtest_discover_tests for ${test_target}.")
 
     # PRE_TEST discovers in the ctest phase, not as a build step, which Windows runtime paths and ASan need.
-    set(_kataglyphis_discover_args
-        ${test_target}
-        DISCOVERY_TIMEOUT
-        ${KATAGLYPHIS_GTEST_DISCOVERY_TIMEOUT}
-        DISCOVERY_MODE
-        PRE_TEST)
+    set(
+      _kataglyphis_discover_args
+      ${test_target}
+      DISCOVERY_TIMEOUT
+      ${KATAGLYPHIS_GTEST_DISCOVERY_TIMEOUT}
+      DISCOVERY_MODE
+      PRE_TEST
+    )
     if(KATAGLYPHIS_GTEST_WORKING_DIRECTORY)
-      list(
-        APPEND
-        _kataglyphis_discover_args
-        WORKING_DIRECTORY
-        "${KATAGLYPHIS_GTEST_WORKING_DIRECTORY}")
+      list(APPEND _kataglyphis_discover_args WORKING_DIRECTORY "${KATAGLYPHIS_GTEST_WORKING_DIRECTORY}")
     endif()
 
     gtest_discover_tests(${_kataglyphis_discover_args})
@@ -90,10 +90,12 @@ function(kataglyphis_register_gtest_target test_target)
     # One entry a directory: ENVIRONMENT's "PATH=a;b" splits at its own semicolons and leaves PATH=a alone.
     set_property(
       TEST ${test_target}
-      PROPERTY ENVIRONMENT_MODIFICATION
-               "PATH=path_list_prepend:${_kataglyphis_compiler_dir}"
-               "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/lib"
-               "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/bin"
-               "PATH=path_list_prepend:$<TARGET_FILE_DIR:${test_target}>")
+      PROPERTY
+        ENVIRONMENT_MODIFICATION
+          "PATH=path_list_prepend:${_kataglyphis_compiler_dir}"
+          "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/lib"
+          "PATH=path_list_prepend:${CMAKE_BINARY_DIR}/bin"
+          "PATH=path_list_prepend:$<TARGET_FILE_DIR:${test_target}>"
+    )
   endif()
 endfunction()
