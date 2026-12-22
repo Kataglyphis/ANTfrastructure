@@ -369,7 +369,7 @@
    ]
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -472,7 +472,7 @@
    "note": "covers the cross fallback only"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]

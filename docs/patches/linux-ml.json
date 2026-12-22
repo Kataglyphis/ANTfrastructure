@@ -121,7 +121,7 @@
    ]
   },
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -197,7 +197,7 @@
    "note": "found by reading; no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "add your own review comment, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -416,7 +416,7 @@
    ]
   },
   "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
-  "next": "mark it ready",
+  "next": "get cla/google green (the Claude co-author trailer fails it), then mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -471,7 +471,7 @@
    "note": "the policy minimum; the C API copy is our packaging"
   },
   "retired_by": "LITERT_VERSION at the first release with the neon2sse fix",
-  "next": "mark it ready",
+  "next": "get cla/google green (the Claude co-author trailer fails it), then mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]

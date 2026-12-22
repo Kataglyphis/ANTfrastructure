@@ -21,7 +21,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo1"
   ]
@@ -174,7 +174,7 @@
    "note": "new test fails without the fix on an RTX 2080"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo7"
   ]
@@ -229,7 +229,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo9"
   ]
@@ -277,7 +277,7 @@
    "note": "not rebuilt for ARM64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo11"
   ]
@@ -436,7 +436,7 @@
    ]
   },
   "retired_by": "n/a: CUTLASS follows ORT's deps.txt, no fix yet",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo18"
   ]
@@ -636,7 +636,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]

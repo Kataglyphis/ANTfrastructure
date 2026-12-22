@@ -20,7 +20,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -96,7 +96,7 @@
    "note": "not built on `main`; #34516 covers only x64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the guard",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed"
   ]
@@ -145,7 +145,7 @@
    "note": "not rebuilt with the fix on `main`"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
-  "next": "mark it ready; sign the CLA if the bot asks",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -323,7 +323,7 @@
    ]
   },
   "retired_by": "ORT_QNN_EP_VERSION at the first release without the import",
-  "next": "sign the CLA, then mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
   ]
@@ -395,7 +395,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance",
-  "next": "mark it ready; ask GenAI to re-pin after the merge",
+  "next": "address review feedback; ask GenAI to re-pin after the merge",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
   ]

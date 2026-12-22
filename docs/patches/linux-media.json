@@ -163,7 +163,7 @@
    ]
   },
   "retired_by": "LIBVPL_VERSION at the release that sets CXX_LIB",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-media.md#64-libvpl-cxx_lib-is-never-set"
   ]
