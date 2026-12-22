@@ -2768,27 +2768,14 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
       `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) in source since 2026-12-21: `verify-test-reports.py
       --no-skips` over repeated `--junit`, so AccelerANTgine's `check-junit-skips.py` can go.
-- [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
-      since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
-      and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
-      ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
-      `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
-      inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
-      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
-      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
-      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
-      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
-      the hub's Windows lane runs the new Pester suites once.
-- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
-      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
-      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
-      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
-      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
-      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
-      consumer adoption PRs carry the renames, each in its own repo.
-
 ## Open — hub tooling and the dev host
 
+- [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
+      `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
+      (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there
+      raises the shingles that unit shares with unrelated files. Writing that line as concatenation splits the file
+      into 45 units and reveals a 26-shingle pair of its two plan tests. Done when the masker reads the quotes and that
+      pair is folded or allowed with a reason, with a recipe for the masker.
 - [ ] **CON354 — no assertion-free suite may pass as a test** [S, ★★]. Found 2026-12-20:
       `linux/scripts/tests/test-workspace-fixture.sh` matches the suite discovery glob but only defines
       `t_fixture_workspace_init`; the runner prints its name and counts a green suite with no assertion.
