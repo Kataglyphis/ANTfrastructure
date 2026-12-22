@@ -486,7 +486,7 @@ function Write-BuildLog { }
 
 Describe 'Invoke-CmakeProduct' {
 
-    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step, and returns 0 when green, the CI cache around every step' {
+    It 'returns 1 after a failed gate with every later step run, stops at a failed critical step unless -ContinueOnError, and returns 0 when green, the CI cache around every step' {
         $prelude = @'
 function Get-CmakeProductStepPlan { param($Product) $State.Plan }
 function Write-CmakeProductBanner { param($Product) }
@@ -503,12 +503,15 @@ function Save-CiCompilerCache { param($Restored) $State.Calls.Add("save $($Resto
             @{ Plan = @((& $step 'one' 'Pass' $false), (& $step 'two' 'Fail' $true), (& $step 'three' 'Pass' $false))
                 Code = 1; Calls = 'one|two'; Failed = 'two'; Log = "Unhandled critical error: Critical step 'two' failed: two broke" }
             @{ Plan = @((& $step 'one' 'Pass' $true), (& $step 'two' 'Pass' $false)); Code = 0; Calls = 'one|two'; Failed = ''; Log = 'Windows build orchestration completed\.' }
+            @{ Plan = @((& $step 'one' 'Pass' $false), (& $step 'two' 'Fail' $true), (& $step 'three' 'Pass' $false)); Options = @{ ContinueOnError = $true }
+                Code = 1; Calls = 'one|two|three'; Failed = 'two'; Log = 'completed with failures \(1 steps failed\)\.' }
         )
         foreach ($case in $cases) {
             Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Invoke-CmakeProduct', 'Invoke-CmakeProductPlanStep', 'Get-CmakeProductList' `
                 -Prelude $prelude -FixtureState (New-TestCallState -Properties @{ Plan = $case.Plan }) -Body { param($state)
                 Invoke-InTestDir { param($dir)
-                    $product = [pscustomobject]@{ Context = $null; Settings = @{ Build = @{ StopProcesses = @('product', 'crash') } }; Workspace = $dir; LogDir = 'logs' }
+                    $product = [pscustomobject]@{ Context = $null; Settings = @{ Build = @{ StopProcesses = @('product', 'crash') } }; Workspace = $dir; LogDir = 'logs'
+                        Options = $(if ($case.ContainsKey('Options')) { $case.Options } else { @{} }) }
                     Invoke-WithEnv @{ CTEST_NO_TESTS_ACTION = $null } {
                         Assert-Equal $case.Code (Invoke-MutCmakeProduct -Product $product 3>$null 6>$null)
                         Assert-Equal 'error' $env:CTEST_NO_TESTS_ACTION 'so ctest fails a tree that registered no test'

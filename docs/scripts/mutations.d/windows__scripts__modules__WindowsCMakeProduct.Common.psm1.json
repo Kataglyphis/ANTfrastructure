@@ -190,5 +190,13 @@
   "replace": "Sign = $false; SigningRoot",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "the MSIX would ship unsigned even where the workspace holds the certificate"
+ },
+ {
+  "id": "windows-lane.cmake-product-continue-on-error",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "-StopOnError:(-not $Product.Options['ContinueOnError'])",
+  "replace": "-StopOnError",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "-ContinueOnError would still end the run at the first failed critical step, hiding every later failure"
  }
 ]
