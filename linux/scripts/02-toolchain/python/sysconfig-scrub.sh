@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps a compiler-cache launcher and libpython out of CPython's sysconfig, which downstream builds read: docs/build-cache-tiers.md#the-cpython-sysconfig-names-no-launcher
+# Keeps a compiler-cache launcher and libpython out of CPython's sysconfig, which downstream builds read. This gate does not read python-X.Y.pc or pythonX.Y-config. docs/build-cache-tiers.md#the-cpython-sysconfig-names-no-launcher
 
 # The sysconfig text files: the module, its JSON twin and the config Makefile.
 python_sysconfig_text_files() {

@@ -264,6 +264,7 @@ class ProbeDependencyTests(unittest.TestCase):
         dockerfile = (SCRIPTS.parent / "Dockerfile.torch").read_text()
         self.assertIn("COPY linux/scripts/06-packaging/free-threaded-probe-deps.json /opt/scripts/packaging/free-threaded-probe-deps.json", dockerfile)
         self.assertIn('TARGETARCH="${TARGETARCH}" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh', dockerfile)
+        self.assertIn("id=ft-probe-deps-v2-${TARGETARCH}", dockerfile)
         builder = (SCRIPTS / "06-packaging/build-free-threaded-probe-deps.sh").read_text()
         self.assertIn('--numpy-version "${PY_NUMPY_VERSION:?missing NumPy pin}" --arch "${arch}" --core "${core}"', builder)
         self.assertIn('export CC="${launcher} ${CC:-gcc}" CXX="${launcher} ${CXX:-g++}"', builder)

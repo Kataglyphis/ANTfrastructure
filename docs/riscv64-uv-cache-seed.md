@@ -15,7 +15,9 @@ The free-threaded seed pass fails while building NumPy. Meson reports
 
 ## Cause
 
-Meson links that probe against the free-threaded `libpython`. The new executable has no RUNPATH.
+Meson links that probe against the free-threaded `libpython`, because
+[a leaked `LIBPYTHON`](linux-cross-failures.md#could-not-run-sizeof-test-binary) tells it to. The new
+executable has no RUNPATH.
 The interpreter's private RUNPATH does not transfer to it. The image loader path names the GIL
 prefix, but not `/opt/python-freethreaded/lib`. The probe therefore exits before Meson reads its
 result.
@@ -24,8 +26,11 @@ result.
 
 `seed_sync()` reads `LIBDIR` from the selected venv interpreter. It prepends that directory to
 `LD_LIBRARY_PATH` for the uv subprocess only. Existing entries stay in place, and duplicates are
-not added. Both build and proof syncs use this path. The shipped image ENV, sysconfig and wheel
-RUNPATHs stay unchanged.
+not added. Both build and proof syncs use this path. The shipped image ENV and wheel RUNPATHs stay
+unchanged.
+
+The torch stage takes the leak out before the seed runs, so the path is only a second net. Under it, a
+tree that still leaks builds its wheels, and they link libpython.
 
 ## Proof
 
