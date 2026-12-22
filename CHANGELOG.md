@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — One MSI test fixture
+
+- `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
+  and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
