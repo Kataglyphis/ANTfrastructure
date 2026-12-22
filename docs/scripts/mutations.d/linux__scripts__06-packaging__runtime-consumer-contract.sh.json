@@ -526,5 +526,13 @@
   "replace": "  local row=\"$1\" probe=\"$2\" arch=\"$3\" want have\n",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "the ESP add-on's smoke passes no arch, and under set -u the unset argument ends it before it judges its row"
+ },
+ {
+  "id": "probe.ort-crate-env-loaded-from",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "FACT ort-loaded-from)\"",
+  "replace": "FACT ort-lib-real)\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the resolved path is right even when the loader took a link in a folder without provider libraries"
  }
 ]
