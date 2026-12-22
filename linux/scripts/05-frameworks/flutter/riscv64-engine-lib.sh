@@ -12,11 +12,29 @@ re_die() { re_log "ERROR: $*"; exit 1; }
 # A full commit is the only reproducible ref; a branch or a short hash can move.
 re_valid_commit() { printf '%s' "$1" | grep -q -e '^[0-9a-f]\{40\}$'; }
 
+# <checkout>: a killed run leaves Git's locks in the cache mount, and every later run would stop at them.
+re_drop_locks() { rm -f -- "$1"/.git/*.lock; }
+
+# <.git>: whether HEAD names a commit that is there; a clone or fetch that broke off leaves none.
+re_has_commit() { git --git-dir="$1" rev-parse -q --verify 'HEAD^{commit}' >/dev/null 2>&1; }
+
+# <dir>...: gclient takes a checkout without a commit for a finished one and stops at it on every retry.
+re_drop_unborn_checkouts() {
+  local git_dir
+  while IFS= read -r git_dir; do
+    if ! re_has_commit "${git_dir}"; then
+      re_log "${git_dir} has no commit; it is fetched again"
+      rm -rf -- "${git_dir:?}"
+    fi
+  done < <(find "$@" -name .git -prune -print 2>/dev/null)
+}
+
 # <commit> <root>: the flutter checkout at exactly that commit, fetched shallow.
 re_checkout() {
   local commit="$1" root="$2"
   re_valid_commit "${commit}" || re_die "commit must be 40 lowercase hex, got '${commit}'"
   mkdir -p "${root}"
+  re_drop_locks "${root}"
   git -C "${root}" init -q
   if git -C "${root}" remote get-url origin >/dev/null 2>&1; then
     git -C "${root}" remote set-url origin "${RE_UPSTREAM}"
@@ -123,7 +141,9 @@ re_depot_tools_pin() {
 re_depot_tools() {
   local root="$1" work="$2" pin
   pin="$(re_depot_tools_pin "${root}/DEPS")" || re_die "no depot_tools pin in ${root}/DEPS"
-  if [ ! -d "${work}/depot_tools/.git" ]; then
+  re_drop_locks "${work}/depot_tools"
+  if ! re_has_commit "${work}/depot_tools/.git"; then
+    rm -rf -- "${work:?}/depot_tools"
     git clone -q "${RE_DEPOT_TOOLS}" "${work}/depot_tools"
   fi
   git -C "${work}/depot_tools" checkout -q -f --detach "${pin}"
@@ -190,7 +210,8 @@ re_parse_options() {
 re_gclient_sync() {
   local root="$1" jobs="$2"
   re_gclient_spec "${root}"
-  re_run_logged "${root}" "${root}/gclient-sync.log" "gclient sync" gclient sync --no-history --jobs "${jobs}"
+  re_drop_unborn_checkouts "${root}/engine" "${root}/third_party"
+  re_run_logged "${root}" "${root}/gclient-sync.log" "gclient sync" gclient sync --no-history --break_repo_locks --jobs "${jobs}"
   if [ ! -x "${root}/third_party/ninja/ninja" ]; then
     re_die "gclient sync left no ninja binary"
   fi

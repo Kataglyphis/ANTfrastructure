@@ -8,10 +8,8 @@ LIB="${FLUTTER_DIR}/riscv64-engine-lib.sh"
 SMOKE="${FLUTTER_DIR}/smoke-riscv64-flutter.sh"
 GOOD="d2ed487e5b1552fb14459160f83229151411779a"
 DEPOT_PIN="580b4ff3f5cd0dcaa2eacda28cefe0f45320e8f7"
-STORE_FILES="linux-riscv64/artifacts.zip linux-riscv64/font-subset.zip linux-riscv64/impeller_sdk.zip
-linux-riscv64/linux-riscv64-embedder.zip linux-riscv64-debug/linux-riscv64-flutter-gtk.zip
-linux-riscv64-profile/linux-riscv64-flutter-gtk.zip linux-riscv64-release/linux-riscv64-flutter-gtk.zip
-flutter_patched_sdk.zip flutter_patched_sdk_product.zip"
+# Every program the smoke asks an engine archive for, in one stand-in archive.
+ENGINE_PROGRAMS="flutter_tester font-subset lib/libimpeller.so libflutter_engine.so libflutter_linux_gtk.so"
 LOCK="${FLUTTER_DIR}/riscv64-engine.lock"
 VERSION="3.51.0-1.0.pre"
 # The fixture SDK's engine content hash and Dart revision, and the files on Google's host it then needs, each with its place in the store.
@@ -24,27 +22,32 @@ $(for name in "flutter/${ENGINE}/engine_stamp.json" "flutter/${ENGINE}/sky_engin
   printf 'flutter_infra_release/%s flutter_infra_release/%s\n' "${name}" "${name}"
 done)"
 
+# The archives the static smoke checks, from its own table.
+engine_archives() { sed -n '/^ENGINE_ARCHIVES="/,/"$/p' "${SMOKE}" | sed 's/^ENGINE_ARCHIVES="//; s/"$//; s/ .*//'; }
+
 # Each call runs in its own bash, so a die exits that process and the library's options never reach this suite.
 re_lib() { bash -c 'source "$1"; shift; "$@"' _ "${LIB}" "$@"; }
 
-# <path> <e_machine>: a zip holding bin/dart with a 64-bit little-endian ELF header for that machine.
-dart_zip() {
+# <path> <e_machine> <member>...: a zip of one text file and those programs, each a 64-bit little-endian ELF header for that machine.
+elf_zip() {
   mkdir -p "$(dirname "$1")"
-  python3 - "$1" "$2" <<'PY'
+  python3 - "$@" <<'PY'
 import struct
 import sys
 import zipfile
 
 elf = b"\x7fELF" + bytes([2, 1, 1]) + bytes(9) + struct.pack("<HH", 2, int(sys.argv[2])) + bytes(44)
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("dart-sdk/bin/dart", elf)
+    z.writestr("LICENSE", "text")
+    for member in sys.argv[3:]:
+        z.writestr(member, elf)
 PY
 }
 
 # <file> <path on Google's host> <e_machine>: that hosted file's stand-in, the Dart SDK with a dart for that machine, any other holding its own path.
 hosted_file() {
   mkdir -p "$(dirname "$1")"
-  if [ "$2" = "${DART_ON_HOST}" ]; then dart_zip "$1" "$3"; else printf '%s\n' "$2" > "$1"; fi
+  if [ "$2" = "${DART_ON_HOST}" ]; then elf_zip "$1" "$3" dart-sdk/bin/dart; else printf '%s\n' "$2" > "$1"; fi
 }
 
 # <root> [zip]: a fake engine build tree with one file per archive the flutter tool requests, each holding its own path or a copy of that zip.
@@ -94,10 +97,11 @@ smoke_fixture() {
     hosted_file "${dir}/storage/${to}" "${from}" "${machine}"
     printf '%s %s\n' "$(sha256sum < "${dir}/storage/${to}" | cut -d' ' -f1)" "${from}" >> "${dir}/lock"
   done <<< "${HOSTED}"
-  t_zip "${dir}/any.zip" placeholder
-  for name in ${STORE_FILES}; do
+  # shellcheck disable=SC2086 # one argument per program
+  elf_zip "${dir}/any.zip" 243 ${ENGINE_PROGRAMS}
+  while read -r name; do
     install -D "${dir}/any.zip" "${store}/${name}"
-  done
+  done < <(engine_archives)
   printf '%s\n' "${commit}"
 }
 
@@ -155,6 +159,27 @@ checkout_with_upstream() { bash -c 'set -euo pipefail; source "$1"; RE_UPSTREAM=
 t_assert_ok checkout_with_upstream "${hook_src}" "${hook_commit}" "${hook_root}"
 t_assert_eq "${hook_commit}" "$(git -C "${hook_root}" rev-parse HEAD)" "checkout is the commit"
 
+t_case "a run after a killed one gets past Git's locks in the cached checkout"
+touch "${hook_root}/.git/index.lock" "${hook_root}/.git/shallow.lock"
+t_assert_ok checkout_with_upstream "${hook_src}" "${hook_commit}" "${hook_root}"
+
+t_case "a checkout without a commit is dropped before gclient sees it, a finished one stays"
+half="$(t_mktemp -d)"
+git init -q "${half}/engine/src/broken"; echo partial > "${half}/engine/src/broken/file"
+git clone -q "${hook_src}" "${half}/third_party/finished"
+t_assert_contains "$(re_lib re_drop_unborn_checkouts "${half}/engine" "${half}/third_party" "${half}/absent" 2>&1)" "${half}/engine/src/broken/.git has no commit"
+t_assert_eq "no yes yes" "$(for p in engine/src/broken/.git engine/src/broken/file third_party/finished/.git; do [ -e "${half}/${p}" ] && echo yes || echo no; done | tr '\n' ' ' | sed 's/ $//')"
+
+t_case "a depot_tools clone that was killed half-way is made again"
+tools="$(t_mktemp -d)"
+printf "  'engine/src/flutter/third_party/depot_tools':\n    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '%s',\n" "${hook_commit}" > "${tools}/DEPS"
+depot_tools_from() { bash -c 'set -euo pipefail; source "$1"; RE_DEPOT_TOOLS="$2"; re_depot_tools "$3" "$3/work"' _ "${LIB}" "file://${hook_src}" "${tools}"; }
+git init -q "${tools}/work/depot_tools"; echo partial > "${tools}/work/depot_tools/file"
+t_assert_ok depot_tools_from
+t_assert_eq "${hook_commit}" "$(git -C "${tools}/work/depot_tools" rev-parse HEAD)" "the clone is the pinned commit"
+touch "${tools}/work/depot_tools/.git/index.lock"
+t_assert_ok depot_tools_from
+
 t_case "re_ninja_targets lists the upstream targets for each config and refuses an unknown one"
 t_assert_eq "flutter/build/archives:artifacts flutter/tools/font_subset flutter/shell/platform/linux:flutter_gtk flutter/impeller/toolkit/interop:sdk flutter/build/archives:embedder flutter/build/archives:flutter_patched_sdk" \
   "$(re_lib re_ninja_targets linux_debug_riscv64 | tr '\n' ' ' | sed 's/ $//')" "debug targets"
@@ -176,11 +201,8 @@ out_root="$(t_mktemp -d)"
 fake_out_tree "${out_root}"
 store="$(t_mktemp -d)/store"
 t_assert_ok re_lib re_publish "${out_root}" "${store}"
-published=0
-for name in ${STORE_FILES}; do
-  if [ -f "${store}/${name}" ]; then published=$((published + 1)); fi
-done
-t_assert_eq "9" "${published}" "archives published"
+t_assert_eq "$(engine_archives | sort)" "$(cd "${store}" && find . -name '*.zip' | sed 's|^\./||' | sort)" "every archive the smoke checks is published, and no other"
+t_assert_eq 9 "$(engine_archives | wc -l)" "archives the flutter tool asks for"
 t_assert_eq "linux_debug_riscv64/zip_archives/flutter_patched_sdk.zip" "$(cat "${store}/flutter_patched_sdk.zip")" "debug patched SDK at the store's root"
 t_assert_eq "linux_release_riscv64/zip_archives/flutter_patched_sdk_product/flutter_patched_sdk_product.zip" \
   "$(cat "${store}/flutter_patched_sdk_product.zip")" "release patched SDK is the product one"
@@ -278,6 +300,13 @@ smoke_refuses() {
 t_case "the static smoke refuses each defect that stopped the image lane hours later"
 smoke_refuses "dart in the Dart SDK is riscv64" 62
 smoke_refuses "store has a valid linux-riscv64/artifacts.zip" 243 "printf 'not a zip' > \"\$1/storage/flutter_infra_release/flutter/${ENGINE}/linux-riscv64/artifacts.zip\""
+_archive="flutter_infra_release/flutter/${ENGINE}/linux-riscv64/artifacts.zip"
+elf_zip "${good_dir}/x86.zip" 62 gen_snapshot flutter_tester
+smoke_refuses "store has a valid linux-riscv64/artifacts.zip" 243 "cp ${good_dir}/x86.zip \"\$1/storage/${_archive}\""
+elf_zip "${good_dir}/tool-missing.zip" 243 gen_snapshot
+smoke_refuses "store has a valid linux-riscv64/artifacts.zip" 243 "cp ${good_dir}/tool-missing.zip \"\$1/storage/${_archive}\""
+t_zip "${good_dir}/empty.zip"
+smoke_refuses "store has a valid flutter_patched_sdk.zip" 243 "cp ${good_dir}/empty.zip \"\$1/storage/${_archive%/*/*}/flutter_patched_sdk.zip\""
 smoke_refuses "store has the locked sky_engine.zip" 243 "printf x >> \"\$1/storage/flutter_infra_release/flutter/${ENGINE}/sky_engine.zip\""
 smoke_refuses "SDK carries its version as a tag" 243 "git -C \"\$1/sdk\" tag -d ${VERSION} > /dev/null"
 smoke_refuses "SDK holds source only, no program" 243 'mkdir "$1/sdk/third_party"; cp "$1/checkout/third_party/ninja/ninja" "$1/sdk/third_party/"'
@@ -371,7 +400,8 @@ net="$(t_mktemp -d)"
 t_fake_curl "${net}/bin"
 while read -r from _; do hosted_file "${net}/storage.googleapis.com/${from}" "${from}" 243; done <<< "${HOSTED}"
 t_fake_elf "${net}/x86.elf" 62
-t_zip "${net}/any.zip" placeholder
+# shellcheck disable=SC2086 # one argument per program
+elf_zip "${net}/any.zip" 243 ${ENGINE_PROGRAMS}
 fake_out_tree "${net}" "${net}/any.zip"
 cat > "${net}/ninja" <<'SH'
 #!/usr/bin/env bash
@@ -381,7 +411,8 @@ SH
 mkdir "${net}/depot_tools"
 cat > "${net}/depot_tools/gclient" <<'SH'
 #!/usr/bin/env bash
-echo "gclient $1" >> "${NET}/ran"
+echo "gclient $*" >> "${NET}/ran"
+[ ! -e third_party/unborn/.git ] || exit 3
 mkdir -p third_party/ninja && cp "${NET}/ninja" "${NET}/x86.elf" third_party/ninja/
 SH
 chmod +x "${net}/ninja" "${net}/depot_tools/gclient"
@@ -422,11 +453,12 @@ t_assert_contains "${out}" "has no sha256 for flutter_infra_release/flutter/${EN
 t_assert_eq "" "$(cat "${net}/ran" 2>/dev/null)" "it costs seconds, not the engine build"
 
 t_case "the builder turns that lock into an SDK and a store the static smoke accepts (mutation)"
+git init -q "${net}/work/flutter/third_party/unborn"
 t_assert_rc 0 build_engine "${net_commit}" "${net}/lock" "${net}/work"
-t_assert_eq "gclient sync
+t_assert_eq "gclient sync --no-history --break_repo_locks --jobs JOBS
 ninja linux_debug_riscv64
 ninja linux_profile_riscv64
-ninja linux_release_riscv64" "$(cat "${net}/ran")" "one sync, then the three engine builds"
+ninja linux_release_riscv64" "$(sed 's/ --jobs [0-9]*$/ --jobs JOBS/' "${net}/ran")" "one sync, then the three engine builds"
 t_assert_contains "$(smoke "${net}" "${net_commit}")" "riscv64 Flutter static smoke: 21 of 21 checks passed" "store and SDK as the flutter tool asks for them"
 
 t_summary

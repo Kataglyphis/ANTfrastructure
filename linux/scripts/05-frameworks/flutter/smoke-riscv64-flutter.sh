@@ -12,6 +12,16 @@ STORAGE="/opt/flutter-engine"
 LOCK="${HERE}/riscv64-engine.lock"
 PASSED=0
 FAILED=0
+# <archive> <a program it must hold>; the two patched SDKs hold none.
+ENGINE_ARCHIVES="linux-riscv64/artifacts.zip flutter_tester
+linux-riscv64/font-subset.zip font-subset
+linux-riscv64/impeller_sdk.zip libimpeller.so
+linux-riscv64/linux-riscv64-embedder.zip libflutter_engine.so
+linux-riscv64-debug/linux-riscv64-flutter-gtk.zip libflutter_linux_gtk.so
+linux-riscv64-profile/linux-riscv64-flutter-gtk.zip libflutter_linux_gtk.so
+linux-riscv64-release/linux-riscv64-flutter-gtk.zip libflutter_linux_gtk.so
+flutter_patched_sdk.zip
+flutter_patched_sdk_product.zip"
 
 check() {
   local label="$1"
@@ -62,33 +72,28 @@ hosted_ok() {
   return 0
 }
 
+# <zip> [suffix]: a sound archive with files, whose programs are all riscv64 ELF (e_machine 243); a suffix must name exactly one of those programs.
 zip_ok() {
-  if [ ! -f "$1" ]; then
-    return 1
-  fi
-  python3 -I -c 'import sys, zipfile; sys.exit(0 if zipfile.ZipFile(sys.argv[1]).testzip() is None else 1)' "$1"
-}
-
-# A Dart SDK for riscv64 carries a riscv64 ELF (e_machine 243) for bin/dart.
-dart_is_riscv64() {
   if [ ! -f "$1" ]; then
     return 1
   fi
   python3 -I -c '
 import sys, zipfile
-names = [n for n in zipfile.ZipFile(sys.argv[1]).namelist() if n == "bin/dart" or n.endswith("/bin/dart")]
-if len(names) != 1:
-    sys.exit(1)
-head = zipfile.ZipFile(sys.argv[1]).read(names[0])[:20]
-ok = head[:4] == b"\x7fELF" and head[4] == 2 and head[5] == 1 and int.from_bytes(head[18:20], "little") == 243
-sys.exit(0 if ok else 1)
-' "$1"
+archive = zipfile.ZipFile(sys.argv[1])
+heads = {name: archive.open(name).read(20) for name in archive.namelist() if not name.endswith("/")}
+programs = [name for name, head in heads.items() if head[:4] == b"\x7fELF"]
+foreign = [name for name in programs if heads[name][4:6] != b"\x02\x01" or heads[name][18:20] != b"\xf3\x00"]
+named = [name for name in programs if name.endswith(tuple(sys.argv[2:]))]
+if foreign:
+    print("not riscv64:", *foreign)
+sys.exit(0 if heads and not foreign and len(named) == len(sys.argv[2:]) and archive.testzip() is None else 1)
+' "$@"
 }
 
 main() {
   re_parse_options --commit:COMMIT --sdk:SDK --storage:STORAGE --lock:LOCK -- "$@"
   re_valid_commit "${COMMIT}" || re_die "--commit must be a full 40-hex commit"
-  local engine hosted name from to store
+  local engine hosted name program from to store
   engine="$(re_engine_hash "${SDK}")" || re_die "the SDK names no engine"
   hosted="$(re_hosted_files "${SDK}")" || re_die "the SDK names no hosted files"
   store="${STORAGE}/flutter_infra_release/flutter/${engine}"
@@ -97,16 +102,13 @@ main() {
   check "SDK carries its version as a tag" sdk_has_version
   check "bin/flutter is executable" flutter_bin
   check "SDK holds source only, no program" sdk_has_no_program
-  for name in linux-riscv64/artifacts.zip linux-riscv64/font-subset.zip linux-riscv64/impeller_sdk.zip \
-    linux-riscv64/linux-riscv64-embedder.zip linux-riscv64-debug/linux-riscv64-flutter-gtk.zip \
-    linux-riscv64-profile/linux-riscv64-flutter-gtk.zip linux-riscv64-release/linux-riscv64-flutter-gtk.zip \
-    flutter_patched_sdk.zip flutter_patched_sdk_product.zip; do
-    check "store has a valid ${name}" zip_ok "${store}/${name}"
-  done
+  while read -r name program; do
+    check "store has a valid ${name}" zip_ok "${store}/${name}" ${program:+"${program}"}
+  done <<< "${ENGINE_ARCHIVES}"
   while read -r from to; do
     check "store has the locked ${to##*/}" hosted_ok "${from}" "${to}"
   done <<< "${hosted}"
-  check "dart in the Dart SDK is riscv64" dart_is_riscv64 "${store}/dart-sdk-linux-riscv64.zip"
+  check "dart in the Dart SDK is riscv64" zip_ok "${store}/dart-sdk-linux-riscv64.zip" /bin/dart
 
   local total
   total=$((PASSED + FAILED))

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# relock-riscv64-engine.sh <commit> <version>: prints riscv64-engine.lock for that Flutter commit; <version> is the newest X.Y.Z-N.M.pre tag it contains.
+# relock-riscv64-engine.sh <commit> <version>: prints riscv64-engine.lock for that Flutter commit; <version> is X.Y.0-(N+1).0.pre for the newest X.Y.0-N.M.pre tag whose candidate branch left main before it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
