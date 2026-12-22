@@ -198,6 +198,13 @@
 - `preflight.sh` checks the hub's own CMake files through the same gate.
 - `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
 
+## 2026-12-22 — A test program that cannot start names its missing DLL
+
+- `Invoke-ManualTestExecutable` reads the imports of a program the Windows loader refused, and of that program's DLLs.
+  It logs each DLL that was not found with the file that imports it, and the paths and versions of the C++ and
+  sanitizer runtimes it did find. The exit code names none of them. The report came from AccelerANTgine's
+  `Start-Windows.ps1`.
+
 ## 2026-12-22 — The container starter creates the `HOME` it is given
 
 - `run-in-ci-image.sh` creates the `HOME` a caller names. Git wrote no config into a missing one, so with
