@@ -76,6 +76,14 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
+## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+
+- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
+  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#457 on Linux and Android.
+- Until an image has it, `AVD_CORES=2` avoids the crash: an arm64 app reads two cores there, whatever the emulator has.
+- The bug and the fix are reproduced with the pinned cpuinfo source and on the emulator; no chain has built the library
+  with the patch. LiteRT's own cpuinfo has the same bug (CON364).
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

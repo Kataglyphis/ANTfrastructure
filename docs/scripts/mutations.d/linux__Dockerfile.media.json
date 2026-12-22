@@ -288,6 +288,14 @@
   "why": "without its per-file mount the CPU RUN cannot find the patch"
  },
  {
+  "id": "lib.ort-cpu-mounts-cpuinfo-l2",
+  "target": "linux/Dockerfile.media",
+  "find": " --mount=type=bind,source=linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch,target=/opt/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch,readonly",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "without its per-file mount the CPU RUN cannot find the patch"
+ },
+ {
   "id": "cross-build.media-reset-keeps-gcc-hold",
   "target": "linux/Dockerfile.media",
   "find": " ! -name 000-cross-gcc-multiarch.pref -delete",

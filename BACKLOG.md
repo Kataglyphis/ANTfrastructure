@@ -2393,6 +2393,13 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
       `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above. Develop-red #592 (ORT Web parity) clears when `:latest` is republished with the schema 3 receipt.
 
+- [ ] **CON364 — LiteRT's cpuinfo writes past its L2 list too** [S, ★]. Found 2026-12-22: `tflite/tools/cmake/modules/cpuinfo.cmake`
+      fetches cpuinfo 783a616b, which has the bug of [patch 141](docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows).
+      An arm64 app that opens a CPU interpreter from `LITERT_ROOT_ANDROID` on the x86_64 emulator should die; no consumer
+      does that today. `l2_cache_count.patch` applies to that revision unchanged, and the source then passes four mock
+      cases. Give that module a patch step under `linux/scripts/patches/litert/`, applied by `litert/build-litert.sh` and
+      `litert/android/build-android.sh`. Done when both configure runs fetch the patched source and a suite proves it.
+
 - [ ] **CON307 — GenAI's run path is relative** [S, ★★]. Seen 2026-11-27 in `:latest` `abb3030d` (arm64):
       `/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so` has `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`.
       The leading slash is missing and the list ends in an empty entry, so the loader searches the working directory
