@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The security audit runs without the family image
+
+- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
+  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
+  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
+  eight. The two cargo tools gate in each Rust repository's own lane, as before.
+- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
+  stopped at every pin that was newer than the image.
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.

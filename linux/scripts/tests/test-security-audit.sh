@@ -8,8 +8,7 @@ FIXTURES="${TESTS_DIR}/fixtures/security-audit"
 
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
-# CARGO_HOME too: the image's is read-only to an ordinary user, and the guard would leave one in TMPDIR.
-export HOME="${_work}/home" CARGO_SAFE_DIRECTORY="" CARGO_HOME="${_work}/cargo-home"
+export HOME="${_work}/home"
 mkdir -p "${HOME}" "${_work}/bin"
 
 # The fake scanner records its arguments and replays one fixture with @ROOT@ set to the scanned tree.
@@ -23,10 +22,7 @@ sed "s|@ROOT@|${FAKE_OSV_ROOT}|g" "${FAKE_OSV_FIXTURE}" > "${out}"
 exit 1
 EOF
 chmod +x "${_work}/bin/osv-scanner"
-# A function, not a file on PATH: in the CI image the Rust toolchain guard puts the real cargo first.
-cargo() { echo "$PWD cargo $*" >> "${FAKE_CARGO_LOG}"; }
-export -f cargo
-export FAKE_CARGO_LOG="${_work}/cargo.log"
+
 export SECURITY_AUDIT_OSV_SCANNER="${_work}/bin/osv-scanner" FAKE_OSV_ARGS="${_work}/args"
 export PATH="${_work}/bin:${PATH}"
 
@@ -130,7 +126,7 @@ _section_scanner() {
 }
 
 _section_kinds() {
-  t_case "every lockfile kind is scanned, and Cargo.lock directories get cargo_security_checks.sh"
+  t_case "every lockfile kind is scanned"
   kinds="$(_repo "${_UV_HYDRA}")"
   mkdir -p "${kinds}/web" "${kinds}/firmware" "${kinds}/app" "${kinds}/third_party/vendored"
   cat > "${kinds}/web/package-lock.json" <<'EOF'
@@ -147,7 +143,7 @@ EOF
   printf 'packages:\n  async:\n    source: hosted\n    version: "2.13.1"\n' > "${kinds}/app/pubspec.lock"
   printf 'version = 1\n' > "${kinds}/third_party/vendored/uv.lock"
   t_git_commit "${kinds}"
-  rm -f "${_work}/cargo.log"
+
   t_assert_eq "0" "$(t_rc _audit "${kinds}" osv-four-kinds.json --mode gate --base HEAD)"
   _args="$(cat "${FAKE_OSV_ARGS}")"
   for lock in uv.lock web/package-lock.json firmware/Cargo.lock app/pubspec.lock; do
@@ -156,8 +152,7 @@ EOF
   t_assert_fails grep -q -F -e third_party <<<"${_args}"
   t_assert_eq "app/pubspec.lock firmware/Cargo.lock uv.lock web/package-lock.json" \
     "$(_json "${kinds}" '" ".join(sorted(d["lockfiles"]))')"
-  t_assert_contains "$(cat "${_work}/cargo.log")" "${kinds}/firmware cargo audit"
-  t_assert_eq "firmware/Cargo.lock pass" "$(_json "${kinds}" '" ".join((d["cargo_checks"][0]["lockfile"], d["cargo_checks"][0]["status"]))')"
+
 
   t_case "the base copy of every lockfile kind is parsed, so known findings stay known"
   # A HIGH advisory on the pubspec package too, so all four base parsers decide the verdict.
