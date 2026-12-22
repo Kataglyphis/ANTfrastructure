@@ -547,8 +547,8 @@ is the same file an x64 lane uses with `target-arch: amd64`:
 5. With a `run-command`, a second job on `windows-11-arm` downloads the product and runs that
    command in it natively. The hub's bundle device gate ([§ Verification](#verification)) is the
    other place an arm64 binary from the family executes.
-   - **Each MSI and setup `.exe` in `packages/` is installed there**, since the gate cannot see
-     into it. Every binary it laid down must be ARM64 (ARM64EC and ARM64X count), then
+   - **Each MSI, setup `.exe` and MSIX is installed there**, since the gate cannot see into
+     it. Every binary it laid down must be ARM64 (ARM64EC and ARM64X count), then
      `installed-run-command` runs in the install folder, if set. The uninstall must leave
      nothing behind but a setup's `Uninstall.exe`. A product without an installer says so and passes.
      Details: [windows-installed-package-check.md](windows-installed-package-check.md).

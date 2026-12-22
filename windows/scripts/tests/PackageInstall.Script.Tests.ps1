@@ -12,11 +12,12 @@ BeforeAll {
         $record = @{ Installed = [Collections.Generic.List[string]]::new(); Root = '' }
         Mock Assert-MsiInstall { $record.Installed.Add("msi $(Split-Path -Leaf $Msi)"); & $Check $record.Root }
         Mock Assert-NsisInstall { $record.Installed.Add("setup $(Split-Path -Leaf $Setup)"); & $Check $record.Root }
+        Mock Assert-MsixInstall { $record.Installed.Add("msix $(Split-Path -Leaf $Msix)"); & $Check $record.Root }
         Invoke-InTestDir { param($dir)
             $record.Root = "$dir/installed here"
             New-TestPeFile -Path "$($record.Root)/bin/app.exe" -Machine 0x8664
             $packages = "$dir/packages"
-            if (-not $NoFolder) { $null = New-Item -ItemType Directory -Path $packages }
+            if (-not $NoFolder) { $null = New-Item -ItemType Directory -Path $packages, "$dir/msix" }
             foreach ($name in $Package) { [IO.File]::WriteAllText("$packages/$name", 'package') }
             $failure = ''
             $output = try { & $script:Script -Path $packages -Arch $Arch -Command $Command 6>&1 } catch { $failure = $_.Exception.Message }
@@ -26,18 +27,18 @@ BeforeAll {
 }
 
 Describe 'the installers of a finished product' {
-    It 'installs every MSI and setup, and nothing else' {
-        $run = Invoke-PackagesCase -Package 'app.msi', 'app-setup.exe', 'app.msix', 'app.zip', 'app.cer'
+    It 'installs every MSI, setup and MSIX, one in the msix folder beside them too, and nothing else' {
+        $run = Invoke-PackagesCase -Package 'app.msi', 'app-setup.exe', 'app.msix', 'app.zip', 'app.cer', '../msix/beside.msix'
         Assert-Equal '' $run.Failure
-        Assert-Equal 'setup app-setup.exe, msi app.msi' $run.Installed
+        Assert-Equal 'setup app-setup.exe, msi app.msi, msix app.msix, msix beside.msix' $run.Installed
     }
 
     It 'passes without an installer, unless a command waits for one' {
         foreach ($absent in $true, $false) {
             $run = Invoke-PackagesCase -Package $(if (-not $absent) { 'app.zip' }) -NoFolder:$absent
             Assert-Equal '' $run.Failure
-            Assert-Match 'No MSI and no setup \.exe in' $run.Output
-            Assert-Match '^no MSI and no setup \.exe in .*, so nothing ran: ./app$' (Invoke-PackagesCase -Command './app' -NoFolder:$absent).Failure
+            Assert-Match 'No MSI, setup \.exe or MSIX for' $run.Output
+            Assert-Match '^no MSI, setup \.exe or MSIX for .*, so nothing ran: ./app$' (Invoke-PackagesCase -Command './app' -NoFolder:$absent).Failure
         }
     }
 

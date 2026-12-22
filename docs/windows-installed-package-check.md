@@ -5,14 +5,14 @@ SPDX-License-Identifier: MIT
 
 # Check an installed Windows package
 
-An MSI or a setup can build without an error and still be broken. A file is missing, a DLL came from the build
+An MSI, a setup or an MSIX can build without an error and still be broken. A file is missing, a DLL came from the build
 image, or the program finds its data only from its own folder. So CI installs each package, starts its program
 and removes it again.
 
 ## Let the Windows lane do it
 
-`container-ci-windows.yml` installs every `*.msi` and every setup `*.exe` in the product's `packages/` folder.
-Name the command to run there:
+`container-ci-windows.yml` installs every `*.msi`, setup `*.exe` and `*.msix` in the product's `packages/` and
+`msix/` folders. Name the command to run there:
 
 ```yaml
       installed-run-command: |
@@ -50,8 +50,9 @@ Assert-NsisInstall -Setup ./dist/windows-x64/packages/*-setup.exe -Upgrade -Chec
 }
 ```
 
-- `Assert-MsiInstall -Msi` and `Assert-NsisInstall -Setup` take a pattern for exactly one package. They install it
-  into a new folder with a space in its name and pass that folder to `-Check`.
+- `Assert-MsiInstall -Msi`, `Assert-NsisInstall -Setup` and `Assert-MsixInstall -Msix` take a pattern for exactly one
+  package. They install it and pass its folder to `-Check`. For an MSI and a setup, that is a new folder with a
+  space in its name; Windows chooses the folder of an MSIX.
 - A failed check still uninstalls. The error then names every problem.
 - `-Upgrade` runs the setup and the check again over the first install.
 - An MSI must have one public folder directly under Program Files, such as `INSTALL_ROOT`.
@@ -60,4 +61,13 @@ Assert-NsisInstall -Setup ./dist/windows-x64/packages/*-setup.exe -Upgrade -Chec
 These functions change the machine. They refuse to run unless the process is elevated, and either in a Windows
 container or on a GitHub-hosted runner.
 
-An MSIX is not installed here, and no signature is checked.
+## What an MSIX shows and what it does not
+
+Windows installs only an MSIX whose signer it trusts. So the check trusts the package's own signer while it runs.
+It installs an unsigned package as a copy, signed with a throwaway certificate.
+
+- Not checked: whether a user's Windows trusts the signer.
+- The program starts straight from the install folder, not through its Start menu entry.
+- Windows starts only a program that an `<Application>` of the manifest names. Any other fails with "Access is
+  denied", for a user too.
+- A Windows container cannot install an MSIX. `New-PythonAppPackage.ps1` only unpacks one there.

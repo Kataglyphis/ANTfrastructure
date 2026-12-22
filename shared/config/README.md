@@ -257,13 +257,12 @@ independent of the consumer header length. That help body is canonical shared co
 header-range knob. Consumers adopting this template keep their leading header and copy the new
 body, as for any body-mode update. Older header-reading bodies are reported as drift.
 
-## The Flutter web shell
+## The web shell
 
-Since 2026-10-21 the shell both Flutter web apps load before Flutter starts is registry rows too,
-all `exact`: `web-cookie-css`, `web-loading-css`, `web-cookies-js`, `web-utils-js` and
-`web-init-js`, from [`shared/web/`](../web/README.md). It had diverged in both directions between
-OmniAccelerANT and jotrockenmitlocken. `index.html` and `manifest.json` stay each app's own: title,
-description, CSP, Open Graph and app-only scripts differ. `flutter-web-htaccess` is a `body` row
+[`shared/web/`](../web/README.md) is registry rows too, all `exact`. `index.html` and `manifest.json`
+stay each app's own: title, description, CSP, Open Graph and app-only scripts differ.
+`theme-brand-css` and `theme-sky-js` are for this repository alone, declared in
+`shared/web/theme.manifest`. `flutter-web-htaccess` is a `body` row
 for the Apache template in `linux/webserver/templates/`, which jotrockenmitlocken deploys as
 `web/.htaccess` under its own header.
 

@@ -26,7 +26,8 @@ resolve-build-module | shared/windows/templates/Resolve-BuildModule.ps1 | script
 agentic-loop-sh      | shared/agentic-loop/templates/Run-AgenticLoop.sh     | scripts/agentic-loop/Run-AgenticLoop.sh     | body  |
 agentic-loop-ps1     | shared/agentic-loop/templates/Invoke-AgenticLoop.ps1 | scripts/agentic-loop/Invoke-AgenticLoop.ps1 | body  |
 web-cookie-css       | shared/web/css/cookie.css                         | web/css/cookie.css                          | exact |
-web-loading-css      | shared/web/css/loading_animation.css              | web/css/loading_animation.css               | exact |
+web-brand-css        | shared/web/css/brand.css                          | web/css/brand.css                           | exact |
+web-sky-js           | shared/web/javascript/sky-compass.js              | web/javascript/sky-compass.js               | exact |
 web-cookies-js       | shared/web/javascript/cookies.js                  | web/javascript/cookies.js                   | exact |
 web-utils-js         | shared/web/javascript/utils.js                    | web/javascript/utils.js                     | exact |
 web-init-js          | shared/web/javascript/init.js                     | web/javascript/init.js                      | exact |
@@ -49,3 +50,6 @@ isolated-helper-native-source | shared/native/isolated_helper.c | runtime_suppor
 isolated-helper-native-header | shared/native/isolated_helper.h | runtime_support/isolated_helper.h | exact |
 hip-probe-native-header | shared/native/hip_copy.hpp | runtime_support/hip_copy.hpp | exact |
 hip-probe-native-main | shared/native/hip_probe_main.cpp | runtime_support/hip_probe_main.cpp | exact |
+# This repo's own copies of the theme's web files (shared/web/theme.manifest), so an app needs no nested submodule.
+theme-brand-css      | third_party/DocumANTation/style/brand.css         | shared/web/css/brand.css                    | exact |
+theme-sky-js         | third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/js/sky-compass.js | shared/web/javascript/sky-compass.js | exact |

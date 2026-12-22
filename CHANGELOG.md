@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — CI installs the MSIX of every Windows product
+
+- New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
+  trusts the package's signer only meanwhile, and signs a copy of an unsigned one.
+- `Test-InstalledPackages.ps1`, and so `container-ci-windows.yml`, installs each `*.msix` in `packages/` and the
+  `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
+- `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
+
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
 - New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a
@@ -98,6 +106,13 @@
   copies leave the volumes out now, as a bind mount does.
 - The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
 
+## 2026-12-22 — The clean-host check knows what stays the host's
+
+- `clean-host-package-check` takes `host-libraries`, globs of sonames a package leaves to the host on purpose. The `ldd`
+  scan names a missing one and goes on; a library that is there but lacks a symbol version still fails. OmniAccelerANT's
+  arm64 packages carry the GStreamer plugin for a Pi's CSI camera and no libcamera, which has to match the host's kernel
+  and tuning files, so their job was red although every package started, decoded text and found the cats.
+
 ## 2026-12-22 — The security audit runs without the family image
 
 - `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
@@ -106,6 +121,19 @@
   eight. The two cargo tools gate in each Rust repository's own lane, as before.
 - `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
   stopped at every pin that was newer than the image.
+
+## 2026-12-22 — One look for the docs sites and the apps' web shell
+
+- The start page's tagline is a `hero-section` directive, from which the theme builds the hero. A card no longer
+  repeats the page's title in its text, and its link has a name for a screen reader.
+- `shared/web/` takes its colours, button, sky compass and start screen from DocumANTation: the new rows
+  `web-brand-css` and `web-sky-js`. `loading_animation.css` (`web-loading-css`) is gone, and the cookie notice is a
+  card that follows the light or dark mode. An app that moves its hub pin runs `--write` and takes the markup of
+  `shared/web/README.md`; the smoke test asks for it.
+- CI compares those two files with the pinned theme (`shared/web/theme.manifest`).
+- `cargo_build_doc.sh` passes the theme's `rustdoc.css`. A repository's own `resources/web/rustdoc-mapping.css` is no
+  longer read.
+- The docs sites' 404 page carries the same look.
 
 ## 2026-12-22 — A finished backlog row fails the drift gate
 

@@ -37,8 +37,10 @@ head -c 20000 /dev/zero > "${work}/site/main.dart.js"
 : > "${work}/site/canvaskit/canvaskit.wasm"
 : > "${work}/site/canvaskit/skwasm.wasm"
 printf '{"name": "Fixture"}\n' > "${work}/site/manifest.json"
-for f in javascript/utils.js javascript/cookies.js javascript/init.js css/cookie.css css/loading_animation.css; do : > "${work}/site/${f}"; done
-SHELL_MARKUP='<section id="cookie-notice"></section><div id="background-animation"></div><div class="loading"></div><link href="css/loading_animation.css"><script src="javascript/init.js"></script>'
+# The shell itself, and the markup its page tells an app to carry, so neither can drift from what the smoke test asks for.
+WEB_SHELL="$(cd "${TESTS_DIR}/../../../shared/web" && pwd)"
+cp -R "${WEB_SHELL}/css" "${WEB_SHELL}/javascript" "${work}/site/"
+SHELL_MARKUP="$(sed -n '/^```html$/,/^```$/{//!p}' "${WEB_SHELL}/README.md")"
 printf '<html>%s</html>\n' "${SHELL_MARKUP}" > "${work}/site/index.html"
 
 _smoke() { PATH="${work}/bin:${PATH}" SITE="${work}/site" bash "${SMOKE}" http://site; }
@@ -61,8 +63,8 @@ t_assert_contains "$(t_out _smoke)" "FAIL: canvaskit/skwasm.wasm not served as a
 mv "${work}/skwasm.wasm" "${work}/site/canvaskit/skwasm.wasm"
 
 t_case "the shared shell's markup is required"
-printf '<html><div class="loading"></div></html>\n' > "${work}/site/index.html"
-t_assert_contains "$(t_out _smoke)" "FAIL: index.html lacks id=\"background-animation\""
+printf '<html><div class="loading kg-boot"></div></html>\n' > "${work}/site/index.html"
+t_assert_contains "$(t_out _smoke)" "FAIL: index.html lacks <kg-sky"
 
 t_case "and each of its files must be served"
 printf '<html>%s</html>\n' "${SHELL_MARKUP}" > "${work}/site/index.html"
