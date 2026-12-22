@@ -23,55 +23,6 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
-
-- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
-  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
-  the order of the moves. The owner said to build it.
-- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
-  uses the newest one, or warns without one.
-
-## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
-
-- `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
-  detection by magic, license-text reading that refuses missing, empty, dangling and oversized texts, name and package
-  path matching, `versions.env` reading, and a Python distribution's license from its metadata.
-- `third_party_notices_tree.py` is AccelerANTgine's tree stager, moved here on top of that core. It now takes
-  `--project` as a required option instead of defaulting to AccelerANTgine. AccelerANTgine's own fixture suite passes
-  against it unchanged.
-- `docs/third-party-notices.md` covers the inventory, the options and the outputs. `test-third-party-notices.sh` runs
-  14 unit tests, and 13 `packaging.notices-*` recipes prove the refusals. CON360's next step moves OrchestrANT's
-  archive reader onto the same core.
-
-## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
-
-- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
-  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
-  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
-  through the same function, which links the aarch64 runtime on arm64.
-- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
-  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
-  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
-  overrides the path. `docs/cmake-product-build.md#pgo`.
-- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
-  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
-  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
-  this way. `docs/cmake-product-build.md#pgo`.
-- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
-  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
-  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
-  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
-  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
-
-## 2026-12-22 — The CMake product driver reports Windows coverage
-
-- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
-  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
-  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
-  floor. The step fails on no profile, on a missing object, and on cover under the floor.
-- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
-  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
-
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
@@ -142,6 +93,55 @@
 
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
   and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
+## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
+
+- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
+  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
+  the order of the moves. The owner said to build it.
+- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
+  uses the newest one, or warns without one.
+
+## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
+
+- `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
+  detection by magic, license-text reading that refuses missing, empty, dangling and oversized texts, name and package
+  path matching, `versions.env` reading, and a Python distribution's license from its metadata.
+- `third_party_notices_tree.py` is AccelerANTgine's tree stager, moved here on top of that core. It now takes
+  `--project` as a required option instead of defaulting to AccelerANTgine. AccelerANTgine's own fixture suite passes
+  against it unchanged.
+- `docs/third-party-notices.md` covers the inventory, the options and the outputs. `test-third-party-notices.sh` runs
+  14 unit tests, and 13 `packaging.notices-*` recipes prove the refusals. CON360's next step moves OrchestrANT's
+  archive reader onto the same core.
+
+## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
+
+- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
+  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
+  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
+  through the same function, which links the aarch64 runtime on arm64.
+- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
+  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
+  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
+  overrides the path. `docs/cmake-product-build.md#pgo`.
+- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
+  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
+  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
+  this way. `docs/cmake-product-build.md#pgo`.
+- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
+  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
+  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
+  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
+  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
+
+## 2026-12-22 — The CMake product driver reports Windows coverage
+
+- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
+  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
+  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
+  floor. The step fails on no profile, on a missing object, and on cover under the floor.
+- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
+  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
 
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
