@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
+
+- `run-pester-suite`'s `version` input defaults to empty. The script then reads `PESTER_VERSION` from the hub's
+  `versions.env` at the ref the action was called at, and prints the version it installs. The old default was 3.4.0,
+  which no caller used. All eleven consumer calls copy `6.2.0`, while the hub pins 6.3.0. They can drop the line and
+  follow the hub; a 3.x suite still passes `3.4.0`. A checkout without the pin fails instead of guessing.
+- `actions-selftest.yml` runs its modern suite through the default. `Ci.PesterActionExit.Tests.ps1` gains the
+  default case, the refusal and the input's default; three new recipes prove them. Both Pester action suites read
+  the pin through the harness's `Get-TestVersionPin`.
+
 ## 2026-12-22 — One median for the perf-host text metrics
 
 - `linux/scripts/lib/perf-text.sh` holds the loop that AccelerANTgine's and OxidANT's `perf-host.sh` each wrote.
