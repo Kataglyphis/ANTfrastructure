@@ -54,5 +54,53 @@
   "replace": "config --get-all core.hooksPath",
   "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
   "why": "git in the shipped SDK would run hooks from a directory the image does not have"
+ },
+ {
+  "id": "cross-build.riscv64-engine-drops-locks",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "  re_drop_locks \"${root}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a build killed during the checkout leaves index.lock in the cache mount, and every later build stops at it"
+ },
+ {
+  "id": "cross-build.riscv64-engine-drops-depot-tools-locks",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "  re_drop_locks \"${work}/depot_tools\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the same lock in depot_tools stops every later build"
+ },
+ {
+  "id": "cross-build.riscv64-engine-clones-depot-tools-again",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "  if ! re_has_commit \"${work}/depot_tools/.git\"; then\n",
+  "replace": "  if [ ! -d \"${work}/depot_tools/.git\" ]; then\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a clone killed half-way has a .git without its commit, and no later build repairs it"
+ },
+ {
+  "id": "cross-build.riscv64-engine-drops-unborn-checkouts",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "  re_drop_unborn_checkouts \"${root}/engine\" \"${root}/third_party\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "one failed fetch in a cold sync leaves a checkout without a commit, and gclient stops at it on every retry"
+ },
+ {
+  "id": "cross-build.riscv64-engine-keeps-finished-checkouts",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "    if ! re_has_commit \"${git_dir}\"; then\n",
+  "replace": "    if true; then\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "dropping every checkout fetches 26 GB again in each build"
+ },
+ {
+  "id": "cross-build.riscv64-engine-breaks-repo-locks",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": " --break_repo_locks",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "gclient refuses a finished checkout that still holds a killed run's lock"
  }
 ]
