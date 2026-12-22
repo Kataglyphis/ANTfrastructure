@@ -306,17 +306,21 @@ hand-maintained here.
 
 ### The gates run side by side
 
-`preflight.sh` records the selected slugs and runs them `PREFLIGHT_JOBS` at a time (default: one
-per CPU) through `linux/scripts/lib-ordered-jobs.sh`. Two run alone: `cmake-format` first, because
-it builds `logs/tools/cmake-format-linux` in the tree the other gates walk, and `mutations` last, because it
-copies the tree. Python writes no bytecode meanwhile. Each slug's output prints whole, in
-registration order, so the log reads like a serial run, only sooner. One level down the same runner
-drives `run-tests.sh` (`RUN_TESTS_JOBS`, suites in name order, same totals), and `lint-shell.sh`
-runs one shellcheck per file `LINT_SHELL_JOBS` at a time and refuses a run that did not report on
-every file. `wsl-quality.sh check --jobs N` passes the same limit to both nested runners. Each
-knob set to `1` restores the serial path. The copied runner fixture clears the inherited
-`RUN_TESTS_JOBS` before applying its case arguments. Its default case supplies serial and
-invalid outer caps so either value leaking into the child fails the rendezvous assertions.
+`preflight.sh` records selected slugs and runs `PREFLIGHT_JOBS` at a time (default: one per CPU)
+through `linux/scripts/lib-ordered-jobs.sh`. `cmake-format` runs first alone because it builds
+`logs/tools/cmake-format-linux` in the walked tree; `mutations` runs last alone because it copies
+that tree. Python writes no bytecode meanwhile. Reports print whole in registration order. The
+same runner drives `run-tests.sh` (`RUN_TESTS_JOBS`, suites in name order) and `lint-shell.sh`
+(`LINT_SHELL_JOBS`, one shellcheck per file), both refusing incomplete reports.
+`wsl-quality.sh check --jobs N` passes the limit to both nested runners; `1` restores serial. The
+copied fixture clears inherited `RUN_TESTS_JOBS`; serial and invalid outer caps make leakage fail
+rendezvous assertions.
+
+Both recorded-run call sites reject setup, transport, cleanup and trap-restore failures before
+either summary; registrations are not completions. `test-preflight-parallel.sh` forces `mktemp`
+failure; `test-ordered-jobs-lifecycle.sh` injects late `rm -rf` failure into preflight and
+run-tests. `crlf-guard.ordered-runner-failure-is-fatal`, `ordered-jobs.cleanup-status-returned`
+and `script-tests.ordered-runner-failure-is-fatal` bite.
 
 The runner's leftover check (`AGENTS.md`, no ghosts) cannot see a suite that writes `/tmp` by name
 or clears `TMPDIR`. Hadolint and actionlint keep their caches in the run's outer `TMPDIR`.

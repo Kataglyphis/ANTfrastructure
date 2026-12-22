@@ -408,20 +408,14 @@ native GPU AppImage's ONNX Runtime files and original texts, then matches them t
 one wheel. NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
 core, so the core must match the wheel's after `strip --strip-all`. It checks the selected NVIDIA or AMD
 provider, rejects unsupported architectures and scans the whole payload for host
-GPU SDK libraries. Its path and alias rules live in
-`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers source to check
-their tarball and DEB trees without a second copy. Run it after AppImage generation:
+GPU SDK libraries. The proof itself is `ort_package_verify_gpu_tree` in
+`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers call on
+their tarball and DEB trees. Run it after AppImage generation:
 the generator can alter ELF files after an install-tree check has passed. It does
 not prove GPU execution or account for other dependencies.
 Some NVIDIA bundles ship only the bare `libonnxruntime.so` that ort dlopens. They pass
 `--nvidia-core libonnxruntime.so` first. The versioned soname stays the default. No other name is
-accepted.
-
-AMD package consumers can pass a fourth provenance-file path to both
-`ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`. It binds the image's
-original `provenance.txt` separately from the complete license tree; linked or changed
-files and paths outside the package refuse. Original source metadata does not establish
-linkage, licence completeness or GPU inference.
+accepted. `--plugin-notices DIR` (relative, like the other directories) also proves the texts of AMD's plugin.
 
 ### A plugin EP's own texts
 

@@ -6,6 +6,12 @@ set -Eeuo pipefail
 source /opt/scripts/core/logging.sh
 install_err_trap
 
+# shellcheck source=linux/scripts/01-core/module-bootstrap.sh
+source /opt/scripts/core/module-bootstrap.sh
+source_required_symbol uv_lock_export 'FATAL: uv-lock-export.sh (uv_lock_export) not found' \
+  /opt/scripts/core/uv-lock-export.sh \
+  "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../01-core/uv-lock-export.sh"
+
 : "${VENV:?VENV must be set}"
 : "${ONNX_PACKAGE:?ONNX_PACKAGE must be set}"
 : "${PYTORCH_EXTRA:=pytorch-cpu}"
@@ -606,9 +612,22 @@ ensure_project_package_installed() {
 
 # uv sync requests --extra docs, so the fallback must too. See docs/riscv64-venv-parity.md
 install_fallback_project_extras() {
-  local _attempt
+  local _attempt _constraints _rc=0
+  _constraints="$(mktemp --suffix=.txt)" || return 1
+  # Resolve docs with the renderer pin so myst-parser keeps a compatible markdown-it-py.
+  uv_lock_export /opt/scripts/packaging/dartdoc "${_constraints}" || _rc=$?
+  if [ "${_rc}" -ne 0 ]; then
+    rm -f -- "${_constraints}"
+    if [ "${APP_EXTRAS_REQUIRED:-1}" = "1" ]; then
+      echo "ERROR: cannot export dartdoc constraints for the docs fallback (exit ${_rc})" >&2
+      return 1
+    fi
+    echo "WARNING: docs extra NOT installed (constraint export failed, APP_EXTRAS_REQUIRED=0); app-venv-parity will report it" >&2
+    return 0
+  fi
   for _attempt in 1 2 3; do
-    if uv pip install "${APP_DIR}[docs]"; then
+    if uv pip install --constraints "${_constraints}" "${APP_DIR}[docs]"; then
+      rm -f -- "${_constraints}"
       # See docs/riscv64-venv-parity.md § optuna
       uv pip install optuna || \
         echo "WARNING: optuna not installed - the venv gate will name it" >&2
@@ -617,6 +636,7 @@ install_fallback_project_extras() {
     echo "WARNING: docs-extra install attempt ${_attempt}/3 failed" >&2
     [ "${_attempt}" -eq 3 ] || sleep 10
   done
+  rm -f -- "${_constraints}"
   # Fail here: assert_app_venv_parity fails on the same condition later, where it is undiagnosable.
   if [ "${APP_EXTRAS_REQUIRED:-1}" = "1" ]; then
     echo "ERROR: docs extra NOT installed after 3 attempts; the venv would ship short and app-venv-parity would fail later. Set APP_EXTRAS_REQUIRED=0 to tolerate." >&2

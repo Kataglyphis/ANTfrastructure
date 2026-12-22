@@ -196,13 +196,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34777",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "CMake 4.4.5 and newer add no define when cross-compiling"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo8"
   ]
@@ -605,12 +605,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3123",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3123",
-  "next": "the owner marks #3123 ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo26"
   ]

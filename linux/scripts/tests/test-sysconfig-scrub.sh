@@ -18,11 +18,12 @@ build_time_vars = {
     'CC': 'sccache gcc',
     'CXX': '/usr/bin/g++',
     'LDSHARED': 'sccache gcc -shared',
+    'LIBPYTHON': '',
     'LINKCC': '/usr/bin/sccache gcc',
 }
 PY
-  printf '%s\n' '{"CC": "sccache gcc", "CXX": "/usr/bin/g++", "LINKCC": "/usr/bin/sccache gcc"}' > "${L}/_sysconfig_vars__linux_x86_64-linux-gnu.json"
-  printf 'CC=\t\tsccache gcc\nLDSHARED=\t$(CC) -shared\nCXX=\t\t/usr/bin/g++\n' > "${L}/config-3.15-x86_64-linux-gnu/Makefile"
+  printf '%s\n' '{"CC": "sccache gcc", "CXX": "/usr/bin/g++", "LIBPYTHON": "", "LINKCC": "/usr/bin/sccache gcc"}' > "${L}/_sysconfig_vars__linux_x86_64-linux-gnu.json"
+  printf 'CC=\t\tsccache gcc\nLDSHARED=\t$(CC) -shared\nLIBPYTHON=\nSTATIC_LIBPYTHON=\t0\nCXX=\t\t/usr/bin/g++\n' > "${L}/config-3.15-x86_64-linux-gnu/Makefile"
   printf 'stale\0sccache gcc\0' > "${L}/__pycache__/_sysconfigdata__linux_x86_64-linux-gnu.cpython-315.pyc"
 }
 
@@ -40,6 +41,17 @@ python_scrub_sysconfig_cache "${L}"
 t_assert_eq pass "$(gate_verdict "${L}")" "a scrubbed tree passes the gate"
 mkdir -p "${W}/empty/lib"
 t_assert_eq fail "$(gate_verdict "${W}/empty/lib")" "a tree with no sysconfig fails the gate"
+
+t_case "a LIBPYTHON that is not empty fails the gate, whichever of the three files says it, and is named with its value"
+for _spot in "_sysconfigdata__linux_x86_64-linux-gnu.py|'LIBPYTHON': '" '_sysconfig_vars__linux_x86_64-linux-gnu.json|"LIBPYTHON": "' \
+  'config-3.15-x86_64-linux-gnu/Makefile|LIBPYTHON='; do
+  make_dirty_tree
+  python_scrub_sysconfig_cache "${L}"
+  sed -i -E -e "s#(^|[^_])(${_spot#*|})#\1\2-lpython3.15#" "${L}/${_spot%%|*}"
+  t_assert_eq fail "$(gate_verdict "${L}")" "${_spot%%|*}"
+  t_assert_eq "ERROR: ${L}/${_spot%%|*} links libpython into everything built against it: ${_spot#*|}-lpython3.15" \
+    "$(python_verify_sysconfig_clean "${L}" 2>&1)"
+done
 
 t_case "the scrub restores the compiler and leaves CXX and a scratch path alone"
 make_dirty_tree

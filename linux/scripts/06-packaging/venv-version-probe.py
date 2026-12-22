@@ -4,7 +4,6 @@
 import importlib
 import os
 import platform
-import re
 import tomllib
 from importlib import metadata
 from typing import Any
@@ -27,9 +26,6 @@ def base(v: str) -> str:
 
 def localseg(v: str) -> str:
     return v.split("+", 1)[1] if v and "+" in v else ""
-
-
-_DEV_MARKER = re.compile(r"(a|b|rc|\.dev)\d*$")
 
 
 def pin_set(val: str) -> set[str]:
@@ -63,7 +59,8 @@ SPECS = [
 def variant_for(extra_name: str) -> str:
     """The torch local version PYTORCH_EXTRA selects; a GPU extra without its versions.env pin fails, never guesses."""
     if extra_name == "pytorch-cpu":
-        return "cpu"
+        # See docs/linux-accelerator-images.md#the-amd64-cpu-torch-runs-on-openmp-openblas
+        return "openblas" if ARCH == "amd64" else "cpu"
     if extra_name.startswith("pytorch-rocm"):
         rocm = os.environ.get("ROCM_VERSION", "")
         if not rocm:
@@ -165,11 +162,10 @@ def check_base_version(
     fails: list[str],
     tolerated: list[str],
 ) -> None:
-    ib_cmp = _DEV_MARKER.sub("", ib) if (build_pin and localseg(inst)) else ib
-    if ib in allowed or ib_cmp in allowed:
+    if ib in allowed:
         src = "versions.env" if build_pin else "uv.lock"
         note = ""
-        if build_pin and from_lock and not ({ib, ib_cmp} & from_lock):
+        if build_pin and from_lock and ib not in from_lock:
             note = " [uv.lock says {}; build pin wins]".format(
                 ",".join(sorted(from_lock))
             )
@@ -193,13 +189,13 @@ def check_variant(dist_name: str, inst: str, torchlike: bool, fails: list[str]) 
                 f"  ~~  {dist_name:<16} build variant +{lv or '?'} "
                 "(riscv64 local wheel; not asserted)"
             )
-        elif lv and lv != want_variant:
-            fails.append(f"{dist_name} variant +{lv} != +{want_variant}")
+        elif lv != want_variant:
+            fails.append(f"{dist_name} variant +{lv or '?'} != +{want_variant}")
             print(
-                f"  XX  {dist_name:<16} build variant +{lv} != expected +{want_variant} "
+                f"  XX  {dist_name:<16} build variant +{lv or '?'} != expected +{want_variant} "
                 f"(PYTORCH_EXTRA={extra})"
             )
-        elif lv == want_variant:
+        else:
             print(f"  OK  {dist_name:<16} build variant +{lv} (matches {extra})")
 
 

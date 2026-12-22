@@ -55,6 +55,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
+| Checking a finished Linux GPU package: prove, open, run, hand over | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
 | ORT run paths: final at build time, the packaging pass | [`ort-run-paths.md`](ort-run-paths.md) |
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
@@ -85,6 +87,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The riscv64 RVA23 floor | [`riscv64-rva23-baseline.md`](riscv64-rva23-baseline.md) |
 | riscv64 consumer lanes: build on amd64, test under QEMU | [`riscv64-cross-test-lanes.md`](riscv64-cross-test-lanes.md) |
 | riscv64 `/opt/venv` parity | [`riscv64-venv-parity.md`](riscv64-venv-parity.md) |
+| riscv64 uv cache seed: the free-threaded Meson loader path | [`riscv64-uv-cache-seed.md`](riscv64-uv-cache-seed.md) |
 | onnxruntime-genai on riscv64 | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | IREE's two-stage cross build | [`iree-two-stage-build.md`](iree-two-stage-build.md) |
 | QNN and QAIRT on Linux arm64 | [`qnn-linux.md`](qnn-linux.md) |

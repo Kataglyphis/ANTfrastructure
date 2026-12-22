@@ -2274,8 +2274,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `stage_plugin_ep_notices`/`verify_plugin_ep_notices` (`ort-runtime-bundle.sh`) copy any plugin root's
       `licenses/` and `provenance.txt` to `DIR/licenses` and `DIR/provenance.txt` and prove them byte for byte, no
       link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
-      the layout `ort_package_verify_amdgpu` reads with its provenance argument. A native AMD package stages with
-      that pair, which adds the module and containment checks; it has no consumer caller yet. `python-app-bundle.sh` stages the AMD texts to
+      the one layout of every package. `ort_package_verify_gpu_tree` adds the module and containment checks; the
+      older pair for native packages had no caller and is gone (2026-12-22). `python-app-bundle.sh` stages the AMD texts to
       `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
       has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
       `:latest` (`abb3030d…`); not run in a rocm image.
@@ -2339,14 +2339,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       suite runs its AMD leg on x86-64 alone, so the change and its recipe need an x86-64 host; the hub's push hook
       on arm64 cannot prove them. Until then OxidANT's and AccelerANTgine's AMD AppImage checks stop there, and
       OmniAccelerANT proves the extracted AppImage with its own check.
-      (j) **Stand-ins the consumers carry until the hub owns them.** OxidANT: `stage_amdgpu_ep_notices` and
-      `verify_amdgpu_ep_notices` in its `scripts/linux/lib/ort-runtime-bundle.sh`. AccelerANTgine: the inventory
-      text form `tree` with `verify_plugin_texts`, and `accelerantgine_keep_module_in_appimage`, because
-      `patchelf-keep-glibc.sh --keep-ort` keeps `libonnxruntime*` only and CPack's AppImage step would patch the
-      module. Both repos' BACKLOGs name them for removal. The notice pair now has a hub owner, (c): both are
-      native AMD packages, so OxidANT's maps onto `ort_package_stage_amdgpu_licenses`/`ort_package_verify_amdgpu`
-      with the provenance argument and its texts one level down (`licenses/onnxruntime-ep-amdgpu/licenses/`),
-      AccelerANTgine's `verify_plugin_texts` onto `ort_package_verify_amdgpu` with its layout unchanged.
+      (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
+      OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
+      `:latest`), and AccelerANTgine's `verify_plugin_texts` (its #76).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
@@ -2747,34 +2742,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 ## Open — hub tooling and the dev host
 
-- [ ] **CON360 — one third-party notices generator for the packaging repos** [M-L, ★★; owner OK 2026-12-22]. AccelerANTgine and OrchestrANT each write the notices a package ships and fail on a binary nobody licensed,
-      with two programs that share no code:
-      - AccelerANTgine's `scripts/packaging/third_party_notices.py` (614 lines, called from `cmake/ThirdPartyNotices.cmake`)
-        reads an installed tree. It picks the PE files by suffix and the ELF files by magic, matches each to a version-1
-        JSON inventory by name pattern, takes versions from env files, and stages each component's texts beside the
-        package.
-      - OrchestrANT's `scripts/third_party_notices.py` and `third_party_notices_binary.py` (1014 lines, 679 lines of
-        tests, called from `check-package-licenses.sh`) read the built archive: wheel, deb or zip. They take a Python
-        dist's license from its metadata, read Debian archives and ELF builds byte by byte, render
-        `THIRD-PARTY-NOTICES.txt`, and parse it back to check a package against it.
-
-      The plan:
-      1. A hub module, Python standard library only, that holds the shared core: the component model, name-pattern
-         coverage, PE and ELF detection, rendering and parsing of the notices text, and the check that every shipped
-         native file has a component.
-      2. Two readers behind one interface: an installed tree (AccelerANTgine's), and an archive with the Debian, ELF and
-         dist-metadata readers (OrchestrANT's).
-      3. One inventory schema for both. Version-1 JSON grows the fields OrchestrANT's components need, and an old file
-         still reads.
-      4. AccelerANTgine moves first, since it is the smaller one, then OrchestrANT. Each deletes its copy and runs its
-         fixture tests against the hub module.
-
-      Done when both repos call the hub module, the hub carries both repos' fixture tests, and recipes prove the
-      refusals: an unlicensed binary, a component whose files are gone, and a notices file that no longer matches the
-      package.
-      Status 2026-12-22: the core and the tree reader are hub #1013. AccelerANTgine and OrchestrANT move with their next
-      hub pin.
-
 - [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
       AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
       build. The owner chose real PGO, trained in its own workflow:
@@ -2789,7 +2756,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          build.
       Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
       recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
-      Status 2026-12-22: the hub side is #1014. AccelerANTgine's training workflow follows with its next hub pin.
+      Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
+      reads the profile of the first nightly training run.
 
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
@@ -2834,6 +2802,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `PY_BROTLI_VERSION` against the venv's pinned setuptools (no cp315 wheel); contract row `woff2` checks the
       version and saves and reopens a WOFF2. Left: the next chain's `OK woff2` on every arch, then the
       jotrockenmitlocken build that subsets its emoji chunks.
+- [ ] **CON362 — Dartdoc's lock reader tolerates CRLF checkouts** [S, ★]. Found 2026-12-21:
+      `test-dartdoc-python.sh` reads `quality/dartdoc/uv.lock` with an LF-only `sed` anchor; a Windows
+      checkout with `core.autocrlf=true` returns an empty pin and fails 1/52 before any test double.
+      Done when lock readers accept LF and CRLF without changing the parsed pin, with both line-ending
+      fixtures and a mutation that restores the LF-only read.
+- [ ] **CON363 — browser suites diagnose a long TMPDIR before Chrome aborts** [S, ★]. Found 2026-12-21:
+      Chrome exits with `FATAL: ... Socket path too long` when the nested suite TMPDIR and its
+      `org.chromium.Chromium.* /SingletonSocket` path exceed the AF_UNIX limit; Node then waits for a
+      DevTools endpoint that never appears. Done when browser launch uses a bounded short socket root or
+      refuses the path immediately with its length, covered by a long-TMPDIR regression and mutation;
+      a suite timeout is not an acceptable diagnostic.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14
@@ -3102,9 +3081,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `Test-NsisSetup` in `WindowsMsiLicense.Common` feed the MSVC notice gate and both ORT censuses;
          `New-PortableBundle` checks and ships a setup found by its header, of any name; the device job fails on
          any file but `Uninstall.exe` after the uninstall. `test_package_nsis_setup.py`, `Nsis.PackageGates.Tests.ps1`
-         and fifteen recipes; the verifiers read the hub's real test setups on a Windows host. The device job stays
-         inline and has no test of its own; its first run on AccelerANTgine's or BeschleunigerBallett's arm64
-         lane is its proof.
+         and fifteen recipes; the verifiers read the hub's real test setups on a Windows host. Since 2026-12-22 the
+         device job checks out the hub and installs through `Test-InstalledPackages.ps1`.
       5. `Invoke-AuthenticodeSign`: the signtool part of `Invoke-MsixSign`, format-neutral, with `-Require` so a
          failed signature stops the build, plus a small script for makensis's `!finalize` and `!uninstfinalize`.
          **In source 2026-11-26:** `Invoke-AuthenticodeSign` and `Assert-AuthenticodeSigner` in `WindowsMsix.Signing`
@@ -3137,9 +3115,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          appends its notice. The licence verifier, the ORT licence check and `Assert-PackageMsvcRuntimeNotice` grade the
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
-         `*-setup.exe`. Left: the green Windows round; OxidANT's MSI and MSIX payloads still lack the MSVC notice; and
-         `Test-NsisSetup.ps1` and the device job's inline install are two copies of one check, which the second
-         consumer turns into one hub script.
+         `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
       8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
          `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
          NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the

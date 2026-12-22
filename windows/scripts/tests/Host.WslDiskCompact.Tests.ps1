@@ -101,3 +101,67 @@ Describe 'Compact-WslDisk waits for WSL to stop, with a deadline' {
         Assert-Throws { Wait-WslStopped -Probe { 'Ubuntu' } -Known @('Ubuntu') -TimeoutSeconds 1 -PollMilliseconds 50 } -MessagePattern 'WSL still runs after 1s: Ubuntu'
     }
 }
+
+Describe 'Compact-WslDisk native argument scope' {
+    It 'passes the resolved distro name instead of the step label to wsl manage' {
+        $script:wslCalls = @()
+        Invoke-InTestDir {
+            param($d)
+            . (Get-ScriptFunctionDefinition -ScriptPath $script:compactScript -FunctionName @(
+                'ConvertTo-NativeOutputLine',
+                'Invoke-NativeStep',
+                'Invoke-CompactWslDisk'
+            ))
+            $vhdx = Join-Path $d 'ext4.vhdx'
+            New-Item -ItemType File -Path $vhdx | Out-Null
+            function Get-WslRegistry {
+                [pscustomobject]@{ Entry = @(); DefaultId = '' }
+            }
+            function Resolve-WslDistroVhdx {
+                param($Entry, $DefaultId, $Distro)
+                [pscustomobject]@{ Name = 'Ubuntu-26.04'; Vhdx = $vhdx }
+            }
+            function Show-VhdxState { param($Label, $Path) }
+            function Wait-WslStopped { param($Probe, $Known, $TimeoutSeconds) }
+            function Clear-SparseFlag { param($Path, $ReserveGB) }
+            function Invoke-DiskpartCompact { param($Path) }
+            function wsl.exe {
+                $script:wslCalls += , @($args)
+                $global:LASTEXITCODE = 0
+            }
+            Invoke-CompactWslDisk -Distro '' -ReserveGB 5 -ShutdownTimeoutSeconds 1
+        }
+        Assert-Equal 2 $script:wslCalls.Count
+        Assert-Equal '--shutdown' ($script:wslCalls[0] -join ' ')
+        Assert-Equal '--manage Ubuntu-26.04 --set-sparse true' ($script:wslCalls[1] -join ' ')
+    }
+}
+
+Describe 'Compact-WslDisk refuses a UNC-hosted entry point' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:compactScript -FunctionName 'Assert-LocalScriptPath')
+
+    It 'refuses both WSL UNC forms' {
+        $bs = [string][char]92
+        $localhost = $bs + $bs + (@('wsl.localhost', 'Ubuntu-26.04', 'home', 'jonas', 'repo') -join $bs)
+        $legacy = $bs + $bs + (@('wsl$', 'Ubuntu-26.04', 'home', 'jonas', 'repo') -join $bs)
+        $upper = $bs + $bs + (@('WSL.LOCALHOST', 'Ubuntu-26.04', 'home', 'jonas', 'repo') -join $bs)
+        Assert-Throws { Assert-LocalScriptPath $localhost } -MessagePattern 'local Windows drive'
+        Assert-Throws { Assert-LocalScriptPath $legacy } -MessagePattern 'local Windows drive'
+        Assert-Throws { Assert-LocalScriptPath $upper } -MessagePattern 'local Windows drive'
+    }
+
+    It 'accepts local Windows and Linux paths' {
+        $bs = [string][char]92
+        $local = 'C:' + $bs + (@('GitHub', 'ANTfrastructure', 'windows', 'scripts', 'host') -join $bs)
+        Assert-LocalScriptPath $local
+        Assert-LocalScriptPath '/home/jonas/ANTfrastructure-parser-fix/windows/scripts/host'
+    }
+
+    It 'guards the script root before importing host modules' {
+        $text = Get-RepoText $script:compactScript
+        $guard = $text.IndexOf('Assert-LocalScriptPath -ScriptRoot $PSScriptRoot', [StringComparison]::Ordinal)
+        $import = $text.IndexOf('Import-Module (Join-Path $scriptAssetRoot', [StringComparison]::Ordinal)
+        Assert-True ($guard -ge 0) 'the entry point must call Assert-LocalScriptPath'
+        Assert-True ($import -gt $guard) 'the UNC guard must run before module import'
+    }
+}
