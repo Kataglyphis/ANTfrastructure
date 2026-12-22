@@ -2759,7 +2759,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
       reads the profile of the first nightly training run.
 
-- [ ] **CON365 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
+- [ ] **CON368 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
       replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
       `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. The five products still call
       some of them. Done when all five have moved their pin and their calls, and the functions, their tests and their

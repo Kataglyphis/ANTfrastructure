@@ -56,7 +56,7 @@
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
   MSIX, NSIS setup or MSI. An MSI's texts are found by installed path, so hundreds of crate texts named `LICENSE` can
-  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
+  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON368).
 - `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
   matched. `--require -` reads the rules from standard input, and no rule at all now fails.
 - An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. The 58 texts of
