@@ -36,8 +36,8 @@
   still run, so every real C++ program that had used DNNL crashed at its end ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)).
 - The amd64 smoke compiles and runs a C++ program on DNNL, and the contract row `ort-crate-env` reads where the loader takes
   `libonnxruntime.so.1` from. AccelerANTgine's two DNNL tests fail in the amd64 image of 2026-12-22 and pass with both changes.
-- 23 files of the LiteRT.js payload were readable for root only. The package stage opens every copied payload for the image's
-  user, and the media smoke checks the web payloads.
+- 23 files of the LiteRT.js payload were readable for root only, as npm packed them. The installer opens them for every user, the
+  package stage does so for each media payload it copies, and the media smoke checks the web payloads.
 
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
