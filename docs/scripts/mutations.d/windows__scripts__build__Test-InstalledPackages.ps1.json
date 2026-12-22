@@ -2,7 +2,7 @@
  {
   "id": "windows-lane.installed-packages-command-ran",
   "target": "windows/scripts/build/Test-InstalledPackages.ps1",
-  "find": "    if ($Command) { throw \"no MSI and no setup .exe in $Path, so nothing ran: $Command\" }\n",
+  "find": "    if ($Command) { throw \"no MSI, setup .exe or MSIX for $Path, so nothing ran: $Command\" }\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-command-ran.json",
   "why": "a renamed packages folder would turn the caller's check into one that never runs"
@@ -16,6 +16,14 @@
   "why": "an x64 binary inside an arm64 MSI runs emulated, so the command alone would not notice it"
  },
  {
+  "id": "windows-lane.installed-packages-msix-beside",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": ", (Join-Path $Path '..' 'msix')",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-msix-beside.json",
+  "why": "the C++ products and OxidANT write their MSIX there, so none of them would ever be installed"
+ },
+ {
   "id": "windows-lane.installed-packages-native-exit",
   "target": "windows/scripts/build/Test-InstalledPackages.ps1",
   "find": "$PSNativeCommandUseErrorActionPreference = $true\n",
@@ -26,8 +34,8 @@
  {
   "id": "windows-lane.installed-packages-setups-too",
   "target": "windows/scripts/build/Test-InstalledPackages.ps1",
-  "find": " | Where-Object Extension -In '.msi', '.exe')",
-  "replace": " | Where-Object Extension -In '.msi')",
+  "find": " | Where-Object Extension -In '.msi', '.exe', '.msix')",
+  "replace": " | Where-Object Extension -In '.msi', '.msix')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-setups-too.json",
   "why": "a product's setup would ship without ever having been installed"
  }

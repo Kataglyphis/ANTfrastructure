@@ -117,8 +117,8 @@ on:
       installed-run-command:
         description: >-
           PowerShell that runs in the folder each installer in artifact-dir's
-          packages/ installed to (*.msi and the NSIS setup *.exe), after every
-          binary there was graded and before the uninstall, e.g.
+          packages/ and msix/ installed to (*.msi, the NSIS setup *.exe, *.msix),
+          after every binary there was graded and before the uninstall, e.g.
           `Assert-InstalledProgram . bin/app.exe '--version'`. It runs on the
           runner host for amd64 and on windows-11-arm for arm64, so nothing of
           the build image can hide a missing file. Empty = no install on amd64;

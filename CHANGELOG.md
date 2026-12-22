@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — CI installs the MSIX of every Windows product
+
+- New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
+  trusts the package's signer only meanwhile, and signs a copy of an unsigned one.
+- `Test-InstalledPackages.ps1`, and so `container-ci-windows.yml`, installs each `*.msix` in `packages/` and the
+  `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
+- `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
+
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
 - New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a
