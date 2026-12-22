@@ -1111,9 +1111,9 @@ On amd64 and arm64, `uv tool install <something>` is one command because PyPI
 has wheels. On **riscv64 there are no wheels** for the packages these CLIs
 depend on, so uv silently switches to building them from source — and then needs
 a Rust toolchain, a C toolchain, OpenSSL headers and the CPython headers that
-nothing installed for you. The errors name a compiler or a linker, never the
-missing `-dev` package. The `gersemi` gate refuses such a build instead:
-`PREFLIGHT_SKIP=gersemi` runs the other gates.
+nothing installed. The errors name a compiler or a linker, never the
+missing `-dev` package. The `gersemi` gate and `test-gersemi.sh` refuse such a
+build instead: `PREFLIGHT_SKIP=gersemi` runs the other gates.
 
 Ready-made for the Mistral Vibe CLI:
 

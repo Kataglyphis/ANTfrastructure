@@ -11,7 +11,7 @@ if (-not (Get-Module -Name 'WindowsBuild.Common')) {
   Import-Module (Join-Path $PSScriptRoot 'WindowsBuild.Common.psm1')
 }
 
-# Get-ANTfrastructurePin, for Invoke-ClangFormatCheck's default -ExpectedVersion.
+# Get-ANTfrastructurePin, for Invoke-ClangFormatCheck's default -ExpectedVersion, and New-TemporaryDirectory.
 if (-not (Get-Command -Name 'Get-ANTfrastructurePin' -ErrorAction SilentlyContinue)) {
   Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1')
 }
@@ -188,10 +188,16 @@ function Invoke-CmakeFormatStep {
     return
   }
 
+  # gersemi's cache passes a file by size and time, so each run gets an empty one.
+  $cacheDir = New-TemporaryDirectory -Prefix 'gersemi-cache-'
   # Without --config a missing .gersemirc means 80 columns, and a misspelt key in it is only a warning; gersemi's -c is --check.
-  $options = if ($tool -eq 'gersemi') { @('--warnings-as-errors', '--config', $formatConfig) } else { @('-c', $formatConfig) }
+  $options = if ($tool -eq 'gersemi') { @('--cache-dir', $cacheDir, '--warnings-as-errors', '--config', $formatConfig) } else { @('-c', $formatConfig) }
   $mode = if ($Check) { '--check' } else { '--in-place' }
-  Invoke-BuildExternal -Context $Context -File $formatter -Parameters ($options + $mode + $cmakeFiles) | Out-Null
+  try {
+    Invoke-BuildExternal -Context $Context -File $formatter -Parameters ($options + $mode + $cmakeFiles) | Out-Null
+  } finally {
+    Remove-Item -LiteralPath $cacheDir -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 
 function Get-ClangFormatExecutable {

@@ -107,13 +107,13 @@ first include.
 ### gersemi
 
 `code_quality_run_gersemi --check <file>...` names each file gersemi would
-change; without `--check` it rewrites them. `Invoke-CmakeFormatStep` is the Windows twin. Both read
-the root `.gersemirc`, and a missing file or a misspelt key is an error.
+change; without `--check` it rewrites them. `Invoke-CmakeFormatStep` is the Windows twin. The first
+reads `.gersemirc` in the current folder, the second in the workspace. A missing file or a misspelt key
+is an error.
 
-- CR line endings fail the Linux check, although gersemi accepts them. On Windows `.gitattributes`
-  alone keeps LF.
+- A CR or a BOM fails the Linux check, although gersemi accepts both, and the rewrite removes it. On
+  Windows `.gitattributes` alone keeps LF.
 - Without a wheel, as on riscv64, gersemi is refused: uv never builds it from source.
-- gersemi skips a file whose size and time are unchanged since it last found the file clean.
 - Arguments of a command gersemi does not know, such as our own functions, keep their layout.
   To lay them out once, name the folder that defines them:
   `gersemi -i --config .gersemirc --definitions cmake -- <file>...`.

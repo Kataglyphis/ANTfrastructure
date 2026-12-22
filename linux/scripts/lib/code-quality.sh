@@ -33,9 +33,9 @@ _code_quality_default_venv_create() {
 _code_quality_default_install_requirements() {
   # shellcheck source=../01-core/python_uv.sh
   source "${_CQ_CORE}/python_uv.sh"
-  # From the project's own folder, so uv obeys its [tool.uv]: a gersemi without a wheel is refused, never built.
-  venv_dir="$(cd "${venv_dir}" && pwd)" && cd "${_CQ_QUALITY}/${tool}" || return 1
-  uv_pip_install_locked_project "${venv_dir}" .
+  # In gersemi's own folder uv obeys its [tool.uv] and never builds it; cmake-format stays here for a relative TMPDIR or UV_* path.
+  [[ "${tool}" != gersemi ]] || { venv_dir="$(cd "${venv_dir}" && pwd)" && cd "${_CQ_QUALITY}/${tool}"; } || return 1
+  uv_pip_install_locked_project "${venv_dir}" "${_CQ_QUALITY}/${tool}"
 }
 
 _code_quality_apply_default_bootstrap() {
@@ -223,26 +223,29 @@ code_quality_find_tracked_files() {
 
 # Formatting steps. A leading --check reports drift (non-zero, offenders on stderr) without writing.
 code_quality_run_gersemi() {
-  local mode=-i status=0 crlf=()
+  local mode=-i status=0 unclean=() cache cr=$'\r' bom=$'\xef\xbb\xbf'
   if [[ "${1:-}" == "--check" ]]; then
     mode=--check
     shift
   fi
   [[ $# -gt 0 ]] || return 0
 
-  # gersemi takes CRLF for clean, so the family's LF rule is held here.
-  mapfile -t crlf < <(grep -lU $'\r' -- "$@")
-  if [[ ${#crlf[@]} -eq 0 ]]; then
+  # gersemi passes a CR or a BOM, so the family's LF rule is held here; in variables, as Git Bash loses $'\r' inside <( ).
+  mapfile -t unclean < <(grep -lU -e "${cr}" -e "^${bom}" -- "$@")
+  if [[ ${#unclean[@]} -eq 0 ]]; then
     :
   elif [[ "${mode}" == --check ]]; then
-    printf 'CR line endings: %s\n' "${crlf[@]}" >&2
+    printf 'CR line endings or a BOM: %s\n' "${unclean[@]}" >&2
     status=1
   else
-    sed -i 's/\r$//' -- "${crlf[@]}"
+    sed -i -e "s/^${bom}//" -e 's/\r\+$//' -e 's/\r/\n/g' -- "${unclean[@]}"
   fi
 
+  # gersemi's cache passes a file by size and time, so each run gets an empty one.
+  cache="$(mktemp -d)" || return 1
   # Without --config a missing .gersemirc means 80 columns, and a misspelt key in it is only a warning.
-  gersemi "${mode}" --warnings-as-errors --config .gersemirc -- "$@" || status=$?
+  gersemi --cache-dir "${cache}" "${mode}" --warnings-as-errors --config .gersemirc -- "$@" || status=$?
+  rm -rf -- "${cache}"
   return "${status}"
 }
 

@@ -20,9 +20,10 @@ SH
 stub cmake-format <<'SH'
 exit "${STUB_CMAKE_DRIFT:-0}"
 SH
-# The locked release, so no case reaches uv.
+# The locked release, so no case reaches uv; it writes a cache, as the real one does.
 stub gersemi <<SH
 [[ "\$1" == --version ]] && { echo "$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/gersemi \1/p' "${LIB_DIR}/../../../quality/gersemi/pyproject.toml")"; exit 0; }
+[[ "\$1" != --cache-dir ]] || touch "\$2/cache.db"
 exit "\${STUB_CMAKE_DRIFT:-0}"
 SH
 stub clang-tidy <<'SH'
@@ -111,6 +112,7 @@ t_assert_eq "cmake-format -c .cmake-format.yaml --check ./CMakeLists.txt" "$(cat
 t_case "CMake files: drift names the config and the rewrite, and an empty walk fails"
 STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .gersemirc
 t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .gersemirc; rewrite them with code_quality_run_gersemi from ${LIB_DIR}/code-quality.sh."
+t_assert_eq "" "$(ls -A "${TMPDIR}")" "gersemi's cache must not stay behind, whatever the verdict"
 STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .cmake-format.yaml
 t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .cmake-format.yaml; rewrite them with code_quality_run_cmake_format from "
 CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails cmake_gate .gersemirc

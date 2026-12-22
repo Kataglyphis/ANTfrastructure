@@ -8,6 +8,22 @@
   "why": "without --config a missing .gersemirc is no error, and gersemi rewrites every file to 80 columns"
  },
  {
+  "id": "windows-lane.cmake-format-step-own-cache",
+  "target": "windows/scripts/modules/WindowsFormatting.Common.psm1",
+  "find": "'--cache-dir', $cacheDir, ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsFormatting.UvLocked.Tests.ps1 -ResultFile logs/code-quality/cmake-format-step-mutation.json",
+  "why": "gersemi's own cache passes a file by size and time, so a drifted file that kept both would be green"
+ },
+ {
+  "id": "windows-lane.cmake-format-step-removes-cache",
+  "target": "windows/scripts/modules/WindowsFormatting.Common.psm1",
+  "find": "    Remove-Item -LiteralPath $cacheDir -Recurse -Force -ErrorAction SilentlyContinue\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsFormatting.UvLocked.Tests.ps1 -ResultFile logs/code-quality/cmake-format-step-mutation.json",
+  "why": "every run would leave a folder in the temp path"
+ },
+ {
   "id": "windows-lane.cmake-format-step-legacy-workspace",
   "target": "windows/scripts/modules/WindowsFormatting.Common.psm1",
   "find": "if ((Test-Path $legacyConfig) -and -not (Test-Path $formatConfig)) {",

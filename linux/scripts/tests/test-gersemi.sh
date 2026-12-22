@@ -7,6 +7,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/preflight-gate-fixture.sh"
 declare WORK
 preflight_gate_fixture_init WORK check_gersemi || exit 1
+t_skip_unless "a gersemi wheel for this CPU" test "$(uname -m)" != riscv64
 
 # One tree, one venv: the first run provisions gersemi via uv, later ones reuse it.
 TREE="${WORK}/tree"
@@ -15,12 +16,18 @@ FIXTURE="${TREE}/cmake/Fixture.cmake"
 preflight_gate_fixture_formatter "${TREE}" gersemi || exit 1
 cp "${REPO_ROOT}/.gersemirc" "${TREE}/.gersemirc"
 
-_clean() { printf 'function(fixture_fn)\n  message(STATUS "ok")\nendfunction()\n' > "${FIXTURE}"; }
+# Two lines in the body: gersemi keeps an empty line between them, and drops one at either end.
+CLEAN=$'function(fixture_fn)\n  message(STATUS "ok")\n  return()\nendfunction()\n'
+_clean() { printf '%s' "${CLEAN}" > "${FIXTURE}"; }
 _drift() { _clean; printf 'set(_drift    "badly"     "spaced")\n' >> "${FIXTURE}"; }
-_crlf() { printf 'function(fixture_fn)\r\n  message(STATUS "ok")\r\nendfunction()\r\n' > "${FIXTURE}"; }
 
 OUT=""; rc=0
 _guard() { preflight_gate_fixture_run OUT rc "${TREE}"; }
+# <folder> <argument>...: the runner the gate's error names, from that folder.
+_run() {
+  bash -c 'cd "$1" && source "$2/linux/scripts/lib/code-quality.sh" && CODE_QUALITY_VENV_DIR="$3" && code_quality_ensure_gersemi && code_quality_run_gersemi "${@:4}"' \
+    _ "$1" "${TREE}" "${VENV}" "${@:2}"
+}
 # <dir> <command> <script body>: a stub first on PATH.
 _stub() {
   mkdir -p "$1"
@@ -43,18 +50,41 @@ t_assert_eq "1" "${rc}" "printing is not enough; formatting drift must fail"
 t_assert_contains "${OUT}" "Fixture.cmake would be reformatted" "the offender must be named"
 t_assert_eq "${_before}" "$(cat "${FIXTURE}")" "--check must not rewrite"
 
-t_case "CR line endings are drift, which gersemi alone passes"
-_crlf
-_guard
-t_assert_eq "1" "${rc}" "output was: ${OUT}"
-t_assert_contains "${OUT}" "CR line endings: ./cmake/Fixture.cmake"
+# <name>|<line end>|<file start>: gersemi alone passes each. printf makes the bytes, as Git Bash drops a CR from an array literal.
+printf '%s' "${CLEAN}" > "${WORK}/clean"
+for odd in 'CR LF|\r\n|' 'CR CR LF|\r\r\n|' 'a lone CR|\r|' 'a BOM|\n|\xef\xbb\xbf'; do
+  IFS='|' read -r name end start <<< "${odd}"
+  t_case "${name} is drift, the rewrite repairs it, and the gate then passes"
+  printf '%bfunction(fixture_fn)%b  message(STATUS "ok")%b  return()%bendfunction()\n' "${start}" "${end}" "${end}" "${end}" > "${FIXTURE}"
+  _guard
+  t_assert_eq "1" "${rc}" "output was: ${OUT}"
+  t_assert_contains "${OUT}" "CR line endings or a BOM: ./cmake/Fixture.cmake"
+  t_assert_ok _run "${TREE}" cmake/Fixture.cmake
+  t_assert_ok cmp "${WORK}/clean" "${FIXTURE}"
+  _guard
+  t_assert_eq "0" "${rc}" "output was: ${OUT}"
+done
 
-t_case "the rewrite formats the file and gives it LF, and the gate then passes"
-printf 'set(_drift    "badly"     "spaced")\r\n' >> "${FIXTURE}"
-t_assert_ok bash -c 'cd "$1" && source linux/scripts/lib/code-quality.sh && CODE_QUALITY_VENV_DIR="$2" && code_quality_ensure_gersemi && code_quality_run_gersemi cmake/Fixture.cmake' _ "${TREE}" "${VENV}"
-t_assert_eq 'set(_drift "badly" "spaced")' "$(tail -n 1 "${FIXTURE}")"
+t_case "the rewrite formats a CR LF file too"
+printf 'set(_drift    "badly"     "spaced")\r\n' > "${FIXTURE}"
+t_assert_ok _run "${TREE}" cmake/Fixture.cmake
+t_assert_eq 'set(_drift "badly" "spaced")' "$(cat "${FIXTURE}")"
+
+t_case "an earlier green gives no verdict: a drifted file with its old size and time is red"
+_clean
 _guard
 t_assert_eq "0" "${rc}" "output was: ${OUT}"
+touch -r "${FIXTURE}" "${WORK}/time"
+printf '%s' "${CLEAN/  message(/message(  }" > "${FIXTURE}"
+touch -r "${WORK}/time" "${FIXTURE}"
+t_assert_eq "${#CLEAN}" "$(wc -c < "${FIXTURE}" | tr -d ' ')" "the drift must keep the size"
+_guard
+t_assert_eq "1" "${rc}" "output was: ${OUT}"
+
+t_case "a run from a subfolder finds no .gersemirc there and gives no verdict"
+_clean
+t_assert_fails _run "${TREE}/cmake" --check Fixture.cmake
+t_assert_contains "$(_run "${TREE}/cmake" --check Fixture.cmake 2>&1)" ".gersemirc"
 
 t_case "a missing .gersemirc is an error, never gersemi's own 80 columns"
 mv "${TREE}/.gersemirc" "${WORK}/gersemirc.off"
@@ -83,7 +113,7 @@ _stub "${WORK}/locked" gersemi "echo 'gersemi ${_pin}'; echo \"ran \$*\""
 _stub "${WORK}/locked" uv 'echo "uv was called"; exit 97'
 PATH="${WORK}/locked:${PATH}" _guard
 t_assert_eq "0" "${rc}" "output was: ${OUT}"
-t_assert_contains "${OUT}" "ran --check --warnings-as-errors --config .gersemirc -- ./cmake/Fixture.cmake"
+t_assert_contains "${OUT}" " --check --warnings-as-errors --config .gersemirc -- ./cmake/Fixture.cmake"
 t_assert_eq "" "$(printf '%s\n' "${OUT}" | grep -F 'uv was called')"
 
 t_case "a platform without a wheel is refused, never built from source"

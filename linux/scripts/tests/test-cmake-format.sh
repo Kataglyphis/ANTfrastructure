@@ -36,8 +36,9 @@ OUT=""; rc=0
 _guard() { preflight_gate_fixture_run OUT rc "${TREE}"; }
 
 
-t_case "a well-formatted corpus passes (cmake-format bootstrapped via uv)"
-_guard
+t_case "a well-formatted corpus passes (cmake-format bootstrapped via uv), also with a relative TMPDIR"
+mkdir "${TREE}/tmp"
+TMPDIR=tmp _guard
 t_assert_eq "0" "${rc}" "clean fixture corpus must pass; output was: ${OUT}"
 t_assert_contains "${OUT}" "checking 1 CMake file(s)" "the walk must report what it checked"
 t_assert_contains "${OUT}" "cmakelang-py315: " "the bootstrap runs the Python 3.15 lexer fix after the install"
