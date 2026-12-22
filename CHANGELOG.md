@@ -51,6 +51,10 @@
   goes right after the package build, and the package's layout after the smoke verdict.
 - `verify-artifact-copy-parity.sh` also reads the COPYs from `flutter-engine-src`, the stage that picks the flutter
   image.
+- A run that starts behind `flutter` now checks riscv64's flutter image as well. The resume check walked only the
+  parent line, so the package could be built on an outdated engine without a word.
+- The order test of the package stage reads each RUN by name. It compared two sorted line numbers, which can never
+  fail.
 - The licence list names riscv64's Flutter commit and its Flet lock, and the SBOM names the commit.
 - Measured under emulation in the current riscv64 image: the tool's first start takes 11.5 min from zero, 7.6 min with
   resolved packages, and a second one 4 s. It starts offline as uid 1001. `flutter build linux --release` of Flet's

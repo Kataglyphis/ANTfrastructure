@@ -368,9 +368,9 @@ the rule below into a machine-enforced invariant, so a partial run can no longer
 silently build on a stale ancestor:
 
 - **Write:** every pushed cross stage records the digest-pinned reference it was
-  actually built `FROM` as an OCI manifest annotation
+  built `FROM` as an OCI manifest annotation
   (`org.kataglyphis.parent-digest`, plus `org.kataglyphis.parent-stage`). This is
-  free — it rides along in the manifest the push already writes.
+  free: the push writes that manifest anyway.
 - **Read:** `nerdctl manifest inspect --verbose` returns the verbatim registry
   manifest in its base64 `Raw` field, so the annotation is readable without
   pulling the image or fetching config blobs (`01-core/manifest-annotation.py`).
@@ -378,7 +378,7 @@ silently build on a stale ancestor:
   walks the ancestor chain feeding that stage. For each `child → parent` link the
   digest the child **records** must equal the digest the parent tag **currently**
   resolves to. A mismatch aborts the run before anything is built, naming the
-  stage to restart from.
+  stage to restart from. A riscv64 run also walks `flutter`, which the package reads.
 
 Failure semantics are deliberately asymmetric:
 
@@ -395,8 +395,7 @@ chain to another registry path without tripping the check.
 Escape hatch when you knowingly accept a stale ancestor:
 `--no-verify-ancestry`, or `CROSS_VERIFY_ANCESTRY=0`.
 
-A full `--from-stage base` run pays nothing for this: there are no prior stages
-that could be stale, so the check returns immediately.
+A full `--from-stage base` run skips the check: no prior stage could be stale.
 
 The manual discipline this replaces, and what the check's message asks for, is rules 1-4 of
 [§ The handoff rules](#the-handoff-rules-as-agentsmd-carried-them).
