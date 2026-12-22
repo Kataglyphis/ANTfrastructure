@@ -19,6 +19,8 @@ The commit message is the description. Nothing to add.
 - Not re-measured on a GNU-driver arm64 build; the prototype already required an
   external definition there, so this is a no-op for it.
 - No open PR for it (`gh search prs`, `mmt4d_arm_64_i8mm`, 2026-09-02).
+- Filed as draft https://github.com/iree-org/iree/pull/25532 — build-verified on
+  current main (e09064b) at symbol and link level; the whole MSVC family is affected.
 
 ## Submit
 

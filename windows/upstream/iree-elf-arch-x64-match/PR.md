@@ -22,6 +22,8 @@ The commit message is the description. One thing worth saying in the PR:
 - x64 re-checked on the same lane, unchanged (`MSVC_C_ARCHITECTURE_ID` is `x64`,
   which both the old and new condition accept).
 - No open PR for it (`gh search prs`, `MSVC_C_ARCHITECTURE_ID`, 2026-09-02).
+- Filed as draft https://github.com/iree-org/iree/pull/25531 — build-verified on
+  current main (e09064b) with real tools; real cl.exe is affected too, not only clang-cl.
 
 ## Submit
 

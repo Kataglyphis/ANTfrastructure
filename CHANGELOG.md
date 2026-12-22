@@ -164,6 +164,16 @@
 - BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
   presets with the agreed names, and the hub's Windows lane has run the presets suites.
 
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
+
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
 - `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
@@ -221,16 +231,6 @@
 - With the disk cache alone, sccache missed nothing in rebuilt entries: 314 hits in AccelerANTgine's debug build and 40 in OxidANT's `kataglyphis_vision_core` tests.
 - `test-compiler-cache-pack.sh` covers the round trip, damaged streams and the wiring; `actions-selftest.yml` proves the hits with a real sccache on a runner.
 
-## 2026-12-21 — 26 patch records are filed upstream as draft PRs
-
-- Each fix was checked against the current upstream branch. The records carry the draft
-  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
-  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
-- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
-- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
-- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
-- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
-
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
@@ -257,6 +257,11 @@
 - The ladder is now one-shot → leftovers → cache → intermediates. Missing pinned tags skip idempotently; changed identities, duplicate matches and kept-container references refuse. Only disposable referrers are removed before images, and an applied one-shot refreshes the husk list for leftovers. The recurring selector still covers only the seven media-branch families below 150 GiB; Final/Torch/merged Media/SDK/TensorRT/toolchain/base/handoffs, ROCm Llama/MigraphX and unrelated tags stay protected. No timer was added.
 - Independent review found an automatic-Apply approval gap, prefix-sensitive matching and a Config-only final recheck. The build gate uses `-RecurringOnly`; client and recurring worker refuse an installed plan. The conditional third task gives the reader GR without TASK_EXECUTE, and one-shot Apply requires an elevated Owner shell. Its fixed action carries the canonical `one_shot_approval_sha256`; Apply instead takes `one_shot_preview_approval_sha256` and `run_id`. The client writes a protected ten-minute `logs\one-shot-approval-<run_id>.json`, binding both hashes, the run ID and the raw preview SHA256. The worker requires that artifact even for an elevated direct Scheduler start, then revalidates and consumes it with the preview under the maintenance lock as `owner-approval.json` and `approval-preview.json`. Latest-receipt publication shares that lock, so one preview cannot authorize two Applies. Report-only previews carry no one-shot hash, and the worker rejects an artifact lifetime over ten minutes. Matching normalizes only `docker.io/` and rejects normalized duplicate aliases; final removal rechecks Manifest and Config. Preview rows project earlier selections and mark `ladder_estimate`.
 - Proof: full `Invoke-Tests.ps1` passed 3758/3758 tests with 16 coverage reports and no skipped or broken suites (`logs/windows-tests/summary-20261220-013052-25260.json`). Lint passed 747 files with zero errors or warnings; strict complexity passed 4642 units with zero findings. Code and docs duplication, prose, links, comment size and version gates are green. Independent turn-7 review found no release blocker. The non-destructive installer preview selected 17 identities with bundle SHA256 `ebf4081289d807837e75d374727f137948421bb0abcfdc538ade9f2e1c15fb6d` and removed nothing; independent hash recomputation matched, and the installed manifest remains schema 2. Live non-admin ACL/UAC proof, elevated reinstall and delegated preview/Apply remain pending; nothing from the new policy has been installed or applied.
+
+## 2026-12-20 — The two IREE fixes are filed as draft PRs and build-verified on current main
+
+- WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
+
 
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 

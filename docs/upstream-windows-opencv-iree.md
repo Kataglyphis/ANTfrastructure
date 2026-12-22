@@ -99,10 +99,10 @@ Each entry is what a check of upstream's current code found for one row.
   files of the 4.x bump ([opencv#31381](https://github.com/opencv/opencv/pull/31381)), which makes them match libpng
   1.6.59.
 - <a id="wn14"></a>WN14, ELF trampoline: `main` still tests `MSVC_C_ARCHITECTURE_ID MATCHES 64`, which ARM64 also
-  matches. Filed as [iree#25531](https://github.com/iree-org/iree/pull/25531).
+  matches. cl.exe is affected too. Filed as [iree#25531](https://github.com/iree-org/iree/pull/25531).
   [iree `CMakeLists.txt:98`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/hal/local/elf/CMakeLists.txt#L98)
 - <a id="wn15"></a>WN15, i8mm tile: the s8s4s32 i8mm tile is still `ALWAYS_INLINE inline` but is used by address,
-  so clang-cl emits no symbol. Filed as [iree#25532](https://github.com/iree-org/iree/pull/25532).
+  so cl.exe and clang-cl emit no symbol. Filed as [iree#25532](https://github.com/iree-org/iree/pull/25532).
   [iree `mmt4d_arm_64_i8mm.c:118`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/builtins/ukernel/arch/arm_64/mmt4d_arm_64_i8mm.c#L118)
 - <a id="wn16"></a>WN16, ml64: `main` still calls a literal `ml64`. A variable defaulting to `ml64` allows llvm-ml
   and cross builds: [iree#25538](https://github.com/iree-org/iree/pull/25538).
