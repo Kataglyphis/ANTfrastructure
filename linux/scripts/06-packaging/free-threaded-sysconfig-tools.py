@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""fix|check PREFIX: the X.Yt tree names only compiler tools that run here, and links libpython into nothing. See docs/consumer-image-contract.md#the-free-threaded-python"""
+"""fix|check PREFIX...: each Python tree, X.Y or X.Yt, names only compiler tools that run here, and links libpython into nothing. See docs/consumer-image-contract.md#the-free-threaded-python"""
 
 import ast
 import glob
@@ -14,12 +14,14 @@ from collections.abc import Sequence
 # What setuptools and meson read to compile, archive and link an extension.
 TOOL_VARS = ("CC", "CXX", "AR", "LDSHARED", "LDCXXSHARED", "BLDSHARED", "LINKCC")
 
-# Every place that hands LIBPYTHON to a build, as (before)(value); only an embedding program needs it, so -embed.pc and LIBS_EMBED keep it. docs/linux-cross-failures.md#could-not-run-sizeof-test-binary
+SYSCONFIG_VALUE = r"""(["']LIBPYTHON["']: ["'])([^"']+)"""
+# What hands LIBPYTHON to a build, as (before)(value), and False where a cross-built X.Y has no such file; an embedding program keeps its -embed.pc and LIBS_EMBED. docs/linux-cross-failures.md#could-not-run-sizeof-test-binary
 LIBPYTHON_AT = (
-    ("lib/pkgconfig/python-3.*t.pc", r"(?m)^(Libs:.*)(-lpython[\w.]+)"),
-    ("lib/python3.*t/_sysconfig*_t_*", r"""(["']LIBPYTHON["']: ["'])([^"']+)"""),
-    ("lib/python3.*t/config-*/Makefile", r"(?m)^(LIBPYTHON=[ \t]*)(\S+)"),
-    ("bin/python3.*t-config", r'(?m)^(LIBS=")(-lpython[\w.]+)'),
+    ("lib/pkgconfig/python-{v}.pc", r"(?m)^(Libs:.*)(-lpython[\w.]+)", True),
+    ("{data}/_sysconfigdata_*.py", SYSCONFIG_VALUE, True),
+    ("{data}/_sysconfig_vars_*.json", SYSCONFIG_VALUE, True),
+    ("lib/python{v}/config-*/Makefile", r"(?m)^(LIBPYTHON=[ \t]*)(\S+)", False),
+    ("bin/python{v}-config", r'(?m)^(LIBS=")(-lpython[\w.]+)', False),
 )
 
 
@@ -40,18 +42,25 @@ def save(path: str, old: str, new: str, what: str) -> None:
     say(f"{path}: {what}")
 
 
-def tree_files(prefix: str) -> tuple[str, list[str]]:
-    data = sorted(glob.glob(os.path.join(prefix, "lib", "python3.*t", "_sysconfigdata_t_*.py")))
+def data_file(prefix: str) -> str:
+    data = [path for lib in ("lib/python3.*", "lib/python3.*/lib-dynload")
+            for path in glob.glob(os.path.join(prefix, lib, "_sysconfigdata_*.py"))]
     if len(data) != 1:
-        sys.exit(f"[ft-sysconfig] ERROR: {prefix} holds {len(data)} lib/python3.*t/_sysconfigdata_t_*.py, want 1")
-    lib = os.path.dirname(data[0])
-    # sysconfig reads the .py; the 3.14+ JSON twin and the config Makefile carry the same values for other readers.
-    twins = glob.glob(os.path.join(lib, "_sysconfig_vars_t_*.json")) + glob.glob(os.path.join(lib, "config-*", "Makefile"))
-    return data[0], sorted(twins)
+        sys.exit(f"[ft-sysconfig] ERROR: {prefix} holds {len(data)} _sysconfigdata_*.py under lib/python3.*, want 1")
+    return data[0]
 
 
-def libpython_at(prefix: str) -> list[tuple[str, str]]:
-    return [(path, pattern) for name, pattern in LIBPYTHON_AT for path in sorted(glob.glob(os.path.join(prefix, name)))]
+def libpython_at(prefix: str) -> list[tuple[str, str, list[str]]]:
+    """Each place of this tree as (name, pattern, files)."""
+    data = os.path.relpath(os.path.dirname(data_file(prefix)), prefix)
+    version = data.split(os.sep)[1].removeprefix("python")
+    places = []
+    for place, pattern, always in LIBPYTHON_AT:
+        name = place.format(v=version, data=data)
+        files = sorted(glob.glob(os.path.join(prefix, name)))
+        if files or always or os.path.basename(data) != "lib-dynload":
+            places.append((name, pattern, files))
+    return places
 
 
 def build_time_vars(path: str) -> dict[str, object]:
@@ -78,10 +87,13 @@ def missing(variables: dict[str, object]) -> list[tuple[str, str]]:
 
 
 def check(prefix: str) -> int:
-    data, _ = tree_files(prefix)
+    data = data_file(prefix)
     bad = missing(build_time_vars(data))
-    errors = [f"{path} links libpython: {hit[0]}" for path, pattern in libpython_at(prefix)
-              for hit in re.finditer(pattern, read(path))]
+    errors = []
+    for name, pattern, files in libpython_at(prefix):
+        if not files:
+            errors.append(f"{prefix} has no {name}, so its LIBPYTHON went unread")
+        errors += [f"{path} links libpython: {hit[0]}" for path in files for hit in re.finditer(pattern, read(path))]
     if bad:
         errors.append(f"{data} names tools this image lacks: " + " ".join(f"{v}={t}" for v, t in bad))
     for error in errors:
@@ -93,27 +105,25 @@ def check(prefix: str) -> int:
 
 
 def fix(prefix: str) -> int:
-    data, twins = tree_files(prefix)
     # A cross build records the toolchain stage's path; the target image carries the same name on PATH.
-    swaps = {tool: os.path.basename(tool) for _, tool in missing(build_time_vars(data))
+    swaps = {tool: os.path.basename(tool) for _, tool in missing(build_time_vars(data_file(prefix)))
              if os.path.isabs(tool) and shutil.which(os.path.basename(tool))}
-    for path in [data, *twins]:
-        text = new = read(path)
+    for path, pattern in [(path, pattern) for _, pattern, files in libpython_at(prefix) for path in files]:
+        text = read(path)
+        unlinked = new = re.sub(pattern, r"\1", text)
+        save(path, text, unlinked, "links no libpython any more")
         for old, name in swaps.items():
             # The lookahead keeps .../riscv64-linux-gnu-gcc from matching inside .../riscv64-linux-gnu-gcc-ar.
             new = re.sub(re.escape(old) + r"(?![\w.+-])", name, new)
-        save(path, text, new, ", ".join(f"{old} -> {name}" for old, name in swaps.items()))
-    for path, pattern in libpython_at(prefix):
-        text = read(path)
-        save(path, text, re.sub(pattern, r"\1", text), "links no libpython any more")
+        save(path, unlinked, new, ", ".join(f"{old} -> {name}" for old, name in swaps.items()))
     return check(prefix)
 
 
 def main(argv: Sequence[str]) -> int:
-    if len(argv) != 3 or argv[1] not in ("fix", "check"):
+    if len(argv) < 3 or argv[1] not in ("fix", "check"):
         print(__doc__, file=sys.stderr)
         return 2
-    return fix(argv[2]) if argv[1] == "fix" else check(argv[2])
+    return max([fix(prefix) if argv[1] == "fix" else check(prefix) for prefix in argv[2:]])
 
 
 if __name__ == "__main__":

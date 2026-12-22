@@ -332,17 +332,29 @@
   It refuses both Pythons of the amd64 image of the day.
 - In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
   and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
-- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set.
-  Four new recipes.
+- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set,
+  and `test-python-cross-cache.sh` fails when a cross stage stops calling the gate. Six new recipes.
+- Rebuild wheels for the GIL 3.15 that an image built since 2026-12-11 made with Meson or `python3.15-config`: all 19
+  modules of numpy 2.5.5 needed `libpython3.15.so.1.0`, and outside the image uv's 3.15.2 could not import them.
 
-## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
+## 2026-12-22 — The image's two Pythons no longer link libpython into other programs
 
 - The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
   because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
   `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
-  the config Makefile and `python3.15t-config`. `check` names each file and value that is left.
-- In the amd64 image of the day, Meson's sizeof probe failed before `fix` and passed after it.
-- `test-free-threaded-sysconfig-tools.sh` (34 assertions) and nine recipes.
+  the config Makefile and the `-config` script. `check` names each file and value that is left, and each file it
+  should read and cannot find.
+- The torch stage runs it on `/usr/local`'s 3.15 as well, so a wrapper on an older toolchain stage ships two clean
+  Pythons. In all three images of the day it cleaned both, and a module built with each then needed no libpython.
+- On riscv64, numpy 2.5.5 compiled against the repaired 3.15t from an empty cache in 18 minutes, with no library path
+  set. None of its 19 modules needs libpython.
+- The caches `uv-seed` and `ft-probe-deps` start again as `-v2-<arch>`, because uv reuses a built wheel without looking
+  at the interpreter's link flags. The seed in the riscv64 image of the day held linked numpy, matplotlib and contourpy
+  wheels for 3.15 and 3.15t. The probe's cache held a linked numpy that was put there by hand. The next riscv64 wrapper
+  compiles them once more ([what a cold seed costs](docs/consumer-image-contract.md#the-riscv64-uv-cache-seed)).
+- `/opt/venv` on riscv64 keeps such wheels from its own uv cache until their versions move. That is harmless: the
+  image's Python loads the same libpython itself.
+- `test-free-threaded-sysconfig-tools.sh` (56 assertions) and sixteen recipes, three of them for `Dockerfile.torch`.
 
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 

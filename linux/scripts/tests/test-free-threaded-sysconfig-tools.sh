@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The X.Yt tree names only compiler tools the image runs and links libpython into nothing; see docs/consumer-image-contract.md#the-free-threaded-python
+# Both Python trees name only compiler tools the image runs and link libpython into nothing; see docs/consumer-image-contract.md#the-free-threaded-python
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -32,6 +32,16 @@ EOF
   printf 'Libs.private: -ldl \nLibs: -L${libdir} -lpython3.14t\n' > "$1/lib/pkgconfig/python-3.14t-embed.pc"
   _tool "$1/bin/python3.14t-config"
   printf 'LIBS="%s -ldl  $SYSLIBS"\nLIBS_EMBED="-lpython3.14t -ldl  $SYSLIBS"\n' "${libpython}" >> "$1/bin/python3.14t-config"
+}
+# <prefix> [LIBPYTHON]: the image's cross-built 3.14: its sysconfig sits in lib-dynload, with no config Makefile and no config script, beside a distro folder.
+_gil_tree() {
+  local ft="$1.ft" lib="$1/lib/python3.14/lib-dynload" f
+  _tree "${ft}" "${_work}/all/bin" "${2:-}"
+  mkdir -p "${lib}" "$1/lib/pkgconfig" "$1/lib/python3.13/dist-packages"
+  for f in _sysconfigdata_t_linux_riscv64-linux-gnu.py _sysconfig_vars_t_linux_riscv64-linux-gnu.json; do
+    mv "${ft}/lib/python3.14t/${f}" "${lib}/${f/_t_/__}"
+  done
+  mv "${ft}/lib/pkgconfig/python-3.14t.pc" "$1/lib/pkgconfig/python-3.14.pc"
 }
 # <prefix>: each file's name, mode, write time and bytes, so a rewrite of the same text shows too.
 _state() { (cd "$1" && find . -type f -printf '%p %m %T@ ' -exec sha256sum {} \; | sort); }
@@ -79,7 +89,7 @@ t_assert_contains "${_out}" 'Makefile links libpython: LIBPYTHON=-lpython3.14t'
 t_assert_contains "${_out}" 'python3.14t-config links libpython: LIBS="-lpython3.14t'
 t_assert_eq 5 "$(grep -c ERROR <<<"${_out}")" "nothing else is a finding, the -embed file least of all"
 
-t_case "fix empties each of them and touches nothing else: the tree equals a clean one, and the -embed file keeps its library"
+t_case "fix empties each of them and touches nothing else in the tree, and the -embed file keeps its library"
 _tree "${_work}/t4" "${_work}/all/bin"
 _out="$(t_out _fix fix "${_work}/t3")"
 t_assert_eq 0 "$(t_rc _fix check "${_work}/t3")" "${_out}"
@@ -94,14 +104,46 @@ for _t in t3 t4; do
   t_assert_eq "${_before}" "$(_state "${_work}/${_t}")" "${_t}"
 done
 
-t_case "a prefix without exactly one free-threaded sysconfigdata, or a wrong verb, is refused"
-mkdir -p "${_work}/empty/lib/python3.14t"
-t_assert_contains "$(t_out _fix check "${_work}/empty")" "holds 0 lib/python3.*t/_sysconfigdata_t_*.py, want 1"
-t_assert_eq 2 "$(t_rc _fix verify "${_work}/t1")"
+t_case "the GIL tree of a cross arch is cured in the three files it ships, and needs no fourth"
+_gil_tree "${_work}/gil" -lpython3.14
+_out="$(t_out _fix check "${_work}/gil")"
+t_assert_eq 3 "$(grep -c 'links libpython' <<<"${_out}")" "${_out}"
+t_assert_eq 3 "$(grep -c ERROR <<<"${_out}")" "a config Makefile and a config script this tree never had are no finding"
+t_assert_eq 0 "$(t_rc _fix fix "${_work}/gil")"
+t_assert_eq "" "$(grep -r -l -e -lpython3 "${_work}/gil")"
+_gil_tree "${_work}/gil-with-script"
+printf 'LIBS="-lpython3.14 -ldl"\n' > "${_work}/python3.14-config"
+mkdir -p "${_work}/gil-with-script/bin" && mv "${_work}/python3.14-config" "${_work}/gil-with-script/bin/"
+t_assert_contains "$(t_out _fix check "${_work}/gil-with-script")" 'python3.14-config links libpython: LIBS="-lpython3.14' "a script it does ship is read"
 
-t_case "the torch stage fixes the shipped tree before the uv cache seed builds on it"
+t_case "every prefix is worked on, and one bad tree fails the run"
+_gil_tree "${_work}/gil2" -lpython3.14
+_tree "${_work}/ft2" "${_work}/all/bin" -lpython3.14t
+t_assert_eq 1 "$(t_rc _fix check "${_work}/t4" "${_work}/ft2")"
+t_assert_eq 1 "$(t_rc _fix check "${_work}/ft2" "${_work}/t4")" "a clean last tree does not hide it"
+t_assert_eq 0 "$(t_rc _fix fix "${_work}/gil2" "${_work}/ft2")"
+t_assert_eq 0 "$(t_rc _fix check "${_work}/gil2" "${_work}/ft2")"
+
+t_case "a file the check should read and cannot find is red: unread is not clean"
+for _f in lib/pkgconfig/python-3.14t.pc lib/python3.14t/_sysconfig_vars_t_linux_riscv64-linux-gnu.json \
+          lib/python3.14t/config-3.14t-riscv64-linux-gnu/Makefile bin/python3.14t-config; do
+  _t="${_work}/without-${_f##*/}"
+  _tree "${_t}" "${_work}/all/bin"
+  mv "${_t}/${_f}" "${_t}/${_f}.moved"
+  t_assert_eq 1 "$(t_rc _fix check "${_t}")" "${_f}"
+  t_assert_eq 1 "$(t_rc _fix fix "${_t}")" "fix ends in the same check"
+  t_assert_eq 1 "$(t_out _fix check "${_t}" | grep -c "ERROR: ${_t} has no .*, so its LIBPYTHON went unread")"
+done
+
+t_case "a prefix without exactly one sysconfigdata, a wrong verb, or no prefix is refused"
+mkdir -p "${_work}/empty/lib/python3.14t"
+t_assert_contains "$(t_out _fix check "${_work}/empty")" "holds 0 _sysconfigdata_*.py under lib/python3.*, want 1"
+t_assert_eq 2 "$(t_rc _fix verify "${_work}/t1")"
+t_assert_eq 2 "$(t_rc _fix check)"
+
+t_case "the torch stage fixes both shipped trees before the uv cache seed builds on them"
 _torch="$(cat "${TORCH}")"
-t_assert_contains "${_torch}" "free-threaded-sysconfig-tools.py fix /opt/python-freethreaded"
+t_assert_contains "${_torch}" "free-threaded-sysconfig-tools.py fix /usr/local /opt/python-freethreaded"
 _fix_at="$(grep -n 'free-threaded-sysconfig-tools.py fix' "${TORCH}" | head -1 | cut -d: -f1)"
 _seed_at="$(grep -n 'uv-cache-seed.sh build' "${TORCH}" | head -1 | cut -d: -f1)"
 t_assert_eq 0 "$(t_rc test "${_fix_at:-0}" -gt 0 -a "${_fix_at:-0}" -lt "${_seed_at:-0}")" "fix at line ${_fix_at:-none}, seed at ${_seed_at:-none}"

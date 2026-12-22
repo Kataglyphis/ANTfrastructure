@@ -213,7 +213,7 @@ t_case "the torch stage builds the seed on the app commit, after the venv, and a
 _torch="$(cat "${TORCH}")"
 t_assert_contains "${_torch}" "uv-cache-seed.sh build --app-url https://github.com/Kataglyphis/OrchestrANT.git"
 t_assert_contains "${_torch}" '--app-ref "${APP_REF}"'
-t_assert_contains "${_torch}" "id=uv-seed-\${TARGETARCH}"
+t_assert_contains "${_torch}" "id=uv-seed-v2-\${TARGETARCH}" "the first cache holds wheels linked to libpython, and uv would reuse them"
 t_assert_contains "${_torch}" "ENV PYTHON_UV_CACHE_SEED=/opt/uv-cache-seed"
 t_assert_contains "$(cat "${SCRIPTS}/02-toolchain/python/ci_tests.sh")" "uv_cache_seed_restore"
 

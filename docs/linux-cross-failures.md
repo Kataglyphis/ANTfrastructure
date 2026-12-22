@@ -99,7 +99,7 @@ SIGKILL of the suite still skips the trap.
 
 **Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
 
-**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins.
+**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins. It names libpython only while [`LIBPYTHON` leaks](#could-not-run-sizeof-test-binary), but its headers are always amd64's.
 
 **Fix.** `cross_prepend_target_python_pkg_config_path` puts the target's pkg-config dir first; the libcamera step also fails before Meson when no target Python is ready. See [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
@@ -715,17 +715,20 @@ own stdlib battery turns a broken interpreter red.
 ### `Could not run sizeof test binary`
 
 **Symptom.** Meson stops with this error while it configures numpy for the
-free-threaded Python. Only riscv64 compiles numpy for it.
+free-threaded Python. Only riscv64 does. A wheel Meson built with the image's GIL
+Python fails outside the image:
+`ImportError: libpython3.15.so.1.0: cannot open shared object file`.
 
-**Cause.** The test binary needs `libpython3.15t.so.1.0`, and the loader does not
-search `/opt/python-freethreaded/lib`. CPython's configure links libpython into
-everything built against it when `ANDROID_API_LEVEL` is set, and `versions.env`
-exports it.
+**Cause.** CPython's configure links libpython into everything built against it when
+`ANDROID_API_LEVEL` is set, and `versions.env` exports it. The loader does not search
+`/opt/python-freethreaded/lib`, and Meson's modules look only in the image's `/usr/local/lib`.
 
 **Fix.** `build_python.sh` unsets the name, and its sysconfig gate refuses a
 `LIBPYTHON` that is not empty. The torch stage's `free-threaded-sysconfig-tools.py fix`
-cures an older tree, except for its `-embed` file, which needs the library. Do not
-put the folder on the loader's path instead: it also holds a `libpython3.so`.
+cures both Pythons of an older toolchain. Their `-embed` files keep the library they need.
+Rebuild each wheel whose modules name libpython in `readelf -d`. Never
+put the folder on the loader's path for more than the
+[seed's uv](riscv64-uv-cache-seed.md#fix): it also holds a `libpython3.so`.
 
 ### The delete guard denies its own legitimate work
 
@@ -737,11 +740,8 @@ deleted something harmless and merely *mentioned* a system path was denied:
 rm -rf scratch && cc -o x /opt/gcc-16.2.0/bin/gcc     # denied: "a system directory"
 ```
 
-The `/opt` here is a compiler, not a delete target. This fired five times
-against a scratch directory under the job tmpdir, each time costing a
-tool call and a rewrite. Two earlier variants of the same shape are recorded in
-the file's own header: `--rm` matching `\brm\b`, and `sed 's/^/  /'` reading as
-the filesystem root.
+The `/opt` here is a compiler, not a delete target. Two earlier variants had the same
+shape: `--rm` matching `\brm\b`, and `sed 's/^/  /'` reading as the filesystem root.
 
 <a id="delete-guard-scope"></a>
 **The fix.** Split the command on `;`, `&&`, `||`, `|` and newlines, never inside
@@ -752,9 +752,7 @@ still denies — the relative delete cannot escape the directory it was given.
 
 **The transferable lesson.** A guard whose two halves are matched independently
 across a whole command is not checking a relationship, it is checking
-co-occurrence. Co-occurrence guards look strict and behave randomly: they deny
-safe work and, worse, teach the operator to phrase commands to avoid the guard
-rather than to be safe. Bind the dangerous verb to its own argument. Both
+co-occurrence. Bind the dangerous verb to its own argument. Both
 directions are pinned in `test-delete-guard.sh` — widening the scope
 back to the whole command turns the allow-cases red, and dropping the `cd`
 tracking turns the deny-cases red; the recorded mutation,

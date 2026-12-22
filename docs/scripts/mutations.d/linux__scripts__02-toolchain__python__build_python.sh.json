@@ -102,5 +102,21 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-python-cross-cache.sh",
   "why": "arm64 and riscv64 ship the cross tree, and only a gate on it stops the next leak before a wrapper build finds it"
+ },
+ {
+  "id": "python.cross-finish-drops-the-sysconfig-gate",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  python_cross_verify_sysconfig \"${dir}\" \"${PY_CROSS_CACHE_LAUNCHER:-}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-cross-cache.sh",
+  "why": "this stage is the first that grades the trees arm64 and riscv64 ship; without the call a leak costs hours until the torch stage stops"
+ },
+ {
+  "id": "python.cross-free-threaded-tree-skips-its-finish",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "    python_cross_finish_sysconfig \"${target_arch}\" \"${target_triplet}\"\n    return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-python-cross-cache.sh",
+  "why": "the free-threaded branch returns early, so its own call is the only one that scrubs and gates that tree here"
  }
 ]
