@@ -177,6 +177,11 @@ therefore copies the model with `genai-model-threads.py --threads text` ([text t
 rule](onnxruntime-single-source.md#the-text-thread-rule)): half the ORT pool, 1 to 4, which is 3 on
 those 8 CPUs and 1 on a Pi 5 (CON218). A detector session's tail shows the same effect when its threads fill the set.
 
+A text CLI's metric can come from `linux/scripts/lib/perf-text.sh`. `perf_text_median RUNS COMMAND...` runs the
+command RUNS times. Each run's stderr carries `<n> tokens, <ms> ms to the first, <rate> tokens/s`. The function
+prints the median of both figures as `{"ttft_ms": ..., "decode_tok_s": ...}`, since one fresh process is noisy. A run
+that exits nonzero or prints no such line fails the command.
+
 **Grading.** A metric is `perf.<command>.<key>`, and its figure is the median of the 20 runs. The
 spread is the median absolute deviation over the median. With the baseline's spread, a metric
 regresses when it is worse than the baseline's median by more than max(10 %, 3 x spread). Every
