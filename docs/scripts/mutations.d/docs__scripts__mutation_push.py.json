@@ -166,5 +166,29 @@
   "replace": " for path in touched)",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
   "why": "a Windows suite reached through -Only is the test command, and its edit must select its entries"
+ },
+ {
+  "id": "mutations.push-budget-names-the-rest",
+  "target": "docs/scripts/mutation_push.py",
+  "find": " + delegated_lines(over, OVER_BUDGET):",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "an entry handed to CI in silence reads as proven here"
+ },
+ {
+  "id": "mutations.push-budget-counts-the-rest",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    return runnable, webgpu + pwsh + over, refused_rc\n",
+  "replace": "    return runnable, webgpu + pwsh, refused_rc\n",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the coverage line must count every entry this host left to CI"
+ },
+ {
+  "id": "mutations.push-budget-needs-delegation",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "        (push_budget is not None and not delegate_webgpu,",
+  "replace": "        (False,",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "without delegation the budget would be ignored, and a CI shard could pass it unnoticed"
  }
 ]

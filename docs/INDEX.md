@@ -163,6 +163,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Capping what a push proves on a slow host | [`push-budget.md`](push-budget.md) |
 | Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |

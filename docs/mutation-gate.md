@@ -601,7 +601,7 @@ the first red:
 A push to `develop` counts from its old tip, any other ref from its merge-base with
 `origin/develop`, as the PR check does. A missing `origin/develop` is fetched or the push
 stops. A deletion-only push runs no check; beside an update, all run.
-`PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
+`PREPUSH_MUTATION_JOBS` caps the jobs; [a budget](push-budget.md) caps the proof.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
 committed range changes, a Windows suite passed to `-Only` included. It also selects recipes the range adds or edits, since a new

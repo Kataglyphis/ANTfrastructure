@@ -17,6 +17,7 @@ from itertools import pairwise
 from typing import TypeVar
 
 from mutation_manifest import FRAGMENTS_REL, LEGACY_REL, load_at, load_tree_at
+from mutation_shards import affordable, default_cost, load_costs
 
 E = TypeVar("E", bound=Mapping[str, object])
 _WEBGPU_MARKER = re.compile(r"^# mutation-gate: needs a WebGPU adapter$", re.MULTILINE)
@@ -25,6 +26,8 @@ _PWSH_WORD = re.compile(r"(?<![\w./-])pwsh(?![\w.-])")
 _PWSH_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bcommand -v pwsh\b")
 NEEDS_WEBGPU = "needs a WebGPU adapter"
 NEEDS_PWSH = "needs pwsh, which this host lacks"
+OVER_BUDGET = "over this host's push budget"
+COSTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutation-costs.json")
 _LANE_MARKER = re.compile(r"^# mutation-gate: runs on the Windows lane$", re.MULTILINE)
 LANE_SUITES = os.path.join("windows", "scripts", "tests")
 WINDOWS_LANE = "runs on the Windows lane"
@@ -150,15 +153,28 @@ def refuse_without_pwsh(entries: Sequence[E], root: str, say: Callable[[str], No
     return bool(wanting)
 
 
+def split_budget(entries: Sequence[E], budget: int | None, table: str = COSTS) -> tuple[list[E], list[E]]:
+    """(entries of the cheapest test commands that fit the budget, the rest); the cost table counts CI-runner seconds."""
+    if budget is None or not entries:
+        return list(entries), []
+    costs = load_costs(table)
+    fallback = default_cost(costs)
+    counts = Counter(str(e["test"]) for e in entries)
+    here = affordable({cmd: costs.get(cmd, fallback).baseline + costs.get(cmd, fallback).per_entry * n
+                       for cmd, n in counts.items()}, budget)
+    return [e for e in entries if e["test"] in here], [e for e in entries if e["test"] not in here]
+
+
 def set_aside(entries: Sequence[E], root: str, refuse: Callable[[list[E]], tuple[list[E], int]],
-              say: Callable[[str], None]) -> tuple[list[E], list[E], int]:
+              say: Callable[[str], None], budget: int | None = None) -> tuple[list[E], list[E], int]:
     """(entries to prove here, entries CI proves, refuse's code); pwsh ones leave before the parse check, which needs pwsh."""
     here, pwsh = split_pwsh(entries, root, host_has_pwsh)
     runnable, refused_rc = refuse(here)
     runnable, webgpu = split_webgpu(runnable, root)
-    for line in delegated_lines(webgpu, NEEDS_WEBGPU) + delegated_lines(pwsh, NEEDS_PWSH):
+    runnable, over = split_budget(runnable, budget)
+    for line in delegated_lines(webgpu, NEEDS_WEBGPU) + delegated_lines(pwsh, NEEDS_PWSH) + delegated_lines(over, OVER_BUDGET):
         say(line)
-    return runnable, webgpu + pwsh, refused_rc
+    return runnable, webgpu + pwsh + over, refused_rc
 
 
 def delegated_lines(delegated: Sequence[E], why: str = NEEDS_WEBGPU) -> list[str]:
@@ -226,13 +242,14 @@ def lane_selection(entries: Sequence[E], root: str, windows_lane: bool, on_windo
 
 
 def flag_clash(in_place: bool, setup_script: str | None, workspace_root: str | None,
-               windows_lane: bool, delegate_webgpu: bool, shard: str | None) -> str | None:
+               windows_lane: bool, delegate_webgpu: bool, shard: str | None, push_budget: int | None = None) -> str | None:
     """Name the first flag combination verify_mutations.py refuses, or None."""
     for clash, message in (
         (in_place and setup_script, "--setup-script requires disposable mirrors; omit --in-place"),
         (in_place and workspace_root, "--workspace-root requires disposable mirrors; omit --in-place"),
         (windows_lane and not ON_WINDOWS, "--windows-lane runs Pester and Win32 suites, which need a Windows host"),
         (delegate_webgpu and shard, "--delegate-webgpu with --shard: CI is what the entries are delegated to"),
+        (push_budget is not None and not delegate_webgpu, "--push-budget hands entries to CI, so it needs --delegate-webgpu"),
     ):
         if clash:
             return message
