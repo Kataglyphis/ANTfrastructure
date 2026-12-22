@@ -17,8 +17,9 @@ of repository:
 ## What a reader sees
 
 1. The family menu on top, the repository's logo and the search at the left.
-2. The start page: name, tagline, introduction, then one card per guide, then the README's other
-   sections.
+2. The start page: name, tagline and the first steps, introduction, then one card per guide, then the
+   README's other sections. The theme adds
+   [the buttons and the picture](https://github.com/Kataglyphis/DocumANTation/blob/develop/docs/docs-theme.md#a-start-page).
 3. The sidebar in three groups: **Guides**, **Reference** (the API, when there is one) and
    **Project** (changelog, open work, rules for agents).
 
@@ -27,7 +28,9 @@ of repository:
 | To change | Edit |
 |---|---|
 | The title and the line under it | The `<h1>` and the tagline in the README's centred header |
-| A card's text | The topic in the README's `## Documentation` table |
+| Where "Get started" leads | A page named `getting-started.md`, else the README's section "Quick start" |
+| The picture beside the title | A picture in the README that links to the site's live demo |
+| A card's text | The topic in the README's `## Documentation` table; "Scenes: how they load" on the page "Scenes" shows "How they load" |
 | A card's title, and the guide's name in the sidebar | The first heading of the page; with an anchor in the link, that section's heading |
 | The order of the cards and the guides | The order of the table's rows |
 

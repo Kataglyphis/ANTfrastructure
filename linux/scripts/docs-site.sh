@@ -180,6 +180,15 @@ _docs_site_isolated_app() {
   cp "${DOCS_SITE_HUB}/linux/webserver/templates/flutter-web-isolated.htaccess" "$1/$2/.htaccess"
 }
 
+# _docs_site_404 <site>: the 404 page with the brand's sheet and script inside, since it is served at any depth of any generator's site.
+_docs_site_404() {
+  local page web="${DOCS_SITE_HUB}/shared/web"
+  page="$(< "${DOCS_SITE_HUB}/linux/webserver/templates/docs-site-404.html")"
+  page="${page/"/* brand.css */"/"$(< "${web}/css/brand.css")"}"
+  page="${page/"/* sky-compass.js */"/"$(< "${web}/javascript/sky-compass.js")"}"
+  printf '%s\n' "${page}" > "$1/404.html"
+}
+
 # stage <site> [--allow FILE] [--no-htaccess] [--isolated-app DIR]...: the hub's .htaccess files and 404 page in, then the link gate over the result.
 docs_site_stage() {
   local site="${1:?usage: docs-site.sh stage <site dir> [--allow FILE] [--no-htaccess] [--isolated-app DIR]...}" htaccess=1 templates app
@@ -198,7 +207,7 @@ docs_site_stage() {
   if [ "${htaccess}" -eq 1 ]; then
     [ ! -e "${site}/.htaccess" ] || die "the site ships a .htaccess" "the hub owns a docs site's .htaccess; pass htaccess: false to publish your own."
     cp "${templates}/docs-site.htaccess" "${site}/.htaccess"
-    [ -e "${site}/404.html" ] || cp "${templates}/docs-site-404.html" "${site}/404.html"
+    [ -e "${site}/404.html" ] || _docs_site_404 "${site}"
   fi
   for app in ${apps[@]+"${apps[@]}"}; do _docs_site_isolated_app "${site}" "${app%/}"; done
   "${PYTHON:-python3}" "${DOCS_SITE_HUB}/linux/scripts/verify_site_links.py" "${site}" ${gate[@]+"${gate[@]}"}

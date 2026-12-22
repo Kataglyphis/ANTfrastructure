@@ -107,6 +107,19 @@
 - `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
   stopped at every pin that was newer than the image.
 
+## 2026-12-22 — One look for the docs sites and the apps' web shell
+
+- The start page's tagline is a `hero-section` directive, from which the theme builds the hero. A card no longer
+  repeats the page's title in its text, and its link has a name for a screen reader.
+- `shared/web/` takes its colours, button, sky compass and start screen from DocumANTation: the new rows
+  `web-brand-css` and `web-sky-js`. `loading_animation.css` (`web-loading-css`) is gone, and the cookie notice is a
+  card that follows the light or dark mode. An app that moves its hub pin runs `--write` and takes the markup of
+  `shared/web/README.md`; the smoke test asks for it.
+- CI compares those two files with the pinned theme (`shared/web/theme.manifest`).
+- `cargo_build_doc.sh` passes the theme's `rustdoc.css`. A repository's own `resources/web/rustdoc-mapping.css` is no
+  longer read.
+- The docs sites' 404 page carries the same look.
+
 ## 2026-12-22 — A finished backlog row fails the drift gate
 
 - `agents-drift` fails on a `- [x]` row in a consumer's `BACKLOG.md` (`backlog-done`). The backlog protocol prunes such
