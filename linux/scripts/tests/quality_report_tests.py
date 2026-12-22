@@ -319,5 +319,30 @@ class Download(unittest.TestCase):
         self.assertIsNotNone(failed)
 
 
+class PreviousDevelop(unittest.TestCase):
+    """The baseline lookup against a fake API: only a green run of the repository's own develop counts."""
+
+    def test_the_baseline_is_this_repositorys_newest_green_develop_run(self) -> None:
+        def row(run: int, branch: str, head: int = 1, expired: bool = False) -> dict[str, object]:
+            return {"created_at": f"2026-12-{run:02}T00:00:00Z", "expired": expired, "workflow_run": {
+                "id": run, "head_branch": branch, "head_sha": "a" * 40, "repository_id": 1, "head_repository_id": head}}
+        rows = [row(9, "develop"), row(10, "develop"), row(11, "develop"), row(12, "develop", expired=True),
+                row(13, "feature"), row(14, "develop", head=2), row(15, "develop")]
+
+        def api(path: str) -> dict[str, object]:
+            # Run 11 failed; a verdict that is red there is no yardstick here.
+            return {"artifacts": rows} if "artifacts?" in path else {"conclusion": "failure" if path.endswith("/11") else "success"}
+
+        def download(_slug: str, run_id: int, _name: str, dest: str) -> None:
+            os.makedirs(dest)
+            Path(dest, "measurements.json").write_text(str(run_id))
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(github, "api", api), \
+                unittest.mock.patch.object(github, "download", download), \
+                unittest.mock.patch.dict(os.environ, {"GITHUB_RUN_ID": "15"}):
+            path, where = github.previous_develop("o/r", tmp)
+            self.assertEqual(Path(path).read_text(), "10", "14 is a fork's develop, 15 is this run")
+        self.assertEqual(where, "run 10 at " + "a" * 12)
+
+
 if __name__ == "__main__":
     unittest.main()

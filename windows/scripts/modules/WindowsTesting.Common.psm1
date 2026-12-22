@@ -11,6 +11,8 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'WindowsBuild.Common.psm1') -ErrorAction Stop
 # Get-MsvcToolsRoots.
 Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1') -ErrorAction Stop
+# Get-DllDependencyGraph.
+Import-Module (Join-Path $PSScriptRoot 'WindowsTargetArch.Common.psm1') -ErrorAction Stop
 
 # Memoised: resolving walks the VS install tree, and a test step asks once per executable.
 $script:MsvcAsanRuntimeDir = $null
@@ -220,6 +222,39 @@ function Invoke-WithRuntimePath {
   }
 }
 
+function Write-MissingDllReport {
+  <#
+  .SYNOPSIS
+      Names what the Windows loader could not find for a program, which its exit code does not.
+  .DESCRIPTION
+      Searches as the loader does: the program's directory, the system's, then PATH. The VC and sanitizer
+      runtimes are listed with their versions, since a stale one stops a program just as a missing one does.
+  #>
+  param(
+    [Parameter(Mandatory)]
+    [pscustomobject]$Context,
+    [Parameter(Mandatory)]
+    [string]$Executable
+  )
+
+  $directories = @((Split-Path -Parent $Executable), [Environment]::SystemDirectory) + @($env:PATH -split ';')
+  try {
+    # Load-time imports only: a missing delay-load DLL never stops a program from starting.
+    $graph = @(Get-DllDependencyGraph -Path $Executable -SearchDirectory @($directories | Where-Object { $_ }) `
+        -ReadImports { param($file) Get-PeImportNames -Path $file })
+  } catch {
+    Write-BuildLogWarning -Context $Context -Message "  imports of $Executable not readable: $($_.Exception.Message)"
+    return
+  }
+  foreach ($import in $graph) {
+    if (-not $import.Path) {
+      Write-BuildLogWarning -Context $Context -Message "  $($import.Name), which $($import.From) imports, was not found"
+    } elseif ($import.Name -match '^(vcruntime|msvcp|clang_rt\.)') {
+      Write-BuildLog -Context $Context -Message "  $($import.Name) is $($import.Path) $((Get-Item -LiteralPath $import.Path).VersionInfo.FileVersion)"
+    }
+  }
+}
+
 function Invoke-ManualTestExecutable {
   <#
   .SYNOPSIS
@@ -258,6 +293,7 @@ function Invoke-ManualTestExecutable {
       $errorText = $_.Exception.Message
       if ($errorText -match 'exit code -1073741511|exit code -1073741515') {
         Write-BuildLogWarning -Context $Context -Message "Manual test execution failed to start '$ExecutableName' (Windows loader/runtime mismatch). Continuing pipeline."
+        Write-MissingDllReport -Context $Context -Executable $testExecutable
         $false
       } else {
         throw
