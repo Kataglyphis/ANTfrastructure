@@ -26,9 +26,17 @@
  {
   "id": "rerun-host-red.rootless-still-switches",
   "target": "linux/scripts/tests/rerun-host-red.sh",
-  "find": "[ \"${_uid}\" != 0 ] || { _uid=1000; _gid=1000; }",
+  "find": "[ \"${_uid}\" != 0 ] || { _uid=\"$(id -u kataglyphis 2>/dev/null || echo 1000)\"; _gid=\"$(id -g kataglyphis 2>/dev/null || echo 1000)\"; }",
   "replace": ":",
   "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
   "why": "a rootless engine shows the checkout as root's; without the stand-in user the suites stay root"
+ },
+ {
+  "id": "rerun-host-red.image-user-stands-in",
+  "target": "linux/scripts/tests/rerun-host-red.sh",
+  "find": "$(id -u kataglyphis 2>/dev/null || echo 1000)",
+  "replace": "1000",
+  "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
+  "why": "the image's SDK caches belong to its own user; as another one, dart cannot start"
  }
 ]

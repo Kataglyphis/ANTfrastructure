@@ -7,8 +7,8 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The image starts as root, which no permission fixture survives; CI's runner is an ordinary user.
 if [ "$(id -u)" = 0 ]; then
   _uid="$(stat -c %u "${TESTS_DIR}")" _gid="$(stat -c %g "${TESTS_DIR}")"
-  # A rootless engine shows the checkout as root's own, so any ordinary user stands in.
-  [ "${_uid}" != 0 ] || { _uid=1000; _gid=1000; }
+  # A rootless engine shows the checkout as root's, so the image's own user stands in: its SDK caches are that user's.
+  [ "${_uid}" != 0 ] || { _uid="$(id -u kataglyphis 2>/dev/null || echo 1000)"; _gid="$(id -g kataglyphis 2>/dev/null || echo 1000)"; }
   _home="$(mktemp -d)" && chown "${_uid}" "${_home}" || exit 2
   exec setpriv --reuid="${_uid}" --regid="${_gid}" --clear-groups env HOME="${_home}" \
     GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory "GIT_CONFIG_VALUE_0=*" bash "${BASH_SOURCE[0]}" "$@"

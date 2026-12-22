@@ -151,8 +151,8 @@ suites that are red on the host again through that command, and that run decides
 
 [`rerun-host-red.sh`](../linux/scripts/tests/rerun-host-red.sh) is what it runs:
 
-- The image starts as root, so the script switches to an ordinary user, as CI runs.
-  As root, a read-only fixture is writable.
+- The image starts as root, so the script switches to the checkout's owner, or to the
+  image's own user where a rootless engine hides it. As root, a read-only fixture is writable.
 - A suite whose only failures read `prerequisite missing:` is named and left to CI. Any
   other failure stops the push, and so does a suite that ends without a verdict.
 

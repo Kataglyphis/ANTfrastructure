@@ -11,7 +11,7 @@ cp "${TESTS_DIR}/rerun-host-red.sh" "${_work}/tests/"
 printf 'echo "${RUN_TESTS_ONLY:-}" > "%s/only"\ncat "%s/report"\nexit "${FAKE_RC:-0}"\n' "${_work}" "${_work}" > "${_work}/tests/run-tests.sh"
 
 # Stand-ins for the identity tools: no case depends on who runs this suite, and the switch shows without root.
-printf '#!/bin/sh\necho "${FAKE_UID}"\n' > "${_work}/bin/id"
+printf '#!/bin/sh\n[ "$#" -lt 2 ] && { echo "${FAKE_UID}"; exit 0; }\n[ -n "${FAKE_IMAGE_UID:-}" ] && echo "${FAKE_IMAGE_UID}"\n' > "${_work}/bin/id"
 printf '#!/bin/sh\ncase "$2" in %%u) echo "${FAKE_OWNER}" ;; *) echo 4242 ;; esac\n' > "${_work}/bin/stat"
 printf '#!/bin/sh\nexit 0\n' > "${_work}/bin/chown"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/setpriv"\n' "${_work}" > "${_work}/bin/setpriv"
@@ -61,10 +61,12 @@ t_assert_contains "$(cat "${_work}/setpriv")" "--reuid=1234 --regid=4242 --clear
 t_assert_contains "$(cat "${_work}/setpriv")" "rerun-host-red.sh test-a.sh"
 t_assert_fails test -e "${_work}/only"
 
-t_case "a rootless engine shows the checkout as root's, and it still leaves root"
-_as 0 0
-t_assert_contains "$(cat "${_work}/setpriv")" "--reuid=1000 --regid=1000"
+t_case "a rootless engine shows the checkout as root's, and the image's own user runs the suites"
+FAKE_IMAGE_UID=1001 _as 0 0
+t_assert_contains "$(cat "${_work}/setpriv")" "--reuid=1001 --regid=1001"
 t_assert_contains "$(cat "${_work}/setpriv")" "GIT_CONFIG_KEY_0=safe.directory"
+_as 0 0
+t_assert_contains "$(cat "${_work}/setpriv")" "--reuid=1000 --regid=1000" "an image without that user still leaves root"
 
 t_case "without root it stays who it is"
 _as 1234 1234
