@@ -122,8 +122,8 @@
  {
   "id": "probe.ort-crate-env-lib-dir",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    /usr/local/lib/onnxruntime-cpu/lib|/usr/local/lib/onnxruntime-gpu/lib) ;;",
-  "replace": "    *) ;;",
+  "find": "  case \"${lreal}\" in\n    /usr/local/lib/onnxruntime-cpu/lib|/usr/local/lib/onnxruntime-gpu/lib) ;;",
+  "replace": "  case \"${lreal}\" in\n    *) ;;",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "ORT_LIB_LOCATION must resolve into the chain prefix, not /opt/opencv5/lib"
  },

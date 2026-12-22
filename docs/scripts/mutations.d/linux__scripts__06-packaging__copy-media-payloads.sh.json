@@ -78,5 +78,13 @@
   "replace": "  publish_llvm_target_ld_path\n",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "the package stage must write the record"
+ },
+ {
+  "id": "packaging.payload-readable-for-the-user",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  [ -L \"${dst}\" ] || chmod -R a+rX \"${dst}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the npm packages of LiteRT.js ship files with mode 640, so a web build as the image's user could not read them"
  }
 ]

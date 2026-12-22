@@ -318,6 +318,25 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["consumers"][0]["first_attempt"]["exit_code"], 1)
         self.assertTrue((Path(self.directory.name) / "sources" / "first").exists(), "the failed checkout stays for inspection")
 
+    def test_one_network_failure_while_cloning_is_not_the_images_fault(self) -> None:
+        spec = {"name": "fixture", "repository": "owner/fixture", "ref": "develop"}
+        for step, failures in (("fetch", 1), ("submodule", 1), ("fetch", 2), ("submodule", 2)):
+            with self.subTest(step=step, failures=failures), tempfile.TemporaryDirectory() as scratch:
+                left = [failures]
+
+                def flaky_git(root: Path, *command: str, step: str = step, left: list[int] = left) -> str:
+                    if command[0] == step and left[0]:
+                        left[0] -= 1
+                        raise subprocess.CalledProcessError(128, ["git", *command], stderr="HTTP 500")
+                    return "a" * 40 if command[0] == "rev-parse" else ""
+
+                with patch.object(module, "git", side_effect=flaky_git):
+                    if failures == 1:
+                        self.assertEqual("a" * 40, module.source_snapshot(Path(scratch) / "fixture", spec)["revision"])
+                    else:
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            module.source_snapshot(Path(scratch) / "fixture", spec)
+
     def test_changed_sources_are_not_retried(self) -> None:
         _, calls = self.run_check(dirty_after=True)
         first_runs = [c for c in calls if c.args[0][1] == "run" and "--entrypoint" not in c.args[0]

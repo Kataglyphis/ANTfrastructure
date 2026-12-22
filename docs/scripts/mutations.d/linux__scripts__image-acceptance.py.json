@@ -382,5 +382,13 @@
   "replace": "]",
   "test": "bash linux/scripts/tests/test-image-acceptance.sh",
   "why": "half of the consumers refuse to run without the mark, so no image could pass its acceptance"
+ },
+ {
+  "id": "image-acceptance.clone-once-more",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    try:\n        git(root, *args)\n    except subprocess.SubprocessError:\n        git(root, *args)\n",
+  "replace": "    git(root, *args)\n",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "one GitHub error while cloning one of six consumers would refuse a good image at the end of its build"
  }
 ]

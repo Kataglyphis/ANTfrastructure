@@ -177,15 +177,23 @@ def git(root: Path, *args: str) -> str:
                           text=True, capture_output=True, check=True, timeout=300).stdout.strip()
 
 
+def git_over_network(root: Path, *args: str) -> None:
+    """Once more after a failure: a fetch or submodule update goes on where the failed one stopped."""
+    try:
+        git(root, *args)
+    except subprocess.SubprocessError:
+        git(root, *args)
+
+
 def source_snapshot(root: Path, spec: ConsumerSpec, expected: dict[str, Any] | None = None) -> SourceSnapshot:
     if not (root / ".git").exists():
         root.mkdir(parents=True, exist_ok=True)
         git(root, "init", "--quiet")
         git(root, "remote", "add", "origin", "https://github.com/" + spec["repository"] + ".git")
         revision = expected["revision"] if expected else "refs/heads/" + spec["ref"]
-        git(root, "fetch", "--quiet", "--depth", "1", "origin", revision)
+        git_over_network(root, "fetch", "--quiet", "--depth", "1", "origin", revision)
         git(root, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-        git(root, "submodule", "update", "--init", "--recursive", "--depth", "1")
+        git_over_network(root, "submodule", "update", "--init", "--recursive", "--depth", "1")
     if git(root, "status", "--porcelain", "--ignore-submodules=none"):
         raise ValueError(f"{spec['name']}: acceptance source checkout is dirty")
     revision = git(root, "rev-parse", "HEAD")
