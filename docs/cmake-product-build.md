@@ -47,6 +47,7 @@ driver imports it at its own top level.
 | `-ApplyFormat` | Rewrites where `Format.Mode` only checks |
 | `-StageTests`, `-WarningCensus` | Run those steps; each needs its section |
 | `-VerboseBuild`, `-DisableSccache`, `-ParallelJobs` | Passed to `Invoke-CmakeConfigureAndBuild` |
+| `-ContinueOnError` | Runs on past a failed critical step, so one run lists every failure; the exit code is still 1 |
 | `-HookArguments` | A table the hooks read as `$Product.Arguments` |
 
 Exit code 0 is green, and 1 is a failed step. A refusal before the log opens throws.
