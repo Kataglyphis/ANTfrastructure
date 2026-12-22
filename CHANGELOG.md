@@ -23,67 +23,6 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
-
-- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
-- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
-
-## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
-
-- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
-  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
-
-## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
-
-- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
-  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
-- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
-- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
-- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
-- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
-
-## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
-
-- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
-- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
-- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
-- No chain build has run with the five removed.
-- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
-  collaborators only.
-
-## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
-
-- vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
-  slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
-  in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
-- `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
-- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
-  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
-  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
-- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
-  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
-
-## 2026-12-22 — CPython's configure no longer sees the Android API level
-
-- `build_python.sh` unsets `ANDROID_API_LEVEL` once its modules are loaded. Since 2026-12-11 it sources `common.sh`,
-  which exports every pin, and CPython's configure takes this one as the sign of an Android build. It then sets
-  `LIBPYTHON`, so both Pythons told everything built against them to link libpython, on all three arches.
-- The sysconfig gate refuses a `LIBPYTHON` that is not empty, after the native install and after each cross stage.
-  It refuses both Pythons of the amd64 image of the day.
-- In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
-  and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
-- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set.
-  Four new recipes.
-
-## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
-
-- The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
-  because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
-  `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
-  the config Makefile and `python3.15t-config`. `check` names each file and value that is left.
-- In the amd64 image of the day, Meson's sizeof probe failed before `fix` and passed after it.
-- `test-free-threaded-sysconfig-tools.sh` (34 assertions) and nine recipes.
-
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
@@ -343,6 +282,67 @@
 - Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
 - `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
 - This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
+
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
+## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
+
+- vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
+  slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
+  in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
+- `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
+- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
+  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
+  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
+- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
+  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
+
+## 2026-12-22 — CPython's configure no longer sees the Android API level
+
+- `build_python.sh` unsets `ANDROID_API_LEVEL` once its modules are loaded. Since 2026-12-11 it sources `common.sh`,
+  which exports every pin, and CPython's configure takes this one as the sign of an Android build. It then sets
+  `LIBPYTHON`, so both Pythons told everything built against them to link libpython, on all three arches.
+- The sysconfig gate refuses a `LIBPYTHON` that is not empty, after the native install and after each cross stage.
+  It refuses both Pythons of the amd64 image of the day.
+- In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
+  and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
+- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set.
+  Four new recipes.
+
+## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
+
+- The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
+  because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
+  `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
+  the config Makefile and `python3.15t-config`. `check` names each file and value that is left.
+- In the amd64 image of the day, Meson's sizeof probe failed before `fix` and passed after it.
+- `test-free-threaded-sysconfig-tools.sh` (34 assertions) and nine recipes.
 
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 
