@@ -223,7 +223,7 @@
    "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI"
   ],
   "class": "workaround",
-  "importance": "gst-plugins-rs gets the build machine's glib and cannot link",
+  "importance": "the riscv64 prebuild stops: `glib-2.0` names two targets",
   "status": {
    "state": "not-filed",
    "refs": [],

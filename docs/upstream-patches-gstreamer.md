@@ -29,7 +29,7 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | gstreamer/gstreamer | SSIM validate plugin init returns TRUE outside gst-validate | `linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch` | required | every plain GStreamer process blacklists the plugin | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
 | [52](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | TFLite linked into the cross compiler's library dirs | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::_gst_tflite_symlink_for_meson` | workaround | the tflite plugin is not built in a cross build | not-filed | GSTREAMER_VERSION once the probe tries `dependency()` | one MR with the Windows path probe |
 | [53](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | riscv64 builds GIR targets first | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets` | workaround | the riscv64 build misses generated headers | not-filed; cause unproven | n/a: no defect captured | capture a riscv64 log without the prebuild |
-| [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | gst-plugins-rs gets the build machine's glib and cannot link | not-filed; reproduced with 1.12.1, 1.13.0, 1.13.1 and master | n/a: no upstream fix yet | the owner reports it, as meson takes no AI-written text |
+| [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 prebuild stops: `glib-2.0` names two targets | not-filed; reproduced with 1.12.1, 1.13.0, 1.13.1 and master | n/a: no upstream fix yet | the owner reports it, as meson takes no AI-written text |
 | [55](#55-and-56-gst-plugins-rs-dependencies) | gstreamer/gst-plugins-rs | csound-sys `[0i8; 64usize]` made untyped | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize` | workaround | csound-sys fails where `char` is unsigned | not-filed; gst-plugins-rs locks csound-sys 0.1.2 | GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0 | MR bumping csound |
 | [56](#55-and-56-gst-plugins-rs-dependencies) | rust-skia/rust-skia | skia plugin off on riscv64 | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia` | workaround | no skia plugin on riscv64 | wont-file; unchecked | n/a: nothing patched | optional issue |
 | [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
@@ -211,8 +211,9 @@ answers, so there is nothing to report
   Graphene GIR before `meson compile` on riscv64. It looks like a missing dependency edge, but the
   reason is not written down. A riscv64 log without the prebuild shows whose edge is missing.
 - 54. `setup-gstreamer.sh` pins meson 1.11.2 on riscv64 (`MESON-GI`). riscv64 forces the glib fallback, and
-  meson 1.12 and later then configure glib for the build machine too. Both copies write the same
-  `meson-uninstalled/*.pc` files, so gst-plugins-rs cannot link the target's glib
+  meson 1.12 and later then configure glib for the build machine too. The prebuild stops with ``Can't invoke target
+  `glib-2.0`: ambiguous name``. Both copies also write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs
+  no longer links the target's glib
   ([`pkgconfig.py:562`](https://github.com/mesonbuild/meson/blob/1.13.0/mesonbuild/modules/pkgconfig.py#L562)).
 
 ## 55 and 56. gst-plugins-rs dependencies

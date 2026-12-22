@@ -261,6 +261,6 @@
   "find": "= \"riscv64\" ]; then\n  echo \"riscv64 cross: pinning meson",
   "replace": "= \"never\" ]; then\n  echo \"riscv64 cross: pinning meson",
   "test": "bash linux/scripts/tests/test-gstreamer-meson-pin.sh",
-  "why": "On riscv64 a newer meson hands gst-plugins-rs the build machine's glib, and the link fails."
+  "why": "On riscv64 a newer meson configures a second glib, and the prebuild stops at the ambiguous target name."
  }
 ]

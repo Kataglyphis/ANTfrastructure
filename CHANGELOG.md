@@ -25,9 +25,10 @@
 
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 
-- From 1.12 on, meson also configures glib for the build machine and writes both copies' uninstalled `.pc` files to
-  the same names, so gst-plugins-rs cannot link the target's glib. The pin retired earlier today is back.
-- Four plugins fail to link with 1.13.0 and build with 1.11.2. No chain build has run with either on this tree.
+- From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
+  riscv64 options the prebuild then stops with ``Can't invoke target `glib-2.0`: ambiguous name``. Both copies also
+  write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs no longer links the target's glib.
+- The pin retired in the entry on meson 1.13.0 is back; 1.11.2 passes both. No chain build has run on this tree.
 
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
