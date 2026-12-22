@@ -48,8 +48,8 @@ A wrong result with no error comes first, then a fix that is already in upstream
    ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
 2. onnxruntime-ep-amdgpu: the two lifetime patches, as issues with the patches attached ([ORT](upstream-windows-onnxruntime.md#plugin-execution-providers)).
 3. The ready drafts: ORT `softmax.cc` and `tunable.h`, OpenCV `FindONNX` and the NEON probes,
-   the GStreamer SSE and mediafoundation gates, and the two IREE fixes
-   ([drafts](../windows/upstream/README.md)).
+   and the GStreamer SSE and mediafoundation gates ([drafts](../windows/upstream/README.md)).
+   The two IREE fixes are filed as drafts (iree-org/iree#25531, #25532), build-verified on current main.
 4. ONNX Runtime: the pybind free-threaded define and the CUDA plugin force-include test.
 5. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
 6. The issue draft for the Windows container host's lost shutdown notification

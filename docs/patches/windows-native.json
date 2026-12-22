@@ -296,12 +296,17 @@
   "class": "required",
   "importance": "arm64 assembles the x64 MASM trampoline and fails",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "draft in windows/upstream/iree-elf-arch-x64-match"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25531",
+     "upstream": "draft"
+    }
+   ],
+   "note": "build-verified on current main; see PR body"
   },
   "retired_by": "IREE_VERSION at the first release with the x64 match",
-  "next": "file the draft PR (DCO)",
+  "next": "owner opens the draft; accept the Google CLA when the bot asks",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn14"
   ]
@@ -318,12 +323,17 @@
   "class": "required",
   "importance": "the arm64 link misses the tile symbol",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "draft in windows/upstream/iree-ukernel-i8mm-linkage"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25532",
+     "upstream": "draft"
+    }
+   ],
+   "note": "build-verified on current main; see PR body"
   },
   "retired_by": "IREE_VERSION at the first release with the linkage fix",
-  "next": "file the draft PR (DCO)",
+  "next": "owner opens the draft; accept the Google CLA when the bot asks",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn15"
   ]
