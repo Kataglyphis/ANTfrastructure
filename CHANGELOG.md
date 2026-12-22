@@ -31,6 +31,14 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — MSI tables are read by one export
+
+- The MSI checks export a whole table instead of fetching each row. For the 8340 files of OrchestrANT's MSI one lookup
+  took 21 seconds and now takes 0.6; its whole licence check takes 3.3 seconds instead of 25.5 (`windows-2025`). The
+  functions keep their names and results: `Get-MsiInstalledFileId`, `Get-MsiDirectoryFileNames`,
+  `Get-MsiInstalledFileNames` and `Get-MsiCabinetPattern`.
+- File names outside ASCII are read in the database's own code page.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
