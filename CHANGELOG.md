@@ -23,6 +23,40 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The patch register follows its pull requests
+
+- WN1 is merged upstream as opencv#31834 and goes with the OpenCV release that has it.
+- Records 7, WO8 and WO26 are out of draft.
+- Consumer rows 1, 3, 4a and 5 name their pull requests: tract#3972 is merged, llguidance#505, cargokit#16 and onnxruntime#34750 are open.
+
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
@@ -254,62 +288,11 @@
 - On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
 - The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
-## 2026-12-21 — One container guard for the consumers' lane scripts
-
-- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
-
-## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
-
-- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
-  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
-  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
-  CON359 records that the duplicate scanner reads that test file as one unit.
-- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
-  presets with the agreed names, and the hub's Windows lane has run the presets suites.
-
-## 2026-12-21 — 26 patch records are filed upstream as draft PRs
-
-- Each fix was checked against the current upstream branch. The records carry the draft
-  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
-  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
-- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
-- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
-- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
-- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
-
 ## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
 
 - Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
 - `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
 - This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
-
-## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
-
-- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
-- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
-
-## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
-
-- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
-  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
-
-## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
-
-- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
-  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
-- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
-- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
-- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
-- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
-
-## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
-
-- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
-- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
-- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
-- No chain build has run with the five removed.
-- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
-  collaborators only.
 
 ## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
 
@@ -406,6 +389,29 @@
 - Independent review proved two more gaps: the license generator resolved `__file__` through a farm symlink and rewrote the original assets (their mtime changed despite green tests), and `oj_run` returned 0 after an injected late `rm -rf` failure. Farms now copy the generator and both assets as real files, the generator writes only changed content, and `oj_run` returns cleanup and trap-restore failures. `test-version-snapshot.sh` passes 102/102 with original mtime and hashes unchanged, lifecycle passes 51/51, preflight 27/27, and `ordered-jobs.cleanup-status-returned` bites. The real dartdoc export test now verifies `mdurl` too and passes 69/69; all 10,955 mutation anchors apply and parse.
 - Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
 - The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON363.
+
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
+## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
+
+- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
+  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
+  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
+  CON359 records that the duplicate scanner reads that test file as one unit.
+- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
+  presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
 
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
