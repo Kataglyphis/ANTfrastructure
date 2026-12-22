@@ -337,6 +337,25 @@ class ReceiptTests(unittest.TestCase):
                         with self.assertRaises(subprocess.CalledProcessError):
                             module.source_snapshot(Path(scratch) / "fixture", spec)
 
+    def test_locks_of_a_killed_fetch_do_not_stop_the_second_attempt(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            locks = [root / ".git/shallow.lock", root / ".git/modules/third/index.lock"]
+            left_behind: list[list[bool]] = []
+
+            def stalled_git(_: Path, *command: str) -> str:
+                left_behind.append([lock.exists() for lock in locks])
+                if len(left_behind) == 1:
+                    for lock in locks:
+                        lock.parent.mkdir(parents=True, exist_ok=True)
+                        lock.touch()
+                    raise subprocess.TimeoutExpired(["git", *command], 300)
+                return ""
+
+            with patch.object(module, "git", side_effect=stalled_git):
+                module.git_over_network(root, "fetch")
+            self.assertEqual([[False, False], [False, False]], left_behind)
+
     def test_changed_sources_are_not_retried(self) -> None:
         _, calls = self.run_check(dirty_after=True)
         first_runs = [c for c in calls if c.args[0][1] == "run" and "--entrypoint" not in c.args[0]

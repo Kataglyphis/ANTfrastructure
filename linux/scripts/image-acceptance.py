@@ -182,6 +182,9 @@ def git_over_network(root: Path, *args: str) -> None:
     try:
         git(root, *args)
     except subprocess.SubprocessError:
+        # A git the timeout killed leaves its locks, and they stop every later one.
+        for lock in (root / ".git").rglob("*.lock"):
+            lock.unlink()
         git(root, *args)
 
 
