@@ -12,12 +12,12 @@
   "class": "required",
   "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
   "status": {
-   "state": "not-filed",
-   "refs": [],
+   "state": "filed",
+   "refs": [{"ref": "google-ai-edge/LiteRT#13436", "upstream": "open"}],
    "note": "CMake pip builds are unsupported upstream"
   },
   "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
-  "next": "file the issue, with 81",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override"
   ]
@@ -386,11 +386,11 @@
   "class": "policy",
   "importance": "the build would fetch vendor SDKs without a hash",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [{"ref": "google-ai-edge/LiteRT#13437", "upstream": "open"}]
   },
   "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
-  "next": "file the issue",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -410,13 +410,13 @@
    "state": "filed",
    "refs": [
     {
-     "ref": "google-ai-edge/LiteRT#13423",
+     "ref": "google-ai-edge/LiteRT#13434",
      "upstream": "draft"
     }
    ]
   },
   "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
-  "next": "get cla/google green (the Claude co-author trailer fails it), then mark it ready",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -433,17 +433,21 @@
   "class": "workaround",
   "importance": "the extension cannot be imported under its init symbol",
   "status": {
-   "state": "not-filed",
+   "state": "filed",
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT#4757",
      "upstream": "closed"
+    },
+    {
+     "ref": "google-ai-edge/LiteRT#13436",
+     "upstream": "open"
     }
    ],
    "note": "an earlier rename PR closed unmerged"
   },
   "retired_by": "LITERT_VERSION at a release naming the target _pywrap_litert",
-  "next": "send with 13",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -464,14 +468,14 @@
    "state": "filed",
    "refs": [
     {
-     "ref": "google-ai-edge/LiteRT#13424",
+     "ref": "google-ai-edge/LiteRT#13435",
      "upstream": "draft"
     }
    ],
    "note": "the policy minimum; the C API copy is our packaging"
   },
   "retired_by": "LITERT_VERSION at the first release with the neon2sse fix",
-  "next": "get cla/google green (the Claude co-author trailer fails it), then mark it ready",
+  "next": "mark it ready",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]

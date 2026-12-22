@@ -16,7 +16,7 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [13](#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override) | google-ai-edge/LiteRT | pip script takes path, version and flag overrides | `linux/scripts/patches/litert/001-env-var-overrides.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::001-env-var-overrides.patch` | required | a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags | not-filed; CMake pip builds are unsupported upstream | LITERT_VERSION once the pip script stops assuming a TensorFlow checkout | file the issue, with 81 |
+| [13](#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override) | google-ai-edge/LiteRT | pip script takes path, version and flag overrides | `linux/scripts/patches/litert/001-env-var-overrides.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::001-env-var-overrides.patch` | required | a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags | filed; [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; CMake pip builds are unsupported upstream | LITERT_VERSION once the pip script stops assuming a TensorFlow checkout | PR once the issue is answered |
 | [126](#126-litert-the-cmake-header-list-lacks-pybind11_libh) | google-ai-edge/LiteRT | pybind11_lib.h added to the CMake header list | `linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::002-tensorflow-headers-pybind11-lib.patch` | required | the CMake wheel fails to compile interpreter_wrapper_pybind11.cc | filed; [google-ai-edge/LiteRT#13371](https://github.com/google-ai-edge/LiteRT/issues/13371) open; our PR | LITERT_VERSION at the first release with LiteRT PR 13371 | follow #13371 |
 | [14](#14-torchvision-setuppy-cannot-be-pointed-at-a-staged-torch) | pytorch/vision | setup.py can point at a staged torch | `linux/scripts/patches/torchvision/001-torch-staging-paths.patch`, `linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh::TORCHVISION_TORCH_STAGING` | workaround | torchvision builds against the importable host torch, not the target one | wont-file; the mechanism is not upstreamable | n/a: local cross-build mechanism | keep local; at most a feature request |
 | [65](#65-to-71-opencv) | opencv/opencv | HAVE_ONNXRUNTIME preset to skip dnn's ORT download | `linux/scripts/03-media/build/opencv/opencv-ort.sh::-DHAVE_ONNXRUNTIME=1` | workaround | dnn downloads a second ONNX Runtime despite DOWNLOAD_ONNXRUNTIME=OFF | fixed-upstream; [opencv/opencv#31339](https://github.com/opencv/opencv/issues/31339) merged; not in 5.1.0 | OPENCV_VERSION 5.2.0 or later | drop after 5.2.0, with its critical-fixes pair |
@@ -31,10 +31,10 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [76](#75-and-76-arm-nn-and-compute-library) | ARM-software/ComputeLibrary | `Werror=0` for the Compute Library | `linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0` | workaround | GCC 16 `-Wmaybe-uninitialized` in libstdc++ `std_function.h` fails `-Werror` | not-filed; 56 warnings, all at one `std_function.h` line | n/a: no owner until reduced | reduce it, then report it to GCC |
 | [77](#77-to-82-litert) | google-ai-edge/LiteRT | tensorflow/lite linked to tflite/ for the C API build | `linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_prepare_symlink` | workaround | nothing since v2.4.0: the C API build reads tflite/ itself | fixed-upstream; [https://github.com/google-ai-edge/LiteRT/commit/9128db947a](https://github.com/google-ai-edge/LiteRT/commit/9128db947a) merged; since v2.4.0 | LITERT_VERSION v2.4.0 or later, already pinned | drop the symlink |
 | [78](#77-to-82-litert) | google-ai-edge/LiteRT | Samsung vendor code switched off | `linux/scripts/03-media/build/litert/build-litert.sh::LITERT_ENABLE_SAMSUNG` | workaround | cross GCC 16 ICEs on the Samsung vendor code | fixed-upstream; v2.5.0 gates it; the GCC ICE is unreported | n/a: upstream's own switch; the GCC ICE has no fix yet | reduce the ICE for GCC |
-| [79](#77-to-82-litert) | google-ai-edge/LiteRT | unhashed vendor SDK downloads switched off | `linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args` | policy | the build would fetch vendor SDKs without a hash | not-filed | LITERT_VERSION at a release hashing the vendor downloads | file the issue |
-| [80](#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | filed; [google-ai-edge/LiteRT#13423](https://github.com/google-ai-edge/LiteRT/issues/13423) draft | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | get cla/google green (the Claude co-author trailer fails it), then mark it ready |
-| [81](#77-to-82-litert) | google-ai-edge/LiteRT | pywrap extension renamed inside the wheel | `linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name` | workaround | the extension cannot be imported under its init symbol | not-filed; [google-ai-edge/LiteRT#4757](https://github.com/google-ai-edge/LiteRT/issues/4757) closed; an earlier rename PR closed unmerged | LITERT_VERSION at a release naming the target _pywrap_litert | send with 13 |
-| [82](#77-to-82-litert) | google-ai-edge/LiteRT | C API library copy, policy minimum | `linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*`, `linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM` | workaround | the bundled neon2sse fails CMake 4 | filed; [google-ai-edge/LiteRT#13424](https://github.com/google-ai-edge/LiteRT/issues/13424) draft; the policy minimum; the C API copy is our packaging | LITERT_VERSION at the first release with the neon2sse fix | get cla/google green (the Claude co-author trailer fails it), then mark it ready |
+| [79](#77-to-82-litert) | google-ai-edge/LiteRT | unhashed vendor SDK downloads switched off | `linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args` | policy | the build would fetch vendor SDKs without a hash | filed; [google-ai-edge/LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437) open | LITERT_VERSION at a release hashing the vendor downloads | PR once the issue is answered |
+| [80](#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | filed; [google-ai-edge/LiteRT#13434](https://github.com/google-ai-edge/LiteRT/issues/13434) draft | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | mark it ready |
+| [81](#77-to-82-litert) | google-ai-edge/LiteRT | pywrap extension renamed inside the wheel | `linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name` | workaround | the extension cannot be imported under its init symbol | filed; [google-ai-edge/LiteRT#4757](https://github.com/google-ai-edge/LiteRT/issues/4757) closed, [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; an earlier rename PR closed unmerged | LITERT_VERSION at a release naming the target _pywrap_litert | PR once the issue is answered |
+| [82](#77-to-82-litert) | google-ai-edge/LiteRT | C API library copy, policy minimum | `linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*`, `linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM` | workaround | the bundled neon2sse fails CMake 4 | filed; [google-ai-edge/LiteRT#13435](https://github.com/google-ai-edge/LiteRT/issues/13435) draft; the policy minimum; the C API copy is our packaging | LITERT_VERSION at the first release with the neon2sse fix | mark it ready |
 | [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the free-threaded wheel is tagged abi3 and will not load | filed; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) draft | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI | mark it ready |
 | [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | filed; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) open; another author's PR | IREE_VERSION at a release adding libbacktrace first | drop the second configure once it merges |
 | [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | wont-file; the cause is ours | n/a: our fix is -DPython_SOABI | pass -DPython_SOABI instead |
@@ -58,24 +58,9 @@ TensorFlow checkout, so `TENSORFLOW_VERSION` comes out empty. Items 1 and 2 are 
 build-script hygiene. Item 4 is ours: our "native" builds are not native, so keep it local.
 
 Checked upstream: `main` and v2.5.0 still use `../../../..` and the missing file. LiteRT's maintainers
-say they do not support CMake pip builds, so the odds are medium; send it with 81
+say they do not support CMake pip builds, so the odds are medium. Filed with 81 as [LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436)
 ([`build_pip_package_with_cmake.sh:21`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/tools/pip_package/build_pip_package_with_cmake.sh#L21),
 [LiteRT#5062](https://github.com/google-ai-edge/LiteRT/issues/5062)).
-
-```
-pip build script still assumes the in-tree TensorFlow layout
-
-tflite/tools/pip_package/build_pip_package_with_cmake.sh sets
-    TENSORFLOW_DIR="${SCRIPT_DIR}/../../../.."
-which points outside the checkout, and then reads
-    "${TENSORFLOW_DIR}/tensorflow/tf_version.bzl"
-which does not exist anywhere in this repository. TENSORFLOW_VERSION ends up
-empty and the version arithmetic below it silently works on nothing.
-
-It would also help cross builds if TENSORFLOW_DIR, TENSORFLOW_VERSION and the
-cmake flags could be overridden from the environment instead of being computed
-unconditionally. Happy to send a patch for either part.
-```
 
 ## 126. LiteRT: the CMake header list lacks `pybind11_lib.h`
 
@@ -161,7 +146,8 @@ libstdc++'s `std_function.h`, which its `-Werror` turns into errors.
   stubbing the directory. Reduce the ICE for GCC.
 - 79. The QAIRT, NeuroPilot and LiteCore downloads carry no hash, while the same file fetches the
   Vulkan headers with `EXPECTED_HASH`. Since v2.5.0 each sits behind its vendor switch, so we pass the
-  switches off, after checking that each switch still gates its download
+  switches off, after checking that each switch still gates its download. Filed as
+  [LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437)
   ([how](qnn-linux.md#no-staged-sdk-upstreams-unhashed-15-gb-download),
   [`vendors/CMakeLists.txt:39`](https://github.com/google-ai-edge/LiteRT/blob/e12b78b3e4/litert/vendors/CMakeLists.txt#L39)).
 - 80. The gemma3 example fetches sentencepiece v0.2.0, which lacks `<cstdint>` under clang, so the
@@ -169,7 +155,7 @@ libstdc++'s `std_function.h`, which its `-Werror` turns into errors.
   ([sentencepiece#1109](https://github.com/google/sentencepiece/pull/1109)).
 - 81. The CMake pip path names the extension `_pywrap_tensorflow_*`, while its init symbol and
   importers use `_pywrap_litert_*`. `litert-wheel.sh` renames it inside the wheel. A rename PR,
-  [LiteRT#4757](https://github.com/google-ai-edge/LiteRT/pull/4757), closed unmerged; send ours with 13.
+  [LiteRT#4757](https://github.com/google-ai-edge/LiteRT/pull/4757), closed unmerged; [LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) reports it with 13.
 - 82. A fallback copy of the C API library, and `CMAKE_POLICY_VERSION_MINIMUM=3.5` for the bundled
   `neon2sse`. The `c2y` waiver is retired: v2.5.0 builds without a `c2y` diagnostic.
 
