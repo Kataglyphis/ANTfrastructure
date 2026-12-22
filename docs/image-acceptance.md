@@ -18,7 +18,9 @@ over publication flags in either order; publishing later still requires full acc
 The plan is [`shared/config/image-consumers.json`](../shared/config/image-consumers.json).
 It declares the Linux test platform, timeout, repository branch and argument array for
 each check: C++/GStreamer inference, Rust tests, ANThology, both Flutter apps and WebDAV.
-Consumers run serially, in disposable containers, against the same immutable digest.
+Consumers run serially, in disposable containers, against the same immutable digest. Each container
+gets `KATAGLYPHIS_IN_CONTAINER=1`, as in CI: the consumers' entry scripts
+[refuse a run without it](shared-script-libraries.md#container-guardsh).
 The C++ check uses the existing GCC lane; Clang fuzzing and TSan stay in its normal CI,
 whose TSan runtime needs privileged container settings. Rust's test step fetches its
 model and starts Xvfb for the required GPU/GTK checks. Flutter checks prepare the existing
@@ -50,6 +52,8 @@ stops the gate before promotion; a failed candidate remains available for diagno
 
 Commit the hub tooling first. Each new workspace clones the consumer refs once; an
 existing workspace must still have clean sources and their recorded submodules.
+A Flutter bump can change what `gen-l10n` writes. Then `flutter pub get` rewrites a consumer's committed
+`lib/l10n/` file and its check fails, so commit the new file there before the image is published.
 Commands must leave tracked files and submodules unchanged; generated build output
 and new dependency locks may live in ignored paths. A command that exits successfully
 but changes tracked sources still produces a failed receipt with those changes recorded.

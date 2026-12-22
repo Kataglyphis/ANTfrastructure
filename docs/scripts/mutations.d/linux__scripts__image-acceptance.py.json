@@ -374,5 +374,13 @@
   "replace": "",
   "test": "python3 linux/scripts/tests/test-image-acceptance.py",
   "why": "submodule build trees are part of the consumer's build output and would stay"
+ },
+ {
+  "id": "image-acceptance.container-mark",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": ", \"-e\", \"KATAGLYPHIS_IN_CONTAINER=1\"]",
+  "replace": "]",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "half of the consumers refuse to run without the mark, so no image could pass its acceptance"
  }
 ]

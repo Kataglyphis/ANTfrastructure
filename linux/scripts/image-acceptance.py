@@ -332,9 +332,10 @@ def run_consumer(args: EngineArgs, plan: AcceptancePlan, work: Path, index: int,
     log = work / (spec["name"] + ".log")
     name = f"image-acceptance-{os.getpid()}-{index}"
     owner = None
+    # The consumers' entry scripts refuse a run without the mark: docs/shared-script-libraries.md#container-guardsh
     command = [args.engine, "run", "--rm", "--init", "--pull", "never", "--name", name,
                "--platform", plan["platform"], "-v", f"{checkout}:/workspace", "-w", "/workspace",
-               "-v", f"{ROOT}:/opt/antfrastructure:ro"]
+               "-v", f"{ROOT}:/opt/antfrastructure:ro", "-e", "KATAGLYPHIS_IN_CONTAINER=1"]
     if sys.platform.startswith("linux"):
         command += ["--user", "0:0", "-e", "TAR_OPTIONS=--no-same-owner"]
         if not rootless:
