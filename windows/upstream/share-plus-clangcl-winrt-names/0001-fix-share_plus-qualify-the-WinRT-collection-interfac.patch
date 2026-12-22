@@ -7,7 +7,6 @@ Subject: [PATCH] fix(share_plus): qualify the WinRT collection interfaces in
 Vector, VectorView and VectorIterator name IVector, IVectorView, IIterator and RuntimeClass unqualified. They come from a dependent base, which MSVC looks into and clang-cl does not. Name them through a namespace alias instead.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5kGgCGHfQbDpLocLMJdoo
 ---
  packages/share_plus/share_plus/windows/vector.h | 12 ++++++++----
  1 file changed, 8 insertions(+), 4 deletions(-)
