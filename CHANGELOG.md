@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
+
+- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
+  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
+  the order of the moves. The owner said to build it.
+- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
+  uses the newest one, or warns without one.
+
 ## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
 
 - `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
