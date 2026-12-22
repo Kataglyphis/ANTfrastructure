@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — One Cython wheel build
+
+- `shared/python/kataglyphis_wheel.py` now also sets up clang, holds the compiler directives and provides the
+  `build_ext` and `bdist_wheel` commands that OrchestrANT's and WebDavClient's `setup.py` each spelled out.
+
 ## 2026-12-22 — One MSI test fixture
 
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
