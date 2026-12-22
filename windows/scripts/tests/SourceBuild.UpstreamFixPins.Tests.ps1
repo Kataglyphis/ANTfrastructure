@@ -13,6 +13,13 @@ Describe 'OpenCV builds dnn_superres again' {
     }
 }
 
+Describe 'The Flutter SDK''s own dartdoc writes the API docs' {
+    It 'pins a Flutter whose bundled dartdoc survives a CRLF doc-import (dartdoc#4268, 3.50.0) (mutation)' {
+        $pin = Get-TestVersionPin 'FLUTTER_VERSION'
+        Assert-True ($pin -ge [version]'3.50.0') "FLUTTER_VERSION=$pin predates dartdoc#4268: dart doc crashes in _stripDocImports on a CRLF checkout"
+    }
+}
+
 Describe 'The dormant LiteRT-LM CMake lane carries no sentencepiece or tokenizers-cpp fix its pins already hold' {
     It 'pins LiteRT-LM 0.20.1 or later, which fetches sentencepiece v0.2.2 and tokenizers-cpp c586c52 (mutation)' {
         $pin = Get-TestVersionPin 'LITERT_LM_VERSION'

@@ -79,6 +79,8 @@ left with sccache 0.18.0 and 0.19.0.
 
 ## Host tools
 
+WH16 is retired: since 3.50.0 Flutter bundles a dartdoc that reads CRLF sources.
+
 <!-- generated:patch-register.windows-host-tools:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
 
@@ -87,7 +89,6 @@ left with sccache 0.18.0 and 0.19.0.
 | [WH13](#wh13) | rust-lang/rustup | a local `file://` dist mirror; `RUSTUP_IO_THREADS=1` | `windows/scripts/host/Install-RustToolchain.ps1::RUSTUP_IO_THREADS`, `windows/scripts/modules/WindowsRustToolchain.Common.psm1` | workaround | rustup's downloader hangs in small containers | wont-file; [rust-lang/rustup#3966](https://github.com/rust-lang/rustup/issues/3966) closed | n/a: `RUSTUP_IO_THREADS` is the intended lever | keep local |
 | [WH14](#host-tools) | rust-lang/cargo | `cargo-retry.cmd` retries file-lock errors | `windows/scripts/cargo-retry.cmd` | workaround | a cargo file-lock error fails the step | wont-file | n/a: local policy, never retires | keep local |
 | [WH15](#wh15) | NVIDIA CUDA | the network installer with a component list; stub `nv/target` headers | `windows/scripts/host/Install-Cuda.ps1::nv/target.h` | workaround | the full installer exits silently in a container | wont-file | n/a: closed source, no public tracker | keep; make the header stubs throw |
-| [WH16](#host-tools) | dart-lang/dartdoc | a pub-activated `dartdoc` replaces the SDK's | `windows/scripts/modules/WindowsFlutter.Common.psm1::Invoke-FlutterApiDocs` | workaround | the SDK's dartdoc 9.0.4 crashes on Flutter apps | fixed-upstream; fixed in dartdoc 9.0.9 | n/a: drops when the Flutter SDK bundles dartdoc 9.0.9 or later | pin it to `DARTDOC_VERSION` |
 | [WH17](#wh17) | github/codeql-action | SARIF rewritten to apply `paths-ignore` | `windows/scripts/modules/WindowsCodeQL.Common.psm1::Get-CodeScanningPathsIgnore` | workaround | traced C++ alerts land in ignored paths | wont-file; [github/codeql-action#3890](https://github.com/github/codeql-action/issues/3890) closed | n/a: CodeQL ignores `paths-ignore` for traced languages on purpose | keep local |
 | [WH18](#host-tools) | NSIS, WebAssembly/binaryen | a non-browser user agent; explicit wasm features | `windows/scripts/host/Install-Nsis.ps1::-UserAgent`, `windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag` | policy | the NSIS mirror refuses the default agent; wasm-opt guesses features | wont-file | n/a: local policy, never retires | keep local |
 
