@@ -60,6 +60,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
+| A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
