@@ -7,7 +7,6 @@ Subject: [PATCH] fix(battery_plus): wrap the battery status event in an
 EncodableValue's converting constructor is explicit, so passing a std::string to EventSink::Success relies on MSVC accepting the inherited std::variant constructor. clang-cl rejects it. Wrap it like the method channel path in the same file already does.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5kGgCGHfQbDpLocLMJdoo
 ---
  .../battery_plus/battery_plus/windows/battery_plus_plugin.cpp   | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

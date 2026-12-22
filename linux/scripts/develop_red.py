@@ -74,7 +74,9 @@ class Client:
         if self.token:
             req.add_header("Authorization", "Bearer " + self.token)
         with urllib.request.urlopen(req, timeout=60) as resp:
-            return json.load(resp)
+            # A 204 has no body, and json refuses an empty one.
+            answer = resp.read()
+        return json.loads(answer) if answer else {}
 
     def call(self, method: str, path: str, body: dict | None = None) -> Any:
         if method != "GET" and (self.dry_run or self.replay is not None):
