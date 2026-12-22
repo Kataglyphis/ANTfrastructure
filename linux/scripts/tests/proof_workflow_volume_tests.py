@@ -134,4 +134,4 @@ class VolumeHandOverChecks(unittest.TestCase):
         kept = ["src/code", "src/target/kept", "src/target/new"]
         self.assertEqual(files(work), sorted(["target/new", "deep/target/new", *kept]))
         self.assertEqual(files(host), sorted(["target/old", "deep/target/old", *kept]))
-        self.assertEqual((work / "src/code").stat().st_mtime_ns, 1_700_000_000_123_456_789)
+        self.assertEqual((work / "src/code").stat().st_mtime_ns, stamp)
