@@ -649,7 +649,8 @@ _consumer_esp32_payload_verdict() {
 
 # The pinned consumer tools: docs/consumer-image-contract.md#the-pinned-consumer-tools
 _consumer_image_tool_verdict() {
-  local row="$1" probe="$2" arch="$3" want have
+  # The ESP add-on's smoke judges its one row without an arch.
+  local row="$1" probe="$2" arch="${3:-}" want have
   if [ "${row}" = flet-build ] && [ "$(_consumer_contract_fact "${probe}" FACT android-payload-off)" = yes ]; then
     printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"
     return 0

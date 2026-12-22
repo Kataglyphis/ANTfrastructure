@@ -53,7 +53,7 @@
   "find": "_consumer_exempt_verdict() {\n  case \"$3\" in",
   "replace": "_consumer_exempt_verdict() {\n  case \"no\" in",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
-  "why": "an exemption that cannot stop applying is a permanent blind spot; the riscv64 Flutter arms must fail the day upstream ships a riscv64 SDK, and must not be granted when the rot signal is missing"
+  "why": "an exemption that cannot stop applying is a permanent blind spot; it must fail the day the image ships the tool, and must not be granted when its fact is missing"
  },
  {
   "id": "probe.contract-owner-count",
@@ -115,7 +115,7 @@
   "id": "probe.contract-exempt-fact-is-read",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
   "find": "      fact=\"$(_consumer_exempt_fact \"${row}\")\"",
-  "replace": "      fact=flutter-sdk",
+  "replace": "      fact=appimagetool-readable",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the per-row table is only worth anything if the verdict loop actually consults it"
  },
@@ -478,5 +478,61 @@
   "replace": "        auditwheel|rust-codegen|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route would ship an image whose fontTools cannot write WOFF2"
+ },
+ {
+  "id": "probe.contract-exempt-count-is-stale",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    yes|[1-9]*) printf 'STALE ",
+  "replace": "    yes) printf 'STALE ",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the flatpak fact is a count; read as no answer, a riscv64 image with runtimes is told its probe broke instead of which arm to delete"
+ },
+ {
+  "id": "probe.contract-exempt-zero-count",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    no|0) printf 'EXEMPT %s' \"$1\" ;;",
+  "replace": "    no) printf 'EXEMPT %s' \"$1\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "zero runtimes is what every riscv64 image reports; without the arm the gate fails a correct image"
+ },
+ {
+  "id": "probe.contract-exempt-needs-an-answer",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    *)   printf 'NOFACT %s no FACT %s, so the exemption cannot be re-checked' \"$1\" \"$4\" ;;",
+  "replace": "    *)   printf 'EXEMPT %s' \"$1\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an arm whose fact is missing, or that has no fact of its own, would be granted for ever without anybody checking it"
+ },
+ {
+  "id": "probe.contract-exempt-packaging-runtimes-own-fact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    chrome|android-emulator|cargo-qa-tools|flatpak-runtimes|appimage-runtime) printf '%s' \"$1\" ;;\n",
+  "replace": "    chrome|android-emulator|cargo-qa-tools) printf '%s' \"$1\" ;;\n    flatpak-runtimes|appimage-runtime) printf '%s' appimagetool-readable ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "tied to another tool's fact, both rows go red the day riscv64 ships that tool, as Flutter did, and stay exempt the day it gets its own runtimes"
+ },
+ {
+  "id": "probe.contract-exempt-row-needs-a-mapping",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
+  "replace": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n    *) printf '%s' \"$1\" ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a guessed fact name turns an arm nobody mapped into a silent exemption, since the row's own fact may say no for another reason"
+ },
+ {
+  "id": "flet-build.client-contract-riscv64-commit",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    flet-client)  _v=FLUTTER_VERSION; [ \"$2\" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT\n",
+  "replace": "    flet-client)  _v=FLUTTER_VERSION\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "riscv64's client is built on a pinned commit and carries it in its stamp; compared with the release, every correct riscv64 image fails"
+ },
+ {
+  "id": "packaging.esp-addon-row-without-an-arch",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  local row=\"$1\" probe=\"$2\" arch=\"${3:-}\" want have\n",
+  "replace": "  local row=\"$1\" probe=\"$2\" arch=\"$3\" want have\n",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "the ESP add-on's smoke passes no arch, and under set -u the unset argument ends it before it judges its row"
  }
 ]
