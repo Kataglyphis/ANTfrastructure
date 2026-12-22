@@ -23,11 +23,6 @@ upstream has already fixed — is
 | [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
-| [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | `main` | GitHub PR | A |
-| [`iree-ukernel-i8mm-linkage`](iree-ukernel-i8mm-linkage/PR.md) | iree-org/iree | `main` | GitHub PR | A |
-| [`battery-plus-clangcl-status-event`](battery-plus-clangcl-status-event/PR.md) | fluttercommunity/plus_plugins | `main` | GitHub PR | A |
-| [`connectivity-plus-clangcl-encodable-value`](connectivity-plus-clangcl-encodable-value/PR.md) | fluttercommunity/plus_plugins | `main` | GitHub PR | A |
-| [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | `main` | GitHub PR | A |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`
@@ -37,6 +32,16 @@ OpenCV 5.1.0 made three former submissions moot, so their directories are gone: 
 cudev `ulong` fix merged as opencv_contrib#4144, and upstream stopped building
 bundled MLAS under clang-cl on Windows (opencv#29343, opencv#30332), which retired the
 MLAS force-include and NEON-alias fixes.
+
+## Filed
+
+| Directory | Upstream | PR | State |
+|---|---|---|---|
+| [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | [#25531](https://github.com/iree-org/iree/pull/25531) | draft; build-verified on current main |
+| [`iree-ukernel-i8mm-linkage`](iree-ukernel-i8mm-linkage/PR.md) | iree-org/iree | [#25532](https://github.com/iree-org/iree/pull/25532) | draft; build-verified on current main |
+| [`battery-plus-clangcl-status-event`](battery-plus-clangcl-status-event/PR.md) | fluttercommunity/plus_plugins | [#4056](https://github.com/fluttercommunity/plus_plugins/pull/4056) | open (undrafted by the owner) |
+| [`connectivity-plus-clangcl-encodable-value`](connectivity-plus-clangcl-encodable-value/PR.md) | fluttercommunity/plus_plugins | [#4057](https://github.com/fluttercommunity/plus_plugins/pull/4057) | open (undrafted by the owner) |
+| [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | [#4058](https://github.com/fluttercommunity/plus_plugins/pull/4058) | open (undrafted by the owner) |
 
 ## Superseded — do NOT file
 

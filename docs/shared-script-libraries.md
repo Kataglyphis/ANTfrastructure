@@ -366,8 +366,7 @@ a wrong verdict once, and none announces itself:
 
 ## The tree, as AGENTS.md drew it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since
-only to keep it current. [`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
+[`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
 per-file detail, the deletion history and the consumer-surface notes are here.
 
 ```
@@ -701,13 +700,11 @@ landed on 2026-09-17:
   before installing too (CON2, 2026-09-17): the CI image installs the pair
   system-wide as root while the container runs as uid 1001, so its unconditional
   `--user install` was pulling that second copy on every flatpak-packaging run.
-* **`app_packaging_flatpak_finish_args_block`** — the manifest's `finish-args`
-  list: the four generated entries (network, the two display sockets, DRI) plus
-  whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds, space-separated. **Appended,
-  never replaced** (CON6, 2026-09-17). V4L2 capture needs `--device=all` (there
-  is no per-device video grant in flatpak) and a user-chosen model path needs a
-  `--filesystem=`; the knob exists because the omission is invisible to every
-  gate — the bundle ships, the window opens, and only the camera stays silent.
+* **`app_packaging_flatpak_finish_args`** — the manifest's `finish-args`, one per line
+  (`..._block` indents them for YAML, the CMake manifest writes JSON). Network, Wayland, X11 fallback and DRI come first.
+  `KATAGLYPHIS_FLATPAK_FINISH_ARGS`, space-separated, appends and never replaces.
+  A camera needs `--device=all`, and a user-chosen model path needs a `--filesystem=`.
+  Without them the window opens and the camera stays silent.
 * **`app_packaging_package_cmake_install_flatpak <build_dir> <out_dir> <app_id>
   <project_name> <version_suffix> [runtime] [sdk] [version] [branch] [arch]`** —
   `cmake --install` into a container-native staging prefix, rename the
@@ -748,10 +745,7 @@ It expands the caller's glob and changes no shell option, so hidden files count 
 ## `06-packaging/package_archive.sh` — one binary, four formats
 
 One release binary, a tar always, and by `--package-types` a deb, an AppImage and
-a flatpak. The types are comma- or space-separated, in any case. Until 2026-10-06 it wrote the tar and stopped: its
-`create_deb()` was deleted on 2026-08-08 as unreachable, and `--flatpak-manifest`,
-`--desktop-file` and `--appdata-file` were checked for existence and then never
-read.
+a flatpak. The types are comma- or space-separated, in any case.
 
 It requires the project's nonempty `LICENSE` (or `--license-file`) and stages it
 with the binary in the tar and bundle. `app_packaging_stage_project_license`
@@ -954,6 +948,17 @@ package is used.
 
 `linux/scripts/tests/test-linker-select.sh` pins it with stub drivers and a stubbed
 download.
+
+## `container-guard.sh`
+
+A host toolchain is not CI's. So a consumer's build, test or package script refuses a
+host run. `require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which
+`run-in-ci-image.sh` sets. Otherwise it prints one line with the command to use and exits 2.
+
+```bash
+antfrastructure_source linux/scripts/lib/container-guard.sh
+require_container_run
+```
 
 ## `rust-toolchain.sh` — the wasm32 std and a locked wasm-bindgen
 

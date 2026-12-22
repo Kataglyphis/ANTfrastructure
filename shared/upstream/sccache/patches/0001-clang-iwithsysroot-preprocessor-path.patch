@@ -10,7 +10,6 @@ include directory under the sysroot, like -iwithprefix does under the
 prefix, so it is a preprocessor path argument.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5kGgENo8dhKf8VAUSshDP
 ---
  src/compiler/clang.rs | 45 +++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 45 insertions(+)

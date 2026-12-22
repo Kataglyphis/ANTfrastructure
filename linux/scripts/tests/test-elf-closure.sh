@@ -156,8 +156,9 @@ fi
 
 t_case "the GL dispatch libraries stay with the host, the driver boundary"
 _gl=()
+case "$(uname -m)" in aarch64) _abi=AArch64 ;; *) _abi=x86-64 ;; esac
 for _so in libEGL.so.1 libGL.so.1 libGLX.so.0 libOpenGL.so.0; do
-  _gl+=("$(ldconfig -p | awk -v n="${_so}" '$1 == n && /x86-64/ { print $NF; exit }')")
+  _gl+=("$(ldconfig -p | awk -v n="${_so}" -v a="${_abi}" '$1 == n && index($0, a) { print $NF; exit }')")
 done
 t_needs "the GL dispatch libraries in the ld.so cache" test -n "${_gl[0]}" -a -n "${_gl[1]}" -a -n "${_gl[2]}" -a -n "${_gl[3]}"
 printf 'int main(void) { return 0; }\n' > "${_work}/src/gl.c"

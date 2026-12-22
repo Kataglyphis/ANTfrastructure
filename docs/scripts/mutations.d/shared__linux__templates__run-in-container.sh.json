@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.run-in-container-usage-guard",
+  "target": "shared/linux/templates/run-in-container.sh",
+  "find": "[[ $# -gt 0 && \"$1\" != -h && \"$1\" != --help ]] || {",
+  "replace": "[[ $# -ge 0 ]] || {",
+  "test": "bash linux/scripts/tests/test-run-in-container-template.sh",
+  "why": "a run without a command would start the container with nothing to run, and -h would be passed to the image as a command"
+ },
+ {
+  "id": "host.run-in-container-knob-args",
+  "target": "shared/linux/templates/run-in-container.sh",
+  "find": "\"${KATAGLYPHIS_REPO_ROOT}\" \"${RUN_IN_CONTAINER_ARGS[@]}\" --",
+  "replace": "\"${KATAGLYPHIS_REPO_ROOT}\" --",
+  "test": "bash linux/scripts/tests/test-run-in-container-template.sh",
+  "why": "the repo's volumes would never reach the runner, so every clone would fall back to a checkout-named cache"
+ },
+ {
+  "id": "host.run-in-container-repo-root",
+  "target": "shared/linux/templates/run-in-container.sh",
+  "find": "run-in-ci-image.sh \"${KATAGLYPHIS_REPO_ROOT}\"",
+  "replace": "run-in-ci-image.sh \"${SCRIPT_DIR}\"",
+  "test": "bash linux/scripts/tests/test-run-in-container-template.sh",
+  "why": "the runner would mount scripts/linux as the workspace instead of the checkout"
+ }
+]
