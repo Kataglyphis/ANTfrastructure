@@ -57,13 +57,7 @@ endfunction()
 
 # Adds Test/<suite> for each suite listed under the build type; Release needs KATAGLYPHIS_RELEASE_TESTS, fuzz a tree that builds it.
 function(kataglyphis_add_test_suites)
-  cmake_parse_arguments(
-    PARSE_ARGV
-    0
-    _suites
-    ""
-    ""
-    "DEBUG;RELWITHDEBINFO;RELEASE")
+  cmake_parse_arguments(PARSE_ARGV 0 _suites "" "" "DEBUG;RELWITHDEBINFO;RELEASE")
   if(_suites_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "kataglyphis_add_test_suites: '${_suites_UNPARSED_ARGUMENTS}' names no build type")
   endif()
@@ -79,11 +73,7 @@ function(kataglyphis_add_test_suites)
   foreach(_suite IN LISTS _chosen)
     add_subdirectory("Test/${_suite}")
   endforeach()
-  list(
-    JOIN
-    _chosen
-    ", "
-    _names)
+  list(JOIN _chosen ", " _names)
   message(STATUS "Test suites for CMAKE_BUILD_TYPE='${CMAKE_BUILD_TYPE}': ${_names}")
 endfunction()
 

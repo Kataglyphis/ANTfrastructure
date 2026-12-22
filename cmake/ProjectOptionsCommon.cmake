@@ -103,8 +103,11 @@ endmacro()
 macro(myproject_require_cpp_modules)
   myproject_cpp_modules_supported()
   if(NOT myproject_CPP_MODULES_SUPPORTED)
-    message(FATAL_ERROR "This project is configured for C++ modules only. Use a module-capable toolchain "
-                        "(Clang >= 17, GCC >= 14, or MSVC >= 19.34 with CMake >= 3.28).")
+    message(
+      FATAL_ERROR
+      "This project is configured for C++ modules only. Use a module-capable toolchain "
+      "(Clang >= 17, GCC >= 14, or MSVC >= 19.34 with CMake >= 3.28)."
+    )
   endif()
   message(STATUS "C++ modules are enabled for compiler '${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}'.")
 endmacro()
