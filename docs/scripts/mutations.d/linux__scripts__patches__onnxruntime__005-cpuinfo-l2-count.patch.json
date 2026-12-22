@@ -14,5 +14,45 @@
   "replace": "+          ${PROJECT_SOURCE_DIR}/patches/cpuinfo/enable_deinit_refcounting.patch\n       )\n     endif()\n",
   "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
   "why": "Android takes the last branch, so a patch for Linux alone leaves the crash in every APK"
+ },
+ {
+  "id": "lib.ort-cpuinfo-own-write",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\tif (l2 != NULL && l2_index < l2_count) {\n++\t\t\t\tl2[l2_index]",
+  "replace": "++\t\t\tif (l2 != NULL) {\n++\t\t\t\tl2[l2_index]",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "a core that comes online between the two walks was not counted, so its entry lands past the list"
+ },
+ {
+  "id": "lib.ort-cpuinfo-shared-write",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t\tif (l2 != NULL && l2_index < l2_count) {\n++\t\t\t\t\tl2[l2_index]",
+  "replace": "++\t\t\t\tif (l2 != NULL) {\n++\t\t\t\t\tl2[l2_index]",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "the same for a cluster that shares its L2"
+ },
+ {
+  "id": "lib.ort-cpuinfo-null-list",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\tif (l2 != NULL && l2_index < l2_count) {\n++\t\t\t\tl2[l2_index] ",
+  "replace": "++\t\t\tif (l2_index <= l2_count) {\n++\t\t\t\tl2[l2_index] ",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "an index equal to the count is past the list, or goes through a null pointer when nothing was counted"
+ },
+ {
+  "id": "lib.ort-cpuinfo-table-only",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t} else if (temp_l2.size != 0) {\n",
+  "replace": "++\t\t\t} else if (sysfs_l2_size != 0) {\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "a kernel without cache sizes in sysfs still has the L2 that cpuinfo's table knows"
+ },
+ {
+  "id": "lib.ort-cpuinfo-step-path",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "/patches/cpuinfo/l2_cache_count.patch\n       )\n     endif()\n",
+  "replace": "/patches/l2_cache_count.patch\n       )\n     endif()\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "a step that names a missing file stops ONNX Runtime's configure in the middle of an image build"
  }
 ]

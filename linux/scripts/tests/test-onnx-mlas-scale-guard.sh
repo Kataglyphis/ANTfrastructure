@@ -39,7 +39,7 @@ t_case 'a source that drifted under the hunk fails the build'
 ort_cpu_drift "${WORK}/drift" "${ORT_MLAS_REL}" 's/4-bit scales are folded into B only/4-bit scales fold into B only/' 004-mlas-shared-prepack-scales-guard.patch
 
 t_case 'the CPU build applies the patch, and its RUN mounts exactly that file'
-t_assert_contains "$(cat "${SCRIPTS}/03-media/build/onnxruntime/build/30-build-native.sh")" $'\napply_ort_cpu_source_patches\n'
+t_assert_contains "$(sed '/^BUILD_ARGS=()$/,$d' "${SCRIPTS}/03-media/build/onnxruntime/build/30-build-native.sh")" $'\napply_ort_cpu_source_patches\n'
 t_assert_ok ort_cpu_mount 004-mlas-shared-prepack-scales-guard.patch
 
 t_summary

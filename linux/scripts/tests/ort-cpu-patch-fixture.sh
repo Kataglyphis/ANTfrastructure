@@ -2,7 +2,8 @@
 # The pinned files that ONNX Runtime's CPU patches change, and the build's own functions that apply them; sets SCRIPTS and WORK.
 source "${TESTS_DIR}/git-fixture-env.sh"
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
-: "${WORK:=$(t_mktemp -d)}"
+WORK="$(t_mktemp -d)"
+export WORK
 ORT_MLAS_REL=onnxruntime/contrib_ops/cpu/quantization/matmul_nbits.cc
 ORT_DEPS_REL=cmake/external/onnxruntime_external_deps.cmake
 ORT_MLAS_PINNED="${TESTS_DIR}/fixtures/onnxruntime-matmul_nbits.cc.txt"
@@ -28,7 +29,7 @@ ort_cpu_apply() {
 # ort_cpu_drift <dir> <file> <sed script> <patch>: with the file changed under its hunk, the build must stop and name the patch.
 ort_cpu_drift() {
   local out rc
-  ort_cpu_tree "$1" plain || return 1
+  ort_cpu_tree "$1" plain || exit 1
   sed -i "$3" "$1/$2"
   out="$(ort_cpu_apply "$1" 2>&1)"; rc=$?
   t_assert_eq 1 "${rc}"

@@ -40,7 +40,7 @@ columns. Records 26, 104, 105, 111 and 112 are shared with the Windows lane.
 | [112](#112-and-113-migraphx) | ROCm/AMDMIGraphX | explicit zero pads kept before MaxPool | `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch` | required | MaxPool after an explicit zero pad gives wrong results | fixed-upstream; [ROCm/AMDMIGraphX#5537](https://github.com/ROCm/AMDMIGraphX/issues/5537) merged; merged after the rocm-10.2 tag | ROCM_VERSION at the first release after rocm-10.2 with #5537 | drop at the ROCm bump; until then give the Windows copy the Linux test hunks |
 | [113](#112-and-113-migraphx) | ROCm/AMDMIGraphX | PythonModules.cmake takes the pinned Python and pybind11 | `linux/scripts/patches/migraphx/002-select-pinned-python.patch` | policy | MIGraphX's scan may pick another Python than the pin | wont-file | n/a: pin policy, never retires | keep |
 | [140](#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants) | microsoft/onnxruntime | onnxruntime-web build.ts drops the bundles of WASM variants we did not build | `linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets` | workaround | the web bundle build fails on a missing asyncify or JSPI WASM | wont-file; upstream builds every variant | n/a: needed while those WASM variants are skipped | keep; an upstream skip option would be a feature request |
-| [141](#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) | pytorch/cpuinfo | the L2 count takes the size from sysfs, as the fill does | `linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch` | required | an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so | filed; [pytorch/cpuinfo#418](https://github.com/pytorch/cpuinfo/issues/418) open, [pytorch/cpuinfo#398](https://github.com/pytorch/cpuinfo/issues/398) open, [pytorch/cpuinfo#457](https://github.com/pytorch/cpuinfo/issues/457) open; someone else's PRs; ours is #418 | ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix | none until cpuinfo merges one |
+| [141](#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) | pytorch/cpuinfo | the L2 count takes the size from sysfs, as the fill does, and both writes check the bounds | `linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch` | required | an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so, and arm64 Linux with a CPU missing from /proc/cpuinfo overwrites its heap | filed; [pytorch/cpuinfo#418](https://github.com/pytorch/cpuinfo/issues/418) open, [pytorch/cpuinfo#398](https://github.com/pytorch/cpuinfo/issues/398) open, [pytorch/cpuinfo#457](https://github.com/pytorch/cpuinfo/issues/457) open; someone else's PRs; ours is #457 without its test, and that carries #418 | ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix | none until cpuinfo merges one |
 
 <!-- generated:patch-register.linux-onnxruntime:end -->
 
@@ -257,12 +257,22 @@ upstream defect, so nothing is filed. A marker miss only warns, and the web buil
 on every arch and by `03-media/build/onnxruntime/android/build-android.sh`.
 
 `cpuinfo_arm_linux_init` walks the cores twice. The first walk counts the L2 caches that its table of ARM cores
-knows. The second takes each size from `/sys/devices/system/cpu` and fills the list. On the x86_64 Android
-emulator `/proc/cpuinfo` names no ARM core, so the count is zero, the list is never allocated and the second walk
-writes through a null pointer. ONNX Runtime asks cpuinfo in a static constructor, so an arm64 app dies as it loads
-the library. The patch adds one more step to ONNX Runtime's own cpuinfo patches, and the first walk then reads sysfs too.
-`test-onnx-cpuinfo-l2-count.sh` runs the pinned walks without and with it.
+knows. The second takes each size from `/sys/devices/system/cpu` and fills the list. A CPU that sysfs has and
+`/proc/cpuinfo` does not list has no architecture. If the table does not know its core type either, the first walk
+counts no L2 for it.
 
-Checked upstream: cpuinfo's `main` still has the bug. The patch is [cpuinfo#418](https://github.com/pytorch/cpuinfo/pull/418)
-without its long comment. [#398](https://github.com/pytorch/cpuinfo/pull/398) misses an L2 that several cores share, and
-[#457](https://github.com/pytorch/cpuinfo/pull/457) guards the write.
+- **On the x86_64 Android emulator** an arm64 app reads a fixed `/proc/cpuinfo` with two cores
+  (`/system/etc/cpuinfo.arm64.txt`). With four CPUs cpuinfo keeps the two that the file leaves out. The count is zero,
+  and the second walk writes through a null pointer. ONNX Runtime asks cpuinfo in a static constructor, so the app
+  dies as it loads the library. With `AVD_CORES=2` it does not.
+- **On arm64 Linux** with a CPU missing from `/proc/cpuinfo` the list can be too short, and the walk writes past its end.
+
+The patch adds one more step to ONNX Runtime's own cpuinfo patches. The first walk then reads sysfs too, and both
+writes check the bounds, for a core that comes online between the walks. `test-onnx-cpuinfo-l2-count.sh` runs the
+pinned walks without and with it. Measured 2026-12-22 on the image's emulator with four cores: the pinned cpuinfo and
+the image's `libonnxruntime.so` die, the patched cpuinfo runs.
+
+Checked upstream: cpuinfo's `main` still has the bug. The patch is [cpuinfo#457](https://github.com/pytorch/cpuinfo/pull/457)
+on the pin, without its test. That PR carries [#418](https://github.com/pytorch/cpuinfo/pull/418) and adds the bounds
+checks. [#398](https://github.com/pytorch/cpuinfo/pull/398) misses an L2 that several cores share.
+LiteRT fetches a cpuinfo with the same bug: CON364 in [BACKLOG.md](../BACKLOG.md).

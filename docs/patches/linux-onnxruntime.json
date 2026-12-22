@@ -476,12 +476,12 @@
   "group": "linux-onnxruntime",
   "lane": "linux",
   "repo": "pytorch/cpuinfo",
-  "change": "the L2 count takes the size from sysfs, as the fill does",
+  "change": "the L2 count takes the size from sysfs, as the fill does, and both writes check the bounds",
   "paths": [
    "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch"
   ],
   "class": "required",
-  "importance": "an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so",
+  "importance": "an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so, and arm64 Linux with a CPU missing from /proc/cpuinfo overwrites its heap",
   "status": {
    "state": "filed",
    "refs": [
@@ -498,7 +498,7 @@
      "upstream": "open"
     }
    ],
-   "note": "someone else's PRs; ours is #418"
+   "note": "someone else's PRs; ours is #457 without its test, and that carries #418"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix",
   "next": "none until cpuinfo merges one",

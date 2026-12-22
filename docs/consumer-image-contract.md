@@ -1862,9 +1862,10 @@ docker run --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
   `avdmanager` does not recognise an emulator installed from its zip (*"\"emulator\"
   package must be installed!"*). `AVD_PORT`, `AVD_BOOT_TIMEOUT`, `AVD_RAM_MB`,
   `AVD_CORES` and `AVD_DATA_SIZE` tune it.
+  [Patch 141](upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) says when to use two.
 - **`--abi arm64-v8a`.** An APK that also carries an `x86_64` slice is otherwise
   installed as x86_64, and a library built for arm64 only is then missing.
-- **Measured 2026-10-01** under Rancher Desktop with KVM, in the proof image: boot in
+- **Measured 2026-10-01** with KVM: boot in
   25 s, `ro.product.cpu.abilist=x86_64,arm64-v8a`, and OmniAccelerANT's release APK
   installed with `primaryCpuAbi=arm64-v8a` and stayed up.
 - **What the image cannot prove.** The build host has no KVM, so the runtime smoke never
