@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The patch register follows its pull requests
+
+- WN1 is merged upstream as opencv#31834 and goes with the OpenCV release that has it.
+- Records 7, WO8 and WO26 are out of draft.
+- Consumer rows 1, 3, 4a and 5 name their pull requests: tract#3972 is merged, llguidance#505, cargokit#16 and onnxruntime#34750 are open.
+
 ## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
 
 - `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.

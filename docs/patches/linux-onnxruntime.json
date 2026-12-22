@@ -41,12 +41,12 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34772",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release on AGP 8",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling"
   ]
