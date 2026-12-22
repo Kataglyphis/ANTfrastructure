@@ -1,0 +1,34 @@
+[
+ {
+  "id": "cmake-options.exceptions-stay-on-clang-cl",
+  "target": "cmake/ProjectOptionsCommon.cmake",
+  "find": "    set(_exceptions_off /EHs-)",
+  "replace": "    set(_exceptions_off /EHs)",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "clang-cl would build with exceptions in products written to do without them"
+ },
+ {
+  "id": "cmake-options.exceptions-unknown-compiler-silent",
+  "target": "cmake/ProjectOptionsCommon.cmake",
+  "find": "    message(WARNING \"myproject_set_exceptions: no exception flag is known for '${CMAKE_CXX_COMPILER_ID}'\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "the policy would not apply and nobody would hear of it"
+ },
+ {
+  "id": "cmake-options.exceptions-inverted",
+  "target": "cmake/ProjectOptionsCommon.cmake",
+  "find": "  if(enabled)\n    target_compile_options(${target} INTERFACE ${_exceptions_on})",
+  "replace": "  if(NOT enabled)\n    target_compile_options(${target} INTERFACE ${_exceptions_on})",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "OFF must turn exceptions off"
+ },
+ {
+  "id": "cmake-options.modules-requirement-dropped",
+  "target": "cmake/ProjectOptionsCommon.cmake",
+  "find": "  if(NOT myproject_CPP_MODULES_SUPPORTED)\n    message(FATAL_ERROR",
+  "replace": "  if(FALSE)\n    message(FATAL_ERROR",
+  "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
+  "why": "an old compiler would fail deep in the build instead of at the configure"
+ }
+]

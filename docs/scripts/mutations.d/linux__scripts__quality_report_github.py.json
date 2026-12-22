@@ -22,5 +22,13 @@
   "replace": "    return",
   "test": "bash linux/scripts/tests/test-quality-report.sh",
   "why": "A download refused every time is still Broken: the verdict says incomplete, never a comparison with nothing."
+ },
+ {
+  "id": "quality-report.fork-branch-trusted",
+  "target": "linux/scripts/quality_report_github.py",
+  "find": "    return run.get(\"head_branch\") == branch and run.get(\"head_repository_id\") == run.get(\"repository_id\")",
+  "replace": "    return run.get(\"head_branch\") == branch",
+  "test": "bash linux/scripts/tests/test-quality-report.sh",
+  "why": "A fork's pull request from its own develop could otherwise hand in the baseline develop is judged against."
  }
 ]

@@ -50,7 +50,7 @@
  {
   "id": "bench-history.other-branch-read",
   "target": "linux/scripts/bench-history.py",
-  "find": "            if run.get(\"head_branch\") == branch and run_id not in (\"\", current) and newer:",
+  "find": "            if github.own_run(run, branch) and run_id not in (\"\", current) and newer:",
   "replace": "            if run_id not in (\"\", current) and newer:",
   "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
   "why": "only default-branch results form the history, never a PR branch's"

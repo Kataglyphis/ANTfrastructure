@@ -85,7 +85,7 @@ t_case "an empty walk is a refusal, not a green"
 rm "${TREE}/cmake/Fixture.cmake"
 _guard
 t_assert_eq "1" "${rc}" "zero files found must fail loud, not report green over nothing"
-t_assert_contains "${OUT}" "returned nothing" "the refusal must say the walk came back empty"
+t_assert_contains "${OUT}" "would grade nothing" "the refusal must say the walk came back empty"
 
 # Default exclusions: the hub's own prologue puts PUB_CACHE in the repo, so the hub must skip it.
 source "${REPO_ROOT}/linux/scripts/lib/code-quality.sh"

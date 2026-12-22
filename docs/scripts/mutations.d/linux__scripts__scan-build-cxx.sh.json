@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.scan-build-cxx-modmap",
+  "target": "linux/scripts/scan-build-cxx.sh",
+  "find": "  if [[ \"${arg}\" == @* && -f \"${arg#@}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "ccc-analyzer drops @response files, so CMake's module map must be spelled out"
+ },
+ {
+  "id": "lib.scan-build-cxx-pthread",
+  "target": "linux/scripts/scan-build-cxx.sh",
+  "find": "    args+=(-pthread -Xclang -pthread)\n",
+  "replace": "    args+=(-pthread)\n",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a BMI built with -pthread refuses to load into an analysis without it"
+ },
+ {
+  "id": "lib.scan-build-cxx-needs-analyzer",
+  "target": "linux/scripts/scan-build-cxx.sh",
+  "find": "no c++-analyzer at ${analyzer}\" >&2; exit 2; }",
+  "replace": "no c++-analyzer at ${analyzer}\" >&2; exit 0; }",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a missing analyzer would pass every compile without an analysis"
+ }
+]

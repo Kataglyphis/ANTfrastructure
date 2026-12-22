@@ -53,6 +53,38 @@ function(kataglyphis_fuzztest_enabled out_var)
       PARENT_SCOPE)
 endfunction()
 
+# Adds Test/<suite> for each suite listed under the build type; Release needs KATAGLYPHIS_RELEASE_TESTS, fuzz a tree that builds it.
+function(kataglyphis_add_test_suites)
+  cmake_parse_arguments(
+    PARSE_ARGV
+    0
+    _suites
+    ""
+    ""
+    "DEBUG;RELWITHDEBINFO;RELEASE")
+  if(_suites_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "kataglyphis_add_test_suites: '${_suites_UNPARSED_ARGUMENTS}' names no build type")
+  endif()
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" _build_type)
+  set(_chosen ${_suites_${_build_type}})
+  if(_build_type STREQUAL "RELEASE" AND NOT KATAGLYPHIS_RELEASE_TESTS)
+    set(_chosen "")
+  endif()
+  kataglyphis_fuzztest_enabled(_fuzz)
+  if(NOT _fuzz)
+    list(REMOVE_ITEM _chosen fuzz)
+  endif()
+  foreach(_suite IN LISTS _chosen)
+    add_subdirectory("Test/${_suite}")
+  endforeach()
+  list(
+    JOIN
+    _chosen
+    ", "
+    _names)
+  message(STATUS "Test suites for CMAKE_BUILD_TYPE='${CMAKE_BUILD_TYPE}': ${_names}")
+endfunction()
+
 function(_kataglyphis_fuzztest_compiled_targets dir out_var)
   get_property(
     _targets
