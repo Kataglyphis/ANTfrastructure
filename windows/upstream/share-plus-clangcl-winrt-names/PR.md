@@ -68,6 +68,3 @@ gh repo fork fluttercommunity/plus_plugins --clone
 cd plus_plugins && git checkout -b fix-share-clang-cl
 git am /path/to/0001-fix-share_plus-*.patch
 ```
-
-Drop the `Claude-Session` trailer
-line if you would rather not link the session.

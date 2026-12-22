@@ -73,6 +73,3 @@ gh repo fork fluttercommunity/plus_plugins --clone
 cd plus_plugins && git checkout -b fix-connectivity-clang-cl
 git am /path/to/0001-fix-connectivity_plus-*.patch
 ```
-
-Drop the `Claude-Session` trailer
-line if you would rather not link the session.

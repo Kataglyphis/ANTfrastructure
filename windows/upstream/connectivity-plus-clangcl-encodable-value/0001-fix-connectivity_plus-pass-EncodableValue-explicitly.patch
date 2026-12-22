@@ -7,7 +7,6 @@ Subject: [PATCH] fix(connectivity_plus): pass EncodableValue explicitly in the
 EncodableValue's converting constructor is explicit, so clang-cl rejects the implicit conversions MSVC accepts: the EncodableList passed to Success, and the nullptr passed as error details. Wrap the list, and use the two-argument Error overload, which already sends no details.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01E5kGgCGHfQbDpLocLMJdoo
 ---
  .../windows/connectivity_plus_plugin.cpp                  | 8 +++++---
  1 file changed, 5 insertions(+), 3 deletions(-)

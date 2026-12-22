@@ -51,6 +51,11 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
+## 2026-12-22 — A refused endpoint answer ends its request
+
+- `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
+  It left the response open, so the server went on generating for nobody.
+
 ## 2026-12-22 — One tool for the GitHub settings the family shares
 
 - `linux/scripts/repo_settings.py` reports, and with `--apply` sets, the settings every family repository holds: private vulnerability reporting, Dependabot alerts, secret scanning, a read-only workflow token, no CodeQL default setup beside `codeql.yml`, and the `standard` ruleset on the default branch and `main`.
@@ -127,6 +132,24 @@
   says both consumers run the driver, that AccelerANTgine asks for `Bundle.RequireCompleteInstall`, and that the
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
+
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
 ## 2026-12-21 — One container guard for the consumers' lane scripts
 
