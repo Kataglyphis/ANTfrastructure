@@ -337,6 +337,38 @@ t_case "PYTORCH_VERSION carries the upstream fixes that retired the _C injection
 _torch_pin="$(sed -n 's/^PYTORCH_VERSION=v\{0,1\}//p' "${TESTS_DIR}/../01-core/versions.env")"
 t_assert_eq "2.15.0" "$(printf '%s\n' 2.15.0 "$_torch_pin" | sort -V | head -n 1)" "PYTORCH_VERSION=$_torch_pin predates pytorch#189388: a cross wheel drops torch/_C again"
 
+t_case "a release's torch is stamped with its version in both passes; a git ref keeps upstream's own (mutation)"
+_stamp() (
+    eval "$(t_fn_src "$WHEELHOUSE" _torch_export_release_version; t_fn_src "$WHEELHOUSE" _torch_run_setup_py)"
+    unset PYTORCH_BUILD_VERSION PYTORCH_BUILD_NUMBER
+    _wheelhouse_prepare_cross_env() { :; }
+    _wheelhouse_build_pip_wheel() { printf '%s|%s' "${PYTORCH_BUILD_VERSION:-unset}" "${PYTORCH_BUILD_NUMBER:-unset}"; }
+    PYTORCH_REF="$1" PYTORCH_VERSION=2.15.0 BUILD_PYTHON=py MAX_JOBS=1 use_system_sleef=0 _torch_run_setup_py
+)
+t_assert_eq "2.15.0|0" "$(_stamp v2.15.0)" "the release tarball"
+t_assert_eq "unset|unset" "$(_stamp 0123abc)" "a commit"
+t_assert_contains "$(t_fn_src "$TORCH_LIB" _torch_build_free_threaded_wheel)" 'if ! _torch_run_setup_py; then' "the free-threaded pass takes the same stamp"
+
+t_case "a release's torch wheel under another version stops the build, the free-threaded twin's too (mutation)"
+_named() (
+    eval "$(t_fn_src "$WHEELHOUSE" _torch_require_release_version)"
+    err() { printf 'ERR %s\n' "$*"; exit 1; }
+    APP_WHEELHOUSE_DIR="$_work/named/$2" APP_WHEELHOUSE_FT_DIR="$_work/named/$3" PYTORCH_REF="$1" PYTORCH_VERSION=2.15.0 \
+      _torch_require_release_version && printf ok
+)
+mkdir -p "$_work/named/good" "$_work/named/good-ft" "$_work/named/pre" "$_work/named/pre-ft" "$_work/named/none"
+: > "$_work/named/good/torch-2.15.0-cp315-cp315-linux_riscv64.whl"
+: > "$_work/named/good/torchvision-0.29.2-cp315-cp315-linux_riscv64.whl"
+: > "$_work/named/good-ft/torch-2.15.0-cp315-cp315t-linux_riscv64.whl"
+: > "$_work/named/pre/torch-2.15.0a0+gitunknown-cp315-cp315-linux_riscv64.whl"
+: > "$_work/named/pre-ft/torch-2.15.0a0+gitunknown-cp315-cp315t-linux_riscv64.whl"
+t_assert_eq ok "$(_named v2.15.0 good good-ft)"
+t_assert_eq ok "$(_named v2.15.0 none none)" "no torch wheel is the build's own warning"
+t_assert_contains "$(_named v2.15.0 pre good-ft)" "ERR $_work/named/pre/torch-2.15.0a0+gitunknown-cp315-cp315-linux_riscv64.whl is built from v2.15.0 and must be named torch-2.15.0"
+t_assert_contains "$(_named v2.15.0 good pre-ft)" "ERR $_work/named/pre-ft/torch-2.15.0a0+gitunknown-cp315-cp315t-linux_riscv64.whl"
+t_assert_eq ok "$(_named 0123abc pre pre-ft)" "a git ref keeps its a0"
+t_assert_contains "$(t_fn_src "$WHEELHOUSE" _build_app_wheelhouse)" $'        fi\n        _torch_require_release_version\n' "it runs whether the torch build passed or warned"
+
 t_case "torch's host protoc rides CMAKE_ARGS; the shared toolchain file keeps only the cross identity and the target Python"
 _tca() (
     eval "$(t_fn_src "$WHEELHOUSE" _torch_cmake_args)"

@@ -204,6 +204,30 @@ _OUT="$(_fc_run arm64)"
 t_assert_contains "${_OUT}" "ELF arch MISMATCH"
 t_assert_ok test ! -e "${_W}/out/BUILD"
 
+# _ft_root <name> <the Dart SDK's snapshot> <the engine archive's>: a Flutter tree with an arm64 engine; "-" leaves the file out.
+_ft_root() {
+  local root="${_W}/ft-$1" name=frontend_server_aot.dart.snapshot
+  mkdir -p "${root}/bin/cache/dart-sdk/bin/snapshots" "${root}/bin/cache/artifacts/engine/linux-arm64"
+  cp "${_W}/flutter/bin/flutter" "${root}/bin/flutter"
+  cp "${_W}/flutter/bin/cache/flutter.version.json" "${root}/bin/cache/"
+  [ "$2" = - ] || cp "$2" "${root}/bin/cache/dart-sdk/bin/snapshots/${name}"
+  [ "$3" = - ] || cp "$3" "${root}/bin/cache/artifacts/engine/linux-arm64/${name}"
+  printf '%s' "${root}"
+}
+_fc_arm64() { _fc_run arm64 FAKE_FLET_ELF="${_W}/arm.elf" FLUTTER_ROOT="$(_ft_root "$@")"; }
+t_fake_elf "${_W}/arm.elf" 183
+chmod +x "${_W}/arm.elf"
+
+t_case "an x86-64 frontend server in the arm64 engine archive gives way to the Dart SDK's own (mutation)"
+t_assert_contains "$(_fc_arm64 google "${_W}/arm.elf" "${_W}/x86.elf")" "RC=0"
+t_assert_ok cmp -s "${_W}/arm.elf" "${_W}/ft-google/bin/cache/artifacts/engine/linux-arm64/frontend_server_aot.dart.snapshot"
+t_assert_contains "$(_fc_arm64 right "${_W}/arm.elf" "${_W}/arm.elf")" "RC=0" "an archive that is right stays as it is"
+t_assert_contains "$(_fc_arm64 no-file "${_W}/arm.elf" -)" "RC=0" "an engine without the file needs nothing"
+_OUT="$(_fc_arm64 wrong-sdk "${_W}/x86.elf" "${_W}/x86.elf")"
+t_assert_contains "${_OUT}" "ELF arch MISMATCH" "a Dart SDK of another arch repairs nothing (mutation)"
+t_assert_contains "${_OUT}" "RC=1"
+t_assert_contains "$(_fc_arm64 no-sdk - "${_W}/x86.elf")" "RC=1" "a missing Dart SDK snapshot fails the install"
+
 t_case "a source archive off its sha256 is refused before anything is built"
 printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%064d\nFLUTTER_RISCV64_MAIN_COMMIT=%s\n' 0 "$(_pin FLUTTER_RISCV64_MAIN_COMMIT)" > "${_W}/fc.env"
 _OUT="$(_fc_run amd64)"
@@ -259,7 +283,7 @@ for _f in install-flet-client.sh flet-client-trim.py flet-client.pubspec.lock fl
   t_assert_contains "${_PKG}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fc/${_f},ro" "${_f} is bind-mounted"
 done
 t_assert_eq 1 "$(grep -c 'id=flet-client-pub-${TARGETARCH}' "${PKGF}")" "pub's downloads stay in a cache mount, out of the layer"
-# riscv64's engine store comes from its flutter stage (CON70); its SDK is in artifact-source, built on flutter.
+# riscv64's engine store comes from its flutter stage; no stage brings it an SDK yet (CON70).
 t_assert_contains "${_PKG}" 'COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter'
 t_assert_contains "${_PKG}" 'FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src'
 t_assert_contains "${_PKG}" 'COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine'
