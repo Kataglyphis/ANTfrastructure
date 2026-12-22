@@ -51,6 +51,11 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
+## 2026-12-22 — One MSI test fixture
+
+- `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
+  and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
@@ -94,6 +99,12 @@
   path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
   empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
   `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
+## 2026-12-21 — `brotli` in `/opt/venv`, so fontTools writes WOFF2
+
+- `install_image_python_tools` adds `brotli` at `PY_BROTLI_VERSION` (1.2.1, MIT) to `/opt/venv` on every arch. PyPI has no cp315 wheel, so it builds with `--no-build-isolation` against the venv's pinned setuptools rather than a fetched one.
+- Without it fontTools stops at "No module named brotli" when it saves a WOFF2: jotrockenmitlocken ships the engine's Noto Color Emoji chunks whole, 739 KB on a page with a few emoji, instead of subsetting them (CON359).
+- Contract row `woff2` checks the version and saves and reopens a WOFF2 built with `fontBuilder`. In the current image the probe prints `woff2=no`; with brotli 1.2.1 on its path it writes a 244-byte font. `runtime-consumer-cases.sh` turns the row red when the image reports no brotli.
 
 ## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
 

@@ -381,19 +381,22 @@ _stv_pin() {
   printf '%s' "${v}"
 }
 
-# auditwheel and its patchelf on every arch (CON190); Playwright's wheel where one exists, its browsers in their own RUN (CON137).
+# auditwheel and its patchelf on every arch (CON190); brotli for fontTools' WOFF2 (CON359); Playwright's wheel where one exists, its browsers in their own RUN (CON137).
 install_image_python_tools() {
   cross_skip "image python tools" && return 0
-  local core="${STV_CORE_DIR:-/opt/scripts/core}" aw pe pw
+  local core="${STV_CORE_DIR:-/opt/scripts/core}" aw pe pw br
   local -a pkgs
   aw="$(_stv_pin PY_AUDITWHEEL_VERSION "${core}/versions.env")" || return 1
   pe="$(_stv_pin PY_PATCHELF_VERSION "${core}/versions.env")" || return 1
+  br="$(_stv_pin PY_BROTLI_VERSION "${core}/versions.env")" || return 1
   pkgs=("auditwheel==${aw}" "patchelf==${pe}")
   case "$(uname -m)" in
     x86_64|aarch64) pw="$(_stv_pin PY_PLAYWRIGHT_VERSION "${core}/tool-pins.env")" || return 1; pkgs+=("playwright==${pw}") ;;
     *) echo "NOTE: Playwright publishes no $(uname -m) wheel; ${VENV} ships without it" ;;
   esac
   uv pip install --python "${VENV}/bin/python" "${pkgs[@]}"
+  # No wheel for this CPython: brotli builds against the venv's pinned setuptools, never a fetched one.
+  uv pip install --python "${VENV}/bin/python" --no-build-isolation "brotli==${br}"
   "${VENV}/bin/auditwheel" --version
 }
 

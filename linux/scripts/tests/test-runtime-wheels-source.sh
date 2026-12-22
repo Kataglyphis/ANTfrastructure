@@ -308,9 +308,9 @@ for _step in setup_torch_venv seed_opencv5_bindings setup_torch_deps setup_torch
 done
 rm -rf "${_WH}"
 
-t_case "the venv gets auditwheel and patchelf on every arch and Playwright where it has a wheel, all at their pins"
+t_case "the venv gets auditwheel, patchelf and brotli on every arch and Playwright where it has a wheel, all at their pins"
 _IPT="$(t_fn_src "${STV}" cross_skip && t_fn_src "${STV}" _stv_pin && t_fn_src "${STV}" install_image_python_tools)" || exit 1
-# <machine>: the uv command install_image_python_tools runs on that machine, against the hub's own pin files.
+# <machine>: the uv commands install_image_python_tools runs on that machine, against the hub's own pin files.
 _ipt() {
   BUILD_MODE=native FAKE_M="$1" STV_CORE_DIR="${SCRIPTS}/01-core" bash -c 'set -euo pipefail; eval "$1"; VENV=/opt/venv
     uname() { printf "%s\n" "${FAKE_M}"; }; uv() { printf "UV %s\n" "$*"; }; mkdir() { :; }
@@ -318,10 +318,11 @@ _ipt() {
 }
 _pin() { sed -n "s/^$1=//p" "${SCRIPTS}/01-core/$2"; }
 _aw="auditwheel==$(_pin PY_AUDITWHEEL_VERSION versions.env) patchelf==$(_pin PY_PATCHELF_VERSION versions.env)"
+_br="UV pip install --python /opt/venv/bin/python --no-build-isolation brotli==$(_pin PY_BROTLI_VERSION versions.env)"
 for _m in x86_64 aarch64; do
-  t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw} playwright==$(_pin PY_PLAYWRIGHT_VERSION tool-pins.env)" "$(_ipt "${_m}")" "${_m}"
+  t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw} playwright==$(_pin PY_PLAYWRIGHT_VERSION tool-pins.env)"$'\n'"${_br}" "$(_ipt "${_m}")" "${_m}"
 done
-t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw}" "$(_ipt riscv64)" "riscv64: no Playwright wheel"
+t_assert_eq "UV pip install --python /opt/venv/bin/python ${_aw}"$'\n'"${_br}" "$(_ipt riscv64)" "riscv64: no Playwright wheel"
 
 rm -rf "${_LOGS}" "${_BIN}" "${ROOTFS}"
 t_summary
