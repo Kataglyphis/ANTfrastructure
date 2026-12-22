@@ -356,6 +356,32 @@
   image's Python loads the same libpython itself.
 - `test-free-threaded-sysconfig-tools.sh` (56 assertions) and sixteen recipes, three of them for `Dockerfile.torch`.
 
+## 2026-12-22 — The final image check judges the torch the chain builds
+
+- The amd64 image failed its own torch check twice, though its torch was right. The version probe still asked for
+  `+cpu`, and the chain has built `+openblas` since CON263. The smoke looked for `USE_MKLDNN=ON`, and torch prints `=1`.
+- The probe now asks for `+openblas` on amd64 and for `+cpu` on arm64. The smoke profiles one convolution, wants oneDNN
+  to have run it, and wants no MKL. Mounted over the image of the day, both pass; with oneDNN switched off the smoke fails.
+- The probe no longer takes a pre-release for its release. That let riscv64's `2.15.0a0` pass where the tag was local.
+  A torch without a variant, such as PyPI's plain `2.15.0`, now fails on amd64 and arm64.
+- Both scripts run from inside the image, so the images of the day fail until their package stage is built again.
+
+## 2026-12-22 — riscv64's torch carries its release version
+
+- Its wheel called itself `2.15.0a0+gitunknown`, so nothing that needs `torch>=2.15` could install beside it. Since
+  2026-12-07 torch is built from the release tarball, which has no `.git`, and upstream's own CI stamps the version.
+- `build-app-wheelhouse.sh` stamps a release tag's version for both interpreters. A git ref keeps its `a0+git<sha>`.
+- A torch wheel under another version now stops the media stage, not the final check hours later. Three recipes.
+- No riscv64 media stage has run with it yet.
+
+## 2026-12-22 — arm64 ships no x86-64 Flutter file
+
+- Google's `linux-arm64` engine archive holds an x86-64 `frontend_server_aot.dart.snapshot` (flutter/flutter#156309).
+  The image has carried it since the package stage builds the Flet client, and the tree-arch gate refused the image.
+- `install-flet-client.sh` puts the Dart SDK's own copy in its place and checks its arch
+  ([why](docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file)). Two recipes.
+- The gate's message names both causes: a tree installed on the build host, or a vendor's archive.
+
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 
 - The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.

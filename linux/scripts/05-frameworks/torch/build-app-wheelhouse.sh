@@ -280,9 +280,15 @@ _wheelhouse_prepare_cross_env() {
     export _PYTHON_HOST_PLATFORM="${wheel_platform}" && \
     if [ -n "${python_sysconfig_export}" ]; then eval "${python_sysconfig_export}"; fi
 }
+# Upstream's CI stamps a release; unstamped, the tarball's torch calls itself <pin>a0, older than the release. A git ref keeps a0+git<sha>.
+_torch_export_release_version() {
+    [[ "${PYTORCH_REF}" =~ ^v[0-9]+\.[0-9]+ ]] || return 0
+    export PYTORCH_BUILD_VERSION="${PYTORCH_VERSION}" PYTORCH_BUILD_NUMBER=0
+}
 _torch_run_setup_py() {
     (
         _wheelhouse_prepare_cross_env torch && \
+        _torch_export_release_version && \
         export PYTHON_EXECUTABLE="${BUILD_PYTHON}" Python_EXECUTABLE="${BUILD_PYTHON}" Python3_EXECUTABLE="${BUILD_PYTHON}" && \
         export MAX_JOBS="${MAX_JOBS}" && \
         export BLAS=OpenBLAS USE_NUMPY=1 && \
@@ -498,6 +504,16 @@ _build_torchvision_component() {
 # shellcheck source=./iree-wheelhouse.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/iree-wheelhouse.sh"
 
+# err, not return: a failed torch build only warns, and a wheel under another version would ship.
+_torch_require_release_version() {
+    local wheel
+    [[ "${PYTORCH_REF}" =~ ^v[0-9]+\.[0-9]+ ]] || return 0
+    for wheel in "${APP_WHEELHOUSE_DIR}"/torch-*.whl "${APP_WHEELHOUSE_FT_DIR}"/torch-*.whl; do
+        [ ! -f "${wheel}" ] || [ "$(parse_wheel_version "${wheel}" torch)" = "${PYTORCH_VERSION}" ] || \
+            err "${wheel} is built from ${PYTORCH_REF} and must be named torch-${PYTORCH_VERSION}"
+    done
+}
+
 _build_app_wheelhouse() {
     prepare_workspace
     if ! prepare_build_environment; then
@@ -511,6 +527,7 @@ _build_app_wheelhouse() {
         if ! build_torch_wheel; then
             warn "riscv64 torch cross-wheel failed — native torch stage is the fallback; continuing to IREE"
         fi
+        _torch_require_release_version
         if ! build_torchvision_wheel; then
             warn "Continuing without a prebuilt riscv64 torchvision wheel"
         fi
