@@ -7,7 +7,12 @@ include_guard(GLOBAL)
 set(KATAGLYPHIS_PGO
     "OFF"
     CACHE STRING "Profile-guided optimization: OFF, GENERATE (instrument) or USE (read KATAGLYPHIS_PGO_PROFILE)")
-set_property(CACHE KATAGLYPHIS_PGO PROPERTY STRINGS OFF GENERATE USE)
+set_property(
+  CACHE KATAGLYPHIS_PGO
+  PROPERTY STRINGS
+           OFF
+           GENERATE
+           USE)
 set(KATAGLYPHIS_PGO_PROFILE
     ""
     CACHE FILEPATH "The merged .profdata that KATAGLYPHIS_PGO=USE reads")
@@ -44,11 +49,18 @@ function(kataglyphis_enable_pgo target)
   if("${KATAGLYPHIS_PGO}" STREQUAL "OFF" OR "${KATAGLYPHIS_PGO}" STREQUAL "")
     return()
   endif()
-  if(NOT KATAGLYPHIS_PGO MATCHES "^(GENERATE|USE)$")
+  if(NOT
+     KATAGLYPHIS_PGO
+     MATCHES
+     "^(GENERATE|USE)$")
     message(FATAL_ERROR "KATAGLYPHIS_PGO is OFF, GENERATE or USE, not '${KATAGLYPHIS_PGO}'")
   endif()
-  if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    message(FATAL_ERROR "KATAGLYPHIS_PGO writes and reads LLVM profiles, so it needs Clang, not '${CMAKE_CXX_COMPILER_ID}'")
+  if(NOT
+     CMAKE_CXX_COMPILER_ID
+     MATCHES
+     "Clang")
+    message(
+      FATAL_ERROR "KATAGLYPHIS_PGO writes and reads LLVM profiles, so it needs Clang, not '${CMAKE_CXX_COMPILER_ID}'")
   endif()
   set(_driver "")
   if(MSVC)
@@ -72,9 +84,8 @@ function(kataglyphis_enable_pgo target)
   # A profile trained on an older commit still helps; its stale functions would otherwise fail a warnings-as-errors build.
   target_compile_options(
     ${target}
-    INTERFACE
-    "${_driver}-fprofile-use=${KATAGLYPHIS_PGO_PROFILE}"
-    ${_driver}-Wno-profile-instr-out-of-date
-    ${_driver}-Wno-profile-instr-unprofiled
-    ${_driver}-Wno-backend-plugin)
+    INTERFACE "${_driver}-fprofile-use=${KATAGLYPHIS_PGO_PROFILE}"
+              ${_driver}-Wno-profile-instr-out-of-date
+              ${_driver}-Wno-profile-instr-unprofiled
+              ${_driver}-Wno-backend-plugin)
 endfunction()

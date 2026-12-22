@@ -2,7 +2,7 @@
  {
   "id": "windows-lane.pgo-silences-stale-profile-warnings",
   "target": "cmake/ProfileGuidedOptimization.cmake",
-  "find": "    ${_driver}-Wno-profile-instr-out-of-date\n",
+  "find": "              ${_driver}-Wno-profile-instr-out-of-date\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
   "why": "a profile trained on an older commit would fail every warnings-as-errors Release build"
@@ -10,7 +10,7 @@
  {
   "id": "windows-lane.pgo-refuses-gcc",
   "target": "cmake/ProfileGuidedOptimization.cmake",
-  "find": "if(NOT CMAKE_CXX_COMPILER_ID MATCHES \"Clang\")",
+  "find": "if(NOT\n     CMAKE_CXX_COMPILER_ID\n     MATCHES\n     \"Clang\")",
   "replace": "if(FALSE)",
   "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
   "why": "GCC would get Clang's flags and fail far from the option, or write .gcda files llvm-profdata cannot merge"
