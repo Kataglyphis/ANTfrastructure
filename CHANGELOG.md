@@ -23,6 +23,119 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — A refused endpoint answer ends its request
+
+- `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
+  It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — One tool for the GitHub settings the family shares
+
+- `linux/scripts/repo_settings.py` reports, and with `--apply` sets, the settings every family repository holds: private vulnerability reporting, Dependabot alerts, secret scanning, a read-only workflow token, no CodeQL default setup beside `codeql.yml`, and the `standard` ruleset on the default branch and `main`.
+- Its first run found nine repositories with the default setup on beside the hub's CodeQL lane, so GitHub refused every upload, and nine with the advisory form the family page points to switched off.
+- `develop_red.Client` reads an empty `204` answer as `{}`; it raised a JSON error before.
+
+## 2026-12-22 — One Windows Pester lane for the CMake products
+
+- `cmake-product-pester.yml` is the Pester job that AccelerANTgine and BeschleunigerBallett each copied, about 35
+  lines apiece. The job checks out the caller without recursion and runs the caller's suites. On request it also runs
+  `Test-CmakeUvProjectWiring.ps1` over the driver's format step and the hub's `Repo.GeneratedArtifacts` and
+  `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
+  `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
+- `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
+## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
+
+- `run-pester-suite`'s `version` input defaults to empty. The script then reads `PESTER_VERSION` from the hub's
+  `versions.env` at the ref the action was called at, and prints the version it installs. The old default was 3.4.0,
+  which no caller used. All eleven consumer calls copy `6.2.0`, while the hub pins 6.3.0. They can drop the line and
+  follow the hub; a 3.x suite still passes `3.4.0`. A checkout without the pin fails instead of guessing.
+- `actions-selftest.yml` runs its modern suite through the default. `Ci.PesterActionExit.Tests.ps1` gains the
+  default case, the refusal and the input's default; three new recipes prove them. Both Pester action suites read
+  the pin through the harness's `Get-TestVersionPin`.
+
+## 2026-12-22 — One median for the perf-host text metrics
+
+- `linux/scripts/lib/perf-text.sh` holds the loop that AccelerANTgine's and OxidANT's `perf-host.sh` each wrote.
+  `perf_text_median RUNS COMMAND...` runs a text CLI RUNS times, reads the `<n> tokens, <ms> ms to the first,
+  <rate> tokens/s` line from each run's stderr and prints the median of both figures as one JSON object.
+- It fails closed. The copies ignored a crashed run unless it was the last, and a run with no figure line silently
+  moved the median to another run. Now either fails the command, so `quality-report.sh --perf-host` reports the run
+  incomplete.
+- `test-perf-text.sh` replays a plan through a stub CLI, and five recipes back it. `docs/fleet-health.md#perf-host`
+  documents the function.
+
+## 2026-12-22 — The CMake product driver takes -ContinueOnError
+
+- `Invoke-CmakeProductBuild.ps1 -ContinueOnError` opens the build context without `-StopOnError`, so a failed critical
+  step no longer ends the run. Every later step still runs, the summary lists each failure, and the exit code stays 1.
+  AccelerANTgine's `Build-Windows.ps1` had this switch before CON350, and the port lost it.
+- `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
+  `cmake-product-build.md` lists the switch.
+
+## 2026-12-22 — One run-in-container.sh for every consumer
+
+- `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
+  copied bootstrap, refuses a run with no command or with `-h`, and hands the repo root, this repo's runner options and
+  the command to `run-in-ci-image.sh`. The options sit on one line, `RUN_IN_CONTAINER_ARGS=(...)`.
+- `shared-assets.manifest` enrols it as `run-in-container-sh`, a body-mode asset whose knob is that line, so the
+  drift gate lets each copy keep its own header and volumes and compares the rest.
+- `test-run-in-container-template.sh` runs the copy over a stub runner and through the drift gate. Four recipes.
+
+## 2026-12-22 — The pin suite's Pester follows the hub pin
+
+- `submodule-pins.yml` gets an empty `pester-version` default. A new step then reads `PESTER_VERSION` (6.3.0) from the
+  checked-out hub's `versions.env`: the hub-checkout path, `third_party/ANTfrastructure`, or the hub itself. Before,
+  the default was 3.4.0, so four consumers passed 6.2.0 by hand. A caller that pins a version keeps it, and a
+  checkout whose `versions.env` names no `PESTER_VERSION` fails the step.
+- `windows-script-reference.md` says the version follows the hub; the section's anchor in `windows-builds.md` follows.
+
+## 2026-12-22 — One MSI test fixture
+
+- `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
+  and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
+
+## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
+
+- AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
+  `Invoke-CmakeProductBuild.ps1`. Their steps live in `Build-Windows.config.psd1`, and what only they do in a hook
+  module. Both merged on their PR checks. AccelerANTgine's Windows run 50916802853 passed x64 and the arm64 cross
+  lane, and BeschleunigerBallett's run 50914392694 its arm64 cross build and its run on `windows-11-arm`.
+- `gpl-windows-installers.md` names those hook functions and the driver's bundle step. `windows-cross-builds.md`
+  says both consumers run the driver, that AccelerANTgine asks for `Bundle.RequireCompleteInstall`, and that the
+  driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
+- BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
+
+## 2026-12-22 — A Python app can ship a Flatpak
+
+- `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
+  bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
+  (`flatpak_finish_args` for more grants) and a privileged container.
+- `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
+
+- `app_packaging_package_cmake_install_flatpak` wrote a manifest without `finish-args`, so the app ran with no
+  display, no GPU and no network (AccelerANTgine's released bundle). It now takes the same four as the other
+  Flatpak path, plus whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds.
+
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
+
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
+## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
+
+- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
+  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
+  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
+  CON359 records that the duplicate scanner reads that test file as one unit.
+- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
+  presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
 ## 2026-12-21 — 26 patch records are filed upstream as draft PRs
 
 - Each fix was checked against the current upstream branch. The records carry the draft
@@ -32,6 +145,63 @@
 - Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
 - Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
 - OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
+
+## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
+
+- `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the
+  last, through `Restore-CiCompilerCache` and `Save-CiCompilerCache`, as both C++ consumers' `Build-Windows.ps1` do.
+  Without it a consumer that adopts the driver compiles cold on every CI run (CON350). Two more recipes.
+
+## 2026-12-21 — The test report verifier grades every report of a leg, skips included
+
+- `verify-test-reports.py` takes `--junit` more than once, and `--coverage` is optional. A floor without a report
+  fails. With `--no-skips`, any skipped, disabled or not-run testcase fails and is named, ctest's `status`
+  attribute included. The Python legs call it as before. AccelerANTgine's own `check-junit-skips.py` can go
+  (CON348 (c)). `test-verify-test-reports.sh` grows from 16 to 36 assertions, with six more recipes.
+
+## 2026-12-21 — The crash handler reaches every directory that calls it
+
+- `kataglyphis_add_crash_dump` reads the handler's path at call time from `CMAKE_CURRENT_FUNCTION_LIST_DIR`. Before, the
+  path was a variable set when the module was included. A sibling directory whose `include()` the guard skipped got an
+  empty path, and its executable silently carried no handler, as BeschleunigerBallett's Debug `compileTestSuite` did.
+  `test-cmake-crash-dump.sh` adds the sibling case, with one more recipe (CON348 (a)).
+
+## 2026-12-21 — `brotli` in `/opt/venv`, so fontTools writes WOFF2
+
+- `install_image_python_tools` adds `brotli` at `PY_BROTLI_VERSION` (1.2.1, MIT) to `/opt/venv` on every arch. PyPI has no cp315 wheel, so it builds with `--no-build-isolation` against the venv's pinned setuptools rather than a fetched one.
+- Without it fontTools stops at "No module named brotli" when it saves a WOFF2: jotrockenmitlocken ships the engine's Noto Color Emoji chunks whole, 739 KB on a page with a few emoji, instead of subsetting them (CON359).
+- Contract row `woff2` checks the version and saves and reopens a WOFF2 built with `fontBuilder`. In the current image the probe prints `woff2=no`; with brotli 1.2.1 on its path it writes a 244-byte font. `runtime-consumer-cases.sh` turns the row red when the image reports no brotli.
+
+## 2026-12-21 — One pin for the C++ consumers' fetched dependencies
+
+- `cmake/FamilyDependencies.cmake` declares Abseil, googletest, GSL and Corrosion for FetchContent. AccelerANTgine and BeschleunigerBallett each held the same four pins, and OmniAccelerANT holds googletest twice. One Renovate update here now moves them all.
+- googletest is the release asset, whose digest GitHub publishes, not a generated tag archive. Its SHA256 is checked, so its bump stays manual: the URL and the hash move together.
+
+## 2026-12-21 — the consumer inventory drops its two empty requirements classes
+
+- `linux-shared-requirements` and `linux-requirements` matched nothing after the uv-export refactor deleted their last files, so the nightly *Consumers · inventory* run refused to grade anything (develop-red #980). `.github/consumers.json`, their two mutation entries and `consumer-inventory.md` drop them.
+- `test-consumer-inventory.sh` now expands every class of the real inventory against the hub checkout, so deleting a class's last file fails the PR instead of the next nightly run. The filename-alias cases keep a fixture class of their own.
+- With that fixed, the run stopped on an owned repository the hub did not declare. `consumers.json` lists `gardien-du-velo` like the other repositories that vendor no hub.
+
+## 2026-12-21 — `setup-uv` keeps no cache on GitHub
+
+- Every `astral-sh/setup-uv` step sets `enable-cache: 'false'`. Its default stored about 95 MB per lock file and branch: 8.9 of the 10.6 GB in this repository's Actions cache and 5.3 of 8.3 GB in AccelerANTgine's, next to the compiler caches GitHub then evicts.
+- It saved no time. In AccelerANTgine and OmniAccelerANT the uv step took 2 to 3 s without a cache (14 jobs) and 3 to 4 s with one (60 jobs), and the step after it took the same time in both. This repository's own Linux lane had no run without the cache to compare.
+- `test-compiler-cache-action-defaults.sh` fails when a `setup-uv` step keeps a cache again.
+
+## 2026-12-21 — Native builds on a developer host use disk plus S3
+
+- `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
+- `WindowsScripts.Shared` owns two pieces the new script shares: `Get-HostSccacheS3Setting`, which `Get-HostSccacheS3ExecEnv` now calls for the container runs, and `Register-HostUserTask`, which `Install-WslcMaintenance.ps1` now calls.
+- `docs/sccache-standard.md` gains the section "Native builds on the host". `test-sccache-host-server.sh` and `Host.SccacheHostServer.Tests.ps1` cover the choice of level, the restart rules and that the key reaches only the server.
+- The systemd service now starts with the session. The timer alone came 5 to 15 s late, so a build in a cold WSL started a disk-only server first, and a busy one keeps that until a quiet check. A compile that takes the port during the start no longer costs the S3 level.
+
+## 2026-12-21 — CI saves a compiler cache as one stream
+
+- The new action `compiler-cache-pack` writes the sccache entries as one zstd stream before the save and rebuilds them after the restore. OmniAccelerANT's Linux cache falls from 1,355 to 734 MB, a part of OxidANT's Windows cache from 600 to 376 MB, for 8 to 15 s on four cores. `compiler-cache-restore`, `compiler-cache-save` and `container-ci-windows.yml` call it.
+- A cache that shrinks by less than a fifth is saved as before: BeschleunigerBallett's C++20 module files give 7 %.
+- With the disk cache alone, sccache missed nothing in rebuilt entries: 314 hits in AccelerANTgine's debug build and 40 in OxidANT's `kataglyphis_vision_core` tests.
+- `test-compiler-cache-pack.sh` covers the round trip, damaged streams and the wiring; `actions-selftest.yml` proves the hits with a real sccache on a runner.
 
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
@@ -59,6 +229,11 @@
 - The ladder is now one-shot → leftovers → cache → intermediates. Missing pinned tags skip idempotently; changed identities, duplicate matches and kept-container references refuse. Only disposable referrers are removed before images, and an applied one-shot refreshes the husk list for leftovers. The recurring selector still covers only the seven media-branch families below 150 GiB; Final/Torch/merged Media/SDK/TensorRT/toolchain/base/handoffs, ROCm Llama/MigraphX and unrelated tags stay protected. No timer was added.
 - Independent review found an automatic-Apply approval gap, prefix-sensitive matching and a Config-only final recheck. The build gate uses `-RecurringOnly`; client and recurring worker refuse an installed plan. The conditional third task gives the reader GR without TASK_EXECUTE, and one-shot Apply requires an elevated Owner shell. Its fixed action carries the canonical `one_shot_approval_sha256`; Apply instead takes `one_shot_preview_approval_sha256` and `run_id`. The client writes a protected ten-minute `logs\one-shot-approval-<run_id>.json`, binding both hashes, the run ID and the raw preview SHA256. The worker requires that artifact even for an elevated direct Scheduler start, then revalidates and consumes it with the preview under the maintenance lock as `owner-approval.json` and `approval-preview.json`. Latest-receipt publication shares that lock, so one preview cannot authorize two Applies. Report-only previews carry no one-shot hash, and the worker rejects an artifact lifetime over ten minutes. Matching normalizes only `docker.io/` and rejects normalized duplicate aliases; final removal rechecks Manifest and Config. Preview rows project earlier selections and mark `ladder_estimate`.
 - Proof: full `Invoke-Tests.ps1` passed 3758/3758 tests with 16 coverage reports and no skipped or broken suites (`logs/windows-tests/summary-20261220-013052-25260.json`). Lint passed 747 files with zero errors or warnings; strict complexity passed 4642 units with zero findings. Code and docs duplication, prose, links, comment size and version gates are green. Independent turn-7 review found no release blocker. The non-destructive installer preview selected 17 identities with bundle SHA256 `ebf4081289d807837e75d374727f137948421bb0abcfdc538ade9f2e1c15fb6d` and removed nothing; independent hash recomputation matched, and the installed manifest remains schema 2. Live non-admin ACL/UAC proof, elevated reinstall and delegated preview/Apply remain pending; nothing from the new policy has been installed or applied.
+
+## 2026-12-20 — The two IREE fixes are filed as draft PRs and build-verified on current main
+
+- WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
+
 
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 

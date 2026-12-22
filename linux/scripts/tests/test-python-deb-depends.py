@@ -2,6 +2,7 @@
 """Mutation tests for the actual ELF and linker cache dependency evidence."""
 import json
 import os
+import platform
 import re
 import shutil
 import struct
@@ -34,9 +35,10 @@ class DebianDependencies(DebianFixture):
     def test_gl_dispatch_libraries_stay_host_dependencies(self) -> None:
         cache = subprocess.run(["ldconfig", "-p"], text=True, capture_output=True, check=True).stdout
         names = {"libEGL.so.1": "libegl1", "libGL.so.1": "libgl1", "libGLX.so.0": "libglx0", "libOpenGL.so.0": "libopengl0"}
-        paths = [m.group(1) for name in names if (m := re.search(rf"^\s*{re.escape(name)} \(libc6,x86-64\) => (\S+)$", cache, re.MULTILINE))]
+        abi = "AArch64" if platform.machine() == "aarch64" else "x86-64"
+        paths = [m.group(1) for name in names if (m := re.search(rf"^\s*{re.escape(name)} \(libc6,{abi}\) => (\S+)$", cache, re.MULTILINE))]
         if len(paths) != len(names):
-            self.fail("prerequisite missing: the amd64 GL dispatch libraries in the ld.so cache")
+            self.fail("prerequisite missing: the host's GL dispatch libraries in the ld.so cache")
         source = self.root / "gl.c"
         source.write_text("int main(void) { return 0; }\n")
         subprocess.run(["cc", str(source), "-o", str(self.app), "-Wl,--no-as-needed", *paths], check=True)

@@ -406,6 +406,47 @@ jobs:
         run: |
           [ "${PRUNED}" = 0 ] || { echo "::error::compiler-cache-prune deleted ${PRUNED} entr(ies) the save should already have deleted"; exit 1; }
 
+      # The marker above is too small to be packed, and only a real sccache shows that it reads the rebuilt entries.
+      - name: sccache fills a cache for compiler-cache-pack
+        env:
+          PACK_CACHE: ${{ runner.temp }}/pack-selftest
+        run: mkdir -p "${PACK_CACHE}" && chmod a+rwX "${PACK_CACHE}"
+
+      - name: Eight compiles miss
+        uses: ./.github/actions/run-in-linux-container
+        with:
+          extra-args: -v ${{ runner.temp }}/pack-selftest:/var/cache/pack-selftest
+          script: >-
+            bash -lc 'bash linux/scripts/tests/compiler-cache-pack-probe.sh /var/cache/pack-selftest 0
+            && chmod -R a+rwX /var/cache/pack-selftest'
+
+      - name: compiler-cache-pack
+        uses: ./.github/actions/compiler-cache-pack
+        with:
+          mode: pack
+          path: ${{ runner.temp }}/pack-selftest
+
+      - name: The cache is one stream
+        env:
+          PACK_CACHE: ${{ runner.temp }}/pack-selftest
+        run: |
+          set -euo pipefail
+          left="$(find "${PACK_CACHE}" -mindepth 1 -printf '%P ')"
+          [ "${left}" = 'compiler-cache.tar.zst ' ] || { echo "::error::pack left ${left}"; exit 1; }
+
+      - name: compiler-cache-pack unpacks
+        uses: ./.github/actions/compiler-cache-pack
+        with:
+          mode: unpack
+          path: ${{ runner.temp }}/pack-selftest
+
+      - name: Eight compiles hit
+        uses: ./.github/actions/run-in-linux-container
+        with:
+          extra-args: -v ${{ runner.temp }}/pack-selftest:/var/cache/pack-selftest
+          script: >-
+            bash -lc 'bash linux/scripts/tests/compiler-cache-pack-probe.sh /var/cache/pack-selftest 8'
+
   # run-pester-suite + clone-into-short-path (Windows) + upload-codeql-sarif
   windows-scripts:
     name: run-pester-suite + upload-codeql-sarif
@@ -463,11 +504,11 @@ jobs:
           '@ | Set-Content -LiteralPath (Join-Path $good 'Selftest.Tests.ps1') -Encoding utf8
           "throw 'discovery broke'" | Set-Content -LiteralPath (Join-Path $broken 'Broken.Tests.ps1') -Encoding utf8
 
+      # No version: the default reads versions.env, as every consumer's call does.
       - name: run-pester-suite (modern Pester)
         uses: ./.github/actions/run-pester-suite
         with:
           path: ${{ runner.temp }}/selftest-pester-modern/Selftest.Tests.ps1
-          version: ${{ steps.modern-pester.outputs.version }}
 
       - name: run-pester-suite on a file that breaks in discovery
         id: broken-pester

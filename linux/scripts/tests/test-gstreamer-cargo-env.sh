@@ -30,6 +30,8 @@ export_cargo_target_linker() { target_linker_args="$*"; }
 cross_bare_bin_path() { printf '%s/bare' "${WORK}"; }
 prepare_cargo_target_compiler_wrapper() { printf '/target/%s' "$2"; }
 compute_gst_plugins_rs_rust_jobs() { printf 3; }
+# A caller's job cap would win over the count under test.
+unset CARGO_BUILD_JOBS
 _host_probe() {
   (
     prepare_host_cargo_toolchain_env >/dev/null

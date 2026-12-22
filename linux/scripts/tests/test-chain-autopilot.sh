@@ -3,6 +3,8 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# The expected tags are an amd64 build host's; an arm64 one would add -hostarm64.
+export BUILDARCH=amd64
 # test-deps: linux/scripts/01-core/*.sh
 # shellcheck source=linux/scripts/chain-autopilot.sh
 source "${TESTS_DIR}/../chain-autopilot.sh"

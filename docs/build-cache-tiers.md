@@ -1918,21 +1918,22 @@ BeschleunigerBallett and AccelerANTgine). GCC's `-fmodules-ts` translation units
 do not cache with sccache 0.18.0 or ccache 4.12.3, so a GCC lane gains only its
 non-module TUs.
 
-**The quota is 10 GB per repository**, shared with every other cache (CodeQL,
-setup-uv). An `actions/cache` entry cannot be overwritten, so every save gets a
+**The quota is 10 GB per repository**, shared with every other cache (CodeQL);
+`setup-uv` keeps none. An entry cannot be overwritten, so every save gets a
 per-run key and restore takes the newest. Since 2026-09-29, `compiler-cache-save`
 also deletes the key's entries from older runs on the same ref before it saves, so
 each key holds one entry.
 
-Before that, the superseded entries stayed in the quota until GitHub evicted them.
+Before that, superseded entries stayed until GitHub evicted them.
 Its eviction removes the least recently used entry of the whole repository, not of
 the key. BeschleunigerBallett reached 11.2 GB and OxidANT 12.4 GB. Ballett's TSan
 job then restored nothing: its only entry had been evicted, while two stale x64
 duplicates, read more recently, survived. A scheduled clean-up job would come too
 late for this, because GitHub evicts at the moment a save passes the quota.
 
-The deletion needs `permissions: actions: write` in the saving job. Without it the
-action warns and saves anyway. Budget a repository so one generation of all its
+The saving job needs `actions: write`. A cache is stored
+[as one stream](ci-compiler-cache-pack.md) where that is clearly smaller.
+Budget a repository so one generation of all its
 lanes, plus one entry being saved, fits inside the quota:
 - one key per preset that is worth it;
 - each capped with the `env` input (sccache keeps its most recent entries under the cap).

@@ -140,6 +140,8 @@ mutation-family:renovate
 # no slug owns either. Proof: linux/scripts/tests/test-renovate-cmake.sh.
 mutation-family:renovate-cmake
 mutation-family:run-user-unit
+# The hook's image rerun, which no slug owns. Proof: linux/scripts/tests/test-rerun-host-red.sh.
+mutation-family:rerun-host-red
 
 mutation-family:native-gcc-san
 mutation-family:native-gcc-ma

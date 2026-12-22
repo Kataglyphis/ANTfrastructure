@@ -6,7 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 SUBJECT="${TESTS_DIR}/../verify-shipped-wrapper.sh"
 
 for _tool in cc strip readelf tar head; do t_skip_unless "${_tool}" command -v "${_tool}"; done
-t_skip_unless "an ELF host compiler" t_is_elf "$(command -v cc)"
+t_skip_unless "an ELF host compiler" t_cc_builds_elf
 t_private_tmpdir
 
 WORK="$(t_mktemp -d)"

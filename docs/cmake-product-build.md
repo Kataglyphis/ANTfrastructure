@@ -47,6 +47,7 @@ driver imports it at its own top level.
 | `-ApplyFormat` | Rewrites where `Format.Mode` only checks |
 | `-StageTests`, `-WarningCensus` | Run those steps; each needs its section |
 | `-VerboseBuild`, `-DisableSccache`, `-ParallelJobs` | Passed to `Invoke-CmakeConfigureAndBuild` |
+| `-ContinueOnError` | Runs on past a failed critical step, so one run lists every failure; the exit code is still 1 |
 | `-HookArguments` | A table the hooks read as `$Product.Arguments` |
 
 Exit code 0 is green, and 1 is a failed step. A refusal before the log opens throws.
@@ -54,7 +55,8 @@ Exit code 0 is green, and 1 is a failed step. A refusal before the log opens thr
 ## Steps and what stops the run
 
 The driver plans its steps first. Then it runs them under one log, `logs\build-windows-*.log`, with a
-summary JSON beside it.
+summary JSON beside it. Around them it moves `CI_COMPILER_CACHE`'s sccache in and back out, as
+`container-ci-windows.yml`'s `compiler-cache` needs.
 
 1. **Fast build cache**, with a fast directory only: `Initialize-BuildCacheEnvironment` on
    `<FastBuildDir>\<Variant>`. An in-place build keeps its own sccache and cargo homes.
@@ -175,6 +177,26 @@ opens, and a missing one throws.
 hook. A hook's result is the last table it writes, so the output of a hub call inside it is ignored.
 `$Product` carries the paths, the target, the selected configurations, the settings, the options and the
 log context.
+
+## The Pester lane
+
+A consumer runs its Windows Pester suites through the hub's reusable
+[`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml), one job on `windows-2025`:
+
+```yaml
+  pester-tests:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/cmake-product-pester.yml@develop
+    with:
+      formatter-wiring: true
+      generated-artifacts: true
+      cmake-presets: true
+```
+
+`suites` is the caller's own suite path, `scripts/windows/tests` by default, and empty runs none. Each
+boolean adds one of the hub's checks: `Test-CmakeUvProjectWiring.ps1` over this driver's format step, and the
+`Repo.GeneratedArtifacts` and `CMakePresets.Integrity` suites. Every suite runs at `pester-version`, and
+empty means the hub's `PESTER_VERSION`. The checkout is not recursive, since the hub's nested submodules
+overflow Windows paths.
 
 ## Tests
 

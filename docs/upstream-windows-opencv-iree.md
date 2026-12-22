@@ -47,8 +47,8 @@ needs a sign-off.
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WN14](#wn14) | iree-org/iree | ELF trampoline: `MATCHES 64` becomes x64 only | `windows/scripts/build/Build-IreeFromSource.ps1::MSVC_C_ARCHITECTURE_ID MATCHES 64` | required | arm64 assembles the x64 MASM trampoline and fails | draft-ready; draft in windows/upstream/iree-elf-arch-x64-match | IREE_VERSION at the first release with the x64 match | file the draft PR (DCO) |
-| [WN15](#wn15) | iree-org/iree | i8mm ukernel tile drops `ALWAYS_INLINE inline` | `windows/scripts/build/Build-IreeFromSource.ps1::iree_uk_mmt4d_tile_s8s4s32_1x8x16_arm_64_i8mm` | required | the arm64 link misses the tile symbol | draft-ready; draft in windows/upstream/iree-ukernel-i8mm-linkage | IREE_VERSION at the first release with the linkage fix | file the draft PR (DCO) |
+| [WN14](#wn14) | iree-org/iree | ELF trampoline: `MATCHES 64` becomes x64 only | `windows/scripts/build/Build-IreeFromSource.ps1::MSVC_C_ARCHITECTURE_ID MATCHES 64` | required | arm64 assembles the x64 MASM trampoline and fails | filed; [iree-org/iree#25531](https://github.com/iree-org/iree/issues/25531) draft; build-verified on current main; see PR body | IREE_VERSION at the first release with the x64 match | owner opens the draft; accept the Google CLA when the bot asks |
+| [WN15](#wn15) | iree-org/iree | i8mm ukernel tile drops `ALWAYS_INLINE inline` | `windows/scripts/build/Build-IreeFromSource.ps1::iree_uk_mmt4d_tile_s8s4s32_1x8x16_arm_64_i8mm` | required | the arm64 link misses the tile symbol | filed; [iree-org/iree#25532](https://github.com/iree-org/iree/issues/25532) draft; build-verified on current main; see PR body | IREE_VERSION at the first release with the linkage fix | owner opens the draft; accept the Google CLA when the bot asks |
 | [WN16](#wn16) | iree-org/iree | literal `ml64` becomes `${IREE_MASM_COMPILER}` | `windows/scripts/build/Build-IreeFromSource.ps1::IREE_MASM_COMPILER` | required | the build needs MSVC's ml64, which the clang lane lacks | filed; [iree-org/iree#25538](https://github.com/iree-org/iree/issues/25538) draft | IREE_VERSION at the first release with a MASM variable | mark it ready |
 | [WN17](#iree-orgiree) | iree-org/iree | genrule `python3` becomes `${Python3_EXECUTABLE}` | `windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeGenrulePython` | required | genrules fail: no image has a bare `python3` | filed; [iree-org/iree#25536](https://github.com/iree-org/iree/issues/25536) draft | IREE_VERSION at the first release with the configured Python | mark it ready |
 | [WN18](#iree-orgiree) | iree-org/iree | AVX-512 ukernel flags for clang-cl | `windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeX86KernelCmakeFlags` | policy | our ISA floor overrides the kernels' `/arch` | wont-file | n/a: local policy, never retires | keep local |
@@ -94,10 +94,12 @@ Each entry is what a check of upstream's current code found for one row.
   which clang-cl lacks. Filed as the draft [opencv_contrib#4333](https://github.com/opencv/opencv_contrib/pull/4333) on 5.x, where G-API moved.
   [`gfluidcore_simd_sse41.hpp:307`](https://github.com/opencv/opencv_contrib/blob/0a2b6ca/modules/gapi/src/backends/fluid/gfluidcore_simd_sse41.hpp#L307)
 - <a id="wn14"></a>WN14, ELF trampoline: `main` still tests `MSVC_C_ARCHITECTURE_ID MATCHES 64`, which ARM64 also
-  matches. Nothing is filed; our draft is ready with the DCO sign-off.
+  matches. Filed as draft [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) with the DCO sign-off,
+  build-verified on current main (real cl.exe is affected too, not only clang-cl).
   [iree `CMakeLists.txt:98`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/hal/local/elf/CMakeLists.txt#L98)
 - <a id="wn15"></a>WN15, i8mm tile: the s8s4s32 i8mm tile is still `ALWAYS_INLINE inline` but is used by address,
-  so clang-cl emits no symbol. A one-line draft.
+  so MSVC-semantics compilers emit no symbol (real cl.exe and clang-cl alike; GNU emits it). Filed as draft
+  [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532), build-verified on current main.
   [iree `mmt4d_arm_64_i8mm.c:118`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/builtins/ukernel/arch/arm_64/mmt4d_arm_64_i8mm.c#L118)
 - <a id="wn16"></a>WN16, ml64: `main` still calls a literal `ml64`. A variable defaulting to `ml64` allows llvm-ml
   and cross builds: the draft [iree#25538](https://github.com/iree-org/iree/pull/25538).

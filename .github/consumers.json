@@ -165,6 +165,14 @@
       "note": "Private LaTeX decks. Vendors DocumANTation, not the hub; listed so the owned-repo check of the reuse scan finds it."
     },
     {
+      "name": "gardien-du-velo",
+      "clone_url": "https://github.com/Kataglyphis/gardien-du-velo.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Private. Does not vendor the hub; listed so the owned-repo check of the reuse scan finds it."
+    },
+    {
       "name": "track-anything-annotate",
       "clone_url": "https://github.com/Kataglyphis/track-anything-annotate.git",
       "ref": "master",
@@ -230,20 +238,6 @@
       "needle": "path",
       "alias": "filename",
       "why": "Shared shell libraries are also sourced by basename through dynamically selected module directories."
-    },
-    {
-      "kind": "linux-shared-requirements",
-      "glob": "linux/scripts/lib/*.requirements.txt",
-      "needle": "path",
-      "alias": "filename",
-      "why": "Shared bootstrap dependencies can be opened by basename beside their library."
-    },
-    {
-      "kind": "linux-requirements",
-      "glob": "linux/scripts/*.requirements.txt",
-      "needle": "path",
-      "alias": "filename",
-      "why": "Consumer scripts can install a shared root-level bootstrap file by path or basename."
     },
     {
       "kind": "docs-gate",

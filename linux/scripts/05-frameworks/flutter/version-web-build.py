@@ -10,15 +10,18 @@ from pathlib import Path
 FONT_LINE = '    fontFallbackBaseUrl: "fallback-fonts/",\n'
 ENTRY = re.compile(r'("(?:mainWasmPath|jsSupportRuntimePath|mainJsPath)":")([^"?]+)(?:\?v=[0-9a-f]+)?(")')
 REVALIDATE = """
-# Added by scripts/version-web-build.py: no version in the address, so the browser asks again on every visit.
+# Added by version-web-build.py: no version in the address, so the browser asks again on every visit.
 <IfModule mod_headers.c>
-    <FilesMatch "(\\.(?!(js|mjs|wasm|css)$)[^.]+|^sqlite3\\.wasm)$">
+    <FilesMatch "(\\.(?!(js|mjs|wasm|css)$)[^.]+|^sqlite3\\.wasm|^NOTICES)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
 </IfModule>
-# Fonts are not compressed by default. Apache never matches the ETag of a compressed file, so the date decides instead.
+# Compress fonts and the app's text files; NOTICES has no extension. A compressed file's ETag never matches: the date decides.
 <IfModule mod_deflate.c>
-    AddOutputFilter DEFLATE ttf otf
+    AddOutputFilter DEFLATE ttf otf mjs json md csv txt
+    <Files "NOTICES">
+        SetOutputFilter DEFLATE
+    </Files>
 </IfModule>
 FileETag None
 """

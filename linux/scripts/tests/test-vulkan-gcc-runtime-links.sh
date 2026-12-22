@@ -14,7 +14,7 @@ printf host > "${W}/host/lib64/libstdc++.so"; printf host > "${W}/host/lib64/lib
 printf target > "${W}/target/lib64/libstdc++.so.6"
 _out="$(bash -c "${ARCH_FNS}
 $(t_fn_src "${VULKAN_SH}" _vulkan_lib_fits_dir)
-$(t_fn_src "${VULKAN_SH}" _vulkan_setup_gcc_runtime)"'
+$(t_fn_src "${VULKAN_SH}" _vulkan_setup_gcc_runtime | sed "s#/usr/lib#${W}/root/usr/lib#g")"'
 log() { printf "%s\n" "$*"; }
 elf_machine_name() { case "$(cat "$1")" in host) printf "Advanced Micro Devices X86-64" ;; target) printf "AArch64" ;; esac; }
 dpkg-architecture() { printf aarch64-linux-gnu; }
@@ -25,8 +25,8 @@ SUDO= ARCH=arm64 LIBRARY_PATH="$1/host/lib64:$1/target/lib64" _vulkan_setup_gcc_
 t_assert_contains "${_out}" "GCC runtime: ${W}/host/lib64/libstdc++.so is not aarch64-linux-gnu's arch; not linked there (CON172)" \
   "the host library is named and skipped (the sdk stage put the host's x86-64 libstdc++ in the target dir until 2026-10-29)"
 t_assert_contains "${_out}" "GCC runtime: ${W}/host/lib64/libgcc_s.so.1 is not aarch64-linux-gnu's arch" "libgcc_s too"
-t_assert_contains "${_out}" "ln /usr/lib/aarch64-linux-gnu/libstdc++.so.6 -> ${W}/target/lib64/libstdc++.so.6" "the target's own library is linked"
-t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c "ln /usr/lib/aarch64-linux-gnu/libstdc++.so ")" "and nothing foreign reaches the dir"
+t_assert_contains "${_out}" "ln ${W}/root/usr/lib/aarch64-linux-gnu/libstdc++.so.6 -> ${W}/target/lib64/libstdc++.so.6" "the target's own library is linked"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c "ln ${W}/root/usr/lib/aarch64-linux-gnu/libstdc++.so ")" "and nothing foreign reaches the dir"
 
 t_case "a dir whose arch the rule does not know keeps the old behaviour"
 eval "${ARCH_FNS}"; eval "$(t_fn_src "${VULKAN_SH}" _vulkan_lib_fits_dir)"

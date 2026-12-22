@@ -9,7 +9,7 @@ docs/adopting-in-a-new-project.md#reach-for-these-before-writing-a-helper | Oxid
 docs/adopting-in-a-new-project.md#reuse-before-adding-functionality | Kataglyphis
 docs/adopting-in-a-new-project.md#submodule-maintenance | BeschleunigerBallett
 docs/adopting-in-a-new-project.md#submodule-urls-are-https-never-git | OxidANT
-docs/adopting-in-a-new-project.md#the-git-hooks-by-reference | OmniAccelerANT
+docs/adopting-in-a-new-project.md#the-git-hooks-by-reference | ModelANT, OmniAccelerANT, WebDavClient
 docs/adopting-in-a-new-project.md#the-nightly-workflow | OmniAccelerANT, OxidANT
 docs/adopting-in-a-new-project.md#workflow-file-names-and-display-names | BeschleunigerBallett, OxidANT, WebDavClient
 docs/agentic-loop-build-matrix.md#windows-asan-note | BeschleunigerBallett
@@ -23,6 +23,7 @@ docs/branch-and-release-strategy.md#the-reusable-release-workflow | AccelerANTgi
 docs/build-parallelism-memory-tuning.md | AccelerANTgine, OrchestrANT
 docs/ci-build-triggers.md | BeschleunigerBallett, OrchestrANT, OxidANT
 docs/ci-build-triggers.md#the-consumer-lanes | jotrockenmitlocken
+docs/cmake-product-build.md | AccelerANTgine
 docs/code-quality-tooling.md | ANThology, AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
 docs/code-quality-tooling.md#comment-size-comment-size | ANThology, AccelerANTgine, BeschleunigerBallett, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
 docs/code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub | ANThology, AccelerANTgine, AssetANT, BeschleunigerBallett, DocumANTation, ModelANT, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken

@@ -522,7 +522,7 @@ EOF
 }
 
 # KATAGLYPHIS_FLATPAK_FINISH_ARGS is appended, never replacing the four that keep network/wayland/dri.
-app_packaging_flatpak_finish_args_block() {
+app_packaging_flatpak_finish_args() {
   local -a finish_args=(
     --share=network
     --socket=wayland
@@ -533,10 +533,11 @@ app_packaging_flatpak_finish_args_block() {
   if [[ -n "${KATAGLYPHIS_FLATPAK_FINISH_ARGS:-}" ]]; then
     IFS=' ' read -r -a extra <<< "${KATAGLYPHIS_FLATPAK_FINISH_ARGS}"
   fi
-  local _arg
-  for _arg in "${finish_args[@]}" ${extra[@]+"${extra[@]}"}; do
-    printf '  - %s\n' "${_arg}"
-  done
+  printf '%s\n' "${finish_args[@]}" ${extra[@]+"${extra[@]}"}
+}
+
+app_packaging_flatpak_finish_args_block() {
+  app_packaging_flatpak_finish_args | sed 's/^/  - /'
 }
 
 _app_packaging_bundle_flatpak() {
@@ -643,6 +644,16 @@ app_packaging_ensure_flatpak_runtime() {
     "${sdk}/${flatpak_arch}/${runtime_version}"
 }
 
+# A user install asks malcontent on the system bus, which a container lacks; on an empty bus it skips the check.
+app_packaging_flatpak_install_user() {
+  local bundle="${1:?bundle required}" bus="" bus_pid="" rc=0
+  { read -r bus && read -r bus_pid; } < <(dbus-daemon --session --address="unix:path=$(mktemp -u)" --fork --print-address=1 --print-pid=1) || true
+  [[ -n "${bus_pid}" ]] || { echo "Error: no private D-Bus for the flatpak install" >&2; return 1; }
+  DBUS_SYSTEM_BUS_ADDRESS="${bus}" flatpak install --user -y --noninteractive "${bundle}" || rc=$?
+  kill "${bus_pid}" 2> /dev/null || true
+  return "${rc}"
+}
+
 # CMake names files after the project, flatpak after the app id; a second run finds them renamed.
 app_packaging_rename_installed_file() {
   local dir="${1:?directory required}" from_name="${2:?source name required}" to_name="${3:?target name required}"
@@ -664,6 +675,9 @@ app_packaging_write_cmake_flatpak_manifest() {
   local runtime="${3:?runtime required}" runtime_version="${4:?runtime version required}"
   local sdk="${5:?sdk required}" command_name="${6:?command required}"
   local source_app_path="${7:?source path required}"
+  local finish_json
+  # Without finish-args the app gets no display, GPU or network.
+  finish_json="$(app_packaging_flatpak_finish_args | sed 's/.*/    "&"/; $!s/$/,/')"
 
   cat > "$path" <<MANIFEST
 {
@@ -672,6 +686,9 @@ app_packaging_write_cmake_flatpak_manifest() {
   "runtime-version": "${runtime_version}",
   "sdk": "${sdk}",
   "command": "${command_name}",
+  "finish-args": [
+${finish_json}
+  ],
   "modules": [
     {
       "name": "${command_name}",
