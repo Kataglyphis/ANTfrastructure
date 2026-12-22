@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.ort-cpuinfo-l2-size",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t\ttemp_l2.size = sysfs_l2_size;\n",
+  "replace": "++\t\t\t\ttemp_l2.size = temp_l2.size;\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "a count that ignores the size sysfs gives still misses an L2 that several cores share"
+ },
+ {
+  "id": "lib.ort-cpuinfo-android-branch",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "+          ${PROJECT_SOURCE_DIR}/patches/cpuinfo/l2_cache_count.patch\n       )\n     endif()\n",
+  "replace": "+          ${PROJECT_SOURCE_DIR}/patches/cpuinfo/enable_deinit_refcounting.patch\n       )\n     endif()\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "Android takes the last branch, so a patch for Linux alone leaves the crash in every APK"
+ }
+]

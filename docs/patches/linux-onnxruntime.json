@@ -470,5 +470,40 @@
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants"
   ]
+ },
+ {
+  "id": "141",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "pytorch/cpuinfo",
+  "change": "the L2 count takes the size from sysfs, as the fill does",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch"
+  ],
+  "class": "required",
+  "importance": "an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "pytorch/cpuinfo#418",
+     "upstream": "open"
+    },
+    {
+     "ref": "pytorch/cpuinfo#398",
+     "upstream": "open"
+    },
+    {
+     "ref": "pytorch/cpuinfo#457",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's PRs; ours is #418"
+  },
+  "retired_by": "ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix",
+  "next": "none until cpuinfo merges one",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows"
+  ]
  }
 ]

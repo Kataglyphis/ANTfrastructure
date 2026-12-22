@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+
+- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
+  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#418 on Linux and Android.
+- The bug and the fix are reproduced with the pinned cpuinfo source; no chain has built the library with the patch.
+
 ## 2026-12-22 — The patch register follows its pull requests
 
 - WN1 is merged upstream as opencv#31834 and goes with the OpenCV release that has it.
