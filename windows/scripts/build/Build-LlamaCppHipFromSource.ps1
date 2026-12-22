@@ -58,7 +58,6 @@ function Get-LlamaCppHipCmakeArgs {
         # Explicit: hip-config otherwise probes the host for a GPU, and there is none at build time.
         "-DGPU_TARGETS:STRING=$GpuTargets"
         '-DGGML_HIP=ON', '-DGGML_BACKEND_DL=ON', '-DGGML_NATIVE=OFF', '-DGGML_CPU=OFF'
-        '-DCMAKE_C_FLAGS:STRING=-Wno-error=incompatible-pointer-types'
         # Device passes over MSVC headers warn on every dllimport: over 100k lines per build otherwise.
         '-DCMAKE_CXX_FLAGS:STRING=-Wno-ignored-attributes -Wno-nested-anon-types'
         # A tarball has no git history, so the build identity comes from the pin.

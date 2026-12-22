@@ -1173,7 +1173,7 @@ falls back to disabled. Current toggles:
 |---|---|---|
 | `FFMPEG_ENABLE_X265` | libx265 (HEVC) encoding in FFmpeg | **Default ON** (`1`), on all arches, and still probe-gated. It was off for a while over a source-x265 compile break. |
 | `FFMPEG_ENABLE_TF` | FFmpeg **TensorFlow** DNN backend (amd64 only) | **Default OFF** (2026-08-14). When off, the TF C SDK is never downloaded and ~500 MB of `libtensorflow*` never enters the image; the ONNX DNN backend stays always-on regardless. Set `=1` to restore it. |
-| `ORT_ENABLE_WEBGPU` | ONNX Runtime WebGPU EP (Dawn) | Master switch, **default ON**; Dawn needs the GCC-16 `-Wno-invalid-constexpr` fix (2026-07-20). |
+| `ORT_ENABLE_WEBGPU` | ONNX Runtime WebGPU EP (Dawn) | Master switch, **default ON**. |
 | `ORT_WEBGPU_ALLOW_CROSS` | Allow the WebGPU EP on cross arches | **Default ON**. Dawn cross-build is the risky part; set it to `false` and WebGPU is amd64-only. |
 | `ORT_ENABLE_LTO` | `--enable_lto` for every ONNX Runtime build that goes through the shared helper (CPU, AMD, NVIDIA) | **Default OFF** (AP6, 2026-08-24), on all arches at once. A measuring knob, not probe-gated. |
 | `GENAI_ALLOW_RISCV64` | riscv64 self-builds `onnxruntime-genai` (GEN1) | **Default ON**; anything but `true` backs GEN1 out. Not probe-gated. [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |

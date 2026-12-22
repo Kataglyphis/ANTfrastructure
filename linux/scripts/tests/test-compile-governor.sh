@@ -19,9 +19,10 @@ _cleanup() {
 trap _cleanup EXIT
 mkdir -p "${W}/bin" "${W}/run"
 
-# A fake sccache that records how many compiles run at once, then holds for HOLD seconds.
+# A fake sccache that records how many compiles run at once, then holds for HOLD seconds; like the real one it refuses a wrapper.
 cat > "${W}/bin/sccache" <<'EOF'
 #!/bin/sh
+[ "$1" != sh ] || { echo 'sccache: error: Compiler not supported' >&2; exit 2; }
 : > "${RUN_DIR}/$$"
 n="$(ls "${RUN_DIR}" | wc -l)"
 echo "${n}" >> "${RUN_DIR}/../peaks"
@@ -35,16 +36,21 @@ chmod +x "${W}/bin/sccache"
 printf 'MemTotal:       64000000 kB\nMemAvailable:   %s kB\n' 40000000 > "${W}/meminfo-high"
 printf 'MemTotal:       64000000 kB\nMemAvailable:   %s kB\n' 1000000 > "${W}/meminfo-low"
 
+# What every launcher is given to run; the nested cases put a second launcher in front.
+COMPILE=(cc -c x.c)
+
 # _launch <count> [env...]: <count> concurrent launchers; echoes the peak concurrency and how many succeeded.
 _launch() {
-  local count="$1" i ok=0
+  local count="$1" i ok=0 pids=()
   shift
   : > "${W}/peaks"; rm -f "${W:?}/run"/* "${W}/rc".*
   for ((i = 0; i < count; i++)); do
     ( env PATH="${W}/bin:${PATH}" RUN_DIR="${W}/run" KATAGLYPHIS_COMPILE_GOVERNOR_DIR="${W}/slots" KATAGLYPHIS_COMPILE_GOVERNOR_POLL=0.05 \
-        KATAGLYPHIS_COMPILE_GOVERNOR_MEMINFO="${W}/meminfo-high" "$@" sh "${LAUNCH}" cc -c x.c >/dev/null 2>&1; echo "$?" > "${W}/rc.${i}" ) &
+        KATAGLYPHIS_COMPILE_GOVERNOR_MEMINFO="${W}/meminfo-high" "$@" sh "${LAUNCH}" "${COMPILE[@]}" >/dev/null 2>&1; echo "$?" > "${W}/rc.${i}" ) &
+    pids+=("$!")
   done
-  wait
+  # Only its own: a bare wait in this subshell spins forever on a job the suite started before.
+  wait "${pids[@]}"
   for ((i = 0; i < count; i++)); do [ "$(cat "${W}/rc.${i}" 2>/dev/null)" = 0 ] && ok=$((ok + 1)); done
   printf '%s %s' "$(sort -n "${W}/peaks" | tail -n 1)" "${ok}"
 }
@@ -70,7 +76,7 @@ _once() {
   shift
   out="$(env PATH="${W}/bin:${PATH}" RUN_DIR="${W}/run" HOLD=0 KATAGLYPHIS_COMPILE_GOVERNOR_DIR="${dir}" \
     KATAGLYPHIS_COMPILE_GOVERNOR_POLL=0.05 KATAGLYPHIS_COMPILE_GOVERNOR_MEMINFO="${W}/meminfo-high" "$@" \
-    sh "${LAUNCH}" cc -c x.c 2>&1)" || rc=$?
+    sh "${LAUNCH}" "${COMPILE[@]}" 2>&1)" || rc=$?
   printf '%s|%s' "${rc}" "${out}"
 }
 
@@ -87,6 +93,19 @@ sleep 0.3
 _r="$(_once "${W}/held" KATAGLYPHIS_COMPILE_GOVERNOR_SLOTS=1 KATAGLYPHIS_COMPILE_GOVERNOR_MAX_WAIT=1)"
 t_assert_contains "${_r}" "0|"
 t_assert_contains "${_r}" "compiling ungoverned"
+
+t_case "a launcher under a launcher shares its parent's slot instead of waiting for it"
+COMPILE=(sh "${LAUNCH}" cc -c x.c)
+rm -rf "${W}/slots"
+_r="$(_once "${W}/slots" KATAGLYPHIS_COMPILE_GOVERNOR_SLOTS=1 KATAGLYPHIS_COMPILE_GOVERNOR_MAX_WAIT=2)"
+t_assert_contains "${_r}" "fake-sccache: diagnostic for cc -c x.c"
+t_assert_eq "" "$(grep -o 'compiling ungoverned' <<<"${_r}")" "the inner launcher never waits out the limit"
+
+t_case "nested launchers still hold to the cap"
+read -r peak ok <<<"$(_launch 4 HOLD=0.5 KATAGLYPHIS_COMPILE_GOVERNOR_SLOTS=2 KATAGLYPHIS_COMPILE_GOVERNOR_MAX_WAIT=2)"
+t_assert_eq "4" "${ok}"
+t_assert_eq "2" "${peak}" "the cap"
+COMPILE=(cc -c x.c)
 
 t_case "a server the client starts in the background does not keep the slot"
 rm -rf "${W}/slots"

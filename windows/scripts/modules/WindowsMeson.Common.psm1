@@ -16,50 +16,6 @@ function Format-MesonWindowsBinaries {
 
 Export-ModuleMember -Function Format-MesonWindowsBinaries
 
-# The site-count throws are load-bearing: see docs/failure-modes.md § meson cross
-function Invoke-MesonBuildSubprojectPatch {
-    param(
-        [Parameter(Mandatory)]
-        [string]$InterpreterPath
-    )
-    if (-not (Test-Path $InterpreterPath -PathType Leaf)) { throw "Invoke-MesonBuildSubprojectPatch: $InterpreterPath not found" }
-    $text = [System.IO.File]::ReadAllText($InterpreterPath)
-    $applied = @()
-
-    # (2) failed build-only subprojects must be recorded under THEIR machine.
-    $markerKey = '[kataglyphis meson build-subproject machine-key fix]'
-    if ($text -notmatch [regex]::Escape($markerKey)) {
-        # [ \t], not \s: a trailing `\s*$` swallows the blank line after a site.
-        $rxKey = '(?m)^([ \t]+return self\.disabled_subproject\(subp_name, exception=e)\)[ \t]*$'
-        $hits = [regex]::Matches($text, $rxKey).Count
-        if ($hits -ne 2) { throw "Invoke-MesonBuildSubprojectPatch: expected exactly 2 'disabled_subproject(subp_name, exception=e)' sites in $InterpreterPath, found $hits -- meson layout changed; the cross lane would lose webrtc/nice without this fix" }
-        $text = [regex]::Replace($text, $rxKey, ('$1, for_machine=for_machine)  # ' + $markerKey))
-        $applied += 'machine-key'
-    }
-
-    # (3) configure_file outputs of a build-only subproject go to its prefixed dir.
-    $markerCf = '[kataglyphis meson build-subproject configure_file fix]'
-    if ($text -notmatch [regex]::Escape($markerCf)) {
-        $rxCfPath = '(?m)^(        ofile_rpath = os\.path\.join\()self\.subdir(, build_subdir, output\))[ \t]*$'
-        $rxCfFile = '(?m)^(        return mesonlib\.File\.from_built_file\()self\.subdir(, output\))[ \t]*$'
-        foreach ($rx in @($rxCfPath, $rxCfFile)) {
-            $n = [regex]::Matches($text, $rx).Count
-            if ($n -ne 1) { throw "Invoke-MesonBuildSubprojectPatch: expected exactly 1 configure_file site for '$rx' in $InterpreterPath, found $n -- meson layout changed" }
-        }
-        $text = [regex]::Replace($text, $rxCfPath, ('$1self.current_build_project().prefix + self.subdir$2  # ' + $markerCf))
-        $text = [regex]::Replace($text, $rxCfFile, ('$1self.current_build_project().prefix + self.subdir$2  # ' + $markerCf))
-        $applied += 'configure_file'
-    }
-
-    if ($applied.Count -gt 0) {
-        [System.IO.File]::WriteAllText($InterpreterPath, $text)
-        Write-Host "Patched meson build-subproject fixes ($($applied -join ', ')) ($InterpreterPath)"
-    } else {
-        Write-Host "meson build-subproject fixes already applied ($InterpreterPath)"
-    }
-    return $true
-}
-
 function Get-MesonLogTail {
     param([AllowEmptyCollection()][string[]]$Lines = @(), [int]$Count = 0)
     $total = @($Lines).Count
@@ -344,6 +300,6 @@ function Assert-LibffiTypeExport {
     return "libffi type exports OK in ${Path}: sint32 4/4/10, pointer 8/8/14, void 1/1/0"
 }
 
-Export-ModuleMember -Function Invoke-MesonBuildSubprojectPatch, Select-MesonLogExcerpt,
+Export-ModuleMember -Function Select-MesonLogExcerpt,
     Get-MesonSetupFailureClass, Invoke-WrapDownload, Expand-SubprojectArchive,
     Invoke-GstWrapProvisioning, Get-GstLibffiArchiveUrl, Read-PeExportData, Assert-LibffiTypeExport

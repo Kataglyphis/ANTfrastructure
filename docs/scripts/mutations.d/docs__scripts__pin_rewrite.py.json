@@ -38,5 +38,13 @@
   "replace": "    if m.group(1) not in pins:\n",
   "test": "bash linux/scripts/tests/test-version-snapshot.sh",
   "why": "an empty fallback makes the script demand the pin from the environment; filling it hides a missing build arg"
+ },
+ {
+  "id": "version-snapshot.write-stays-inside-root",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    if not file_path.resolve(strict=False).is_relative_to(root.resolve(strict=True)):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a write through an escaping symlink edits the source tree behind a disposable fixture and poisons every later baseline"
  }
 ]

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 """Which linux/scripts/tests suites a change can break, for the pre-push hook and T1 CI. See docs/test-tiers.md#how-the-selector-picks
 
-Usage: test_impact.py select [--range A...B]... [--stdin] [--tier unit|integration|all] [--explain]
+Usage: test_impact.py select [--range A...B]... [--stdin] [--tier unit|integration|all] [--budget SECONDS] [--explain]
        test_impact.py check
 """
 from __future__ import annotations
@@ -245,13 +245,42 @@ def _selection(args: argparse.Namespace) -> tuple[Graph, list[str], str] | None:
         return graph, list(graph.suites), f"ALL: the selector failed ({exc})"
 
 
+def within_budget(suites: list[str], budget: int, root: str = ROOT) -> list[str]:
+    """The cheapest suites that fit the budget by the mutation gate's cost table, a suite without a row at the median."""
+    sys.path.insert(0, os.path.join(root, "docs", "scripts"))
+    from mutation_shards import affordable, default_cost, load_costs
+    costs = load_costs(os.path.join(root, "docs", "scripts", "mutation-costs.json"))
+    known: dict[str, float] = {}
+    for cmd, cost in costs.items():
+        for word in cmd.split():
+            known[word] = max(known.get(word, 0.0), cost.baseline)
+    here = affordable({s: known.get(s, default_cost(costs).baseline) for s in suites}, budget)
+    return [s for s in suites if s in here]
+
+
+def _budgeted(suites: list[str], budget: int | None) -> list[str]:
+    """The suites to run here, naming those left to CI; a table that cannot be read defers none."""
+    if budget is None:
+        return suites
+    try:
+        here = within_budget(suites, budget)
+    except (ImportError, KeyError, OSError, ValueError) as exc:
+        print(f"test-impact: no push budget, the cost table failed ({exc}); every selected suite runs here", file=sys.stderr)
+        return suites
+    over = [os.path.basename(s) for s in suites if s not in here]
+    if over:
+        print(f"test-impact: over this host's push budget of {budget}s, left to the pull request's CI: "
+              f"{len(over)} suite(s): {' '.join(over)}", file=sys.stderr)
+    return here
+
+
 def _cmd_select(args: argparse.Namespace) -> int:
     picked = _selection(args)
     if picked is None:
         return 2
     graph, suites, reason = picked
     tiered = [s for s in suites if args.tier == "all" or graph.tier(s) == args.tier]
-    for s in tiered:
+    for s in _budgeted(tiered, args.budget):
         print(os.path.basename(s))
     print(f"test-impact: {reason}; {len(tiered)} of {len(graph.suites)} suites, tier {args.tier}", file=sys.stderr)
     deferred = sorted(set(suites) - set(tiered))
@@ -272,6 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     sel.add_argument("--range", dest="ranges", action="append", default=[], help="git range, e.g. origin/develop...HEAD")
     sel.add_argument("--stdin", action="store_true", help="read changed paths from stdin instead of a range")
     sel.add_argument("--tier", choices=("unit", "integration", "all"), default="all")
+    sel.add_argument("--budget", type=int, metavar="SECONDS", help="a slow host's push: print only the cheapest suites that fit")
     sel.add_argument("--explain", action="store_true")
     sub.add_parser("check", help="every suite's declarations hold")
     args = ap.parse_args(argv)

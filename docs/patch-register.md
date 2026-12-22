@@ -144,7 +144,7 @@ before every submission, and file nothing without the owner's word:
 
 ```sh
 # 1. Is the defect still on the branch you target? Check the development branch and every active
-#    release branch, not only the pinned tag. OpenCV fixes a 4.x defect on 4.x.
+#    release branch, not only the pinned tag. We build OpenCV 5, so an OpenCV fix targets 5.x.
 curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/<branch>/<path>
 
 # 2. Has somebody already sent it? Search for the symbol the fix touches, not only the file.

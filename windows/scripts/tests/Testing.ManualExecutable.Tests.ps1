@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Callers guard with `if (-not (Invoke-ManualTestExecutable ...))`, so it must return exactly one boolean.
 
 BeforeAll {
@@ -34,6 +36,28 @@ Describe 'Invoke-ManualTestExecutable' {
             Mock -ModuleName 'WindowsTesting.Common' Invoke-BuildExternal { throw 'Process exited with exit code -1073741511' }
 
             Assert-ManualTestOutcome -Expected $false
+        }
+
+        It 'names each DLL the program or one of its DLLs misses' {
+            Mock -ModuleName 'WindowsTesting.Common' Invoke-BuildExternal { throw 'Process exited with exit code -1073741515' }
+            # x.exe finds engine.dll beside it and codec.dll on PATH; only what codec.dll needs is nowhere.
+            Mock -ModuleName 'WindowsTesting.Common' Get-PeImportNames {
+                switch (Split-Path -Leaf $Path) {
+                    'x.exe' { 'engine.dll', 'api-ms-win-crt-heap-l1-1-0.dll' }
+                    'engine.dll' { 'codec.dll' }
+                    'codec.dll' { 'absent.dll' }
+                }
+            }
+            $files = @{ 'x.exe' = 'x'; 'engine.dll' = 'x'; 'lib/codec.dll' = 'x' }
+            Invoke-InTestDir -Prefix 'wtc-' -Files $files -Body { param($root)
+                Invoke-WithRuntimePath -RuntimeDirs (Join-Path $root 'lib') -Script {
+                    Invoke-ManualTestExecutable -Context ([pscustomobject]@{}) -BuildRoot $root -ExecutableName 'x.exe' | Should -Be $false
+                }
+            }
+            Should -Invoke -ModuleName 'WindowsTesting.Common' Write-BuildLogWarning -Times 1 -Exactly -ParameterFilter {
+                $Message -like '*absent.dll, which codec.dll imports, was not found'
+            }
+            Should -Invoke -ModuleName 'WindowsTesting.Common' Write-BuildLogWarning -Times 1 -Exactly -ParameterFilter { $Message -like '*was not found' }
         }
     }
 

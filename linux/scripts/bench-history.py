@@ -273,7 +273,7 @@ def _candidates(slug: str, key: str, branch: str, pages: int) -> list[dict[str, 
                 continue
             run_id = str(run.get("id", ""))
             newer = str(seen.get(run_id, {}).get("created_at", "")) <= str(row.get("created_at", ""))
-            if run.get("head_branch") == branch and run_id not in ("", current) and newer:
+            if github.own_run(run, branch) and run_id not in ("", current) and newer:
                 seen[run_id] = row
         if len(rows) < 100:
             break

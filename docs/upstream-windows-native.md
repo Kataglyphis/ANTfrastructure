@@ -70,13 +70,13 @@ The MIGraphX zero-pad patch is applied by both lanes, so it has one shared recor
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WN36](#rocm-migraphx-pytorch-llamacpp) | ROCm/AMDMIGraphX | a `CMakeLists.txt` for the sqlite amalgamation | `windows/scripts/build/Build-MigraphxFromSource.ps1::Write-SqliteCmakeProject` | workaround | the sqlite dependency has no build on Windows | wont-file | n/a: local policy, never retires | keep local |
-| [WN37](#wn37) | ROCm/TheRock | `nlohmann_jsonConfig.cmake` shim drops a missing `.natvis` | `windows/scripts/modules/WindowsMigraphx.Common.psm1::natvis` | workaround | MIGraphX's configure fails on a file the dist lacks | not-filed; [ROCm/TheRock#8608](https://github.com/ROCm/TheRock/issues/8608) draft | ROCM_WINDOWS_RELEASE at the first release shipping the natvis | file a short issue |
+| [WN37](#wn37) | ROCm/TheRock | `nlohmann_jsonConfig.cmake` shim drops a missing `.natvis` | `windows/scripts/modules/WindowsMigraphx.Common.psm1::natvis` | workaround | MIGraphX's configure fails on a file the dist lacks | filed; [ROCm/TheRock#10906](https://github.com/ROCm/TheRock/issues/10906) open, [ROCm/TheRock#10907](https://github.com/ROCm/TheRock/issues/10907) open, [ROCm/TheRock#8608](https://github.com/ROCm/TheRock/issues/8608) draft; #8608 is AMD's scratch PR | ROCM_WINDOWS_RELEASE at the first release shipping the natvis | address review feedback |
 | [WN38](#wn38) | ROCm/TheRock | rocm-cmake from source; MLIR and CK off | `windows/scripts/build/Build-MigraphxFromSource.ps1::rocm_add_version_resource`, `windows/scripts/build/Build-MigraphxFromSource.ps1::-DMIGRAPHX_ENABLE_MLIR=OFF` | workaround | the dist lacks `rocm_add_version_resource` and rocMLIR | filed; [ROCm/TheRock#10270](https://github.com/ROCm/TheRock/issues/10270) merged, [ROCm/TheRock#1912](https://github.com/ROCm/TheRock/issues/1912) open; rocm-cmake fixed on main, not in 10.2 | ROCM_WINDOWS_RELEASE at the first release with #10270 and rocMLIR | drop rocm-cmake at the release with #10270 |
 | [WN39](#rocm-migraphx-pytorch-llamacpp) | pytorch/pytorch | torchvision's HIP host compiler gets a launcher | `windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch` | optimisation | nothing breaks; torchvision's host C++ misses the compiler cache | wont-file | n/a: local policy, never retires | keep local |
 | [WN40](#rocm-migraphx-pytorch-llamacpp) | pytorch/pytorch | `torch/_rocm_init.py` added after hipify | `windows/scripts/build/Build-TorchRocmFromSource.ps1::Get-TorchRocmInitSource` | policy | torch does not preload ROCm from `rocm_sdk` | wont-file | n/a: local policy, never retires | keep local; mirrors AMD's wheels |
 | [WN41](#wn41) | pytorch/pytorch | `Py_GIL_DISABLED=1` on `Python::Module` for the free-threaded twin | `windows/scripts/build/Build-TorchRocmFromSource.ps1::Py_GIL_DISABLED=1` | workaround | the twin links `python3XY.lib` from the reused GIL tree | wont-file | n/a: our need comes from reusing the GIL build tree | keep local |
 | [WN42](#rocm-migraphx-pytorch-llamacpp) | pytorch/vision | lld-link and llvm-lib shims ahead of `link.exe` | `windows/scripts/build/Build-TorchvisionRocmFromSource.ps1::New-TorchvisionLinkerShim` | workaround | setuptools links with MSVC's link.exe | wont-file | n/a: local policy, never retires | keep local |
-| [WN43](#wn43) | ggml-org/llama.cpp | `-Wno-error=incompatible-pointer-types` and two warning flags | `windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-error=incompatible-pointer-types` | workaround | AMD clang errors out on the HIP build | not-filed | n/a: no upstream fix yet | build without the flag to name file and line, then file |
+| [WN43](#wn43) | ggml-org/llama.cpp | `-Wno-ignored-attributes` and `-Wno-nested-anon-types` | `windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-ignored-attributes` | optimisation | over 100k warning lines per HIP build | wont-file; log noise from MSVC headers | n/a: log noise, not a defect | keep |
 | [WN44](#rocm-migraphx-pytorch-llamacpp) | ggml-org/llama.cpp | our `ggml-hip.dll` grafted into the prebuilt CPU zip | `windows/scripts/build/Install-LlamaCpp.ps1::Get-LlamaCppBackendSpec` | policy | the HIP lane has no packaged llama.cpp | wont-file | n/a: local policy, never retires | keep local |
 
 <!-- generated:patch-register.windows-rocm:end -->
@@ -92,7 +92,7 @@ cmake_format's Python 3.15 lexer fix is one file for both lanes; its record is e
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WN45](#shader-vulkan-and-python-tools) | shader-slang/slang | SPIR-V `Invariant` added on `Position` by a binary edit | `windows/scripts/modules/WindowsSlang.Common.psm1::Add-SpirvInvariantPosition` | workaround | vertex positions lose `Invariant`, so depth passes can z-fight | fixed-upstream; [shader-slang/slang#14772](https://github.com/shader-slang/slang/issues/14772) closed, [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged | SLANG_VERSION at the first release with `[vk::invariant]` | drop after that bump |
-| [WN46](#wn46) | shader-slang/slang | WGSL depth-texture rewrites; a `@location` validator | `windows/scripts/modules/WindowsSlang.Common.psm1::Test-WgslVaryingsAreLocated`, `windows/scripts/modules/WindowsSlang.Common.psm1::depthTexturePatches` | workaround | WGSL output drops `@location` and fails validation | not-filed; [shader-slang/slang#10802](https://github.com/shader-slang/slang/issues/10802) open | n/a: no upstream fix yet | reduce to a minimal shader on the pin, then join or open an issue |
+| [WN46](#wn46) | shader-slang/slang | WGSL depth-texture rewrites; a `@location` validator | `windows/scripts/modules/WindowsSlang.Common.psm1::Test-WgslVaryingsAreLocated`, `windows/scripts/modules/WindowsSlang.Common.psm1::depthTexturePatches` | workaround | the validator rejects `@location` gaps that naga accepts | not-filed; [shader-slang/slang#10802](https://github.com/shader-slang/slang/issues/10802) open; naga 31 accepts the 2026.23.1 output | n/a: no upstream fix yet | narrow the validator to entry-point structs; declare DepthTexture2D |
 | [WN47](#shader-vulkan-and-python-tools) | KhronosGroup/Vulkan-ValidationLayers | `CL=/w`, `BUILD_WERROR=OFF`, no sccache | `windows/scripts/build/Build-VulkanValidationLayers.ps1::-DBUILD_WERROR=OFF` | workaround | warnings fail the build; the arm64 compile hung in sccache | wont-file | n/a: local policy, never retires | keep local; no source edit |
 | [WN48](#shader-vulkan-and-python-tools) | python/cpython | `Directory.Build.props` forces ClangCL and the ISA floor | `windows/scripts/build/cpython-Directory.Build.props` | policy | CPython builds with MSVC below our ISA floor | wont-file | n/a: local policy, never retires | keep local |
 | [WN49](#shader-vulkan-and-python-tools) | python/cpython | `sitecustomize.py` pins `EXT_SUFFIX` on cross | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::EXT_SUFFIX` | workaround | the target interpreter imports no cross-built extension | wont-file; the get_platform() patch is gone | n/a: local policy, never retires | keep the cross part; the smoke checks the native name |
@@ -116,7 +116,7 @@ Each entry is what a check of upstream's current code found for one row.
   [`CMakeLists.txt:26`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/CMakeLists.txt#L26),
   [`driver_os_specific.cpp:311`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/libhailort/src/vdma/driver/os/windows/driver_os_specific.cpp#L311)
 - <a id="wn37"></a>WN37, TheRock natvis: TheRock's nlohmann-json artifact takes only the dev component's default
-  patterns, so the `.natvis` is still missing. AMD tests it only in scratch PRs; a short issue is cheap.
+  patterns, so the `.natvis` is still missing. AMD tests it only in scratch PRs; ours is filed.
   [TheRock `artifact-nlohmann-json.toml`](https://github.com/ROCm/TheRock/blob/2ba9a6ab86/third-party/nlohmann-json/artifact-nlohmann-json.toml),
   [TheRock#8608](https://github.com/ROCm/TheRock/pull/8608)
 - <a id="wn38"></a>WN38, TheRock dist: the rocm-cmake part is fixed on `main` by PR #10270 but not in release 10.2.
@@ -125,11 +125,11 @@ Each entry is what a check of upstream's current code found for one row.
 - <a id="wn41"></a>WN41, PyTorch free-threaded define: CMake's FindPython sets `Py_GIL_DISABLED=1` on Windows itself,
   and PyTorch ships official cp314t wheels. Our need comes from reusing the GIL build tree.
   [cmake `Support.cmake:4179`](https://gitlab.kitware.com/cmake/cmake/-/blob/1b90ca28/Modules/FindPython/Support.cmake#L4179-4182)
-- <a id="wn43"></a>WN43, llama.cpp warning flags: no matching llama.cpp issue, and the warning is not reduced. Build
-  at the pin without `-Wno-error=incompatible-pointer-types` under AMD clang to name file and line.
-  [llama.cpp issues](https://github.com/ggml-org/llama.cpp/issues?q=incompatible-pointer-types)
-- <a id="wn46"></a>WN46, slang `@location`: seen with slangc 2026.1, and slang has open WGSL `@location` issues
-  (#10802, #13687). Reduce to a minimal shader on the pin, then open or join an issue.
+- <a id="wn43"></a>WN43, llama.cpp warning flags: the C `-Wno-error` flag is gone, since `ggml-base` builds at the pin
+  without it under clang 23.1.7. The two C++ flags only cut log noise.
+- <a id="wn46"></a>WN46, slang `@location`: on slangc 2026.23.1 a non-entry-point struct can mix members with and
+  without `@location`, and naga 31 accepts that WGSL, so the validator is stricter than needed. The same release wants
+  `DepthTexture2D` for `SampleCmp`, which would replace the depth rewrites.
   [`slang-emit-wgsl.cpp:325`](https://github.com/shader-slang/slang/blob/8cbd5c05c8fd/source/slang/emission/slang-emit-wgsl.cpp#L325),
   [slang#10802](https://github.com/shader-slang/slang/issues/10802)
 - <a id="wn50"></a>WN50, CPython arm64 CRT: Microsoft ships the arm64 `vcruntime140_1.dll` as ARM64EC on purpose,

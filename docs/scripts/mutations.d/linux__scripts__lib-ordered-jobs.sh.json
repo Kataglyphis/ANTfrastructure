@@ -165,5 +165,14 @@
   "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
   "timeout": 90,
   "why": "Bash drops the caller's SIGINT trap when the signal lands as a foreground child of the wait loop exits, so a Ctrl-C under load did nothing"
+ },
+ {
+  "id": "ordered-jobs.cleanup-status-returned",
+  "target": "linux/scripts/lib-ordered-jobs.sh",
+  "find": "  if rm -rf \"${OJ_DIR}\"; then\n    OJ_DIR=\"\"\n  else\n    cleanup_rc=1\n  fi\n",
+  "replace": "  rm -rf \"${OJ_DIR}\"\n  OJ_DIR=\"\"\n",
+  "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
+  "timeout": 90,
+  "why": "a late cleanup or trap-restore failure must reach the caller instead of being replaced by the last successful status"
  }
 ]

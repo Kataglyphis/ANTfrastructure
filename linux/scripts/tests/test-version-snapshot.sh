@@ -10,7 +10,7 @@ t_fixture_workspace_init _roots REPO || exit 1
 export REPO
 
 
-# _farm <path>...: a symlink farm (a full copy is 8 GB) with the named paths, and sync_versions.py, as real copies.
+# _farm <path>...: symlink farm; named paths, version tools and license assets are real copies.
 _farm() {
   ROOTS="${_roots}" python3 - "$@" <<'PY'
 import os
@@ -30,7 +30,13 @@ def mirror(rel):
             os.symlink(os.path.join(src, entry), link)
 
 mirror("")
-for rel in list(sys.argv[1:]) + ["docs/scripts/sync_versions.py"]:
+real = list(sys.argv[1:]) + [
+    "docs/scripts/sync_versions.py",
+    "docs/scripts/generate-website-licenses.py",
+    "linux/webserver/license-assets/documents/footer/openSourceLicensesEn.md",
+    "linux/webserver/license-assets/documents/footer/openSourceLicensesDe.md",
+]
+for rel in real:
     acc = ""
     for part in os.path.dirname(rel).split("/"):
         if not part:
@@ -77,6 +83,11 @@ _check() { python3 "$1/docs/scripts/sync_versions.py" --check --consumer-root "$
 _check_consumer() { python3 "$1/docs/scripts/sync_versions.py" --check --consumer-root "$2"; }
 # _pins_only <hub root> [--consumer-root <dir>] — the mode run-lint-gates.sh calls
 _pins_only() { local r="$1"; shift; python3 "${r}/docs/scripts/sync_versions.py" --consumer-pins "$@"; }
+
+_license_en="${REPO}/linux/webserver/license-assets/documents/footer/openSourceLicensesEn.md"
+_license_de="${REPO}/linux/webserver/license-assets/documents/footer/openSourceLicensesDe.md"
+_license_stat_before="$(stat -c '%n:%.Y:%s' "${_license_en}" "${_license_de}")"
+_license_hash_before="$(sha256sum "${_license_en}" "${_license_de}")"
 
 t_case "the farm reproduces a GREEN verdict — every red below is measured against this"
 # collect_versions() fails hard without five fixed files, so a minimal tree cannot reach a verdict.
@@ -197,6 +208,19 @@ t_assert_no_grep "${_f}/${_SHF}" "GCC_VERSION:-0\.0\.0" "and keeps no stale copy
 t_assert_contains "$(cat "${_f}/linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh")" "GENAI_ALLOW_RISCV64:-false}" \
   "a switch's fallback is a behavior default, not a pin"
 t_assert_eq "0" "$(t_rc _check "${_f}")" "the repaired farm is green"
+
+t_case "write_shell_fallbacks — refuses a symlink that leaves the fixture root"
+t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
+_outside="$(mktemp -d -p "${_roots}")"
+printf '#!/usr/bin/env bash\n: "${%s:-%s}"\n' "GCC_VERSION" "0.0.0" > "${_outside}/validate-compilers.sh"
+_escape="$(_farm "${_SHF}")"
+ln -sf "${_outside}/validate-compilers.sh" "${_escape}/${_SHF}"
+_before="$(cat "${_outside}/validate-compilers.sh")"
+_escape_out="$(python3 "${_escape}/docs/scripts/sync_versions.py" --write 2>&1)"
+_escape_rc=$?
+t_assert_eq "1" "${_escape_rc}" "an escaping symlink must fail the write"
+t_assert_contains "${_escape_out}" "refusing to write outside" "the refusal names the boundary"
+t_assert_eq "${_before}" "$(cat "${_outside}/validate-compilers.sh")" "the source behind the symlink stays byte-identical"
 
 t_case "check_source_pins — a missing row fails rather than passing over nothing"
 _red "has 0 rows named onnxruntime, not one" "${_PINS}" '/^onnxruntime|/d'
@@ -364,6 +388,15 @@ t_assert_contains "${_w_again}" "Dockerfile ARG defaults already match versions.
 t_assert_eq "${_w_mtime}" "$(stat -c %.Y "${_w}/linux/Dockerfile.base")" \
   "a file nothing changed in must not be rewritten -- nanosecond mtime, because two runs land in the same second"
 
+t_case "website license --write leaves current outputs untouched"
+_w="$(_farm)"
+_en="${_w}/linux/webserver/license-assets/documents/footer/openSourceLicensesEn.md"
+_de="${_w}/linux/webserver/license-assets/documents/footer/openSourceLicensesDe.md"
+_before="$(stat -c '%n:%.Y:%s' "${_en}" "${_de}")"
+python3 "${_w}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+t_assert_eq "${_before}" "$(stat -c '%n:%.Y:%s' "${_en}" "${_de}")" \
+  "current license outputs are not rewritten"
+
 t_case "--write projects the versions.env tag and commit into source-pins.txt and keeps the fallbacks"
 _s="$(_farm "${_PINS}")"
 sed -i -e 's/^onnxruntime|v[^|]*|[0-9a-f]*|/onnxruntime|v0.0.0|0000000000000000000000000000000000000000|/' "${_s}/${_PINS}"
@@ -385,5 +418,11 @@ _one_out="$(t_out _check "${_one}")"
 t_assert_contains "${_one_out}" "Generated version snapshot is up to date." "the snapshot sub-check must stay green"
 t_assert_contains "${_one_out}" "Doc version literals match versions.env pins." "and so must the doc-literal one"
 t_assert_contains "${_one_out}" "Consumer pins match versions.env:" "and the consumer one, whose subject is a different tree entirely"
+
+t_case "the farms leave the source license assets untouched"
+t_assert_eq "${_license_stat_before}" "$(stat -c '%n:%.Y:%s' "${_license_en}" "${_license_de}")" \
+  "the original license assets keep their mtime and size"
+t_assert_eq "${_license_hash_before}" "$(sha256sum "${_license_en}" "${_license_de}")" \
+  "the original license assets keep their bytes"
 
 t_summary

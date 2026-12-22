@@ -23,14 +23,6 @@ EOF
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 : "${ANDROID_HOME:?ANDROID_HOME must be set}"
 
-# The NDK's clang rejects OpenCV's by-copy lambda capture of sizeless RVV types, which Linux GCC accepts.
-declare -a OPENCV_ANDROID_EXTRA_ARGS=()
-case "${ANDROID_ABI}" in
-  riscv64)
-    OPENCV_ANDROID_EXTRA_ARGS+=( -DWITH_HAL_RVV=OFF -DCPU_BASELINE_DISABLE=RVV )
-    ;;
-esac
-
 ANDROID_CMAKE_TARGET_ARGS=()
 android_cmake_target_args ANDROID_CMAKE_TARGET_ARGS
 mkdir -p build-android && cd build-android
@@ -46,7 +38,6 @@ cmake -GNinja \
   -DBUILD_EXAMPLES=OFF \
   -DBUILD_opencv_samples=OFF \
   -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
-  "${OPENCV_ANDROID_EXTRA_ARGS[@]}" \
   ..
 
 PARALLEL_JOBS="$(media_jobs)"

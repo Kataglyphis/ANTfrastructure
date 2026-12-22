@@ -512,7 +512,7 @@ class RunnerTests(
             capture_output=True,
             check=False,
             # The fixed stamps are months old; the refresh of a stale copy has its own suite (test-run-in-ci-image-age.sh).
-            env={**os.environ, "RUN_IN_CI_IMAGE_MAX_AGE_DAYS": "0", **environment},
+            env={**os.environ, "RUN_IN_CI_IMAGE_MAX_AGE_DAYS": "0", "RUN_IN_CI_IMAGE_MEMORY": "", "RUN_IN_CI_IMAGE_CPUS": "", **environment},
         )
         lines = (
             self.trace.read_text().splitlines()[before:] if self.trace.exists() else []
@@ -621,8 +621,8 @@ class RunnerTests(
         self.assertEqual((run[run.index("--user") + 1], mounts), ("0:0", ["/host-checkout"]))
         self.assertEqual(run[-3:-1], ["run-in-ci-image", "ci"])
         self.assertNotIn("TAR_OPTIONS=--no-same-owner", run)
-        steps = ["cp -a /host-checkout/. /workspace/", 'chown -R "$u:$g" /workspace',
-                 'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$2"',
+        steps = ["tar -C /host-checkout", "tar -C /workspace -xpf -", 'chown -R "$u:$g" /workspace',
+                 'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"',
                  "find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0",
                  "tar -C /host-checkout -xf - --no-same-owner"]
         self.assertEqual(sorted(steps, key=script.find), steps)

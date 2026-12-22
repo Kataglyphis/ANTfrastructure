@@ -92,3 +92,6 @@ option values stay with the caller; the test default is
 `-Options` runs the block with `ASAN_OPTIONS` untouched, so
 `Invoke-WithRuntimePath -AsanOptions ''` opts a full-app run out of that
 default.
+
+When Windows refuses to start a test program, `Invoke-ManualTestExecutable` logs
+each missing DLL and the file that imports it.

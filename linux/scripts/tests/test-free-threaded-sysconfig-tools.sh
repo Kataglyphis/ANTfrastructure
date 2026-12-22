@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The X.Yt tree's sysconfig names only compiler tools the image runs; see docs/consumer-image-contract.md#the-free-threaded-python
+# The X.Yt tree names only compiler tools the image runs and links libpython into nothing; see docs/consumer-image-contract.md#the-free-threaded-python
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -11,10 +11,10 @@ TORCH="${SCRIPTS}/../Dockerfile.torch"
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
 _tool() { mkdir -p "$(dirname "$1")"; printf '#!/bin/sh\n' > "$1"; chmod +x "$1"; }
 
-# <prefix> <gcc-bin>: a cross-built 3.14t tree as the riscv64 image ships it, the toolchain stage's paths recorded.
+# <prefix> <gcc-bin> [LIBPYTHON]: a cross-built 3.14t tree as the riscv64 image ships it, the toolchain stage's paths recorded.
 _tree() {
-  local lib="$1/lib/python3.14t" g="$2/riscv64-linux-gnu"
-  mkdir -p "${lib}/config-3.14t-riscv64-linux-gnu"
+  local lib="$1/lib/python3.14t" g="$2/riscv64-linux-gnu" libpython="${3:-}"
+  mkdir -p "${lib}/config-3.14t-riscv64-linux-gnu" "$1/lib/pkgconfig" "$1/bin"
   cat > "${lib}/_sysconfigdata_t_linux_riscv64-linux-gnu.py" <<EOF
 # system configuration generated and used by the sysconfig module
 build_time_vars = {'AR': '${g}-ar',
@@ -22,12 +22,19 @@ build_time_vars = {'AR': '${g}-ar',
  'CXX': '${g}-g++',
  'GCC_AR': '${g}-gcc-ar',
  'LDSHARED': '${g}-gcc -shared -L/usr/lib/riscv64-linux-gnu',
+ 'LIBPYTHON': '${libpython}',
  'LINKCC': '${g}-gcc',
  'Py_GIL_DISABLED': 1}
 EOF
-  printf '{"AR": "%s-ar", "CC": "%s-gcc"}\n' "${g}" "${g}" > "${lib}/_sysconfig_vars_t_linux_riscv64-linux-gnu.json"
-  printf 'AR=\t\t%s-ar\nCC=\t\t%s-gcc\n' "${g}" "${g}" > "${lib}/config-3.14t-riscv64-linux-gnu/Makefile"
+  printf '{"AR": "%s-ar", "CC": "%s-gcc", "LIBPYTHON": "%s"}\n' "${g}" "${g}" "${libpython}" > "${lib}/_sysconfig_vars_t_linux_riscv64-linux-gnu.json"
+  printf 'AR=\t\t%s-ar\nCC=\t\t%s-gcc\nLIBPYTHON=%s\nSTATIC_LIBPYTHON=\t0\n' "${g}" "${g}" "${libpython}" > "${lib}/config-3.14t-riscv64-linux-gnu/Makefile"
+  printf 'Libs.private: -ldl \nLibs: -L${libdir} %s\nCflags: -I${includedir}/python3.14t\n' "${libpython}" > "$1/lib/pkgconfig/python-3.14t.pc"
+  printf 'Libs.private: -ldl \nLibs: -L${libdir} -lpython3.14t\n' > "$1/lib/pkgconfig/python-3.14t-embed.pc"
+  _tool "$1/bin/python3.14t-config"
+  printf 'LIBS="%s -ldl  $SYSLIBS"\nLIBS_EMBED="-lpython3.14t -ldl  $SYSLIBS"\n' "${libpython}" >> "$1/bin/python3.14t-config"
 }
+# <prefix>: each file's name, mode, write time and bytes, so a rewrite of the same text shows too.
+_state() { (cd "$1" && find . -type f -printf '%p %m %T@ ' -exec sha256sum {} \; | sort); }
 _fix() { PATH="${_work}/path:/usr/bin:/bin" python3 -I "${FIXER}" "$@"; }
 _data() { cat "$1"/lib/python3.14t/_sysconfigdata_t_*.py; }
 
@@ -59,6 +66,33 @@ t_assert_contains "$(_data "${_work}/t2")" "'GCC_AR': '${_work}/gone/bin/riscv64
 t_assert_contains "$(_data "${_work}/t2")" "'LDSHARED': 'riscv64-linux-gnu-gcc -shared -L/usr/lib/riscv64-linux-gnu',"
 t_assert_contains "${_out}" "names tools this image lacks: CXX=${_work}/gone/bin/riscv64-linux-gnu-g++"
 t_assert_eq 1 "$(t_rc _fix fix "${_work}/t2")" "a tool with no twin on PATH stays missing, and fails"
+
+t_case "a tree configured with ANDROID_API_LEVEL set is red, and each file that links libpython is named with its value"
+for _t in ar gcc g++; do _tool "${_work}/all/bin/riscv64-linux-gnu-${_t}"; done
+_tree "${_work}/t3" "${_work}/all/bin" -lpython3.14t
+_out="$(t_out _fix check "${_work}/t3")"
+t_assert_eq 1 "$(t_rc _fix check "${_work}/t3")"
+t_assert_contains "${_out}" 'python-3.14t.pc links libpython: Libs: -L${libdir} -lpython3.14t'
+t_assert_contains "${_out}" "_sysconfigdata_t_linux_riscv64-linux-gnu.py links libpython: 'LIBPYTHON': '-lpython3.14t"
+t_assert_contains "${_out}" '_sysconfig_vars_t_linux_riscv64-linux-gnu.json links libpython: "LIBPYTHON": "-lpython3.14t'
+t_assert_contains "${_out}" 'Makefile links libpython: LIBPYTHON=-lpython3.14t'
+t_assert_contains "${_out}" 'python3.14t-config links libpython: LIBS="-lpython3.14t'
+t_assert_eq 5 "$(grep -c ERROR <<<"${_out}")" "nothing else is a finding, the -embed file least of all"
+
+t_case "fix empties each of them and touches nothing else: the tree equals a clean one, and the -embed file keeps its library"
+_tree "${_work}/t4" "${_work}/all/bin"
+_out="$(t_out _fix fix "${_work}/t3")"
+t_assert_eq 0 "$(t_rc _fix check "${_work}/t3")" "${_out}"
+t_assert_eq "" "$(diff -r "${_work}/t4" "${_work}/t3" 2>&1)"
+t_assert_contains "$(cat "${_work}/t3/lib/pkgconfig/python-3.14t-embed.pc")" 'Libs: -L${libdir} -lpython3.14t'
+t_assert_ok test -x "${_work}/t3/bin/python3.14t-config"
+
+t_case "a second fix, and a fix of a tree without the defect, write no file at all"
+for _t in t3 t4; do
+  _before="$(_state "${_work}/${_t}")"
+  t_assert_eq 0 "$(t_rc _fix fix "${_work}/${_t}")"
+  t_assert_eq "${_before}" "$(_state "${_work}/${_t}")" "${_t}"
+done
 
 t_case "a prefix without exactly one free-threaded sysconfigdata, or a wrong verb, is refused"
 mkdir -p "${_work}/empty/lib/python3.14t"

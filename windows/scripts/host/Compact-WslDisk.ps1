@@ -24,6 +24,16 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Assert-LocalScriptPath {
+    param([string]$ScriptRoot)
+    # A script on its own distro's UNC share can restart that distro after shutdown.
+    if ($ScriptRoot.StartsWith('\\wsl.localhost\', [StringComparison]::OrdinalIgnoreCase) -or
+        $ScriptRoot.StartsWith('\\wsl$\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Run this script from a local Windows drive, not through WSL UNC: accessing the script can restart the distro after shutdown.'
+    }
+}
+Assert-LocalScriptPath -ScriptRoot $PSScriptRoot
+
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
 
@@ -187,8 +197,8 @@ function Invoke-CompactWslDisk {
     Clear-SparseFlag -Path $target.Vhdx -ReserveGB $ReserveGB
     Invoke-DiskpartCompact -Path $target.Vhdx
     if ($PSCmdlet.ShouldProcess($target.Name, 'wsl --manage --set-sparse true')) {
-        $name = $target.Name
-        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $name --set-sparse true }
+        $distroName = $target.Name
+        Invoke-NativeStep -Name 'wsl --manage --set-sparse true' -Command { wsl.exe --manage $distroName --set-sparse true }
     }
     $null = Show-VhdxState -Label 'end' -Path $target.Vhdx
 }

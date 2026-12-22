@@ -87,5 +87,13 @@
   "replace": ": run_check pester-lane \"pester windows-lane marker\"",
   "test": "bash linux/scripts/tests/test-pester-lane.sh -k wiring",
   "why": "a gate preflight never runs guards nothing"
+ },
+ {
+  "id": "crlf-guard.ordered-runner-failure-is-fatal",
+  "target": "linux/scripts/preflight.sh",
+  "find": "if ! _pf_run_recorded; then\n",
+  "replace": "if _pf_run_recorded; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-parallel.sh",
+  "why": "an ordered-job setup error returns non-zero; ignoring it lets the summary print green although no recorded gate ran"
  }
 ]

@@ -134,7 +134,6 @@ BUILD_ARGS+=(--use_xnnpack)
 # ORT defaults telemetry on, and its vendored sqlite fails GCC 16's -Werror, which --compile_no_warning_as_error cannot reach.
 BUILD_ARGS+=(--no_telemetry)
 
-# The shared helper carries the -Wno-invalid-constexpr flag Dawn needs under GCC 16.
 append_onnx_optional_lto_webgpu_args BUILD_ARGS
 
 # ccache cannot wrap nvcc, so CUDA takes only an sccache-class launcher.

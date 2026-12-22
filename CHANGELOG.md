@@ -42,10 +42,92 @@
   `wasm.cmake` is part of its cache key.
 - Not covered: the layout of arguments of a command gersemi does not know, and CR line endings on Windows.
 
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
+## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
+
+- vvdec's CMake launches `ccache` on top of the `ccache` cerbero sets, so each compile wanted two of the governor's
+  slots. Once the outer launchers held them all, nothing compiled until the 1800 s limit: twice per arch, three hours
+  in the full chain of 2026-12-20. The shim now drops the second `ccache`, and sccache sees the compiler itself.
+- `test-cerbero-compiler-cache.sh` gains the case, with one recipe. The symptom is in `docs/sccache-standard.md#traps`.
+- `sccache-launcher.sh` exports `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED` once it has been through the governor, and a
+  launcher that finds it set takes no second slot. Any other nesting would have locked up the same way. The marker is
+  not part of sccache's key: entries the old launcher wrote are hits for the new one, in C++ and in Rust.
+- `test-compile-governor.sh` gains two nested cases and two recipes. Its helper now waits for its own jobs only: in
+  bash 5.3 a bare `wait` in a command substitution spins forever on a job the parent shell started before.
+
+## 2026-12-22 — CPython's configure no longer sees the Android API level
+
+- `build_python.sh` unsets `ANDROID_API_LEVEL` once its modules are loaded. Since 2026-12-11 it sources `common.sh`,
+  which exports every pin, and CPython's configure takes this one as the sign of an Android build. It then sets
+  `LIBPYTHON`, so both Pythons told everything built against them to link libpython, on all three arches.
+- The sysconfig gate refuses a `LIBPYTHON` that is not empty, after the native install and after each cross stage.
+  It refuses both Pythons of the amd64 image of the day.
+- In that image the real configure of 3.15.2, run through `build_python.sh`, wrote `-lpython3.15t` before the change
+  and nothing after it. This re-keys the toolchain stage, so a full CPython build waits for the next rebuild.
+- `test-build-python-variants.sh` runs the native and the cross configure call of both variants with the variable set.
+  Four new recipes.
+
+## 2026-12-22 — The image's 3.15t no longer links libpython into other programs
+
+- The riscv64 wrapper died in `free-threaded-probe-deps`: numpy 2.5.5's Meson build could not run a probe program,
+  because `/opt/python-freethreaded` told every build to link a libpython that the loader does not find there.
+  `free-threaded-sysconfig-tools.py fix` now empties that entry in the `.pc` file, the sysconfig data, its JSON twin,
+  the config Makefile and `python3.15t-config`. `check` names each file and value that is left.
+- In the amd64 image of the day, Meson's sizeof probe failed before `fix` and passed after it.
+- `test-free-threaded-sysconfig-tools.sh` (34 assertions) and nine recipes.
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
+
+- Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
+  inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
+  copies leave the volumes out now, as a bind mount does.
+- The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
+
+## 2026-12-22 — The security audit runs without the family image
+
+- `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
+  `cargo deny` say. Nothing read that record, and since the pins passed the image's tools both had only failed to
+  install. The audit is osv-scanner alone now, which covers the RustSec advisories, and takes about a minute instead of
+  eight. The two cargo tools gate in each Rust repository's own lane, as before.
+- `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
+  stopped at every pin that was newer than the image.
+
+## 2026-12-22 — A finished backlog row fails the drift gate
+
+- `agents-drift` fails on a `- [x]` row in a consumer's `BACKLOG.md` (`backlog-done`). The backlog protocol prunes such
+  rows, but only the agentic loop did it: OmniAccelerANT had kept 23 and OxidANT 5.
 
 ## 2026-12-22 — One tool for the GitHub settings the family shares
 
@@ -61,6 +143,10 @@
   `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
+## 2026-12-22 — The consumer scan no longer names a private repository
+
+- The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
 
 ## 2026-12-22 — run-pester-suite runs the hub's Pester unless told otherwise
 
@@ -91,6 +177,11 @@
 - `CmakeProductBuild.Tests.ps1` runs a plan with a failed critical step under the switch, and a recipe backs it.
   `cmake-product-build.md` lists the switch.
 
+## 2026-12-22 — One Cython wheel build
+
+- `shared/python/kataglyphis_wheel.py` now also sets up clang, holds the compiler directives and provides the
+  `build_ext` and `bdist_wheel` commands that OrchestrANT's and WebDavClient's `setup.py` each spelled out.
+
 ## 2026-12-22 — One run-in-container.sh for every consumer
 
 - `shared/linux/templates/run-in-container.sh` is the wrapper five consumers each wrote for themselves. It sources the
@@ -113,6 +204,55 @@
 - `windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1` builds the MSI packages that AccelerANTgine, OrchestrANT
   and two hub suites each built by hand. The hub's suites use it now; both consumers switch with their next pin bump.
 
+## 2026-12-22 — BACKLOG: one third-party notices generator, and profile-guided Release builds
+
+- `BACKLOG.md` CON360 plans one hub generator for the notices that AccelerANTgine and OrchestrANT write today with
+  two unrelated programs. It covers the shared core, a tree reader and an archive reader, one inventory schema, and
+  the order of the moves. The owner said to build it.
+- CON361 plans real PGO in the CMake product driver: a training workflow uploads the profile, and the Release build
+  uses the newest one, or warns without one.
+
+## 2026-12-22 — One third-party notices core and tree reader for the packaging repos
+
+- `linux/scripts/06-packaging/third_party_notices_core.py` holds what the family's notice tools share: ELF and PE
+  detection by magic, license-text reading that refuses missing, empty, dangling and oversized texts, name and package
+  path matching, `versions.env` reading, and a Python distribution's license from its metadata.
+- `third_party_notices_tree.py` is AccelerANTgine's tree stager, moved here on top of that core. It now takes
+  `--project` as a required option instead of defaulting to AccelerANTgine. AccelerANTgine's own fixture suite passes
+  against it unchanged.
+- `docs/third-party-notices.md` covers the inventory, the options and the outputs. `test-third-party-notices.sh` runs
+  14 unit tests, and 13 `packaging.notices-*` recipes prove the refusals. CON360's next step moves OrchestrANT's
+  archive reader onto the same core.
+
+## 2026-12-22 — The CMake product driver trains and reads PGO profiles (CON361)
+
+- `cmake/ProfileGuidedOptimization.cmake` adds `KATAGLYPHIS_PGO`. GENERATE instruments the target, and on clang-cl it
+  also links `clang_rt.profile`. USE reads `KATAGLYPHIS_PGO_PROFILE` and turns off a stale profile's warnings.
+  `ProjectOptionsCommon.cmake` calls it as `myproject_apply_pgo`. Coverage now finds the clang-cl profile runtime
+  through the same function, which links the aarch64 runtime on arm64.
+- `Invoke-CmakeProductBuild.ps1 -PgoTrain` builds only the new `Pgo.Row`, instrumented, and packages nothing. It runs
+  each `Pgo.Train` binary with one profile per process, and merges the profiles into `Pgo.Profile`. A normal build
+  passes USE when that profile exists. When it does not, the build passes OFF and logs a warning. `-PgoProfile`
+  overrides the path. `docs/cmake-product-build.md#pgo`.
+- `container-ci-windows.yml` takes `input-artifact` and `input-artifact-dir`. Before the build they unpack an artifact
+  that an earlier job of the same run uploaded. Such a download needs no `actions: read`, so no caller has to grant
+  more. A missing artifact is only a warning. AccelerANTgine hands its newest training profile to the Release build
+  this way. `docs/cmake-product-build.md#pgo`.
+- `test-cmake-pgo.sh` (17 assertions), `test-container-ci-windows-input-artifact.sh`, seven Pester cases and sixteen
+  recipes; two coverage recipes follow the moved code. The CMake fixture now owns `cmake_fixture_joined` and
+  `cmake_fixture_refused`, which three suites had each copied. `CmakeProductBuild.Tests.ps1` gains shared helpers for
+  lifted cases, plan checks and fixture settings. CON359 makes the duplicate scanner read that file as one unit, so a
+  budgeted `code-dupes.allow` row covers its pair with `Consumer.SharedLifecycles.Tests.ps1` until CON359 is fixed.
+
+## 2026-12-22 — The CMake product driver reports Windows coverage
+
+- `Invoke-CmakeProductBuild.ps1 -Coverage` instruments `Tests.Row` with the new `Coverage.ConfigureArgs` and runs its
+  tests with one LLVM profile per process and binary. A Coverage step then merges the profiles with `llvm-profdata` and
+  writes `report.txt` and `coverage.lcov` from `llvm-cov` to `<LogDir>\coverage`. `Coverage.MinLinePercent` can set a
+  floor. The step fails on no profile, on a missing object, and on cover under the floor.
+- AccelerANTgine's Windows coverage before CON350 read a profile that no build wrote; this replaces it.
+  `docs/cmake-product-build.md#coverage`. A Pester case for each part, six recipes.
+
 ## 2026-12-22 — Both C++ consumers build on Windows through the hub's driver (CON350)
 
 - AccelerANTgine #70 and BeschleunigerBallett #122 cut their `Build-Windows.ps1` to the thin wrapper over
@@ -124,12 +264,64 @@
   driver writes `debug_crt` into the `StageTests.DebugSuite` entry in place of the debug CRT the run jobs put on PATH.
 - BACKLOG: CON350 and CON348 (the consumer adoption, not the docs wave) are done.
 
+## 2026-12-22 — A slow host can cap what its push proves
+
+- `git config kataglyphis.prePushBudget <seconds>` makes the hub's pre-push hook run only the cheapest suites and
+  mutation commands that fit, and name the ones it leaves to the pull request's checks. Pushes to `develop`
+  and `main` still prove everything, and without the setting nothing changes
+  ([the push budget](docs/push-budget.md)).
+
 ## 2026-12-22 — A Python app can ship a Flatpak
 
 - `python-app-package.sh --formats flatpak` wraps the app bundle for `org.freedesktop.Platform`, installs it on a private
   bus and runs the app's self-test inside the sandbox. It needs `flatpak_id` in `packaging/app.json`
   (`flatpak_finish_args` for more grants) and a privileged container.
 - `python-ci-linux.yml` takes `flatpak: true` for that step; GPU and riscv64 rows get no Flatpak.
+
+## 2026-12-22 — The C++ products share more of their build policy
+
+- `ProjectOptionsCommon.cmake` has `myproject_set_exceptions` and `myproject_require_cpp_modules`. AccelerANTgine and
+  BeschleunigerBallett each held a copy of both, in different words.
+- `myproject_apply_compiler_build_flags(<ASan>)` also names the Debug build's `CMAKE_MSVC_RUNTIME_LIBRARY` under
+  clang-cl: the release DLL with ASan, else the debug DLL. Until now each consumer had to match the `/MDd` it strips.
+- `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` is 2, so a consumer that calls the new names can ask for it.
+- `kataglyphis_add_test_suites(DEBUG <suite>... RELWITHDEBINFO <suite>... RELEASE <suite>...)` in
+  `KataglyphisFuzzTest.cmake` adds the `Test/<suite>` directories of the build type. Release needs
+  `KATAGLYPHIS_RELEASE_TESTS`, and `fuzz` a tree that builds FuzzTest. Both products spelled that out in 30 lines.
+- `shared/native/log_level.hpp` has `to_spdlog<spdlog::level::level_enum>(Level)`, a switch both products held.
+
+## 2026-12-22 — Whole C++ quality gates, and a scan-build that analyses
+
+- `linux/scripts/lib/code-quality.sh` has five whole gates, `code_quality_gate_clang_format`, `_cmake_format`,
+  `_clang_tidy`, `_iwyu` and `_scan_build`. A project names its roots, logs and preset; AccelerANTgine and
+  BeschleunigerBallett each held the rest as script text. Every gate is red when it graded nothing.
+- The scan-build gate builds in a fresh, uncached tree of its own and fails on a finding, or on a unit the analyzer could
+  not parse. BeschleunigerBallett ran scan-build over the tree its job had just built, so it compiled no file and
+  reported "No bugs found"; its `clang++ --analyze` step stopped at a missing header in 59 of 65 files.
+- `scan-build-cxx.sh` came from AccelerANTgine. It restores the module map and `-pthread` that ccc-analyzer drops.
+- The library's default file lists hold the module interfaces, which AccelerANTgine had to add by hand.
+- `preflight.sh` checks the hub's own CMake files through the same gate.
+- `docs/cpp-and-python-tooling.md#whole-gates-for-a-project`.
+
+## 2026-12-22 — A test program that cannot start names its missing DLL
+
+- `Invoke-ManualTestExecutable` reads the imports of a program the Windows loader refused, and of that program's DLLs.
+  It logs each DLL that was not found with the file that imports it, and the paths and versions of the C++ and
+  sanitizer runtimes it did find. The exit code names none of them. The report came from AccelerANTgine's
+  `Start-Windows.ps1`.
+
+## 2026-12-22 — The container starter creates the `HOME` it is given
+
+- `run-in-ci-image.sh` creates the `HOME` a caller names. Git wrote no config into a missing one, so with
+  `--env HOME=/tmp/home` its `safe.directory` was lost without a word.
+- Two suites failed on a host that exports `RUN_IN_CI_IMAGE_MEMORY` or `_CPUS`; they no longer read them.
+
+## 2026-12-22 — A fork's `develop` is no baseline
+
+- The benchmark history, the quality report's `previous-develop` comparison and the fleet health read the newest artifact
+  of a develop run. They told it by the branch name alone, so a fork's pull request from its own `develop` could have
+  handed in the numbers develop is judged against. `own_run` in `quality_report_github.py` now asks for this
+  repository's own branch, and all three use it. No artifact on record came from a fork.
 
 ## 2026-12-22 — A CMake Flatpak gets a display, GPU and network
 
@@ -154,6 +346,47 @@
   CON359 records that the duplicate scanner reads that test file as one unit.
 - BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
   presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
+
+## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
+
+- Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
+- `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
+- This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
+
+## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
+
+- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
+- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
+
+## 2026-12-21 — WSL compaction passes the distro name, not the step label
+
+- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
+- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
+## 2026-12-21 — Consumer inventory drops the retired requirements classes
+
+- #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.
+- The new real-inventory regression failed before the fix with the reported empty-glob error and passes now. The two obsolete class recipes are removed with their classes; all 10,954 remaining anchors apply and parse, and the six remaining inventory/class guards bite. The full inventory suite passes 64/64 assertions and UV lock single-source 52/52.
+
+## 2026-12-21 — The riscv64 docs fallback respects the dartdoc parser pin
+
+- The first default runtime run published no new `:latest` manifest: its riscv64 docs fallback resolved `myst-parser 5.2.1` and `markdown-it-py 4.4.0`, then the dartdoc lock installed `markdown-it-py 4.2.0` and the mandatory `uv pip check` failed. The fallback now exports that lock as constraints before resolution, so the resolver chooses a compatible parser instead of breaking it afterward.
+- Proof: a real two-venv reproduction fails `uv pip check` without the constraint and passes with it. `test-dartdoc-python.sh` fails 8/66 assertions against the original script and passes 66/66 with the fix; removing only the constraint makes exactly 1/66 fail. The chain-wheel suite passes 12/12 and the loader suite 43/43. The separate CRLF lock-reader finding is CON362.
+- The sharded mutation proof exposed a second, independent defect: `version-snapshot.shell-fallback-versions-only` made the version writer broaden its edits, and the symlink farm wrote 86 files back into the mirror, poisoning later baselines. Every `sync_versions.py --write` path and the website license generator now refuse a resolved target outside their root. The isolated reproduction went from 86 unintended diffs to only the intentional target; `test-version-snapshot.sh` passes 99/99 without changing the checkout, and the new `version-snapshot.write-stays-inside-root` mutation bites. The formerly poisoned LiteRT and sccache baselines pass beside it.
+- A permission-denied `TMPDIR` then exposed a false-green preflight: `oj_run` returned 1, but its unchecked call site printed `All preflight checks passed` although no recorded gate had run. The recorded-run call now exits 1 on scheduler setup or transport failure. `test-preflight-parallel.sh` forces `mktemp` to fail, passes 27/27 with the fix and proves no green summary follows; `crlf-guard.ordered-runner-failure-is-fatal` bites. The false-green journal is preserved under ignored `logs/` and is not counted as evidence.
+- Independent review proved two more gaps: the license generator resolved `__file__` through a farm symlink and rewrote the original assets (their mtime changed despite green tests), and `oj_run` returned 0 after an injected late `rm -rf` failure. Farms now copy the generator and both assets as real files, the generator writes only changed content, and `oj_run` returns cleanup and trap-restore failures. `test-version-snapshot.sh` passes 102/102 with original mtime and hashes unchanged, lifecycle passes 51/51, preflight 27/27, and `ordered-jobs.cleanup-status-returned` bites. The real dartdoc export test now verifies `mdurl` too and passes 69/69; all 10,955 mutation anchors apply and parse.
+- Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
+- The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON363.
 
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
@@ -236,6 +469,10 @@
 - Separately approved Apply run `20261220T0245235001254Z-ead9dfab1c194a8bb0d633b37f26f3ed` completed with raw exit 0 and consumed preview hash `ae82274383abc2f2eaaf47e5d11ebd124d5fdb808376ae8e3b5f97d32b922ff5`. Exactly the 17 selected tags were removed (26 → 9 images); every other tuple and all six cache mounts were preserved, with no container, husk, issue or BuildKit restart. Free space rose from 217.53 to 536.09 GiB, reclaiming 342043967488 bytes (318.55 GiB). The consumed `owner-approval.json` and `approval-preview.json` were retained; the preview's raw SHA256 is `0e06ee01fca00c82a93fcadb5933254c5aeeeb8ed60c1d1d949d0d377a669bf7`.
 - Owner cleared the completed plan by elevated `-Replace` without a plan (bundle `f5207c8052cb896cbdc15c6d6b6857c17a978c6f289b37c725ab8af9c4633e08`). Current schema 3 has `one_shot=[]`, only the two recurring tasks and no third task or plan file. `C:\Program Files\ANTfrastructure Maintenance v2.revoked-20261220T0748342956196Z` retains the consumed evidence. Recurring preview run `20261220T0754022421229Z-737fa661d0504b6696c7108d812207b9` succeeded with empty one-shot hashes, no artifacts or restart and every step skipped: 9 images, 534.41 GiB free and zero unused regular cache. Evidence: `logs/one-shot-apply-verification.json`, `logs/recurring-clear-archive-verification.json` and `logs/recurring-preview-verification.json`.
 
+## 2026-12-20 — Windows-host suites: injectable bench clock and an apt-fixture skip (#974)
+
+- `bench-torch-cpu.py` divided by zero when instant fake-environment ops left every perf_counter sample at 0.0; the clock is now injectable and the run-flow tests drive a deterministic ticking clock, 42 tests OK on Windows and Linux. `test-apt-update-selection.sh` skips with rc=77 off Linux because its fixture embeds POSIX absolute paths a Windows python cannot execute; the guard reason joins the documented skip list in `docs/cross-build-verification.md`.
+
 ## 2026-12-19 — Delegated maintenance accepts a reviewed one-shot image plan
 
 - Owner approved one-time removal of the current 17 GPU images. Schema 3 adds optional `Install-StevedoreMaintenance.ps1 -OneShotPlanPath`: exact Tag + Manifest + Config tuples are validated, hashed into the bundle, installed as `one-shot-images.json` and repeated in `installed.json`. The worker refuses older schemas, malformed or changed payloads and any disagreement between both files. `-Replace` without the parameter clears an earlier plan.
@@ -247,11 +484,9 @@
 
 - WN14 (ELF trampoline: `MATCHES 64` also matches ARM64) and WN15 (i8mm tile: `ALWAYS_INLINE inline` on an address-taken function) are filed as drafts [iree-org/iree#25531](https://github.com/iree-org/iree/pull/25531) and [iree-org/iree#25532](https://github.com/iree-org/iree/pull/25532). Both defects were re-verified on current main with real toolchains: the CMake condition evaluates true on ARM64 before and false after, `ml64`+`lib.exe` reproduce the LNK1112 machine-type conflict, and clang-cl for aarch64 shows the missing tile symbol unpatched and a clean link patched. Real MSVC cl.exe is affected too, not only clang-cl; GNU/C99 compilers are unaffected. The register records moved from draft-ready to filed with the PR refs; the pins still carry the local inline edits until a release carries the fixes (v3.15.0 does not).
 
-
 ## 2026-12-20 — The delegated maintenance payload ships the elevation guard module
 
 - `Clear-DiskSpace.ps1` has imported `modules\WindowsHostElevation.Common.psm1` since the 2026-12-15 host-elevation refactor, but `Get-DelegatedMaintenancePayload` never listed it: the installer shipped a payload missing a module its own script imports, and every preview receipt recorded the load failure as an `Issue`, which stops a reclaim run. The payload list now includes the module, and `Stevedore.Delegation.Manifest.Tests.ps1` pins the closure at 11 files. Verified live on the build host: after one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, the non-elevated preview returns zero `Issues`.
-
 
 ## 2026-12-18 — The Windows final stage builds and passes its smoke gate
 
@@ -274,7 +509,6 @@
 - `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
 - `test-wsl-quality.sh` now skips on Git Bash (`t_skip_unless` a Linux shell). There Windows resolves the real `pwsh.exe` ahead of the suite's stub, so its interop cases failed for the host's sake and blocked every pre-push from Git Bash that selected it. It still runs in full under WSL and Linux.
 - Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
-
 
 ## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
 

@@ -224,6 +224,8 @@ rows.append({"name": "bench-history-k", "created_at": "2026-05-30T00:00:00Z", "e
              "workflow_run": {"id": 2000, "head_branch": "feature"}})
 rows.append({"name": "bench-history-k", "created_at": "2026-05-31T00:00:00Z", "expired": False,
              "workflow_run": {"id": 4242, "head_branch": "develop"}})
+rows.append({"name": "bench-history-k", "created_at": "2026-05-31T01:00:00Z", "expired": False,
+             "workflow_run": {"id": 2500, "head_branch": "develop", "repository_id": 1, "head_repository_id": 2}})
 page1 = rows[:10] + [{"name": "bench-history-k", "created_at": "2026-01-01T00:00:00Z", "expired": False,
                       "workflow_run": {"id": 3000 + i, "head_branch": "pr"}} for i in range(90)]
 api = fake / "api"
@@ -244,8 +246,8 @@ _section_fetch() {
   t_assert_eq 13 "$(find "${work}/weekly" -name '*.json' | wc -l | tr -d ' ')"
   t_case "the default branch comes from the repository when none is passed"
   t_assert_grep "${fake}/calls" '^api -X GET repos/o/r$'
-  t_case "this run, other branches and expired weeks stay out"
-  t_assert_no_grep "${fake}/calls" 'download (4242|2000|100[0-6]) '
+  t_case "this run, other branches, a fork's develop and expired weeks stay out"
+  t_assert_no_grep "${fake}/calls" 'download (4242|2000|2500|100[0-6]) '
   printf '{"benchmark": "b", "reports": [{"label": "x", "p50_ms": 1.0}]}\n' > "${work}/weekly-now.json"
   bh report --format orchestrant-bench --result "${work}/weekly-now.json" --history "${work}/weekly" --metrics '{"*":{"direction":"lower","gate":true}}'
   t_case "the stored records span weeks 8 to 20 and their median is the yardstick"

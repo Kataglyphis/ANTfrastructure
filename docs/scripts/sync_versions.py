@@ -15,6 +15,7 @@ from pin_rewrite import (
     _ARG_NAME_ALIASES_WINDOWS,
     _rewrite_lines,
     _unquote,
+    assert_write_within_root,
     check_script_defaults,
     transform_value,
     write_script_defaults,
@@ -221,6 +222,7 @@ def update_marked_block(file_path: Path, replacement: str) -> bool:
     updated = pattern.sub(lambda _m: replacement, original, count=1)
     if updated == original:
         return False
+    assert_write_within_root(REPO_ROOT, file_path)
     file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
@@ -256,6 +258,7 @@ def update_inline_markers(file_path: Path, versions: dict[str, str]) -> bool:
     updated = resolve_all_inline_markers(original, versions)
     if updated == original:
         return False
+    assert_write_within_root(REPO_ROOT, file_path)
     file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
@@ -371,6 +374,7 @@ def update_deps_table(file_path: Path, replacement: str) -> bool:
     updated = pattern.sub(lambda _m: replacement, original, count=1)
     if updated == original:
         return False
+    assert_write_within_root(REPO_ROOT, file_path)
     file_path.write_text(updated, encoding="utf-8", newline="\n")
     return True
 
@@ -480,7 +484,7 @@ def _update_dockerfile_args_inner(file_path: Path, versions: dict[str, str], dry
         # Splice only the value, keeping a trailing comment, whitespace and the line's own EOL.
         return f"{m.group(1)}{var_name}={formatted}{line[m.end(3):]}"
 
-    return _rewrite_lines(file_path, dry_run, rewrite)
+    return _rewrite_lines(REPO_ROOT, file_path, dry_run, rewrite)
 
 
 def check_dockerfile_args(versions: dict[str, str]) -> int:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The run-in-ci-image suites' fake engine: each run's arguments land in DIR/run.args.
+# The run-in-ci-image suites' fake engine: each run's arguments land in DIR/run.args, its command alone in DIR/run.inner.
 
 _CI_FAKE_RUNNER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/run-in-ci-image.sh"
 
@@ -13,6 +13,7 @@ ci_fake_engine() {
 #!/usr/bin/env bash
 [ "\$1" = run ] || exit 0
 printf '%s\n' "\$*" > "${w}/run.args"
+printf '%s\n' "\${!#}" > "${w}/run.inner"
 exit "\${FAKE_RUN_RC:-0}"
 EOF
   chmod +x "${w}/bin/nerdctl"

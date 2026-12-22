@@ -630,29 +630,6 @@ function Update-FfmpegGeneratedMakefiles {
     foreach ($fn in @('library.mak', 'subdir.mak', 'Makefile')) {
         Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn) -StripWildcardInclude
     }
-    # Inter-library import-lib deps: the msvc preset may emit no EXTRALIBS at all.
-    $configMakPath = Join-Path $srcDir 'ffbuild/config.mak'
-    if (Test-Path $configMakPath) {
-        $extraLibs = [ordered]@{
-            'libswresample' = 'avutil.lib'
-            'libswscale'    = 'avutil.lib'
-            'libavcodec'    = 'avutil.lib'
-            'libavfilter'   = 'avutil.lib'
-            'libavformat'   = 'avutil.lib avcodec.lib'
-            'libavdevice'   = 'avformat.lib avcodec.lib avutil.lib'
-        }
-        $cm = [System.IO.File]::ReadAllText($configMakPath)
-        foreach ($lib in $extraLibs.Keys) {
-            $line = "EXTRALIBS-$lib=$($extraLibs[$lib])"
-            if ($cm -match "(?m)^EXTRALIBS-$lib\s*=") {
-                $cm = $cm -replace "(?m)^EXTRALIBS-$lib\s*=.*", $line
-            } else {
-                $cm += "`n$line"
-            }
-        }
-        [System.IO.File]::WriteAllText($configMakPath, $cm)
-    }
-
     # A full overwrite, not a .patch: a context diff of a full rewrite kept breaking on upstream drift.
     $makedefSrc = Join-Path $scriptAssetRoot 'patches\ffmpeg\makedef'
     $makedefDst = Join-Path $srcDir 'compat\windows\makedef'

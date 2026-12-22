@@ -10,7 +10,7 @@ this repo as a submodule.
 
 ## Consuming them
 
-Put this directory on `CMAKE_MODULE_PATH` and include modules **by name** — never
+Put this directory on `CMAKE_MODULE_PATH` and include modules by name — never
 by path. That is what lets a module move between the consumer and this repo
 without its callers changing:
 
@@ -57,7 +57,7 @@ rather than an uninitialised checkout.
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
 | `PreventInSourceBuilds.cmake` | in-source build guard |
 | `MsvcRuntime.cmake` | `kataglyphis_force_msvc_runtime`, `kataglyphis_check_msvc_runtime` — one MSVC runtime per build: every compiled target under a directory takes the project's `CMAKE_MSVC_RUNTIME_LIBRARY`, and a configure fails naming any that would still link another. A no-op outside MSVC; the consumer chooses the runtime |
-| `ProjectOptionsCommon.cmake` | `myproject_define_core_options` (the 14 core option names the other modules here read — `myproject_ENABLE_*` plus `myproject_WARNINGS_AS_ERRORS` — with the four contested defaults as **required** keyword arguments), `myproject_mark_core_options_advanced`, `myproject_cpp_modules_supported`, and the per-target dispatch — `myproject_create_option_targets`, `myproject_enable_profiling`, `myproject_apply_sanitizers`, `myproject_apply_unity_pch_cache`, `myproject_apply_static_analysis`, `myproject_apply_iwyu`, `myproject_apply_static_analyzer_flags`, `myproject_apply_warnings_as_errors_linker_check`, `myproject_set_output_directories`, `myproject_configure_lwyu_and_ipo`. Defines `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` so a consumer can assert it did not load a stale local shadow |
+| `ProjectOptionsCommon.cmake` | `myproject_define_core_options` (the 14 core option names the other modules here read — `myproject_ENABLE_*` plus `myproject_WARNINGS_AS_ERRORS` — with the four contested defaults as **required** keyword arguments), `myproject_mark_core_options_advanced`, `myproject_cpp_modules_supported` and `myproject_require_cpp_modules`, and the per-target dispatch — `myproject_create_option_targets`, `myproject_set_exceptions`, `myproject_enable_profiling`, `myproject_apply_sanitizers`, `myproject_apply_unity_pch_cache`, `myproject_apply_static_analysis`, `myproject_apply_iwyu`, `myproject_apply_static_analyzer_flags`, `myproject_apply_warnings_as_errors_linker_check`, `myproject_set_output_directories`, `myproject_configure_lwyu_and_ipo`. Defines `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` so a consumer can assert it did not load a stale local shadow |
 | `SanitizerSupport.cmake` | `myproject_supports_sanitizers`, `myproject_default_debug_sanitizers` — what this toolchain can run, and Debug defaults |
 | `Sanitizers.cmake` | `myproject_enable_sanitizers` — applies the selected set to a target, Debug-gated; clang-cl runtime story: [`../docs/windows-clang-cl-sanitizers.md`](../docs/windows-clang-cl-sanitizers.md) |
 | `Speedup.cmake` | parallel build level from the detected core count |
@@ -139,9 +139,9 @@ another file, which must then exist. Wiring: [`adopting-in-a-new-project.md` § 
   2026-09-07): it links, but undefined behaviour is a fast-fail at the faulting instruction with
   no report. With ASan, the dynamic ASan runtime carries the UBSan handlers and reports, so on
   Windows keep UBSan beside ASan. ASan moves the whole Debug build to the release CRT:
-  `myproject_apply_compiler_build_flags(<ASan option>)` strips `/MDd`, and a consumer's own
-  `CMAKE_MSVC_RUNTIME_LIBRARY` and any foreign build it drives (a Rust bridge's `CXXFLAGS`) must
-  follow. Why there is no `/MD` UBSan runtime, and which ASan runtime links:
+  `myproject_apply_compiler_build_flags(<ASan option>)` strips `/MDd` and sets
+  `CMAKE_MSVC_RUNTIME_LIBRARY`; a foreign build (a Rust bridge's `CXXFLAGS`) must follow too. Why there
+  is no `/MD` UBSan runtime, and which ASan runtime links:
   [`../docs/windows-clang-cl-sanitizers.md`](../docs/windows-clang-cl-sanitizers.md).
 
 ## Warnings as errors: per target
@@ -175,7 +175,9 @@ kataglyphis_fuzztest_enabled(_fuzz)
 if(_fuzz)
   kataglyphis_add_fuzztest("${CMAKE_CURRENT_SOURCE_DIR}/FUZZTEST")
 endif()
-# Test/fuzz/CMakeLists.txt, added only where kataglyphis_fuzztest_enabled says ON:
+# After enable_testing(); the fuzz suite only where FuzzTest builds:
+kataglyphis_add_test_suites(DEBUG commit fuzz RELEASE commit fuzz)
+# Test/fuzz/CMakeLists.txt:
 kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_options <lib> [WORKING_DIRECTORY <dir>])
 ```
 
@@ -205,11 +207,9 @@ contested option defaults for the second.
 directory reads — `Sanitizers`, `StaticAnalyzers`, `Cache`, `Tests` and
 `InterproceduralOptimization` all key off `myproject_ENABLE_*`, so a consumer
 that spells one differently silently loses the feature. The *defaults* stay
-policy and are required arguments. The language standard, the exceptions
-policy, whether C++ modules are mandatory, and the build-type gating all remain
-in the consumer.
-Those stay in the consumer's own `cmake/` — typically a `ProjectOptions.cmake`
-that includes the modules above and composes them.
+policy and are required arguments. Policy lives in the consumer's own
+`cmake/` — typically a `ProjectOptions.cmake` that includes the modules above
+and composes them.
 
 Presets follow the same line. A base in `presets/` carries only what every consumer sets alike: the generator,
 the compilers, the compiler cache, a build type or one feature switch. Which presets exist, their visible names,
@@ -280,6 +280,7 @@ kataglyphis_fuzztest_setup_flags(<FuzzTest source dir>)   # macro; a no-op unles
 kataglyphis_fuzztest_enabled(<out_var>)
 kataglyphis_add_fuzztest(<FuzzTest source dir>)
 kataglyphis_add_fuzz_suite(<target> SOURCES <src>... [LINK <lib>...] [WORKING_DIRECTORY <dir>])
+kataglyphis_add_test_suites([DEBUG <suite>...] [RELWITHDEBINFO <suite>...] [RELEASE <suite>...])   # Test/<suite>
 ```
 
 `cmake/CrashDump.cmake`:
@@ -293,7 +294,7 @@ Adds the crash handler to a Windows executable; KATAGLYPHIS_CRASH_DUMP_DIR at ru
 
 ```text
 Applies Debug/Release/RelWithDebInfo flags (the *-Profile presets resolve to RelWithDebInfo).
-  myproject_apply_compiler_build_flags(${myproject_ENABLE_SANITIZER_ADDRESS})  # ASan tells clang-cl to strip /MDd
+  myproject_apply_compiler_build_flags(${myproject_ENABLE_SANITIZER_ADDRESS})  # ASan puts clang-cl on the release CRT
 ```
 
 `cmake/CPackCommon.cmake`:

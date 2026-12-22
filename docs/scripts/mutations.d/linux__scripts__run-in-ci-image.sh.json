@@ -490,8 +490,8 @@
  {
   "id": "host.run-image-copy-drops-to-image-user",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$2\"",
-  "replace": "HOME=\"$h\" bash -lc \"$2\"",
+  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$cmd\"",
+  "replace": "HOME=\"$h\" bash -lc \"$cmd\"",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "The copy exists so the command runs as the image's user; without setpriv it runs as root."
  },
@@ -502,6 +502,30 @@
   "replace": "find . -newer /tmp/run-in-ci-image.copied",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "A tool that restores old mtimes still changes ctime, so only ctime finds every file the run wrote."
+ },
+ {
+  "id": "host.run-image-copy-in-leaves-volumes-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "--anchored --no-wildcards \"$@\" -cf - .",
+  "replace": "-cf - .",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A volume's stale copy in the checkout would be copied over the volume, tens of GB for a cargo target/."
+ },
+ {
+  "id": "host.run-image-copy-back-leaves-volumes-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "tar --anchored --no-wildcards \"$@\" --null -T -",
+  "replace": "tar --null -T -",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "What the run wrote into a volume would land in the checkout, where a bind mount never puts it."
+ },
+ {
+  "id": "host.run-image-copy-keeps-nanoseconds",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "tar -C /host-checkout --format=posix",
+  "replace": "tar -C /host-checkout",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "tar's own format cuts an mtime to seconds, so a source edited in the second of the last build looks built."
  },
  {
   "id": "host.run-image-registry-digest-pull",
@@ -550,5 +574,13 @@
   "replace": "if EOL_WARNING=",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "Only a Windows-drive clone pays for the scan."
+ },
+ {
+  "id": "host.run-image-home-created",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "mkdir -p \\\"\\${HOME}\\\" && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "with HOME=/tmp/home git writes no config, so a checkout of another owner is refused as dubious"
  }
 ]

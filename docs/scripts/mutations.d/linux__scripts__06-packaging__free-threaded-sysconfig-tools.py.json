@@ -22,5 +22,77 @@
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
   "why": "the torch stage would ship an X.Yt whose sysconfig names a tool the image lacks"
+ },
+ {
+  "id": "python.ft-sysconfig-fix-unlinks-libpython",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "re.sub(pattern, r\"\\1\", text)",
+  "replace": "text",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the riscv64 wrapper builds numpy with this 3.15t; Meson's probe programs then need a libpython the loader cannot find"
+ },
+ {
+  "id": "python.ft-sysconfig-check-refuses-libpython",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "in libpython_at(prefix)\n              for hit",
+  "replace": "in []\n              for hit",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the torch stage would ship a tree that still links libpython and call it clean"
+ },
+ {
+  "id": "python.ft-sysconfig-unlinks-the-pkg-config-file",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "    (\"lib/pkgconfig/python-3.*t.pc\", r\"(?m)^(Libs:.*)(-lpython[\\w.]+)\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "Meson takes its link flags from python-3.15t.pc, so this file alone brings the sizeof failure back"
+ },
+ {
+  "id": "python.ft-sysconfig-embed-keeps-its-library",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "\"lib/pkgconfig/python-3.*t.pc\"",
+  "replace": "\"lib/pkgconfig/python-3.*t*.pc\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "a program that embeds the interpreter needs the library, and python-3.15t-embed.pc is where it asks"
+ },
+ {
+  "id": "python.ft-sysconfig-empties-the-sysconfig-value",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "\"lib/python3.*t/_sysconfig*_t_*\"",
+  "replace": "\"lib/python3.*t/_sysconfig_vars_t_*\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "sysconfig reads the .py, and Meson links every extension module with libpython while LIBPYTHON is set there"
+ },
+ {
+  "id": "python.ft-sysconfig-empties-the-json-twin",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "\"lib/python3.*t/_sysconfig*_t_*\"",
+  "replace": "\"lib/python3.*t/_sysconfigdata_t_*\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the JSON twin would tell a reader that cannot run the interpreter something else than sysconfig does"
+ },
+ {
+  "id": "python.ft-sysconfig-empties-the-config-makefile",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "    (\"lib/python3.*t/config-*/Makefile\", r\"(?m)^(LIBPYTHON=[ \\t]*)(\\S+)\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "a build that reads the config Makefile would still link libpython"
+ },
+ {
+  "id": "python.ft-sysconfig-unlinks-the-config-script",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "    (\"bin/python3.*t-config\", r'(?m)^(LIBS=\")(-lpython[\\w.]+)'),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "a program linked with python3.15t-config --ldflags could not start, as Meson's probes could not"
+ },
+ {
+  "id": "python.ft-sysconfig-leaves-a-clean-tree-alone",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "    if new == old:\n        return\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "a tree without the defect must keep its files; a rewrite gives each a new time and layer entry"
  }
 ]

@@ -142,5 +142,13 @@
   "replace": "    [ -z",
   "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
   "why": "gst-plugins-rs's cargo would run with RUSTC_WRAPPER unset and compile uncached"
+ },
+ {
+  "id": "sccache.cerbero-shim-drops-a-doubled-ccache",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "while [ \"${1##*/}\" = ccache ]; do shift; done\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "ccache ccache clang++ takes two compile slots, so vvdec's compiles hold every slot and wait out the governor's limit"
  }
 ]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.testing-missing-dll-named",
+  "target": "windows/scripts/modules/WindowsTesting.Common.psm1",
+  "find": "        Write-MissingDllReport -Context $Context -Executable $testExecutable\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Testing.ManualExecutable.Tests.ps1 -ResultFile logs/code-quality/testing-manual-mutation.json",
+  "why": "the loader's exit code names no DLL; without the report a product's log says only that something is missing"
+ },
+ {
+  "id": "host.testing-missing-dll-unreadable",
+  "target": "windows/scripts/modules/WindowsTesting.Common.psm1",
+  "find": "    return\n  }\n  foreach ($import in $graph) {",
+  "replace": "    throw\n  }\n  foreach ($import in $graph) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Testing.ManualExecutable.Tests.ps1 -ResultFile logs/code-quality/testing-manual-mutation.json",
+  "why": "a program the report cannot read must still end as a skipped start, not as a new error"
+ }
+]

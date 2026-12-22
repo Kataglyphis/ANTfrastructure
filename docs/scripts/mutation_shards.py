@@ -89,6 +89,17 @@ def plan(entries: Sequence[E], costs: Mapping[str, Cost], n: int) -> list[list[E
     return [[entries[i] for i in _interleave(pieces)] for pieces in shards]
 
 
+def affordable(seconds: Mapping[str, float], budget: float) -> set[str]:
+    """The cheapest names that fit the budget together, never none; ties go by name, so a rerun picks the same."""
+    spent, picked = 0.0, set[str]()
+    for name in sorted(seconds, key=lambda n: (seconds[n], n)):
+        spent += seconds[name]
+        if picked and spent > budget:
+            break
+        picked.add(name)
+    return picked
+
+
 def describe(entries: Sequence[E], costs: Mapping[str, Cost], k: int, n: int, path: str) -> str:
     unknown = {str(e["test"]) for e in entries} - set(costs)
     fallback = default_cost(costs)

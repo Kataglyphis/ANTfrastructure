@@ -45,7 +45,7 @@ seed_venv() {
 
 # The sync ci_tests.sh runs (uv_sync_project), minus the project: its Cython build is not a dependency.
 seed_sync() {
-  local tree="$1" cache="$2" venv="$3" extras="$4" e
+  local tree="$1" cache="$2" venv="$3" extras="$4" e libdir ld_library_path
   shift 4
   local -a args=(sync --locked --dev --no-install-project --python "${venv}/bin/python")
   local -a list=()
@@ -53,8 +53,18 @@ seed_sync() {
   for e in ${list[@]+"${list[@]}"}; do
     [ -n "${e}" ] && args+=(--extra "${e}")
   done
+  # See docs/riscv64-uv-cache-seed.md § Fix: Meson's Python-linked probes need the venv LIBDIR.
+  if ! libdir="$("${venv}/bin/python" -I -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"; then
+    die "the seed venv's Python does not name its LIBDIR"
+  fi
+  [ -n "${libdir}" ] || die "the seed venv's Python names an empty LIBDIR"
+  ld_library_path="${LD_LIBRARY_PATH:-}"
+  case ":${ld_library_path}:" in
+    *":${libdir}:"*) ;;
+    *) ld_library_path="${libdir}${ld_library_path:+:${ld_library_path}}" ;;
+  esac
   (cd "${tree}" && env -u UV_PYTHON -u VIRTUAL_ENV UV_CACHE_DIR="${cache}" \
-    UV_PROJECT_ENVIRONMENT="${venv}" uv "${args[@]}" "$@")
+    UV_PROJECT_ENVIRONMENT="${venv}" LD_LIBRARY_PATH="${ld_library_path}" uv "${args[@]}" "$@")
 }
 
 # One "<name> <version>" per wheel uv built from an sdist, read from its own progress lines.

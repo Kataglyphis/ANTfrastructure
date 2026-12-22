@@ -248,9 +248,21 @@ class RunFlowTests(unittest.TestCase):
         out = str(self.dir / "out")
         return ["--label", "pypi-2.15.0", "--versions", str(self.versions), "--out-dir", out, *extra]
 
+    @staticmethod
+    def _clock() -> Any:
+        # A deterministic clock: an instant fake op must not measure 0 s on a fast host.
+        ticks = 0.0
+
+        def tick() -> float:
+            nonlocal ticks
+            ticks += 0.001
+            return ticks
+
+        return tick
+
     def run_with(self, env: FakeEnv, *extra: str, say: Any = None) -> dict[str, Any]:
         args = bench.parse_args(self.argv(*extra))
-        return bench.run(args, env, say=say or (lambda _note: None))
+        return bench.run(args, env, say=say or (lambda _note: None), clock=self._clock())
 
     def assert_nothing_timed(self, env: FakeEnv) -> None:
         self.assertFalse([e for e in env.effects if e.startswith(("matmul", "conv"))], env.effects)
@@ -322,7 +334,7 @@ class RunFlowTests(unittest.TestCase):
 
     def test_main_writes_one_new_record_and_exits_zero(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
-            code = bench.main(self.argv("--cores", "0-7"), env=FakeEnv())
+            code = bench.main(self.argv("--cores", "0-7"), env=FakeEnv(), clock=self._clock())
         self.assertEqual(code, 0)
         files = list((self.dir / "out").glob("pypi-2.15.0-*.json"))
         self.assertEqual(len(files), 1)

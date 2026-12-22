@@ -9,13 +9,9 @@ Part of [Code quality tooling](code-quality-tooling.md).
 
 ## C++ formatters and linters (clang-format, clang-tidy, gersemi)
 
-The commands, the traps and the cadence — everything that is true for any
-Kataglyphis C++ project.
-
-The configs these tools read (`.clang-format`, `.clang-tidy`,
-`.gersemirc`, `gcovr.cfg`) are owned by this repo too — see
-[`shared/config/README.md`](../shared/config/README.md)
-for why they are copied into consumers rather than referenced.
+Commands, traps and cadence for any Kataglyphis C++ project.
+[`shared/config/README.md`](../shared/config/README.md) owns the configs these tools read
+(`.clang-format`, `.clang-tidy`, `.gersemirc`, `gcovr.cfg`) and says why consumers copy them.
 
 ### Where the tools are
 
@@ -26,18 +22,17 @@ $CF = 'C:\Program Files\LLVM\bin\clang-format.exe'
 $CT = 'C:\Program Files\LLVM\bin\clang-tidy.exe'
 ```
 
-On Linux, put LLVM on `PATH` yourself. `linux/scripts/lib/code-quality.sh` is a
-**library you source**. It runs `clang-format` and `clang-tidy` straight off
-`PATH`, has no `CODE_QUALITY_*_BIN` knob for them and does not look for them
-first, so a missing one is the shell's own `command not found`.
+On Linux `linux/scripts/lib/code-quality.sh` is a **library you source**, and it
+looks up only [clang-format](#the-pinned-clang-format). `clang-tidy`, `scan-build`
+and `iwyu_tool` run straight off `PATH`; a missing one surfaces as the shell's own
+`command not found`, so call `require_tools` first.
 
-`gersemi` is the one tool the library will provision: when the release that
-`quality/gersemi` locks is not on `PATH`, `code_quality_ensure_gersemi` creates
-a venv with `uv` at `CODE_QUALITY_VENV_DIR` and installs the hash-locked
-project through `01-core/python_uv.sh`. The installer
-exports the lock and leaves unrelated venv content alone.
-`CODE_QUALITY_UV_VENV_CREATE_SCRIPT` and `CODE_QUALITY_UV_INSTALL_REQUIREMENTS_SCRIPT`
-override it. Missing uv, project files or a stale lock fail.
+The library provisions one tool, the CMake formatter: when the release that
+`quality/gersemi` locks is not on `PATH`, `uv` installs it into a venv at
+`CODE_QUALITY_VENV_DIR`, whose other packages stay. Missing uv, project files or a
+stale lock fail. A consumer that has not
+[moved](../shared/config/README.md#from-cmake-format-to-gersemi) gets cmake-format
+the same way.
 
 ### clang-format
 
@@ -111,15 +106,15 @@ first include.
 
 ### gersemi
 
-`code_quality_run_gersemi --check <file>...` names each CMake file gersemi would
+`code_quality_run_gersemi --check <file>...` names each file gersemi would
 change; without `--check` it rewrites them. `Invoke-CmakeFormatStep` is the Windows twin. Both read
 the root `.gersemirc`, and a missing file or a misspelt key is an error.
 
 - CR line endings fail the Linux check, although gersemi accepts them. On Windows `.gitattributes`
   alone keeps LF.
-- A platform without a gersemi wheel, such as riscv64, is refused: uv never builds one from source.
+- Without a wheel, as on riscv64, gersemi is refused: uv never builds it from source.
 - gersemi skips a file whose size and time are unchanged since it last found the file clean.
-- The arguments of a command gersemi does not know, such as our own functions, keep their layout.
+- Arguments of a command gersemi does not know, such as our own functions, keep their layout.
   To lay them out once, name the folder that defines them:
   `gersemi -i --config .gersemirc --definitions cmake -- <file>...`.
 
@@ -128,15 +123,8 @@ the root `.gersemirc`, and a missing file or a misspelt key is an error.
 - **Per change:** format the files you touched (the `git diff` variant).
 - **Weekly / before a PR:** full check across your own sources; fix what is
   yours.
-- **Periodically:** a clang-tidy pass over the non-module TUs. On Linux, drive it
-  from `linux/scripts/lib/code-quality.sh` — a library your project's own quality
-  script sources, exposing `code_quality_run_clang_format`,
-  `code_quality_check_clang_format`, `code_quality_prepare_compile_db`,
-  `code_quality_run_clang_tidy`, `code_quality_run_iwyu` and `code_quality_run_gersemi` as separate
-  steps to call in whatever order it wants. It is not a command you run: it has
-  no `main`. Inside this repo only `check_gersemi` in `preflight.sh` and
-  `05-frameworks/flutter/flutter_checks.sh` source it; its C++ steps are for the
-  downstream C++ projects.
+- **Periodically:** a clang-tidy pass over the non-module TUs. On Linux your
+  project's quality script calls [the library's gates](#whole-gates-for-a-project).
 
 ### include-what-you-use, a report on the files without modules
 
@@ -183,9 +171,9 @@ the caller's shell options.
 | `CODE_QUALITY_CMAKE_EXCLUDE_PATHS` | `find -not -path` globs for that walk, added to the built-in `CODE_QUALITY_UNTRACKED_EXCLUDES` | empty |
 | `CODE_QUALITY_UNTRACKED_EXCLUDES` | the dependency and output trees git never lists, skipped by the C/C++ and CMake walks | `*/node_modules/*` `*/.pub-cache/*` `*/.dart_tool/*` `*/.gradle/*` `*/.cxx/*` `*/.cargo/*` `*/flutter/ephemeral/*` |
 | `CODE_QUALITY_CMAKE_FORMAT_CONFIG` | config of the old `code_quality_run_cmake_format`, passed only if it exists | `.cmake-format.yaml` |
-| `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | `c cc cpp cxx h hh hpp hxx ixx cppm ccm cxxm mpp` |
+| `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | clang-tidy's, `h hh hpp hxx ipp inl` |
 | `CODE_QUALITY_CLANG_FORMAT_CANDIDATES` | clang-formats `code_quality_require_pinned_clang_format` tries before `PATH`'s | `/usr/local/llvm-target/bin/clang-format` |
-| `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx` |
+| `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx ixx cppm ccm cxxm mpp mxx` |
 | `CODE_QUALITY_CLANG_TIDY_ARGS` | extra clang-tidy arguments, e.g. per-project `-checks=` | empty (see axis 4) |
 | `CODE_QUALITY_CLANG_TIDY_FIX` | `true` appends `-fix` | `false` |
 | `CODE_QUALITY_IWYU_ARGS` | arguments after `--`, passed to each IWYU run | empty |
@@ -193,16 +181,28 @@ the caller's shell options.
 | `CODE_QUALITY_CONTAINER_WORKSPACE` | container mount point remapped in a compile DB, as a whole path token: after a quote, a separator (space, `=`, `:`, `,`) or a listed joined option such as `-I`; empty disables | `/workspace` |
 | `CODE_QUALITY_GCC_TOOLCHAIN_PROBE_DIR` | directory whose absence means the container GCC is unavailable locally; empty disables the flag stripping | empty |
 | `CODE_QUALITY_GCC_TOOLCHAIN_PREFIX` | prefix matched when stripping container-only toolchain flags | `/opt/gcc-` |
-| `CODE_QUALITY_VENV_DIR` | virtualenv used to obtain gersemi | `<project root>/.venv` |
+| `CODE_QUALITY_VENV_DIR` | virtualenv used to obtain the CMake formatter | `<project root>/.venv` |
 | `CODE_QUALITY_UV_VENV_CREATE_SCRIPT` | script that creates the venv | the hub's `uv_venv_create` (`01-core/python_uv.sh`) |
-| `CODE_QUALITY_UV_INSTALL_REQUIREMENTS_SCRIPT` | script that installs its requirements | installs the hub's locked `quality/gersemi` project |
+| `CODE_QUALITY_UV_INSTALL_REQUIREMENTS_SCRIPT` | script that installs its requirements | installs the hub's locked `quality/<tool>` project |
 
-Both `UV_*` scripts run with the project root as cwd and only override the hub's
-default bootstrap, which runs only when the locked gersemi is not already on `PATH`.
-Anything the wrapper does not provide is discovered from the environment:
-logging from `01-core/logging.sh` via `lib/log-bootstrap.sh` (or minimal
-fallbacks), tool presence from the caller's `require_tools`/`has_tool`, or else
+Both `UV_*` scripts run with the project root as cwd. The wrapper's own logging,
+`require_tools` and `has_tool` win over those in `01-core/logging.sh` and
 `01-core/tool-checks.sh`.
+
+#### Whole gates for a project
+
+Each prints its verdict and returns non-zero when it is red, also when it graded nothing.
+
+| Gate | Red on |
+|---|---|
+| `code_quality_gate_clang_format <root>...` | a file the pinned clang-format would change |
+| `code_quality_gate_cmake_format` | a CMake file that deviates |
+| `code_quality_gate_clang_tidy <build-dir> <log> <root>...` | clang-tidy's own failure |
+| `code_quality_gate_iwyu <build-dir> <log> <root>...` | a unit IWYU could not read |
+| `code_quality_gate_scan_build <configure-preset> <target> <scan-tree> <report-dir>` | a finding, or a unit the analyzer could not parse |
+
+The scan-build gate deletes and configures its own uncached tree. A built tree compiles nothing, so scan-build
+reports "No bugs found" over it. `scan-build-cxx.sh` restores the module map and `-pthread` that ccc-analyzer drops.
 
 #### The pinned clang-format
 

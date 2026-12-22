@@ -155,6 +155,7 @@ mutation-family:gst-blacklist
 mutation-family:gst-validate-ssim
 mutation-family:cuda-stack
 mutation-family:cmake-arch
+mutation-family:cmake-options
 mutation-family:tvm-llvm
 # The riscv64 consumer lanes' sysroot build (export and skopeo), cross env and index lookup: library and
 # host scripts no slug owns. Proof: test-riscv64-cross.sh and test-oci-layers-extract.sh.

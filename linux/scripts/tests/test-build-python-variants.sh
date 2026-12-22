@@ -51,6 +51,28 @@ t_assert_eq "0" "$(_bp 'python_variant_select nogil; echo SURVIVED' | grep -c SU
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 
+t_case "no configure run sees ANDROID_API_LEVEL, whether the caller or versions.env set it: native and cross, both variants (mutation)"
+# The script up to its first build step; without /opt/scripts it loads this tree's modules, and so this tree's pins.
+grep -q '^info "Building Python ' "${BUILD_PY}" || { echo "no line to cut build_python.sh at; the case would run the build" >&2; exit 1; }
+_prologue="$(sed -e '/^info "Building Python /,$d' -e "s|/opt/scripts/|${_work}/no-image/|g" \
+  -e "s|^SCRIPT_DIR=.*|SCRIPT_DIR='$(cd "$(dirname "${BUILD_PY}")" && pwd)'|" "${BUILD_PY}")"
+# The fake configure reports the variable, and the make after a native one ends the run before anything is installed.
+_configures='printf "#!/bin/sh\necho \"CONFIGURE \${LABEL} [\${ANDROID_API_LEVEL-unset}]\"\n" > "${TMPDIR}/configure"; chmod +x "${TMPDIR}/configure"
+tar() { mkdir -p "${PY_SOURCE_DIR}"; cp "${TMPDIR}/configure" "${PY_SOURCE_DIR}/configure"; }
+make() { [ "$1" = -C ] || exit 0; }
+prepare_cross_target_env() { :; }; _python_cross_enable_multiarch_apt() { :; }; _python_cross_stage_target_dev_pkgs() { :; }
+cross_pkg_config_libdir() { echo /none; }; python_cross_cache_wrap() { :; }
+for v in gil freethreaded; do
+  python_variant_select "${v}"
+  ( export LABEL="${v} native"; python_build_native_variant )
+  ( export LABEL="${v} cross"; _python_cross_configure "${PY_SOURCE_DIR}" arm64 3.15 aarch64-linux-gnu x86_64-linux-gnu \
+      /bin/sh /none "${TMPDIR}/build-${v}" "${TMPDIR}/site-${v}" "${TMPDIR}/stage-${v}" )
+done'
+mkdir -p "${_work}/cfg"
+_out="$(TMPDIR="${_work}/cfg" ANDROID_API_LEVEL=34 bash -c "${_prologue}"$'\n'"${_configures}" 2>&1)"
+t_assert_eq $'CONFIGURE gil native [unset]\nCONFIGURE gil cross [unset]\nCONFIGURE freethreaded native [unset]\nCONFIGURE freethreaded cross [unset]' \
+  "$(grep '^CONFIGURE' <<<"${_out}")" "with it, CPython links libpython into every extension; run output: ${_out}"
+
 t_case "the build arch's free-threaded prefix stages whole, relocatable, and answers only to its t names"
 _ftp="${_work}/opt/python-freethreaded"
 mkdir -p "${_ftp}/bin" "${_ftp}/lib/pkgconfig" "${_ftp}/lib/python3.14t/lib-dynload" "${_ftp}/include/python3.14t"

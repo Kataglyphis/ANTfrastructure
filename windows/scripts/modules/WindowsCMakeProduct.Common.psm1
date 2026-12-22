@@ -15,15 +15,17 @@ foreach ($sibling in 'WindowsScripts.Shared', 'WindowsBuild.Common', 'WindowsCon
 
 $script:Owner = 'Invoke-CmakeProductBuild.ps1'
 $script:HubRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..' '..' '..'))
-$script:GateKinds = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Benchmarks')
+$script:GateKinds = @('Toolchain', 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Benchmarks')
 $script:SettingKeys = @{
-    '' = 'Build', 'Format', 'ClangTidy', 'Tests', 'Benchmarks', 'Bundle', 'StageTests', 'Msix', 'WarningCensus', 'Hooks'
+    '' = 'Build', 'Format', 'ClangTidy', 'Tests', 'Coverage', 'Pgo', 'Benchmarks', 'Bundle', 'StageTests', 'Msix', 'WarningCensus', 'Hooks'
     'Build' = 'WorkspaceRootEnv', 'LogDir', 'FastBuildDir', 'LlvmBinPath', 'BuildOutputLogDir', 'Order', 'ProductRow',
         'CrossConfigurations', 'CrossConfigureArgs', 'Toolchain', 'CriticalGates', 'StopProcesses', 'EarlyWebDavDownload', 'Configurations'
     'Build.Toolchain' = 'Tools', 'Required'
     'Format' = 'Mode', 'CmakeExcludePattern'
     'ClangTidy' = 'Row', 'Checks', 'Extension', 'PreferCompilerTidy', 'FallbackModuleImportPattern'
     'Tests' = 'Row', 'AsanOptions'
+    'Coverage' = 'ConfigureArgs', 'Objects', 'IgnoreRegex', 'MinLinePercent'
+    'Pgo' = 'Row', 'Profile', 'ConfigureArgs', 'Train'
     'Benchmarks' = 'Row', 'Exe', 'Args'
     'Bundle' = 'RequireCompleteInstall', 'ForbidBuildTimeFiles', 'PeHardening'
     'StageTests' = 'ConfigureArgs', 'CrossConfigureArgs', 'SearchBuildBin', 'Suites', 'DebugSuite', 'Directories', 'Files'
@@ -75,7 +77,7 @@ function Assert-CmakeProductRows {
 function Assert-CmakeProductReferences {
     param([System.Collections.IDictionary]$Config, [string]$Source, [string[]]$Order)
     $named = [ordered]@{}
-    foreach ($path in 'Build.ProductRow', 'Build.CrossConfigurations', 'ClangTidy.Row', 'Tests.Row', 'Benchmarks.Row', 'StageTests.DebugSuite.Row') {
+    foreach ($path in 'Build.ProductRow', 'Build.CrossConfigurations', 'ClangTidy.Row', 'Tests.Row', 'Pgo.Row', 'Benchmarks.Row', 'StageTests.DebugSuite.Row') {
         $named[$path] = @(Get-CmakeProductList -Config $Config -Path $path)
     }
     foreach ($point in 'PreConfigure', 'PostBuild') {
@@ -155,6 +157,29 @@ function Assert-CmakeProductSettings {
     Assert-CmakeProductReferences -Config $Config -Source $Source -Order $order
     Assert-CmakeProductSuites -Config $Config -Source $Source -Order $order
     Assert-CmakeProductValues -Config $Config -Source $Source
+    Assert-CmakeProductCoverage -Config $Config -Source $Source
+    Assert-CmakeProductPgo -Config $Config -Source $Source
+}
+
+# Coverage profiles Tests.Row's run, so it needs that row and the binaries llvm-cov reads; a floor is a percentage.
+function Assert-CmakeProductCoverage([System.Collections.IDictionary]$Config, [string]$Source) {
+    $coverage = $Config['Coverage']
+    if ($null -eq $coverage) { return }
+    if (-not (Get-ConfigValue -Config $Config -Path 'Tests.Row')) { throw "$Source sets Coverage without Tests.Row, the configuration whose test run it profiles" }
+    if (@(Get-CmakeProductList -Config $Config -Path 'Coverage.Objects').Count -eq 0) { throw "$Source gives Coverage no Objects, the test binaries llvm-cov reads" }
+    $floor = $coverage['MinLinePercent']
+    if ($null -ne $floor -and -not ($floor -is [ValueType] -and [double]$floor -ge 0 -and [double]$floor -le 100)) {
+        throw "$Source sets Coverage.MinLinePercent to '$floor', not a number from 0 to 100"
+    }
+}
+
+# Pgo trains and optimizes one configuration, writes one profile, and runs each Train binary by name with its Args.
+function Assert-CmakeProductPgo([System.Collections.IDictionary]$Config, [string]$Source) {
+    if ($null -eq $Config['Pgo']) { return }
+    Assert-CmakeProductRequired -Table $Config['Pgo'] -Key 'Row', 'Profile' -Path 'Pgo' -Source $Source
+    $train = @(Get-CmakeProductList -Config $Config -Path 'Pgo.Train')
+    if ($train.Count -eq 0) { throw "$Source gives Pgo no Train, the runs that write its profiles" }
+    foreach ($i in 0..($train.Count - 1)) { Assert-CmakeProductEntry -Table $train[$i] -Allowed 'Exe', 'Args' -Key 'Exe' -Path "Pgo.Train[$i]" -Source $Source }
 }
 
 <#
@@ -255,6 +280,10 @@ function New-CmakeProductState {
     $fastRoot = if ($fastDir -and $variant) { Join-Path $fastDir $variant } else { $fastDir }
     $order = @(Get-CmakeProductList -Config $Settings.Config -Path 'Build.Order')
     $configurations = @(if ($Options.Contains('Configurations')) { $Options['Configurations'] } else { 'all' })
+    $pgo = Get-OrDefault ([string]$Options['PgoProfile']) ([string](Get-ConfigValue -Config $Settings.Config -Path 'Pgo.Profile'))
+    # An instrumented build must not reach a package, so training builds its configuration alone.
+    $pgoRow = [string](Get-ConfigValue -Config $Settings.Config -Path 'Pgo.Row')
+    if ($Options['PgoTrain'] -and $pgoRow) { $configurations = @($pgoRow) }
     $requested = Get-SelectedConfigurations -Configurations $configurations -AvailableConfigurations $order
     $rows = [ordered]@{}
     foreach ($name in $order) {
@@ -272,6 +301,7 @@ function New-CmakeProductState {
         Requested = @($order | Where-Object { $requested.Contains($_) }); Rows = $rows
         Selected = @(if (-not $Options['SkipBuild']) { $order | Where-Object { $requested.Contains($_) } })
         ProductRow = [string]$build['ProductRow']; StageTests = [bool]$Options['StageTests']
+        PgoProfile = $(if ($pgo) { [IO.Path]::GetFullPath(($pgo -replace '[\\/]', [IO.Path]::DirectorySeparatorChar), $workspace) } else { '' })
         DistDir = Join-Path $workspace 'dist' "windows-$packageArch$variantSuffix"; TestsDir = Join-Path $workspace 'dist' "windows-$packageArch-tests"
     }
 }
@@ -286,8 +316,17 @@ function New-CmakeProductState {
 function Assert-CmakeProductSelection {
     [CmdletBinding()]
     param([Parameter(Mandatory)][pscustomobject]$Product)
-    foreach ($section in 'WarningCensus', 'StageTests') {
+    foreach ($section in 'WarningCensus', 'StageTests', 'Coverage') {
         if ($Product.Options[$section] -and $null -eq $Product.Settings[$section]) { throw "-$section needs a $section section in $($Product.ConfigPath)" }
+    }
+    if ($Product.Options['PgoTrain']) {
+        if ($null -eq $Product.Settings['Pgo']) { throw "-PgoTrain needs a Pgo section in $($Product.ConfigPath)" }
+        $clash = @('StageTests', 'Coverage', 'SkipBuild' | Where-Object { $Product.Options[$_] }) + @(if ($Product.IsCross) { "-TargetArch $($Product.Arch)" })
+        if ($clash.Count) { throw "-PgoTrain builds and runs an instrumented Pgo.Row on this host that must not ship, so it takes no $($clash -join ', ')" }
+    }
+    # The profiles come from the test run here, which a cross build and -SkipTests leave out.
+    if ($Product.Options['Coverage'] -and ($Product.IsCross -or $Product.Options['SkipTests'])) {
+        throw "-Coverage profiles the test run on this host, so it takes neither a cross -TargetArch nor -SkipTests"
     }
     if (-not $Product.IsCross) { return }
     $cross = @(Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigurations')
@@ -338,11 +377,17 @@ function Get-CmakeProductRowSteps([pscustomobject]$Product, [string]$Name) {
     $native = -not $Product.IsCross
     $owns = { param($Path) (Get-ConfigValue -Config $Product.Settings -Path $Path) -eq $Name }
     New-CmakeProductStep "Configure/Build: $($row.Preset)$(if ($Product.IsCross) { " (cross, $($Product.Arch))" })" 'RowBuild' $Name $row.Critical
+    if ($options['PgoTrain']) {
+        New-CmakeProductStep "PGO training: $Name" 'PgoTrain' $Name $true
+        if ($Product.FastRoot) { New-CmakeProductStep "Sync $Name artifacts" 'Sync' $Name }
+        return
+    }
     # Non-critical, so a red census still lets every later build, package and stage run.
     if ($options['WarningCensus']) { New-CmakeProductStep "Warning census (windows-$($Product.PackageArch)-$Name)" 'Census' $Name }
     if (-not $options['SkipTidy'] -and (& $owns 'ClangTidy.Row')) { New-CmakeProductStep 'clang-tidy (Src)' 'Tidy' $Name (Test-CmakeProductCriticalGate $Product 'ClangTidy') }
     # A cross build's tests run on the target, from the staged tree.
     if ($native -and -not $options['SkipTests'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Tests: $Name" 'Tests' $Name (Test-CmakeProductCriticalGate $Product 'Tests') }
+    if ($options['Coverage'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Coverage: $Name" 'Coverage' $Name (Test-CmakeProductCriticalGate $Product 'Coverage') }
     if ($native -and -not $options['SkipPerfTests'] -and (& $owns 'Benchmarks.Row')) { New-CmakeProductStep 'Benchmarks' 'Benchmarks' $Name (Test-CmakeProductCriticalGate $Product 'Benchmarks') }
     if ($Name -eq $Product.ProductRow) { Get-CmakeProductProducerSteps $Product }
     if ($Product.FastRoot) { New-CmakeProductStep "Sync $Name artifacts" 'Sync' $Name }
@@ -369,12 +414,28 @@ function Get-CmakeProductStepPlan {
         if ($null -ne (Get-ConfigValue -Config $Product.Settings -Path 'Build.Toolchain')) {
             New-CmakeProductStep 'Tool versions' 'Toolchain' '' (Test-CmakeProductCriticalGate $Product 'Toolchain')
         }
-        Get-CmakeProductFormatSteps $Product
+        if (-not $Product.Options['PgoTrain']) { Get-CmakeProductFormatSteps $Product }
         foreach ($name in $Product.Selected) { Get-CmakeProductRowSteps $Product $name }
     )
-    if ($Product.Options['SkipMsix'] -or $null -eq $Product.Settings['Msix']) { return $steps }
+    if ($Product.Options['SkipMsix'] -or $Product.Options['PgoTrain'] -or $null -eq $Product.Settings['Msix']) { return $steps }
     if ($Product.Selected -contains $Product.ProductRow) { return $steps + @(New-CmakeProductStep 'MSIX packaging' 'Msix' $Product.ProductRow $true) }
     return $steps + @(New-CmakeProductStep "DEBUG: MSIX packaging skipped because $($Product.ProductRow) was not selected." 'Log')
+}
+
+<#
+.SYNOPSIS
+    KATAGLYPHIS_PGO for a configuration: empty off Pgo.Row, GENERATE under -PgoTrain, USE when the profile exists, else OFF.
+.DESCRIPTION
+    A cross build stays OFF: its profile would come from the host's architecture, not the target's.
+#>
+function Get-CmakeProductPgoMode {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][pscustomobject]$Product, [Parameter(Mandatory)][string]$Name)
+    if ($Name -ne (Get-ConfigValue -Config $Product.Settings -Path 'Pgo.Row')) { return '' }
+    if ($Product.Options['PgoTrain']) { return 'GENERATE' }
+    if (-not $Product.IsCross -and (Test-Path -LiteralPath $Product.PgoProfile -PathType Leaf)) { return 'USE' }
+    return 'OFF'
 }
 
 <#
@@ -389,11 +450,18 @@ function Get-CmakeProductConfigureArgs {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][pscustomobject]$Product, [Parameter(Mandatory)][pscustomobject]$Row, [string[]]$HookArgs = @())
     $staged = $Product.StageTests -and $Row.Name -eq $Product.ProductRow
+    $covered = $Product.Options['Coverage'] -and $Row.Name -eq (Get-ConfigValue -Config $Product.Settings -Path 'Tests.Row')
+    $pgo = Get-CmakeProductPgoMode -Product $Product -Name $Row.Name
     $flags = @{}
     foreach ($name in Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigureArgs') { $flags[$name] = $true }
     return @(
         $Row.ConfigureArgs
         $HookArgs
+        if ($covered) { Get-CmakeProductList -Config $Product.Settings -Path 'Coverage.ConfigureArgs' }
+        # A mode on every Pgo.Row configure, so a reused build tree never keeps the cached one of an earlier run.
+        if ($pgo) { "-DKATAGLYPHIS_PGO=$pgo" }
+        if ($pgo -eq 'GENERATE') { Get-CmakeProductList -Config $Product.Settings -Path 'Pgo.ConfigureArgs' }
+        if ($pgo -eq 'USE') { "-DKATAGLYPHIS_PGO_PROFILE=$($Product.PgoProfile.Replace('\', '/'))" }
         if ($staged) { Get-CmakeProductList -Config $Product.Settings -Path 'StageTests.ConfigureArgs' }
         if ($staged -and $Product.IsCross) { Get-CmakeProductList -Config $Product.Settings -Path 'StageTests.CrossConfigureArgs' }
         Get-CrossConfigureArgs -Arch $Product.Arch @flags
@@ -596,11 +664,25 @@ function Invoke-CmakeProductRowBuild([pscustomobject]$Product, [pscustomobject]$
     }
     $log = Get-CmakeProductBuildLog -Product $Product -Row $row
     if ($log) { $build['BuildOutputLog'] = $log }
+    Write-CmakeProductPgoMode -Product $Product -Row $row
     # No -S is passed, so the preset's sourceDir applies and the workspace must be the current directory.
     Push-Location -LiteralPath $Product.Workspace
     try { Invoke-CmakeConfigureAndBuild @build } finally { Pop-Location }
     $null = Invoke-CmakeProductHook -Product $Product -Point 'PostBuild' -Row $row.Name
-    if ($row.Name -eq $Product.ProductRow) { Invoke-CmakeProductPackage -Product $Product -Row $row }
+    if ($row.Name -eq $Product.ProductRow -and -not $Product.Options['PgoTrain']) { Invoke-CmakeProductPackage -Product $Product -Row $row }
+}
+
+# The log names the profile a build read, and warns when Pgo.Row builds without one.
+function Write-CmakeProductPgoMode([pscustomobject]$Product, [pscustomobject]$Row) {
+    $context = $Product.Context
+    switch (Get-CmakeProductPgoMode -Product $Product -Name $Row.Name) {
+        'GENERATE' { Write-BuildLog -Context $context -Message "PGO: $($Row.Name) is instrumented; the training merges into $($Product.PgoProfile)" }
+        'USE' { Write-BuildLog -Context $context -Message "PGO: $($Row.Name) reads $($Product.PgoProfile)" }
+        'OFF' {
+            $why = if ($Product.IsCross) { "a cross build reads no profile trained on the host" } else { "no profile at $($Product.PgoProfile)" }
+            Write-BuildLogWarning -Context $context -Message "PGO: $($Row.Name) builds without PGO: $why"
+        }
+    }
 }
 
 function Invoke-CmakeProductCensus([pscustomobject]$Product, [pscustomobject]$Step) {
@@ -646,23 +728,124 @@ function Invoke-CmakeProductTests([pscustomobject]$Product, [pscustomobject]$Ste
     # The hub logs sanitizer reports to files beside the tests; a later log_path wins, so they reach ctest's output.
     $asan = Get-ConfigValue -Config $Product.Settings -Path 'Tests.AsanOptions'
     if ($asan) { $environment['ASAN_OPTIONS'] = $asan }
+    if ($Product.Options['Coverage']) { $environment['LLVM_PROFILE_FILE'] = Initialize-CmakeProductProfileDir (Get-CmakeProductCoverageProfileDir $row) }
     Invoke-WithProcessEnvironment -Environment $environment -ScriptBlock {
         Invoke-CtestDiscoveredTests -Context $Product.Context -BuildRoot $row.BuildPath -Configuration $row.Configuration -RuntimeFlavor 'Clang'
     }
 }
 
+function Get-CmakeProductCoverageProfileDir([pscustomobject]$Row) { return Join-Path $Row.BuildPath 'coverage-profiles' }
+
+# An empty profile directory and the LLVM_PROFILE_FILE into it; %p and %m keep parallel processes and binaries apart.
+function Initialize-CmakeProductProfileDir([string]$Path) {
+    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+    $null = New-Item -ItemType Directory -Force -Path $Path
+    return Join-Path $Path '%p-%m.profraw'
+}
+
+# Every profile under Path merged into Output; Missing is thrown before llvm-profdata runs when no process wrote one.
+function Merge-CmakeProductProfraw([pscustomobject]$Product, [string]$Path, [string]$Output, [string]$Missing, [string[]]$Flags = @()) {
+    $profiles = @(Get-ChildItem -LiteralPath $Path -Filter '*.profraw' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    if ($profiles.Count -eq 0) { throw $Missing }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Output)
+    $null = Invoke-BuildExternal -Context $Product.Context -File (Resolve-CmakeProductLlvmTool $Product 'llvm-profdata') -Parameters (@('merge') + $Flags + $profiles + @('-o', $Output))
+    return $profiles.Count
+}
+
+# The LLVM tool beside the configured clang, or the one on PATH when Build.LlvmBinPath names none.
+function Resolve-CmakeProductLlvmTool([pscustomobject]$Product, [string]$Name) {
+    if ($Product.LlvmBinPath) {
+        $path = Join-Path $Product.LlvmBinPath "$Name.exe"
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+    return $Name
+}
+
+# The TOTAL row's line cover, the tenth column of llvm-cov report: regions (3), functions (3), lines (3).
+function Get-CmakeProductCoverageLinePercent([string[]]$Report) {
+    $total = @($Report | Where-Object { $_ -match '^TOTAL\s' }) | Select-Object -Last 1
+    if (-not $total) { throw 'llvm-cov report printed no TOTAL row' }
+    $fields = @(-split $total)
+    if ($fields.Count -lt 10 -or $fields[9] -notmatch '^([0-9.]+)%$') { throw "llvm-cov report's TOTAL row has no line cover: $total" }
+    return [double]$Matches[1]
+}
+
+<#
+.SYNOPSIS
+    Merges Tests.Row's profiles and writes the line cover of Coverage.Objects under <LogDir>\coverage.
+.DESCRIPTION
+    coverage.profdata, report.txt (llvm-cov report) and coverage.lcov; Coverage.IgnoreRegex leaves files out of both. A run
+    that wrote no profile, a missing object, or line cover under Coverage.MinLinePercent throws.
+#>
+function Invoke-CmakeProductCoverage([pscustomobject]$Product, [pscustomobject]$Step) {
+    $context = $Product.Context
+    $coverage = $Product.Settings['Coverage']
+    $row = $Product.Rows[$Step.Row]
+    $found = [ordered]@{}
+    foreach ($name in @($coverage['Objects'])) { $found[$name] = Resolve-TestExecutable -BuildRoot $row.BuildPath -ExecutableName $name }
+    $missing = @($found.Keys | Where-Object { -not $found[$_] })
+    if ($missing.Count -gt 0) { throw "Coverage.Objects not in $($row.BuildPath): $($missing -join ', ')" }
+    $objects = @($found.Values)
+    $logs = if ([IO.Path]::IsPathRooted($Product.LogDir)) { $Product.LogDir } else { Join-Path $Product.Workspace $Product.LogDir }
+    $out = Join-Path $logs 'coverage'
+    $null = New-Item -ItemType Directory -Force -Path $out
+    $profdata = Join-Path $out 'coverage.profdata'
+    $raw = Get-CmakeProductCoverageProfileDir $row
+    $count = Merge-CmakeProductProfraw $Product $raw $profdata "No test wrote a profile under $raw; does Coverage.ConfigureArgs instrument $($Step.Row)?" @('-sparse')
+    $common = @($objects[0]) + @($objects | Select-Object -Skip 1 | ForEach-Object { '-object', $_ }) + @("-instr-profile=$profdata")
+    if ($coverage['IgnoreRegex']) { $common += "-ignore-filename-regex=$($coverage['IgnoreRegex'])" }
+    $cov = Resolve-CmakeProductLlvmTool $Product 'llvm-cov'
+    $report = [System.Collections.Generic.List[string]]::new()
+    $null = Invoke-BuildExternal -Context $context -File $cov -Parameters (@('report') + $common) -OutputBuffer $report
+    [IO.File]::WriteAllLines((Join-Path $out 'report.txt'), [string[]]$report)
+    # The lcov text runs to megabytes, so it goes to its file and not line by line through the build log.
+    $lcov = Join-Path $out 'coverage.lcov'
+    Write-BuildLog -Context $context -Message "CMD: $cov export -format=lcov $($common -join ' ') > $lcov"
+    & $cov export -format=lcov @common > $lcov
+    if ($LASTEXITCODE -ne 0) { throw "llvm-cov export exited $LASTEXITCODE" }
+    $percent = Get-CmakeProductCoverageLinePercent $report
+    Write-BuildLog -Context $context -Message "Coverage: $percent% of lines over $($objects.Count) binaries from $count profiles; $out"
+    $floor = $coverage['MinLinePercent']
+    if ($null -ne $floor -and $percent -lt [double]$floor) { throw "Line cover $percent% is under Coverage.MinLinePercent $floor%" }
+}
+
+<#
+.SYNOPSIS
+    Runs each Pgo.Train binary in the instrumented Pgo.Row and merges their profiles into the one the next build reads.
+.DESCRIPTION
+    A missing binary, a failed run or a run that wrote no profile throws, so a stale profile is never replaced by nothing.
+#>
+function Invoke-CmakeProductPgoTrain([pscustomobject]$Product, [pscustomobject]$Step) {
+    $context = $Product.Context
+    $row = $Product.Rows[$Step.Row]
+    $train = @($Product.Settings['Pgo']['Train'])
+    # Every binary first, so one missing fails before any run spends its time, and the refusal names them all.
+    $runs = @($train | ForEach-Object { [pscustomobject]@{ Name = $_['Exe']; Exe = (Resolve-TestExecutable -BuildRoot $row.BuildPath -ExecutableName $_['Exe']); Parameters = @($_['Args'] | Where-Object { $_ }) } })
+    $absent = ($runs | Where-Object { -not $_.Exe } | ForEach-Object Name) -join ', '
+    if ($absent) { throw "Pgo.Train binaries not in $($row.BuildPath): $absent; does Pgo.ConfigureArgs build them?" }
+    $dir = Join-Path $row.BuildPath 'pgo-profiles'
+    $environment = @{ LLVM_PROFILE_FILE = Initialize-CmakeProductProfileDir $dir }
+    foreach ($run in $runs) { Invoke-CmakeProductBuildBinary $Product $row $run.Exe $run.Parameters $environment }
+    $count = Merge-CmakeProductProfraw $Product $dir $Product.PgoProfile "No training run wrote a profile under $dir; does KATAGLYPHIS_PGO reach $($Step.Row)'s targets?"
+    Write-BuildLog -Context $context -Message "PGO: $count profiles from $($train.Count) runs merged into $($Product.PgoProfile)"
+}
+
+# From the configuration's build dir, where a binary's relative inputs and outputs live.
+function Invoke-CmakeProductBuildBinary([pscustomobject]$Product, [pscustomobject]$Row, [string]$Exe, [string[]]$Parameters, [hashtable]$Environment = @{}) {
+    Push-Location -LiteralPath $Row.BuildPath
+    try { Invoke-WithProcessEnvironment -Environment $Environment -ScriptBlock { $null = Invoke-BuildExternal -Context $Product.Context -File $Exe -Parameters $Parameters } }
+    finally { Pop-Location }
+}
+
 function Invoke-CmakeProductBenchmarks([pscustomobject]$Product, [pscustomobject]$Step) {
     $row = $Product.Rows[$Step.Row]
     $benchmarks = $Product.Settings['Benchmarks']
-    Push-Location -LiteralPath $row.BuildPath
-    try {
-        $exe = Resolve-TestExecutable -BuildRoot $row.BuildPath -ExecutableName $benchmarks['Exe']
-        if (-not $exe) {
-            Write-BuildLog -Context $Product.Context -Message 'Benchmark executable not found. Skipping benchmark run.'
-            return
-        }
-        $null = Invoke-BuildExternal -Context $Product.Context -File $exe -Parameters @($benchmarks['Args'] | Where-Object { $_ })
-    } finally { Pop-Location }
+    $exe = Resolve-TestExecutable -BuildRoot $row.BuildPath -ExecutableName $benchmarks['Exe']
+    if (-not $exe) {
+        Write-BuildLog -Context $Product.Context -Message 'Benchmark executable not found. Skipping benchmark run.'
+        return
+    }
+    Invoke-CmakeProductBuildBinary $Product $row $exe @($benchmarks['Args'] | Where-Object { $_ })
 }
 
 # The install tree plus the DLL closure a clean machine lacks; packages\ gets the installers, arm64's NSIS stub included.

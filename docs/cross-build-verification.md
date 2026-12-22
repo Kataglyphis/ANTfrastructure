@@ -212,17 +212,15 @@ write lands. The harness, `run-tests.sh` and `verify_mutations.py` each set a pr
 `test-gitconfig-isolation.sh` proves the three under a fake `HOME`; it misses `--system` and
 a write to `~/.gitconfig` by path.
 
-**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a
-POSIX `python3`, `jq`. Such a suite says so with `t_skip_unless <what> <cmd…>`
-after sourcing the harness. On Git Bash that prints `SKIP [suite] this host
-lacks <what>` and exits 77, and `run-tests.sh` lists the suite as skipped. On
+**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a POSIX `python3`, `jq`.
+Such a suite says so with `t_skip_unless <what> <cmd…>` after sourcing the harness; the reason names a missing tool or fixture-embedded absolute paths. On Git Bash it prints `SKIP [suite] this host lacks <what>`, exits 77, and `run-tests.sh` lists the suite as skipped. On
 Linux the same line fails the suite, so CI never runs less than it claims. When
-only one case needs it, `t_needs <what> <cmd…>` right after its `t_case` waives
-that case's failures, and `t_summary` prints how many it waived. The probes are
-`t_posix_symlinks`, `t_posix_modes`, `t_posix_python` and `t_is_elf`.
+one case needs it, `t_needs <what> <cmd…>` after its `t_case` waives
+that case's failures; `t_summary` prints how many. Probes:
+`t_posix_symlinks`, `t_posix_modes`, `t_posix_python`, `t_is_elf`.
 `test-host-skips.sh` holds both verdicts to that split. A Windows-only failure
 in the code under test is a bug, not a skip. Two gates printed `linux\scripts\…`
-there, and they print POSIX paths now.
+there; they print POSIX paths now.
 
 **Scripts that end in `main "$@"` cannot be sourced.** Several subjects are
 executables, not libraries. The idiom is to cut the region under test out with

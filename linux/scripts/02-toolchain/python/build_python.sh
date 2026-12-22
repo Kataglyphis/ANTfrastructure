@@ -34,6 +34,9 @@ source_module compiler-cache.sh
 # The CPython dev-package table package-lists.sh and smoke-toolchain.sh also read.
 source_module cpython-dev-packages.sh
 
+# common.sh exports every pin, and with this one set CPython's configure links libpython into every extension. docs/linux-cross-failures.md#could-not-run-sizeof-test-binary
+unset ANDROID_API_LEVEL
+
 install_err_trap
 
 PYTHON_VERSION="${PYTHON_VERSION:-${1:?usage: build_python.sh <X.Y.Z>, versions.env PYTHON_VERSION}}"
@@ -516,7 +519,7 @@ python_cross_scrub_sysconfig() {
   done < <(python_sysconfig_text_files "${dir}")
 }
 
-# A cross sysconfig that still names the cache fails the stage: the bare word, or the launcher's exact text.
+# A cross sysconfig fails the stage when it names the cache, by word or by the launcher's exact text, or links libpython.
 python_cross_verify_sysconfig() {
   local dir="$1" launcher="$2" f rc=0
   while IFS= read -r f; do
@@ -524,9 +527,9 @@ python_cross_verify_sysconfig() {
       printf 'ERROR: %s names the compiler cache launcher %s\n' "${f}" "${launcher}" >&2
       rc=1
     fi
-    python_sysconfig_names_cache "${f}" || rc=1
+    python_sysconfig_file_clean "${f}" || rc=1
   done < <(python_sysconfig_text_files "${dir}")
-  [ "${rc}" -eq 0 ] || err "cross sysconfig under ${dir} still names the compiler cache"
+  [ "${rc}" -eq 0 ] || err "cross sysconfig under ${dir} names the compiler cache or links libpython"
 }
 
 # The module is the target's sysconfig: the consumers read it, so a stage without it fails here.
@@ -640,7 +643,7 @@ python_build_native_variant() {
   ./configure --enable-shared "${_pgo_args[@]}" "${_lto_args[@]}" "${PY_CONFIGURE_EXTRA[@]}" --prefix="${PY_PREFIX}"
   make -j"$(compute_jobs_with_mem_cap "" 2500)"
   make altinstall
-  # The scrub restores the compiler; the gate fails the build if a cache name survives it.
+  # The scrub restores the compiler; the gate fails the build on a cache name that survives it, and on a linked libpython.
   python_scrub_sysconfig_cache "${PY_PREFIX}/lib/python${PY_LDVERSION}"
   python_verify_sysconfig_clean "${PY_PREFIX}/lib/python${PY_LDVERSION}"
 

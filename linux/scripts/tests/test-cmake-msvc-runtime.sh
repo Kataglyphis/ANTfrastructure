@@ -28,17 +28,9 @@ runs() {
   cmake_fixture_output "$(msvc_body "$1")" >/dev/null 2>&1
 }
 
-# joined <text>: the text on one line, since CMake wraps its error blocks at its own width.
-joined() {
-  printf '%s\n' "$1" | tr '\n' ' ' | tr -s ' '
-}
-
-# refused <cmake body> <text>: the configure fails, and its output names the text once joined onto one line.
+# refused <cmake body> <text>: the msvc body refuses with the text.
 refused() {
-  local out rc=0
-  out="$(cmake_fixture_output "$(msvc_body "$1")" 2>&1)" || rc=$?
-  t_assert_eq 1 "${rc}" "the configure fails for: $2"
-  t_assert_ok grep -q -F "$2" <(joined "${out}")
+  cmake_fixture_refused "$(msvc_body "$1")" "$2"
 }
 
 # probe_body <lines...>: the lines, then a's runtime as ARG<...> after force has run.

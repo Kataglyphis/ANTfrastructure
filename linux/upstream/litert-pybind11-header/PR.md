@@ -6,7 +6,7 @@
 | Base | `65252ed814`, 2026-12-18 |
 | Patch | [`0001-Fetch-pybind11_lib.h-for-the-CMake-Python-wheel.patch`](0001-Fetch-pybind11_lib.h-for-the-CMake-Python-wheel.patch) |
 | Gates | Google CLA |
-| Status | posted as draft, [#13371](https://github.com/google-ai-edge/LiteRT/pull/13371); CLA signed |
+| Status | posted as [#13371](https://github.com/google-ai-edge/LiteRT/pull/13371); CLA signed |
 
 The commit message is the description. Nothing to add.
 

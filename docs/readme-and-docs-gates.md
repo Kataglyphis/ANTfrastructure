@@ -200,15 +200,14 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 | `headings` | the numbered headings of `shared/templates/AGENTS.md.template` missing or out of order |
 | `duplicate-line` | a line over 40 characters repeated verbatim |
 | `docs-page` | a `.md` or `.rst` page under `[docs] source`, outside `_`-prefixed directories, that `[docs] build_list` does not list by path or toctree entry |
+| `backlog-done` | a finished `- [x]` row in `BACKLOG.md`; a ticked step inside an open row may stay |
 | `backlog-lai` | an open `LAI-` ID of the pinned hub's [`language-ai.md`](language-ai.md) missing from `BACKLOG.md`, for the repo its letter maps to (A AccelerANTgine, O OxidANT, P OrchestrANT, F OmniAccelerANT, from the `origin` remote's name) |
 | `parity-*` | a consumer's parity manifest or support matrix page that breaks [the parity rules](#parity-manifest-parity) |
 
 - **Where it runs.** In the four AI consumers through `run-lint-gates.sh --agents-drift` and
   `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
-  `agents-drift`, which only runs `duplicate-line` over the hub's `AGENTS.md`: the rulebook has no
-  numbered sections.
-- **Moving a list out of `AGENTS.md`.** A consumer may keep the unit list and the workflow and
-  console-script list on a docs page instead of in sections 1 and 5:
+  `agents-drift`, which only runs `duplicate-line` over the hub's `AGENTS.md`.
+- **Moving a list out of `AGENTS.md`.** A consumer may keep the lists of sections 1 and 5 on a docs page:
 
   ```toml
   [agents]
@@ -218,8 +217,7 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 
   With a key set, the gate reads that page instead of the section, and the section must link the
   page with a Markdown link; a bare path is no link. An unknown key, or a page that is not there,
-  stops the gate with exit 2. Without the table nothing changes, so a hub pin move breaks no
-  consumer.
+  stops the gate with exit 2. Without the table nothing changes.
 - **Not covered.** Prose accuracy: a stale sentence that still names the right file passes. A
   name counts wherever it stands in its section or page, and a CMake target built from a variable
   no literal `set()` or `project()` defines is not counted. The gate does not check that the

@@ -167,6 +167,14 @@ t_assert_eq 2 "$(t_rc _grade "${d}")" "a malformed manifest"
 }
 
 _group_backlog() {
+t_case "a finished row fails at its line; one step ticked inside an open row does not"
+d="$(_copy)"; printf -- '- [ ] open\n  - [x] its first step\n- `- [x]` completed\n' >> "${d}/BACKLOG.md"
+t_assert_eq 0 "$(t_rc _grade "${d}")" "an open row with a ticked step, and the protocol's own mention"
+printf -- '- [x] **R-3: done row**\n  its body\n' >> "${d}/BACKLOG.md"
+_red "${d}" backlog-done "delete the finished row"
+t_assert_contains "$(_grade "${d}" 2>&1)" "BACKLOG.md:6" "the row's line"
+sed -i 's/^- \[x\]/- [X]/' "${d}/BACKLOG.md"
+_red "${d}" backlog-done "delete the finished row"
 t_case "an open LAI ID of this repo's letter must be in BACKLOG.md; Done, foreign letters and prose mentions are not"
 d="$(_copy)"; printf -- '- LAI-O4\n' > "${d}/BACKLOG.md"
 _red "${d}" backlog-lai "open LAI-O5"
@@ -261,7 +269,7 @@ _parity() {
   local d; d="$(_copy)"
   printf '\n[parity]\nmanifest = "parity.toml"\nmatrix = "guide/matrix.md"\n' >> "${d}/quality-report.toml"
   printf 'guide/matrix.md|matrix|Matrix\n' >> "${d}/docs.list"
-  printf -- '- [ ] **R-1: open row**\n- [x] **R-2: done row**\n' >> "${d}/BACKLOG.md"
+  printf -- '- [ ] **R-1: open row**\n' >> "${d}/BACKLOG.md"
   printf 'void check_frame(void);\n' > "${d}/Src/mod/frame_test.c"
   cat > "${d}/parity.toml" <<'TOML'
 schema_version = 1
@@ -326,7 +334,7 @@ _red "${d}" parity-cell "lin C2 n/a needs only"
 d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = "R-1", approved = "owner 2026-11-30"/' "${d}/parity.toml"
 _red "${d}" parity-cell "web C2 approves nothing"
 t_case "a gap must name a row the backlog keeps open"
-d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = ["R-2"]/' "${d}/parity.toml"
+d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = ["R-2"]/' "${d}/parity.toml"; printf -- '- [x] **R-2: done row**\n' >> "${d}/BACKLOG.md"
 _red "${d}" parity-gap "web C2: gap R-2 is no open row"
 d="$(_parity)"; sed -i 's/gap = \["R-1"\]/gap = ["R-9"]/' "${d}/parity.toml"
 _red "${d}" parity-gap "web C2: gap R-9 is no open row"

@@ -385,16 +385,17 @@
   "class": "workaround",
   "importance": "`int()` fails on a dotted NDK revision",
   "status": {
-   "state": "filed",
+   "state": "wont-file",
    "refs": [
     {
      "ref": "tensorflow/tensorflow#131532",
-     "upstream": "open"
+     "upstream": "closed"
     }
-   ]
+   ],
+   "note": "TensorFlow closed #131532 as low priority"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "address feedback on #131532",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-litert.md#wl17"
   ]

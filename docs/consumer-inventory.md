@@ -77,6 +77,8 @@ declared shared copies only after the shared-config drift checker passes. A
 consumer such as DocumANTation needs no Hub submodule to be measured. The list
 must contain the Hub and every active owned nonfork repo must have a declared
 checkout; missing entries and broken inputs fail. Findings remain advisory.
+CI marks private repositories in that list. The scan prints no marked name.
+The run log and the integrity issue are public.
 
 To reproduce the report with sibling local checkouts, run:
 

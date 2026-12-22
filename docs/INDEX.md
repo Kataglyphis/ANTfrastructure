@@ -60,6 +60,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
+| A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
@@ -84,6 +85,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The riscv64 RVA23 floor | [`riscv64-rva23-baseline.md`](riscv64-rva23-baseline.md) |
 | riscv64 consumer lanes: build on amd64, test under QEMU | [`riscv64-cross-test-lanes.md`](riscv64-cross-test-lanes.md) |
 | riscv64 `/opt/venv` parity | [`riscv64-venv-parity.md`](riscv64-venv-parity.md) |
+| riscv64 uv cache seed: the free-threaded Meson loader path | [`riscv64-uv-cache-seed.md`](riscv64-uv-cache-seed.md) |
 | onnxruntime-genai on riscv64 | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | IREE's two-stage cross build | [`iree-two-stage-build.md`](iree-two-stage-build.md) |
 | QNN and QAIRT on Linux arm64 | [`qnn-linux.md`](qnn-linux.md) |
@@ -163,6 +165,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Capping what a push proves on a slow host | [`push-budget.md`](push-budget.md) |
 | Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |

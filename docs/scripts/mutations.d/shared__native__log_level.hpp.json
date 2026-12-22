@@ -46,5 +46,21 @@
   "replace": "{ return release_build ? Level::Warning : Level::Debug; }",
   "test": "bash linux/scripts/tests/test-log-level.sh",
   "why": "A debug build keeps every message by default; a debug default drops the trace lines BeschleunigerBallett keeps today."
+ },
+ {
+  "id": "lib.log-level-spdlog-error",
+  "target": "shared/native/log_level.hpp",
+  "find": "        return SpdlogLevel::err;\n",
+  "replace": "        return SpdlogLevel::critical;\n",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "an error logged as critical would pass a threshold of critical that must drop it"
+ },
+ {
+  "id": "lib.log-level-spdlog-off",
+  "target": "shared/native/log_level.hpp",
+  "find": "    return SpdlogLevel::off;\n",
+  "replace": "    return SpdlogLevel::critical;\n",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "a log switched off would still write critical messages"
  }
 ]

@@ -204,7 +204,7 @@ class PinAdvisoryTests(unittest.TestCase):
             )
             self.assertIn("PIN:<late>:", stdout(result))
             self.assertIn(":SCOPE:<UNSET>", stdout(result))
-            self.assertEqual("ARCH\n" * 3 if subject == "ff" else "", stderr(result))
+            self.assertEqual("ARCH\n" * 2 if subject == "ff" else "", stderr(result))
 
     def test_pin_target_query_is_lazy(self) -> None:
         for provider, cross in itertools.product(
@@ -213,7 +213,7 @@ class PinAdvisoryTests(unittest.TestCase):
             result = run(
                 "ff", True, "direct", "before", provider, 23, cross, trace=True
             )
-            expected = 0 if not cross else (2 if provider == "missing" else 3)
+            expected = 0 if not cross else (1 if provider == "missing" else 2)
             self.assertEqual(expected, result[3])
 
     def test_gstreamer_target_fallback_and_amd64_gate(self) -> None:

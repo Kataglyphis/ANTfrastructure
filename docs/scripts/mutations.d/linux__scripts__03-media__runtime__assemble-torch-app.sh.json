@@ -262,5 +262,13 @@
   "replace": "; then\n",
   "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
   "why": "the amd64 extras' other packages (captum) must still install beside the chain torch"
+ },
+ {
+  "id": "wheels.riscv64-docs-dartdoc-constraint",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    if uv pip install --constraints \"${_constraints}\" \"${APP_DIR}[docs]\"; then",
+  "replace": "    if uv pip install \"${APP_DIR}[docs]\"; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without the renderer constraint the riscv64 docs resolver picks a myst-parser that the later markdown-it-py pin breaks"
  }
 ]

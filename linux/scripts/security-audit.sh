@@ -97,17 +97,6 @@ export_base_lockfiles() {
   done
 }
 
-# cargo_security_checks.sh gates in each Rust repo's own lane; here its verdict is recorded.
-run_cargo_checks() {
-  local out="$1" lock rc
-  for lock in "${LOCKFILES[@]}"; do
-    [ "$(basename "${lock}")" = Cargo.lock ] || continue
-    command -v cargo >/dev/null 2>&1 || err "cargo is not on PATH, so ${lock} cannot be graded by cargo_security_checks.sh"
-    rc=0
-    ( cd "${ROOT}/$(dirname "${lock}")" && bash "${SCRIPTS}/02-toolchain/rust/cargo_security_checks.sh" ) || rc=$?
-    printf '%s\t%s\n' "${lock}" "${rc}" >> "${out}"
-  done
-}
 
 osv_scanner_resolve
 mapfile -t LOCKFILES < <(tracked_lockfiles)
@@ -115,7 +104,7 @@ echo "== security audit under ${ROOT}: osv-scanner ${OSV_SCANNER_REPORTED}, mode
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 printf '%s\n' "${LOCKFILES[@]}" > "${WORK}/lockfiles"
-: > "${WORK}/cargo.tsv"
+
 if [ "${#LOCKFILES[@]}" -eq 0 ]; then
   printf '{"results": []}\n' > "${WORK}/osv.json"
 else
@@ -126,10 +115,10 @@ else
   # osv-scanner exits 1 when it found vulnerabilities; every other nonzero status is a failed scan.
   if [ "${rc}" -gt 1 ]; then cat "${WORK}/osv.log" >&2; err "osv-scanner exited ${rc}"; fi
   [ -s "${WORK}/osv.json" ] || { cat "${WORK}/osv.log" >&2; err "osv-scanner wrote no JSON"; }
-  run_cargo_checks "${WORK}/cargo.tsv"
+
 fi
 grade=(--osv "${WORK}/osv.json" --root "${ROOT}" --lockfiles "${WORK}/lockfiles" --mode "${MODE}"
-  --cargo "${WORK}/cargo.tsv" --scanner-version "${OSV_SCANNER_REPORTED}" --output "${OUTPUT}")
+  --scanner-version "${OSV_SCANNER_REPORTED}" --output "${OUTPUT}")
 if [ "${MODE}" = gate ]; then
   mkdir -p "${WORK}/base"
   export_base_lockfiles "${WORK}/base"

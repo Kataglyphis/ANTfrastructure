@@ -26,6 +26,19 @@ cmake_fixture_output() {
   return "${rc}"
 }
 
+# cmake_fixture_joined <text>: the text on one line, since CMake wraps its error blocks at its own width.
+cmake_fixture_joined() {
+  printf '%s\n' "$1" | tr '\n' ' ' | tr -s ' '
+}
+
+# cmake_fixture_refused <cmake body> <text>: the configure fails, and its output names the text once joined onto one line.
+cmake_fixture_refused() {
+  local out
+  # A configure that passes leaves nothing to name the text, so it fails the assertion too.
+  out="$(cmake_fixture_output "$1" 2>&1)" && out=''
+  t_assert_contains "$(cmake_fixture_joined "${out}")" "$2" "the configure refuses"
+}
+
 # cmake_fixture_hardening_module: CMake text that includes Hardening.cmake with its compiler probes stubbed.
 cmake_fixture_hardening_module() {
   printf '%s\n' "include(\"$(cmake_fixture_module_root --native)/Hardening.cmake\")" \

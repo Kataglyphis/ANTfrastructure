@@ -14,5 +14,21 @@
   "replace": "s?ccache(NEVER[[:space:]",
   "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
   "why": "a gate that matches no launcher passes a leaked sysconfig; the text-file check must fail on a name alone"
+ },
+ {
+  "id": "python.sysconfig-gate-refuses-a-linked-libpython",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "python_sysconfig_links_libpython \"$1\" || rc=1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the next leak of an Android setting into configure must stop the toolchain stage, not a wrapper build hours later"
+ },
+ {
+  "id": "python.sysconfig-gate-passes-an-empty-libpython",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "[[:space:]]*[^[:space:]\\\"']+\" \"$1\")\" || return 0",
+  "replace": "[[:space:]]*[^[:space:]\\\"']*\" \"$1\")\" || return 0",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "an empty LIBPYTHON is what a Linux configure writes; a gate that refuses it stops every toolchain build"
  }
 ]

@@ -8,6 +8,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 
+# See docs/mutation-gate.md#the-mutation-gate-mutations.
+def assert_write_within_root(root: Path, file_path: Path) -> None:
+    """Refuse a write through a symlink that resolves outside root."""
+    if not file_path.resolve(strict=False).is_relative_to(root.resolve(strict=True)):
+        raise SystemExit(f"refusing to write outside {root} through symlink: {file_path}")
+
+
 def transform_value(value: str, transform: str) -> str:
     if transform == "raw":
         return value
@@ -38,7 +45,9 @@ def _unquote(value: str) -> str:
     return value
 
 
-def _rewrite_lines(file_path: Path, dry_run: bool, rewrite: Callable[[str], str | None]) -> bool:
+def _rewrite_lines(
+    root: Path, file_path: Path, dry_run: bool, rewrite: Callable[[str], str | None]
+) -> bool:
     """Rewrite lines for which rewrite(line) returns one, keeping each file's frozen EOL (newline=''); True if anything changed."""
     with open(file_path, encoding="utf-8", newline="") as fh:
         lines = fh.read().splitlines(keepends=True)
@@ -51,6 +60,7 @@ def _rewrite_lines(file_path: Path, dry_run: bool, rewrite: Callable[[str], str 
         if not dry_run:
             lines[i] = new_line
     if not dry_run and changed:
+        assert_write_within_root(root, file_path)
         with open(file_path, "w", encoding="utf-8", newline="") as fh:
             fh.write("".join(lines))
     return changed
@@ -92,7 +102,9 @@ def _resolve_value_default(line: str, versions: dict[str, str]) -> str | None:
     return line[: m.start(2)] + expected + line[m.end(2):]
 
 
-def _update_script_defaults_inner(file_path: Path, versions: dict[str, str], dry_run: bool) -> bool:
+def _update_script_defaults_inner(
+    root: Path, file_path: Path, versions: dict[str, str], dry_run: bool
+) -> bool:
     """Return True if file needs updating (or was updated when not dry_run)."""
     def rewrite(line: str) -> str | None:
         if "Get-SourceBuildVersion" not in line:
@@ -115,13 +127,13 @@ def _update_script_defaults_inner(file_path: Path, versions: dict[str, str], dry
             return None
         return line[: m_def.start(1)] + expected + line[m_def.end(1):]
 
-    return _rewrite_lines(file_path, dry_run, rewrite)
+    return _rewrite_lines(root, file_path, dry_run, rewrite)
 
 
 def check_script_defaults(root: Path, versions: dict[str, str]) -> int:
     stale = []
     for path in script_default_target_files(root):
-        if _update_script_defaults_inner(path, versions, dry_run=True):
+        if _update_script_defaults_inner(root, path, versions, dry_run=True):
             stale.append(str(path.relative_to(root)))
     if stale:
         print("Windows build-script -DefaultValue pins are stale:", file=sys.stderr)
@@ -136,7 +148,7 @@ def check_script_defaults(root: Path, versions: dict[str, str]) -> int:
 def write_script_defaults(root: Path, versions: dict[str, str]) -> int:
     changed = []
     for path in script_default_target_files(root):
-        if _update_script_defaults_inner(path, versions, dry_run=False):
+        if _update_script_defaults_inner(root, path, versions, dry_run=False):
             changed.append(str(path.relative_to(root)))
     if changed:
         print("Synced Windows build-script -DefaultValue pins in:")

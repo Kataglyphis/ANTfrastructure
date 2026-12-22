@@ -177,7 +177,7 @@ if is_cross && [ "$(cross_target_arch 2>/dev/null || true)" = "riscv64" ]; then
     fi
 fi
 
-# riscv64 OpenCV's vendored libpng fails its RVV probe; a PIC static one links into imgcodecs with no extra runtime .so.
+# riscv64 OpenCV's vendored libpng 1.6.57 has CVE-2026-46675; a newer PIC static one links into imgcodecs with no runtime .so.
 if is_cross && [ "$(cross_target_arch 2>/dev/null || true)" = "riscv64" ]; then
     _png_triplet="$(cross_target_triplet 2>/dev/null || true)"
     _png_ver="${LIBPNG_VERSION:?opencv install-deps.sh: LIBPNG_VERSION unset}"

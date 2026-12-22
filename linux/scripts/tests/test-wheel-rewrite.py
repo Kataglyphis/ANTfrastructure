@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Verify compression, RECORD quoting and failure atomicity on actual wheel archives."""
+"""Verify the wheel rewrite on actual archives, and the compiler setup and commands of the Cython build."""
 import csv
 import io
 import runpy
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 HELPER = Path(__file__).resolve().parents[3] / "shared/python/kataglyphis_wheel.py"
-rewrite_wheel = runpy.run_path(str(HELPER))["rewrite_wheel"]
+MODULE = runpy.run_path(str(HELPER))
+rewrite_wheel = MODULE["rewrite_wheel"]
 
 
 class WheelRewriteTests(unittest.TestCase):
@@ -51,6 +55,84 @@ class WheelRewriteTests(unittest.TestCase):
                 rewrite_wheel(path, (".py",))
             self.assertEqual(path.read_bytes(), original)
             self.assertEqual(list(Path(directory).iterdir()), [path])
+
+
+class _BuildExt:
+    plat_name = "win-amd64"
+    compiler: SimpleNamespace
+
+    def build_extension(self, ext: object) -> None:
+        self.built = (ext, self.compiler.cc, self.compiler.linker, self.compiler.linker_so)
+
+
+class _BdistWheel:
+    dist_dir = "dist"
+
+    def run(self) -> None:
+        with zipfile.ZipFile(Path(self.dist_dir) / "pkg.whl", "w") as archive:
+            archive.writestr("module.py", "source")
+            archive.writestr("module.so", b"code")
+            archive.writestr("pkg.dist-info/RECORD", "old")
+
+
+def _commands(linker: str, *, wheel: bool = True) -> dict:
+    stubs = {
+        "setuptools.command.build_ext": SimpleNamespace(build_ext=_BuildExt),
+        "wheel.bdist_wheel": SimpleNamespace(bdist_wheel=_BdistWheel) if wheel else None,
+    }
+    with mock.patch.dict(sys.modules, stubs):
+        return MODULE["build_commands"](linker)
+
+
+class CythonBuildTests(unittest.TestCase):
+    def test_cythonize_is_opt_in(self) -> None:
+        for value in ("1", "TRUE", " yes ", "on"):
+            self.assertTrue(MODULE["cythonize_requested"]({"CYTHONIZE": value}), value)
+        for environ in ({}, {"CYTHONIZE": "0"}, {"CYTHONIZE": "no"}):
+            self.assertFalse(MODULE["cythonize_requested"](environ), environ)
+
+    def test_clang_is_the_default_and_a_set_compiler_wins_outside_windows(self) -> None:
+        for platform, before, after in (
+            ("linux", {"CXX": "g++", "DISTUTILS_USE_SDK": "1"}, {"CC": "clang", "CXX": "g++"}),
+            ("win32", {"CC": "cl"}, {"CC": "clang-cl", "CXX": "clang-cl", "DISTUTILS_USE_SDK": "1"}),
+        ):
+            with self.subTest(platform), mock.patch.object(sys, "platform", platform):
+                MODULE["use_clang"](before)
+                self.assertEqual(before, after)
+
+    def test_an_arm64_cross_environment_names_the_target(self) -> None:
+        target = "--target=aarch64-pc-windows-msvc"
+        with mock.patch.object(sys, "platform", "win32"):
+            self.assertNotIn(target, MODULE["optimisation_args"]({})[0])
+            self.assertIn(target, MODULE["optimisation_args"]({"VSCMD_ARG_TGT_ARCH": "ARM64"})[0])
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertEqual(MODULE["optimisation_args"]({})[1], ["-flto"])
+
+    def test_msvc_is_initialized_before_clang_cl_takes_over(self) -> None:
+        command = _commands("lld-link")["build_ext"]()
+        started = []
+
+        def initialize(plat_name: str) -> None:
+            started.append(plat_name)
+            command.compiler.cc = command.compiler.linker = command.compiler.linker_so = "cl.exe"
+
+        command.compiler = SimpleNamespace(
+            compiler_type="msvc", initialized=False, cc="", linker="", linker_so="", initialize=initialize
+        )
+        command.build_extension("ext")
+        self.assertEqual(started, ["win-amd64"])
+        self.assertEqual(command.built, ("ext", "clang-cl", "lld-link", "lld-link"))
+
+    def test_the_built_wheel_loses_its_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            command = _commands("link.exe")["bdist_wheel"]()
+            command.dist_dir = directory
+            command.run()
+            with zipfile.ZipFile(Path(directory) / "pkg.whl") as archive:
+                self.assertEqual(archive.namelist(), ["module.so", "pkg.dist-info/RECORD"])
+
+    def test_without_the_wheel_package_only_build_ext_is_replaced(self) -> None:
+        self.assertEqual(list(_commands("link.exe", wheel=False)), ["build_ext"])
 
 
 if __name__ == "__main__":

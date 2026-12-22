@@ -111,6 +111,11 @@ def same_sha_artifact(slug: str, sha: str, pattern: str, workflow: str | None,
     raise Unavailable(f"no run at {sha[:12]} carries an artifact named {pattern}")
 
 
+def own_run(run: dict[str, object], branch: str) -> bool:
+    """A run of this repository's own `branch`; a fork's pull request can bring a branch of the same name."""
+    return run.get("head_branch") == branch and run.get("head_repository_id") == run.get("repository_id")
+
+
 def previous_develop(slug: str, dest: str) -> tuple[str, str]:
     """The newest code-quality-measurements artifact of a successful develop run, not this one."""
     current = os.environ.get("GITHUB_RUN_ID", "")
@@ -122,7 +127,7 @@ def previous_develop(slug: str, dest: str) -> tuple[str, str]:
         if not isinstance(run, dict) or artifact.get("expired"):
             continue
         run_id = str(run.get("id", ""))
-        if run.get("head_branch") != "develop" or run_id in ("", current):
+        if not own_run(run, "develop") or run_id in ("", current):
             continue
         if api(f"repos/{slug}/actions/runs/{run_id}").get("conclusion") != "success":
             continue

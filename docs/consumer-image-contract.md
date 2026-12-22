@@ -942,7 +942,7 @@ ships no hadolint.
   `pyproject.toml` is edited), and runs ci_tests' own sync, `uv sync --locked --dev
   --extra test`, without the project, twice through one cache: on `X.Y+gil` and on the
   free-threaded `X.Yt` (CON110), each on the image's interpreter with
-  `UV_PYTHON_DOWNLOADS=never`; a venv that comes back as the other build fails the stage.
+  `UV_PYTHON_DOWNLOADS=never`; a wrong-build venv fails the stage ([FT loader requirement](riscv64-uv-cache-seed.md#fix)).
   The `uv-seed-<arch>` cache mount keeps the builds
   between chains. The seed is a copy of that cache after `uv cache prune --ci`, which
   drops every download and unpacked sdist and keeps the built wheels, and after removing
@@ -1026,13 +1026,14 @@ Python legs refuse to: a missing one fails the leg ([`python-ci.md` § Free-thre
   - The `free-threaded-python` contract row checks the same on the shipped image, and
     that `sysconfig`'s prefix is `/opt/python-freethreaded`, which tells the source build
     from a python-build-standalone one.
-- **Its sysconfig names only tools the image runs.** A cross arch's tree (arm64, riscv64)
+- **Its sysconfig names only tools the image runs, and no libpython.** A cross arch's tree
   records the toolchain stage's `/opt/gcc-<ver>/bin/<triplet>-ar`, and the target image's GCC
-  prefix has no `ar`: on riscv64, pillow's `cp314t` build died with exit 127 (measured 2026-10-20
-  in `:latest`; arm64's `aarch64-linux-gnu-ar` is missing the same way). The torch stage runs `06-packaging/free-threaded-sysconfig-tools.py fix`, which
-  points every compiler tool (`CC`, `CXX`, `AR`, the link commands) that does not exist at the
-  same name on `PATH` (`riscv64-linux-gnu-ar`, from binutils), in the sysconfig data, its JSON
-  twin and the config `Makefile`, then fails the build if any tool still does not run. Test:
+  prefix has no `ar`: on riscv64, pillow's `cp314t` build died with exit 127. The torch stage
+  runs `06-packaging/free-threaded-sysconfig-tools.py fix`, which points every compiler tool
+  (`CC`, `CXX`, `AR`, the link commands) that does not exist at the same name on `PATH`, in the
+  sysconfig data, its JSON twin and the config `Makefile`. It also takes out
+  [a leaked libpython](linux-cross-failures.md#could-not-run-sizeof-test-binary). The build fails
+  while a tool does not run or a libpython is left. Test:
   `test-free-threaded-sysconfig-tools.sh`.
 
 ### The free-threaded wheels

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "packaging.notices-unaccounted-binary",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if self.unaccounted:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a shipped binary no inventory row covers would ship without a license"
+ },
+ {
+  "id": "packaging.notices-project-binary",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if not any(",
+  "replace": "if False and not any(",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "an empty or wrong tree would yield a notice list naming nothing, and pass"
+ },
+ {
+  "id": "packaging.notices-stale-texts",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if stale.exists():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a rerun would keep the texts of components the package no longer has"
+ },
+ {
+  "id": "packaging.notices-duplicate-id",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if entry[\"id\"] in seen:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "two inventory rows with one id would merge silently into one component"
+ },
+ {
+  "id": "packaging.notices-text-or-notice",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if not texts and not component.notice:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a component with neither a license text nor a notice would be listed with nothing to read"
+ },
+ {
+  "id": "packaging.notices-empty-tree",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "        if not files:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a component whose license tree is empty would ship with no license text"
+ },
+ {
+  "id": "packaging.notices-tree-layout",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "f\"{name}/{path.relative_to(source).as_posix()}\"",
+  "replace": "f\"{name}/{path.parent.name}/{path.name}\"",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "two texts of one name in a license tree would land on one path, and the copied tree would not match its source"
+ }
+]

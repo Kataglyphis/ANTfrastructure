@@ -15,10 +15,7 @@ check_cmake_format() {
     CODE_QUALITY_VENV_DIR="${PWD}/logs/tools/cmake-format-linux"
     CODE_QUALITY_CMAKE_SEARCH_ROOT=cmake
     mkdir -p "${PWD}/logs/tools"
-    code_quality_ensure_cmake_format
-    local files=()
-    mapfile -t files < <(code_quality_find_cmake_files)
-    code_quality_run_cmake_format --check "${files[@]}"
+    code_quality_gate_cmake_format
   )
 }
 preflight_gate_fixture_init WORK check_cmake_format "${BASH_SOURCE[0]}" || exit 1
@@ -42,6 +39,7 @@ _guard() { preflight_gate_fixture_run OUT rc "${TREE}"; }
 t_case "a well-formatted corpus passes (cmake-format bootstrapped via uv)"
 _guard
 t_assert_eq "0" "${rc}" "clean fixture corpus must pass; output was: ${OUT}"
+t_assert_contains "${OUT}" "checking 1 CMake file(s)" "the walk must report what it checked"
 t_assert_contains "${OUT}" "cmakelang-py315: " "the bootstrap runs the Python 3.15 lexer fix after the install"
 
 t_case "a locked tool install preserves other content in the existing venv"
@@ -87,6 +85,12 @@ t_case "restoring the corpus goes green again"
 _clean_corpus
 _guard
 t_assert_eq "0" "${rc}" "restored corpus must pass again; output was: ${OUT}"
+
+t_case "an empty walk is a refusal, not a green"
+rm "${TREE}/cmake/Fixture.cmake"
+_guard
+t_assert_eq "1" "${rc}" "zero files found must fail loud, not report green over nothing"
+t_assert_contains "${OUT}" "would grade nothing" "the refusal must say the walk came back empty"
 
 # Default exclusions: the hub's own prologue puts PUB_CACHE in the repo, so the hub must skip it.
 source "${REPO_ROOT}/linux/scripts/lib/code-quality.sh"

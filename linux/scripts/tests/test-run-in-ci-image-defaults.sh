@@ -80,4 +80,12 @@ t_assert_no_grep "${w}/run.args" 'KATAGLYPHIS_IN_CONTAINER=1'
 t_assert_grep "${w}/run.args" '-e KATAGLYPHIS_IN_CONTAINER=0 '
 t_assert_grep "${w}/err" '; KATAGLYPHIS_IN_CONTAINER=0$'
 
+t_case "a HOME the image does not have is created, so git's trust in the checkout is written"
+_run "${w}/repo" --env HOME=/tmp/home
+sed "s#/workspace#${w}/repo#g" "${w}/run.inner" > "${w}/inner.sh"
+# Without the harness's own GIT_CONFIG_GLOBAL, so HOME decides where git writes.
+_at_home() { env -u GIT_CONFIG_GLOBAL HOME="${w}/new/home" "$@"; }
+t_assert_eq 0 "$(t_rc _at_home bash "${w}/inner.sh")" "the command itself runs"
+t_assert_eq '*' "$(_at_home git config --global --get-all safe.directory)" "every directory is trusted"
+
 t_summary

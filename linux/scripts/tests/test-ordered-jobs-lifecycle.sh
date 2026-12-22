@@ -110,6 +110,22 @@ _ordered_release "$runner"
 t_assert_eq "$before" "$after"
 t_assert_contains "$(cat "$dir/out")" 'report=0'
 
+t_case 'a late cleanup failure reaches the oj_run status'
+cat > "$work/late-cleanup-rm.sh" <<'BASH'
+rm() { if [ "${1:-}" = "-rf" ] && [ "${2:-}" = "${OJ_DIR}" ]; then return 1; fi; command rm "$@"; }
+BASH
+result="$(bash -u -s -- "$library" "$work/late-cleanup-rm.sh" <<'BASH'
+source "$1"
+source "$2"
+report() { :; }
+oj_add true
+status=0; oj_run 1 report || status=$?
+printf 'status=%s\n' "$status"
+[ -z "${OJ_DIR}" ] || command rm -rf "${OJ_DIR}"
+BASH
+)"
+t_assert_eq 'status=1' "${result}"
+
 t_case 'the groupless fallback does not add a timeout supervisor'
 result="$(bash -u -s -- "$library" <<'BASH'
 source "$1"
@@ -122,23 +138,31 @@ BASH
 )"
 t_assert_eq report=0 "$result"
 
-for failure in cleanup supervisor-0 supervisor-7 supervisor-143; do
-  t_case "$failure failure reaches the actual run-tests failing summary instead of hanging or going green"
-  dir="$work/$failure"; mkdir -p "$dir/tests"
+for failure in cleanup late-cleanup supervisor-0 supervisor-7 supervisor-143; do
+  t_case "$failure failure reaches the actual run-tests status instead of hanging or going green"
+  dir="$work/$failure"; mkdir -p "$dir/tests" "$dir/tmp"
   cp "$TESTS_DIR/run-tests.sh" "$TESTS_DIR/test-harness.sh" "$dir/tests/"
   cp "$library" "$dir/lib-ordered-jobs.sh"
-  if [ "$failure" = cleanup ]; then
-    cat >> "$dir/lib-ordered-jobs.sh" <<'BASH'
+  case "$failure" in
+    cleanup)
+      cat >> "$dir/lib-ordered-jobs.sh" <<'BASH'
 eval "$(declare -f _oj_worker_reap | sed '1s/_oj_worker_reap/_oj_real_worker_reap/')"
 _oj_worker_reap() { _oj_real_worker_reap; return 1; }
 BASH
-  else
-    printf '\n_oj_start() { exit %s; }\n' "${failure#supervisor-}" >> "$dir/lib-ordered-jobs.sh"
-  fi
+      ;;
+    late-cleanup) cat "$work/late-cleanup-rm.sh" >> "$dir/lib-ordered-jobs.sh" ;;
+    *) printf '\n_oj_start() { exit %s; }\n' "${failure#supervisor-}" >> "$dir/lib-ordered-jobs.sh" ;;
+  esac
   printf 'source "$(dirname "$0")/test-harness.sh"\nt_assert_ok true\nt_summary\n' > "$dir/tests/test-fixture.sh"
   status=0
-  timeout 12 bash "$dir/tests/run-tests.sh" > "$dir/out" 2>&1 || status=$?
+  TMPDIR="$dir/tmp" timeout 12 bash "$dir/tests/run-tests.sh" > "$dir/out" 2>&1 || status=$?
   t_assert_eq 1 "$status"
-  t_assert_contains "$(cat "$dir/out")" '1 suite(s) failed: test-fixture.sh'
+  if [ "$failure" = late-cleanup ]; then
+    t_assert_contains "$(cat "$dir/out")" 'ordered-job runner failed'
+    t_assert_no_grep "$dir/out" 'All linux script test suites passed' "a late cleanup failure cannot print a green aggregate"
+  else
+    t_assert_contains "$(cat "$dir/out")" '1 suite(s) failed: test-fixture.sh'
+  fi
 done
+
 t_summary

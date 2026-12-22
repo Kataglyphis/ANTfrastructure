@@ -46,5 +46,37 @@
   "replace": "  if(WIN32)\n    return()",
   "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
   "why": "a FuzzTest source includes windows.h before std::min, so its Windows targets need NOMINMAX and Linux ones nothing"
+ },
+ {
+  "id": "lib.test-suites-release-switch",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  if(_build_type STREQUAL \"RELEASE\" AND NOT KATAGLYPHIS_RELEASE_TESTS)\n    set(_chosen \"\")\n  endif()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-test-suites.sh",
+  "why": "every packaged Release build would compile the test suites"
+ },
+ {
+  "id": "lib.test-suites-fuzz-only-where-built",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    list(REMOVE_ITEM _chosen fuzz)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-test-suites.sh",
+  "why": "a GCC or TSan tree has no FuzzTest, so Test/fuzz would stop its configure"
+ },
+ {
+  "id": "lib.test-suites-by-build-type",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  set(_chosen ${_suites_${_build_type}})\n",
+  "replace": "  set(_chosen ${_suites_DEBUG})\n",
+  "test": "bash linux/scripts/tests/test-cmake-test-suites.sh",
+  "why": "a RelWithDebInfo tree would build the Debug suites instead of the benchmarks"
+ },
+ {
+  "id": "lib.test-suites-unknown-argument",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "  if(_suites_UNPARSED_ARGUMENTS)\n",
+  "replace": "  if(FALSE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-test-suites.sh",
+  "why": "a suite outside every list would be dropped without a word"
  }
 ]

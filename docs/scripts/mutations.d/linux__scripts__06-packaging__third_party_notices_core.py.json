@@ -1,0 +1,50 @@
+[
+ {
+  "id": "packaging.notices-elf-magic",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "return \"elf\"",
+  "replace": "return None",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a Linux library, which has no suffix, would never count as shipped and would need no license"
+ },
+ {
+  "id": "packaging.notices-windows-case",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "if platform == \"windows\":",
+  "replace": "if platform == \"never\":",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "ZLIB1.DLL would miss the zlib1.dll pattern on Windows, whose file system ignores case, and fail as unlicensed"
+ },
+ {
+  "id": "packaging.notices-path-depth",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "path.count(\"/\") == pattern.count(\"/\") and ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "`*.exe` would also claim every executable in a subdirectory, hiding components that need their own row"
+ },
+ {
+  "id": "packaging.notices-empty-text",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "if len(data) > limit or not data.strip():",
+  "replace": "if len(data) > limit:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "an empty license file would pass as the component's license text"
+ },
+ {
+  "id": "packaging.notices-member-limit",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "stream.read(limit + 1)",
+  "replace": "stream.read(limit)",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "an oversized archive member would be read truncated instead of refused"
+ },
+ {
+  "id": "packaging.notices-license-expression",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "if expression:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a distribution's SPDX expression would lose to a free-text License field or the classifiers"
+ }
+]

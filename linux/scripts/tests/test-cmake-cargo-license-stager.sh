@@ -32,11 +32,6 @@ elements() {
   cmake_fixture_output "$(command_body "$1")" | sed -n 's/.*ARG<\(.*\)>$/\1/p'
 }
 
-# joined <text>: the text on one line, since CMake wraps its error blocks at its own width.
-joined() {
-  printf '%s\n' "$1" | tr '\n' ' ' | tr -s ' '
-}
-
 t_case 'the module names the hub stager beside it, and that file exists'
 t_assert_eq "${STAGER}" "$(cmake_fixture_output "$(stager_body)" | sed -n 's/.*ARG<\(.*\)>$/\1/p')" \
   "the path is the hub's stager"
@@ -59,7 +54,7 @@ refused() {
   local out
   out="$(cmake_fixture_output "$(command_body "$1")" 2>&1)"
   t_assert_eq 1 "$?" "the configure fails for: $1"
-  t_assert_ok grep -q "$2" <(joined "${out}")
+  t_assert_ok grep -q "$2" <(cmake_fixture_joined "${out}")
 }
 
 t_case 'a missing required list fails the configure, with the names it needs'
