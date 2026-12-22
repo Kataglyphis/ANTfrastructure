@@ -135,6 +135,13 @@
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
 
+## 2026-12-22 — The pull request check sees fixtures that a helper reads
+
+- `mutation_scope.py` looked for a fixture's name only in the suite a recipe runs. When a helper or the
+  suite's Python half read the file, a pull request that changed only the fixture proved no recipe. It now
+  reads the scripts beside the suite too, which covers 15 more of the 125 fixtures.
+- BACKLOG: CON365 to CON367, three gaps found while reviewing the cpuinfo patch.
+
 ## 2026-12-22 — The consumer scan no longer names a private repository
 
 - The weekly consumer inventory printed an undeclared private repository's name into a public run log and integrity issue. CI now marks private repositories in the owned list, and the scan reports a marked one by its line number.
