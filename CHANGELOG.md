@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The disk watch sees the Windows drive below WSL
+
+- WSL's disk is one file on C:. On 2026-12-21 that drive ran full in the runtime lane while the guest still showed 188 GB
+  free, and 225 minutes were lost. Every disk check read the guest only.
+- The in-stage watch reads the Windows drive as well (`CROSS_HOST_DRIVE`, `/mnt/c`). When it falls below
+  `CROSS_DISK_GUARD_GB`, the watch frees in the guest what the drive lacks. The lane entry names a drive with less room
+  than the lane needs, and starts: unused room inside the disk file cannot be read from the guest.
+- The lane's need counts 50 GB for the image acceptance of a run that publishes the index. OxidANT's build tree alone took
+  49 GB there, while every wrapper was still local.
+- `reclaim-build-space.sh` says when nerdctl refuses to list the unused volumes. nerdctl 2.4.4 does, so the step had
+  never removed one and looked as if there were none.
+
 ## 2026-12-22 — riscv64 gets Flutter and Flet's client, and the smoke gate grades the real package
 
 - The final gate of the last image run failed on riscv64: the image had no Flutter SDK and no Flet client. The engine
