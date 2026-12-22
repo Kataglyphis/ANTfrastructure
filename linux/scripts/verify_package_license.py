@@ -4,6 +4,7 @@
 """Check declared license texts in a package; does not discover its dependency obligations.
 
 Each --require is an archive path glob and a source text, separated by '='. A source folder stands for every file below it.
+A single '-' reads such rules from standard input, one per line.
 Supported inputs are directories, ZIP/MSIX/APK/wheels, tar, Debian, MSI, NSIS setups (.exe), AppImage and Flatpak.
 Gzip-compressed entries such as Flutter NOTICES.Z are checked after decompression.
 MSI, NSIS and AppImage require 7-Zip; NSIS paths are relative to $INSTDIR. Multiple-cabinet MSI rules use cabinet::file-id,
@@ -23,6 +24,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.parse
 import zipfile
 import zlib
 from collections import Counter
@@ -72,7 +74,8 @@ def wanted(name: str, rules: list[tuple[str, bytes]]) -> bool:
 def zip_entries(path: Path, rules: list[tuple[str, bytes]]) -> Iterator[tuple[str, bytes]]:
     with zipfile.ZipFile(path) as archive:
         for entry in archive.infolist():
-            name = safe_name(entry.filename)
+            # An MSIX percent-encodes its part names, such as the '@' of a crate folder.
+            name = safe_name(urllib.parse.unquote(entry.filename) if path.suffix.lower() == ".msix" else entry.filename)
             mode = entry.external_attr >> 16
             if not entry.is_dir() and not stat.S_ISLNK(mode) and wanted(name, rules):
                 with archive.open(entry) as stream:
@@ -334,6 +337,8 @@ def load_rules(items: list[str]) -> list[tuple[str, bytes]]:
             if not expected:
                 raise ValueError(f"empty expected license: {text}")
             rules.append((safe_name(member), expected))
+    if not rules:
+        raise ValueError("no license rule given")
     return rules
 
 
@@ -363,7 +368,7 @@ def main() -> int:
     parser.add_argument("--require", action="append", required=True, metavar="GLOB=SOURCE")
     args = parser.parse_args()
     try:
-        rules = load_rules(args.require)
+        rules = load_rules(sys.stdin.read().splitlines() if args.require == ["-"] else args.require)
         missing = check_package(args.package, rules)
     except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError, subprocess.CalledProcessError, zlib.error) as exc:
         print(failure_text(exc), file=sys.stderr)

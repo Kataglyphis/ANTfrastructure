@@ -3647,6 +3647,10 @@
   "baseline": 1.66,
   "per_entry": 1.66
  },
+ "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1": {
+  "baseline": 2.4,
+  "per_entry": 2.4
+ },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1": {
   "baseline": 4.52,
   "per_entry": 4.33
@@ -3660,8 +3664,8 @@
   "per_entry": 1.53
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1": {
-  "baseline": 1.56,
-  "per_entry": 1.75
+  "baseline": 2.4,
+  "per_entry": 2.4
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1": {
   "baseline": 1.86,
@@ -4066,14 +4070,6 @@
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.Cross.Tests.ps1 -ResultFile logs/code-quality/requirement-groups-mutation.json": {
   "baseline": 3.21,
   "per_entry": 4.58
- },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-license-mutation.json": {
-  "baseline": 2.01,
-  "per_entry": 2.01
- },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json": {
-  "baseline": 2.88,
-  "per_entry": 2.61
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json": {
   "baseline": 3.3,

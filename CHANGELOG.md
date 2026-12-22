@@ -31,6 +31,17 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — One licence check for every finished Windows package
+
+- `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
+  MSIX, NSIS setup or MSI. An MSI's texts are found by installed path, so hundreds of crate texts named `LICENSE` can
+  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
+- `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
+  matched. `--require -` reads the rules from standard input, and no rule at all now fails.
+- An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. 400 paths took 12
+  seconds before and now take 0.3.
+- `New-PythonAppPackage.ps1` checks each package in one function. Its test now runs that function on small packages.
+
 ## 2026-12-22 — One licence check for every finished Linux package
 
 - New `06-packaging/verify-package-licenses.sh PACKAGE MEMBER=TEXT...` checks all texts of a package in one call,

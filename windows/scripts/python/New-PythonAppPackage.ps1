@@ -72,11 +72,14 @@ function Test-StartedFrom([string]$Root, [string]$What) {
     Write-Host "  started from $($What): ok"
 }
 
-function Assert-PythonAppArchiveLicenses([string]$Path, [string]$ArchivePrefix = '') {
-    if ($ortLicenses) {
-        Assert-OrtWheelLicensesInPackage -Path $Path -LicenseDirectory $ortLicenses -Format archive -ArchivePrefix $ArchivePrefix `
-            -ArchiveDirectory 'runtime/Lib/site-packages/onnxruntime'
-    }
+# What every package owes: the project's and ONNX Runtime's texts, the MSVC runtime's notice and FFmpeg's source offer.
+function Assert-PythonAppPackageTexts([string]$Path, [string]$Prefix = '') {
+    $texts = [ordered]@{ LICENSE = $licensePath }
+    if ($ortLicenses) { foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') { $texts["runtime/Lib/site-packages/onnxruntime/$name"] = Join-Path $ortLicenses $name } }
+    $layout = @{ Path = $Path; Prefix = $Prefix; MsiRoot = 'INSTALLFOLDER' }
+    Assert-PackageLicenses @layout -Text $texts
+    Assert-PackageMsvcRuntimeNotice -Path $Path -RedistText $msvcRedist
+    Assert-PackageSourceOffer @layout -Offer $ffmpegOffer
 }
 
 function Invoke-ZipPackage {
@@ -92,10 +95,7 @@ function Invoke-ZipPackage {
     } finally {
         if ($staged -ne $Bundle) { Rename-Item -LiteralPath $staged -NewName (Split-Path $Bundle -Leaf) }
     }
-    Assert-PackageLicense -Path $zip -Pattern "$stem/LICENSE" -LicensePath $licensePath
-    Assert-PythonAppArchiveLicenses -Path $zip -ArchivePrefix $stem
-    Assert-PackageMsvcRuntimeNotice -Path $zip -RedistText $msvcRedist
-    Assert-PackageSourceOffer -Path $zip -Offer $ffmpegOffer -ArchivePrefix $stem
+    Assert-PythonAppPackageTexts -Path $zip -Prefix "$stem/"
     Write-Created $zip
     if (-not $test) { return }
     $unpacked = New-EmptyWorkDir 'zip-test'
@@ -112,11 +112,7 @@ function Invoke-MsiAppPackage {
     if (-not $wix) { throw 'wix.exe not found under $env:WIX or on PATH; the Windows image installs it' }
     & $wix build -arch $packageArch -pdbtype none -o $msi $wxs
     if ($LASTEXITCODE -ne 0) { throw "wix build failed (exit $LASTEXITCODE)" }
-    $licenseId = Get-WixSourceFileId -WixPath $wxs -SourcePath (Join-Path $Bundle 'LICENSE')
-    Assert-PackageLicense -Path $msi -Pattern $licenseId -LicensePath $licensePath
-    if ($ortLicenses) { Assert-OrtWheelLicensesInPackage -Path $msi -LicenseDirectory $ortLicenses -Format msi -WixPath $wxs }
-    Assert-PackageMsvcRuntimeNotice -Path $msi -RedistText $msvcRedist
-    Assert-PackageSourceOffer -Path $msi -Offer $ffmpegOffer -Format msi -WixPath $wxs
+    Assert-PythonAppPackageTexts -Path $msi
     Write-Created $msi
     if (-not $test) { return }
     if (-not $throwaway) {
@@ -163,10 +159,7 @@ function Invoke-MsixAppPackage {
     } finally {
         Remove-Item -LiteralPath $pfx -Force
     }
-    Assert-PackageLicense -Path $msix -Pattern 'LICENSE' -LicensePath $licensePath
-    Assert-PythonAppArchiveLicenses -Path $msix
-    Assert-PackageMsvcRuntimeNotice -Path $msix -RedistText $msvcRedist
-    Assert-PackageSourceOffer -Path $msix -Offer $ffmpegOffer
+    Assert-PythonAppPackageTexts -Path $msix
     Write-Created $msix ", signed by a test certificate for $publisher ($(Split-Path $cer -Leaf))"
     if (-not $test) { return }
     $unpacked = New-EmptyWorkDir 'msix-test'

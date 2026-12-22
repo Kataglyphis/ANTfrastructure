@@ -224,7 +224,7 @@ halves fit together and why neither is sufficient alone.
 
 ### Checking delivered package licences
 
-`linux/scripts/06-packaging/verify-package-licenses.sh` checks the **complete supplied text** in
+`linux/scripts/06-packaging/verify-package-licenses.sh` checks the complete supplied text in
 the named members of any finished package. Name each project or third-party text the consumer has
 verified against its actual payload. A folder stands for all texts below:
 
@@ -235,7 +235,20 @@ bash third_party/ANTfrastructure/linux/scripts/06-packaging/verify-package-licen
 
 It runs an AppImage once to unpack it, so use it only where that package was built.
 
-The texts go to `linux/scripts/verify_package_license.py`, which Windows lanes call directly.
+On Windows, `Assert-PackageLicenses` from `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
+does the same for a bundle folder, ZIP, MSIX, NSIS setup or MSI:
+
+```powershell
+$texts = @{ LICENSE = 'LICENSE'; licenses = 'dist\bundle\licenses' }
+Assert-PackageLicenses -Path out\app.zip -Text $texts -Prefix 'app-1.0/'
+Assert-PackageLicenses -Path out\app.msi -Text $texts -MsiRoot INSTALLFOLDER
+```
+
+`-Prefix` is what an archive puts before the program's folder, and `-MsiRoot` that folder's
+row in the MSI's `Directory` table. An MSI's texts are found by installed path, so their names
+may repeat. A missing, ambiguous or unsafe path fails, and so does an external cabinet.
+
+Both hand the texts to `linux/scripts/verify_package_license.py`.
 It accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
 and Debian packages (`dpkg-deb`); MSI and AppImage require `7z`. Flatpak packages
 are read using `flatpak` and `ostree` in a disposable local repository, without
@@ -256,26 +269,13 @@ shipped dependencies and their exact source/build provenance before declaring th
 third-party notices complete; an unrelated wheel's notices do not prove a separately
 built native library's coverage.
 
-Windows consumers can import `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
-and call `Assert-MsiPackageLicense` with the actual MSI, license filename and
-expected text. It reads the MSI File table using Windows Installer COM, requires
-one unique match and checks the resulting cabinet ID through the same Python
-verifier and 7-Zip. For an MSI, `Assert-PackageLicense` maps either that ID or
-an ID from WiX to its embedded cabinet using the File and Media tables; external
-or ambiguous cabinets fail. `Assert-PackageLicense` also checks other supported formats.
-For multiple texts, `Assert-PackageLicenses` takes paired `Pattern` and
-`LicensePath` arrays, and `Assert-MsiPackageLicenses` takes paired `FileName`
-and `LicensePath` arrays. Counts must match and each MSI filename must resolve
-uniquely; all rules are checked together.
-These checks do not inventory native or transitive dependencies.
+The older Windows functions take one text or one file name each: `Assert-PackageLicense`,
+`Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses` and `Assert-OrtWheelLicensesInPackage`.
+Do not add calls; they go once every product has moved.
 
-When the installed location matters, map each bundle-relative path with
-`Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`.
-It reads the MSI directory, component and file tables once, applies the same unique
-installed-path checks for each path, and returns IDs in input order for
-`Assert-PackageLicenses`. Missing, ambiguous or unsafe paths fail. Set
-`RootDirectoryName` as well when the expected install-folder name is known. This
-maps paths; the separate package licence verifier must still compare the text bytes.
+For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
+returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
+install-folder name is known.
 
 For a binary that has already been proven against its source, import
 `windows/scripts/modules/WindowsPackageBinary.Common.psm1` and call
@@ -362,8 +362,8 @@ live `cargo tree --edges normal` lists for the root, target and feature flags, t
 root and proc macros included and build dependencies not, and fails above N with the
 count; it refuses `--metadata`. The conservative metadata graph holds more than that:
 for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three
-(2026-11-19). Neither gate sees native libraries.
+Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
 `ThirdPartyNotices.txt` from the checkout it actually builds to the corresponding

@@ -174,5 +174,21 @@
   "replace": "text.relative_to(source).as_posix()",
   "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
   "why": "A file name with brackets is a name, not a pattern."
+ },
+ {
+  "id": "packaging.license-verifier-msix-names",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "urllib.parse.unquote(entry.filename) if path.suffix.lower() == \".msix\" else entry.filename",
+  "replace": "entry.filename",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "MakeAppx writes a crate folder's '@' as %40, so its texts would never be found."
+ },
+ {
+  "id": "packaging.license-verifier-needs-a-rule",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "    if not rules:\n        raise ValueError(\"no license rule given\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "An empty rule list would pass every package."
  }
 ]

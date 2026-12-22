@@ -4,8 +4,7 @@
 # The MSVC runtime ships only with its notice; MSI parsing itself is covered by the package licence suites.
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1') -DisableNameChecking -Force
-# Linux runners name the interpreter python3.
-$script:noticePython = @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source
+$script:noticePython = Get-TestPython
 
 function New-MsvcNoticeFixture {
     param([string]$Dir, [string]$Dll = '')

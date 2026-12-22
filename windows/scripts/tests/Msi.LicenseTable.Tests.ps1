@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 # Reads real MSI tables through the Windows Installer COM API, which only a Windows host has.
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsiLicense.Common.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'WindowsMsiDatabase.Fixture.psm1') -Force -DisableNameChecking
 
 function Clear-TestMsiReference {
     param($Object)
@@ -45,7 +46,7 @@ Describe 'MSI license tables on a real database' {
                 Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICES.Z')
                 Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICE~1.Z')
                 Assert-Equal 'cab1.cab::payloadA' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadA')
-                Assert-Equal 'cab2.cab::payloadC' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadC')
+                Assert-Equal 'cab2.cab::payloadC cab1.cab::payloadB' ((Get-MsiCabinetPattern -Path $msi -FileId 'payloadC', 'payloadB') -join ' ')
                 Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'same.txt' } -MessagePattern 'matched 2 rows'
                 Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'missing' } -MessagePattern 'matched 0 rows'
                 Rename-Item -LiteralPath $msi -NewName 'renamed.msi' -ErrorAction Stop
@@ -71,7 +72,7 @@ Describe 'MSI license tables on a real database' {
                 Set-Content -LiteralPath $one -Value 'first text'
                 Set-Content -LiteralPath $two -Value 'second text'
                 Set-Content -LiteralPath $verifier -Value "import sys; sys.exit(0 if len(sys.argv) == 6 and sys.argv[2] == '--require' and sys.argv[3].startswith('cab1.cab::payloadA=') and sys.argv[4] == '--require' and sys.argv[5].startswith('cab2.cab::payloadD=') else 9)"
-                $python = (Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+                $python = Get-TestPython
                 Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python
                 Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'same.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 2 rows'
                 Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'missing') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 0 rows'
@@ -79,6 +80,25 @@ Describe 'MSI license tables on a real database' {
                 Set-Content -LiteralPath $verifier -Value 'import sys; sys.exit(42)'
                 Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'exit 42'
                 Rename-Item -LiteralPath $msi -NewName 'renamed-batch.msi' -ErrorAction Stop
+            }
+        }
+
+        It 'compares texts that share one name, each by its installed path' {
+            Invoke-InTestDir -Files ([ordered]@{ 'app/LICENSE' = 'project terms'; 'app/licenses/one@1.0/LICENSE' = 'first crate'; 'app/licenses/two@2.0/LICENSE' = 'second crate' }) { param($dir)
+                $app = Join-Path $dir 'app'; $msi = Join-Path $dir 'texts.msi'; $folders = [ordered]@{ APPDIR = 'TARGETDIR', 'Demo'; licenses = 'APPDIR', 'licenses' }
+                $items = @(@{ Id = 'f0'; Name = 'LICENSE'; Dir = 'APPDIR'; Source = Join-Path $app 'LICENSE' })
+                foreach ($crate in 'one@1.0', 'two@2.0') {
+                    $id = $crate.Substring(0, 3); $folders[$id] = 'licenses', $crate
+                    $items += @{ Id = "f$id"; Name = 'LICENSE'; Dir = $id; Source = Join-Path $app "licenses/$crate/LICENSE" }
+                }
+                New-TestMsi -Path $msi -Item $items -Directory $folders -Cabinet (New-TestMsiCabinet -Directory (Join-Path $dir 'cab') -Item $items)
+                $texts = @{ LICENSE = Join-Path $app 'LICENSE'; licenses = Join-Path $app 'licenses' }
+                Assert-Match '3 declared license text' (Assert-PackageLicenses -Path $msi -Text $texts -MsiRoot APPDIR)
+                Assert-Throws { Assert-PackageLicenses -Path $msi -Text $texts } -MessagePattern "'LICENSE' matched 3 rows"
+                Set-Content -LiteralPath (Join-Path $app 'licenses/two@2.0/LICENSE') -Value 'other terms'
+                Assert-Throws { Assert-PackageLicenses -Path $msi -Text $texts -MsiRoot APPDIR 2>$null } -MessagePattern 'license verification failed'
+                Set-Content -LiteralPath (Join-Path $app 'licenses/NOTICE') -Value 'not in the package'
+                Assert-Throws { Assert-PackageLicenses -Path $msi -Text $texts -MsiRoot APPDIR } -MessagePattern "'licenses/NOTICE' matched 0 rows"
             }
         }
     }
