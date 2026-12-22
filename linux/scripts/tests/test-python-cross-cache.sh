@@ -15,7 +15,8 @@ for _f in python_cross_cache_wrap python_cross_sysconfig_dir python_cross_scrub_
   _src="$(t_fn_src "${BUILD_PY}" "${_f}")" || exit 1
   _fns+="${_src}"$'\n'
 done
-for _f in python_sysconfig_text_files python_scrub_sysconfig_cache python_sysconfig_names_cache; do
+for _f in python_sysconfig_text_files python_scrub_sysconfig_cache python_sysconfig_names_cache \
+          python_sysconfig_links_libpython python_sysconfig_file_clean; do
   _src="$(t_fn_src "${SCRUB_SH}" "${_f}")" || exit 1
   _fns+="${_src}"$'\n'
 done
@@ -95,20 +96,26 @@ _bp "python_cross_scrub_sysconfig '${_ft}' ${LAUNCHER}" > /dev/null
 t_assert_eq "" "$(grep -r -l -e sccache "${_ft}" || true)" "module and Makefile are both clean"
 t_assert_contains "$(cat "${_ft}/config-3.15t-aarch64-linux-gnu/Makefile")" "aarch64-linux-gnu-gcc" "the Makefile keeps its compiler"
 
+# <name> <build_time_vars> <launcher>: the verify over one module with these values; PASSED means the stage goes on.
+_verified() {
+  mkdir -p "${_work}/$1"
+  printf 'build_time_vars = %s\n' "$2" > "${_work}/$1/_sysconfigdata__linux_aarch64-linux-gnu.py"
+  _bp "python_cross_verify_sysconfig '${_work}/$1' '$3'; echo PASSED"
+}
+
 t_case "the verify fails while the launcher path survives, or a bare cache word does, and passes a clean tree"
-_left="${_work}/left"; mkdir -p "${_left}"
-printf '%s\n' "build_time_vars = {'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}" > "${_left}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_left}' ${LAUNCHER}; echo PASSED")"
+_out="$(_verified left "{'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}" "${LAUNCHER}")"
 t_assert_contains "${_out}" "names the compiler cache launcher" "the exact path is caught"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -F PASSED || true)" "a surviving path stops the stage"
-_bare="${_work}/bare"; mkdir -p "${_bare}"
-printf '%s\n' "build_time_vars = {'CC': 'sccache aarch64-linux-gnu-gcc'}" > "${_bare}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_bare}' ''; echo PASSED")"
+_out="$(_verified bare "{'CC': 'sccache aarch64-linux-gnu-gcc'}" '')"
 t_assert_contains "${_out}" "names a compiler cache launcher" "a bare word is caught with no launcher"
-_clean="${_work}/clean"; mkdir -p "${_clean}"
-printf '%s\n' "build_time_vars = {'CC': 'aarch64-linux-gnu-gcc'}" > "${_clean}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_clean}' ${LAUNCHER}; echo PASSED")"
+_out="$(_verified clean "{'CC': 'aarch64-linux-gnu-gcc', 'LIBPYTHON': ''}" "${LAUNCHER}")"
 t_assert_contains "${_out}" "PASSED" "a clean tree passes"
+
+t_case "the verify fails a cross tree whose LIBPYTHON is not empty, and names the value"
+_out="$(_verified linked "{'CC': 'aarch64-linux-gnu-gcc', 'LIBPYTHON': '-lpython3.15'}" '')"
+t_assert_contains "${_out}" "links libpython into everything built against it: 'LIBPYTHON': '-lpython3.15"
+t_assert_contains "${_out}" "ERR cross sysconfig under" "the stage stops"
 
 t_case "a cross stage without its target module fails, and a present one comes out clean"
 _stage_root="${_work}/stage"; mkdir -p "${_stage_root}"
