@@ -478,5 +478,13 @@
   "replace": "        auditwheel|rust-codegen|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route would ship an image whose fontTools cannot write WOFF2"
+ },
+ {
+  "id": "probe.ort-crate-env-loaded-from",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "FACT ort-loaded-from)\"",
+  "replace": "FACT ort-lib-real)\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the resolved path is right even when the loader took a link in a folder without provider libraries"
  }
 ]

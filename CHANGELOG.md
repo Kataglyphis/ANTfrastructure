@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The acceptance can pass again, and a C++ program can load DNNL
+
+- `image-acceptance.py` starts each consumer with `KATAGLYPHIS_IN_CONTAINER=1`. AccelerANTgine, OxidANT and WebDavClient
+  refuse a run without it since the container guard, so no image could have passed and `:latest` could not have moved.
+- `/opt/opencv5/lib` names no ONNX Runtime in the image any more. `LD_LIBRARY_PATH` reads that folder, and ONNX Runtime
+  looks for its provider libraries beside the name the loader took, so an explicit DNNL session of a C++ program ended in
+  `Failed to load library /opt/opencv5/lib/libonnxruntime_providers_shared.so`. AccelerANTgine's two DNNL tests failed in the
+  amd64 image of 2026-12-22 and pass without the links; OpenCV, GStreamer and FFmpeg still find the chain's file.
+- The contract row `ort-crate-env` reads where the loader takes `libonnxruntime.so.1` from.
+
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
 - New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It

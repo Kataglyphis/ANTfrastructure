@@ -278,5 +278,21 @@
   "replace": "    true || { echo \"ERROR: ${key} is not pinned",
   "test": "bash linux/scripts/tests/test-setup-package-image.sh",
   "why": "an unpinned cargo-expand or cxxbridge must stop the stage, not install whatever cargo resolves"
+ },
+ {
+  "id": "packaging.opencv-ort-links-dropped",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "            rm -f -- \"${name}\"\n",
+  "replace": "            :\n",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "with a link in OpenCV's folder a C++ program on the image's LD_LIBRARY_PATH cannot load the DNNL provider"
+ },
+ {
+  "id": "packaging.opencv-ort-second-copy-refused",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "not a link into the chain\" >&2\n            return 1",
+  "replace": "not a link into the chain\" >&2\n            return 0",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a real file there is another ONNX Runtime, which the loader would take before the chain's"
  }
 ]

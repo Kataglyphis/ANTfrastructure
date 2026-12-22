@@ -107,6 +107,37 @@ t_assert_ok test "$(_at wire_cargo_symlinks)" -lt "${_handover_at}"
 t_assert_contains "${_main}" 'hand_root_created_paths_to_runtime_user "${RUSTUP_HOME:?}" "${CARGO_HOME:?}"' \
   "both trees, or the half root re-installed stays unwritable at uid 1001"
 
+# drop_opencv_ort_links: the real loader over a real tree; see docs/onnxruntime-single-source.md#the-rules-on-linux
+_fn_src="$(t_fn_src "${SUBJECT}" drop_opencv_ort_links)" || exit 1
+
+# _ort_links <shell line that shapes the tree>: OpenCV's folder with links into a chain, then the step.
+_ort_links() {
+  local tmp; tmp="$(mktemp -d)"
+  mkdir -p "${tmp}/chain" "${tmp}/cv/lib"
+  : > "${tmp}/chain/libonnxruntime.so.1.31.1"; : > "${tmp}/cv/lib/libopencv_dnn.so.501"
+  (cd "${tmp}" && eval "$1")
+  OPENCV_PREFIX="${tmp}/cv" bash -c "set -eu; ${_fn_src}"$'\n''drop_opencv_ort_links; echo rc=0' 2>&1 | sed "s#${tmp}#TMP#g"
+  printf 'left=%s\n' "$(cd "${tmp}" && find cv chain ! -type d | LC_ALL=C sort | tr '\n' ' ')"
+  rm -rf "${tmp}"
+}
+
+t_case "OpenCV's folder names no ONNX Runtime, or a C++ program finds no provider library beside it"
+_out="$(_ort_links 'for n in libonnxruntime.so libonnxruntime.so.1 libonnxruntime.so.1.31.1; do ln -s "$PWD/chain/$n" cv/lib/; done')"
+t_assert_contains "${_out}" "rc=0" "links into the chain are what the media stage leaves"
+t_assert_eq "left=chain/libonnxruntime.so.1.31.1 cv/lib/libopencv_dnn.so.501 " "$(printf '%s\n' "${_out}" | grep '^left=')" \
+  "every link goes, dangling ones too; the chain's file and OpenCV's own stay"
+
+t_case "a real ONNX Runtime file in OpenCV's folder stops the stage"
+_out="$(_ort_links ': > cv/lib/libonnxruntime.so.1.25.1')"
+t_assert_contains "${_out}" "ERROR: TMP/cv/lib/libonnxruntime.so.1.25.1 is a second ONNX Runtime" "named, not removed"
+t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^rc=0')" "and the step fails"
+
+t_case "an OpenCV without any ONNX Runtime name is left alone"
+t_assert_contains "$(_ort_links ':')" "rc=0"
+
+t_case "main drops the links before the loader's folders are read"
+t_assert_ok test "$(_at drop_opencv_ort_links)" -lt "$(_at 03-media/final/configure-runtime.sh)"
+
 # bootstrap_flutter_sdk, with the real handover helper; see docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 _fn_src="$(t_fn_src "${SUBJECT}" bootstrap_flutter_sdk)" || exit 1
 _handover_src="$(t_fn_src "${SUBJECT}" hand_root_created_paths_to_runtime_user)" || exit 1

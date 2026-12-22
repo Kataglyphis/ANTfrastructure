@@ -575,7 +575,7 @@ printf 'ENV ort-lib-path %s\nENV cargo-net-offline %s\n' "${ORT_LIB_PATH-<unset>
 printf 'FACT ort-lib-real %s\n' "$(readlink -e -- "${ORT_LIB_LOCATION:-/nonexistent}" 2>/dev/null || true)"
 printf 'FACT ort-dylib-real %s\n' "$(readlink -e -- "${ORT_DYLIB_PATH:-/nonexistent}" 2>/dev/null || true)"
 printf 'FACT ort-link-lib %s\n' "$(if [ -e "${ORT_LIB_LOCATION:-/nonexistent}/libonnxruntime.so" ]; then echo yes; else echo no; fi)"
-printf 'FACT ort-probe yes\n'
+printf 'FACT ort-loaded-from %s\nFACT ort-probe yes\n' "$(ldd "${OPENCV_PREFIX:-/opt/opencv5}/lib/libopencv_dnn.so" 2>/dev/null | sed -n 's|^.*=> \(/.*\)/libonnxruntime\.so\.1 .*$|\1|p')"
 PROBE
 }
 

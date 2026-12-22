@@ -110,6 +110,7 @@ ENV cargo-net-offline <unset>
 FACT ort-lib-real /usr/local/lib/onnxruntime-cpu/lib
 FACT ort-dylib-real /usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so.1.30.0
 FACT ort-link-lib yes
+FACT ort-loaded-from /usr/local/lib/onnxruntime-cpu/lib
 FACT ort-probe yes'
 _CC_ORT_PARTS="$(_extract _consumer_contract_fact)
 $(_extract _consumer_ort_env_problem)
@@ -135,6 +136,8 @@ s#^FACT ort-lib-real .*#FACT ort-lib-real /opt/opencv5/lib#	ORT_LIB_LOCATION (/u
 s#^FACT ort-link-lib yes#FACT ort-link-lib no#	/usr/local/lib/onnxruntime-cpu/lib has no libonnxruntime.so
 s#^FACT ort-dylib-real .*#FACT ort-dylib-real /opt/opencv5/lib/libonnxruntime.so.1.25.1#	ORT_DYLIB_PATH (/usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so) resolves to /opt/opencv5/lib
 s#^FACT ort-dylib-real .*#FACT ort-dylib-real#	ORT_DYLIB_PATH (/usr/local/lib/onnxruntime-cpu/lib/libonnxruntime.so) resolves to nothing
+s#^FACT ort-loaded-from .*#FACT ort-loaded-from /opt/opencv5/lib#	the loader takes libonnxruntime.so.1 from /opt/opencv5/lib
+/^FACT ort-loaded-from/d	the loader takes libonnxruntime.so.1 from nowhere
 s#^ENV ort-prefer-dynamic 1#ENV ort-prefer-dynamic 0#	ENV ort-prefer-dynamic is "0"
 /^ENV ort-skip-download/d	ENV ort-skip-download is ""
 s#^ENV ort-skip-download 1#ENV ort-skip-download yes#	ENV ort-skip-download is "yes"

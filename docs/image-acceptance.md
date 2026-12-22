@@ -18,15 +18,13 @@ over publication flags in either order; publishing later still requires full acc
 The plan is [`shared/config/image-consumers.json`](../shared/config/image-consumers.json).
 It declares the Linux test platform, timeout, repository branch and argument array for
 each check: C++/GStreamer inference, Rust tests, ANThology, both Flutter apps and WebDAV.
-Consumers run serially, in disposable containers, against the same immutable digest. Each container
-gets `KATAGLYPHIS_IN_CONTAINER=1`, as in CI: the consumers' entry scripts
-[refuse a run without it](shared-script-libraries.md#container-guardsh).
-The C++ check uses the existing GCC lane; Clang fuzzing and TSan stay in its normal CI,
-whose TSan runtime needs privileged container settings. Rust's test step fetches its
-model and starts Xvfb for the required GPU/GTK checks. Flutter checks prepare the existing
-lane environment first, register the mounted Git checkout, and resolve package dependencies.
-The app checks use their own helpers to include ANThology or the native plugin package.
-These Flutter checks use the VM; browser, native build and packaging lanes stay in CI.
+Consumers run serially, in disposable containers, against the same immutable digest, with
+`KATAGLYPHIS_IN_CONTAINER=1`: their scripts [refuse a run without it](shared-script-libraries.md#container-guardsh).
+The C++ check is the GCC lane; Clang fuzzing and TSan stay in CI, where TSan gets a privileged
+container. Rust's test step fetches its model and starts Xvfb for the GPU and GTK checks.
+Flutter checks prepare the lane environment, register the mounted checkout and resolve packages;
+the apps add ANThology or the native plugin with their own helpers. They run in the VM: browser,
+native build and packaging lanes stay in CI.
 Their own recorded submodules supply their tools; ANThology uses the receipt's hub
 checkout because that library has no hub submodule. Linux containers run as UID 0 so
 the SDK and mounted checkout are writable; rootful runs restore the host's checkout
@@ -34,12 +32,10 @@ ownership during cleanup. Rootless runs follow the documented uid/tar policy in
 [linux-build-basics.md](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root).
 Ownership restoration still runs if removing the consumer container times out.
 A container-removal or ownership-restoration error keeps the receipt failed.
-After each removal attempt, a checked engine query must show the exact name absent. A nonzero
-removal result is harmless only when that successful query proves automatic removal already
-completed. Partial name matches do not count as the removed container. The same check covers
-the temporary ownership container. Both raw statuses and stdout/stderr are appended to the
-consumer log before its receipt hash is computed. This proves the engine's reported state;
-it does not independently prove host-process reaping.
+After each removal the engine must report the exact name absent. Only then is a nonzero removal
+result harmless; a partial match does not count. The temporary ownership container gets the same
+check. The consumer log takes both statuses and outputs before its hash is computed. This proves
+what the engine reports, not that the host process is gone.
 
 The receipt lands at `logs/image-acceptance/<run-id>/receipt.json`, beside consumer logs.
 It records the image digest, platform, clean hub SHA, exact plan hash, consumer SHAs,
@@ -52,8 +48,8 @@ stops the gate before promotion; a failed candidate remains available for diagno
 
 Commit the hub tooling first. Each new workspace clones the consumer refs once; an
 existing workspace must still have clean sources and their recorded submodules.
-A Flutter bump can change what `gen-l10n` writes. Then `flutter pub get` rewrites a consumer's committed
-`lib/l10n/` file and its check fails, so commit the new file there before the image is published.
+A Flutter bump can change what `gen-l10n` writes. Commit the new `lib/l10n/` file in each consumer first,
+or its check fails.
 Commands must leave tracked files and submodules unchanged; generated build output
 and new dependency locks may live in ignored paths. A command that exits successfully
 but changes tracked sources still produces a failed receipt with those changes recorded.
