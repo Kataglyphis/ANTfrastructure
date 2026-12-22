@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rerun-host-red.real-failure-stops",
+  "target": "linux/scripts/tests/rerun-host-red.sh",
+  "find": "if (n && !bad) print names",
+  "replace": "if (n) print names",
+  "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
+  "why": "only a missing prerequisite hands a suite to CI; a failing case must stop the push"
+ },
+ {
+  "id": "rerun-host-red.failure-beside-prerequisite",
+  "target": "linux/scripts/tests/rerun-host-red.sh",
+  "find": "if (broken[s] || !lacks[s]) bad++",
+  "replace": "if (!lacks[s]) bad++",
+  "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
+  "why": "a missing prerequisite must not hide another failure of the same suite"
+ },
+ {
+  "id": "rerun-host-red.not-as-root",
+  "target": "linux/scripts/tests/rerun-host-red.sh",
+  "find": "if [ \"$(id -u)\" = 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
+  "why": "as root every read-only fixture is writable, so the permission cases cannot pass"
+ },
+ {
+  "id": "rerun-host-red.rootless-still-switches",
+  "target": "linux/scripts/tests/rerun-host-red.sh",
+  "find": "[ \"${_uid}\" != 0 ] || { _uid=1000; _gid=1000; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-rerun-host-red.sh",
+  "why": "a rootless engine shows the checkout as root's; without the stand-in user the suites stay root"
+ }
+]

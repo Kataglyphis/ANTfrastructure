@@ -250,6 +250,16 @@ SH
 # t_is_elf <file>: true when the file starts with the ELF magic; Git Bash's own binaries are PE.
 t_is_elf() { if [ "$(head -c 4 "$1" 2>/dev/null | tail -c 3)" = ELF ]; then return 0; fi; return 1; }
 
+# t_cc_builds_elf: cc links an ELF; asked of its output, since the CI image's cc is a wrapper script.
+t_cc_builds_elf() {
+  local d rc=1
+  d="$(mktemp -d)" || return 1
+  printf 'int main(void) { return 0; }\n' > "${d}/p.c"
+  if cc -o "${d}/p" "${d}/p.c" >/dev/null 2>&1 && t_is_elf "${d}/p"; then rc=0; fi
+  rm -rf "${d}"
+  return "${rc}"
+}
+
 # t_zip <archive> <member>...: a zip of empty members, the wheel fixture the wheel gates read by name and member list.
 t_zip() {
   mkdir -p "$(dirname "$1")"

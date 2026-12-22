@@ -173,6 +173,7 @@ run_selected() {
  else
   if [ "$MODE" = external-bare ]; then
    cd "$WORK/toolchain"
+   shopt -u sourcepath
    source bootstrap.sh
   else
    source "$WORK/toolchain/bootstrap.sh"
@@ -317,6 +318,8 @@ def check_protocol(scripts: Path) -> None:
 
 CWD_WORKER = r'''
 set -uo pipefail
+# A bare name must mean the fixture's file: the CI image keeps a bootstrap.sh of its own on PATH.
+shopt -u sourcepath
 load_bootstrap() { source "$1"; }
 pwd() { printf SDK_PWD_HOOK; return 99; }
 run_imports() {

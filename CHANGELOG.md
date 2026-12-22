@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — The pre-push hook passes on an arm64 host again
+
+- On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
+- The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
+
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 
 - `Invoke-CmakeProduct` moves `CI_COMPILER_CACHE`'s sccache into the container before the first step and back after the

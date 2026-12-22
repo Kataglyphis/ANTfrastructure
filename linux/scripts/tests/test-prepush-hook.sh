@@ -33,7 +33,7 @@ chmod +x "${_work}/bin/fake-runner"
 _stub_gate() { gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"; }
 mkdir -p "${_root}/linux/scripts/tests"
 printf 'echo docnumbers >> "${HOOK_TEST_ARGV}.cheap"; exit "${HOOK_TEST_DOCS_RC:-0}"\n' > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
-printf 'printf "%%s|%%s\\n" "${RUN_TESTS_RANGE:-}" "${RUN_TESTS_TIER:-}" > "${HOOK_TEST_ARGV}.suites"\necho "test-impact: selected by 1 changed path(s); 3 of 9 suites, tier unit" >&2\nexit "${HOOK_TEST_SUITES_RC:-0}"\n' > "${_root}/linux/scripts/tests/run-tests.sh"
+printf 'printf "%%s|%%s\\n" "${RUN_TESTS_RANGE:-}" "${RUN_TESTS_TIER:-}" > "${HOOK_TEST_ARGV}.suites"\necho "test-impact: selected by 1 changed path(s); 3 of 9 suites, tier unit" >&2\n[ -z "${HOOK_TEST_SUITES_SAY:-}" ] || echo "${HOOK_TEST_SUITES_SAY}" >&2\nexit "${HOOK_TEST_SUITES_RC:-0}"\n' > "${_root}/linux/scripts/tests/run-tests.sh"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write("comments\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_COMMENT_RC", "0")))\n' > "${_root}/linux/scripts/verify_comment_size.py"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".guard", "w").write(" ".join(sys.argv[1:]) + "\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_GUARD_RC", "0")))\n' > "${_root}/linux/scripts/develop_red_guard.py"
 
@@ -189,6 +189,22 @@ _out="$(HOOK_TEST_SUITES_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
 t_assert_contains "${_out}" "a selected suite failed"
 t_assert_eq "1" "$(_calls)" "only the staleness pass ran; the mutation gate did not"
+
+t_case "suites red on this host run again in the image, and that run decides the push"
+# <runner> <runner rc> [report]: a push whose host run is red; leaves what the runner was asked in ${_ARGV}.runner.
+_red_suites() {
+  rm -f "${_ARGV}.runner"
+  HOOK_TEST_SUITES_RC=1 HOOK_TEST_SUITES_SAY="${3-2 suite(s) failed: test-one.sh test-two.sh}" \
+    HOOK_TEST_RUNNER="$1" HOOK_TEST_RUNNER_RC="$2" _run_hook 0 0
+}
+_out="$(_red_suites "fake-runner --" 0)"
+t_assert_contains "${_out}" "rc=0"
+t_assert_contains "${_out}" "pre-push: red on this host, so again in the image: test-one.sh test-two.sh"
+t_assert_eq "-- bash linux/scripts/tests/rerun-host-red.sh test-one.sh test-two.sh" "$(cat "${_ARGV}.runner")"
+t_assert_contains "$(_red_suites "fake-runner --" 1)" "rc=1" "red in the image too"
+t_assert_contains "$(_red_suites "" 0)" "rc=1" "no runner: the push stops"
+t_assert_contains "$(_red_suites "fake-runner --" 0 "")" "rc=1" "a run that names no suite stops the push"
+t_assert_fails test -e "${_ARGV}.runner"
 
 t_case "the develop-red guard hears the push URL and every updated ref, and a refusal stops the push before any check"
 rm -f "${_ARGV}.guard"

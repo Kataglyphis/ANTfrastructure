@@ -3,6 +3,8 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# The expected tags are an amd64 build host's; an arm64 one would add -hostarm64.
+export BUILDARCH=amd64
 FR="$(cd "${TESTS_DIR}/.." && pwd)/family-run.sh"
 CHAIN="${TESTS_DIR}/../build-cross-chain.sh"
 W="$(t_mktemp -d)"
