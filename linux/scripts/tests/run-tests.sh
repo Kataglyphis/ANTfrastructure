@@ -40,7 +40,8 @@ if [ -n "${RUN_TESTS_RANGE:-}" ]; then
   for _r in "${_ranges[@]}"; do _sel_args+=(--range "${_r}"); done
   # shellcheck disable=SC2086 # PREFLIGHT_PYTHON may be a command line
   if _sel="$(${PREFLIGHT_PYTHON:-python3} "${TESTS_DIR}/../test_impact.py" select "${_sel_args[@]}")" && [ -n "${_sel}" ]; then
-    while IFS= read -r _name; do PICKED["${_name}"]=1; done <<< "${_sel}"
+    # Windows python writes CRLF into the pipe; an unstripped CR keeps every key from matching a suite basename.
+    while IFS= read -r _name; do PICKED["${_name%$'\r'}"]=1; done <<< "${_sel}"
   else
     echo "run-tests: the selector failed or picked nothing; running every suite" >&2
   fi

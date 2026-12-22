@@ -197,6 +197,10 @@
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
 
+## 2026-12-20 — Test discovery strips CR from selector output (#973)
+
+- Windows python writes CRLF into pipes, and `run-tests.sh` kept the trailing CR in each picked key, so no key matched a suite basename; command substitution strips the final CR with the newline, which let exactly the last selected suite leak through — a CRLF selection could report green on 1 of 851 suites. The runner now strips the CR, `test-run-tests.sh` gains a CRLF-emitting selector case, and an end-to-end run over the real 851-suite ALL range discovered 851 blocks with the fix against 1 without.
+
 ## 2026-12-20 — Five LiteRT-family fixes are filed upstream; the dormant CMake-lane issue is closed
 
 - WL2, WL3, WL5, WL14 and WL17 are now `filed` with their pull requests: google-ai-edge/LiteRT#13398 (C-API export macro order), google/XNNPACK#12490 (Windows ARM64 asm `.arch`), google-ml-infra/rules_ml_toolchain#390 (`base_url = ""` vs rules_python 2.2.0), google-ai-edge/LiteRT#13397 (Dawn source sha256) and tensorflow/tensorflow#131532 (dotted `ANDROID_NDK_VERSION`). Each was verified on the upstream default branch before filing with a positive and a negative build check; all six LiteRT-family PRs including LiteRT-LM#5234 pass `cla/google`.

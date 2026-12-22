@@ -28,6 +28,10 @@ selection is the union. `--stdin` reads changed paths instead of a range.
 | `RUN_TESTS_RANGE` | Space-separated git ranges. Only the suites the selector prints run. |
 | `RUN_TESTS_TIER` | `unit`, `integration` or `all` (the default). Any other value exits 2. |
 
+The runner strips a trailing CR from each selected name: Windows python writes CRLF into the pipe,
+and an unstripped CR matches no suite basename — every line but the last (command substitution
+strips the final CR with the newline), so a CRLF selection silently ran one arbitrary suite.
+
 Neither knob is set by default, so `make preflight` still runs every suite.
 
 ## How the selector picks
