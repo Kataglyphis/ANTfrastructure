@@ -2772,6 +2772,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Done when both repos call the hub module, the hub carries both repos' fixture tests, and recipes prove the
       refusals: an unlicensed binary, a component whose files are gone, and a notices file that no longer matches the
       package.
+      Status 2026-12-22: the core and the tree reader are hub #1013. AccelerANTgine and OrchestrANT move with their next
+      hub pin.
 
 - [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
       AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
@@ -2782,10 +2784,12 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          runs the training command with one profile per process, and merges the profiles into one `.profdata`. Without
          it, the Release configuration builds with `-fprofile-use` when `Pgo.Profile` exists, and logs a warning when
          it does not.
-      3. AccelerANTgine adds a training workflow, on request and nightly. It fetches the text model, runs the perf
-         prompt, and uploads the `.profdata`. `windows-x64.yml` downloads the newest such artifact before the build.
+      3. AccelerANTgine adds a training workflow, on request and nightly. It runs the perf suite (detector, session
+         and tiny text benchmarks) and uploads the `.profdata`. `windows-x64.yml` hands the newest such artifact to its
+         build.
       Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
       recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
+      Status 2026-12-22: the hub side is #1014. AccelerANTgine's training workflow follows with its next hub pin.
 
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
