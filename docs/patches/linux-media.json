@@ -185,13 +185,13 @@
    "refs": [
     {
      "ref": "fraunhoferhhi/vvdec#495",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "the warning waiver; upstream main linked on riscv64 without the second flag"
   },
   "retired_by": "n/a: the cause is unproven",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-media.md#83-vvdec"
   ]

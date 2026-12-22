@@ -548,13 +548,13 @@
     },
     {
      "ref": "ebassi/graphene#292",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "#251 no longer applies; #292 is ours"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "mark #292 ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-media.md#wm25"
   ]
@@ -575,13 +575,13 @@
    "refs": [
     {
      "ref": "ebassi/graphene#292",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "clang-cl was assumed to have SSE4.1"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-media.md#wm26"
   ]

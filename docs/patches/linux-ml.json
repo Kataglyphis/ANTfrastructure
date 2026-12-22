@@ -411,12 +411,12 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT#13434",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -469,13 +469,13 @@
    "refs": [
     {
      "ref": "google-ai-edge/LiteRT#13435",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "the policy minimum; the C API copy is our packaging"
   },
   "retired_by": "LITERT_VERSION at the first release with the neon2sse fix",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#77-to-82-litert"
   ]
@@ -496,12 +496,12 @@
    "refs": [
     {
      "ref": "iree-org/iree#25544",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "mark it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]

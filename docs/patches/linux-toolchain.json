@@ -338,12 +338,12 @@
    "refs": [
     {
      "ref": "shader-slang/slang-rhi#1052",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ]
   },
   "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
-  "next": "the owner reviews the draft and signs the CLA",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
