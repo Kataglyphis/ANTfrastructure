@@ -2274,8 +2274,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `stage_plugin_ep_notices`/`verify_plugin_ep_notices` (`ort-runtime-bundle.sh`) copy any plugin root's
       `licenses/` and `provenance.txt` to `DIR/licenses` and `DIR/provenance.txt` and prove them byte for byte, no
       link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
-      the layout `ort_package_verify_amdgpu` reads with its provenance argument. A native AMD package stages with
-      that pair, which adds the module and containment checks; it has no consumer caller yet. `python-app-bundle.sh` stages the AMD texts to
+      the one layout of every package. `ort_package_verify_gpu_tree` adds the module and containment checks; the
+      older pair for native packages had no caller and is gone (2026-12-22). `python-app-bundle.sh` stages the AMD texts to
       `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
       has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
       `:latest` (`abb3030d…`); not run in a rocm image.
@@ -2343,10 +2343,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `verify_amdgpu_ep_notices` in its `scripts/linux/lib/ort-runtime-bundle.sh`. AccelerANTgine: the inventory
       text form `tree` with `verify_plugin_texts`, and `accelerantgine_keep_module_in_appimage`, because
       `patchelf-keep-glibc.sh --keep-ort` keeps `libonnxruntime*` only and CPack's AppImage step would patch the
-      module. Both repos' BACKLOGs name them for removal. The notice pair now has a hub owner, (c): both are
-      native AMD packages, so OxidANT's maps onto `ort_package_stage_amdgpu_licenses`/`ort_package_verify_amdgpu`
-      with the provenance argument and its texts one level down (`licenses/onnxruntime-ep-amdgpu/licenses/`),
-      AccelerANTgine's `verify_plugin_texts` onto `ort_package_verify_amdgpu` with its layout unchanged.
+      module. Both repos' BACKLOGs name them for removal. The notice pair now has a hub owner, (c).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is

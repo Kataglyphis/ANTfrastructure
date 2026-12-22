@@ -62,6 +62,24 @@
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
 
+## 2026-12-22 — One set of GPU package checks for every repository
+
+- New page [linux-gpu-package-checks.md](docs/linux-gpu-package-checks.md). Four repositories opened, proved and ran
+  the same three formats with copies of their own, and their lists of settings to clear had drifted apart.
+- `ort_package_verify_gpu_tree` proves one unpacked package, and `verify-ort-appimage-payload.sh` uses it. On AMD every
+  in-tree provider beside the plugin now fails. The new `--plugin-notices` also proves the plugin's texts.
+- `gpu_package_open`, `gpu_package_env` and `gpu_package_only` in `gpu-profile-env.sh` open a package and start its
+  programs without the host's settings.
+- `compare_detector_parity.py` takes any number of GPU results and compares every pair.
+- `gpu_artifact_metadata.py` passes an upload's identity from one job to the next.
+- `Assert-ChainOrtGpuRuntime` in the new `WindowsOrtGpu.Common` proves a Windows image's GPU runtime before a build
+  relies on it. It replaces three copies, and it needs no scratch folder. An NVIDIA image's `DirectML.dll` counts too.
+- `-Bundle` compares a package's DLLs with that runtime, and `-LicenseDirectory` its texts with the wheel's. The list
+  has the DNNL provider, which `Copy-ChainOrtBeside` adds since 2026-12-02 and one repository's check still refused.
+- `verify_locked_files.py` checks every pinned file when `--file` names none, and finds the hub's fetcher itself. It
+  refuses a model pinned without its texts. `--before-staging` checks a directory before files go into it.
+- Removed: `ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`, which no repository called.
+
 ## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
 
 - Under a rootless engine `run-in-ci-image.sh` copies the checkout in and the changed files back. It took a `--volume`
