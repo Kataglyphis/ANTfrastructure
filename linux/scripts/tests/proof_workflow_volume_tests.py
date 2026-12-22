@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Named-volume hand-over checks over the recording engine; no real volume or chown as root is covered."""
 
+import getpass
 import os
 import subprocess
 import unittest
@@ -101,3 +102,35 @@ class VolumeHandOverChecks(unittest.TestCase):
         self.assertEqual(words[:2], ["-h", other])
         nested = ("", "sdists-v10", "sdists-v10/.git", "sdists-v10/.git/HEAD", "builds-v0")
         self.assertEqual(sorted(words[2:]), sorted(str(volume / path) for path in nested))
+
+    def test_a_volume_in_the_checkout_is_copied_neither_in_nor_back(self) -> None:
+        # The recorded copy script runs over two directories here; a stub replaces setpriv, which needs root.
+        user = getpass.getuser()
+        _, calls = self.helper(
+            "--volume", "t:/workspace/target/", "--volume", "d:/workspace/deep/target", "--volume", "c:/cargo",
+            PROOF_ENGINE_INFO="rootless", PROOF_ENGINE_CREATED="2026-10-01", PROOF_ENGINE_IMAGE_USER=user,
+        )
+        at = calls[-1].index("run-in-ci-image")
+        excludes = calls[-1][at + 3:]
+        self.assertEqual(excludes, ["--exclude=./target", "--exclude=./deep/target"])
+        plain = self.root.parent
+        host, work, stub = plain / "host", plain / "work", plain / "stub"
+        for path in ("target/old", "deep/target/old", "src/target/kept", "src/code"):
+            (host / path).parent.mkdir(parents=True, exist_ok=True)
+            (host / path).write_text("host")
+        os.utime(host / "src/code", ns=(1_700_000_000_123_456_789,) * 2)
+        for path in (work / "target", work / "deep/target", stub):
+            path.mkdir(parents=True)
+        (stub / "setpriv").write_text('#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n')
+        (stub / "setpriv").chmod(0o755)
+        script = calls[-1][at - 1]
+        for path, own in (("/host-checkout", host), ("/workspace", work), ("/tmp/run-in-ci-image.copied", plain / "copied")):
+            script = script.replace(path, str(own))
+        run = f"cd {work} && for f in target/new deep/target/new src/target/new; do echo run > $f; done"
+        env = {**os.environ, "PATH": f"{stub}{os.pathsep}{os.environ['PATH']}"}
+        subprocess.run(["bash", "-c", script, "run-in-ci-image", user, run, *excludes], env=env, check=True)
+        files = lambda root: sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+        kept = ["src/code", "src/target/kept", "src/target/new"]
+        self.assertEqual(files(work), sorted(["target/new", "deep/target/new", *kept]))
+        self.assertEqual(files(host), sorted(["target/old", "deep/target/old", *kept]))
+        self.assertEqual((work / "src/code").stat().st_mtime_ns, 1_700_000_000_123_456_789)
