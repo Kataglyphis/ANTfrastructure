@@ -21,3 +21,14 @@ preflight_gate_fixture_run() {
   printf -v "$output_name" '%s' "$captured"
   printf -v "$status_name" '%s' "$status"
 }
+
+# <tree> <tool>: every file code-quality.sh reads to provision quality/<tool>, or a case reads "No such file" instead.
+preflight_gate_fixture_formatter() {
+  local file
+  mkdir -p "$1/cmake"
+  for file in linux/scripts/lib/{code-quality,log-bootstrap,cli-value-options}.sh \
+              linux/scripts/01-core/{python_uv,python-probe,verified-script-install,uv-image-overlay,uv-lock-export,logging,tool-checks}.sh \
+              "quality/$2"/{pyproject.toml,uv.lock}; do
+    install -D -m 0644 "${REPO_ROOT}/${file}" "$1/${file}" || return 1
+  done
+}

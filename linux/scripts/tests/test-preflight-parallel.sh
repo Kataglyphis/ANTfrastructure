@@ -35,7 +35,7 @@ meet() { echo "out of $1"; meet_peers "${M}.meet" "$1" "$2" 20; }' "$(declare -f
 _BODY='run_check alpha "alpha check" stub alpha 3 0
 run_check mutations "mutation gate" stub mutations 1 0
 run_check beta "beta check" stub beta 3 1
-run_check cmake-format "cmake-format check" stub cmake-format 1 0
+run_check gersemi "gersemi check" stub gersemi 1 0
 run_check gamma "gamma check" stub gamma 0 0
 _pf_run_recorded'
 _mark() { sed -n "s/^$1 $2 //p" "${_work}/marks"; }
@@ -44,7 +44,7 @@ _order() { printf '%s\n' "$1" | sed -n 's/^== \(.*\) ==$/\1/p' | tr '\n' ',' | s
 t_case "in turn: each slug runs where it is registered, and a red one is collected"
 ser="$(_pf 1 "${_BODY}")"
 t_assert_contains "${ser}" "FAILED=beta check"
-t_assert_eq "alpha check,mutation gate,beta check,cmake-format check,gamma check" "$(_order "${ser}")"
+t_assert_eq "alpha check,mutation gate,beta check,gersemi check,gamma check" "$(_order "${ser}")"
 t_assert_contains "${ser}" "PYC=unset"
 
 t_case "side by side: the same report, in registration order"
@@ -61,26 +61,26 @@ _pf_run_recorded')"
 t_assert_contains "${out}" "FAILED="$'\n'
 t_assert_eq "met met met" "$(printf '%s\n' "${out}" | grep -xE 'met|alone' | tr '\n' ' ' | sed 's/ $//')"
 
-t_case "cmake-format ends before any other slug starts, the mutation gate starts after all of them end"
+t_case "gersemi ends before any other slug starts, the mutation gate starts after all of them end"
 _pf 8 "${_BODY}" > /dev/null
 for _s in alpha beta gamma; do
-  t_assert_ok test "$(_mark start "${_s}")" -ge "$(_mark end cmake-format)"
+  t_assert_ok test "$(_mark start "${_s}")" -ge "$(_mark end gersemi)"
   t_assert_ok test "$(_mark start mutations)" -ge "$(_mark end "${_s}")"
 done
-t_assert_eq "1 1" "$(grep -c 'start cmake-format' "${_work}/marks") $(grep -c 'start mutations' "${_work}/marks")" "each runs once"
+t_assert_eq "1 1" "$(grep -c 'start gersemi' "${_work}/marks") $(grep -c 'start mutations' "${_work}/marks")" "each runs once"
 
 t_case "a slug that exits ends itself, never preflight, even when it runs alone"
 out="$(_pf 8 'quitter() { exit 3; }
-run_check cmake-format "cmake-format check" quitter
+run_check gersemi "gersemi check" quitter
 run_check alpha "alpha check" stub alpha 0 0
 _pf_run_recorded')"
-t_assert_contains "${out}" "FAILED=cmake-format check"
+t_assert_contains "${out}" "FAILED=gersemi check"
 t_assert_contains "${out}" "== alpha check =="
 
 t_case "the slug run first builds its Linux venv under ignored logs; the one run last copies the tree"
-t_assert_contains "$(sed -n '/^check_cmake_format() {/,/^}/p' "${PREFLIGHT}")" 'logs/tools/cmake-format-linux'
-t_assert_contains "$(sed -n '/^check_cmake_format() {/,/^}/p' "${PREFLIGHT}")" "'./logs/*'"
-t_assert_contains "$(grep -E "^run_check $(sed -n 's/^PREFLIGHT_FIRST="\(.*\)"$/\1/p' "${PREFLIGHT}") " "${PREFLIGHT}")" "check_cmake_format"
+t_assert_contains "$(sed -n '/^check_gersemi() {/,/^}/p' "${PREFLIGHT}")" 'logs/tools/gersemi-linux'
+t_assert_contains "$(sed -n '/^check_gersemi() {/,/^}/p' "${PREFLIGHT}")" "'./logs/*'"
+t_assert_contains "$(grep -E "^run_check $(sed -n 's/^PREFLIGHT_FIRST="\(.*\)"$/\1/p' "${PREFLIGHT}") " "${PREFLIGHT}")" "check_gersemi"
 t_assert_contains "$(grep -E "^run_check $(sed -n 's/^PREFLIGHT_LAST="\(.*\)"$/\1/p' "${PREFLIGHT}") " "${PREFLIGHT}")" "docs/scripts/verify_mutations.py"
 
 t_case "the cap holds: two at a time"

@@ -273,7 +273,7 @@ Describe 'Get-CmakeProductStepPlan' {
             $config.ClangTidy.Row = 'release'
             $options = @{ TargetArch = 'arm64'; Configurations = @('profile,release'); StageTests = $true; WarningCensus = $true; ApplyFormat = $true }
             $expected = @(
-                'Early WebDAV .pfx download|WebDav||False', 'Tool versions|Toolchain||False', 'cmake-format (rewrite)|CmakeFormat||False',
+                'Early WebDAV .pfx download|WebDav||False', 'Tool versions|Toolchain||False', 'CMake format (rewrite)|CmakeFormat||False',
                 'clang-format (rewrite)|ClangFormat||False', 'Configure/Build: x64-Profile (cross, arm64)|RowBuild|profile|True',
                 'Warning census (windows-arm64-profile)|Census|profile|False', 'Configure/Build: x64-Release (cross, arm64)|RowBuild|release|False',
                 'Warning census (windows-arm64-release)|Census|release|False', 'clang-tidy (Src)|Tidy|release|False',
@@ -527,7 +527,7 @@ function Save-CiCompilerCache { param($Restored) $State.Calls.Add("save $($Resto
 
 Describe 'Invoke-CmakeProductBuild.ps1' {
 
-    It 'hands the hub cmake-format project to the module''s one Invoke-CmakeFormatStep call, and the module forces no import' {
+    It 'hands the hub gersemi project to the module''s one Invoke-CmakeFormatStep call, and the module forces no import' {
         $module = Join-Path (Get-RepoRoot) 'windows' 'scripts' 'modules' 'WindowsCMakeProduct.Common.psm1'
         & (Join-Path (Get-RepoRoot) 'shared' 'windows' 'tests' 'Test-CmakeUvProjectWiring.ps1') -ScriptPath $module -CommandName Invoke-CmakeFormatStep
         $imports = @(Get-TestAstCommands -Ast (Get-TestScriptAst -ScriptPath $module) -Name 'Import-Module')

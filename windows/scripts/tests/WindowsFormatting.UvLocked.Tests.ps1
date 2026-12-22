@@ -34,17 +34,24 @@ Describe 'Locked formatting project' {
     Should -Invoke Initialize-UvVenv -ModuleName WindowsFormatting.Common -Times 0 -Exactly
   }
 
-  It 'forwards the locked project through the cmake-format entry point' {
-    Mock -ModuleName WindowsFormatting.Common -CommandName Initialize-UvVenvPython { 'C:\venv\Scripts\python.exe' }
-    Mock -ModuleName WindowsFormatting.Common -CommandName Test-Path { $true }
-    Mock -ModuleName WindowsFormatting.Common -CommandName Get-ProjectCmakeFiles { @('C:\work\CMakeLists.txt') }
+  # Real files instead of a mocked Test-Path, so the suite also runs on Linux; one call must cover both CMake files.
+  It 'runs <Tool> <Mode> once over every file when the workspace has "<Has>"' -ForEach @(
+    @{ Tool = 'gersemi'; Mode = '--check'; Has = '.gersemirc .cmake-format.yaml'; Options = '--warnings-as-errors --config'; Config = '.gersemirc' }
+    @{ Tool = 'gersemi'; Mode = '--in-place'; Has = '.gersemirc'; Options = '--warnings-as-errors --config'; Config = '.gersemirc' }
+    @{ Tool = 'gersemi'; Mode = '--check'; Has = ''; Options = '--warnings-as-errors --config'; Config = '.gersemirc' }
+    @{ Tool = 'cmake-format'; Mode = '--in-place'; Has = '.cmake-format.yaml'; Options = '-c'; Config = '.cmake-format.yaml' }
+  ) {
+    $work = (New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid()))).FullName
+    foreach ($name in "gersemi.exe cmake-format.exe $Has".Trim() -split ' ') { New-Item -ItemType File -Path (Join-Path $work $name) | Out-Null }
+    Mock -ModuleName WindowsFormatting.Common -CommandName Initialize-UvVenvPython { Join-Path $WorkspacePath 'python.exe' }
+    Mock -ModuleName WindowsFormatting.Common -CommandName Get-ProjectCmakeFiles { 'CMakeLists.txt', 'a.cmake' }
     Mock -ModuleName WindowsFormatting.Common -CommandName Invoke-BuildExternal { }
-    Invoke-CmakeFormatStep -Context ([pscustomobject]@{}) -WorkspacePath 'C:\work' -UvProjectPath 'C:\hub tools\cmake' -Check
+    Invoke-CmakeFormatStep -Context ([pscustomobject]@{}) -WorkspacePath $work -UvProjectPath (Join-Path $work 'gersemi') -Check:($Mode -eq '--check')
     Should -Invoke Initialize-UvVenvPython -ModuleName WindowsFormatting.Common -Times 1 -Exactly -ParameterFilter {
-      $UvProjectPath -eq 'C:\hub tools\cmake'
+      $UvProjectPath -eq (Join-Path $work $Tool)
     }
-    Should -Invoke Invoke-BuildExternal -ModuleName WindowsFormatting.Common -Times 1 -Exactly -ParameterFilter {
-      $Parameters -contains '--check'
-    }
+    $expected = "$(Join-Path $work "$Tool.exe") $Options $(Join-Path $work $Config) $Mode CMakeLists.txt a.cmake"
+    Should -Invoke Invoke-BuildExternal -ModuleName WindowsFormatting.Common -Times 1 -Exactly -ParameterFilter { "$File $($Parameters -join ' ')" -ceq $expected }
+    Should -Invoke Invoke-BuildExternal -ModuleName WindowsFormatting.Common -Times 1 -Exactly
   }
 }

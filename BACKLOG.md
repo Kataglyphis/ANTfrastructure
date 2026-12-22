@@ -3448,6 +3448,23 @@ Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on ma
 
 - [ ] **Share the compiler-cache closure instead of one mount list per RUN** [owner]. The flutter, toolchain and android stages bind the same resolver files in every RUN that compiles. The three rows in `docs/scripts/code-dupes.allow` (18, 142 and 43 → 49) are the owner-approved exceptions for it. A shared place re-keys every compiling layer, so it waits for a planned rebuild boundary and for riscv64 to build again.
 
+## gersemi instead of cmake-format (owner choice, 2026-12-22)
+
+The hub formats with gersemi. Each consumer moves by
+[the steps](shared/config/README.md#from-cmake-format-to-gersemi). Do not format a consumer with the hub's
+`cmake/` as `--definitions`: it joins lines that AccelerANTgine's `test-ort-package-variant.sh` and
+BeschleunigerBallett's `buildIntegrityAppSuite.cpp` search for.
+
+- [ ] BeschleunigerBallett, and first the hub's canonical `.pre-commit-config.yaml`, whose hook still runs
+      cmake-format. BeschleunigerBallett alone declares that file, so its next pin is red until it moves. S ★★
+- [ ] AccelerANTgine. Its pull requests skip the format check: run `ci-run-all.sh --part static` by hand. S ★★
+- [ ] OmniAccelerANT: `container-steps.sh`, `Build-Windows.ps1` and, in the hub, the `--skip-quality` help line of
+      `shared/agentic-loop/templates/Run-AgenticLoop.sh`, which its shared-config check compares. S ★★
+- [ ] When no consumer's `.antfrastructure-shared.manifest` on `develop` names `cmake-format`, delete the old half:
+      the registry row and its file, both sync scripts' legacy name, `quality/cmake-format`,
+      `lib/cmakelang-py315.py` with its patch record, the two `code_quality_*_cmake_format` functions, the
+      fallback in `Invoke-CmakeFormatStep` and the second path in `Test-CmakeUvProjectWiring.ps1`. S ★
+
 ## Optional and later
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.

@@ -315,7 +315,7 @@ function Get-CmakeProductFormatSteps([pscustomobject]$Product) {
     $critical = Test-CmakeProductCriticalGate $Product 'Format'
     # -ApplyFormat rewrites where the settings only check: a repo-wide sweep collides with work in flight, so it is the caller's call.
     if ($Product.Options['ApplyFormat'] -or $format['Mode'] -eq 'rewrite') {
-        New-CmakeProductStep 'cmake-format (rewrite)' 'CmakeFormat' '' $critical
+        New-CmakeProductStep 'CMake format (rewrite)' 'CmakeFormat' '' $critical
         New-CmakeProductStep 'clang-format (rewrite)' 'ClangFormat' '' $critical
         return
     }
@@ -551,8 +551,8 @@ function Invoke-CmakeProductToolchain([pscustomobject]$Product, [pscustomobject]
 
 function Invoke-CmakeProductCmakeFormat([pscustomobject]$Product, [pscustomobject]$Step) {
     $WorkspacePath = $Product.Workspace
-    # The Linux lane's pinned cmake-format, so both lanes format the same bytes.
-    $cmakeFormatProject = Join-Path $WorkspacePath 'third_party\ANTfrastructure\quality\cmake-format'
+    # The Linux lane's pinned gersemi, so both lanes format the same bytes.
+    $cmakeFormatProject = Join-Path $WorkspacePath 'third_party\ANTfrastructure\quality\gersemi'
     Invoke-CmakeFormatStep -Context $Product.Context -WorkspacePath $WorkspacePath -UvProjectPath $cmakeFormatProject `
         -ExcludePattern @(Get-CmakeProductList -Config $Product.Settings -Path 'Format.CmakeExcludePattern')
 }

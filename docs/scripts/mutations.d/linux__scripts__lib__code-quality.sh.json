@@ -13,7 +13,7 @@
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' -o -name '*.cmake' ')')",
   "replace": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' ')')",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
   "why": "the walk covers *.cmake as well as CMakeLists.txt; dropping the module half hides every .cmake file in the tree from the format gate",
   "timeout": 900
  },
@@ -80,6 +80,69 @@
   "replace": ": \"${venv_py}\" || err",
   "test": "bash linux/scripts/tests/test-cmake-format.sh",
   "why": "cmake-format 0.6.13 dies on Python 3.15's re.Scanner unless the bootstrap patches its lexer"
+ },
+ {
+  "id": "lib.gersemi-check-does-not-rewrite",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    mode=--check\n",
+  "replace": "    mode=-i\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "with -i the gate rewrites the offending file and exits 0, so formatting drift can never fail a build",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-config-is-passed",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "--warnings-as-errors --config .gersemirc -- ",
+  "replace": "--warnings-as-errors -- ",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "without --config a missing .gersemirc is no error, and gersemi reformats everything to 80 columns",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-warnings-are-errors",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "\"${mode}\" --warnings-as-errors ",
+  "replace": "\"${mode}\" ",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi only warns about a key it does not know, so a misspelt line_length would grade the tree at 80 columns",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-cr-is-drift",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    printf 'CR line endings: %s\\n' \"${crlf[@]}\" >&2\n    status=1\n",
+  "replace": "    printf 'CR line endings: %s\\n' \"${crlf[@]}\" >&2\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi passes a CRLF file as clean, so only this status turns it red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-rewrite-gives-lf",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    sed -i 's/\\r$//' -- \"${crlf[@]}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi -i keeps CRLF, so the rewrite the gate asks for would leave the gate red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-release-is-checked",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "| grep -Fx \"gersemi ${pin:-without a pin}\" > /dev/null",
+  "replace": "| grep -F \"gersemi \" > /dev/null",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "any gersemi on PATH would grade the tree, and releases format differently",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-is-never-built",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\" || return 1\n  uv_pip_install_locked_project \"${venv_dir}\" .\n",
+  "replace": "  uv_pip_install_locked_project \"${venv_dir}\" \"${_CQ_QUALITY}/${tool}\"\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "outside the project's folder uv ignores no-build-package and compiles the sdist with whatever Rust the host has",
+  "timeout": 900
  },
  {
   "id": "lib.code-quality-extension-config",

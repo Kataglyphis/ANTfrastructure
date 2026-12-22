@@ -307,8 +307,8 @@ hand-maintained here.
 ### The gates run side by side
 
 `preflight.sh` records the selected slugs and runs them `PREFLIGHT_JOBS` at a time (default: one
-per CPU) through `linux/scripts/lib-ordered-jobs.sh`. Two run alone: `cmake-format` first, because
-it builds `logs/tools/cmake-format-linux` in the tree the other gates walk, and `mutations` last, because it
+per CPU) through `linux/scripts/lib-ordered-jobs.sh`. Two run alone: `gersemi` first, because
+it builds `logs/tools/gersemi-linux` in the tree the other gates walk, and `mutations` last, because it
 copies the tree. Python writes no bytecode meanwhile. Each slug's output prints whole, in
 registration order, so the log reads like a serial run, only sooner. One level down the same runner
 drives `run-tests.sh` (`RUN_TESTS_JOBS`, suites in name order, same totals), and `lint-shell.sh`

@@ -8,6 +8,14 @@
   "why": "A gate tool off its tool-pins.env pin must fail its row, or the image grades with another version than the hosts."
  },
  {
+  "id": "packaging.gates-smoke-gersemi-pin",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "smoke_row gersemi-pin _gersemi\n",
+  "replace": "smoke_row gersemi-pin true\n",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "an image built before a gersemi bump would send its gate to uv, which has no network there"
+ },
+ {
   "id": "packaging.gates-smoke-python-modules",
   "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
   "find": "_python_modules() { python3 -I -c 'import markdown_it, pytest, yaml'; }",

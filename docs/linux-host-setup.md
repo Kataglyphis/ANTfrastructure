@@ -1112,15 +1112,16 @@ has wheels. On **riscv64 there are no wheels** for the packages these CLIs
 depend on, so uv silently switches to building them from source — and then needs
 a Rust toolchain, a C toolchain, OpenSSL headers and the CPython headers that
 nothing installed for you. The errors name a compiler or a linker, never the
-missing `-dev` package, which is why this section exists.
+missing `-dev` package. The `gersemi` gate refuses such a build instead:
+`PREFLIGHT_SKIP=gersemi` runs the other gates.
 
-Ready-made for the Mistral Vibe CLI, including both workarounds below:
+Ready-made for the Mistral Vibe CLI:
 
 ```bash
 bash linux/host-config/install-mistral-vibe-riscv64.sh
 ```
 
-The four things that make it work, in case you are installing something else:
+The four things that make it work:
 
 **1. The native dependencies.** `cryptography` links against OpenSSL and
 `libffi`; a `python*-dev` is needed by anything with a C extension. Install the
@@ -1248,7 +1249,7 @@ pip3 install --user --break-system-packages pytest
 `--user` writes to `~/.local/lib/python3.*/site-packages` and touches no system
 package; `--break-system-packages` only waives the PEP 668 guard.
 
-**uv**: `test-cmake-format`, `test-python-lint-gate` and the `cmake-format` /
+**uv**: `test-gersemi`, `test-python-lint-gate` and the `gersemi` /
 `ruff` gates bootstrap their tool through `uv`/`uvx`.
 Without it they fail with `Required tool not found: uv`; another version counts
 as missing:

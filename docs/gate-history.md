@@ -413,29 +413,19 @@ and a gate that is always red gets switched off. The other cases cover the ways
 is byte equality rather than existence. `--stdout` writes nothing. A
 `versions.env` bump really does move the document.
 
-### The repo's own cmake-format gate (`cmake-format`)
+### The repo's own CMake format gate (`gersemi`)
 
 An inline preflight function drives `lib/code-quality.sh` end to end.
-`code_quality_ensure_cmake_format` provisions the tool through uv into
-`logs/tools/cmake-format-linux` when it is not on `PATH`. The pins live in
-`quality/cmake-format/uv.lock`. They include `pyyaml`, because
-`cmake-format==0.6.13` does not depend on it and dies with
-`ModuleNotFoundError` the moment it reads a YAML config. After the install,
-`lib/cmakelang-py315.py` gives its lexer 3.14's `re.Scanner`, which Python 3.15
-refuses for capturing groups, as `Install-UvRequirements` does on Windows.
+`code_quality_ensure_gersemi` provisions the release that `quality/gersemi`
+locks through uv into `logs/tools/gersemi-linux`, unless it is on `PATH`.
 `code_quality_find_cmake_files` then walks the tree, and
-`code_quality_run_cmake_format --check` is the verdict. In scope is every
+`code_quality_run_gersemi --check` is the verdict
+([what it covers](cpp-and-python-tooling.md#gersemi)). In scope is every
 repo-owned `CMakeLists.txt`/`*.cmake`. Excluded are `third_party/`,
 `external/`, venvs, `out/`, and `windows/scripts/patches/`, whose shim bytes
 are Windows layer-cache keys a reformat would invalidate. A walk that returns
 zero files is a refusal, not a green. An exclude glob that eats the corpus must
 not pass vacuously.
-
-`--check` is newline-strict. With `line_ending: unix`, that is the right
-strictness for this tree. `*.cmake` is `-text` with LF in the index. So the ten
-`cmake/` files that carried CRLF working trees were autocrlf leftovers from
-before the attributes rules. Normalising them left `git diff` EMPTY. Re-CRLFing
-them instead would have kept the gate permanently red.
 
 ### The two that stay frozen, with better reasons
 

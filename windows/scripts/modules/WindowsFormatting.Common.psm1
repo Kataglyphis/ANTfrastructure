@@ -113,7 +113,7 @@ function Initialize-UvVenvPython {
     # Empty: Initialize-UvVenv takes the pin.
     [string]$PythonVersion = '',
     [string]$EnvName = '.venv',
-    # Default <workspace>/requirements.txt if present; cmake-format comes from -UvProjectPath on the hub's quality/cmake-format instead.
+    # Default <workspace>/requirements.txt if present; the CMake formatter comes from -UvProjectPath on the hub's locked project instead.
     [string]$RequirementsPath = '',
     [string]$UvProjectPath = ''
   )
@@ -165,27 +165,33 @@ function Invoke-CmakeFormatStep {
     [string[]]$ExcludePattern = @()
   )
 
-  $venvPython = Initialize-UvVenvPython -Context $Context -WorkspacePath $WorkspacePath `
-    -RequirementsPath $RequirementsPath -UvProjectPath $UvProjectPath
-  $cmakeFormatExe = Join-Path (Split-Path $venvPython -Parent) 'cmake-format.exe'
-  if (-not (Test-Path $cmakeFormatExe)) {
-    throw "cmake-format not found in venv: $cmakeFormatExe"
+  $tool = 'gersemi'
+  $formatConfig = Join-Path $WorkspacePath '.gersemirc'
+  $legacyConfig = Join-Path $WorkspacePath '.cmake-format.yaml'
+  # A consumer that has not moved yet keeps cmake-format, from the project beside gersemi's; see shared/config/README.md
+  if ((Test-Path $legacyConfig) -and -not (Test-Path $formatConfig)) {
+    $tool = 'cmake-format'
+    $formatConfig = $legacyConfig
+    if ($UvProjectPath) { $UvProjectPath = Join-Path (Split-Path $UvProjectPath -Parent) $tool }
   }
 
-  $formatConfig = Join-Path $WorkspacePath '.cmake-format.yaml'
+  $venvPython = Initialize-UvVenvPython -Context $Context -WorkspacePath $WorkspacePath `
+    -RequirementsPath $RequirementsPath -UvProjectPath $UvProjectPath
+  $formatter = Join-Path (Split-Path $venvPython -Parent) "$tool.exe"
+  if (-not (Test-Path $formatter)) {
+    throw "$tool not found in venv: $formatter"
+  }
+
   $cmakeFiles = @(Get-ProjectCmakeFiles -WorkspacePath $WorkspacePath -ExcludePattern $ExcludePattern)
   if ($cmakeFiles.Count -eq 0) {
-    Write-BuildLog -Context $Context -Message 'No CMake files found for cmake-format.'
+    Write-BuildLog -Context $Context -Message "No CMake files found for $tool."
     return
   }
 
-  # @() outside the if: a one-element array it unrolls is a string, and string + array concatenated '--check' onto the file name.
-  $mode = @(if ($Check) { '--check' } else { '--in-place' })
-  foreach ($cmakeFile in $cmakeFiles) {
-    $parameters = if (Test-Path $formatConfig) { @('-c', $formatConfig) + $mode + @($cmakeFile) }
-                  else { $mode + @($cmakeFile) }
-    Invoke-BuildExternal -Context $Context -File $cmakeFormatExe -Parameters $parameters | Out-Null
-  }
+  # Without --config a missing .gersemirc means 80 columns, and a misspelt key in it is only a warning; gersemi's -c is --check.
+  $options = if ($tool -eq 'gersemi') { @('--warnings-as-errors', '--config', $formatConfig) } else { @('-c', $formatConfig) }
+  $mode = if ($Check) { '--check' } else { '--in-place' }
+  Invoke-BuildExternal -Context $Context -File $formatter -Parameters ($options + $mode + $cmakeFiles) | Out-Null
 }
 
 function Get-ClangFormatExecutable {

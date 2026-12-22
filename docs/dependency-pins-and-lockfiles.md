@@ -140,11 +140,11 @@ group and directory overrides, and fails unless every pin carries a hash. It use
   exports and installs with `--require-hashes`.
 - `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export.
 - `linux-x64.yml` exports `quality/dartdoc` into `RUNNER_TEMP` before `pip install --require-hashes`.
-- cmake-format: `uv_pip_install_locked_project` calls the helper with `--locked --python <venv>`;
+- gersemi: `uv_pip_install_locked_project` calls the helper with `--locked --python <venv>`;
   Windows has `Install-UvLockedProject`.
 
 A consumer that wants a requirements file calls the helper from its hub submodule:
-`bash third_party/ANTfrastructure/linux/scripts/01-core/uv-lock-export.sh third_party/ANTfrastructure/quality/cmake-format "${RUNNER_TEMP}/cmake-format.txt"`.
+`bash third_party/ANTfrastructure/linux/scripts/01-core/uv-lock-export.sh third_party/ANTfrastructure/quality/gersemi "${RUNNER_TEMP}/gersemi.txt"`.
 
 So a Renovate update of a uv project is complete with its `pyproject.toml` and `uv.lock`:
 the hosted App needs no regeneration step and no `pip_requirements` exclusion.

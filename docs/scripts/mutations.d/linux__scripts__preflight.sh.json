@@ -24,12 +24,12 @@
   "why": "the mutations slug must actually invoke the gate, not a stand-in that always passes"
  },
  {
-  "id": "cmake-format.empty-walk-refused",
+  "id": "gersemi.empty-walk-refused",
   "target": "linux/scripts/preflight.sh",
   "find": "    if [[ ${#files[@]} -eq 0 ]]; then",
   "replace": "    if false; then",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
-  "why": "a CMake walk that returned nothing is a broken scope/exclude list, not a pass: cmake-format with zero file arguments exits 0 and the gate reports green over nothing",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "a CMake walk that returned nothing is a broken scope/exclude list, not a pass: gersemi with zero file arguments exits 0 and the gate reports green over nothing",
   "timeout": 900
  },
  {
@@ -49,12 +49,12 @@
   "why": "without the pass-through the CI jobs plan nothing and prove the round-robin slices, paying every baseline once per shard"
  },
  {
-  "id": "cmake-format.runs-first-alone",
+  "id": "gersemi.runs-first-alone",
   "target": "linux/scripts/preflight.sh",
-  "find": "PREFLIGHT_FIRST=\"cmake-format\"",
+  "find": "PREFLIGHT_FIRST=\"gersemi\"",
   "replace": "PREFLIGHT_FIRST=\"\"",
   "test": "bash linux/scripts/tests/test-preflight-parallel.sh",
-  "why": "cmake-format builds its venv in the tree, so it runs alone, before the walkers start"
+  "why": "gersemi's gate builds its venv in the tree, so it runs alone, before the walkers start"
  },
  {
   "id": "mutations.runs-last-alone",
@@ -73,7 +73,7 @@
   "why": "preflight is how CI proves every entry; a delegating slug would point the delegation at nothing"
  },
  {
-  "id": "cmake-format.uv-missing-refuses-once",
+  "id": "gersemi.uv-missing-refuses-once",
   "target": "linux/scripts/preflight.sh",
   "find": "  command -v uv >/dev/null 2>&1 && break\n",
   "replace": "  break\n",

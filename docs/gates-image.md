@@ -15,8 +15,7 @@ those gates call, so a gate job pulls one small image and downloads nothing else
 - The `quality` project's locked venv at `/opt/gates/venv`, first on `PATH`: `ruff`, `ty`,
   `pytest`, PyYAML, markdown-it-py, Sphinx and Playwright's Python package (no browser). Its
   `python3` is the slim CPython.
-- The cmake-format venv from `quality/cmake-format`, patched for Python 3.15 as the
-  `cmake-format` gate patches its own.
+- The gersemi venv from `quality/gersemi`.
 - `jq` from the distro.
 - A uv cache at `/opt/gates/uv-cache` (`UV_CACHE_DIR`) that holds every wheel of `quality/uv.lock`,
   so `lint-python-types.sh`'s locked `uv sync` runs offline.
@@ -41,7 +40,7 @@ bare runner.
 
 The wheels are hardlinked from the uv cache in the same layer, so the venv costs no second copy.
 
-A bump of a lint pin in `tool-pins.env`, of `quality/uv.lock` or of `quality/cmake-format/uv.lock`
+A bump of a lint pin in `tool-pins.env`, of `quality/uv.lock` or of `quality/gersemi/uv.lock`
 needs a new `:latest-gates`. `:latest` does not have to move for it.
 
 ## The contract
@@ -54,7 +53,7 @@ row ran.
 |---|---|
 | `runtime-user` | runs as uid 1001 |
 | `shellcheck-pin`, `actionlint-pin`, `hadolint-pin`, `gitleaks-pin`, `ruff-pin`, `ty-pin` | the tool is on `PATH` and reports its `tool-pins.env` version |
-| `cmake-format` | `cmake-format` runs |
+| `gersemi-pin` | `gersemi` is on `PATH` and reports the release `quality/gersemi` locks |
 | `python-modules` | `python3` imports `markdown_it`, `pytest` and `yaml` |
 | `jq`, `git` | they run |
 | `uv-offline-sync` | `uv sync --locked` of the quality project succeeds with `UV_OFFLINE=1` |

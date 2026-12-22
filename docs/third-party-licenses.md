@@ -35,7 +35,6 @@ separately where required.
 This stages two original texts, not the complete GCC, static/header or native
 dependency licence closure. Consumers must still associate the selected runtimes,
 carry the texts into their packages and verify the actual finished payloads.
-Synthetic fixture and mutation checks do not prove an actual GCC build or image.
 
 ## GStreamer original source texts
 
@@ -66,8 +65,7 @@ reviewing the new commits and exact original files before updating that policy.
 The record does not verify a signature, include untracked or complete corresponding
 sources, map every installed binary, or collect all wrapped/native/Cargo licences.
 Use the existing Cargo collector for the actual selected dependency graph and
-verify original texts in finished packages separately. Synthetic source controls
-do not establish a rebuilt image, complete licence closure or GPU acceptance.
+verify original texts in finished packages separately.
 
 ## Transport image source originals into a consumer
 
@@ -94,7 +92,7 @@ The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
 hub layout. Synthetic tests share the real-Git fixture and cover both producer and
-transport failures; they do not establish a rebuilt image or consumer integration.
+transport failures.
 
 This transport does not authenticate producer records, associate selected binaries
 with source, preserve complete corresponding sources or collect all native and
@@ -903,6 +901,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | Ruff | 0.17.7 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 0.0.115 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
+| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1221,6 +1220,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://archive.ubuntu.com/ubuntu/>
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
+
+### gersemi — Host Build Infrastructure (runs on the build host, not inside any image)
+
+- **Licence:** MPL-2.0
+- **Source:** <https://github.com/BlankSpruce/gersemi>
+- **Revision:** locked in quality/gersemi/uv.lock
 
 
 ## Modified components

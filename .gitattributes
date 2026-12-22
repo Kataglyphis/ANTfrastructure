@@ -17,6 +17,7 @@ makedef -text eol=lf
 .clang-format text eol=lf
 .clang-tidy text eol=lf
 .cmake-format.yaml text eol=lf
+.gersemirc text eol=lf
 .pre-commit-config.yaml text eol=lf
 gcovr.cfg text eol=lf
 # Last so they win: every file under these trees reaches a Windows image, whatever its extension (and would override eol=lf on a .sh).

@@ -8,6 +8,14 @@
   "why": "the manifest row is what decides how an asset is compared: graded as body, a consumer's edits to .clang-format's leading comments stop being drift."
  },
  {
+  "id": "shared-assets.gersemi-is-an-exact-asset",
+  "target": "shared/config/shared-assets.manifest",
+  "find": "| .gersemirc                              | exact |",
+  "replace": "| .gersemirc                              | body  |",
+  "test": "bash linux/scripts/tests/test-shared-config-sync.sh",
+  "why": "one line length and indent for the family: body mode would let a copy drift behind its header"
+ },
+ {
   "id": "shared-assets.coco-classes-is-an-exact-asset",
   "target": "shared/config/shared-assets.manifest",
   "find": "| resources/coco-classes.txt              | exact |",
