@@ -307,6 +307,33 @@
   ]
  },
  {
+  "id": "WN54",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "bundled libpng raised to 1.6.59",
+  "paths": [
+   "windows/scripts/patches/opencv/002-libpng-1.6.59.patch"
+  ],
+  "class": "policy",
+  "importance": "the bundled libpng 1.6.57 has CVE-2026-46675",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31381",
+     "upstream": "merged"
+    }
+   ],
+   "note": "on 4.x only; 5.x bundles 1.6.57"
+  },
+  "retired_by": "OPENCV_VERSION at a release bundling libpng 1.6.59",
+  "next": "drop it at that release",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn54"
+  ]
+ },
+ {
   "id": "WN14",
   "group": "windows-iree",
   "lane": "windows",

@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
 ## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
 
 - meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of

@@ -34,6 +34,7 @@ media-core: run `Test-PatchesApplyClean.ps1` after every pin bump.
 | [WN11](#opencvopencv-and-opencv_contrib) | opencv/opencv | ORT header tree staged; dnn's ORT download blocked | `windows/scripts/build/Build-OpencvFromSource.ps1::HAVE_ONNXRUNTIME pre-empts` | policy | dnn fetches a second ONNX Runtime | wont-file | n/a: the one-ORT rule | keep local |
 | [WN12](#wn12) | opencv/opencv_contrib | software popcount on `_M_ARM64` in cudafilters | `windows/scripts/patches/opencv_contrib/002-arm64-cudafilters-popcount.patch` | required | the arm64 CUDA build fails on the x86 `_mm_popcnt_u64` | filed; [opencv/opencv_contrib#4334](https://github.com/opencv/opencv_contrib/issues/4334) draft | OPENCV_VERSION at the first release with an ARM64 popcount | add your own review comment, then mark it ready |
 | [WN13](#wn13) | opencv/opencv_contrib | gapi fluid: `_mm_setr_epi64x` only for real MSVC | `windows/scripts/patches/opencv_contrib/003-gapi-fluid-clangcl-setr-epi64x.patch` | required | the AVX2 build fails on an intrinsic clang-cl lacks | filed; [opencv/opencv_contrib#4333](https://github.com/opencv/opencv_contrib/issues/4333) draft | OPENCV_VERSION at the first release with the clang guard | add your own review comment, then mark it ready |
+| [WN54](#wn54) | opencv/opencv | bundled libpng raised to 1.6.59 | `windows/scripts/patches/opencv/002-libpng-1.6.59.patch` | policy | the bundled libpng 1.6.57 has CVE-2026-46675 | fixed-upstream; [opencv/opencv#31381](https://github.com/opencv/opencv/issues/31381) merged; on 4.x only; 5.x bundles 1.6.57 | OPENCV_VERSION at a release bundling libpng 1.6.59 | drop it at that release |
 
 <!-- generated:patch-register.windows-opencv:end -->
 
@@ -93,6 +94,9 @@ Each entry is what a check of upstream's current code found for one row.
 - <a id="wn13"></a>WN13, gapi fluid: `gfluidcore_simd_sse41.hpp` still takes `_mm_setr_epi64x` for any `_MSC_VER`,
   which clang-cl lacks. Filed as the draft [opencv_contrib#4333](https://github.com/opencv/opencv_contrib/pull/4333) on 5.x, where G-API moved.
   [`gfluidcore_simd_sse41.hpp:307`](https://github.com/opencv/opencv_contrib/blob/0a2b6ca/modules/gapi/src/backends/fluid/gfluidcore_simd_sse41.hpp#L307)
+- <a id="wn54"></a>WN54, bundled libpng: 5.x still has 1.6.57 (CVE-2026-46675). The patch takes the `.c` and `.h`
+  files of the 4.x bump ([opencv#31381](https://github.com/opencv/opencv/pull/31381)), which makes them match libpng
+  1.6.59.
 - <a id="wn14"></a>WN14, ELF trampoline: `main` still tests `MSVC_C_ARCHITECTURE_ID MATCHES 64`, which ARM64 also
   matches. Nothing is filed; our draft is ready with the DCO sign-off.
   [iree `CMakeLists.txt:98`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/hal/local/elf/CMakeLists.txt#L98)
