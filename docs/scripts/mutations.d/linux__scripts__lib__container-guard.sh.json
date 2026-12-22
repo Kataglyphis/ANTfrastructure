@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.container-guard-only-marker-one",
+  "target": "linux/scripts/lib/container-guard.sh",
+  "find": "  [[ \"${KATAGLYPHIS_IN_CONTAINER:-}\" == 1 ]] && return 0",
+  "replace": "  [[ -n \"${KATAGLYPHIS_IN_CONTAINER:-}\" ]] && return 0",
+  "test": "bash linux/scripts/tests/test-container-guard.sh",
+  "why": "KATAGLYPHIS_IN_CONTAINER=0 would let a host toolchain run a lane"
+ },
+ {
+  "id": "lib.container-guard-subfolder-command",
+  "target": "linux/scripts/lib/container-guard.sh",
+  "find": "    */scripts/linux/*) _rcr_script=\"scripts/linux/${_rcr_script##*/scripts/linux/}\" ;;",
+  "replace": "    */scripts/linux/*) _rcr_script=\"scripts/linux/${0##*/}\" ;;",
+  "test": "bash linux/scripts/tests/test-container-guard.sh",
+  "why": "the printed command would name a path that does not exist for a script in a subfolder"
+ }
+]

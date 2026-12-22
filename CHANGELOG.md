@@ -32,6 +32,10 @@
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
 
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
 ## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
 
 - `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
