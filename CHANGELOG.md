@@ -46,6 +46,12 @@
   OxidANT's sources lie, and calls `main`. OmniAccelerANT and OxidANT each kept their own copy of this part.
 - A run that hangs fails after three minutes; OxidANT's had no limit.
 
+## 2026-12-23 — Two more shared C++ headers
+
+- `shared/native/environment.hpp` reads, sets and restores environment variables. `shared/native/temp_files.hpp` gives
+  a test its files and folders. BeschleunigerBallett and AccelerANTgine had two readers, six setters and eight
+  temp-file classes between them. Assets `environment-native` and `temp-files-native`.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,

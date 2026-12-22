@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.environment-unset-is-nothing",
+  "target": "shared/native/environment.hpp",
+  "find": "    if (value == nullptr) { return std::nullopt; }",
+  "replace": "    if (value == nullptr) { return std::string(); }",
+  "test": "bash linux/scripts/tests/test-environment-native.sh",
+  "why": "A caller tells \"not set\" from \"set to nothing\", as a default applies to the first only."
+ },
+ {
+  "id": "lib.environment-empty-is-no-flag",
+  "target": "shared/native/environment.hpp",
+  "find": "{ return !variable(name).value_or(std::string()).empty(); }",
+  "replace": "{ return variable(name).has_value(); }",
+  "test": "bash linux/scripts/tests/test-environment-native.sh",
+  "why": "OxidANT and both C++ engines count an empty knob as off."
+ },
+ {
+  "id": "lib.environment-empty-removes",
+  "target": "shared/native/environment.hpp",
+  "find": "    return value.empty() ? ::unsetenv(name.c_str()) == 0 : ::setenv(",
+  "replace": "    return ::setenv(",
+  "test": "bash linux/scripts/tests/test-environment-native.sh",
+  "why": "Windows removes a variable set to empty, so a test that passes on Linux would see another state there."
+ },
+ {
+  "id": "lib.environment-scope-restores",
+  "target": "shared/native/environment.hpp",
+  "find": "    ~ScopedVariable() { set_variable(name_, previous_.value_or(std::string())); }",
+  "replace": "    ~ScopedVariable() { set_variable(name_, std::string()); }",
+  "test": "bash linux/scripts/tests/test-environment-native.sh",
+  "why": "The next test in the process would lose the caller's own value."
+ },
+ {
+  "id": "lib.environment-scope-ends",
+  "target": "shared/native/environment.hpp",
+  "find": "    ~ScopedVariable() { set_variable(name_, previous_.value_or(std::string())); }",
+  "replace": "    ~ScopedVariable() = default;",
+  "test": "bash linux/scripts/tests/test-environment-native.sh",
+  "why": "One test's setting would leak into every later one."
+ }
+]
