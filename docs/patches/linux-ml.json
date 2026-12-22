@@ -133,17 +133,22 @@
   "repo": "opencv/opencv",
   "change": "riscv64 uses an external libpng",
   "paths": [
-   "linux/scripts/03-media/build/opencv/build-opencv.sh::vendored libpng fails its RVV probe"
+   "linux/scripts/03-media/build/opencv/build-opencv.sh::_ota_riscv64_png"
   ],
-  "class": "workaround",
-  "importance": "the riscv64 configure stops at the vendored libpng's RVV check",
+  "class": "policy",
+  "importance": "the vendored libpng 1.6.57 has CVE-2026-46675",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "OpenCV or libpng unproven"
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31381",
+     "upstream": "merged"
+    }
+   ],
+   "note": "1.6.59 is on 4.x, 5.x bundles 1.6.57; the RVV check passes with GCC 16.2.0"
   },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "capture the configure log; try -DPNG_RISCV_RVV=off",
+  "retired_by": "OPENCV_VERSION at a release bundling libpng 1.6.59",
+  "next": "drop it at that release",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]

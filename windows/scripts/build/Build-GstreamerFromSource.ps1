@@ -282,14 +282,6 @@ Switch-BuildPhase '2. Meson via source CPython'
     $mesonVer = & $mesonExe --version 2>&1 | Select-Object -First 1
     log "Meson version: $mesonVer"
 
-    # meson 1.12.0 build-subproject fixes, found via the module so a moved site-packages cannot skip them.
-    $mesonInterp = (cmd.exe /c """$pyExe"" -c ""import mesonbuild.interpreter.interpreter as m; print(m.__file__)""" | Select-Object -First 1)
-    if ($mesonInterp) { $mesonInterp = "$mesonInterp".Trim() }
-    if (-not $mesonInterp -or -not (Test-Path $mesonInterp)) {
-        throw "mesonbuild.interpreter.interpreter is not importable from $pyExe (got '$mesonInterp') -- cannot apply the build-subproject fixes"
-    }
-    [void](Invoke-MesonBuildSubprojectPatch -InterpreterPath $mesonInterp)
-
 
     return $mesonExe
 }

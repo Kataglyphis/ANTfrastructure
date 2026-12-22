@@ -233,7 +233,7 @@ _ota_riscv64_freetype() {
     fi
 }
 
-# The vendored libpng fails its RVV probe under GCC 16, so riscv64 needs install-deps.sh's; absent, fail now, not at a later smoke.
+# riscv64 links install-deps.sh's newer libpng (the vendored 1.6.57 has CVE-2026-46675); absent, fail now, not at a later smoke.
 _ota_riscv64_png() {
     local -n _otarp_opts="$1"
     local _png_triplet _png_lib="" _png_inc="" _png_cand

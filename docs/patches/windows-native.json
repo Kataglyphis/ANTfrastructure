@@ -489,10 +489,11 @@
   "importance": "the wheel build loses the egg-info it just made",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "one wheel build runs egg_info once; not reproducible outside"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "reduce to a repro outside our tree, then file",
+  "next": "drop it after an IREE wheel build without it",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn21"
   ]
@@ -985,18 +986,19 @@
   "group": "windows-rocm",
   "lane": "windows",
   "repo": "ggml-org/llama.cpp",
-  "change": "`-Wno-error=incompatible-pointer-types` and two warning flags",
+  "change": "`-Wno-ignored-attributes` and `-Wno-nested-anon-types`",
   "paths": [
-   "windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-error=incompatible-pointer-types"
+   "windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-ignored-attributes"
   ],
-  "class": "workaround",
-  "importance": "AMD clang errors out on the HIP build",
+  "class": "optimisation",
+  "importance": "over 100k warning lines per HIP build",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "wont-file",
+   "refs": [],
+   "note": "log noise from MSVC headers"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "build without the flag to name file and line, then file",
+  "retired_by": "n/a: log noise, not a defect",
+  "next": "keep",
   "evidence": [
    "docs/upstream-windows-native.md#wn43"
   ]
@@ -1063,7 +1065,7 @@
    "windows/scripts/modules/WindowsSlang.Common.psm1::depthTexturePatches"
   ],
   "class": "workaround",
-  "importance": "WGSL output drops `@location` and fails validation",
+  "importance": "the validator rejects `@location` gaps that naga accepts",
   "status": {
    "state": "not-filed",
    "refs": [
@@ -1071,10 +1073,11 @@
      "ref": "shader-slang/slang#10802",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "naga 31 accepts the 2026.23.1 output"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "reduce to a minimal shader on the pin, then join or open an issue",
+  "next": "narrow the validator to entry-point structs; declare DepthTexture2D",
   "evidence": [
    "docs/upstream-windows-native.md#wn46"
   ]

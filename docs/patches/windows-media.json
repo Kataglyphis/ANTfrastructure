@@ -364,13 +364,14 @@
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled"
   ],
   "class": "workaround",
-  "importance": "each fails under clang-cl; cairo crashes clang",
+  "importance": "each fails under clang-cl; cairo 1.18.4 breaks clang's headers",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "cairo: fixed in 1.18.6 (cairo!612), GStreamer wraps 1.18.4"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "re-test on LLVM 23, reduce, file",
+  "next": "re-test the other plugins on LLVM 23, reduce, file",
   "evidence": [
    "docs/upstream-windows-media.md#wm17"
   ]
@@ -696,50 +697,6 @@
   ]
  },
  {
-  "id": "WM32",
-  "group": "windows-meson",
-  "lane": "windows",
-  "repo": "mesonbuild/meson",
-  "change": "a failed build-machine subproject keeps its machine",
-  "paths": [
-   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
-  ],
-  "class": "required",
-  "importance": "a native subproject failure is filed under the host",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "in 1.13.0rc3"
-  },
-  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
-  "next": "drop at 1.13.0; it throws there",
-  "evidence": [
-   "docs/upstream-windows-media.md#mesonbuildmeson"
-  ]
- },
- {
-  "id": "WM33",
-  "group": "windows-meson",
-  "lane": "windows",
-  "repo": "mesonbuild/meson",
-  "change": "`configure_file` of a build-only subproject gets its prefix",
-  "paths": [
-   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
-  ],
-  "class": "required",
-  "importance": "two machines write one output path",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "in 1.13.0rc3"
-  },
-  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
-  "next": "drop with WM32",
-  "evidence": [
-   "docs/upstream-windows-media.md#mesonbuildmeson"
-  ]
- },
- {
   "id": "WM34",
   "group": "windows-ffmpeg",
   "lane": "windows",
@@ -806,27 +763,6 @@
   "next": "keep local",
   "evidence": [
    "docs/upstream-windows-media.md#wm36"
-  ]
- },
- {
-  "id": "WM37",
-  "group": "windows-ffmpeg",
-  "lane": "windows",
-  "repo": "FFmpeg/FFmpeg",
-  "change": "`EXTRALIBS-lib*` import libs forced",
-  "paths": [
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::Update-FfmpegGeneratedMakefiles"
-  ],
-  "class": "workaround",
-  "importance": "unproven: inter-library links",
-  "status": {
-   "state": "not-filed",
-   "refs": []
-  },
-  "retired_by": "n/a: no upstream defect shown",
-  "next": "capture the link error without it",
-  "evidence": [
-   "docs/upstream-windows-media.md#wm37"
   ]
  },
  {

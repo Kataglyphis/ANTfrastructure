@@ -54,7 +54,7 @@ needs a sign-off.
 | [WN18](#iree-orgiree) | iree-org/iree | AVX-512 ukernel flags for clang-cl | `windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeX86KernelCmakeFlags` | policy | our ISA floor overrides the kernels' `/arch` | wont-file | n/a: local policy, never retires | keep local |
 | [WN19](#wn19) | iree-org/iree | HIP loader tries `amdhip64_7.dll` and `_6`, resetting the path per name | `windows/scripts/build/Build-IreeFromSource.ps1::Invoke-IreeHipDylibNamePatch` | required | the HIP driver finds no TheRock or Adrenalin runtime | filed; [iree-org/iree#25535](https://github.com/iree-org/iree/issues/25535) draft; no HIP device to test on | IREE_VERSION at the first release that knows the versioned DLLs | mark it ready |
 | [WN20](#wn20) | iree-org/iree | local ROCm device bitcode path, empty test chip | `windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeRocmDeviceBitcodeArg` | policy | nothing now; the default download works since v3.14.0 | fixed-upstream; [iree-org/iree#25133](https://github.com/iree-org/iree/issues/25133) merged | IREE_VERSION v3.14.0, already pinned | keep only as an offline path, or drop it |
-| [WN21](#wn21) | iree-org/iree | `CleanEggInfo` no longer deletes the egg-info | `windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo` | workaround | the wheel build loses the egg-info it just made | not-filed | n/a: no upstream fix yet | reduce to a repro outside our tree, then file |
+| [WN21](#wn21) | iree-org/iree | `CleanEggInfo` no longer deletes the egg-info | `windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo` | workaround | the wheel build loses the egg-info it just made | not-filed; one wheel build runs egg_info once; not reproducible outside | n/a: no upstream fix yet | drop it after an IREE wheel build without it |
 | [WN22](#iree-orgiree) | iree-org/iree | abi3 off for the free-threaded twin | `windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeFreeThreadedCmakeArgs` | required | the `cpXYt` twin builds abi3 modules it cannot load | filed; [iree-org/iree#25537](https://github.com/iree-org/iree/issues/25537) draft | n/a: no upstream fix yet | mark it ready |
 | [WN23](#wn23) | iree-org/iree | host tools copied to names without `.exe` | `windows/scripts/build/Build-IreeFromSource.ps1::IREE names host tools without .exe` | required | every Windows cross build misses its host tools | filed; [iree-org/iree#25534](https://github.com/iree-org/iree/issues/25534) draft | IREE_VERSION at the first release that adds `.exe` | mark it ready |
 | [WN24](#iree-orgiree) | iree-org/iree | `enable-ehsc.cmake` project include | `windows/scripts/patches/iree/enable-ehsc.cmake` | workaround | nanobind compiles without `/EH` and fails | wont-file | n/a: no upstream fix yet | keep local; report to MLIR if it recurs |
@@ -109,8 +109,8 @@ Each entry is what a check of upstream's current code found for one row.
 - <a id="wn20"></a>WN20, device bitcode: the default bitcode download uses AMD's official package with a SHA256
   since #25133, in v3.14.0, which we pin. Our local path is offline comfort only.
   [iree#25133](https://github.com/iree-org/iree/pull/25133)
-- <a id="wn21"></a>WN21, CleanEggInfo: it still deletes the egg-info before `egg_info.run`, but upstream builds
-  Windows wheels fine. It needs a minimal repro outside our build tree.
+- <a id="wn21"></a>WN21, CleanEggInfo: the error needs `egg_info` twice in one process, where setuptools' `mkpath` cache
+  skips the removed directory; one `pip wheel` runs it once. Drop the edit after an IREE wheel build without it.
   [iree `setup.py:390`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/compiler/setup.py#L390-L400)
 - <a id="wn23"></a>WN23, host tools: `flatbuffer_c_library` and `iree_c_embed_data` add no `.exe` to
   `IREE_HOST_BIN_DIR`, unlike `iree_import_binary`, so every Windows cross build fails.

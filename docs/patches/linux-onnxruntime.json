@@ -155,21 +155,21 @@
   "group": "linux-onnxruntime",
   "lane": "linux",
   "repo": "microsoft/cpp_client_telemetry",
-  "change": "telemetry off: the 1DS SDK's sqlite fails GCC 16 -Werror",
+  "change": "telemetry off",
   "paths": [
    "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry"
   ],
-  "class": "workaround",
-  "importance": "the build fails in the vendored sqlite",
+  "class": "policy",
+  "importance": "telemetry stays off",
   "status": {
-   "state": "not-filed",
+   "state": "wont-file",
    "refs": [],
-   "note": "warning never captured"
+   "note": "the sqlite warning does not reproduce with v1.31.1"
   },
   "retired_by": "n/a: telemetry stays off by policy",
-  "next": "capture the GCC 16 warning, then report",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]

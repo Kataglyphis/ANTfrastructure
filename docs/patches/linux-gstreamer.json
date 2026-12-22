@@ -214,33 +214,6 @@
   ]
  },
  {
-  "id": "54",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "mesonbuild/meson",
-  "change": "meson 1.11.2 pinned on riscv64",
-  "paths": [
-   "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI"
-  ],
-  "class": "workaround",
-  "importance": "the riscv64 GI cross build cannot resolve glib",
-  "status": {
-   "state": "not-filed",
-   "refs": [
-    {
-     "ref": "mesonbuild/meson#16297",
-     "upstream": "merged"
-    }
-   ],
-   "note": "#16297 may fix it; untested"
-  },
-  "retired_by": "n/a: unproven whether meson 1.13 fixes it",
-  "next": "re-test with meson 1.13 and no pin",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
-  ]
- },
- {
   "id": "55",
   "group": "linux-gstreamer",
   "lane": "linux",

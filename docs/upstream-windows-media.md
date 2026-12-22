@@ -36,7 +36,7 @@ requests go there, not to the GitHub mirror. Rows were checked against `main`.
 | [WM14](#gstreamergstreamer) | gstreamer/gstreamer | `-Wno-incompatible-pointer-types` and two siblings | `windows/scripts/build/Build-GstreamerFromSource.ps1::-Wno-incompatible-pointer-types` | workaround | clang errors that MSVC lets through | wont-file | n/a: local choice | review at each bump; it hid WM1 |
 | [WM15](#gstreamergstreamer) | gstreamer/gstreamer | `-fcommon` | `windows/scripts/build/Build-GstreamerFromSource.ps1::-fcommon` | workaround | libffi's type exports break | wont-file | n/a: local choice | keep local |
 | [WM16](#gstreamergstreamer) | gstreamer/gstreamer | extra GUID import libs, compiler-rt builtins | `windows/scripts/build/Build-GstreamerFromSource.ps1::guidLibs`, `windows/scripts/build/Build-GstreamerFromSource.ps1::Get-GstCompilerRtLinkPath` | workaround | lld-link misses libs `link.exe` pulls | wont-file | n/a: local choice | keep local |
-| [WM17](#wm17) | llvm/llvm-project | `wasapi`, `cairo` and five more plugins disabled | `windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:wasapi=disabled`, `windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled` | workaround | each fails under clang-cl; cairo crashes clang | not-filed | n/a: no upstream fix yet | re-test on LLVM 23, reduce, file |
+| [WM17](#wm17) | llvm/llvm-project | `wasapi`, `cairo` and five more plugins disabled | `windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:wasapi=disabled`, `windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled` | workaround | each fails under clang-cl; cairo 1.18.4 breaks clang's headers | not-filed; cairo: fixed in 1.18.6 (cairo!612), GStreamer wraps 1.18.4 | n/a: no upstream fix yet | re-test the other plugins on LLVM 23, reduce, file |
 | [WM18](#gstreamergstreamer) | gstreamer/gstreamer | wraps pre-extracted; the FFmpeg wrap disabled | `windows/scripts/build/Build-GstreamerFromSource.ps1::[wrap-git]`, `windows/scripts/build/Build-GstreamerFromSource.ps1::FFmpeg.wrap`, `windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-GstWrapProvisioning` | policy | git clone fails in containers; gst-libav would take FFmpeg 7.1.1 | wont-file | n/a: local choice | keep local |
 | [WM19](#gstreamergstreamer) | gstreamer/gstreamer | TLS verification off for wrap fetches | `windows/scripts/build/Build-GstreamerFromSource.ps1::GIT_SSL_NO_VERIFY`, `windows/scripts/build/Build-GstreamerFromSource.ps1::PYTHONHTTPSVERIFY` | workaround | wrap fetches fail on the missing CA store | wont-file | n/a: local choice | close the backlog security gap |
 
@@ -79,20 +79,9 @@ Pin: tag `gstreamer-<GSTREAMER_VERSION>`. Repo: <https://gitlab.freedesktop.org/
 
 ## mesonbuild/meson
 
-Pin: `PY_MESON_VERSION`. Repo: <https://github.com/mesonbuild/meson>. `Invoke-MesonBuildSubprojectPatch`
-in `modules/WindowsMeson.Common.psm1` rewrites the installed `interpreter.py`. A third defect, `summary()` in a
-build-machine subproject, is not patched; meson 1.13.0 stores `summary()` per project and machine
+Pin: `PY_MESON_VERSION`. Repo: <https://github.com/mesonbuild/meson>. WM32 and WM33 are retired: 1.13.0 carries
+those fixes, so `interpreter.py` is not rewritten any more
 ([meson#16297](https://github.com/mesonbuild/meson/pull/16297)).
-
-<!-- generated:patch-register.windows-meson:start -->
-<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
-
-| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WM32](#mesonbuildmeson) | mesonbuild/meson | a failed build-machine subproject keeps its machine | `windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch` | required | a native subproject failure is filed under the host | fixed-upstream; in 1.13.0rc3 | PY_MESON_VERSION 1.13.0 or later | drop at 1.13.0; it throws there |
-| [WM33](#mesonbuildmeson) | mesonbuild/meson | `configure_file` of a build-only subproject gets its prefix | `windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch` | required | two machines write one output path | fixed-upstream; in 1.13.0rc3 | PY_MESON_VERSION 1.13.0 or later | drop with WM32 |
-
-<!-- generated:patch-register.windows-meson:end -->
 
 ## FFmpeg/FFmpeg and its codecs
 
@@ -107,7 +96,6 @@ Pin: `FFMPEG_VERSION`. Repo: <https://github.com/FFmpeg/FFmpeg>; patches go to t
 | [WM34](#ffmpegffmpeg-and-its-codecs) | FFmpeg/FFmpeg | `configure`: the MSYS `die` becomes a notice | `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch` | workaround | configure refuses an MSYS build | wont-file | n/a: local choice | keep local: upstream means it |
 | [WM35](#wm35) | FFmpeg/FFmpeg | `compat/windows/makedef` replaced | `windows/scripts/patches/ffmpeg/makedef`, `windows/scripts/build/Build-FfmpegFromSource.ps1::patches\ffmpeg\makedef` | required | a DLL exports nothing, links fail later | fixed-upstream; [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591) merged | FFMPEG_VERSION n9.1, pinned: test without it | drop ours after a test build |
 | [WM36](#wm36) | FFmpeg/FFmpeg | `-showIncludes`, `-options:strict` stripped from makefiles | `windows/scripts/build/Build-FfmpegFromSource.ps1::Remove-MakefileShowIncludes` | workaround | sccache objects land in an NTFS stream | wont-file | n/a: local choice | keep local |
-| [WM37](#wm37) | FFmpeg/FFmpeg | `EXTRALIBS-lib*` import libs forced | `windows/scripts/build/Build-FfmpegFromSource.ps1::Update-FfmpegGeneratedMakefiles` | workaround | unproven: inter-library links | not-filed | n/a: no upstream defect shown | capture the link error without it |
 | [WM38](#ffmpegffmpeg-and-its-codecs) | FFmpeg/FFmpeg | `VERSION` and `lib*.version` written by hand | `windows/scripts/build/Build-FfmpegFromSource.ps1::Set-FfmpegVersionFiles` | workaround | Git Bash's awk writes them empty | wont-file | n/a: local choice | keep local |
 | [WM39](#ffmpegffmpeg-and-its-codecs) | FFmpeg/FFmpeg | MSYS `.pc` prefixes rewritten; import libs regenerated | `windows/scripts/build/Build-FfmpegFromSource.ps1::Set-FfmpegPackageConfigPaths`, `windows/scripts/build/Build-FfmpegFromSource.ps1::Install-FfmpegImportLibs` | workaround | consumers read MSYS paths | wont-file | n/a: local choice | keep local |
 | [WM40](#ffmpegffmpeg-and-its-codecs) | FFmpeg/nv-codec-headers | cloned by tag, no hash | `windows/scripts/build/Build-FfmpegFromSource.ps1::nv-codec-headers clone` | policy | nothing breaks; the fetch is unhashed | wont-file | n/a: local choice | pin the commit |
@@ -126,7 +114,11 @@ What the check against upstream's current code found, per record.
 - <a id="wm3"></a>WM3, mediafoundation: gstwinrt builds only with `msvc`, but mediafoundation detects `winapi_app` without that condition. The one-line draft applies unchanged on `main`; no MR covers it. [`meson.build:106`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-bad/sys/mediafoundation/meson.build#L106)
 - <a id="wm4"></a>WM4, gst-plugins-base SSE: `have_sse` and `have_sse2` still rest on `cc.has_argument` alone, while `have_sse41` checks `cpu_family`. The draft is small, with no competition. [`meson.build:444`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-base/meson.build#L444)
 - <a id="wm10"></a>WM10, ext/tflite: the plugin probes only `tensorflow/lite/c/c_api.h`, but LiteRT ships `tflite/c/c_api.h`. Send a second probe path in one MR with Linux entry 52. [`meson.build:54`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/ext/tflite/meson.build#L54)
-- <a id="wm17"></a>WM17, the cairo crash: no LLVM issue covers the clang-cl crash in cairo's win32 backend, seen only with LLVM 22; we now pin 23.1.7. Re-test, then reduce with creduce. [`windows-media-failures.md`](windows-media-failures.md), [`Build-GstreamerFromSource.ps1`](../windows/scripts/build/Build-GstreamerFromSource.ps1)
+- <a id="wm17"></a>WM17, cairo: 1.18.4 defines `__attribute__` away under clang-cl, which breaks clang's own headers;
+  1.18.6 fixes it ([cairo!612](https://gitlab.freedesktop.org/cairo/cairo/-/merge_requests/612)) and GStreamer still
+  wraps 1.18.4. The other plugins are not re-tested.
+  [`windows-media-failures.md`](windows-media-failures.md),
+  [`Build-GstreamerFromSource.ps1`](../windows/scripts/build/Build-GstreamerFromSource.ps1)
 - <a id="wm20"></a>WM20, libvpx port SIMD flags: the port still sets empty SSE flags for `msvs`, clang-cl included. A one-condition fix; the port takes outside MRs and none matches. [libvpx `meson.build:1720`](https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/blob/95e7e1f9/meson.build#L1720)
 - <a id="wm22"></a>WM22, libvpx port `shared`: the refusal outside ELF and Darwin is deliberate, we build static, and meson 1.16 fixes the `cpp_std` part. [libvpx `meson.build:1574`](https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/blob/95e7e1f9/meson.build#L1574-L1580)
 - <a id="wm24"></a>WM24, webrtc-audio-processing: `matched_filter_avx2.cc` still tests only `_MSC_VER`, which clang-cl sets, and takes the MSVC-only `.m256_f32` syntax. Upstream takes small build fixes. [`matched_filter_avx2.cc:16`](https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing/-/blob/d0569cf/webrtc/modules/audio_processing/aec3/matched_filter_avx2.cc#L16-L24)
@@ -137,7 +129,8 @@ What the check against upstream's current code found, per record.
 - <a id="wm30"></a>WM30, the signaller: MR !3174 fixes the same race between `end_session` and `stop` with `block_on`. Offer our `try_send` approach and test there; issue #851 shows the same effect. [gst-plugins-rs!3174](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/merge_requests/3174)
 - <a id="wm35"></a>WM35, `makedef`: upstream's `makedef` takes response files since PR #23591, and our pin n9.1 has it. Test a build without our replacement before dropping it. [FFmpeg#23591](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591)
 - <a id="wm36"></a>WM36, the msvc preset: clang-cl is detected as msvc and understands `-showIncludes`. Only `-options:strict` with sccache hurts, which is too setup-specific for a toolchain request. [`configure:5405`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/configure#L5405)
-- <a id="wm37"></a>WM37, `EXTRALIBS`: upstream links dependencies through `FFLIBS` with `LD_LIB=%.lib`, and MSVC shared builds run in FATE. Without the real clang-cl link error no upstream defect is shown. [`common.mak:214`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/ffbuild/common.mak#L214)
+- WM37, `EXTRALIBS`: retired. The block wrote `EXTRALIBS-lib*`, which FFmpeg never reads; it links its own libraries
+  through `FFLIBS` ([`common.mak:214`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/ffbuild/common.mak#L214)).
 - <a id="wm43"></a>WM43, x265: x265 4.2, our pin, declares `cmake_minimum_required(VERSION 2.8.8...3.10)`, which CMake 4 accepts, so the policy minimum went; `Assert-X265CmakeCompatible` guards it. [x265 4.2 `CMakeLists.txt:14`](https://bitbucket.org/multicoreware/x265_git/src/4.2/source/CMakeLists.txt#lines-14)
 - <a id="wm44"></a>WM44, `x265.pc`: x265 drops `-ladvapi32` from `Libs.private` on purpose, although the thread pool calls `RegOpenKeyExA` since 4.2. Similar pkg-config PRs wait unreviewed, so our one-liner is cheaper. [`CMakeLists.txt:1207`](https://bitbucket.org/multicoreware/x265_git/src/b81f650/source/CMakeLists.txt#lines-1207), [`threadpool.cpp:940`](https://bitbucket.org/multicoreware/x265_git/src/b81f650/source/common/threadpool.cpp#lines-940), [x265_git#37](https://bitbucket.org/multicoreware/x265_git/pull-requests/37)
 - <a id="wm45"></a>WM45, libvpl: `cmake_policy(SET CMP0091 NEW)` sits in `if(MSVC)` before `project()`, where `MSVC` is still empty, so it never applies. The draft [libvpl#201](https://github.com/intel/libvpl/pull/201) fixes it. [`CMakeLists.txt:7`](https://github.com/intel/libvpl/blob/ec718e8ede85/CMakeLists.txt#L7)
