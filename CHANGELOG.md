@@ -106,6 +106,13 @@
   copies leave the volumes out now, as a bind mount does.
 - The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
 
+## 2026-12-22 — The clean-host check knows what stays the host's
+
+- `clean-host-package-check` takes `host-libraries`, globs of sonames a package leaves to the host on purpose. The `ldd`
+  scan names a missing one and goes on; a library that is there but lacks a symbol version still fails. OmniAccelerANT's
+  arm64 packages carry the GStreamer plugin for a Pi's CSI camera and no libcamera, which has to match the host's kernel
+  and tuning files, so their job was red although every package started, decoded text and found the cats.
+
 ## 2026-12-22 — The security audit runs without the family image
 
 - `security-audit.yml` pulled the 39 GB image wherever a `Cargo.lock` is tracked, to record what `cargo audit` and
