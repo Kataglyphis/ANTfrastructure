@@ -16,6 +16,7 @@ from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
+
 SOURCE_SUFFIXES = (".py", ".pyc", ".pyo", ".c", ".h", ".pxd", ".pyi")
 COMPILER_DIRECTIVES: dict[str, str | bool] = {
     "language_level": "3",
@@ -48,7 +49,9 @@ def use_clang(environ: MutableMapping[str, str] = os.environ) -> None:
         environ.setdefault("CXX", "clang")
 
 
-def optimisation_args(environ: Mapping[str, str] = os.environ) -> tuple[list[str], list[str]]:
+def optimisation_args(
+    environ: Mapping[str, str] = os.environ,
+) -> tuple[list[str], list[str]]:
     """The extra compile and link arguments of a release extension."""
     if sys.platform != "win32":
         return ["-O3", "-flto", "-fvisibility=hidden"], ["-flto"]
@@ -67,13 +70,17 @@ def build_commands(linker: str) -> dict[str, type[Any]]:
     class ClangBuildExt(build_ext):
         """Build extensions with clang-cl in place of MSVC's cl."""
 
-        def build_extension(self, ext: Any) -> None:
+        def build_extension(self, ext: object) -> None:
             compiler: Any = self.compiler
             if compiler.compiler_type == "msvc":
                 # The first compile() would initialize() and reset cc to cl.exe, so the first extension built with cl.
                 if not getattr(compiler, "initialized", True):
                     compiler.initialize(self.plat_name)
-                for tool, program in (("cc", "clang-cl"), ("linker_so", linker), ("linker", linker)):
+                for tool, program in (
+                    ("cc", "clang-cl"),
+                    ("linker_so", linker),
+                    ("linker", linker),
+                ):
                     if hasattr(compiler, tool):
                         setattr(compiler, tool, program)
             super().build_extension(ext)
