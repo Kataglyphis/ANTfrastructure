@@ -50,14 +50,6 @@ static const char* iree_hal_hip_dylib_names[] = {
           iree_string_view_t sep = iree_string_view_literal("/");
           status = iree_string_builder_append_string(&path_builder, path_entry);
 '@
-$script:IreeRocmCMake = @'
-set(IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH "" CACHE PATH
-    "Optional path to load device bitcode from (default to dynamic fetch)")
-set(_amd_device_bc_sha256 "336362416c68fdd8bb80328f65ca7ebaa0c119ea19c95df6df30c832a4df39b9")
-set(_amd_device_bc_stamp "${_amd_device_bc_url} : ${_amd_device_bc_sha256}")
-    file(DOWNLOAD "${_amd_device_bc_url}" "${_platform_lib_archive}"
-      EXPECTED_HASH SHA256=${_amd_device_bc_sha256})
-'@
 $script:TvmDeviceApi = @'
 #include <hip/hip_runtime_api.h>
 #include <hsa/hsa.h>
@@ -475,9 +467,7 @@ Describe 'Build-IreeFromSource + Build-TvmFromSource: rocm-only steps sit behind
 
     It 'derives the lane, the LLVM TVM links and the targets it records from the helpers the tests cover' {
         foreach ($c in @(
-                @{ S = $script:IreeScript; V = '$ireeRocmArgs'; R = ('@(Get-IreeRocmCmakeArgs -GpuEnv $gpuEnv -Cross $ireeCross)|' +
-                        "Get-IreeRocmDeviceBitcodeArg -CMakeListsPath (Join-Path `$SourceDir 'compiler\plugins\target\ROCM\CMakeLists.txt') ``" + "`n" +
-                        "        -BitcodeDir (Join-Path `$gpuEnv.RocmRoot 'lib\llvm\amdgcn\bitcode')") }
+                @{ S = $script:IreeScript; V = '$ireeRocmArgs'; R = '@(Get-IreeRocmCmakeArgs -GpuEnv $gpuEnv -Cross $ireeCross)' }
                 @{ S = $script:IreeScript; V = '$ireeRocm'; R = '$ireeRocmArgs.Count -gt 0' }
                 @{ S = $script:TvmScript; V = '$tvmRocmPlan'; R = 'Get-TvmRocmPlan -GpuEnv $gpuEnv -Cross $tvmCross -SpikeFlag $env:TVM_ROCM' }
                 @{ S = $script:TvmScript; V = '$tvmLlvm'; R = 'Get-TvmLlvmChoice -PathLlvmConfig $pathLlvmConfig -Rocm $tvmRocmPlan.Rocm -Cross $tvmCross -GetTargetsBuilt ${function:Get-TvmLlvmTargetsBuilt}' }
@@ -521,12 +511,11 @@ Describe 'Build-IreeFromSource + Build-TvmFromSource: rocm-only steps sit behind
     }
 
     function Assert-IreeRocmGuardedSites {
-        foreach ($name in 'Invoke-IreeHipDylibNamePatch', 'Get-IreeRocmDeviceBitcodeArg') {
-            Assert-RocmGuardedSite @(Get-RocmStepSite -RelPath $script:IreeScript -Command $name) $name 'script-level' '$ireeRocm'
-        }
+        $name = 'Invoke-IreeHipDylibNamePatch'
+        Assert-RocmGuardedSite @(Get-RocmStepSite -RelPath $script:IreeScript -Command $name) $name 'script-level' '$ireeRocm'
     }
 
-    It 'patches IREE sources and points at the device bitcode only on the rocm lane' {
+    It 'patches IREE sources only on the rocm lane' {
         Assert-IreeRocmGuardedSites
     }
 }

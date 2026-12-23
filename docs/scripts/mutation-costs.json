@@ -4603,14 +4603,6 @@
   "baseline": 5.27,
   "per_entry": 5.15
  },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeRocmBitcode.Tests.ps1 -ResultFile logs/code-quality/iree-rocm-bitcode-both.json": {
-  "baseline": 2.23,
-  "per_entry": 2.25
- },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeRocmBitcode.Tests.ps1 -ResultFile logs/code-quality/iree-rocm-bitcode-option.json": {
-  "baseline": 2.26,
-  "per_entry": 2.25
- },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json": {
   "baseline": 6.06,
   "per_entry": 3.75

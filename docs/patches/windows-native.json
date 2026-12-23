@@ -490,32 +490,6 @@
   ]
  },
  {
-  "id": "WN20",
-  "group": "windows-iree",
-  "lane": "windows",
-  "repo": "iree-org/iree",
-  "change": "local ROCm device bitcode path, empty test chip",
-  "paths": [
-   "windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeRocmDeviceBitcodeArg"
-  ],
-  "class": "policy",
-  "importance": "nothing now; the default download works since v3.14.0",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "iree-org/iree#25133",
-     "upstream": "merged"
-    }
-   ]
-  },
-  "retired_by": "IREE_VERSION v3.14.0, already pinned",
-  "next": "keep only as an offline path, or drop it",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn20"
-  ]
- },
- {
   "id": "WN21",
   "group": "windows-iree",
   "lane": "windows",
@@ -1087,8 +1061,8 @@
     }
    ]
   },
-  "retired_by": "SLANG_VERSION at the first release with `[vk::invariant]`",
-  "next": "drop after that bump",
+  "retired_by": "SLANG_VERSION 2026.24.2 or later",
+  "next": "drop once the shaders use the attribute",
   "evidence": [
    "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
   ]
