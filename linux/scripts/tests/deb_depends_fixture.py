@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -17,13 +18,14 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 # ld.so.conf lists /opt/gcc-16.2.0 first, so these tests pin the dpkg-owned Debian copies (the scanner fails closed otherwise).
 DEBIAN_RUNTIME = ("libstdc++.so.6", "libgcc_s.so.1")
+DEBIAN_LIBRARIES = f"/usr/lib/{platform.machine()}-linux-gnu"
 
 
 def debian_runtime(cache: dict[str, str]) -> dict[str, str]:
     """The ldconfig cache with the Debian copies of DEBIAN_RUNTIME as their first match, where they exist."""
     pinned = dict(cache)
     for soname in DEBIAN_RUNTIME:
-        path = f"/usr/lib/x86_64-linux-gnu/{soname}"
+        path = f"{DEBIAN_LIBRARIES}/{soname}"
         if Path(path).is_file():
             pinned[soname] = path
     return pinned
@@ -56,11 +58,11 @@ class DebianFixture(unittest.TestCase):
             f"#!{sys.executable}\n"
             "import subprocess, sys\n"
             f"REAL = {real!r}\n"
-            f"DEBIAN = {DEBIAN_RUNTIME!r}\n"
+            f"DEBIAN = {[f'=> {DEBIAN_LIBRARIES}/{name}' for name in DEBIAN_RUNTIME]!r}\n"
             "if sys.argv[1:] != ['-p']:\n"
             "    sys.exit(subprocess.call([REAL, *sys.argv[1:]]))\n"
             "lines = subprocess.run([REAL, '-p'], capture_output=True, text=True, check=True).stdout.splitlines()\n"
-            "first = [line for line in lines[1:] if any(f'=> /usr/lib/x86_64-linux-gnu/{name}' in line for name in DEBIAN)]\n"
+            "first = [line for line in lines[1:] if any(name in line for name in DEBIAN)]\n"
             "print('\\n'.join([lines[0], *first, *[line for line in lines[1:] if line not in first]]))\n"
         )
         script.chmod(0o755)
