@@ -66,6 +66,13 @@
   folder and removes it. BeschleunigerBallett and OmniAccelerANT each had their own copy, and AccelerANTgine's Flatpak was
   never started.
 
+## 2026-12-23 — One check for the files of a finished Windows GPU package
+
+- `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
+  MSI, and no other ONNX Runtime DLL in any folder of it. Four products made the same three calls for each format, and
+  OmniAccelerANT's installers were checked for their provider DLLs only.
+- `Assert-PackageOrtFamily` finds all DLLs of an MSI in one query.
+
 ## 2026-12-23 — One runner for the script suites of every repository
 
 - `run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own temp

@@ -115,21 +115,23 @@ not guarantee a certificate. Windows ARM GPU tuples are rejected. This check doe
 not run Windows installers or verify GPU inference: separate trusted clean-host and
 hardware receipts are still required before staging.
 
-For Windows GPU artifacts, `Assert-PackageOrtFamily` in
-`WindowsPackageBinary.Common` requires exactly the named ORT-family DLLs in a
-declared bundle or ZIP, MSI, MSIX or NSIS setup directory. Unexpected, duplicate, nested or
-linked ORT-family files fail, including files outside that directory. MSI checks
-the installed file table and root-relative paths; an NSIS setup its `$INSTDIR`-relative listing. This census does not verify
-the files' bytes: use `Assert-PackageBinary` against wheel-proven inputs and
-verify their notices separately.
+Check each finished Windows GPU package with one call of `Assert-PackagePayload` from
+`WindowsPackageBinary.Common`:
 
-`Assert-PackageOrtProviderSet -Path <package> -Directory <dir> -Expected <names> -Label <name>`
-compares one package directory's ORT provider DLLs with a proven list. It reads the package
-through `Get-PackageOrtProviderNames`, with the same MSI root parameters. `-Expected` may hold the
-whole proven family: only `onnxruntime_providers_*.dll` names count, and order does not. A missing
-or an extra provider fails, and the message names both sets after the label. A proven list
-without a provider, a duplicate or a miscased provider name fails too. It does not verify the
-providers' bytes.
+```powershell
+Assert-PackagePayload -Path app-1.0.zip -Prefix 'app-1.0/' -File @{ 'bin/onnxruntime.dll' = $provenDll; 'bin/app.exe' = $exe }
+```
+
+`-File` maps each path in the program's folder to its proven source. Every file must be in the ZIP,
+MSIX or MSI unchanged. The package must hold no other ONNX Runtime or DirectML DLL in any folder.
+An MSI needs `-MsiRoot`, the Directory row of the program's folder. `-MsiRootName` also checks that
+folder's name. `Assert-PackageLicenses` checks the notices.
+
+`Assert-PackageOrtFamily` is the DLL half alone. It also reads a bundle folder and an NSIS setup.
+Unexpected, duplicate, nested or linked files fail.
+
+The older `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames` compare the provider DLLs of
+one folder only. Do not add calls; they go once every product has moved.
 
 ## Stage checked bytes for a release
 
