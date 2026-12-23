@@ -14,19 +14,22 @@ if [ -n "${ORT_PAYLOAD_TEST_AS_X64:-}" ]; then
   PATH="$work/shim:$PATH"
 fi
 case "$(uname -m)" in
-  x86_64|amd64) variant=amd; engine=libmigraphx-ep.so ;;
-  aarch64|arm64) variant=nvidia; engine=libonnxruntime_providers_cuda.so ;;
+  x86_64|amd64) variant=amd; engine=libmigraphx-ep.so; companions=() ;;
+  aarch64|arm64) variant=nvidia; engine=libonnxruntime_providers_cuda.so; companions=(libonnxruntime_providers_shared.so) ;;
   *) echo 'SKIP: GPU AppImages support x64 and arm64 only'; exit 0 ;;
 esac
 mkdir -p "$work/fixture/usr/lib/engine" "$work/fixture/usr/share/licenses/onnxruntime" "$work/wheels" "$work/ep root/lib"
 printf 'int fixture(void) { return 17; }\n' > "$work/fixture.c"
 # The plugin module carries ORT's two plugin entry points; the AMD verdict reads them.
 printf 'int CreateEpFactories(void) { return 0; }\nint ReleaseEpFactory(void) { return 0; }\n' > "$work/plugin.c"
-for name in libonnxruntime.so.1 libonnxruntime_providers_shared.so "$engine"; do
+for name in libonnxruntime.so.1 "${companions[@]}" "$engine"; do
   src="$work/fixture.c"; [ "$name" != libmigraphx-ep.so ] || src="$work/plugin.c"
   cc -shared -fPIC -g "$src" -o "$work/fixture/usr/lib/engine/$name" || exit 1
 done
 cp "$work/fixture/usr/lib/engine/libmigraphx-ep.so" "$work/ep root/lib/" 2>/dev/null || true
+mkdir -p "$work/ep root/licenses/onnxruntime-ep-amdgpu"
+printf 'plugin license\n' > "$work/ep root/licenses/onnxruntime-ep-amdgpu/LICENSE"
+printf 'plugin provenance\n' > "$work/ep root/provenance.txt"
 export ORT_AMDGPU_EP_ROOT="$work/ep root"
 printf 'license\n' > "$work/fixture/usr/share/licenses/onnxruntime/LICENSE"
 printf 'notices\n' > "$work/fixture/usr/share/licenses/onnxruntime/ThirdPartyNotices.txt"
@@ -53,12 +56,24 @@ cp -a "$FIXTURE_ROOT/." squashfs-root/
 IMAGE
 chmod +x "$work/image"
 export FIXTURE_ROOT="$work/fixture" ORT_CHAIN_WHEEL_DIR="$work/wheels"
-check() { bash "$verifier" "$work/image" "$(uname -m)" usr/lib/engine usr/share/licenses/onnxruntime "$variant"; }
+check() { bash "$verifier" "$@" "$work/image" "$(uname -m)" usr/lib/engine usr/share/licenses/onnxruntime "$variant"; }
 t_case 'finished AppImage binaries and both original texts match one wheel (the AMD plugin module the image copy)'
 t_assert_ok check
 if [ "$variant" = amd ]; then
   t_assert_contains "$(check)" 'PASS: finished AppImage ORT payload and notices match one GPU wheel (migraphx)'
   t_assert_contains "$(ORT_AMDGPU_EP_ROOT="$work/nowhere" check 2>&1)" "is not the image's" 'a plugin module no image copy vouches for fails'
+  t_case 'an in-tree provider beside the plugin fails, even one from a chain wheel'
+  cp "$work/fixture/usr/lib/engine/libonnxruntime.so.1" "$work/fixture/usr/lib/engine/libonnxruntime_providers_shared.so"
+  t_assert_contains "$(check 2>&1)" 'An AMD package carries an in-tree ONNX Runtime provider: libonnxruntime_providers_shared.so'
+  rm "$work/fixture/usr/lib/engine/libonnxruntime_providers_shared.so"
+  t_case 'the plugin texts are proved where the caller says they are'
+  t_assert_contains "$(check --plugin-notices usr/share/licenses/plugin 2>&1)" 'usr/share/licenses/plugin: No such file or directory'
+  mkdir "$work/fixture/usr/share/licenses/plugin"
+  cp -a "$work/ep root/licenses" "$work/ep root/provenance.txt" "$work/fixture/usr/share/licenses/plugin/"
+  t_assert_ok check --plugin-notices usr/share/licenses/plugin
+  printf changed > "$work/fixture/usr/share/licenses/plugin/licenses/onnxruntime-ep-amdgpu/LICENSE"
+  t_assert_fails check --plugin-notices usr/share/licenses/plugin
+  t_assert_fails check --plugin-notices ../plugin
 fi
 t_case 'the wheel proof is exact for NVIDIA and after the image strip for AMD, on any host'
 t_assert_eq '--require-unstripped --strip strip' "$(STRIP='' source "${_T_SCRIPTS}/06-packaging/ort-package-proof.sh" && ort_wheel_proof_args cuda | paste -sd' ')"
@@ -79,7 +94,7 @@ cp "$work/provider" "$work/fixture/usr/lib/engine/${engine}"
 t_case 'missing provider, altered notice and unsupported variants fail'
 mv "$work/fixture/usr/lib/engine/${engine}" "$work/missing"
 t_assert_fails check
-ln -s libonnxruntime_providers_shared.so "$work/fixture/usr/lib/engine/${engine}"
+ln -s libonnxruntime.so.1 "$work/fixture/usr/lib/engine/${engine}"
 t_assert_fails check
 rm "$work/fixture/usr/lib/engine/${engine}"
 mv "$work/missing" "$work/fixture/usr/lib/engine/${engine}"
@@ -89,7 +104,7 @@ rm "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
 ln -s libonnxruntime.so.1.2.3 "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
 t_assert_ok check
 rm "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
-ln -s libonnxruntime_providers_shared.so "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
+ln -s "$engine" "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
 t_assert_fails check
 rm "$work/fixture/usr/lib/engine/libonnxruntime.so.1"
 mv "$work/fixture/usr/lib/engine/libonnxruntime.so.1.2.3" "$work/fixture/usr/lib/engine/libonnxruntime.so.1"

@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Staging and tool wiring are tested here; this suite does not build or install a real MSI or MSIX.
@@ -62,6 +64,16 @@ Describe 'WindowsMsix.Common' {
       Assert-Throws -MessagePattern 'does not exist' -Body {
         Resolve-WindowsSdkToolPath -ToolName 'signtool.exe' -OverridePath 'C:\does\not\exist.exe'
       }
+    }
+  }
+
+  Context 'Invoke-SdkTool' {
+    It 'returns what the tool prints, and throws when it fails or is missing' {
+      $pwsh = (Get-Process -Id $PID).Path
+      Invoke-SdkTool $pwsh @('-NoProfile', '-Command', '"packed"; exit 0') | Should -Be 'packed'
+      Assert-Throws -MessagePattern '-NoProfile failed \(exit 3\)$' -Body { Invoke-SdkTool $pwsh @('-NoProfile', '-Command', 'exit 3') }
+      Mock -ModuleName WindowsMsix.Common -CommandName Resolve-WindowsSdkToolPath { }
+      Assert-Throws -MessagePattern '^makeappx\.exe not found' -Body { Invoke-SdkTool 'makeappx.exe' @('pack') }
     }
   }
 

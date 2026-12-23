@@ -126,5 +126,13 @@
   "replace": "if ($false) { throw \"7-Zip cannot read",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
   "why": "A failed 7-Zip listing stops the gate instead of returning an empty setup."
+ },
+ {
+  "id": "windows-lane.msi-row-every-field",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "            , @(1..$count | ForEach-Object { [string]$record.StringData($_) })\n",
+  "replace": "            , @([string]$record.StringData(1))\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseTable.Tests.ps1 -ResultFile logs/code-quality/msi-row-every-field.json",
+  "why": "a query for several columns would return the first alone, and a firewall rule would be read without its scope"
  }
 ]

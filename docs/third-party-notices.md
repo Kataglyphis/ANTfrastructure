@@ -10,8 +10,6 @@ package. A shipped binary that no component accounts for fails the build. The hu
 - `third_party_notices_tree.py`: the tree reader. It stages the notices of an installed tree. AccelerANTgine's
   `cmake/ThirdPartyNotices.cmake` runs it at install time.
 
-CON360 in `BACKLOG.md` moves OrchestrANT's archive reader onto the same core next.
-
 ## The tree reader
 
 ```bash

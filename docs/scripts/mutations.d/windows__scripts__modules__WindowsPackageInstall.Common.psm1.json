@@ -1,0 +1,130 @@
+[
+ {
+  "id": "windows-lane.install-only-on-a-throwaway-machine",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    return (Test-Elevated) -and ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -or (Test-WindowsContainer))\n",
+  "replace": "    return Test-Elevated\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-only-on-a-throwaway-machine.json",
+  "why": "an elevated shell on a developer's machine would install and remove the product there, over a real install"
+ },
+ {
+  "id": "windows-lane.install-checks-ask-for-the-machine",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if (-not (Test-ThrowawaySystem)) { throw 'An install check changes the machine: run it elevated, in a container or on a hosted runner' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-checks-ask-for-the-machine.json",
+  "why": "both install checks would change whatever machine they are called on"
+ },
+ {
+  "id": "windows-lane.install-one-package",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if ($found.Count -ne 1) { throw \"expected one package at $Pattern, found $($found.Count)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-one-package.json",
+  "why": "a pattern that matches two versions would check the first and report the product as proved"
+ },
+ {
+  "id": "windows-lane.installed-program-windows-path-only",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "if ($KeepPath) { @{} } else { @{ PATH = \"$env:SystemRoot\\System32;$env:SystemRoot\" } }",
+  "replace": "@{}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/installed-program-windows-path-only.json",
+  "why": "a DLL the runner has on PATH would hide one the package lacks"
+ },
+ {
+  "id": "windows-lane.installed-program-other-folder",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        -WorkingDirectory ([IO.Path]::GetTempPath()) -TimeoutSeconds $TimeoutSeconds\n",
+  "replace": "        -WorkingDirectory (Split-Path -Parent $exe) -TimeoutSeconds $TimeoutSeconds\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/installed-program-other-folder.json",
+  "why": "a program that finds its data only from its own folder would pass, and fail from a shortcut"
+ },
+ {
+  "id": "windows-lane.installed-program-timeout",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if ($null -eq $run.ExitCode) { throw \"$exe $($ArgumentList -join ' ') still ran after $TimeoutSeconds s\" }\n",
+  "replace": "    if ($null -eq $run.ExitCode) { return }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/installed-program-timeout.json",
+  "why": "a program that hangs at its start would count as one that works"
+ },
+ {
+  "id": "windows-lane.msiexec-exit-code",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if ($exit -in 0, 3010) { return }\n",
+  "replace": "    return\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msiexec-exit-code.json",
+  "why": "a failed install or uninstall would go on as if it had worked"
+ },
+ {
+  "id": "windows-lane.install-check-every-step",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    foreach ($one in $Step) { try { & $one | Out-Host } catch { $problems.Add($_.Exception.Message) } }\n",
+  "replace": "    foreach ($one in $Step) { & $one | Out-Host }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-check-every-step.json",
+  "why": "a failed check would leave the package installed, and the next package would be checked beside it"
+ },
+ {
+  "id": "windows-lane.uninstall-leaves-nothing",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        Get-ChildItem -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue\n    ) |",
+  "replace": "        Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue\n    ) |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/uninstall-leaves-nothing.json",
+  "why": "an empty folder the uninstaller forgets would stay on every user's machine unseen"
+ },
+ {
+  "id": "windows-lane.msi-removes-its-folder",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        if (-not $Uninstaller) { Get-Item -LiteralPath $Root -Force -ErrorAction SilentlyContinue }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msi-removes-its-folder.json",
+  "why": "an MSI that leaves its own empty folder under Program Files would count as removed"
+ },
+ {
+  "id": "windows-lane.msi-folder-of-cpack",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": " | Where-Object { $_ -ne 'ProgramFiles6432Folder' })",
+  "replace": ")",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msi-folder-of-cpack.json",
+  "why": "a CPack MSI has WiX's own folder beside INSTALL_ROOT, so its install folder would never be found"
+ },
+ {
+  "id": "windows-lane.msi-folder-public",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": " -or $names[0] -cnotmatch '^[A-Z_][A-Z0-9_.]*$'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msi-folder-public.json",
+  "why": "msiexec ignores a private property, so the product would land in Program Files and the check would look elsewhere"
+ },
+ {
+  "id": "windows-lane.nsis-upgrade-checked-again",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "$again = @(if ($Upgrade) { { & $silent $path \"/D=$root\" }; { & $Check $root } })",
+  "replace": "$again = @(if ($Upgrade) { , { & $silent $path \"/D=$root\" } })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/nsis-upgrade-checked-again.json",
+  "why": "a setup that breaks the program when it runs over an older install would pass"
+ },
+ {
+  "id": "windows-lane.msix-still-installed",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { if (Get-AppxPackage -Name $name) { throw 'the package is still installed' } }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-still-installed.json",
+  "why": "a package that Windows cannot remove would count as removed"
+ },
+ {
+  "id": "windows-lane.msix-signer-distrusted",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { Remove-Item -LiteralPath \"Cert:\\LocalMachine\\TrustedPeople\\$($trusted.Thumbprint)\" -ErrorAction Stop }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-signer-distrusted.json",
+  "why": "a later check on the same machine would trust whatever the test certificate signed"
+ },
+ {
+  "id": "windows-lane.msix-copy-is-installed",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { Add-AppxPackage -Path $signed ",
+  "replace": "        { Add-AppxPackage -Path $path ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-copy-is-installed.json",
+  "why": "Windows refuses an unsigned package, so three products' MSIX would never install"
+ }
+]

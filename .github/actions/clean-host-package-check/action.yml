@@ -46,6 +46,12 @@ inputs:
       bundle loads its unpatched chain ORT through preload.list, which ldd cannot follow.
     required: false
     default: 'true'
+  host-libraries:
+    description: >-
+      Globs of sonames the package leaves to the host on purpose, e.g. "libcamera.so.*": the scan names a missing
+      one and goes on.
+    required: false
+    default: ''
   apt-packages:
     description: 'More apt packages a user would have, e.g. mesa-vulkan-drivers for a Vulkan app.'
     required: false
@@ -159,6 +165,7 @@ runs:
       env:
         PACKAGES_DIR: ${{ runner.temp }}/clean-host-packages/${{ inputs.subdir }}
         SCAN_ELVES: ${{ inputs.scan-elves }}
+        HOST_LIBRARIES: ${{ inputs.host-libraries }}
         DEB_GLOB: ${{ inputs.deb }}
         DEB_COMMAND: ${{ inputs.deb-command }}
         TARBALL_GLOB: ${{ inputs.tarball }}

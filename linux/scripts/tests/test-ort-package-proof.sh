@@ -12,15 +12,6 @@ root="$work/root"
 lib="$root/lib"
 required=(libonnxruntime.so.1 libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so)
 
-plugin_stage() { ort_package_stage_amdgpu_licenses "$root" "$lib" "$@"; }
-plugin_verify() { ort_package_verify_amdgpu "$root" "$lib" "$@"; }
-assert_plugin_stage_refuses_new() {
-  local path
-  t_assert_fails plugin_stage "$@"
-  for path in "$@"; do t_assert_fails test -e "$path"; done
-  return 0
-}
-
 reset_tree() {
   rm -rf "$root"
   mkdir -p "$lib" "$root/notices" "$work/proof"
@@ -100,140 +91,106 @@ ln -s "$work/notices-outside" "$root/notices"
 t_assert_fails notices
 rm -rf "$work/notices-outside"
 
-plugin_tree() {
+# The wheel stager is a stub: which files and options it gets is this suite's question, the byte match test-ort-appimage-payload.sh's.
+mkdir "$work/bin"
+cat > "$work/bin/python3" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STAGER_LOG"
+[ -z "${STAGER_FAILS:-}" ] || exit 1
+while [ "$1" != --destination ]; do shift; done
+mkdir -p "$2/licenses/onnxruntime"
+cp "$STAGER_TEXTS/"* "$2/licenses/onnxruntime/"
+STUB
+chmod +x "$work/bin/python3"
+export STAGER_LOG="$work/stager.log" STAGER_TEXTS="$work/proof" TMPDIR="$work/tmp"
+mkdir "$TMPDIR"
+gpu_tree() {
+  : > "$STAGER_LOG"
+  PATH="$work/bin:$PATH" ort_package_verify_gpu_tree "$@"
+}
+cuda_tree() { gpu_tree "$@" cuda "$root" "$lib" "$root/notices" libonnxruntime.so.1; }
+amd_tree() { gpu_tree "$@" migraphx "$root" "$lib" "$root/notices" libonnxruntime.so.1; }
+export ORT_AMDGPU_EP_ROOT="$work/image"
+mkdir -p "$work/image/lib" "$work/image/licenses/onnxruntime-ep-amdgpu"
+printf 'original plugin' > "$work/image/lib/libmigraphx-ep.so"
+printf 'original license' > "$work/image/licenses/onnxruntime-ep-amdgpu/LICENSE"
+printf 'original plugin provenance\n' > "$work/image/provenance.txt"
+amd_package() {
   reset_tree
-  mkdir -p "$work/image/lib" "$work/image/licenses/onnxruntime-ep-amdgpu/LICENSES" "$root/licenses"
-  export ORT_AMDGPU_EP_ROOT="$work/image"
-  printf 'original plugin' > "$work/image/lib/libmigraphx-ep.so"
-  cp "$work/image/lib/libmigraphx-ep.so" "$lib/libmigraphx-ep.so"
-  printf 'original license' > "$work/image/licenses/onnxruntime-ep-amdgpu/LICENSE"
-  printf 'original transitive text' > "$work/image/licenses/onnxruntime-ep-amdgpu/LICENSES/MIT.txt"
-  plugin_stage "$root/licenses/plugin" || return
-  contract_original="$work/image/licenses/onnxruntime-ep-amdgpu/LICENSES/MIT.txt"
-  contract_packaged="$root/licenses/plugin/onnxruntime-ep-amdgpu/LICENSES/MIT.txt"
+  rm "$lib"/libonnxruntime_providers_*
+  cp "$work/image/lib/libmigraphx-ep.so" "$lib/"
+  mkdir "$root/licenses"
+  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$root/licenses/texts"
 }
-plugin_proof() { plugin_verify "$root/licenses/plugin"; }
 
+t_case 'an NVIDIA tree is proved exactly against one wheel, with every ORT file it carries'
+reset_tree
+t_assert_ok cuda_tree
+t_assert_contains "$(cat "$STAGER_LOG")" '--require-unstripped'
+for name in libonnxruntime.so libonnxruntime.so.1 libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so; do
+  t_assert_contains "$(cat "$STAGER_LOG")" "--library $lib/$name"
+done
+t_assert_eq '' "$(ls -A "$TMPDIR")" 'the staged texts are removed again'
 
-plugin_provenance_tree() {
-  plugin_tree || return
-  mkdir "$root/provenance" || return
-  rm -f "$work/image/provenance.txt" || return
-  printf 'original plugin provenance\n' > "$work/image/provenance.txt" || return
-  plugin_stage "$root/licenses/source" "$root/provenance/plugin.txt" || return
-  contract_original="$work/image/provenance.txt"
-  contract_packaged="$root/provenance/plugin.txt"
-  plugin_provenance_proof || return
-  cmp "$contract_original" "$contract_packaged"
-}
-plugin_provenance_proof() {
-  plugin_verify "$root/licenses/source" "$root/provenance/plugin.txt"
-}
-mutate_plugin_text() {
-  local fault="$1" path="$2"
-  case "$fault" in
-    changed) printf changed > "$path" ;;
-    missing) rm "$path" ;;
-    extra) printf unexpected > "$path.extra" ;;
-    empty) : > "$path" ;;
-    linked)
-      mv "$path" "$path.previous"
-      ln -s "${path##*/}.previous" "$path" ;;
-  esac
-}
-assert_plugin_text_faults() {
-  local fixture="$1" verifier="$2" fault
-  shift 2
-  for fault in "$@"; do
-    t_assert_ok "$fixture"
-    mutate_plugin_text "$fault" "$contract_packaged"
-    t_assert_fails "$verifier"
-  done
-  t_assert_ok "$fixture"
-}
-t_case 'the separate plugin and its complete original tree pass'
-t_assert_ok plugin_tree
-t_assert_ok plugin_proof
-t_assert_ok cmp "$contract_original" "$contract_packaged"
-t_case 'an in-tree provider, changed module and module link refuse'
-printf stale > "$lib/libonnxruntime_providers_migraphx.so"
-t_assert_fails plugin_proof
-rm "$lib/libonnxruntime_providers_migraphx.so"
+t_case 'an NVIDIA tree without its core or provider, with other texts or with no matching wheel fails, in a conditional caller too'
+for name in libonnxruntime.so.1 libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so; do
+  reset_tree
+  rm "$lib/$name"
+  if cuda_tree 2>/dev/null; then t_assert_eq refused "passed without $name"; fi
+done
+reset_tree
+printf changed > "$root/notices/LICENSE"
+t_assert_fails cuda_tree
+reset_tree
+if STAGER_FAILS=1 cuda_tree 2>/dev/null; then t_assert_eq refused 'passed without a wheel'; fi
+t_assert_eq '' "$(ls -A "$TMPDIR")" 'a failed proof leaves nothing behind'
+
+t_case 'a host runtime, a library directory outside the package and an unknown kind fail'
+printf sdk > "$root/libcudart.so.13"
+t_assert_fails cuda_tree
+reset_tree
+mv "$lib" "$work/outside-lib"
+ln -s "$work/outside-lib" "$lib"
+t_assert_contains "$(cuda_tree --reject-links 2>&1)" 'ORT library directory escapes package'
+rm -rf "$lib" "$work/outside-lib"
+reset_tree
+t_assert_fails gpu_tree tensorrt "$root" "$lib" "$root/notices" libonnxruntime.so.1
+
+t_case 'the stricter library rules reach the collector'
+ln -s absent "$lib/libonnxruntime.so.9"
+t_assert_ok cuda_tree
+t_assert_fails cuda_tree --reject-invalid
+reset_tree
+t_assert_fails cuda_tree --reject-links
+
+t_case 'an AMD tree is proved by the plugin module, its texts and the stripped core'
+t_assert_ok amd_package
+t_assert_ok amd_tree --plugin-notices "$root/licenses/texts"
+t_assert_no_grep "$STAGER_LOG" 'require-unstripped'
+t_assert_no_grep "$STAGER_LOG" 'libmigraphx-ep'
+printf changed > "$root/licenses/texts/provenance.txt"
+t_assert_fails amd_tree --plugin-notices "$root/licenses/texts"
+t_assert_ok amd_tree
+t_assert_ok amd_package
+mv "$root/licenses" "$work/outside-licenses"
+ln -s "$work/outside-licenses" "$root/licenses"
+t_assert_contains "$(amd_tree --plugin-notices "$root/licenses/texts" 2>&1)" 'Plugin notices escape package'
+rm -r "$root/licenses" "$work/outside-licenses"
+t_assert_ok amd_package
 printf changed > "$lib/libmigraphx-ep.so"
-t_assert_fails plugin_proof
+t_assert_fails amd_tree
 rm "$lib/libmigraphx-ep.so"
 ln -s "$work/image/lib/libmigraphx-ep.so" "$lib/libmigraphx-ep.so"
-t_assert_fails plugin_proof
-t_assert_ok plugin_tree
-t_case 'every original plugin notice and the exact inventory remain required'
-assert_plugin_text_faults plugin_tree plugin_proof changed missing extra
-t_case 'an existing real destination refuses without being reused'
-t_assert_fails plugin_stage "$root/licenses/plugin"
-t_case 'escaping plugin license roots and existing destinations refuse'
-mv "$root/licenses/plugin" "$work/outside-plugin"
-ln -s "$work/outside-plugin" "$root/licenses/plugin"
-t_assert_fails plugin_proof
-t_assert_fails plugin_stage "$root/licenses/plugin"
-assert_plugin_stage_refuses_new "$work/escape-new"
-mkdir "$work/outside-parent"
-mv "$work/outside-plugin" "$work/outside-parent/plugin"
-ln -s "$work/outside-parent" "$root/escaped-licenses"
-t_assert_fails plugin_verify "$root/escaped-licenses/plugin"
-rm -rf "$work/outside-parent"
-t_assert_ok plugin_tree
-stage_fault() (
-  local status=0
-  local -a targets=("$root/licenses/failure")
-  case "$1" in
-    mkdir) mkdir() { return 43; } ;;
-    cp) cp() { return 44; } ;;
-    provenance)
-      cp() { return 69; }
-      targets=("$root/licenses/new" "$root/provenance/new.txt") ;;
-  esac
-  plugin_stage "${targets[@]}" >/dev/null 2>&1 || status=$?
-  printf '%s\n' "$status"
-)
-t_case 'allocation and copying failures retain their raw statuses under a conditional caller'
-t_assert_eq 43 "$(stage_fault mkdir)"
-t_assert_eq 44 "$(stage_fault cp)"
-t_assert_ok plugin_tree
-t_case 'the shared plugin notice stage writes the layout the AMD package proof reads'
-printf 'original plugin provenance\n' > "$work/image/provenance.txt"
-notices="$root/licenses/onnxruntime-ep-amdgpu"
-t_assert_ok stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$notices"
-t_assert_ok plugin_verify "$notices/licenses" "$notices/provenance.txt"
-printf changed > "$notices/licenses/onnxruntime-ep-amdgpu/LICENSES/MIT.txt"
-t_assert_fails plugin_verify "$notices/licenses" "$notices/provenance.txt"
+t_assert_fails amd_tree
 
-t_case 'changed, missing and linked packaged provenance refuses'
-assert_plugin_text_faults plugin_provenance_tree plugin_provenance_proof changed missing linked
-for mutation in missing empty linked; do
-  t_case "source provenance refuses $mutation text before writing"
-  mutate_plugin_text "$mutation" "$work/image/provenance.txt"
-  assert_plugin_stage_refuses_new "$root/licenses/new" "$root/provenance/new.txt"
-  t_assert_ok plugin_provenance_tree
-done
-t_case 'existing files and dangling links refuse overwrite'
-printf preserve > "$root/provenance/existing.txt"
-t_assert_fails plugin_stage "$root/licenses/new" "$root/provenance/existing.txt"
-t_assert_eq preserve "$(cat "$root/provenance/existing.txt")"
-ln -s absent "$root/provenance/dangling.txt"
-t_assert_fails plugin_stage "$root/licenses/new" "$root/provenance/dangling.txt"
-t_assert_ok test -L "$root/provenance/dangling.txt"
-t_case 'outside and license-tree destinations refuse before copying'
-ln -s "$work" "$root/outside-provenance"
-assert_plugin_stage_refuses_new "$root/licenses/new" "$root/outside-provenance/escaped.txt"
-t_assert_fails plugin_stage "$root/licenses/plugin" "$root/licenses/plugin/provenance.txt"
-t_assert_fails test -e "$root/licenses/plugin/provenance.txt"
-t_case 'a provenance copy failure retains its raw status under a conditional caller'
-t_assert_eq 69 "$(stage_fault provenance)"
-t_assert_ok plugin_tree
-t_case 'missing source licenses refuse before writing, including conditional callers'
-rm "$work/image/licenses/onnxruntime-ep-amdgpu/LICENSE"
-t_assert_fails plugin_proof
-if plugin_stage "$root/licenses/missing" 2>/dev/null; then t_assert_eq refused passed; fi
-t_assert_fails test -e "$root/licenses/missing"
+t_case 'an AMD tree with an in-tree provider fails, whatever its bytes or link'
+t_assert_ok amd_package
+printf x > "$lib/libonnxruntime_providers_shared.so"
+t_assert_contains "$(amd_tree 2>&1)" 'in-tree ONNX Runtime provider: libonnxruntime_providers_shared.so'
+rm "$lib/libonnxruntime_providers_shared.so"
+ln -s absent "$lib/libonnxruntime_providers_migraphx.so"
+t_assert_fails amd_tree
+unset TMPDIR
 
 t_case 'packaged programs must be executable regular files inside their extraction root'
 t_needs "chmod's mode bits (Git Bash decides -x from the file's content)" t_posix_modes

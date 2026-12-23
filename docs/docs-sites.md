@@ -334,7 +334,7 @@ WebGPU API, the exported flags, a page with no frame in Chrome); the `docs-site.
 ## The site's .htaccess
 
 `linux/webserver/templates/docs-site.htaccess` goes into every docs site's root, with
-`docs-site-404.html` as `404.html` when the build wrote none:
+[`docs-site-404.html`](../shared/web/README.md#the-404-page) as `404.html` when the build wrote none:
 
 | Directive | Why |
 |---|---|

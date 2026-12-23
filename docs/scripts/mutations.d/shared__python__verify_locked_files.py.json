@@ -2,9 +2,57 @@
  {
   "id": "packaging.locked-files-digest",
   "target": "shared/python/verify_locked_files.py",
-  "find": "not api[\"matches\"](path, expected[name])",
-  "replace": "False",
+  "find": "or not api[\"matches\"](path, pinned[name])",
+  "replace": "",
   "test": "python3 shared/python/tests/test_verify_locked_files.py",
   "why": "model files and notices must match their locked digests"
+ },
+ {
+  "id": "packaging.locked-files-every-pinned",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "chosen_files(names, pinned) if names else every_pinned_file(pinned)",
+  "replace": "chosen_files(names, pinned)",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a call that names no file must check every pinned one, not none"
+ },
+ {
+  "id": "packaging.locked-files-model-texts",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "    if absent:\n",
+  "replace": "    if False:\n",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a package may not ship a model whose licence texts the lock forgot"
+ },
+ {
+  "id": "packaging.locked-files-empty-lock",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "    if not pinned:\n        raise ValueError(\"data lock pins no file\")\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a lock without a row would pass every package"
+ },
+ {
+  "id": "packaging.locked-files-directory-link",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "        if not current.is_dir() or is_link(current):\n",
+  "replace": "        if not current.is_dir():\n",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a linked directory lets the check read, or a staging step write, outside the package"
+ },
+ {
+  "id": "packaging.locked-files-staging-dangling-link",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "not os.path.lexists(current)",
+  "replace": "not current.exists()",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a dangling link is no missing directory: staging would create files at its target"
+ },
+ {
+  "id": "packaging.locked-files-parent-step",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "    if \"..\" in parts:\n",
+  "replace": "    if False:\n",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "a parent step can leave the package and come back through a link"
  }
 ]

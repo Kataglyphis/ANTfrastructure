@@ -100,7 +100,7 @@ t_assert_eq "" "$( (unset TARGET_ARCH TARGETARCH; _tvm_target_python_sysconfig_e
     "without TARGET_ARCH there is nothing to describe"
 cross_target_triplet() { printf 'riscv64-linux-gnu'; }
 
-for _fn in _wheelhouse_prepare_cross_env _torch_run_setup_py _torchvision_run_setup_py; do
+for _fn in _wheelhouse_prepare_cross_env _torch_export_release_version _torch_run_setup_py _torchvision_run_setup_py; do
   eval "$(t_fn_src "${WHEELHOUSE_SH}" "${_fn}")"
 done
 eval "$(t_fn_src "$(dirname "${WHEELHOUSE_SH}")/torch-build-lib.sh" _wheelhouse_build_pip_wheel)"
@@ -108,7 +108,7 @@ export src_dir="${_work}" dist_dir="${_work}/dist with spaces"
 export cmake_args_string='-DFIXTURE=value with spaces' wheel_platform=linux_riscv64
 export python_sysconfig_export='export _PYTHON_HOST_PLATFORM=target_sysconfig'
 export use_system_sleef=1 MAX_JOBS=2 CFLAGS='' CXXFLAGS=''
-export TARGET_TORCH_VERSION=fixture TORCH_STAGING_DIR=/fixture/torch
+export TARGET_TORCH_VERSION=fixture TORCH_STAGING_DIR=/fixture/torch PYTORCH_REF=v2.15.0 PYTORCH_VERSION=2.15.0
 export target_torch_include=/fixture/include target_torch_csrc=/fixture/csrc target_torch_lib=/fixture/lib
 write_cross_cmake_toolchain_file() { printf '/fixture/toolchain with spaces.cmake'; }
 _record_wheel_python() {

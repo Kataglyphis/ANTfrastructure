@@ -26,11 +26,11 @@ BODY = re.compile(r"<body[^>]*>")
 
 # Both generators size their layout to the window, so it starts below the bar instead of under it.
 LAYOUT = """
-.kg-family { --pst-color-text-muted: #4a5a52; box-sizing: border-box; height: 2.75rem; padding: 0; text-align: left; }
+.kg-family { box-sizing: border-box; height: 2.75rem; padding: 0; text-align: left; }
 .kg-family *, .kg-family *::before { box-sizing: border-box; }
 .kg-family__list li { margin: 0; padding: 0; list-style: none; }
 .kg-family img { margin: 0; max-width: none; }
-.kg-family details.kg-family__switch { margin: 0; }
+.kg-family details.kg-family__switch, .kg-family details.kg-family__switch summary { margin: 0; }
 .kg-family .kg-family__home:hover, .kg-family .kg-family__site:hover { text-decoration: none; }
 body.kg-dartdoc > .kg-family { flex: none; }
 body.kg-rustdoc { padding-top: 2.75rem; }

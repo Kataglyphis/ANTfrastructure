@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
 <title>Page not found</title>
 <style>
-:root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2933; --link: #0e7490; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111827; --fg: #e5e7eb; --link: #22d3ee; } }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
-       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 36rem; padding: 0 16px; }
-a { color: var(--link); }
+/* brand.css */
+h1, p { margin: 0; max-width: 28rem; }
+h1 { font-size: 2rem; line-height: 1.2; }
 </style>
 </head>
 <body>
-<main>
+<main class="kg-boot" data-sky-area>
+<kg-sky azimuth="-60" elevation="25"></kg-sky>
 <h1>Page not found</h1>
 <p>This page does not exist on this documentation site, or it moved when the site was rebuilt.</p>
-<p><a href="/">Go to the start page</a></p>
+<a class="kg-button kg-button--primary" href="/">Go to the start page</a>
 </main>
+<script>
+/* sky-compass.js */
+</script>
 </body>
 </html>

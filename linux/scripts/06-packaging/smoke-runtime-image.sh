@@ -888,7 +888,7 @@ _tree_arch_bad_verdict() {
                  return 0
                fi
                bad=$((bad + 1))
-               fail "tree-arch: ${tree} ships ${count} ${machine} object(s) in the ${target_arch} image, e.g. ${sample} -- artifact-source is the BUILDER's image, so this tree was installed on the host instead of built for the target (the rustup/Flutter class). Build it for the target, or name the tree in _RT_TREE_ARCH_EXEMPT with the reason"
+               fail "tree-arch: ${tree} ships ${count} ${machine} object(s) in the ${target_arch} image, e.g. ${sample} -- the tree was installed on the build host instead of built for the target (the rustup class), or its vendor's own archive holds the file (Flutter's arm64 engine). Build or repair it for the target, or name the tree in _RT_TREE_ARCH_EXEMPT with the reason"
 }
 
 _tree_arch_collect_manifest() {

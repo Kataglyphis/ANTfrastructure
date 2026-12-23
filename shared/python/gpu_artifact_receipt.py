@@ -15,6 +15,7 @@ from typing import Any
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 REVISION = re.compile(r"^[0-9a-f]{40}$")
+NUMBER = re.compile(r"^[1-9][0-9]*$")
 REPOSITORY = re.compile(r"^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$")
 CHECK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 FILE = re.compile(r'^[^/\\<>:"|?*\x00-\x1f]+$')
@@ -70,25 +71,32 @@ def validate_files(names: list[str]) -> list[str]:
     return sorted(names)
 
 
-def validate_identity(identity: dict[str, str]) -> None:
-    """Refuse malformed or unsupported CI identities and device combinations."""
+def validate_run(identity: dict[str, str]) -> None:
+    """Refuse a malformed commit or run and an unsupported device combination."""
     if not REPOSITORY.fullmatch(identity["repository"]) or identity["repository"].split(
         "/"
     )[1] in {".", ".."}:
         raise ValueError("invalid repository")
     if not REVISION.fullmatch(identity["revision"]):
         raise ValueError("revision must be a full lowercase commit SHA")
-    for field in ("run_id", "run_attempt", "artifact_id"):
-        if not re.fullmatch(r"[1-9][0-9]*", identity[field]):
+    for field in ("run_id", "run_attempt"):
+        if not NUMBER.fullmatch(identity[field]):
             raise ValueError(f"invalid {field}")
-    digest = identity["artifact_digest"].removeprefix("sha256:")
-    if not SHA256.fullmatch(digest):
-        raise ValueError("invalid artifact digest")
-    identity["artifact_digest"] = digest
     if (identity["platform"], identity["arch"], identity["vendor"]) not in DEVICES:
         raise ValueError(
             "unsupported GPU platform, architecture and vendor combination"
         )
+
+
+def validate_identity(identity: dict[str, str]) -> None:
+    """Refuse malformed or unsupported CI identities and device combinations."""
+    validate_run(identity)
+    if not NUMBER.fullmatch(identity["artifact_id"]):
+        raise ValueError("invalid artifact_id")
+    digest = identity["artifact_digest"].removeprefix("sha256:")
+    if not SHA256.fullmatch(digest):
+        raise ValueError("invalid artifact digest")
+    identity["artifact_digest"] = digest
     if not CHECK.fullmatch(identity["check"]):
         raise ValueError("invalid check identity")
 

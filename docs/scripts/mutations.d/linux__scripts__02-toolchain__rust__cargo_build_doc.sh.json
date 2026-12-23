@@ -54,5 +54,13 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
   "why": "the image carries no RUST_NIGHTLY_TOOLCHAIN variable, so the pin must come from versions.env"
+ },
+ {
+  "id": "rust.cargo-doc-theme-sheet",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "    export RUSTDOCFLAGS=\"--extend-css $RUSTDOC_CSS\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "rustdoc got no theme at all for months and no build said so"
  }
 ]

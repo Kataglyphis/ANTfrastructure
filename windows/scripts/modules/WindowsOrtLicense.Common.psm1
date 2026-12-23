@@ -63,6 +63,10 @@ function Assert-OrtWheelNativeFile {
 }
 
 function Get-OrtWheelLicenseTexts {
+    <#
+    .SYNOPSIS
+        The LICENSE and ThirdPartyNotices.txt bytes of the one wheel that holds these exact DLLs; any other DLL, wheel or text throws.
+    #>
     param([Parameter(Mandatory)][string]$OrtDll, [Parameter(Mandatory)][string]$WheelDir, [string[]]$ProviderDll = @(),
         [string]$PythonExtension = '', [string]$DirectMl = '')
     $wheel = Get-MatchingOrtWheel -OrtDll $OrtDll -WheelDir $WheelDir
@@ -87,6 +91,19 @@ function Get-OrtWheelLicenseTexts {
         }
     } finally { $archive.Dispose() }
     return $texts
+}
+
+function Assert-OrtWheelLicensesInDirectory {
+    <#
+    .SYNOPSIS
+        Requires a directory's LICENSE and ThirdPartyNotices.txt to be the texts Get-OrtWheelLicenseTexts returned, byte for byte.
+    #>
+    param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][hashtable]$Text)
+    foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {
+        $path = Join-Path $Directory $name
+        $actual = [IO.File]::ReadAllBytes($path)
+        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($Text[$name])) { throw "ONNX Runtime text differs from matching wheel: $path" }
+    }
 }
 
 function Copy-OrtWheelLicenses {
@@ -136,11 +153,7 @@ function Resolve-PythonOrtLicenses {
     $extension = if ($RequirePythonExtension) { Join-Path $dir 'capi/onnxruntime_pybind11_state.pyd' } else { '' }
     $directMl = if ($RequireDirectMl) { Join-Path $dir 'capi/DirectML.dll' } else { '' }
     $texts = Get-OrtWheelLicenseTexts -OrtDll (Join-Path $dir 'capi/onnxruntime.dll') -WheelDir $WheelDir -ProviderDll $providers -PythonExtension $extension -DirectMl $directMl
-    foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {
-        $path = Join-Path $dir $name
-        $actual = [IO.File]::ReadAllBytes($path)
-        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($texts[$name])) { throw "Python ONNX Runtime text differs from matching wheel: $path" }
-    }
+    Assert-OrtWheelLicensesInDirectory -Directory $dir -Text $texts
     return $dir
 }
 
@@ -173,4 +186,4 @@ function Assert-OrtWheelLicensesInPackage {
     }
 }
 
-Export-ModuleMember -Function Copy-OrtWheelLicenses, Resolve-PythonOrtLicenses, Assert-OrtWheelLicensesInPackage
+Export-ModuleMember -Function Get-OrtWheelLicenseTexts, Copy-OrtWheelLicenses, Resolve-PythonOrtLicenses, Assert-OrtWheelLicensesInDirectory, Assert-OrtWheelLicensesInPackage

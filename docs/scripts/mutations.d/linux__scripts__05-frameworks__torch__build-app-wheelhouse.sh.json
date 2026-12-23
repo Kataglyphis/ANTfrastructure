@@ -102,5 +102,29 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "the toolchain file no longer carries the host protoc, so CMAKE_ARGS is its only route"
+ },
+ {
+  "id": "wheels.torch-release-stamp",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "        _torch_export_release_version && \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "without the stamp the release tarball's torch calls itself 2.15.0a0, and torch>=2.15 refuses it on riscv64"
+ },
+ {
+  "id": "wheels.torch-release-name-stops",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "        fi\n        _torch_require_release_version\n",
+  "replace": "        fi\n",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a mislabelled torch must stop the media build, not the final gate hours later"
+ },
+ {
+  "id": "wheels.torch-release-name-twin",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": " \"${APP_WHEELHOUSE_FT_DIR}\"/torch-*.whl; do",
+  "replace": "; do",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "the free-threaded twin is built in a second pass and can lose the stamp alone"
  }
 ]

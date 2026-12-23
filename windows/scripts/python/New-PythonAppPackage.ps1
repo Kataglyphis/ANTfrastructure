@@ -22,7 +22,7 @@ Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsMsix.Common.psm1') -Fo
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsMsix.Signing.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
-foreach ($sibling in 'WindowsMsiLicense.Common', 'WindowsOrtLicense.Common', 'WindowsSourceOffer.Common') {
+foreach ($sibling in 'WindowsMsiLicense.Common', 'WindowsOrtLicense.Common', 'WindowsSourceOffer.Common', 'WindowsPackageInstall.Common') {
     Import-Module (Join-Path $PSScriptRoot "..\modules\$sibling.psm1") -DisableNameChecking -ErrorAction Stop
 }
 
@@ -49,8 +49,8 @@ if ($test -and (Test-WindowsCrossTarget -Arch $arch)) {
     Write-Warning "A $arch bundle cannot start on this host: the packages are built and not started"
     $test = $false
 }
-# A real install or a trusted root changes the machine, so only a container's throwaway system gets either.
-$throwaway = (Test-Elevated) -and [bool](Get-Service -Name cexecsvc -ErrorAction SilentlyContinue)
+# A real install or a trusted root changes the machine, so only a throwaway system gets either.
+$throwaway = Test-ThrowawaySystem
 Write-Host "$($app['name']) $version from $Bundle"
 
 # The app's icon PNG; the MSI's shortcut and the MSIX's logos both need one.
@@ -104,11 +104,6 @@ function Invoke-ZipPackage {
     Test-StartedFrom (Join-Path $unpacked $stem) 'the unpacked zip'
 }
 
-function Invoke-Msiexec([string[]]$Arguments, [string]$Log) {
-    $p = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList (@($Arguments) + @('/qn', '/norestart', '/l*v', "`"$Log`"")) -Wait -PassThru
-    if ($p.ExitCode -ne 0) { throw "msiexec $($Arguments -join ' ') exited $($p.ExitCode); see $Log" }
-}
-
 function Invoke-MsiAppPackage {
     $icon = ConvertTo-PythonAppIcon -PngPath (Get-AppIconPng "the MSI's shortcut") -Destination (Join-Path $WorkDir 'app.ico')
     $wxs = New-PythonAppWxs -Bundle $Bundle -App $app -Version $version -IconPath $icon -Destination (Join-Path $WorkDir "$($app['id']).wxs")
@@ -126,30 +121,20 @@ function Invoke-MsiAppPackage {
     if (-not $test) { return }
     if (-not $throwaway) {
         # An administrative install unpacks the payload without changing the machine; it proves the files, not the install.
-        Write-Warning 'Not an elevated container: proving the MSI payload with msiexec /a instead of an install'
+        Write-Warning 'Not an elevated container or hosted runner: proving the MSI payload with msiexec /a instead of an install'
         $target = New-EmptyWorkDir 'msi-admin'
-        Invoke-Msiexec -Arguments @('/a', "`"$msi`"", "TARGETDIR=`"$target`"") -Log (Join-Path $WorkDir 'msi-admin.log')
+        Invoke-Msiexec -ArgumentList '/a', "`"$msi`"", "TARGETDIR=`"$target`"" -Log (Join-Path $WorkDir 'msi-admin.log')
         $launcher = Get-ChildItem -LiteralPath $target -Recurse -File -Filter "$(@($app['self_test'])[0]).exe" | Select-Object -First 1
         if (-not $launcher) { throw "msiexec /a unpacked no $(@($app['self_test'])[0]).exe under $target" }
         Test-StartedFrom $launcher.DirectoryName 'the administrative MSI unpack'
         return
     }
-    Invoke-Msiexec -Arguments @('/i', "`"$msi`"") -Log (Join-Path $WorkDir 'msi-install.log')
-    $installed = Join-Path $env:ProgramFiles $app['name']
-    $null = Invoke-PythonAppSelfTest -Bundle $installed -Command $app['self_test'] -Root $installed
-    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
-    if ($machinePath -notcontains $installed -and $machinePath -notcontains "$installed\") { throw "The MSI did not put $installed on the system PATH" }
-    Write-Host "  installed, started from $installed, and on PATH: ok"
-    Invoke-Msiexec -Arguments @('/x', "`"$msi`"") -Log (Join-Path $WorkDir 'msi-uninstall.log')
-    if (Test-Path -LiteralPath $installed) { throw "The uninstall left $installed behind" }
-    Write-Host '  uninstalled cleanly: ok'
-}
-
-function Invoke-SdkTool([string]$Tool, [string[]]$Arguments) {
-    $exe = Resolve-WindowsSdkToolPath -ToolName $Tool -OverridePath ''
-    if (-not $exe) { throw "$Tool not found; it comes with the Windows SDK" }
-    & $exe @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Tool $($Arguments[0]) failed (exit $LASTEXITCODE)" }
+    Assert-MsiInstall -Msi $msi -Check {
+        param($installed)
+        $null = Invoke-PythonAppSelfTest -Bundle $installed -Command $app['self_test'] -Root $installed
+        $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
+        if ($machinePath -notcontains $installed -and $machinePath -notcontains "$installed\") { throw "The MSI did not put $installed on the system PATH" }
+    }
 }
 
 function Invoke-MsixAppPackage {
@@ -187,9 +172,9 @@ function Invoke-MsixAppPackage {
     $unpacked = New-EmptyWorkDir 'msix-test'
     Invoke-SdkTool 'makeappx.exe' @('unpack', '/o', '/p', $msix, '/d', $unpacked)
     Test-StartedFrom $unpacked 'the unpacked MSIX'
-    # Server Core cannot install an MSIX at all; the signature is what a client host checks first.
+    # The container's Server Core cannot install an MSIX; the signature is what a client host checks first.
     if (-not $throwaway) {
-        Write-Warning 'Not an elevated container: the MSIX signature chain is not verified, since that needs the test root trusted'
+        Write-Warning 'Not an elevated container or hosted runner: the MSIX signature chain is not verified, since that needs the test root trusted'
         return
     }
     $trusted = Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\Root'
@@ -200,6 +185,8 @@ function Invoke-MsixAppPackage {
         Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($trusted.Thumbprint)" -Force
     }
     Write-Host '  signature verified against the shipped test certificate: ok'
+    if (Test-WindowsContainer) { return }
+    Assert-MsixInstall -Msix $msix -Check { param($installed) $null = Invoke-PythonAppSelfTest -Bundle $installed -Command $app['self_test'] -Root $installed }
 }
 
 foreach ($format in @($Formats -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {

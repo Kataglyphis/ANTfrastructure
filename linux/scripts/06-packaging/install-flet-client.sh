@@ -112,6 +112,17 @@ fc_build() {
   printf 'flet=%s flutter=%s extensions=none\n' "${FLET_BUILD_VERSION}" "$(fc_flutter_version)" > "${FLET_CLIENT_DIR}/BUILD"
 }
 
+# <arch>: the engine archive's frontend server is the Dart SDK's own; Google's arm64 archive holds the x86-64 one. docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file
+fc_own_arch_frontend_server() {
+  local name=frontend_server_aot.dart.snapshot sdk copy
+  sdk="${FLUTTER_ROOT}/bin/cache/dart-sdk/bin/snapshots/${name}"
+  for copy in "${FLUTTER_ROOT}"/bin/cache/artifacts/engine/linux-*/"${name}"; do
+    [ -f "${copy}" ] || continue
+    cmp -s "${sdk}" "${copy}" || cp "${sdk}" "${copy}"
+    assert_elf_arch "${copy}" "$1"
+  done
+}
+
 # <out>: a fresh lock for FLET_BUILD_VERSION on this Flutter, for a reviewer to commit as flet-client.pubspec.lock.
 fc_relock() {
   local work out="$1"
@@ -160,6 +171,7 @@ main() {
     fc_build "${work}" "${arch}"
   fi
   rm -rf "${work:?}"
+  fc_own_arch_frontend_server "${arch}"
   # flutter fetched the Linux and web engine artifacts as root into the tree uid 1001 must own.
   find "${FLUTTER_ROOT}" ! -user "${RUNTIME_UID}" -exec chown -h "${RUNTIME_UID}:${RUNTIME_UID}" {} +
   echo "OK: Flet client $(cat "${FLET_CLIENT_DIR}/BUILD") on ${arch}, $(du -sh "${FLET_CLIENT_DIR}/linux" | cut -f1) desktop"

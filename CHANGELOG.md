@@ -43,10 +43,96 @@
   `wasm.cmake` is part of its cache key.
 - Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
 
+## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
+
+- From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
+  riscv64 options the prebuild then stops with ``Can't invoke target `glib-2.0`: ambiguous name``. Both copies also
+  write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs no longer links the target's glib.
+- The pin retired in the entry on meson 1.13.0 is back; 1.11.2 passes both. No chain build has run on this tree.
+
+## 2026-12-22 — CI installs the MSIX of every Windows product
+
+- New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
+  trusts the package's signer only meanwhile, and signs a copy of an unsigned one.
+- `Test-InstalledPackages.ps1`, and so `container-ci-windows.yml`, installs each `*.msix` in `packages/` and the
+  `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
+- `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
+
+## 2026-12-22 — CI installs the MSI and the setup of every Windows product
+
+- New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a
+  finished package on a throwaway Windows, start its program on a bare `PATH`, and uninstall it. Nothing may stay.
+  `Test-InstalledPackages.ps1` does that for a folder ([page](docs/windows-installed-package-check.md)).
+- `container-ci-windows.yml`: `installed-run-command` now installs an x64 product too, on the runner. The arm64 device
+  job installs each MSI as well, not just the setup `.exe`, and `run-command` can call `Assert-InstalledProgram`.
+- `New-PythonAppPackage.ps1` installs its MSI on hosted runners as well, not just in a container.
+- `Get-MsiRow` reads an MSI's tables, and `Invoke-NativeProbeProcess` takes `-WorkingDirectory`.
+- BACKLOG: CON360 is done; AccelerANTgine and OrchestrANT use the shared notices core.
+
+## 2026-12-22 — The patch register follows its pull requests
+
+- WN1 is merged upstream as opencv#31834 and goes with the OpenCV release that has it.
+- Records 7, WO8 and WO26 are out of draft.
+- Consumer rows 1, 3, 4a and 5 name their pull requests: tract#3972 is merged, llguidance#505, cargokit#16 and onnxruntime#34750 are open.
+
+## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
+
+- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
+- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
+
+## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
+
+- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
+  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
+
+## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
+
+- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
+  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
+- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
+- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
+- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
+- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
+
+## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
+
+- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
+- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
+- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
+- No chain build has run with the five removed.
+- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
+  collaborators only.
+
+## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+
+- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
+  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#457 on Linux and Android.
+- Until an image has it, `AVD_CORES=2` avoids the crash: an arm64 app reads two cores there, whatever the emulator has.
+- The bug and the fix are reproduced with the pinned cpuinfo source and on the emulator; no chain has built the library
+  with the patch. LiteRT's own cpuinfo has the same bug (CON364).
+
 ## 2026-12-22 — A refused endpoint answer ends its request
 
 - `endpoint-generate.mjs` aborts the request when it refuses an answer, such as an error chunk or an overlong line.
   It left the response open, so the server went on generating for nobody.
+
+## 2026-12-22 — One set of GPU package checks for every repository
+
+- New page [linux-gpu-package-checks.md](docs/linux-gpu-package-checks.md). Four repositories opened, proved and ran
+  the same three formats with copies of their own, and their lists of settings to clear had drifted apart.
+- `ort_package_verify_gpu_tree` proves one unpacked package, and `verify-ort-appimage-payload.sh` uses it. On AMD every
+  in-tree provider beside the plugin now fails. The new `--plugin-notices` also proves the plugin's texts.
+- `gpu_package_open`, `gpu_package_env` and `gpu_package_only` in `gpu-profile-env.sh` open a package and start its
+  programs without the host's settings.
+- `compare_detector_parity.py` takes any number of GPU results and compares every pair.
+- `gpu_artifact_metadata.py` passes an upload's identity from one job to the next.
+- `Assert-ChainOrtGpuRuntime` in the new `WindowsOrtGpu.Common` proves a Windows image's GPU runtime before a build
+  relies on it. It replaces three copies, and it needs no scratch folder. An NVIDIA image's `DirectML.dll` counts too.
+- `-Bundle` compares a package's DLLs with that runtime, and `-LicenseDirectory` its texts with the wheel's. The list
+  has the DNNL provider, which `Copy-ChainOrtBeside` adds since 2026-12-02 and one repository's check still refused.
+- `verify_locked_files.py` checks every pinned file when `--file` names none, and finds the hub's fetcher itself. It
+  refuses a model pinned without its texts. `--before-staging` checks a directory before files go into it.
+- Removed: `ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`, which no repository called.
 
 ## 2026-12-22 — The CI-image runner leaves a volume's files in the volume
 
@@ -54,6 +140,13 @@
   inside the checkout along, so a 21 GB cargo `target/` landed in each clone, and the next run copied it in again. Both
   copies leave the volumes out now, as a bind mount does.
 - The runner's memory-cap test no longer pulls a newer 39 GB image: it keeps the local copy, as its sibling suites do.
+
+## 2026-12-22 — The clean-host check knows what stays the host's
+
+- `clean-host-package-check` takes `host-libraries`, globs of sonames a package leaves to the host on purpose. The `ldd`
+  scan names a missing one and goes on; a library that is there but lacks a symbol version still fails. OmniAccelerANT's
+  arm64 packages carry the GStreamer plugin for a Pi's CSI camera and no libcamera, which has to match the host's kernel
+  and tuning files, so their job was red although every package started, decoded text and found the cats.
 
 ## 2026-12-22 — The security audit runs without the family image
 
@@ -63,6 +156,19 @@
   eight. The two cargo tools gate in each Rust repository's own lane, as before.
 - `cargo_install_pinned` replaces an older tool of the image (`cargo install --force`). Cargo refused, so those lanes
   stopped at every pin that was newer than the image.
+
+## 2026-12-22 — One look for the docs sites and the apps' web shell
+
+- The start page's tagline is a `hero-section` directive, from which the theme builds the hero. A card no longer
+  repeats the page's title in its text, and its link has a name for a screen reader.
+- `shared/web/` takes its colours, button, sky compass and start screen from DocumANTation: the new rows
+  `web-brand-css` and `web-sky-js`. `loading_animation.css` (`web-loading-css`) is gone, and the cookie notice is a
+  card that follows the light or dark mode. An app that moves its hub pin runs `--write` and takes the markup of
+  `shared/web/README.md`; the smoke test asks for it.
+- CI compares those two files with the pinned theme (`shared/web/theme.manifest`).
+- `cargo_build_doc.sh` passes the theme's `rustdoc.css`. A repository's own `resources/web/rustdoc-mapping.css` is no
+  longer read.
+- The docs sites' 404 page carries the same look.
 
 ## 2026-12-22 — A finished backlog row fails the drift gate
 
@@ -83,6 +189,13 @@
   `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
+## 2026-12-22 — The pull request check sees fixtures that a helper reads
+
+- `mutation_scope.py` looked for a fixture's name only in the suite a recipe runs. When a helper or the
+  suite's Python half read the file, a pull request that changed only the fixture proved no recipe. It now
+  reads the scripts beside the suite too, which covers 15 more of the 125 fixtures.
+- BACKLOG: CON365 to CON367, three gaps found while reviewing the cpuinfo patch.
 
 ## 2026-12-22 — The consumer scan no longer names a private repository
 
@@ -274,62 +387,11 @@
 - On a Raspberry Pi 22 unit suites failed on a clean `develop`, in the CI image too, so every push needed `--no-verify`. The causes were in the suites: the image's `/opt/scripts`, exported variables and `cc` wrapper leaked into fixtures, and several cases assumed an x86-64 host.
 - The hook now runs the suites that are red on a host again through `kataglyphis.imageRunner`, as an ordinary user. A suite that only lacks a tool there is named and left to CI ([Suites red on a host](docs/test-tiers.md#suites-red-on-a-host)).
 
-## 2026-12-21 — One container guard for the consumers' lane scripts
-
-- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
-
-## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
-
-- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
-  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
-  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
-  CON359 records that the duplicate scanner reads that test file as one unit.
-- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
-  presets with the agreed names, and the hub's Windows lane has run the presets suites.
-
-## 2026-12-21 — 26 patch records are filed upstream as draft PRs
-
-- Each fix was checked against the current upstream branch. The records carry the draft
-  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
-  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
-- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
-- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
-- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
-- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
-
 ## 2026-12-22 — The riscv64 FT seed gives Meson its interpreter LIBDIR
 
 - Run `20261222-012855-fe90aef5` stopped in the riscv64 wrapper's free-threaded NumPy build. A minimal Python-linked `sizeof(Py_intptr_t)` probe in the original image returned 127 with `libpython3.15t.so.1.0` not found and printed 8 with `/opt/python-freethreaded/lib` on `LD_LIBRARY_PATH`; real GIL and FT venvs reported `/usr/local/lib` and `/opt/python-freethreaded/lib` as `LIBDIR`.
 - `seed_sync()` now derives that directory from each venv and prepends it only for uv, preserving existing entries and covering build and proof syncs. The shipped ENV, sysconfig and package stage are unchanged. `test-uv-cache-seed.sh` passes 76/76; against the original script exactly the new loader assertion fails (1/76). The mechanism and failure lookup are in `docs/riscv64-uv-cache-seed.md`.
 - This source fix alone publishes nothing. The next runtime run must rebuild all three arches because the closure key changed; no manifest repair or gate bypass was used.
-
-## 2026-12-22 — The Arm NN waiver goes, and the patch register matches upstream again
-
-- `build-armnn.sh` no longer passes `-Wno-array-bounds`: Arm NN v26.12 compiles for arm64 without it. The Compute Library keeps `Werror=0`. No chain build has confirmed this.
-- Patch register: records 37, 40, 75, WN6, WN14, WN15 and WO26 are filed, WL17 is wont-file, and the stored pull-request states match upstream.
-
-## 2026-12-22 — Windows OpenCV bundles libpng 1.6.59
-
-- Windows builds OpenCV's bundled libpng, 1.6.57, which has CVE-2026-46675. A patch takes the source files of
-  opencv#31381. An x64 build reads and writes PNGs and the arm64 sources compile; no chain build has run.
-
-## 2026-12-22 — Three more workarounds retire after a test run each, and meson moves to 1.13.0
-
-- meson 1.13.0 carries the build-only subproject fixes: the riscv64 pin of 1.11.2 and the Windows rewrite of
-  `interpreter.py` are gone. The rewrite throws on 1.13.0, so the bump and the removal travel together.
-- llama.cpp's HIP build drops `-Wno-error=incompatible-pointer-types`.
-- FFmpeg on Windows no longer forces `EXTRALIBS-lib*`, a variable FFmpeg never reads.
-- riscv64 OpenCV keeps the external libpng, now for CVE-2026-46675 in the vendored 1.6.57.
-- WO8 is filed as onnxruntime#34777. No chain build has run with these changes.
-
-## 2026-12-22 — Five build workarounds retire, and a second upstream batch is recorded
-
-- FFmpeg riscv64 no longer links with `-z notext`: the shipped libraries have no text relocation.
-- OpenCV no longer links with `--allow-multiple-definition`, and the Android riscv64 build keeps the RVV HAL on.
-- ONNX Runtime's Dawn gets no `invalid-constexpr` flags any more, and LiteRT no `c2y` waiver.
-- No chain build has run with the five removed.
-- The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
-  collaborators only.
 
 ## 2026-12-22 — A doubled ccache no longer stalls the Android GStreamer build
 
@@ -376,6 +438,32 @@
   image's Python loads the same libpython itself.
 - `test-free-threaded-sysconfig-tools.sh` (56 assertions) and sixteen recipes, three of them for `Dockerfile.torch`.
 
+## 2026-12-22 — The final image check judges the torch the chain builds
+
+- The amd64 image failed its own torch check twice, though its torch was right. The version probe still asked for
+  `+cpu`, and the chain has built `+openblas` since CON263. The smoke looked for `USE_MKLDNN=ON`, and torch prints `=1`.
+- The probe now asks for `+openblas` on amd64 and for `+cpu` on arm64. The smoke profiles one convolution, wants oneDNN
+  to have run it, and wants no MKL. Mounted over the image of the day, both pass; with oneDNN switched off the smoke fails.
+- The probe no longer takes a pre-release for its release. That let riscv64's `2.15.0a0` pass where the tag was local.
+  A torch without a variant, such as PyPI's plain `2.15.0`, now fails on amd64 and arm64.
+- Both scripts run from inside the image, so the images of the day fail until their package stage is built again.
+
+## 2026-12-22 — riscv64's torch carries its release version
+
+- Its wheel called itself `2.15.0a0+gitunknown`, so nothing that needs `torch>=2.15` could install beside it. Since
+  2026-12-07 torch is built from the release tarball, which has no `.git`, and upstream's own CI stamps the version.
+- `build-app-wheelhouse.sh` stamps a release tag's version for both interpreters. A git ref keeps its `a0+git<sha>`.
+- A torch wheel under another version now stops the media stage, not the final check hours later. Three recipes.
+- No riscv64 media stage has run with it yet.
+
+## 2026-12-22 — arm64 ships no x86-64 Flutter file
+
+- Google's `linux-arm64` engine archive holds an x86-64 `frontend_server_aot.dart.snapshot` (flutter/flutter#156309).
+  The image has carried it since the package stage builds the Flet client, and the tree-arch gate refused the image.
+- `install-flet-client.sh` puts the Dart SDK's own copy in its place and checks its arch
+  ([why](docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file)). Two recipes.
+- The gate's message names both causes: a tree installed on the build host, or a vendor's archive.
+
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 
 - The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
@@ -400,6 +488,29 @@
 - Independent review proved two more gaps: the license generator resolved `__file__` through a farm symlink and rewrote the original assets (their mtime changed despite green tests), and `oj_run` returned 0 after an injected late `rm -rf` failure. Farms now copy the generator and both assets as real files, the generator writes only changed content, and `oj_run` returns cleanup and trap-restore failures. `test-version-snapshot.sh` passes 102/102 with original mtime and hashes unchanged, lifecycle passes 51/51, preflight 27/27, and `ordered-jobs.cleanup-status-returned` bites. The real dartdoc export test now verifies `mdurl` too and passes 69/69; all 10,955 mutation anchors apply and parse.
 - Follow-up review found the nested `run-tests.sh` consumer discarding that same late status. Its recorded-run call is now checked too: lifecycle passes 54/54 with a passing suite beside an injected cleanup failure, no green aggregate is printed, and `script-tests.ordered-runner-failure-is-fatal` bites. Moving the cleanup block into `_oj_finish` keeps `oj_run` within the complexity gate (0 offenders). All 10,956 mutation anchors apply and parse.
 - The complete non-mutation rerun then caught two test-fixture defects: duplicated nested-runner setup and an intentionally retained `ordered-jobs.*` directory outside the fixture's cleanup root. The five failure cases now share one fixture and one late-cleanup injection, with nested `TMPDIR` inside that root. Lifecycle passes 54/54 and leaves the fresh TMPDIR empty, code-dupes passes 90/90, and the final full preflight is green: 856 script suites, 40,475 assertions, no failed gate. A separate long-TMPDIR Chrome socket-limit reproduction is CON363.
+
+## 2026-12-21 — One container guard for the consumers' lane scripts
+
+- `linux/scripts/lib/container-guard.sh` owns `require_container_run`. Six repositories each held their own copy of the function that reads the marker the hub's runner sets. They switch to this one with their next pin bump.
+
+## 2026-12-21 — The Windows CMake driver's MSIX input checks have a test
+
+- `CmakeProductBuild.Tests.ps1` runs `Invoke-CmakeProductMsix` over fakes. It refuses a missing makeappx and a
+  manifest template or logo that is missing or a directory, and it hands only a signed package to `MsixVerify`.
+  AccelerANTgine's own suite tested these checks until its port moved them into the driver (CON350). Five more recipes.
+  CON359 records that the duplicate scanner reads that test file as one unit.
+- BACKLOG: CON349 (the base presets, not the docs wave) and CON352 are done. Both C++ consumers inherit the base
+  presets with the agreed names, and the hub's Windows lane has run the presets suites.
+
+## 2026-12-21 — 26 patch records are filed upstream as draft PRs
+
+- Each fix was checked against the current upstream branch. The records carry the draft
+  refs: ONNX Runtime 6, GenAI 2, OpenCV 4, opencv_contrib 2, IREE 5, libvpl 2, and one each for CUTLASS, llguidance,
+  VulkanCapsViewer, tvm-tirx and onnxruntime-qnn. The notes name what was not rebuilt.
+- Record WN7 shares the draft of WN2, which now also passes the clang-cl flags and detects the features.
+- Records 26, 28, 32 and 40 wait as branches on our forks: sccache, LLVM and slang-rhi want the PR from a person.
+- Records 87 and WM25 point at other authors' open PRs. Record 86 and WO8 carry what `main` does today.
+- OpenCV fixes now target `5.x` everywhere in the docs; the 4.x advice was wrong for a chain that builds OpenCV 5.
 
 ## 2026-12-21 — The Windows CMake driver keeps the CI compiler cache
 

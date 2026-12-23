@@ -146,7 +146,7 @@ _ort_plugin_ep_notice_sources() {
   return 1
 }
 
-# <plugin root> <notice dir>: the root's own layout, so a finished package's DIR/licenses and DIR/provenance.txt are what ort_package_verify_amdgpu takes: docs/third-party-licenses.md#a-plugin-eps-own-texts
+# <plugin root> <notice dir>: the root's own layout, so one check fits every package: docs/third-party-licenses.md#a-plugin-eps-own-texts
 stage_plugin_ep_notices() {
   local ort_root="${1:?plugin root required}" ort_notices="${2:?notice directory required}"
   _ort_plugin_ep_notice_sources "${ort_root}" || return 1

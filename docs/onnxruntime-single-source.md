@@ -536,22 +536,20 @@ guards read a provider name that ends `_plugin` as a consumer; the first in-imag
 
 ## The shared Windows glue
 
-`windows/scripts/modules/WindowsOrtPayload.Common.psm1`, a consumer-side module
-(no image stage loads it). OxidANT, OmniAccelerANT and AccelerANTgine each carried
-it under their own names until 2026-09-25.
+`WindowsOrtPayload.Common`, `WindowsOrtLicense.Common` and `WindowsOrtGpu.Common` in
+`windows/scripts/modules/` are for consumers. No image stage loads them.
 
 - `Copy-ChainOrtBeside -OnnxRoot <root> -Destination <dir>` replaces every
   ORT-family DLL at the top of the directory with the chain install's: the core,
   the provider bridge and `DirectML.dll`. `-All` copies every DLL of the chain's
   `lib\` and `bin\` instead, EP sidecars included (QNN's backends, WebGPU's DXC).
   The DNNL provider ships whenever the chain has it, `-All` or not. Its `dnnl.dll`
-  comes too. So do oneDNN's two texts, in `licenses\onednn`. A gap fails first.
+  and oneDNN's two texts, in `licenses\onednn`, come too. A gap fails first.
   The install is `Get-OnnxChainLayout`'s, so an unset `ONNX_ROOT`, a NuGet tree
   and another arch's `onnxruntime.dll` all throw before anything is copied.
   `-RequiredProvider onnxruntime_providers_cuda.dll` adds that chain provider
-  without copying unrelated SDK DLLs. An invalid name or missing provider fails
-  before changing the destination. This stages the provider only; the CUDA
-  runtime and GPU execution still need a separate host proof.
+  without unrelated SDK DLLs. An invalid or missing one fails first.
+  CUDA and GPU execution need proof on a host.
 - `Copy-ChainGenAiBeside -OnnxRoot <root> -OnnxGenAiRoot <genai> -Destination <dir>`
   copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
   after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
@@ -560,11 +558,13 @@ it under their own names until 2026-09-25.
   and `-Provider dml` adds the `D3D12Core.dll` GenAI loads from its own directory. A GenAI
   without the one asked for throws. On Linux, `ort-package-proof.sh` skips
   `libonnxruntime-genai-*.so`, the GPU flavour, as it skips GenAI's own library.
-- `Copy-OrtWheelLicenses -ProviderDll <paths>` additionally checks each selected
-  provider's exact bytes in the same uniquely matched wheel as the core before copying
-  notices. A missing, duplicate, empty or different provider fails the match. This is
-  a staging check; completed packages still need their own binary-byte verification.
-  `-DirectMlDll <path>` also requires the selected `DirectML.dll` to match that wheel.
+- `Assert-ChainOrtGpuRuntime -Provider cuda|directml -OnnxRoot <root>` proves an image's
+  GPU runtime before a long build. Each DLL `Copy-ChainOrtBeside` stages must be in the chain,
+  be x64 and come from one wheel. It returns their paths, `Get-ChainOrtGpuRuntimeName` their
+  names. `-Bundle <dir>` requires these bytes of a package's copies; DNNL may be absent.
+  `-LicenseDirectory <dir>` must hold the wheel's texts.
+- `Copy-OrtWheelLicenses -ProviderDll <paths> -DirectMlDll <path>` also matches those DLLs to
+  the core's wheel before it copies the notices.
 - `Assert-ChainOrtTree -Root <tree>` is G6 over the tree, plus three checks G6
   does not make, in `-OrtDirectory`, where the exe loads ORT from:
   `onnxruntime.dll` missing there (MISSING), an ORT-family name the chain has not

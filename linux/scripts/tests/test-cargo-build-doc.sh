@@ -29,7 +29,7 @@ _doc_run() {
   (cd "${dir}" && env HOME="${dir}" CARGO_HOME="${dir}/cargo-home" CARGO_SAFE_DIRECTORY= DOC_LOG="${dir}/cargo.log" \
     bash -c 'cargo() {
         case "$1" in +*) [ "$1" = "+${STUB_TOOLCHAIN:-}" ] || return 1 ;; esac
-        if [ "$2" = doc ]; then echo "cargo $*" >> "${DOC_LOG}"; mkdir -p target/doc; fi
+        if [ "$2" = doc ]; then echo "cargo $*" >> "${DOC_LOG}"; echo "flags=${RUSTDOCFLAGS:-}" >> "${DOC_LOG}"; mkdir -p target/doc; fi
       }
       export -f cargo; bash "$@"' _ "${DRIVER}" "$@" 2>&1) || rc=$?
   printf 'rc=%s\n' "${rc}"
@@ -56,6 +56,16 @@ t_assert_eq "cargo +${PIN} doc ${MAP} --no-deps --workspace" "$(_doc_call "${WOR
 t_case "a single package stays as it was"
 t_assert_eq "cargo +${PIN} doc ${MAP} --no-deps" "$(_doc_call "${PACKAGE_TOML}")"
 t_assert_eq "cargo +${PIN} doc ${MAP} --no-deps --features x" "$(_doc_call "${PACKAGE_TOML}" --features x)"
+
+t_case "the pages get the theme's sheet, found from the script and not from the working directory"
+hub="${_WORK}/hub"
+theme="${hub}/third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis"
+mkdir -p "${hub}/linux" "${theme}"
+ln -s "$(cd "${TESTS_DIR}/.." && pwd)" "${hub}/linux/scripts"
+_flags() { DRIVER="${hub}/linux/scripts/02-toolchain/rust/cargo_build_doc.sh" RUST_NIGHTLY_TOOLCHAIN="${PIN}" STUB_TOOLCHAIN="${PIN}" _doc_run "${PACKAGE_TOML}" | sed -n 's/^flags=//p'; }
+t_assert_eq "" "$(_flags)" "a hub without its submodule still builds, in rustdoc's own look"
+: > "${theme}/rustdoc.css"
+t_assert_eq "--extend-css ${theme}/rustdoc.css" "$(_flags)"
 
 t_case "without an override the toolchain is versions.env's pin"
 pinned="$(sed -n 's/^RUST_NIGHTLY_TOOLCHAIN=//p' "${VERSIONS_ENV}")"

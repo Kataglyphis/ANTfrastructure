@@ -23,7 +23,8 @@ docs/branch-and-release-strategy.md#the-reusable-release-workflow | AccelerANTgi
 docs/build-parallelism-memory-tuning.md | AccelerANTgine, OrchestrANT
 docs/ci-build-triggers.md | BeschleunigerBallett, OrchestrANT, OxidANT
 docs/ci-build-triggers.md#the-consumer-lanes | jotrockenmitlocken
-docs/cmake-product-build.md | AccelerANTgine
+docs/cmake-product-build.md | AccelerANTgine, BeschleunigerBallett
+docs/cmake-product-build.md#pgo | AccelerANTgine
 docs/code-quality-tooling.md | ANThology, AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
 docs/code-quality-tooling.md#comment-size-comment-size | ANThology, AccelerANTgine, BeschleunigerBallett, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
 docs/code-quality-tooling.md#consumer-pages-against-the-hub-doc-dupes---against-hub | ANThology, AccelerANTgine, AssetANT, BeschleunigerBallett, DocumANTation, ModelANT, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken

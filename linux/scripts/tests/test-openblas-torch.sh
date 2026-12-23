@@ -13,14 +13,24 @@ mkdir -p "${W}/openblas-openmp" "${W}/openblas-pthread"
 cp "${STANDIN_SO}" "${W}/openblas-openmp/libopenblas.so.0"
 cp "${STANDIN_SO}" "${W}/openblas-pthread/libopenblas.so.0"
 
-# _site <torch version> <vision version> <libopenblas> <config line>: the stand-in venv's site-packages.
+# _site <torch version> <vision version> <libopenblas> <config line> [conv op] [MKL]: the stand-in venv's site-packages; a single image never reaches oneDNN.
 _site() {
-  _torch_standin "$3" '__config__ = types.SimpleNamespace(show=lambda: "  - Build settings: '"$4"', USE_OPENMP=ON,")
-backends = types.SimpleNamespace(openmp=types.SimpleNamespace(is_available=lambda: True))'
+  _torch_standin "$3" 'import contextlib
+__config__ = types.SimpleNamespace(show=lambda: "  - Build settings: '"$4"', USE_OPENMP=ON,")
+backends = types.SimpleNamespace(openmp=types.SimpleNamespace(is_available=lambda: True), mkl=types.SimpleNamespace(is_available=lambda: '"${6:-False}"'))
+inference_mode, zeros, ops = contextlib.nullcontext, lambda *shape: shape, set()
+def conv2d(image, kernel):
+    ops.add("'"${5:-aten::mkldnn_convolution}"'" if image[0] > 1 else "aten::_slow_conv2d_forward")
+nn = types.SimpleNamespace(functional=types.SimpleNamespace(conv2d=conv2d))
+@contextlib.contextmanager
+def _profile(activities):
+    yield types.SimpleNamespace(key_averages=lambda: [types.SimpleNamespace(key=op) for op in ops])
+profiler = types.SimpleNamespace(profile=_profile, ProfilerActivity=types.SimpleNamespace(CPU="cpu"))'
   _dists "torch=$1" "torchvision=$2"
 }
 _run() { _stv_run assert_openblas_torch assert_openblas_torch _stv_probe_openblas_torch; }
-_CFG="BLAS_INFO=open, LAPACK_INFO=open, USE_MKL=OFF, USE_MKLDNN=ON"
+# As the chain torch prints it: a forwarded USE_ keeps the spelling the build exported.
+_CFG="BLAS_INFO=open, LAPACK_INFO=open, USE_MKLDNN=1"
 
 t_case "CON263: the chain's +openblas torch on the OpenMP OpenBLAS with oneDNN passes"
 _site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-openmp/libopenblas.so.0" "${_CFG}"
@@ -39,12 +49,12 @@ _site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-pthread/libopenblas.so.0" "
 _out="$(_run)"
 t_assert_contains "${_out}" "FAIL openblas torch"
 t_assert_contains "${_out}" "XX  the OpenBLAS torch maps is the OpenMP build: ['${W}/openblas-pthread/libopenblas.so.0']"
-_site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-openmp/libopenblas.so.0" "BLAS_INFO=mkl, USE_MKL=ON, USE_MKLDNN=ON"
+_site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-openmp/libopenblas.so.0" "BLAS_INFO=mkl, USE_MKL=ON, USE_MKLDNN=1" aten::mkldnn_convolution True
 _out="$(_run)"
 t_assert_contains "${_out}" "XX  torch's BLAS is OpenBLAS (BLAS_INFO=open)"
 t_assert_contains "${_out}" "XX  torch links no MKL"
-_site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-openmp/libopenblas.so.0" "BLAS_INFO=open, USE_MKLDNN=OFF"
-t_assert_contains "$(_run)" "XX  oneDNN serves the convolutions (USE_MKLDNN=ON)"
+_site 2.15.0+openblas 0.29.2+openblas "${W}/openblas-openmp/libopenblas.so.0" "${_CFG}" aten::_slow_conv2d_forward
+t_assert_contains "$(_run)" "XX  oneDNN serves the convolutions (aten::mkldnn_convolution ran)" "a config that names oneDNN proves no convolution"
 _site 2.15.0+openblas 0.29.2+cpu "${W}/openblas-openmp/libopenblas.so.0" "${_CFG}"
 t_assert_contains "$(_run)" "XX  torchvision 0.29.2+cpu is the chain's +openblas build"
 

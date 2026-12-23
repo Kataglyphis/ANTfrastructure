@@ -31,8 +31,9 @@ Import-PfxCertificate -FilePath $pfxPath -Password $password -CertStoreLocation 
 Add-AppxPackage -Path '<package>.msix'
 ```
 
-OmniAccelerANT's [`Test-OmniAccelerANTInstallers.ps1`](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/scripts/windows/Test-OmniAccelerANTInstallers.ps1) installs its MSIX this way, with
-a fresh self-signed certificate per run, on `windows-2025` and `windows-11-arm`.
+CI installs every product's MSIX this way through `Assert-MsixInstall`
+([`WindowsPackageInstall.Common.psm1`](../modules/WindowsPackageInstall.Common.psm1)), and removes the package and the
+certificate again.
 
 `LocalMachine\Root` is needed only in two cases:
 

@@ -26,7 +26,7 @@
  {
   "id": "docs-site.markdown-no-self-link",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} · | · {home}\", \"\", head)\n",
   "replace": "",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the README's link to the docs site would reload the page the reader is on"
@@ -114,10 +114,18 @@
  {
   "id": "docs-site.markdown-hero",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "(f'<p class=\"hero-section\">{hero}</p>\\n\\n' if hero else \"\")",
+  "find": "(HERO.format(hero=hero) if hero else \"\")",
   "replace": "\"\"",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "without its tagline the start page opens on the first paragraph and says nowhere what the project is"
+ },
+ {
+  "id": "docs-site.markdown-card-title-once",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if rest and not rest.startswith(\":\"):\n        return topic\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a topic that only begins with the page's title would lose its first word"
  },
  {
   "id": "docs-site.markdown-family-site",

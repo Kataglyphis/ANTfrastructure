@@ -1,0 +1,74 @@
+[
+ {
+  "id": "windows-lane.ort-gpu-runtime-nvidia-directml",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": " -or (Get-ChainOrtRuntimeFile -OnnxRoot $OnnxRoot -Name 'DirectML.dll' -AllowMissing)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "an NVIDIA package ships the chain's DirectML.dll too, so the proof must cover it"
+ },
+ {
+  "id": "windows-lane.ort-gpu-runtime-x64",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    $null = Assert-PeTargetMachine -Path @($files.Values) -Arch amd64 -Context 'Windows GPU packages require x64'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "an arm64 DLL that matches its own wheel would only fail on the user's PC"
+ },
+ {
+  "id": "windows-lane.ort-gpu-runtime-wheel-match",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    $texts = Get-OrtWheelLicenseTexts @wheel\n",
+  "replace": "    $texts = $null\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "a runtime no wheel holds would ship with another build's licence texts"
+ },
+ {
+  "id": "windows-lane.ort-gpu-runtime-provider-match",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    $wheel.ProviderDll = @($files.Keys | Where-Object { $_ -like 'onnxruntime_providers_*' } | ForEach-Object { $files[$_] })\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "a provider from another build must not pass beside a matching core"
+ },
+ {
+  "id": "windows-lane.ort-gpu-runtime-directml-match",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    if ($files.Contains('DirectML.dll')) { $wheel.DirectMl = $files['DirectML.dll'] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "a DirectML.dll from another build must not pass beside a matching core"
+ },
+ {
+  "id": "windows-lane.ort-gpu-runtime-dnnl-provider",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    if (Get-ChainOrtRuntimeFile -OnnxRoot $OnnxRoot -Name $script:DnnlProvider -AllowMissing) { $script:DnnlProvider }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "Copy-ChainOrtBeside stages the chain's DNNL provider, so a check without the name refuses every correct package"
+ },
+ {
+  "id": "windows-lane.ort-gpu-bundle-bytes",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $Source -Algorithm SHA256).Hash) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "a package folder with another build's DLL would pass because the image's own copy is good"
+ },
+ {
+  "id": "windows-lane.ort-gpu-bundle-missing",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "        if ($name -eq $script:DnnlProvider) { return }",
+  "replace": "        return",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "only the DNNL provider is optional; a package without its GPU provider runs on the CPU"
+ },
+ {
+  "id": "windows-lane.ort-gpu-bundle-texts",
+  "target": "windows/scripts/modules/WindowsOrtGpu.Common.psm1",
+  "find": "    if ($LicenseDirectory) { Assert-OrtWheelLicensesInDirectory -Directory $LicenseDirectory -Text $texts }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.GpuRuntime.Tests.ps1 -ResultFile logs/code-quality/ort-gpu-runtime-mutation.json",
+  "why": "a package would ship other licence texts than the wheel its DLLs came from"
+ }
+]

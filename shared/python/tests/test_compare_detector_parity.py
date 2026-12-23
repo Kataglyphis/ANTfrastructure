@@ -101,6 +101,59 @@ class DetectionParityTest(unittest.TestCase):
         self.gpu.write_text(json.dumps(second))
         self.assertNotEqual(self.run_compare(pairwise=True).returncode, 0)
 
+    def run_all(
+        self, changes: list[dict[str, float]], *extra: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Compare one CPU result with a copy of it per change; a change maps a detection's index to its score."""
+        paths = [self.cpu]
+        for number, change in enumerate(changes):
+            result = json.loads(json.dumps(self.reference))
+            for index, score in change.items():
+                result["detections"][int(index)]["score"] = score
+            paths.append(self.root / f"run{number}.json")
+            paths[-1].write_text(json.dumps(result))
+        return subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), *map(str, paths), *extra],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_every_run_is_compared_with_the_cpu_and_with_every_other_run(self) -> None:
+        self.assertEqual(self.run_all([{}, {"0": 0.88}, {"0": 0.92}]).returncode, 0)
+        for position in range(3):
+            changes: list[dict[str, float]] = [{}, {}, {}]
+            changes[position] = {"0": 0.8}
+            with self.subTest(position=position):
+                result = self.run_all(changes)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"cpu.json and run{position}.json", result.stderr)
+        # Each is within the tolerance of the CPU, and too far from the other.
+        result = self.run_all([{"0": 0.94}, {}, {"0": 0.86}])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("run0.json and run2.json", result.stderr)
+
+    def test_the_cpu_rules_apply_to_the_first_result_only(self) -> None:
+        weak = {"0": 0.78}
+        self.reference["detections"][0]["score"] = 0.81
+        self.cpu.write_text(json.dumps(self.reference))
+        self.assertEqual(self.run_all([weak, weak]).returncode, 0)
+        self.reference["detections"][0]["score"] = 0.78
+        self.cpu.write_text(json.dumps(self.reference))
+        self.assertEqual(self.run_all([weak, weak]).returncode, 1)
+        self.assertEqual(self.run_all([weak, weak], "--pairwise").returncode, 0)
+
+    def test_an_unreadable_later_run_fails_before_anything_passes(self) -> None:
+        self.gpu.write_text("{}")
+        result = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), str(self.cpu), str(self.cpu), str(self.gpu)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("passed", result.stdout)
+
     def test_pairwise_still_requires_distinct_one_to_one_matches(self) -> None:
         first = json.loads(json.dumps(self.reference))
         first["detections"][0]["score"] = 0.78

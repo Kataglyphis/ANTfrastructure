@@ -627,22 +627,20 @@ driven by the `WindowsMsix.Common`, `WindowsMsix.Signing` and `WindowsWebDav.Com
 
 - **Signing:** `Invoke-MsixPackage -Sign -SigningRoot <repo root>` signs with the `*.pfx` it finds
   in that directory (not recursively; the family keeps it there, gitignored) and
-  `MSIX_PFX_PASSWORD`. Since 2026-09-25 `-Sign` without `-SigningRoot` throws before anything is
-  staged.
+  `MSIX_PFX_PASSWORD`. `-Sign` without `-SigningRoot` throws before anything is staged.
 - **A failed signing only warns**, so a package that must install passes `-RequireSignature` (with
   `-SignerSubject` for the manifest's publisher): it throws when the MSIX comes out unsigned, or
   signed by another subject.
 - **A throwaway certificate for a test signature** comes from `New-TestSigningCertificate`
-  (`WindowsMsix.Signing`): made in memory, no certificate store touched, the `.pfx` optionally
+  (`WindowsMsix.Signing`): in memory, no certificate store touched, the `.pfx` optionally
   protected with `-Password`. `certificates/GenerateCertificateMSIX.ps1` stays the manual tool for
   a long-lived, AES-protected developer certificate.
 - **An MSI** built from the project's own `.wxs` goes through `Invoke-MsiPackage`
-  (`WindowsMsix.Common`, since 2026-10-05). It runs `wix build` with `Version`, `ExeSource`,
+  (`WindowsMsix.Common`). It runs `wix build` with `Version`, `ExeSource`,
   `LicenseRtf`, `ProductName` and `Manufacturer` as preprocessor variables. With `-PayloadFiles`
   it also writes a fragment for `<ComponentGroupRef Id='PayloadFiles'/>`, one component per file.
-  OxidANT is the first caller; a CMake repo builds its MSI through CPack's WiX generator instead.
 - **An NSIS setup** goes through `Invoke-NsisPackage` (`WindowsNsis.Common`), see
-  [NSIS setups](#nsis-setups). A CMake repo stays on CPack's NSIS generator.
+  [NSIS setups](#nsis-setups). A CMake repo builds both with CPack instead.
 
 ### NSIS setups
 
@@ -807,6 +805,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |
 | Stage, manifest, pack and sign one MSIX; `-RequireSignature` refuses an unsigned one | `Invoke-MsixPackage` | [`WindowsMsix.Common.psm1`](../windows/scripts/modules/WindowsMsix.Common.psm1) | a local makeappx/assets/tokens/pack sequence, or a `Get-AuthenticodeSignature` check after it |
+| Installing finished Windows packages in CI | `installed-run-command`, `Assert-InstalledProgram` | [`windows-installed-package-check.md`](windows-installed-package-check.md) | a `Start-Process msiexec` or `Add-AppxPackage` per lane |
 | A throwaway code-signing certificate, no store touched | `New-TestSigningCertificate` | [`WindowsMsix.Signing.psm1`](../windows/scripts/modules/WindowsMsix.Signing.psm1) | `New-SelfSignedCertificate` into `Cert:\CurrentUser\My` and an `Export-PfxCertificate` |
 | The `TESTS: passed=<n> failed=<n> skipped=<n>` verdict of staged tests, graded | `Invoke-StagedTests.ps1 -AssertVerdict`, `Assert-StagedTestVerdict` | [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | a `Select-String` of the line and three `throw`s per script |
 | A CMake product's `dist\windows-<arch>\{bundle,packages}`: install tree, DLL closure, installers | `New-PortableBundle` (`-RequireCompleteInstall`) | [`WindowsCrossBundle.Common.psm1`](../windows/scripts/modules/WindowsCrossBundle.Common.psm1), [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | an install, `Copy-PeImportClosure` and installer copy per build script |

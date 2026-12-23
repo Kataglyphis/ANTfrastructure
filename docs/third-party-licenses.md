@@ -222,7 +222,7 @@ halves fit together and why neither is sufficient alone.
 
 ### Checking delivered package licences
 
-`linux/scripts/verify_package_license.py` checks the **complete supplied text** in
+`linux/scripts/verify_package_license.py` checks the complete supplied text in
 the named members of a built package. Rules are explicit; repeat `--require` for
 each project or third-party text the consumer has verified against its actual
 payload:
@@ -361,8 +361,8 @@ live `cargo tree --edges normal` lists for the root, target and feature flags, t
 root and proc macros included and build dependencies not, and fails above N with the
 count; it refuses `--metadata`. The conservative metadata graph holds more than that:
 for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three
-(2026-11-19). Neither gate sees native libraries.
+Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
 `ThirdPartyNotices.txt` from the checkout it actually builds to the corresponding
@@ -406,20 +406,14 @@ native GPU AppImage's ONNX Runtime files and original texts, then matches them t
 one wheel. NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
 core, so the core must match the wheel's after `strip --strip-all`. It checks the selected NVIDIA or AMD
 provider, rejects unsupported architectures and scans the whole payload for host
-GPU SDK libraries. Its path and alias rules live in
-`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers source to check
-their tarball and DEB trees without a second copy. Run it after AppImage generation:
+GPU SDK libraries. The proof itself is `ort_package_verify_gpu_tree` in
+`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers call on
+their tarball and DEB trees. Run it after AppImage generation:
 the generator can alter ELF files after an install-tree check has passed. It does
 not prove GPU execution or account for other dependencies.
 Some NVIDIA bundles ship only the bare `libonnxruntime.so` that ort dlopens. They pass
 `--nvidia-core libonnxruntime.so` first. The versioned soname stays the default. No other name is
-accepted.
-
-AMD package consumers can pass a fourth provenance-file path to both
-`ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`. It binds the image's
-original `provenance.txt` separately from the complete license tree; linked or changed
-files and paths outside the package refuse. Original source metadata does not establish
-linkage, licence completeness or GPU inference.
+accepted. `--plugin-notices DIR` (relative, like the other directories) also proves the texts of AMD's plugin.
 
 ### A plugin EP's own texts
 

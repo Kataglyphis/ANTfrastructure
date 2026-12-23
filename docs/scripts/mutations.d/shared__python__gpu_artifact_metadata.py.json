@@ -1,0 +1,90 @@
+[
+ {
+  "id": "packaging.gpu-metadata-this-run",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    if any(data[key] != value for key, value in run.items()):",
+  "replace": "    if False:",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a record of an earlier attempt or another tuple names other bytes than the ones this job must check"
+ },
+ {
+  "id": "packaging.gpu-metadata-run-identity",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    receipt.validate_run({**run, \"platform\": \"linux\"})\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a record is compared with the job's own identity, so a malformed one must stop the job"
+ },
+ {
+  "id": "packaging.gpu-metadata-exact-keys",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    if not isinstance(data, dict) or set(data) != {*RUN, *recorded, \"files\"}:",
+  "replace": "    if not isinstance(data, dict):",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a record with a key too many or too few was not written by this contract"
+ },
+ {
+  "id": "packaging.gpu-metadata-value-format",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    if not isinstance(value, str) or not formats[0].fullmatch(value):",
+  "replace": "    if False:",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "an artifact ID or digest in another form would be passed to a download action unchecked"
+ },
+ {
+  "id": "packaging.gpu-metadata-portable-names",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "        not isinstance(name, str) or not NAME.fullmatch(name) for name in files",
+  "replace": "        not isinstance(name, str) for name in files",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "the names cross step outputs and shell loops, where a blank splits one"
+ },
+ {
+  "id": "packaging.gpu-metadata-no-extra-package",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    if unmatched:\n        raise ValueError(f\"unexpected package names: {', '.join(unmatched)}\")\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a fourth file would be uploaded and released without a check of its own"
+ },
+ {
+  "id": "packaging.gpu-metadata-tuple-names",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "        match = next((f for f in unmatched if fnmatch.fnmatchcase(f, pattern)), None)",
+  "replace": "        match = unmatched[0] if unmatched else None",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "an arm64 package in an x64 record must be refused by its name"
+ },
+ {
+  "id": "packaging.gpu-metadata-regular-file",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": " or matches[0].is_symlink()",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "the upload would store the bytes behind a link, which the build did not name"
+ },
+ {
+  "id": "packaging.gpu-metadata-one-per-format",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "        if len(matches) != 1 or",
+  "replace": "        if not matches or",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a leftover package beside the new one must stop the upload, not win by its name"
+ },
+ {
+  "id": "packaging.gpu-metadata-new-record",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": "    with path.open(\"x\",",
+  "replace": "    with path.open(\"w\",",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "a record that is already there belongs to another upload"
+ },
+ {
+  "id": "packaging.gpu-metadata-duplicate-key",
+  "target": "shared/python/gpu_artifact_metadata.py",
+  "find": ", object_pairs_hook=receipt.unique_object",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_artifact_metadata.py",
+  "why": "JSON keeps the last of two equal keys, so a check of the text and of the object could see two values"
+ }
+]

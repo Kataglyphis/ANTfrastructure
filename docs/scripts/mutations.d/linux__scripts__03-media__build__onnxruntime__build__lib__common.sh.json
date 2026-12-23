@@ -410,10 +410,18 @@
  {
   "id": "lib.ort-mlas-scale-guard-list",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "\"${2:-/opt/scripts/core/apply-patch.sh}\" \\\n    004-mlas-shared-prepack-scales-guard.patch\n",
-  "replace": "\"${2:-/opt/scripts/core/apply-patch.sh}\"\n",
+  "find": "\"${2:-/opt/scripts/core/apply-patch.sh}\" \\\n    004-mlas-shared-prepack-scales-guard.patch 005",
+  "replace": "\"${2:-/opt/scripts/core/apply-patch.sh}\" \\\n    005",
   "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
-  "why": "an empty CPU patch list applies nothing and still returns success"
+  "why": "a CPU patch list without it applies the rest and still returns success"
+ },
+ {
+  "id": "lib.ort-cpuinfo-l2-list",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": " 005-cpuinfo-l2-count.patch\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "the Linux arm64 library would keep the crash that Android's lost"
  },
  {
   "id": "lib.ort-web-mandatory-amd64-sets",

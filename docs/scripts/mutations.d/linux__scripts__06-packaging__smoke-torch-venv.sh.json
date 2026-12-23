@@ -120,6 +120,30 @@
   "why": "CON263: a torch on MKL is the bug this lane exists to fix"
  },
  {
+  "id": "smoke.openblas-torch-onednn-ran",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (\"aten::mkldnn_convolution\" in conv_ops(),",
+  "replace": "    (\"USE_MKLDNN\" in config,",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a torch that names oneDNN in its config but convolves without it is several times slower, and nothing else says so"
+ },
+ {
+  "id": "smoke.openblas-torch-conv-batch",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "torch.zeros(2, 16, 32, 32)",
+  "replace": "torch.zeros(1, 16, 32, 32)",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "torch keeps a small single image off oneDNN, so batch 1 fails a correct image"
+ },
+ {
+  "id": "smoke.openblas-torch-no-mkl",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (not torch.backends.mkl.is_available(),",
+  "replace": "    (True,",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "an MKL beside OpenBLAS takes the generic path on AMD CPUs again"
+ },
+ {
   "id": "smoke.openblas-torch-openmp-mapped",
   "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
   "find": "    (bool(blas) and all(\"/openblas-openmp/\" in path for path in blas),",

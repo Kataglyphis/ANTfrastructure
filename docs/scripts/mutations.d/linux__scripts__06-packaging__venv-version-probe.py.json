@@ -22,5 +22,37 @@
   "replace": "        if not index:\n",
   "test": "bash linux/scripts/tests/test-python-probes.sh",
   "why": "a CUDA extra off PYTORCH_CUDA_INDEX must fail the variant check, not pass as its own line"
+ },
+ {
+  "id": "smoke.venv-probe-amd64-cpu-is-openblas",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "        return \"openblas\" if ARCH == \"amd64\" else \"cpu\"\n",
+  "replace": "        return \"cpu\"\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "amd64's CPU torch is the chain's +openblas build, so +cpu there is the index torch on MKL"
+ },
+ {
+  "id": "smoke.venv-probe-arm64-cpu-stays-cpu",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "        return \"openblas\" if ARCH == \"amd64\" else \"cpu\"\n",
+  "replace": "        return \"openblas\"\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "arm64 takes its CPU torch from the index, so a probe that expects +openblas there fails a correct image"
+ },
+ {
+  "id": "smoke.venv-probe-prerelease-is-no-release",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "    if ib in allowed:\n",
+  "replace": "    if ib.split(\"a\")[0] in allowed:\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a torch that calls itself 2.15.0a0 satisfies no torch>=2.15, though its code is the release"
+ },
+ {
+  "id": "smoke.venv-probe-no-variant-is-no-match",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "        elif lv != want_variant:\n",
+  "replace": "        elif lv and lv != want_variant:\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a plain 2.15.0 from PyPI names no variant and would pass as the chain's torch"
  }
 ]

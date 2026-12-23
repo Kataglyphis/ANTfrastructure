@@ -12,6 +12,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -68,7 +69,7 @@ def unread_category(path: str) -> str:
 
 
 def recipe_words(entries: Sequence[E], root: str) -> set[str]:
-    """Every path-like word, and each of its trailing parts, in the test commands and the suites they name, -Only ones included."""
+    """Every path-like word, and each of its trailing parts, in the test commands, the suites they name and the scripts beside those that they name."""
     texts: dict[str, str] = {}
     for test in {str(e["test"]) for e in entries}:
         try:
@@ -78,10 +79,15 @@ def recipe_words(entries: Sequence[E], root: str) -> set[str]:
         named = [w for w in words if os.path.isfile(os.path.join(root, w))]
         named += [f"{LANE_SUITES}/{n}".replace(os.sep, "/") for n in lane_suites(test)]
         texts[test] = test
-        for rel in named:
-            if rel not in texts and os.path.isfile(os.path.join(root, rel)):
-                with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
-                    texts[rel] = fh.read()
+        while named:
+            rel = named.pop()
+            if rel in texts or not os.path.isfile(os.path.join(root, rel)):
+                continue
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
+                texts[rel] = fh.read()
+            # A helper or a Python suite beside it spells the fixtures.
+            named += [posixpath.join(posixpath.dirname(rel), t.rsplit("/", 1)[-1])
+                      for t in _TOKEN.findall(texts[rel]) if t.endswith((".sh", ".py"))]
     found: set[str] = set()
     for text in texts.values():
         for token in _TOKEN.findall(text):
@@ -91,7 +97,7 @@ def recipe_words(entries: Sequence[E], root: str) -> set[str]:
 
 
 def read_by_recipes(path: str, words: set[str]) -> bool:
-    """Whether a test command or a suite it names spells the file name, alone or as the end of a longer path."""
+    """Whether a recipe's command, suite or helper spells the file name, alone or as the end of a longer path."""
     return path.rsplit("/", 1)[-1] in words
 
 

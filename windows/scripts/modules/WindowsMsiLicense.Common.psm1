@@ -75,6 +75,24 @@ function Get-MsiInstalledFileNames {
     }
 }
 
+function Get-MsiRow {
+    <#
+    .SYNOPSIS
+        The rows an MSI's own tables answer -Query with, each an array of strings.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Query)
+    Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList $Query -Body {
+        param($database, $sql)
+        Invoke-MsiLicenseQuery -Database $database -Sql $sql -ReadRecord {
+            param($record)
+            # $record.FieldCount does not bind: the record has no type information.
+            $count = $record.GetType().InvokeMember('FieldCount', [Reflection.BindingFlags]::GetProperty, $null, $record, $null)
+            , @(1..$count | ForEach-Object { [string]$record.StringData($_) })
+        }
+    }
+}
+
 function Test-NsisSetup {
     <#
     .SYNOPSIS
@@ -453,4 +471,4 @@ function Assert-MsiPackageLicenses {
     Invoke-PackageLicenseBatch -Path $Path -Pattern $FileName -LicensePath $LicensePath -PythonPath $PythonPath -VerifierPath $VerifierPath -MsiFileNames
 }
 
-Export-ModuleMember -Function Resolve-MsiLicenseFileId, Get-MsiLicenseFileId, Get-MsiInstalledFileNames, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiDirectoryFileNames, Get-MsiDirectoryFileNames, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Get-WixSourceFileId, Assert-PackageLicense, Assert-MsiPackageLicense, Assert-PackageLicenses, Assert-MsiPackageLicenses, Invoke-PackageVerifier
+Export-ModuleMember -Function Resolve-MsiLicenseFileId, Get-MsiLicenseFileId, Get-MsiInstalledFileNames, Get-MsiRow, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiDirectoryFileNames, Get-MsiDirectoryFileNames, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Get-WixSourceFileId, Assert-PackageLicense, Assert-MsiPackageLicense, Assert-PackageLicenses, Assert-MsiPackageLicenses, Invoke-PackageVerifier

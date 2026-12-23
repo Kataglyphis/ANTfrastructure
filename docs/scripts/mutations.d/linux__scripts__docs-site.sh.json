@@ -106,10 +106,18 @@
  {
   "id": "docs-site.stage-own-404-kept",
   "target": "linux/scripts/docs-site.sh",
-  "find": "    [ -e \"${site}/404.html\" ] || cp \"${templates}/docs-site-404.html\" \"${site}/404.html\"",
-  "replace": "    cp \"${templates}/docs-site-404.html\" \"${site}/404.html\"",
+  "find": "    [ -e \"${site}/404.html\" ] || _docs_site_404 \"${site}\"",
+  "replace": "    _docs_site_404 \"${site}\"",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
-  "why": "a site's themed 404 page is better than the hub's plain one"
+  "why": "a site's own 404 page knows its site better than the hub's"
+ },
+ {
+  "id": "docs-site.stage-404-carries-the-brand",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  page=\"${page/\"/* brand.css */\"/\"$(< \"${web}/css/brand.css\")\"}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "without the sheet inside, the page shows raw HTML at every depth"
  },
  {
   "id": "docs-site.stage-link-gate",

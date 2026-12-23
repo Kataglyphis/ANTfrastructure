@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis. All rights reserved.
 # SPDX-License-Identifier: MIT
-"""Compare packaged CPU and GPU detector results for the known two-cats image."""
+"""Compare packaged CPU and GPU detector results for the known two-cats image.
+
+The first result is the CPU baseline of every other one; the others are compared with each other too, pairwise.
+"""
 
 import argparse
+import itertools
 import json
 import math
 from pathlib import Path
@@ -133,19 +137,26 @@ def compare(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("cpu", type=Path)
-    parser.add_argument("gpu", type=Path)
+    parser.add_argument("gpu", type=Path, nargs="+")
     parser.add_argument(
         "--pairwise",
         action="store_true",
-        help="compare two already CPU-validated results",
+        help="every result is already CPU-validated, the first one too",
     )
     args = parser.parse_args()
+    paths = [args.cpu, *args.gpu]
+    pair = "input"
     try:
-        compare(load(args.cpu), load(args.gpu), pairwise=args.pairwise)
+        results = [load(path) for path in paths]
+        for left, right in itertools.combinations(range(len(paths)), 2):
+            pair = f"{paths[left].name} and {paths[right].name}"
+            compare(results[left], results[right], pairwise=args.pairwise or left > 0)
     except (OSError, TypeError, ValueError, OverflowError) as error:
-        parser.exit(1, f"Detector parity failed: {error}\n")
+        parser.exit(1, f"Detector parity failed: {pair}: {error}\n")
     print(
         f"Detector parity passed (IoU >= {MIN_IOU}, score difference <= {MAX_SCORE_DELTA})"
     )

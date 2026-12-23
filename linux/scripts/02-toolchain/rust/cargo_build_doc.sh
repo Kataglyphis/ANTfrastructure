@@ -20,19 +20,12 @@ fi
 CRATE_DIR_NAME="${CRATE_NAME//-/_}"
 info "Detected crate name: $CRATE_NAME (doc dir: $CRATE_DIR_NAME)"
 
-# Brand sheet resolved from SCRIPT_DIR, so a consumer's checkout finds it too. docs/shared-script-libraries.md#the-rustdoc-theme-sheet
-HUB_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-BRAND_CSS="$HUB_ROOT/third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/css/custom.css"
-EXT_CSS=""
-if [ -f "$BRAND_CSS" ]; then
-    EXT_CSS="$BRAND_CSS"
-fi
-
-if [ -n "$EXT_CSS" ] && [ -f "./resources/web/rustdoc-mapping.css" ]; then
-    info "Combining CSS files for custom rustdoc theme..."
-    # Write combined theme directly into resources/web so it lives with other web assets
-    cat "$EXT_CSS" ./resources/web/rustdoc-mapping.css > ./resources/web/combined-theme.css
-    export RUSTDOCFLAGS="--extend-css ./resources/web/combined-theme.css"
+# The theme's sheet, resolved from SCRIPT_DIR, so a consumer's checkout finds it too. docs/shared-script-libraries.md#the-rustdoc-theme-sheet
+RUSTDOC_CSS="$(cd "$SCRIPT_DIR/../../../.." && pwd)/third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/rustdoc.css"
+if [ -f "$RUSTDOC_CSS" ]; then
+    export RUSTDOCFLAGS="--extend-css $RUSTDOC_CSS"
+else
+    info "No $RUSTDOC_CSS: the pages keep rustdoc's own look."
 fi
 
 # cargo_doc_scope <args>: --workspace for a [workspace] manifest, unless the caller already picked the packages.

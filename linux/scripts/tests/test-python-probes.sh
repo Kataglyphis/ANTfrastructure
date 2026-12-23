@@ -56,7 +56,6 @@ class ProbeTests(unittest.TestCase):
 
     def test_variant_follows_the_gpu_pins(self):
         with patch.dict(os.environ, {"PYTORCH_CUDA_INDEX": "cu134", "ROCM_VERSION": "10.2"}):
-            self.assertEqual(self.probe.variant_for("pytorch-cpu"), "cpu")
             self.assertEqual(self.probe.variant_for("pytorch-cu134"), "cu134")
             self.assertEqual(self.probe.variant_for("pytorch-rocm10"), "rocm10.2")
             with self.assertRaisesRegex(SystemExit, "is not pytorch-<PYTORCH_CUDA_INDEX>"):
@@ -67,8 +66,25 @@ class ProbeTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "needs ROCM_VERSION"):
                 self.probe.variant_for("pytorch-rocm10")
 
-    def test_local_prerelease_matches_its_build_pin(self):
-        failures, _ = self.run_package("0.15.2a0+git123", "0.15.2", [])
+    def test_only_amd64s_cpu_torch_is_the_chains(self):
+        self.probe.want_variant = ""
+        for arch, chain, index in (("amd64", "openblas", "cpu"), ("arm64", "cpu", "openblas")):
+            with self.subTest(arch), patch.object(self.probe, "ARCH", arch):
+                self.assertEqual(self.probe.variant_for("pytorch-cpu"), chain)
+                with patch.object(self.probe, "want_variant", chain):
+                    failures = []
+                    self.probe.check_variant("torch", f"2.15.0+{chain}", True, failures)
+                    self.assertFalse(failures)
+                    self.probe.check_variant("torch", f"2.15.0+{index}", True, failures)
+                    self.probe.check_variant("torchvision", "0.29.2", True, failures)
+                    self.assertEqual(failures, [f"torch variant +{index} != +{chain}", f"torchvision variant +? != +{chain}"])
+
+    def test_a_prerelease_never_matches_its_release_pin(self):
+        for version in ("0.15.2a0+git123", "0.15.2a0", "0.15.2rc1", "0.15.2.dev3+local"):
+            with self.subTest(version):
+                failures, _ = self.run_package(version, "0.15.2", ["0.15.2a0"])
+                self.assertEqual(len(failures), 1)
+        failures, _ = self.run_package("0.15.2+local", "0.15.2", [])
         self.assertFalse(failures)
 
     def test_installed_version_falls_back_only_for_import_errors(self):

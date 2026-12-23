@@ -46,5 +46,13 @@
   "replace": "    if (-not (Test-Path -LiteralPath $Inputs[$name] -PathType Leaf)) { continue }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
   "why": "a setup without its main exe still compiles and installs a shortcut that points at nothing"
+ },
+ {
+  "id": "windows-lane.sdk-tool-exit-code",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  if ($LASTEXITCODE -ne 0) { throw \"$Tool $($Arguments[0]) failed (exit $LASTEXITCODE)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/sdk-tool-exit-code.json",
+  "why": "a package that makeappx or signtool refused would ship as if it were packed and signed"
  }
 ]

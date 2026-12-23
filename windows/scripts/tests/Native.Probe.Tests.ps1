@@ -36,6 +36,13 @@ Describe 'Native probe process transport' {
         Assert-Equal 0 $inherited.ExitCode
     }
 
+    It 'starts the child in -WorkingDirectory, whatever the caller''s location' {
+        Invoke-InTestDir { param($dir)
+            $result = Invoke-NativeProbeProcess -FilePath (Get-Process -Id $PID).Path -WorkingDirectory $dir -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', '[Console]::Write((Get-Item .).Name)')
+            Assert-Equal (Split-Path -Leaf $dir) $result.Text
+        }
+    }
+
     It 'kills a stalled probe and preserves the null exit-code sentinel' { Assert-NativeProbeTimeout }
 
     It 'kills the whole process tree before returning from a timeout' {

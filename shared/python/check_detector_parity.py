@@ -10,7 +10,6 @@ model check) and calls `check_parity` with its pinned hub; the runs, profiles an
 from __future__ import annotations
 
 import hashlib
-import itertools
 import os
 import re
 import stat
@@ -126,10 +125,7 @@ def check_parity(
         if len(profiles) != 1 or not output.is_file() or not repeat.is_file():
             raise ValueError(f"expected one {label} detector output and provider profile")
         run(py + [str(intervals), str(profiles[0]), "--device", selected, "--min-runs", "2"])
-    for left, right in itertools.combinations(LABELS, 2):
-        # Only against the CPU output do the score bounds apply; GPU runs must agree with each other.
-        mode = [] if left == "cpu" else ["--pairwise"]
-        run(py + [str(comparator), str(work / f"{left}.json"), str(work / f"{right}.json")] + mode)
+    run(py + [str(comparator), *(str(work / f"{label}.json") for label in LABELS)])
     return work
 
 

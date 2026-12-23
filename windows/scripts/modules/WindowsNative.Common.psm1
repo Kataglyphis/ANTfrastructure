@@ -44,11 +44,13 @@ function Invoke-NativeProbeProcess {
         [Parameter(Mandatory)][string]$FilePath,
         [string[]]$ArgumentList = @(),
         [hashtable]$Environment = @{},
+        [string]$WorkingDirectory = '',
         [int]$TimeoutSeconds = 120,
         [switch]$InheritStandardError,
         [switch]$PreserveOutput
     )
     $start = [Diagnostics.ProcessStartInfo]::new($FilePath)
+    $start.WorkingDirectory = $WorkingDirectory
     foreach ($argument in $ArgumentList) { $start.ArgumentList.Add($argument) }
     foreach ($key in $Environment.Keys) { $start.Environment[$key] = $Environment[$key] }
     $start.UseShellExecute = $false

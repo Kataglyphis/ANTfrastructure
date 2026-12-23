@@ -187,6 +187,8 @@ preserving the caller's environment and GPU visibility. Apply any intentional
 diagnostic setting inside the command; a diagnostic run does not establish default
 runtime behavior. Callers still select and verify the physical GPU independently.
 
+[linux-gpu-package-checks.md](linux-gpu-package-checks.md) shows how a repository opens, proves and runs its packages.
+
 ### Comparing a Windows AMD display with WSL HIP
 
 For a local WSL check, first enumerate Windows display devices with
@@ -212,24 +214,22 @@ changes, and do not assign that value to another adapter.
 
 ## Detector parity
 
-`shared/python/compare_detector_parity.py CPU.json GPU.json` compares detections
-from the two-cats fixture. Both inputs use schema version 1 with image dimensions
+`shared/python/compare_detector_parity.py CPU.json GPU.json...` compares detections
+from the two-cats fixture. The inputs use schema version 1 with image dimensions
 and detection classes, scores and pixel boxes. It requires a credible CPU baseline
-and a one-to-one class, score and box match. Empty, malformed and non-finite results
-fail. Callers must run the actual packaged detector twice, independently verify the
+and a one-to-one class, score and box match, with the CPU and between all other results. Empty, malformed
+and non-finite results fail. Callers must run the actual packaged detector twice, independently verify the
 CPU and GPU operator profiles, and pass results from those same runs. A match alone
 does not establish GPU execution or prove parity on other images.
 
-After validating a CPU baseline against every result, use `--pairwise` to compare
-repeated results to each other. It retains the schema, bounds and one-to-one tolerance
-checks without reapplying the CPU-only two-cats score oracle to a GPU reference.
-Pairwise checks must not replace the default CPU-baseline checks.
+The CPU-only two-cats score oracle applies to the first result alone. `--pairwise` drops it there too, for
+results that a CPU baseline has already validated. Pairwise checks must not replace the default CPU-baseline
+checks.
 
 **The three-process run.** `shared/python/check_detector_parity.py` is the run a consumer's Windows GPU
 lane makes around the comparator: the packaged detector in three processes (CPU, the GPU, the GPU again),
 each writing an output, a repeat and one provider profile; `verify_ort_profile.py --min-runs 2` on each
-profile; and the comparator over every pair of the six outputs, `--pairwise` unless the CPU output is
-one side. Each child gets a clean environment (no inherited `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or
+profile; and the comparator over all six outputs. Each child gets a clean environment (no inherited `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or
 `GST_` variable), the package's own `onnxruntime.dll`, which must be a regular file in the stage, and
 on DirectML the adapter index that `verify-dxgi-adapter.py` checked. The photo must match its SHA-256.
 A consumer's `scripts/windows/check_gpu_detector_parity.py` keeps only the launcher command and its
