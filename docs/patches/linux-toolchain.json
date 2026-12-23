@@ -274,33 +274,6 @@
   ]
  },
  {
-  "id": "39",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "microsoft/DirectXShaderCompiler",
-  "change": "`-DSPIRV_WERROR=OFF` on the DXC row",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF"
-  ],
-  "class": "workaround",
-  "importance": "GCC 16's `-Warray-bounds` on the vendored `timer.h` failed `-Werror`",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "KhronosGroup/SPIRV-Tools#6807",
-     "upstream": "merged"
-    }
-   ],
-   "note": "the DXC in our SDK vendors a SPIRV-Tools with it"
-  },
-  "retired_by": "VULKAN_VERSION 1.4.363.0, already reached",
-  "next": "build DXC with SPIRV_WERROR=ON, then remove the flag",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
-  ]
- },
- {
   "id": "40",
   "group": "linux-toolchain",
   "lane": "linux",

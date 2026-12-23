@@ -168,12 +168,12 @@
   "why": "upstream find_package(Qt6 QUIET) skips the whole configurator with a message() and exits 0, so the row counts as BUILT and the SDK ships without vkconfig -- a vacuous success no downstream check can see"
  },
  {
-  "id": "vulkan.dxc-vendored-spirv-tools-no-werror",
+  "id": "vulkan.dxc-keeps-spirv-tools-werror",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
-  "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
-  "replace": "-DHLSL_INCLUDE_TESTS=OFF",
+  "find": "-DHLSL_INCLUDE_TESTS=OFF\n\"",
+  "replace": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF\n\"",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
-  "why": "Without it the cross build compiles DXC's vendored SPIRV-Tools with -Werror, which no run has shown to pass (record 39)."
+  "why": "DXC's own SPIRV-Tools copy has SPIRV-Tools#6807 too, so the flag would only hide the next real warning."
  },
  {
   "id": "vulkan.dxc-nonsdk-prune-wired",

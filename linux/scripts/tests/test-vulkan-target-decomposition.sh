@@ -368,8 +368,8 @@ t_assert_contains "${_out}" "-CSDK/source/DirectXShaderCompiler/cmake/caches/Pre
 t_assert_contains "${_out}" "-DLLVM_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/llvm-tblgen"
 t_assert_contains "${_out}" "-DCLANG_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/clang-tblgen" \
   "an LLVM 3.7 fork: both generators must EXECUTE on the build host"
-t_assert_contains "${_out}" "-DSPIRV_WERROR=OFF" \
-  "DXC vendors its own SPIRV-Tools, whose cross build has not run with -Werror yet (record 39)"
+t_assert_contains "${_out}" "-DHLSL_INCLUDE_TESTS=OFF -CSDK/" \
+  "DXC flags changed (its own SPIRV-Tools copy keeps -Werror since SPIRV-Tools#6807)"
 
 t_case "dxc without host tblgens says so instead of passing an empty path"
 _target_sources DirectXShaderCompiler
