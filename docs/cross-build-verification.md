@@ -1589,15 +1589,14 @@ system directories instead of `<prefix>/lib`. amd64 and arm64 keep their runtime
 `<prefix>/lib64`, which the driver finds relative to itself.
 
 The fix: `swap-native-gcc.sh` links each file of `<prefix>/lib` except libtool archives and gdb
-scripts into `lib/gcc/<triplet>/<version>`, which the driver always searches
-(`_link_runtime_into_libsubdir`). On arm64 that list is empty, and amd64 keeps its host
-GCC and never reaches the step.
+scripts into `lib/gcc/<triplet>/<version>`, which the driver searches
+(`_link_runtime_into_libsubdir`). The std module map becomes a file: CMake counts its paths from
+there. arm64's list is empty; amd64 keeps its host GCC.
 
-The gate: the runtime image's compiler battery links C with `-latomic` and C++ with
-`LIBRARY_PATH` unset, on every arch. `test-swap-native-gcc-libsubdir.sh` and
-`test-native-gcc-sanitizers.sh` cover the links and the battery, and the
-`native-gcc-san.libsubdir-*` and `native-gcc-san.battery-bare-*` mutations prove each can
-fail. Only a riscv64 chain build shows the driver finding the links.
+The gate, on every arch: the runtime image's battery links C with `-latomic` and C++ with
+`LIBRARY_PATH` unset, and looks for the map's source. `test-swap-native-gcc-libsubdir.sh` and
+`test-native-gcc-sanitizers.sh` cover both, with the `native-gcc-san.libsubdir-*` and
+`native-gcc-san.battery-*` mutations. Only a riscv64 chain build shows the driver finding them.
 
 ### Runtime stage context and ancestry annotations
 

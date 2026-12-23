@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — The riscv64 GCC's std module map names a file that exists
+
+- `swap-native-gcc.sh` linked `libstdc++.modules.json` into GCC's libsubdir. CMake counts the map's source paths from
+  the folder the driver names, so AccelerANTgine's riscv64 lane stopped at its first compiler check once `:latest`
+  carried the link: `Cannot find source file: .../bits/std.cc`. The map is now a file with paths of its own.
+- `riscv64-sysroot.sh` does the same to a linked map in the sysroot it builds, so the cross lanes need no new image.
+- The shipped image's compiler battery looks for the source the map names, on every arch. The published riscv64 image
+  fails that row until it is built again (CON369).
+
 ## 2026-12-23 — riscv64's `:latest` ships Flutter
 
 - `:latest` is the index `sha256:235032a18e1d` of the chain of 2026-12-22, built from commit ed28b11f4. For the first

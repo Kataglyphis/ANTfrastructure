@@ -944,6 +944,14 @@
   "why": "the check must run in the final smoke, not only exist"
  },
  {
+  "id": "native-gcc-san.battery-module-map",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "[ -n \"$src\" ] && [ -f \"${map%/*}/$src\" ]",
+  "replace": "[ -n \"$src\" ]",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a map that names a missing source must fail the shipped image, not a consumer's configure step"
+ },
+ {
   "id": "boot.wheel-floor-riscv64",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
   "find": "        riscv64) _wheel_floor=14 ;;",

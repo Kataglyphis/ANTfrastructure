@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/module-map-fixture.sh"
 SWAP="${TESTS_DIR}/../06-packaging/swap-native-gcc.sh"
 PLATFORM="${TESTS_DIR}/../01-core/platform.sh"
 GCCV=16.2.0
@@ -29,7 +30,7 @@ _tree() {
   : > "${_P}/lib/libstdc++.so.6.0.36"
   : > "${_P}/lib/libasan_preinit.o"
   : > "${_P}/lib/libsanitizer.spec"
-  : > "${_P}/lib/libstdc++.modules.json"
+  module_map_tree "${_P}"
   : > "${_P}/lib/libstdc++.so.6.0.36-gdb.py"
   : > "${_P}/lib/libstdc++.la"
   return 0
@@ -56,10 +57,16 @@ for _n in libgcc_s.so libgcc_s.so.1 libatomic.so libatomic.so.1.2.0 libatomic.a 
   t_assert_ok _resolves "${_n}"
 done
 
-t_case "the files the driver finds by %s or -print-file-name follow: preinit objects, sanitizer spec, std module map"
-for _n in libasan_preinit.o libsanitizer.spec libstdc++.modules.json; do
+t_case "the files the driver finds by %s follow: preinit objects and the sanitizer spec"
+for _n in libasan_preinit.o libsanitizer.spec; do
   t_assert_ok _resolves "${_n}"
 done
+
+t_case "the std module map names its source from libsubdir, where -print-file-name finds it"
+t_assert_ok test -f "$(module_map_source "${_SUB}")"
+t_assert_ok test ! -L "${_SUB}/libstdc++.modules.json"
+t_assert_eq "644" "$(stat -c %a "${_SUB}/libstdc++.modules.json")" "every user of the image reads the map"
+t_assert_ok test -f "$(module_map_source "${_P}/lib")"
 
 t_case "no gdb script, no libtool archive and no link to lib/gcc itself"
 t_assert_ok test ! -e "${_SUB}/libstdc++.so.6.0.36-gdb.py"
@@ -72,6 +79,7 @@ _link
 t_assert_eq "" "$(cat "${_SUB}/libgcc.a")" "libsubdir's libgcc.a must not become a link"
 t_assert_ok test ! -L "${_SUB}/libgcc.a"
 t_assert_ok _resolves libgcc_s_asneeded.so
+t_assert_ok test -f "$(module_map_source "${_SUB}")"
 
 t_case "a prefix whose runtime sits in lib64 (amd64, arm64) gets no links"
 rm -rf "${_P}"; mkdir -p "${_SUB}" "${_P}/lib64"
