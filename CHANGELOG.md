@@ -27,8 +27,8 @@
 
 - **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are
   gone. They came in for GCC 16's warning in SPIRV-Tools' `timer.h`, silenced since SDK 1.4.363.0; all 21 components
-  build without them. `CC` and `CXX` now name our GCC for `./vulkansdk`. The wrappers had done that by accident: CMake
-  alone takes the distro's `c++` once apt unpacks `g++` again.
+  build without them on x86-64. `CC` and `CXX` now name our GCC for `./vulkansdk`. The wrappers had done that by
+  accident: CMake alone takes the distro's `c++` once apt unpacks `g++` again.
 - **DXC** (the rest of 39): its cross build no longer passes `-DSPIRV_WERROR=OFF`. The SPIRV-Tools copy in DXC
   builds with `-Werror` for arm64 and riscv64, and fails again without SPIRV-Tools#6807. `LLVM_ENABLE_WERROR=OFF`
   repeated DXC's default and goes too.

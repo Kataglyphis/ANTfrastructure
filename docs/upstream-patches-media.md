@@ -78,9 +78,11 @@ When libcamera moves it, delete our patch and the `patch_libyuv_rvv_sources` cal
 
 ## 59 and 60. libcamera warning waivers
 
-Retired with GCC 16.2.0. Up to 16.1.0 its libstdc++ let GCC report a false `-Warray-bounds` where a
+Retired with GCC 16.2.0. In 16.1.0 its libstdc++ let GCC report a false `-Warray-bounds` where a
 `std::shared_ptr` releases its object ([GCC PR 122197](https://gcc.gnu.org/PR122197)). Both waivers hid
-only that, so libcamera's own `werror=true` applies again on every lane.
+only that, so libcamera's own `werror=true` applies again on every lane. On arm64, `LITERT_OUTPUT_DIR`
+must stay a system folder such as `/usr/local`: from any other, LiteRT's headers stop `awb_nn.cpp` with
+15 errors.
 
 ## 61 to 63. FFmpeg
 

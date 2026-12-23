@@ -150,7 +150,7 @@ the parent already chose survives
 - 38 and 39. Retired: the compiler shims that appended `-Wno-error`, and `-DSPIRV_WERROR=OFF`. Both came
   in for GCC 16's `-Warray-bounds` in SPIRV-Tools' `source/util/timer.h`, silenced since
   [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807). SDK 1.4.363.1 has it in
-  SPIRV-Tools and in DXC's own copy, and all its components build without the two.
+  SPIRV-Tools and in DXC's own copy, and on x86-64 all its components build without the two.
 - 40. slang-rhi runs its Dawn URL block even when WGPU is off and stops at
   `Unsupported processor architecture` on riscv64. We pass `-DSLANG_RHI_DAWN_URL=`.
   [slang-rhi#1052](https://github.com/shader-slang/slang-rhi/pull/1052) guards the block with the WGPU switch

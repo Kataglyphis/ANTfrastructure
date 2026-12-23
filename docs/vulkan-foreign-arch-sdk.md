@@ -60,7 +60,7 @@ and optional skips with stubbed CMake. It does not compile or inspect a real SDK
 
 `./vulkansdk` builds HOST (x86_64) tools, so `_vulkan_run_vulkansdk` names our GCC in
 `CC` and `CXX`: CMake alone pairs `/usr/bin/cc` with `/usr/bin/c++`, the distro's once
-apt unpacks `g++` again. pkg-config was left out, and that cost four components.
+apt unpacks `g++` again. pkg-config kept the cross path, which cost four components.
 
 `_vulkan_setup_cross_pkgconfig` builds a `PKG_CONFIG_LIBDIR` with the TARGET
 triplet FIRST, and the vulkansdk run is `sudo --preserve-env`'d with it intact:
