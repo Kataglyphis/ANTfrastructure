@@ -14,5 +14,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
   "why": "the input must reach the aggregator"
+ },
+ {
+  "id": "lint-gates.script-suites-after-red-gates",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "if: ${{ !cancelled() && inputs.script-suites }}",
+  "replace": "if: ${{ inputs.script-suites }}",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "a red gate would hide what the suites say, and the next push finds it"
+ },
+ {
+  "id": "lint-gates.script-suites-as-a-lane",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "run: bash scripts/linux/pre-push-checks.sh --lane",
+  "replace": "run: bash scripts/linux/pre-push-checks.sh",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "without the flag the suites that need a lane are left out in CI too"
  }
 ]

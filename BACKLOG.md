@@ -2762,12 +2762,11 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
       reads the profile of the first nightly training run.
 
-- [ ] **CON365 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
+- [ ] **CON368 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
       replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
       `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. The five products still call
-      some of them. Read the MSI tables with `Database.Export` in the same step: 8340 file rows take 0.3 seconds there
-      and 14 one by one (measured on `windows-2025`, 2026-12-22). Done when all five have moved their pin and their
-      calls, and the functions, their tests and their recipes are gone.
+      some of them. Done when all five have moved their pin and their calls, and the functions, their tests and their
+      recipes are gone.
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
       (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there

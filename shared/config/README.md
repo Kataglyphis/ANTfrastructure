@@ -326,23 +326,18 @@ unwatched in every repo at once.
 
 An absent manifest is a FAILURE in the **aggregator**, not a skip
 (`_lint_gates_shared_config` in `linux/scripts/run-lint-gates.sh`, gate `shared-config`): skipping would
-restore the older and worse failure, a gate that is present, green, and comparing
-nothing. The declaration is two lines, and the error message spells them out.
+leave a gate that is green and compares nothing. The error message spells out the
+two lines of a declaration.
 
-The **standalone syncer** is one layer lower and still falls back: run
-`sync-shared-config.sh` by hand against a root with no manifest and it loads the
-legacy list and prints `NOTE  no consumer manifest; using the legacy -Ignore
-list.` (`ssc_load_legacy`, `sync-shared-config.sh:205` and `:341`). That is
-deliberate — the fallback is what lets a repo be graded *before* it declares
-anything — and it is why the refusal lives in the aggregator, which is the thing
-CI actually calls.
+The **standalone syncer** still falls back. Run by hand against a root with no
+manifest, `sync-shared-config.sh` loads the legacy list and prints `NOTE  no
+consumer manifest; using the legacy -Ignore list.` (`ssc_load_legacy`). So a repo
+can be graded before it declares anything, and CI, which calls the aggregator,
+still refuses it.
 
-The bash half is the one that runs in CI. No hub Linux image ships pwsh, so the
-PowerShell form failed with "pwsh: command not found" on every Linux run — a gate
-that could not report on the platform it gates. `linux/scripts/tests/`
-`test-shared-config-sync.sh` pins the bash half to the verdicts, exit codes and
-modes the two share. No hub suite runs the PowerShell half; OmniAccelerANT's
-`linux-x64.yml` runs both halves over its own tree.
+The bash half runs in CI, since no hub Linux image ships pwsh.
+`test-shared-config-sync.sh` pins it to the verdicts, exit codes and modes the two
+share. Only OmniAccelerANT's `linux-x64.yml` runs the PowerShell half too.
 
 `ort-plugin-registration-native` copies the single native header into a consumer's
 compile include tree. Keep it exact and use the API table/environment that own the
@@ -372,3 +367,10 @@ bytes. `test-file-read.sh` checks it.
 `error` and `off`, and it parses them ignoring case. Its defaults are warning in a release build and trace
 otherwise, and a valid environment value overrides them. It holds no logger: each consumer wires its own
 backend, spdlog in both C++ repos. `test-log-level.sh` checks it.
+
+`environment-native` reads and sets environment variables alike on every platform. An empty value removes
+one, as on Windows, and `ScopedVariable` restores it at the end of a scope. Read a path with
+`install-paths-native` instead. `test-environment-native.sh` checks it.
+
+`temp-files-native` is for tests. A `TempFile` or `TempFolder` has a name of its own and goes with its scope,
+so two suites on one host never share a file. `test-temp-files-native.sh` checks it.

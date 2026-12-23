@@ -53,6 +53,20 @@ Describe 'MSI license tables on a real database' {
             }
         }
 
+        It 'reads a file name in the database code page' {
+            Invoke-InTestDir -Files @{ 'codepage.idt' = "`r`n`r`n1252`t_ForceCodepage`r`n" } { param($dir)
+                $msi = Join-Path $dir 'names.msi'; $name = "$([char]0xDC)berblick.txt"
+                New-MsiLicenseTableFixture -Path $msi
+                & (Get-Module WindowsMsiLicense.Common) { param($path, $folder, $body) Invoke-WithMsiLicenseDatabase -Path $path -Mode 1 -ArgumentList $folder -Body $body } $msi $dir {
+                    param($database, $folder)
+                    $null = $database.Import($folder, 'codepage.idt'); $null = $database.Commit()
+                }
+                Invoke-TestMsiStatement -Path $msi -Statement ('INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''named'', ''{0}'', 5)' -f $name)
+                $names = @(Get-MsiInstalledFileNames -Path $msi)
+                Assert-Equal '5 True' "$($names.Count) $($names -ccontains $name)"
+            }
+        }
+
         It 'returns each row of a query as strings, numbers included' {
             Invoke-InTestDir { param($dir)
                 $msi = Join-Path $dir 'rows.msi'

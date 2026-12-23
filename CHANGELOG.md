@@ -38,11 +38,50 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — MSI tables are read by one export
+
+- The MSI checks export a whole table instead of fetching each row. For the 8340 files of OrchestrANT's MSI one lookup
+  took 21 seconds and now takes 0.6; its whole licence check takes 3.3 seconds instead of 25.5 (`windows-2025`). The
+  functions keep their names and results: `Get-MsiInstalledFileId`, `Get-MsiDirectoryFileNames`,
+  `Get-MsiInstalledFileNames` and `Get-MsiCabinetPattern`.
+- File names outside ASCII are read in the database's own code page.
+
+## 2026-12-22 — One entry point for the Windows detector parity check
+
+- `check_detector_parity.py` now checks a whole extracted package: model files, photo, runtime and adapter first, then
+  the three runs. A repository's `check_gpu_detector_parity.py` only names its executable, its command line and where
+  OxidANT's sources lie, and calls `main`. OmniAccelerANT and OxidANT each kept their own copy of this part.
+- A run that hangs fails after three minutes; OxidANT's had no limit.
+
+## 2026-12-23 — One assertion for scripts that only run in the CI image
+
+- `t_assert_container_only <script>...` in the shared bash harness starts each script without the image's marker and
+  wants `container-guard.sh` to stop it. Five repositories each tested the guard anew, and three of them only searched
+  their scripts for the call.
+
+## 2026-12-23 — Two more shared C++ headers
+
+- `shared/native/environment.hpp` reads, sets and restores environment variables. `shared/native/temp_files.hpp` gives
+  a test its files and folders. BeschleunigerBallett and AccelerANTgine had two readers, six setters and eight
+  temp-file classes between them. Assets `environment-native` and `temp-files-native`.
+
+## 2026-12-23 — One runner for the script suites of every repository
+
+- `run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own temp
+  folder, git config and time limit. It finds them itself. A suite that another lane runs names that lane, which must
+  name it back. The rules come from OmniAccelerANT. On Git Bash the run moves into the CI image. A Python suite that
+  never starts its tests fails the run.
+- The reusable `lint-gates.yml` has the switch `script-suites`. It runs `scripts/linux/pre-push-checks.sh --lane` after
+  the gates, the file the push hook runs. Before, two repositories had a job of their own for this, one listed its
+  suites by hand and missed one, and one ran them only before a push.
+- Git starts no background maintenance in a suite's repositories any more. Its lock file came and went while
+  `test-reclaim-work-clones.sh` walked a clone, and failed that suite on a busy runner.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
   MSIX, NSIS setup or MSI. An MSI's texts are found by installed path, so hundreds of crate texts named `LICENSE` can
-  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
+  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON368).
 - `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
   matched. `--require -` reads the rules from standard input, and no rule at all now fails.
 - An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. The 58 texts of

@@ -8,7 +8,8 @@ SPDX-License-Identifier: MIT
 A change runs only the script suites it can break, and the nightly run on `develop` runs them
 all. `linux/scripts/test_impact.py` is the one selector. Each suite declares what its text
 cannot show, and a `test-deps` preflight gate holds those declarations. This page owns the
-selector, the declarations, the two suite tiers and where each tier runs.
+selector, the declarations, the two suite tiers, where each tier runs and how a consumer runs
+its own suites.
 
 ## Run a selection by hand
 
@@ -33,6 +34,33 @@ and an unstripped CR matches no suite basename — every line but the last (comm
 strips the final CR with the newline), so a CRLF selection silently ran one arbitrary suite.
 
 Neither knob is set by default, so `make preflight` still runs every suite.
+
+## A consumer's script suites
+
+`run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own
+`TMPDIR`, git config and time limit. The consumer's `scripts/linux/pre-push-checks.sh` needs only this:
+
+```bash
+#!/usr/bin/env bash
+# This repository's script suites, run by the hub's push hook and by the lint workflow.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+exec bash third_party/ANTfrastructure/linux/scripts/tests/run-tests.sh --root "$PWD" "$@"
+```
+
+The push hook runs that file. With `script-suites: true`, the reusable `lint-gates.yml` runs it with `--lane`. On Git Bash
+the run moves into the CI image when the consumer has `scripts/linux/run-in-container.sh`.
+
+A suite is any tracked `test-*.sh`, `test-*.py` or `test_*.py` in a `tests/` folder below `scripts/`. A new one needs no
+entry anywhere. A Python suite starts its tests in a `__main__` block, or the run fails: without one, the file would pass
+and run none. A marker in the first 15 lines changes where a suite runs:
+
+| Marker | Effect |
+| --- | --- |
+| `# suite-runner: <file>` | Another lane runs it. That file must name the suite. |
+| `# suite-lane-only: <what it needs>` | Only a run with `--lane` starts it. |
+
+`RUN_TESTS_ONLY="test-a.sh"` runs the named suites. `RUN_TESTS_JOBS` sets how many run at once.
 
 ## How the selector picks
 
