@@ -195,7 +195,7 @@ for a in "$@"; do
   case "${a}" in
     -dumpversion) echo 16.2.0; exit 0 ;;
     -dumpmachine) echo x86_64-linux-gnu; exit 0 ;;
-    -print-file-name=*) echo "${STUB_MAP_DIR:-${0%/*}/../map/lib}/${a#*=}"; exit 0 ;;
+    -print-file-name=*) echo "${STUB_MAP_DIR}/${a#*=}"; exit 0 ;;
     -fsanitize=*) san="${a#-fsanitize=}" ;;
     *.c|*.cpp) src="${a}" ;;
   esac
@@ -276,7 +276,7 @@ _gate_fn="$(t_fn_src "${_smoke}" _run_optional_runtime_smoke)" || exit 1
 _bat_fn="${_gate_fn}"$'\n'"$(t_fn_src "${_smoke}" check_native_compiler_battery)"$'\n'"$(t_fn_src "${_smoke}" _check_native_compiler_battery)" || exit 1
 _battery() {  # <target-arch> <host-arch> [VAR=val...] -> its report, the bash -lc body RUN on the modelled GCC
   local target="$1" host="$2"; shift 2
-  env "$@" HOST_STUB="${host}" STUB_PATH="${_STUB}:${PATH}" TMPDIR="${_work}/bt" bash -c 'set -u
+  env STUB_MAP_DIR="${_work}/map/lib" "$@" HOST_STUB="${host}" STUB_PATH="${_STUB}:${PATH}" TMPDIR="${_work}/bt" bash -c 'set -u
     pass() { echo "PASS $*"; }; fail() { echo "FAIL $*"; }
     RUNTIME_COMPILER_SMOKE="${RUNTIME_COMPILER_SMOKE:-1}"
     smoke_host_arch() { printf "%s" "${HOST_STUB}"; }
