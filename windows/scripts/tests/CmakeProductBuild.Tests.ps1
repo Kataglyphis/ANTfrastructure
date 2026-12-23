@@ -687,6 +687,7 @@ Describe 'Invoke-CmakeProductPgoTrain' {
 function Invoke-BuildExternal {
     param($Context, $File, $Parameters)
     $State.Calls.Add("$(Split-Path -Leaf $File) $($Parameters -join ' ')|$(Split-Path -Leaf (Get-Location).Path)|$env:LLVM_PROFILE_FILE")
+    if ($env:LLVM_PROFILE_FILE) { $State.Path = ($env:PATH -split ';')[0] }
     if ($State.Write -and $env:LLVM_PROFILE_FILE) { [IO.File]::WriteAllText($env:LLVM_PROFILE_FILE.Replace('%p-%m', "$($State.Calls.Count)"), 'raw') }
     0
 }
@@ -694,9 +695,9 @@ function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invok
 '@
         $lifted = 'Invoke-CmakeProductPgoTrain', 'Initialize-CmakeProductProfileDir', 'Merge-CmakeProductProfraw', 'Resolve-CmakeProductLlvmTool', 'Invoke-CmakeProductBuildBinary'
         $cases = @(
-            @{ Missing = @(); Write = $true; Pattern = '' }
-            @{ Missing = @('core_test.exe'); Write = $true; Pattern = '^Pgo\.Train binaries not in .*build: core_test\.exe; does Pgo\.ConfigureArgs build them\?$' }
-            @{ Missing = @(); Write = $false; Pattern = '^No training run wrote a profile under .*pgo-profiles; does KATAGLYPHIS_PGO reach release''s targets\?$' }
+            @{ Missing = @(); Write = $true; Path = ''; Pattern = '' }
+            @{ Missing = @('core_test.exe'); Write = $true; Path = ''; Pattern = '^Pgo\.Train binaries not in .*build: core_test\.exe; does Pgo\.ConfigureArgs build them\?$' }
+            @{ Missing = @(); Write = $false; Path = ''; Pattern = '^No training run wrote a profile under .*pgo-profiles; does KATAGLYPHIS_PGO reach release''s targets\?$' }
         )
         Invoke-CmakeProductLiftedCase -FunctionName $lifted -Prelude $prelude -Case $cases -Body { param($state, $dir)
             $raw = Join-Path $dir 'build' 'pgo-profiles'
@@ -715,6 +716,7 @@ function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invok
             $env = Join-Path $raw '%p-%m.profraw'
             Assert-Equal "bench.exe --min|build|$env" $state.Calls[0] 'from the build directory, one profile per process'
             Assert-Equal "core_test.exe |build|$env" $state.Calls[1]
+            Assert-Equal (Join-Path $dir 'build' 'bin') $state.Path 'the DLLs the build staged come first'
             Assert-Equal "llvm-profdata merge $(Join-Path $raw '1.profraw') $(Join-Path $raw '2.profraw') -o $profile" ($state.Calls[2] -replace '\|[^|]*\|[^|]*$', '') 'the stale profile is gone'
             Assert-Equal "log PGO: 2 profiles from 2 runs merged into $profile" $state.Calls[3]
         }

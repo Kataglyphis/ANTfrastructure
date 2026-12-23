@@ -129,6 +129,12 @@
 - The table is refreshed from 75 job logs. By their costs the slowest shard had 27 % more work than the average; two
   shards took 28 of their 30 minutes.
 
+## 2026-12-23 — A PGO training on Windows finds its DLLs
+
+- `Build-Windows.ps1 -PgoTrain` puts the build's `bin\` first on the path of each training run, and of the benchmark
+  step. AccelerANTgine's first nightly training stopped with `0xC0000135`: its benchmark lies beside `bin\`, which holds
+  the engine, ONNX Runtime and GStreamer.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or

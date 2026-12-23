@@ -155,8 +155,8 @@ Profile-guided optimization trains `Pgo.Row` in one run and optimizes it in the 
 the hub's `cmake/ProfileGuidedOptimization.cmake`. A consumer calls `myproject_apply_pgo(<options target>)`,
 the macro from `ProjectOptionsCommon.cmake`, and the driver sets its cache variables on `Pgo.Row`'s configure:
 - `-PgoTrain` passes `-DKATAGLYPHIS_PGO=GENERATE` and `Pgo.ConfigureArgs`. Each `Train` binary then runs
-  from the build dir, with one profile per process and binary in `<build dir>\pgo-profiles`, which the
-  step empties first. `llvm-profdata merge` writes them into the profile.
+  from the build dir, its `bin\` first on the path, with one profile per process and binary in
+  `<build dir>\pgo-profiles`, which the step empties first. `llvm-profdata merge` writes them into the profile.
 - Without it, a build whose profile exists passes `-DKATAGLYPHIS_PGO=USE` and
   `-DKATAGLYPHIS_PGO_PROFILE=<profile>`, and the log names that profile.
 - Otherwise it passes `-DKATAGLYPHIS_PGO=OFF` and logs a warning. A cross build stays OFF too: a profile

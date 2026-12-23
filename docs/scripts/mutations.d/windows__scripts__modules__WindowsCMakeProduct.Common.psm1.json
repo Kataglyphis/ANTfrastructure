@@ -312,6 +312,14 @@
   "why": "a training run without a binary would only fail at the end of a full instrumented build"
  },
  {
+  "id": "windows-lane.cmake-product-build-binary-finds-dlls",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    $run = @{ PATH = \"$(Join-Path $Row.BuildPath 'bin');$env:PATH\" } + $Environment\n",
+  "replace": "    $run = $Environment\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "AccelerANTgine's first training run stopped with 0xC0000135: its benchmark lies beside bin\\, which holds the DLLs"
+ },
+ {
   "id": "windows-lane.cmake-product-msix-texts",
   "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
   "find": "if (-not $Product.Hooks['MsixStage']) { Assert-PackageLicenses",
