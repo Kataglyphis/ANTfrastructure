@@ -184,6 +184,8 @@
 - All five products use `Assert-PackageLicenses -Text`. Its old form with `-Pattern` goes, and with it
   `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
   `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and `Get-MsiLicenseFileId` (CON368).
+- `Assert-PackagePayload` replaces `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames`. Both go, and
+  `Get-MsiDirectoryFileNames` and `Resolve-MsiDirectoryFileNames` with them.
 - `Read-SafeXmlDocument` has no `-DtdPolicy` any more: it always skips a document type.
 
 ## 2026-12-22 — One licence check for every finished Windows package

@@ -4019,10 +4019,6 @@
   "baseline": 1.71,
   "per_entry": 1.65
  },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.ProviderSet.Tests.ps1": {
-  "baseline": 1.52,
-  "per_entry": 1.31
- },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1": {
   "baseline": 2.51,
   "per_entry": 2.83

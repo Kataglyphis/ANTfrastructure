@@ -2330,11 +2330,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       packages: `check-ort-provenance.sh --library-path`
       ([contract](docs/consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)). The Python
       half (`python-app-bundle.sh` passed no path, its module sat in `capi`, which no launcher path named, and
-      its closure stopped first) is fixed in source 2026-11-27 under the first (j). With the option the census passed on the real package
+      its closure stopped first) is fixed in source 2026-11-27 under (j). With the option the census passed on the real package
       (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993).
-      (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
-      OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
-      `:latest`).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is

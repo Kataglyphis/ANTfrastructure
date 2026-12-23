@@ -65,14 +65,6 @@ Describe 'MSI installed-path mapping' {
         $badFiles[0].Name = 'onnxruntime.dll:evil'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'AccelerANTgine/bin/onnxruntime.dll' -Files $badFiles -Components $components -Directories $directories } -MessagePattern 'unsafe MSI file name'
     }
-    It 'enumerates only long filenames under an exact anchored MSI directory' {
-        $provider = [pscustomobject]@{ Id = 'provider'; Name = 'ONNXP~1.DLL|onnxruntime_providers_shared.dll'; Component = 'c' }
-        $names = @(Resolve-MsiDirectoryFileNames -Directory 'bin' -RootDirectoryId app -RootDirectoryName AccelerANTgine -Files @($files + $provider) -Components $components -Directories $directories)
-        Assert-Equal 'onnxruntime.dll,onnxruntime_providers_shared.dll' ($names -join ',')
-        Assert-Throws { Resolve-MsiDirectoryFileNames -Directory 'Bin' -RootDirectoryId app -Files $files -Components $components -Directories $directories } -MessagePattern 'directory case differs'
-        Assert-Throws { Resolve-MsiDirectoryFileNames -Directory 'bin/../bin' -RootDirectoryId app -Files $files -Components $components -Directories $directories } -MessagePattern 'unsafe MSI relative directory'
-        Assert-Throws { Resolve-MsiDirectoryFileNames -Directory 'bin' -RootDirectoryId app -RootDirectoryName Wrong -Files $files -Components $components -Directories $directories } -MessagePattern 'expected'
-    }
     if ($IsWindows) {
         It 'reads the installed path from actual MSI database tables' {
             Invoke-InTestDir { param($dir)
@@ -94,19 +86,14 @@ Describe 'MSI installed-path mapping' {
                 Assert-Equal 'ortlicense' (Get-MsiInstalledFileId -Path $msi -RelativePath 'onnxruntime/LICENSE' -RootDirectoryId licenses -RootDirectoryName licenses)
                 $mapped = @(Get-MsiInstalledFileId -Path $msi -RelativePath @('onnxruntime/LICENSE', 'onnxruntime/onnxruntime_providers_shared.dll') -RootDirectoryId licenses -RootDirectoryName licenses)
                 Assert-Equal 'ortlicense,ortprovider' ($mapped -join ',')
-                Assert-Equal 'LICENSE' (@(Get-MsiDirectoryFileNames -Path $msi -RootDirectoryId licenses) -join ',')
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath @('onnxruntime/LICENSE', 'missing/LICENSE') -RootDirectoryId licenses } -MessagePattern 'matched 0 rows'
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath @('onnxruntime/LICENSE', '../LICENSE') -RootDirectoryId licenses } -MessagePattern 'unsafe MSI relative path'
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath @() -RootDirectoryId licenses }
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath @('') -RootDirectoryId licenses }
-                Assert-Equal 'LICENSE,onnxruntime_providers_shared.dll' (@(Get-MsiDirectoryFileNames -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses) -join ',')
-                Assert-Equal 'onnxruntime_providers_shared.dll' (@(Get-PackageOrtProviderNames -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses) -join ',')
-                Assert-PackageOrtProviderSet -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses -Expected 'onnxruntime_providers_shared.dll' -Label MSI
-                Assert-Throws { Assert-PackageOrtProviderSet -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName Other -Expected 'onnxruntime_providers_shared.dll' -Label MSI } -MessagePattern 'expected'
                 Assert-PackageOrtFamily -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses -Name 'onnxruntime_providers_shared.dll'
+                Assert-Throws { Assert-PackageOrtFamily -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName Other -Name 'onnxruntime_providers_shared.dll' } -MessagePattern 'expected'
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath 'LICENSE' } -MessagePattern 'matched 2 rows'
                 Invoke-TestMsiStatement -Path $msi -Statement 'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''duplicate'', ''onnxruntime_providers_shared.dll'', ''ortc'')'
-                Assert-Throws { Get-PackageOrtProviderNames -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses } -MessagePattern 'duplicate ORT provider'
                 Assert-Throws { Assert-PackageOrtFamily -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses -Name 'onnxruntime_providers_shared.dll' } -MessagePattern 'duplicate MSI ORT family'
                 Rename-Item -LiteralPath $msi -NewName 'closed.msi' -ErrorAction Stop
             }

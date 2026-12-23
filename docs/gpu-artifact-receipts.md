@@ -130,9 +130,6 @@ folder's name. `Assert-PackageLicenses` checks the notices.
 `Assert-PackageOrtFamily` is the DLL half alone. It also reads a bundle folder and an NSIS setup.
 Unexpected, duplicate, nested or linked files fail.
 
-The older `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames` compare the provider DLLs of
-one folder only. Do not add calls; they go once every product has moved.
-
 ## Stage checked bytes for a release
 
 `shared/python/stage_gpu_artifact.py` accepts the raw, flat ZIP of a single
@@ -413,8 +410,8 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 ### On Linux
 
 Run natively, not under WSL, where an RX 9070 XT hangs at its first HIP copy (BACKLOG CON202). These
-scripts run the finished packages on the CPU and the GPU; only self-hosted jobs call them, and no such
-runner exists yet, so a first run may find faults in the scripts themselves.
+scripts run the finished packages on the CPU and the GPU. Only self-hosted jobs call them, and no such
+runner exists yet. A first run may find faults in the scripts themselves.
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in

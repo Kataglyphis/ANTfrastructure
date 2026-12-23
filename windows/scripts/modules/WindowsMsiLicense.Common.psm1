@@ -182,11 +182,11 @@ function Get-MsiFileLongName {
 }
 
 function Get-MsiRowsById {
-    param([object[]]$Rows, [string]$Kind, [switch]$DirectoryOnly)
+    param([object[]]$Rows, [string]$Kind)
     $byId = @{}
     foreach ($row in $Rows) {
         if (-not $row.Id -or $byId.ContainsKey($row.Id)) { throw "duplicate or empty MSI $Kind identifier" }
-        $byId[$row.Id] = if ($DirectoryOnly) { [string]$row.Directory } else { $row }
+        $byId[$row.Id] = $row
     }
     return $byId
 }
@@ -267,54 +267,10 @@ function Get-MsiInstalledFileId {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$RelativePath,
         [string]$RootDirectoryId = '', [string]$RootDirectoryName = '')
-    return Invoke-MsiInstalledPathQuery -Path $Path -Target $RelativePath -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
-}
-
-function Resolve-MsiDirectoryFileNames {
-    [CmdletBinding()]
-    param([AllowEmptyString()][string]$Directory = '', [Parameter(Mandatory)][string]$RootDirectoryId,
-        [string]$RootDirectoryName = '', [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Files,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Components, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Directories)
-    if ($Directory -match '(^/|//|(^|/)\.{1,2}(/|$)|[:*?\[\]<>"|\x00-\x1f\\]|[ .](/|$))' -or $Directory.EndsWith('/')) {
-        throw "unsafe MSI relative directory: $Directory"
-    }
-    Assert-MsiLicenseFileId -Id $RootDirectoryId
-    $byId = Get-MsiRowsById -Rows $Directories -Kind 'directory'
-    Assert-MsiRootDirectory -Directories $byId -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
-    $dir = $RootDirectoryId
-    foreach ($segment in @($Directory -split '/' | Where-Object { $_ })) {
-        $children = @($Directories | Where-Object {
-                $_.Parent -eq $dir -and [string]::Equals((Get-MsiTargetLongName -Name $_.Name), $segment, [StringComparison]::OrdinalIgnoreCase)
-            })
-        if ($children.Count -ne 1) { throw "MSI directory '$segment' matched $($children.Count) rows under '$dir'; expected one" }
-        if ((Get-MsiTargetLongName -Name $children[0].Name) -cne $segment) { throw "MSI directory case differs: $segment" }
-        $dir = [string]$children[0].Id
-    }
-    $componentIds = Get-MsiRowsById -Rows $Components -Kind 'component' -DirectoryOnly
-    foreach ($file in $Files) {
-        if (-not $componentIds.ContainsKey($file.Component)) { throw "missing MSI component: $($file.Component)" }
-        if ($componentIds[$file.Component] -ne $dir) { continue }
-        Get-MsiFileLongName -File $file
-    }
-}
-
-function Get-MsiDirectoryFileNames {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$Directory = '',
-        [Parameter(Mandatory)][string]$RootDirectoryId, [string]$RootDirectoryName = '')
-    return Invoke-MsiInstalledPathQuery -Path $Path -Target $Directory -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName -DirectoryQuery
-}
-
-function Invoke-MsiInstalledPathQuery {
-    param([string]$Path, [AllowEmptyString()][string[]]$Target, [string]$RootDirectoryId, [string]$RootDirectoryName, [switch]$DirectoryQuery)
-    return Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList @($Target, $RootDirectoryId, $RootDirectoryName, [bool]$DirectoryQuery) -Body {
-        param($database, $target, $rootId, $rootName, $isDirectory)
+    return Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList @($RelativePath, $RootDirectoryId, $RootDirectoryName) -Body {
+        param($database, $paths, $rootId, $rootName)
         $tables = Get-MsiInstalledPathTables -Database $database
-        if ($isDirectory) {
-            Resolve-MsiDirectoryFileNames -Directory $target[0] -RootDirectoryId $rootId -RootDirectoryName $rootName -Files $tables.Files -Components $tables.Components -Directories $tables.Directories
-        } else {
-            Resolve-MsiInstalledFileId -RelativePath $target -Files $tables.Files -Components $tables.Components -Directories $tables.Directories -RootDirectoryId $rootId -RootDirectoryName $rootName
-        }
+        Resolve-MsiInstalledFileId -RelativePath $paths -Files $tables.Files -Components $tables.Components -Directories $tables.Directories -RootDirectoryId $rootId -RootDirectoryName $rootName
     }
 }
 
@@ -398,4 +354,4 @@ function Assert-PackageLicenses {
     if ($LASTEXITCODE -ne 0) { throw "package license verification failed for $Path (exit $LASTEXITCODE)" }
 }
 
-Export-ModuleMember -Function Get-MsiInstalledFileNames, Get-MsiRow, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiDirectoryFileNames, Get-MsiDirectoryFileNames, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Assert-PackageLicenses
+Export-ModuleMember -Function Get-MsiInstalledFileNames, Get-MsiRow, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Assert-PackageLicenses

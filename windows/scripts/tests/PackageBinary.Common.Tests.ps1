@@ -43,34 +43,6 @@ Describe 'Finished-package binary verification' {
             } finally { Import-Module $module.Path -Force -DisableNameChecking }
         }
     }
-    It 'enumerates only providers in the exact archive directory and rejects aliases' {
-        Invoke-InTestDir { param($dir)
-            $zip = Join-Path $dir 'providers.zip'
-            $prefix = 'app/runtime/capi'
-            $shared = 'onnxruntime_providers_shared.dll'
-            $cuda = 'onnxruntime_providers_cuda.dll'
-            New-TestZipFile -Path $zip -Member @{ "$prefix/$shared" = 'bridge'; "$prefix/$cuda" = 'cuda'; 'other/onnxruntime_providers_other.dll' = 'other' }
-            Assert-Equal "$cuda,$shared" (@(Get-PackageOrtProviderNames -Path $zip -Directory $prefix) -join ',')
-            Remove-Item -LiteralPath $zip
-            New-TestZipFile -Path $zip -Member @{ "$prefix/$shared" = 'bridge' } -DuplicateName @("$prefix/$shared")
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory $prefix } -MessagePattern 'duplicate'
-            Remove-Item -LiteralPath $zip
-            New-TestZipFile -Path $zip -Member @{ "$prefix/$shared" = 'bridge'; "app/runtime/capi/ONNXRUNTIME_PROVIDERS_CUDA.dll" = 'alias' }
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory $prefix } -MessagePattern 'invalid ORT provider name'
-            Remove-Item -LiteralPath $zip
-            New-TestZipFile -Path $zip -Member @{ "app/runtime/./capi/$shared" = 'alias' }
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory $prefix } -MessagePattern 'aliased'
-            Remove-Item -LiteralPath $zip
-            New-TestZipFile -Path $zip -Member @{ "app/runtime/else/../capi/$shared" = 'alias' }
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory $prefix } -MessagePattern 'unsafe provider archive path'
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory '../capi' } -MessagePattern 'unsafe package directory'
-            Remove-Item -LiteralPath $zip
-            New-TestZipFile -Path $zip -Member @{ "$prefix/$shared" = 'link' }
-            $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Update)
-            try { $archive.GetEntry("$prefix/$shared").ExternalAttributes = -1610612736 } finally { $archive.Dispose() }
-            Assert-Throws { Get-PackageOrtProviderNames -Path $zip -Directory $prefix } -MessagePattern 'non-file provider'
-        }
-    }
     It 'requires the full ORT family in the declared directory and rejects extra copies' {
         Invoke-InTestDir { param($dir)
             $names = @('onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll')
@@ -86,6 +58,9 @@ Describe 'Finished-package binary verification' {
             $members = @{}; foreach ($name in $names) { $members["root/bin/$name"] = $name }
             New-TestZipFile -Path $zip -Member $members
             Assert-PackageOrtFamily -Path $zip -Directory 'root/bin' -Name $names
+            Assert-Throws { Assert-PackageOrtFamily -Path $zip -Directory '../bin' -Name $names } -MessagePattern 'unsafe package directory'
+            Assert-Throws { Assert-PackageOrtFamily -Path $zip -Directory 'root/bin' -Name ($names + 'ONNXRUNTIME.dll') } -MessagePattern 'invalid or duplicate ORT family name: ONNXRUNTIME.dll'
+            Assert-Throws { Assert-PackageOrtFamily -Path $zip -Directory 'root/bin' -Name 'app.dll' } -MessagePattern 'invalid or duplicate ORT family name: app.dll'
             Remove-Item -LiteralPath $zip
             $members['root/bin/models/onnxruntime.dll'] = 'extra'
             New-TestZipFile -Path $zip -Member $members
