@@ -9,6 +9,8 @@ runtime_flow_preamble
 
 IMAGE_NAME="${IMAGE_NAME:-}"
 : "${RUNTIME_IMAGE_SMOKE:=1}"
+# The add-ons each promotion of :latest rebuilds; one turns on with its first published run: docs/addon-images.md#how-it-is-built
+: "${CROSS_SLIM_IMAGE:=0}" "${CROSS_GATES_IMAGE:=0}" "${CROSS_ESP_IMAGE:=0}" "${CROSS_ANDROID_IMAGE:=1}"
 PUSH_MANIFEST=0
 BUILD_IMAGES=1
 CREATE_MANIFEST=1
@@ -214,18 +216,40 @@ create_manifest() {
   fi
 }
 
+# <addon> <1 to build> [builder args]
+_manifest_addon_image() {
+  local addon="$1" wanted="$2"
+  shift 2
+  [ "${wanted}" = 1 ] || return 0
+  bash "${REPO_ROOT}/linux/scripts/build-addon-image.sh" --addon "${addon}" "$@" --push
+}
+
+# An add-on is as old as the :latest it derives from, so each promotion rebuilds them: docs/addon-images.md#how-it-is-built
+_manifest_addon_images() {
+  [ "${IMAGE_NAME}" = "${IMAGE_REGISTRY_PREFIX}:latest" ] || return 0
+  _manifest_addon_image slim "${CROSS_SLIM_IMAGE}" --arches "${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}" || return
+  # After slim, which it derives from.
+  _manifest_addon_image gates "${CROSS_GATES_IMAGE}" || return
+  _manifest_addon_image esp "${CROSS_ESP_IMAGE}" || return
+  _manifest_addon_image android "${CROSS_ANDROID_IMAGE}"
+}
+
 # Test a frozen candidate before changing the consumer-facing tag.
 _manifest_accept_and_promote() {
-  local candidate receipt work
+  local candidate receipt work addons=0
   candidate="$(python3 "${REPO_ROOT}/linux/scripts/image-acceptance.py" resolve "$1")" || return 1
   work="${REPO_ROOT}/logs/image-acceptance/${CROSS_RUN_ID}"
   receipt="${work}/receipt.json"
   python3 "${REPO_ROOT}/linux/scripts/image-acceptance.py" check --image "${candidate}" \
     --workspace "${work}/consumers" --receipt "${receipt}" --engine "${NERDCTL_BIN:-nerdctl}" || return 1
   python3 "${REPO_ROOT}/linux/scripts/image-acceptance.py" promote --receipt "${receipt}" --target "${IMAGE_NAME}" || return 1
+  # Before the dispatch, since the consumers' Android lanes run in :latest-android.
+  _manifest_addon_images || addons=$?
   # The tag has moved: the consumers' lanes find out now that the image changed, not at their next request.
   bash "${REPO_ROOT}/linux/scripts/dispatch-consumer-lanes.sh" --tag "${IMAGE_NAME##*:}" \
     || warn "some consumer lanes were not dispatched; the lines above say how to run them by hand"
+  [ "${addons}" -eq 0 ] || warn "${IMAGE_NAME} is promoted, but an add-on image was not built (rc ${addons}); see above"
+  return "${addons}"
 }
 
 _manifest_extra_arg() {

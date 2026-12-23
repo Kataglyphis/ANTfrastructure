@@ -13,7 +13,11 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 
 `--addon slim` is the same builder, through `build-slim-image.sh` ([slim-image.md](slim-image.md)). `--addon gates` derives from the published `:latest-slim` instead ([gates-image.md](gates-image.md)). A variant chain (`CROSS_VARIANT`) refuses to derive an add-on.
 
-The chain builds an add-on after the manifest lane when its opt-in knob is set: `CROSS_SLIM_IMAGE=1` for slim, `CROSS_GATES_IMAGE=1` for gates (after slim), `CROSS_ESP_IMAGE=1` for ESP, `CROSS_ANDROID_IMAGE=1` for android. Each stays opt-in until its first published run.
+Every promotion of `:latest` builds the add-ons, because an add-on is as old as the `:latest` it derives from. `build-runtime-manifest.sh` does it between the promotion and the dispatch of the consumers' lanes, so the chain, the family run, the autopilot and a promotion by hand all do.
+
+- Android is on; `CROSS_ANDROID_IMAGE=0` turns it off.
+- The others are off until their first published run: `CROSS_SLIM_IMAGE=1`, `CROSS_GATES_IMAGE=1` (after slim) and `CROSS_ESP_IMAGE=1`.
+- A failed add-on leaves `:latest` promoted and the lanes dispatched, and fails the run.
 
 ## A CI lane in an add-on
 

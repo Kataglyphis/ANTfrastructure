@@ -36,6 +36,14 @@
   the whole payload to `arm64-v8a`. The gate now holds each `python/<abi>` tree to the ABI its directory names, which
   also catches an arm64 object in the x86_64 tree.
 
+## 2026-12-23 — The add-ons follow every promotion of `:latest`
+
+- `build-runtime-manifest.sh` builds the Android add-on right after it promotes `:latest`, before it starts the
+  consumers' lanes. Only `build-cross-chain.sh` did that, behind a knob, and not for a promotion that ran on its own.
+  The promotion of 2026-12-23 therefore left the Android lanes without an SDK.
+- `CROSS_ANDROID_IMAGE` is on by default. Slim, gates and ESP keep their knobs until their first published run.
+- A failed add-on fails the run; `:latest` stays promoted and the lanes are dispatched.
+
 ## 2026-12-23 — Five more workarounds go after a test run each
 
 - **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are

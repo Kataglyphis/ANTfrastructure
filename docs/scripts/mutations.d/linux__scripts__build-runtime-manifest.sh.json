@@ -350,5 +350,37 @@
   "replace": "  python3 \"${REPO_ROOT}/linux/scripts/image-acceptance.py\" promote --receipt \"${receipt}\" --target \"${IMAGE_NAME}\"\n",
   "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
   "why": "A failed promotion must stop before consumer dispatch, including when a conditional caller disables errexit."
+ },
+ {
+  "id": "addon-images.follow-the-promotion",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_addon_images || addons=$?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "a promotion without the add-on left the consumers' Android lanes without an SDK"
+ },
+ {
+  "id": "addon-images.failure-reaches-the-run",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  return \"${addons}\"\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "an add-on that was not built must not end in a green run"
+ },
+ {
+  "id": "addon-images.latest-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  [ \"${IMAGE_NAME}\" = \"${IMAGE_REGISTRY_PREFIX}:latest\" ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "add-ons derive from :latest, so a variant's promotion has none to build"
+ },
+ {
+  "id": "addon-images.android-on-by-default",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "\"${CROSS_ANDROID_IMAGE:=1}\"",
+  "replace": "\"${CROSS_ANDROID_IMAGE:=0}\"",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "a promotion by hand sets no knob, and it is the one that left the Android lanes without an SDK"
  }
 ]
