@@ -188,7 +188,7 @@ t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(cat "${_WORK}/uv.log")" \
 
 t_case "the docs retry and required-override behavior stays unchanged"
 t_assert_fails _image_install --fallback BUILD_MODE=native APP_DIR=/opt/OrchestrANT UV_RC=1
-t_assert_eq 3 "$(rg -c 'pip install .*\[docs\]' "${_WORK}/uv.log")" "three docs attempts"
+t_assert_eq 3 "$(grep -c 'pip install .*\[docs\]' "${_WORK}/uv.log")" "three docs attempts"
 _req="$(cat "${_WORK}/req.last")"
 t_assert_eq gone "$([ -n "${_req}" ] && [ ! -e "${_req}" ] && echo gone || echo left)" \
   "the temporary constraints are removed after the final failure"

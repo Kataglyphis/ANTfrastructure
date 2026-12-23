@@ -1355,7 +1355,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       redistributable license and a row in `docs/third-party-licenses.md`. Done when a bundle on a clean host runs an
       explicit DNNL session with its operators on that provider, which is also the AI-fleet goal's open DNNL proof on
       amd64. Listing the provider proves nothing; arm64 does not build it.
-      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`); the next `:latest` build has to show the proof above.
+      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`). The amd64 image of 2026-12-22 holds `libdnnl.so.3`, but a C++ program
+      could not load the provider and crashed after it. The package stage fixes both
+      ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)), and AccelerANTgine's two DNNL tests pass. Left: the bundle on
+      a clean host, and oneDNN linked with `-z nodelete` at the next media build.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
@@ -2274,8 +2277,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `stage_plugin_ep_notices`/`verify_plugin_ep_notices` (`ort-runtime-bundle.sh`) copy any plugin root's
       `licenses/` and `provenance.txt` to `DIR/licenses` and `DIR/provenance.txt` and prove them byte for byte, no
       link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
-      the layout `ort_package_verify_amdgpu` reads with its provenance argument. A native AMD package stages with
-      that pair, which adds the module and containment checks; it has no consumer caller yet. `python-app-bundle.sh` stages the AMD texts to
+      the one layout of every package. `ort_package_verify_gpu_tree` adds the module and containment checks; the
+      older pair for native packages had no caller and is gone (2026-12-22). `python-app-bundle.sh` stages the AMD texts to
       `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
       has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
       `:latest` (`abb3030d…`); not run in a rocm image.
@@ -2321,9 +2324,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (i) **Seen in `:latest-rocm`, 2026-11-12** (OxidANT's AMD candidate lane, the first consumer build on the
       plugin-only image). Run 43303579930 stopped at the wheel proof (`expected one wheel matching every native
       library; found 0`): the image strips the CPU core, so `stage-ort-wheel-licenses.py --require-unstripped`
-      holds for the NVIDIA prefix only; OxidANT 6c1e85d asks for exact bytes on NVIDIA alone. If
-      `verify-ort-appimage-payload.sh` asks for exact bytes too, an AMD AppImage fails there next (seen 2026-11-26 in
-      AccelerANTgine's AMD candidate; fixed the same day: `ort_wheel_proof_args` compares AMD after the image's strip).
+      holds for the NVIDIA prefix only. Since 2026-11-26 `ort_wheel_proof_args` compares AMD after the image's strip.
       Run 43314831939 then built and tested and stopped at the bundle census: `UNRESOLVED /lib/libmigraphx-ep.so --
       no libonnxruntime.so.1 on its ld.so search path`. The image's module has no run path, and
       `ort_assert_plugin_module` forbids a package to patch one in. Owner, 2026-11-12: the census takes the
@@ -2332,21 +2333,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       ([contract](docs/consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)). The Python
       half (`python-app-bundle.sh` passed no path, its module sat in `capi`, which no launcher path named, and
       its closure stopped first) is fixed in source 2026-11-27 under the first (j). With the option the census passed on the real package
-      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993). That run then stopped where (i)
-      expected: `verify-ort-appimage-payload.sh` passes `--require-unstripped` for `amd` too, and the core an AMD
-      AppImage carries is the wheel's library stripped (`found 0`); the tarball and the DEB had passed without the
-      flag. Fix: exact bytes for `nvidia` only, with a stripped-core case in `test-ort-appimage-payload.sh`. That
-      suite runs its AMD leg on x86-64 alone, so the change and its recipe need an x86-64 host; the hub's push hook
-      on arm64 cannot prove them. Until then OxidANT's and AccelerANTgine's AMD AppImage checks stop there, and
-      OmniAccelerANT proves the extracted AppImage with its own check.
-      (j) **Stand-ins the consumers carry until the hub owns them.** OxidANT: `stage_amdgpu_ep_notices` and
-      `verify_amdgpu_ep_notices` in its `scripts/linux/lib/ort-runtime-bundle.sh`. AccelerANTgine: the inventory
-      text form `tree` with `verify_plugin_texts`, and `accelerantgine_keep_module_in_appimage`, because
-      `patchelf-keep-glibc.sh --keep-ort` keeps `libonnxruntime*` only and CPack's AppImage step would patch the
-      module. Both repos' BACKLOGs name them for removal. The notice pair now has a hub owner, (c): both are
-      native AMD packages, so OxidANT's maps onto `ort_package_stage_amdgpu_licenses`/`ort_package_verify_amdgpu`
-      with the provenance argument and its texts one level down (`licenses/onnxruntime-ep-amdgpu/licenses/`),
-      AccelerANTgine's `verify_plugin_texts` onto `ort_package_verify_amdgpu` with its layout unchanged.
+      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993).
+      (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
+      OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
+      `:latest`).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
@@ -2398,6 +2388,13 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
       `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above. Develop-red #592 (ORT Web parity) clears when `:latest` is republished with the schema 3 receipt.
 
+- [ ] **CON364 — LiteRT's cpuinfo writes past its L2 list too** [S, ★]. Found 2026-12-22: `tflite/tools/cmake/modules/cpuinfo.cmake`
+      fetches cpuinfo 783a616b, which has the bug of [patch 141](docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows).
+      An arm64 app that opens a CPU interpreter from `LITERT_ROOT_ANDROID` on the x86_64 emulator should die; no consumer
+      does that today. `l2_cache_count.patch` applies to that revision unchanged, and the source then passes four mock
+      cases. Give that module a patch step under `linux/scripts/patches/litert/`, applied by `litert/build-litert.sh` and
+      `litert/android/build-android.sh`. Done when both configure runs fetch the patched source and a suite proves it.
+
 - [ ] **CON307 — GenAI's run path is relative** [S, ★★]. Seen 2026-11-27 in `:latest` `abb3030d` (arm64):
       `/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so` has `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`.
       The leading slash is missing and the list ends in an empty entry, so the loader searches the working directory
@@ -2426,41 +2423,34 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       stamps hold. (2) Drop the OpenVINO plugin's empty entry at its build in `38-build-openvino-plugin-ep.sh`, so the
       pass has nothing left to change.
 
+- [ ] **CON365 — the Android add-on ships build scripts that cannot start** [S, ★]. Found 2026-12-22:
+      `Dockerfile.android-addon` copies the GStreamer, LiteRT, ONNX Runtime and OpenCV scripts, but not
+      `03-media/android-build-preamble.sh`, which each of them sources first, nor `linux/scripts/patches`. Copy both,
+      or stop shipping the scripts. Read from the sources; `:latest-android` is not published yet.
+- [ ] **CON366 — `/opt/android/litert` is no SDK** [M, ★]. Found 2026-12-22 in the cross image: `ninja install` puts four
+      command-line tools there and no library or header, so an app cannot link LiteRT through `LITERT_ROOT_ANDROID`. The
+      smoke test asks only for the directory. Done when the tree holds what an app links, or the name goes.
+- [ ] **CON367 — cpuinfo ends two `/proc/cpuinfo` texts one byte too late** [S, ★]. Found 2026-12-22: ONNX Runtime's pinned
+      cpuinfo writes past its buffer for a `Hardware` value of 64 or a `Revision` of 9 characters. The fix is
+      `pytorch/cpuinfo#414`, still open. No board of ours has such a value; take it with the next cpuinfo patch or pin.
+
 ## Open — Linux arm64 and riscv64
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
-      **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
-      Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
-      x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
-      3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
-      the other arches stay on `FLUTTER_VERSION`.
-      **In source 2026-12-07:** `FLUTTER_RISCV64_MAIN_COMMIT` (main `d2ed487e`, which contains the merge)
-      and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
-      when a stable release descends from the merge, the switch-back signal. Left:
-      **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
-      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
-      `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
-      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. Step 2 in code:
-      riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
-      decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
-      `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
-      decision is open). Fixed locally in `a3891b3c7`: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
-      (commit pin, offline, RISC-V Dart SDK, ownership), unproven until a chain run. It calls
-      `/opt/flutter/bin/flutter` by path: riscv64 gets no `/etc/profile.d/flutter.sh`.
-      1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
-         `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
-         Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
-         build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
-         fetch that DEPS does not.
-      2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
-         `install-flet-client.sh` on riscv64 (in code since step 2: it builds from the store, and records `.flet-client-off` only without one) and OmniAccelerANT's lane.
-      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
-         and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
-      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
-      riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
-      carry this decision. The flutter engine itself has not been built. **2026-12-10:** the debug gn step passes `--full-dart-sdk`, and a warm checkout skips the engine's hooks. On the cache, gn and every debug target are proven; the compile and the chain are not.
+      Owner decisions: riscv64 ships Flutter and Flet's client like the other arches, without an exemption, and
+      `:latest` waits for them (2026-12-22). riscv64 uses Flutter main until a stable release holds the engine
+      (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`); the other arches stay on `FLUTTER_VERSION`
+      (2026-12-07). `bump_versions.py`'s report row says when. Media and android keep `sdk` as their parent (2026-12-08).
+      In source since 2026-12-22 (CHANGELOG): the engine stage, the SDK and store in the package stage, riscv64's Flet
+      lock and the smoke gate on the real package. How it works:
+      [the riscv64 Flutter engine](docs/consumer-image-contract.md#the-riscv64-flutter-engine). Left:
+      1. The final gates pass on riscv64's image. The engine stage is pushed, and a chain has built Flutter and both
+         Flet clients from it (2026-12-23).
+      2. OmniAccelerANT's riscv64 lane.
+      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET).
+      4. Add `verify_engine_deps_pins.py` to preflight. It passes on the real snapshot.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
@@ -2744,51 +2734,38 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
-- [ ] **CON350 — one Windows driver for the CMake products** [M, ★★; owner decision 2026-12-13]. **In source
-      since 2026-12-13:** `Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` runs a CMake product's
-      configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
-      named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
-      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: the C++ consumers
-      replace their `Build-Windows.ps1` bodies with the thin wrapper, move their pins and follow the new step names
-      (CHANGELOG); a Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
-      Docs that land with those PRs, since the hub docs describe the consumers' own scripts until then: the C++
-      consumers' rows of `gpl-windows-installers.md` name the hook functions and the hub step; `windows-cross-builds.md`
-      says the consumers run the driver, names their `Bundle.RequireCompleteInstall` and their run jobs' `debug_crt`
-      entries in place of the debug CRT they put on PATH.
-- [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
-      `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
-      job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
-      `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
-      selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
-      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download (BeschleunigerBallett #120); both consumers move their pins and take the
-      rest of the move (their BACKLOGs). Follow-ups: (a) in source since 2026-12-21: `CrashDump.cmake` takes
-      the handler path inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, with a
-      sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
-      lost the handler this way, and gets it back with its next pin. (b) `Get-BuildWorkspaceConfig` falls back to the repo
-      root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
-      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) in source since 2026-12-21: `verify-test-reports.py
-      --no-skips` over repeated `--junit`, so AccelerANTgine's `check-junit-skips.py` can go.
-- [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
-      since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
-      and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
-      ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
-      `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
-      inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
-      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
-      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
-      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
-      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
-      the hub's Windows lane runs the new Pester suites once.
-- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
-      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
-      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
-      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
-      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
-      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
-      consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
 
+- [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
+      AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
+      build. The owner chose real PGO, trained in its own workflow:
+      1. The hub's CMake learns `KATAGLYPHIS_PGO=GENERATE|USE`. For clang-cl, GENERATE adds `-fprofile-generate` and links
+         `clang_rt.profile`, and USE adds `-fprofile-use=<KATAGLYPHIS_PGO_PROFILE>`.
+      2. The driver gets a `Pgo` section and two modes. `-PgoTrain` builds the training configuration instrumented,
+         runs the training command with one profile per process, and merges the profiles into one `.profdata`. Without
+         it, the Release configuration builds with `-fprofile-use` when `Pgo.Profile` exists, and logs a warning when
+         it does not.
+      3. AccelerANTgine adds a training workflow, on request and nightly. It runs the perf suite (detector, session
+         and tiny text benchmarks) and uploads the `.profdata`. `windows-x64.yml` hands the newest such artifact to its
+         build.
+      Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
+      recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
+      Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
+      reads the profile of the first nightly training run.
+
+- [ ] **CON368 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
+      replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
+      `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. `Assert-PackagePayload`
+      replaces `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames`. The five products still call some of
+      them. Done when all five have moved their pin and their calls, and the functions, their tests and their recipes
+      are gone.
+- [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
+      `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
+      (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there
+      raises the shingles that unit shares with unrelated files. Writing that line as concatenation splits the file
+      into 45 units and reveals a 26-shingle pair of its two plan tests. Done when the masker reads the quotes and that
+      pair is folded or allowed with a reason, with a recipe for the masker.
 - [ ] **CON354 — no assertion-free suite may pass as a test** [S, ★★]. Found 2026-12-20:
       `linux/scripts/tests/test-workspace-fixture.sh` matches the suite discovery glob but only defines
       `t_fixture_workspace_init`; the runner prints its name and counts a green suite with no assertion.
@@ -2819,12 +2796,19 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       suites may read. Done when cleanup removes only the lifted root and preserves every pre-existing
       module's exports and state, with a two-lift regression that checks the second lift's command lookup
       on pwsh 7.6 and 7.7; mutation-test the preservation guard.
-- [ ] **CON359 — Dartdoc's lock reader tolerates CRLF checkouts** [S, ★]. Found 2026-12-21:
+- [ ] **CON359 — let a web build write WOFF2: brotli in `/opt/venv`** [S, ★]. Found 2026-12-21: fontTools 4.66
+      in `/opt/venv` stops at "No module named brotli" when it saves a WOFF2, so jotrockenmitlocken cannot subset
+      the engine's Noto Color Emoji chunks and ships them whole, 739 KB on a page with a few emoji.
+      **In source 2026-12-21, unproved in an image:** `install_image_python_tools` builds `brotli`
+      `PY_BROTLI_VERSION` against the venv's pinned setuptools (no cp315 wheel); contract row `woff2` checks the
+      version and saves and reopens a WOFF2. Left: the next chain's `OK woff2` on every arch, then the
+      jotrockenmitlocken build that subsets its emoji chunks.
+- [ ] **CON362 — Dartdoc's lock reader tolerates CRLF checkouts** [S, ★]. Found 2026-12-21:
       `test-dartdoc-python.sh` reads `quality/dartdoc/uv.lock` with an LF-only `sed` anchor; a Windows
       checkout with `core.autocrlf=true` returns an empty pin and fails 1/52 before any test double.
       Done when lock readers accept LF and CRLF without changing the parsed pin, with both line-ending
       fixtures and a mutation that restores the LF-only read.
-- [ ] **CON360 — browser suites diagnose a long TMPDIR before Chrome aborts** [S, ★]. Found 2026-12-21:
+- [ ] **CON363 — browser suites diagnose a long TMPDIR before Chrome aborts** [S, ★]. Found 2026-12-21:
       Chrome exits with `FATAL: ... Socket path too long` when the nested suite TMPDIR and its
       `org.chromium.Chromium.* /SingletonSocket` path exceed the AF_UNIX limit; Node then waits for a
       DevTools endpoint that never appears. Done when browser launch uses a bounded short socket root or
@@ -3098,9 +3082,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          `Test-NsisSetup` in `WindowsMsiLicense.Common` feed the MSVC notice gate and both ORT censuses;
          `New-PortableBundle` checks and ships a setup found by its header, of any name; the device job fails on
          any file but `Uninstall.exe` after the uninstall. `test_package_nsis_setup.py`, `Nsis.PackageGates.Tests.ps1`
-         and fifteen recipes; the verifiers read the hub's real test setups on a Windows host. The device job stays
-         inline and has no test of its own; its first run on AccelerANTgine's or BeschleunigerBallett's arm64
-         lane is its proof.
+         and fifteen recipes; the verifiers read the hub's real test setups on a Windows host. Since 2026-12-22 the
+         device job checks out the hub and installs through `Test-InstalledPackages.ps1`.
       5. `Invoke-AuthenticodeSign`: the signtool part of `Invoke-MsixSign`, format-neutral, with `-Require` so a
          failed signature stops the build, plus a small script for makensis's `!finalize` and `!uninstfinalize`.
          **In source 2026-11-26:** `Invoke-AuthenticodeSign` and `Assert-AuthenticodeSigner` in `WindowsMsix.Signing`
@@ -3133,9 +3116,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          appends its notice. The licence verifier, the ORT licence check and `Assert-PackageMsvcRuntimeNotice` grade the
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
-         `*-setup.exe`. Left: the green Windows round; OxidANT's MSI and MSIX payloads still lack the MSVC notice; and
-         `Test-NsisSetup.ps1` and the device job's inline install are two copies of one check, which the second
-         consumer turns into one hub script.
+         `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
       8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
          `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
          NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the

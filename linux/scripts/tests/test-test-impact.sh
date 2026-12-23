@@ -3,7 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-unset RUN_TESTS_RANGE RUN_TESTS_TIER
+unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_BUDGET
 t_private_tmpdir
 SEL="${TESTS_DIR}/../test_impact.py"
 declare out err rc W
@@ -46,6 +46,9 @@ _change() {
   for p in "$@"; do mkdir -p "$(dirname "${W}/${p}")"; printf '\n# edited\n' >> "${W}/${p}"; done
   t_git_commit "${W}"
 }
+# _run [VAR=VAL...]: the fixture's run-tests.sh with these knobs; its output in out, its status in rc. _ran: the suites it ran.
+_run() { out="$(cd "${W}" && env RUN_TESTS_JOBS=2 "$@" bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?; }
+_ran() { printf '%s\n' "${out}" | sed -n 's/^== \(.*\) ==$/\1/p' | tr '\n' ' ' | sed 's/ $//'; }
 # _select [args]: selection over base...HEAD; the suites in out, the reason in err.
 _select() {
   out="$(cd "${W}" && python3 -I linux/scripts/test_impact.py select --range base...HEAD "$@" 2>"${W}.err")"
@@ -184,42 +187,61 @@ _section_check() {
   t_assert_contains "${out}" "test-l.sh: needs a real browser or container engine"
 }
 
+_section_budget() {
+  t_case "RUN_TESTS_BUDGET runs the cheapest selected suites and names the ones left to CI"
+  _fixture; _change linux/scripts/alpha.sh
+  mkdir -p "${W}/docs/scripts"
+  cp "${TESTS_DIR}/../../../docs/scripts/"{mutation_shards,mutation_manifest,strict_json}.py "${W}/docs/scripts/"
+  printf '{"bash linux/scripts/tests/test-a.sh": {"baseline": 30, "per_entry": 1}, "X=1 bash linux/scripts/tests/test-e.sh -k x": {"baseline": 4, "per_entry": 1}, "bash linux/scripts/tests/test-b.sh": {"baseline": 5, "per_entry": 1}}\n' \
+    > "${W}/docs/scripts/mutation-costs.json"
+  _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit RUN_TESTS_BUDGET=10
+  t_assert_eq 0 "${rc}" "green: ${out}"
+  t_assert_eq "test-b.sh test-e.sh" "$(_ran)" "4 + 5 seconds fit, 30 more do not"
+  t_assert_contains "${out}" "test-impact: over this host's push budget of 10s, left to the pull request's CI: 1 suite(s): test-a.sh"
+  _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_BUDGET=1
+  t_assert_eq 1 "$(printf '%s\n' "${out}" | grep -c '^== test-')" "never none, which run-tests.sh would read as every suite"
+  rm "${W}/docs/scripts/mutation-costs.json"
+  _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit RUN_TESTS_BUDGET=10
+  t_assert_eq 3 "$(printf '%s\n' "${out}" | grep -c '^== test-')" "no cost table defers nothing"
+  t_assert_contains "${out}" "no push budget, the cost table failed"
+}
+
 _section_runner() {
   t_case "RUN_TESTS_RANGE runs only the selection"
   _fixture; _change linux/scripts/alpha.sh
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?
+  _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit
   t_assert_eq 0 "${rc}" "green: ${out}"
-  t_assert_eq "test-a.sh test-b.sh test-e.sh" "$(printf '%s\n' "${out}" | sed -n 's/^== \(.*\) ==$/\1/p' | tr '\n' ' ' | sed 's/ $//')" "three suites ran"
+  t_assert_eq "test-a.sh test-b.sh test-e.sh" "$(_ran)" "three suites ran"
   t_assert_contains "${out}" "suites, tier unit" "the selector's summary names the tier run-tests.sh runs"
   t_assert_eq 1 "$(t_rc grep -q 'tier all' <<<"${out}")" "a unit run never reports tier all"
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD bash linux/scripts/tests/run-tests.sh 2>&1)"
+  _run RUN_TESTS_RANGE=base...HEAD
   t_assert_contains "${out}" "suites, tier all" "without RUN_TESTS_TIER the summary says all"
 
   t_case "a unit run through run-tests.sh names the integration suites it leaves out"
   _fixture; _change linux/scripts/lib/thing.sh
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?
+  _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit
   t_assert_eq 0 "${rc}" "green: ${out}"
   t_assert_contains "${out}" "left to the nightly integration job: test-f.sh"
 
   t_case "a selector that cannot run makes run-tests.sh run every suite"
   _fixture; _change linux/scripts/alpha.sh
   printf 'raise SystemExit(3)\n' > "${W}/linux/scripts/test_impact.py"
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?
+  _run RUN_TESTS_RANGE=base...HEAD
   t_assert_eq 0 "${rc}" "green"
   t_assert_contains "${out}" "the selector failed or picked nothing; running every suite"
   t_assert_eq 10 "$(printf '%s\n' "${out}" | grep -c '^== test-')" "all ten suites ran"
 
   t_case "RUN_TESTS_TIER splits the suites into two disjoint halves"
   _fixture
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_TIER=integration bash linux/scripts/tests/run-tests.sh 2>&1)"
-  t_assert_eq "test-f.sh" "$(printf '%s\n' "${out}" | sed -n 's/^== \(.*\) ==$/\1/p' | tr '\n' ' ' | sed 's/ $//')" "integration: test-f only"
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"
+  _run RUN_TESTS_TIER=integration
+  t_assert_eq "test-f.sh" "$(_ran)" "integration: test-f only"
+  _run RUN_TESTS_TIER=unit
   t_assert_eq 9 "$(printf '%s\n' "${out}" | grep -c '^== test-')" "unit: the other nine"
   t_assert_eq 1 "$(t_rc grep -qx '== test-f.sh ==' <<<"${out}")" "test-f is not unit"
 
   t_case "a suite never inherits the run's selection, so a suite that drives run-tests.sh is not narrowed"
   _fixture; _suite test-a.sh 'echo "knobs=${RUN_TESTS_RANGE:-}|${RUN_TESTS_TIER:-}"'
-  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"
+  _run RUN_TESTS_TIER=unit
   t_assert_eq "knobs=|" "$(grep -e '^knobs=' <<<"${out}")" "the pre-push hook's RUN_TESTS_TIER reached test-test-impact.sh's own runner cases"
 
   t_case "an unknown RUN_TESTS_TIER is refused"
@@ -229,5 +251,5 @@ _section_runner() {
   t_assert_contains "${out}" "RUN_TESTS_TIER is unit, integration or all, not 'fast'"
 }
 
-t_sections _section_select _section_fallback _section_tier _section_check _section_runner -- "$@"
+t_sections _section_select _section_fallback _section_tier _section_check _section_budget _section_runner -- "$@"
 t_summary

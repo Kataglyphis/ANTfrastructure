@@ -6,7 +6,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Path,
-    [Parameter(Mandatory)][string]$Version
+    # Empty: the PESTER_VERSION of the hub checkout this script came with.
+    [string]$Version = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -85,6 +86,16 @@ function Get-SuiteExitCode {
     return 0
 }
 
+# Get-HubPesterVersion: the hub's pin, so callers follow it instead of each copying a version that then lags.
+function Get-HubPesterVersion {
+    param([Parameter(Mandatory)][string]$VersionsFile)
+    $match = if (Test-Path -LiteralPath $VersionsFile) { Select-String -LiteralPath $VersionsFile -Pattern '^PESTER_VERSION=(\S+)' | Select-Object -First 1 }
+    if (-not $match) { throw "run-pester-suite: no version given, and $VersionsFile names no PESTER_VERSION" }
+    return $match.Matches[0].Groups[1].Value
+}
+
+if (-not $Version) { $Version = Get-HubPesterVersion -VersionsFile (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/versions.env') }
+Write-Host "run-pester-suite: Pester $Version"
 $installer = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../../windows/scripts/modules/WindowsCi.ModuleBootstrap.psm1')).Path
 Import-Module $installer -ErrorAction Stop
 $null = Install-PinnedPowerShellModule -Name Pester -Version $Version -SkipPublisherCheck

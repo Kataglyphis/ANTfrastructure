@@ -7,8 +7,7 @@
 }
 Import-Module (Join-Path $PSScriptRoot 'WindowsSourceOffer.Fixture.psm1') -Force -DisableNameChecking
 
-# Linux runners name the interpreter python3.
-$script:offerPython = @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source
+$script:offerPython = Get-TestPython
 
 # An image prefix with a published offer, and a bundle under -Dir whose cv2\bin holds -Binary.
 function New-OfferBundleCase {
@@ -37,13 +36,13 @@ Describe 'Copy-NativeSourceOffer and Assert-PackageSourceOffer: FFmpeg ships wit
             $want = 'licenses\ffmpeg\COPYING.GPLv3', 'licenses\x264\COPYING.GPLv3', 'licenses\ffmpeg-source\sources.json', 'licenses\ffmpeg-source\SOURCE-OFFER.txt'
             Assert-Equal 0 @(Compare-Object -ReferenceObject $want -DifferenceObject $targets).Count 'every text and the offer land under licenses'
             $zip = New-OfferZip -Case $case -Name 'good.zip'
-            Assert-PackageSourceOffer -Offer $copy -Path $zip -ArchivePrefix 'app-1.0' -PythonPath $script:offerPython *> $null
+            Assert-PackageSourceOffer -Offer $copy -Path $zip -Prefix 'app-1.0/' -PythonPath $script:offerPython *> $null
 
             Set-Content -LiteralPath (Join-Path $copy.Bundle 'licenses\x264\COPYING.GPLv3') -Value 'edited after the copy'
             $edited = New-OfferZip -Case $case -Name 'edited.zip'
-            Assert-Throws { Assert-PackageSourceOffer -Offer $copy -Path $edited -ArchivePrefix 'app-1.0' -PythonPath $script:offerPython *> $null } -MessagePattern 'verification failed'
+            Assert-Throws { Assert-PackageSourceOffer -Offer $copy -Path $edited -Prefix 'app-1.0/' -PythonPath $script:offerPython *> $null } -MessagePattern 'verification failed'
             Remove-Item -LiteralPath (Join-Path $copy.Bundle 'licenses\ffmpeg-source\SOURCE-OFFER.txt')
-            Assert-Throws { Assert-PackageSourceOffer -Offer $copy -Path $zip -ArchivePrefix 'app-1.0' -PythonPath $script:offerPython } -MessagePattern 'lacks licenses\\ffmpeg-source\\SOURCE-OFFER\.txt'
+            Assert-Throws { Assert-PackageSourceOffer -Offer $copy -Path $zip -Prefix 'app-1.0/' -PythonPath $script:offerPython } -MessagePattern 'lacks licenses\\ffmpeg-source\\SOURCE-OFFER\.txt'
         }
     }
 
@@ -83,7 +82,7 @@ Describe 'Copy-NativeSourceOffer and Assert-PackageSourceOffer: FFmpeg ships wit
             $tampered = (New-OfferBundleCase -Dir (Join-Path $dir 'tampered')).Gate
             Set-Content -LiteralPath (Join-Path $tampered.Root 'licenses\x264\COPYING.GPLv3') -Value 'not the shipped text'
             Assert-Throws { Copy-NativeSourceOffer @tampered } -MessagePattern 'fails:'
-            Assert-Throws { Assert-PackageSourceOffer -Offer $tampered -Path (Join-Path $dir 'unused.zip') -Format msi } -MessagePattern 'lacks|needs -WixPath'
+            Assert-Throws { Assert-PackageSourceOffer -Offer $tampered -Path (Join-Path $dir 'unused.zip') } -MessagePattern 'lacks'
         }
     }
 }

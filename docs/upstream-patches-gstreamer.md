@@ -21,15 +21,13 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | gstreamer/gstreamer | the lame probe requires the library | `linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch` | required | a sysroot with `lame.h` but no `libmp3lame` fails at link | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
-| [8](#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags-withdrawn) | gstreamer/gstreamer | cargo wrapper prepends `RUSTFLAGS` | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch` | workaround | nothing: upstream merges `RUSTFLAGS`; ours doubles each flag | withdrawn; still applied | n/a: withdrawn; goes with 9 | delete with 9 |
-| [9](#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo-withdrawn) | gstreamer/gstreamer | `CARGO_BUILD_TARGET` forwarded to cargo | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch`, `linux/scripts/patches/gstreamer/004-meson-build-cargo-build-target.patch` | workaround | the cross target misses cargo while `cross-meson.sh` hides it | withdrawn; still applied | n/a: withdrawn; leaves when `cross-meson.sh` passes the target | put `--target` in the meson `rust` list, delete 003 and 004 |
 | [10](#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 header includes | `linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch`, `linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch` | required | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [11](#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 cascade elements removed | `linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch` | workaround | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; upstream keeps the elements | GSTREAMER_VERSION 1.29.3 or later | drop after the bump; three elements return |
 | [12](#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream) | gstreamer/gstreamer | gst-libav defines codec IDs FFmpeg 8 removed | `linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch` | required | gst-libav fails to compile against FFmpeg 8 | fixed-upstream; [gstreamer/gstreamer!12217](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12217) merged; in 1.28.6, not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | gstreamer/gstreamer | SSIM validate plugin init returns TRUE outside gst-validate | `linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch` | required | every plain GStreamer process blacklists the plugin | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
 | [52](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | TFLite linked into the cross compiler's library dirs | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::_gst_tflite_symlink_for_meson` | workaround | the tflite plugin is not built in a cross build | not-filed | GSTREAMER_VERSION once the probe tries `dependency()` | one MR with the Windows path probe |
 | [53](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | riscv64 builds GIR targets first | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets` | workaround | the riscv64 build misses generated headers | not-filed; cause unproven | n/a: no defect captured | capture a riscv64 log without the prebuild |
-| [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 GI cross build cannot resolve glib | not-filed; [mesonbuild/meson#16297](https://github.com/mesonbuild/meson/issues/16297) merged; #16297 may fix it; untested | n/a: unproven whether meson 1.13 fixes it | re-test with meson 1.13 and no pin |
+| [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 prebuild stops: `glib-2.0` names two targets | not-filed; reproduced with 1.12.1, 1.13.0, 1.13.1 and master | n/a: no upstream fix yet | the owner reports it, as meson takes no AI-written text |
 | [55](#55-and-56-gst-plugins-rs-dependencies) | gstreamer/gst-plugins-rs | csound-sys `[0i8; 64usize]` made untyped | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize` | workaround | csound-sys fails where `char` is unsigned | not-filed; gst-plugins-rs locks csound-sys 0.1.2 | GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0 | MR bumping csound |
 | [56](#55-and-56-gst-plugins-rs-dependencies) | rust-skia/rust-skia | skia plugin off on riscv64 | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia` | workaround | no skia plugin on riscv64 | wont-file; unchecked | n/a: nothing patched | optional issue |
 | [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
@@ -65,34 +63,6 @@ have_lame is set from cc.has_header_symbol() alone; lame_dep is looked up and
 then never consulted. On a sysroot that carries lame/lame.h but no linkable
 libmp3lame the plugin is configured and fails at link.
 ```
-
-## 8. gst-plugins-rs: the cargo wrapper clobbers `RUSTFLAGS` (withdrawn)
-
-Part of `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch`. Do not file it.
-`cargo_wrapper.py` already folds the caller's `RUSTFLAGS` into `rust_flags` before it writes them
-back, so nothing is clobbered:
-
-```python
-rust_flags = rustc_cmdline[1:] + shlex.split(env.get('RUSTFLAGS', ''))  # caller's flags
-...
-env['RUSTFLAGS'] = shlex_join(rust_flags)                               # written back merged
-```
-
-Our patch prepends `env['RUSTFLAGS']` to a list that already holds it, so every flag appears twice.
-It is harmless, and it should leave our tree with entry 9.
-
-## 9. gst-plugins-rs: `CARGO_BUILD_TARGET` never reaches cargo (withdrawn)
-
-The second half of `003-cargo-wrapper-cross-rust-target.patch`, and
-`004-meson-build-cargo-build-target.patch`. Do not file these either: upstream has a working
-mechanism, and our build bypasses it.
-
-`gst-plugins-rs/meson.build` forwards meson's own compiler command as `RUSTC`, and `cargo_wrapper.py`
-pulls `--target <triple>` back out of it. In a meson cross build `rustc.cmd_array()` carries the
-triple. Ours does not, because `cross-meson.sh` writes `rust = '<wrapper script>'`, a wrapper that
-adds `--target` inside itself. Meson accepts a list for a binary, so
-`rust = ['<rustc>', '--target', '<triple>']` puts the triple where upstream looks. Do that, confirm the
-cross target, then delete `003` and `004`.
 
 ## 10. GStreamer: OpenCV 5 moved symbols into new headers (fixed upstream)
 
@@ -210,11 +180,11 @@ answers, so there is nothing to report
 - 53. `prebuild_gstreamer_riscv_targets` in the same script builds `gmodule-visibility.h` and the
   Graphene GIR before `meson compile` on riscv64. It looks like a missing dependency edge, but the
   reason is not written down. A riscv64 log without the prebuild shows whose edge is missing.
-- 54. `setup-gstreamer.sh` pins meson 1.11.2 on riscv64 (`MESON-GI`), because meson 1.12 cannot
-  resolve gobject-introspection's `subproject('glib')` in the cross build. meson PR #16297, in
-  1.13.0rc3, repairs such build-machine subprojects; re-test the cross build without the pin
-  ([meson#16297](https://github.com/mesonbuild/meson/pull/16297),
-  [meson#16294](https://github.com/mesonbuild/meson/issues/16294)).
+- 54. `setup-gstreamer.sh` pins meson 1.11.2 on riscv64 (`MESON-GI`). riscv64 forces the glib fallback, and
+  meson 1.12 and later then configure glib for the build machine too. The prebuild stops with ``Can't invoke target
+  `glib-2.0`: ambiguous name``. Both copies also write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs
+  no longer links the target's glib
+  ([`pkgconfig.py:562`](https://github.com/mesonbuild/meson/blob/1.13.0/mesonbuild/modules/pkgconfig.py#L562)).
 
 ## 55 and 56. gst-plugins-rs dependencies
 

@@ -627,22 +627,20 @@ driven by the `WindowsMsix.Common`, `WindowsMsix.Signing` and `WindowsWebDav.Com
 
 - **Signing:** `Invoke-MsixPackage -Sign -SigningRoot <repo root>` signs with the `*.pfx` it finds
   in that directory (not recursively; the family keeps it there, gitignored) and
-  `MSIX_PFX_PASSWORD`. Since 2026-09-25 `-Sign` without `-SigningRoot` throws before anything is
-  staged.
+  `MSIX_PFX_PASSWORD`. `-Sign` without `-SigningRoot` throws before anything is staged.
 - **A failed signing only warns**, so a package that must install passes `-RequireSignature` (with
   `-SignerSubject` for the manifest's publisher): it throws when the MSIX comes out unsigned, or
   signed by another subject.
 - **A throwaway certificate for a test signature** comes from `New-TestSigningCertificate`
-  (`WindowsMsix.Signing`): made in memory, no certificate store touched, the `.pfx` optionally
+  (`WindowsMsix.Signing`): in memory, no certificate store touched, the `.pfx` optionally
   protected with `-Password`. `certificates/GenerateCertificateMSIX.ps1` stays the manual tool for
   a long-lived, AES-protected developer certificate.
 - **An MSI** built from the project's own `.wxs` goes through `Invoke-MsiPackage`
-  (`WindowsMsix.Common`, since 2026-10-05). It runs `wix build` with `Version`, `ExeSource`,
+  (`WindowsMsix.Common`). It runs `wix build` with `Version`, `ExeSource`,
   `LicenseRtf`, `ProductName` and `Manufacturer` as preprocessor variables. With `-PayloadFiles`
   it also writes a fragment for `<ComponentGroupRef Id='PayloadFiles'/>`, one component per file.
-  OxidANT is the first caller; a CMake repo builds its MSI through CPack's WiX generator instead.
 - **An NSIS setup** goes through `Invoke-NsisPackage` (`WindowsNsis.Common`), see
-  [NSIS setups](#nsis-setups). A CMake repo stays on CPack's NSIS generator.
+  [NSIS setups](#nsis-setups). A CMake repo builds both with CPack instead.
 
 ### NSIS setups
 
@@ -807,6 +805,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |
 | Stage, manifest, pack and sign one MSIX; `-RequireSignature` refuses an unsigned one | `Invoke-MsixPackage` | [`WindowsMsix.Common.psm1`](../windows/scripts/modules/WindowsMsix.Common.psm1) | a local makeappx/assets/tokens/pack sequence, or a `Get-AuthenticodeSignature` check after it |
+| Installing finished Windows packages in CI | `installed-run-command`, `Assert-InstalledProgram` | [`windows-installed-package-check.md`](windows-installed-package-check.md) | a `Start-Process msiexec` or `Add-AppxPackage` per lane |
 | A throwaway code-signing certificate, no store touched | `New-TestSigningCertificate` | [`WindowsMsix.Signing.psm1`](../windows/scripts/modules/WindowsMsix.Signing.psm1) | `New-SelfSignedCertificate` into `Cert:\CurrentUser\My` and an `Export-PfxCertificate` |
 | The `TESTS: passed=<n> failed=<n> skipped=<n>` verdict of staged tests, graded | `Invoke-StagedTests.ps1 -AssertVerdict`, `Assert-StagedTestVerdict` | [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | a `Select-String` of the line and three `throw`s per script |
 | A CMake product's `dist\windows-<arch>\{bundle,packages}`: install tree, DLL closure, installers | `New-PortableBundle` (`-RequireCompleteInstall`) | [`WindowsCrossBundle.Common.psm1`](../windows/scripts/modules/WindowsCrossBundle.Common.psm1), [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | an install, `Copy-PeImportClosure` and installer copy per build script |
@@ -931,7 +930,8 @@ uncommitted. It checks nothing when the push updates no ref or only deletes refs
 without a terminal (`git hook run pre-push`) hands it no ref either: run the wrapper to check by hand.
 
 **The extension point.** `scripts/linux/pre-push-checks.sh` is the one place for what a repo
-checks before a push beyond lint, for example the script suites its CI lint lane runs. The contract:
+checks before a push beyond lint, such as
+[its script suites](test-tiers.md#a-consumers-script-suites). The contract:
 
 - The hook runs `bash scripts/linux/pre-push-checks.sh`, without arguments, from the top level of
   the repository, after the lint gates passed. Failed gates stop the push before it runs.
@@ -939,7 +939,8 @@ checks before a push beyond lint, for example the script suites its CI lint lane
 - Standard input is `/dev/null`. `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_PREFIX` are
   unset, so a `git` call in a test fixture acts on the fixture and not on the repository.
 - It reads the working tree, as the gates do. The hook sets no time limit.
-- The file needs no executable bit. CI does not call it: let the CI step it mirrors call the same file.
+- The file needs no executable bit. In CI the reusable `lint-gates.yml` runs it, with `--lane`, for a
+  caller that sets `script-suites: true`.
 - **A host without a tool the image has** (CON277): when the run fails and its output says
   `prerequisite missing:` (the harness's `t_skip_unless` on Linux), and the clone sets
   `git config kataglyphis.imageRunner "<command> --"`, the hook runs `bash scripts/linux/pre-push-checks.sh`
@@ -1013,8 +1014,9 @@ that does not call one its tree needs:
    wildcard pathspec ending in `/` (`**/__pycache__/`, `build*/`) matches no file in git, so the
    suite refuses it: write `**/__pycache__/*`. A pathspec git rejects, such as `../build/`, fails the
    suite too, since it would make git check none of the others.
-   The action also runs consumer Pester suites and fails if none of their tests pass, including
-   when every test is skipped. The separate PowerShell quality workflow does not run them.
+   It also runs consumer Pester suites, at the hub's `PESTER_VERSION` unless `version:`
+   says otherwise, and fails when none of their tests pass. The PowerShell quality workflow does
+   not run them.
 4. **Python repos** get the whole CI surface from the reusable
    `python-ci-linux.yml` / `python-ci-windows.yml` workflows: [`python-ci.md`](python-ci.md).
 5. **The docs gates take `--root` too** (2026-09-15). `doc-links` runs in the `--ratchets` step

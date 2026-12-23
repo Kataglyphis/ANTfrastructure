@@ -18,6 +18,14 @@ _disk_guard_free_gb() {
   df -BG --output=avail "${probe}" 2>/dev/null | tail -1 | tr -dc '0-9' || true
 }
 
+# Free GiB of the Windows drive that holds WSL's disk file, which the guest's own figure never shows; empty on any other host.
+_disk_guard_host_free_gb() {
+  local drive="${CROSS_HOST_DRIVE:-/mnt/c}"
+  [ -d "${drive}" ] || return 0
+  grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null || return 0
+  _disk_guard_free_gb "${drive}"
+}
+
 # Oldest slug dir under $1 not in the protected CSV $2; empty output means nothing prunable.
 _disk_guard_pick_victim() {
   local bc_dir="$1" protected_csv="$2" name
@@ -590,9 +598,12 @@ _disk_guard_image_store_hint() {
 # One sample, reclaiming below <threshold_gb>; always returns 0 since a sampler must never abort a build.
 _disk_guard_watch_once() {
   local bc_dir="${1:-}" threshold="${2:-}" protected="${3:-}" keep_n="${4:-3}"
-  local free_gb
+  local free_gb host_gb
   free_gb="$(_disk_guard_free_for_target "${bc_dir}" "${threshold}")" || return 0
-  _disk_guard_log "[disk-watch] ${free_gb}G free on ${bc_dir}"
+  host_gb="$(_disk_guard_host_free_gb)"
+  _disk_guard_log "[disk-watch] ${free_gb}G free on ${bc_dir}${host_gb:+, ${host_gb}G on the Windows drive below it}"
+  # A sparse disk file gives back what the guest frees, so what the drive lacks is asked of the guest.
+  if [ "${host_gb:-${free_gb}}" -lt "${free_gb}" ]; then threshold=$(( threshold + free_gb - host_gb )); fi
   [ "${free_gb}" -lt "${threshold}" ] || return 0
   _disk_guard_warn "[disk-watch] ${free_gb}G free < ${threshold}G DURING a stage — reclaiming regenerable cache exports now"
   _disk_guard_trim_cache_export "${bc_dir}" "${threshold}" "${protected}" "" "${keep_n}"

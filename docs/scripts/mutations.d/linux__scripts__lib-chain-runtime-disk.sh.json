@@ -86,5 +86,21 @@
   "replace": "''|*[!0-9]*) err \"RUNTIME_BUILD_JOBS",
   "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
   "why": "RUNTIME_BUILD_JOBS=0 is a typo, not a request for builds in turn"
+ },
+ {
+  "id": "disk-guard.lane-need-counts-the-acceptance",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  need=$(( need + $(_chain_runtime_acceptance_gb) ))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the acceptance builds OxidANT while every wrapper is still local, after hours of builds"
+ },
+ {
+  "id": "disk-guard.lane-gate-names-the-windows-drive",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  if [ \"${host_gb:-${need}}\" -lt \"${need}\" ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "the gate said 444G free while the drive below had under 27G, and nobody was told"
  }
 ]

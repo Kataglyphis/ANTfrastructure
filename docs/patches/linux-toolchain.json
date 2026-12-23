@@ -38,12 +38,12 @@
   "class": "workaround",
   "importance": "the cross lldb CTF plugin cannot find `zlib.h`",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "main still has it"
+   "note": "branch `lldb-ctf-zlib` on our llvm-project fork"
   },
   "retired_by": "LLVM_RELEASE at the first release with the `LINK_LIBS` fix",
-  "next": "draft PR",
+  "next": "the owner writes the PR, as LLVM asks",
   "evidence": [
    "docs/upstream-patches-toolchain.md#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it"
   ]
@@ -138,10 +138,10 @@
   "status": {
    "state": "draft-ready",
    "refs": [],
-   "note": "main does not know emcc"
+   "note": "branches `detection-probe-env` and `emcc-support` on our sccache fork"
   },
   "retired_by": "SCCACHE_SOURCE_REV once both PRs merge",
-  "next": "file two PRs: probe environment, then emcc",
+  "next": "the owner writes both PRs, the probe environment first",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -162,10 +162,10 @@
    "refs": [
     {
      "ref": "mozilla/sccache#3095",
-     "upstream": "open"
+     "upstream": "closed"
     }
    ],
-   "note": "#3095 covers the dead server; the write retry is not filed"
+   "note": "sccache#3142 closed #3095; the write retry is not filed"
   },
   "retired_by": "n/a: no upstream fix yet",
   "next": "file the write-retry issue",
@@ -255,63 +255,22 @@
   "class": "workaround",
   "importance": "fetched ORT, LiteRT and torch trees skip our compiler cache",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "also google/pthreadpool"
-  },
-  "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
-  "next": "PR to each: no launcher override without `FORCE`",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
-  ]
- },
- {
-  "id": "38",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "LunarG Vulkan SDK",
-  "change": "compiler shims append `-Wno-error`",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir"
-  ],
-  "class": "workaround",
-  "importance": "GCC 16 warnings fail `-Werror` SDK components",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "owner unknown"
-  },
-  "retired_by": "n/a: the warnings are uncaptured",
-  "next": "capture the warnings without the shims",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
-  ]
- },
- {
-  "id": "39",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "KhronosGroup/SPIRV-Tools",
-  "change": "`-DSPIRV_WERROR=OFF`",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF"
-  ],
-  "class": "workaround",
-  "importance": "GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror`",
-  "status": {
-   "state": "fixed-upstream",
+   "state": "filed",
    "refs": [
     {
-     "ref": "KhronosGroup/SPIRV-Tools#6807",
-     "upstream": "merged"
+     "ref": "google/pthreadpool#105",
+     "upstream": "open"
+    },
+    {
+     "ref": "google/XNNPACK#12491",
+     "upstream": "open"
     }
-   ],
-   "note": "in SDK 1.4.363.0, at or below our pin"
+   ]
   },
-  "retired_by": "VULKAN_VERSION 1.4.363.0, already reached",
-  "next": "remove -DSPIRV_WERROR=OFF",
+  "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
+  "next": "address feedback on #105 and #12491",
   "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+   "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
   ]
  },
  {
@@ -326,11 +285,16 @@
   "class": "workaround",
   "importance": "riscv64 stops at `Unsupported processor architecture`",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "shader-slang/slang-rhi#1052",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
-  "next": "draft PR guarding the block on WGPU",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -347,11 +311,16 @@
   "class": "workaround",
   "importance": "the viewer links the host's `/lib/libvulkan.so`",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "SaschaWillems/VulkanCapsViewer#292",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "PR: `find_package(Vulkan)` fallback",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -444,12 +413,17 @@
   "class": "workaround",
   "importance": "the cross build runs the target `llvm-config`; Torch-ROCm crashes",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "FindLLVM moved to tvm-tirx"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "apache/tvm-tirx#298",
+     "upstream": "open"
+    }
+   ],
+   "note": "covers the cross fallback only"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "PR to tvm-tirx",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]
@@ -545,11 +519,16 @@
   "class": "workaround",
   "importance": "the riscv64 engine compiles through ccache, not our launcher",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "flutter/flutter#199150",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument",
-  "next": "issue or PR for a launcher gn argument",
+  "next": "PR once the issue is answered",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

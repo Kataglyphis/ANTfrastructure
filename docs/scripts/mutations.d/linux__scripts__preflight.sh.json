@@ -24,12 +24,12 @@
   "why": "the mutations slug must actually invoke the gate, not a stand-in that always passes"
  },
  {
-  "id": "cmake-format.empty-walk-refused",
+  "id": "cmake-format.gate-runs",
   "target": "linux/scripts/preflight.sh",
-  "find": "    if [[ ${#files[@]} -eq 0 ]]; then",
-  "replace": "    if false; then",
+  "find": "    code_quality_gate_cmake_format\n",
+  "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-cmake-format.sh",
-  "why": "a CMake walk that returned nothing is a broken scope/exclude list, not a pass: cmake-format with zero file arguments exits 0 and the gate reports green over nothing",
+  "why": "the hub's own CMake files would be checked by nobody",
   "timeout": 900
  },
  {

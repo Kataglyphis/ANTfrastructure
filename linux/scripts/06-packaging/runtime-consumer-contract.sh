@@ -46,6 +46,7 @@ _consumer_contract_symptom() {
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
     [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
     [auditwheel]='the packaging driver warns "no auditwheel on PATH" and ships a linux_x86_64 wheel unrepaired, its host libraries ungrafted'
+    [woff2]='fontTools stops at "No module named brotli" when it writes WOFF2, so a Flutter web build ships the emoji font'"'"'s chunks whole, about 740 KB on a page with a few emoji'
     [rust-codegen]='flutter_rust_bridge_codegen generate cargo-installs cargo-expand from crates.io, and a cxx build compiles cxxbridge-cmd through Corrosion, or fails offline'
     [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
     [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
@@ -466,6 +467,26 @@ _yn() { local r=no; "$@" &>/dev/null && r=yes; printf '%s\n' "${r}"; }
 _pyv() { python3 -c 'import sys; from importlib.metadata import version; print(version(sys.argv[1]))' "$1" 2>/dev/null; }
 printf 'FACT auditwheel auditwheel=%s patchelf=%s cli=%s\n' "$(_pyv auditwheel)" "$(_pyv patchelf)" \
   "$(_yn sh -c 'auditwheel --version && patchelf --version')"
+_w2=no
+python3 - "${_it}/probe.woff2" >/dev/null 2>&1 <<'WOFF2' && _w2=yes
+import sys
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
+fb = FontBuilder(1000, isTTF=True)
+fb.setupGlyphOrder([".notdef"])
+fb.setupCharacterMap({})
+fb.setupGlyf({".notdef": TTGlyphPen(None).glyph()})
+fb.setupHorizontalMetrics({".notdef": (500, 0)})
+fb.setupHorizontalHeader()
+fb.setupNameTable({"familyName": "Probe", "styleName": "Regular"})
+fb.setupOS2()
+fb.setupPost()
+fb.font.flavor = "woff2"
+fb.save(sys.argv[1])
+assert TTFont(sys.argv[1]).flavor == "woff2"
+WOFF2
+printf 'FACT woff2 brotli=%s woff2=%s\n' "$(_pyv brotli)" "${_w2}"
 _ex=no; _br=no
 if type -P cargo >/dev/null; then
   mkdir -p "${_it}/c/src"
@@ -599,6 +620,7 @@ _consumer_image_tool_want() {
   local _v
   case "$1" in
     auditwheel)   printf 'auditwheel=%s patchelf=%s cli=yes' "$(_rt_versions_env_pin PY_AUDITWHEEL_VERSION)" "$(_rt_versions_env_pin PY_PATCHELF_VERSION)" ;;
+    woff2)        printf 'brotli=%s woff2=yes' "$(_rt_versions_env_pin PY_BROTLI_VERSION)" ;;
     rust-codegen) printf 'cargo-expand=%s cxxbridge=%s expand=yes bridge=yes' "$(_rt_tool_pin CARGO_EXPAND_VERSION)" "$(_rt_versions_env_pin CXXBRIDGE_CMD_VERSION)" ;;
     slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
@@ -662,7 +684,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
+        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}" "${arch}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;

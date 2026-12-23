@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.flatpak-check-every-start",
+  "target": "linux/scripts/06-packaging/verify-flatpak-install.sh",
+  "find": "    exit 1\n  }",
+  "replace": "    break\n  }",
+  "test": "bash linux/scripts/tests/test-verify-flatpak-install.sh",
+  "why": "a program of the Flatpak that does not start must fail the check"
+ },
+ {
+  "id": "packaging.flatpak-check-own-folder",
+  "target": "linux/scripts/06-packaging/verify-flatpak-install.sh",
+  "find": "cd \"${work}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-flatpak-install.sh",
+  "why": "a file the Flatpak lacks must not be found in the checkout the check started in"
+ },
+ {
+  "id": "packaging.flatpak-check-other-program",
+  "target": "linux/scripts/06-packaging/verify-flatpak-install.sh",
+  "find": "    --command=*) run=(\"${start}\" \"${app_id}\") ;;",
+  "replace": "    --command=*) run=(\"${app_id}\" \"${start}\") ;;",
+  "test": "bash linux/scripts/tests/test-verify-flatpak-install.sh",
+  "why": "--command names the program to start; behind the app id it is only the app's argument"
+ },
+ {
+  "id": "packaging.flatpak-check-removes-own-install",
+  "target": "linux/scripts/06-packaging/verify-flatpak-install.sh",
+  "find": "app_packaging_flatpak_install_user \"${bundle}\"\nwork=\"$(mktemp -d)\"\ntrap 'flatpak uninstall --user -y --noninteractive \"${app_id}\" > /dev/null; rm -rf -- \"${work}\"' EXIT",
+  "replace": "work=\"$(mktemp -d)\"\ntrap 'flatpak uninstall --user -y --noninteractive \"${app_id}\" > /dev/null; rm -rf -- \"${work}\"' EXIT\napp_packaging_flatpak_install_user \"${bundle}\"",
+  "test": "bash linux/scripts/tests/test-verify-flatpak-install.sh",
+  "why": "a refused installation must not remove the app a user already had"
+ }
+]

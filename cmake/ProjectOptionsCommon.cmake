@@ -8,7 +8,7 @@ include_guard(GLOBAL)
 include(CheckCXXCompilerFlag)
 
 # Bump on any macro change, so a consumer can detect a stale same-named file in its own cmake/, which wins silently.
-set(MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION 1)
+set(MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION 2)
 
 # Option declarations
 
@@ -81,7 +81,7 @@ endfunction()
 
 # Toolchain probes
 
-# Sets myproject_CPP_MODULES_SUPPORTED; what to do on an unsupported toolchain is the consumer's policy.
+# Sets myproject_CPP_MODULES_SUPPORTED; a consumer without a fallback calls myproject_require_cpp_modules instead.
 macro(myproject_cpp_modules_supported)
   set(myproject_CPP_MODULES_SUPPORTED OFF)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
@@ -103,6 +103,16 @@ macro(myproject_cpp_modules_supported)
       endif()
     endif()
   endif()
+endmacro()
+
+# Stops the configure on a toolchain without C++ modules, for a project that has no header-based fallback.
+macro(myproject_require_cpp_modules)
+  myproject_cpp_modules_supported()
+  if(NOT myproject_CPP_MODULES_SUPPORTED)
+    message(FATAL_ERROR "This project is configured for C++ modules only. Use a module-capable toolchain "
+                        "(Clang >= 17, GCC >= 14, or MSVC >= 19.34 with CMake >= 3.28).")
+  endif()
+  message(STATUS "C++ modules are enabled for compiler '${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}'.")
 endmacro()
 
 # Global (directory-scope) settings
@@ -154,6 +164,25 @@ macro(myproject_create_option_targets)
 endmacro()
 
 # Per-target application of the options
+
+# C++ exceptions on or off for everything that links the target; a module's BMI carries the flag into each importer.
+function(myproject_set_exceptions target enabled)
+  if(MSVC)
+    set(_exceptions_on /EHs)
+    set(_exceptions_off /EHs-)
+  elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set(_exceptions_on -fexceptions)
+    set(_exceptions_off -fno-exceptions)
+  else()
+    message(WARNING "myproject_set_exceptions: no exception flag is known for '${CMAKE_CXX_COMPILER_ID}'")
+    return()
+  endif()
+  if(enabled)
+    target_compile_options(${target} INTERFACE ${_exceptions_on})
+  else()
+    target_compile_options(${target} INTERFACE ${_exceptions_off})
+  endif()
+endfunction()
 
 # CPU profiling for RelWithDebInfo on non-Windows GCC/Clang: gperftools if installed, else -pg.
 macro(myproject_enable_profiling target)
@@ -231,6 +260,12 @@ macro(myproject_apply_static_analysis target)
     include(Tests)
     myproject_enable_coverage(${target})
   endif()
+endmacro()
+
+# KATAGLYPHIS_PGO on the target; OFF by default, so a caller that never sets it builds as before.
+macro(myproject_apply_pgo target)
+  include(ProfileGuidedOptimization)
+  kataglyphis_enable_pgo(${target})
 endmacro()
 
 # Only probes -Wl,--fatal-warnings for consumers: applying it did not behave consistently.

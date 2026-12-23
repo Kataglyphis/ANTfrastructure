@@ -11,12 +11,16 @@
   "class": "required",
   "importance": "configure stops at Unsupported architecture on riscv64",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main and v0.20.0 still lack it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime-genai#3115",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
-  "next": "draft PR",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -33,12 +37,16 @@
   "class": "required",
   "importance": "the Android AAR build fails with current Gradle and JDK",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still pins 7.4.2"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34772",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release on AGP 8",
-  "next": "issue with the patch; AGP version is theirs",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling"
   ]
@@ -56,12 +64,12 @@
   "class": "optimisation",
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "the defect is sccache's parser"
+   "note": "branch `nvcc-long-std` on our sccache fork"
   },
   "retired_by": "SCCACHE_SOURCE_REV once sccache's nvcc table knows --std",
-  "next": "file the --std entry in sccache's nvcc argument table",
+  "next": "the owner writes the PR, as sccache asks",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]
@@ -78,12 +86,17 @@
   "class": "required",
   "importance": "riscv64 4-bit CompInt8 nodes fault on a null scale",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "open in v1.32.0"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34749",
+     "upstream": "open"
+    }
+   ],
+   "note": "not built on `main`; #34516 covers only x64"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the guard",
-  "next": "draft PR; #34516 covers only x64",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed"
   ]
@@ -122,12 +135,17 @@
   "class": "required",
   "importance": "nvcc fails under GCC 16 on uint32_t",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "open in v1.32.0"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime#34748",
+     "upstream": "open"
+    }
+   ],
+   "note": "not rebuilt with the fix on `main`"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
-  "next": "one-line PR",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -137,43 +155,21 @@
   "group": "linux-onnxruntime",
   "lane": "linux",
   "repo": "microsoft/cpp_client_telemetry",
-  "change": "telemetry off: the 1DS SDK's sqlite fails GCC 16 -Werror",
+  "change": "telemetry off",
   "paths": [
    "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry"
   ],
-  "class": "workaround",
-  "importance": "the build fails in the vendored sqlite",
+  "class": "policy",
+  "importance": "telemetry stays off",
   "status": {
-   "state": "not-filed",
+   "state": "wont-file",
    "refs": [],
-   "note": "warning never captured"
+   "note": "the sqlite warning does not reproduce with v1.31.1"
   },
   "retired_by": "n/a: telemetry stays off by policy",
-  "next": "capture the GCC 16 warning, then report",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
-  ]
- },
- {
-  "id": "102",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "google/dawn",
-  "change": "`-Wno-error=invalid-constexpr` for Dawn under GCC 16",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh::-Wno-error=invalid-constexpr"
-  ],
-  "class": "workaround",
-  "importance": "the WebGPU build fails on a constexpr diagnostic",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "diagnostic never captured"
-  },
-  "retired_by": "n/a: no defect named yet",
-  "next": "capture the diagnostic, then file with Dawn",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -213,12 +209,17 @@
   "class": "required",
   "importance": "deleting through OrtNodeComputeInfo is undefined behaviour at cleanup",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "PRs are for collaborators only"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#205",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor",
-  "next": "issue with the patch attached",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -236,11 +237,17 @@
   "class": "required",
   "importance": "the kernel registry leaks and its creation races",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#204",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit owning its registry",
-  "next": "issue with the patch, together with 104",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -280,12 +287,17 @@
   "class": "policy",
   "importance": "unhashed downloads enter the build",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "eleven entries, no URL_HASH"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-ep-amdgpu#203",
+     "upstream": "open"
+    }
+   ],
+   "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "n/a: our seeds stay under the hash rule",
-  "next": "issue asking for URL_HASH",
+  "next": "wait for a maintainer",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
   ]
@@ -302,11 +314,16 @@
   "class": "workaround",
   "importance": "build.py fails importing a missing helper when torch is importable",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-qnn#1327",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "ORT_QNN_EP_VERSION at the first release without the import",
-  "next": "one-line PR",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
   ]
@@ -369,12 +386,16 @@
   "class": "required",
   "importance": "the shipped GenAI links crates with known advisories",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still locks the old versions"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "guidance-ai/llguidance#506",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance",
-  "next": "lock PR, then ask GenAI to re-pin",
+  "next": "address review feedback; ask GenAI to re-pin after the merge",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
   ]
@@ -448,6 +469,41 @@
   "next": "keep; an upstream skip option would be a feature request",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants"
+  ]
+ },
+ {
+  "id": "141",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "pytorch/cpuinfo",
+  "change": "the L2 count takes the size from sysfs, as the fill does, and both writes check the bounds",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch"
+  ],
+  "class": "required",
+  "importance": "an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so, and arm64 Linux with a CPU missing from /proc/cpuinfo overwrites its heap",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "pytorch/cpuinfo#418",
+     "upstream": "open"
+    },
+    {
+     "ref": "pytorch/cpuinfo#398",
+     "upstream": "open"
+    },
+    {
+     "ref": "pytorch/cpuinfo#457",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's PRs; ours is #457 without its test, and that carries #418"
+  },
+  "retired_by": "ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix",
+  "next": "none until cpuinfo merges one",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows"
   ]
  }
 ]

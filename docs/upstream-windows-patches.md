@@ -42,17 +42,13 @@ says why each fix has the form it has:
 
 ## Send these first
 
-A wrong result with no error comes first, then a fix that is already in upstream's shape.
+A fix that is already in upstream's shape comes first.
 
-1. ONNX Runtime: the DirectML MatMul with a 1-D right input reads one row for all rows
-   ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
-2. onnxruntime-ep-amdgpu: the two lifetime patches, as issues with the patches attached ([ORT](upstream-windows-onnxruntime.md#plugin-execution-providers)).
-3. The ready drafts: ORT `softmax.cc` and `tunable.h`, OpenCV `FindONNX` and the NEON probes,
-   the GStreamer SSE and mediafoundation gates, and the two IREE fixes
+1. The ready drafts: the GStreamer SSE and mediafoundation gates
    ([drafts](../windows/upstream/README.md)).
-4. ONNX Runtime: the pybind free-threaded define and the CUDA plugin force-include test.
-5. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
-6. The issue draft for the Windows container host's lost shutdown notification
+2. ORT `tunable.h`, once it reproduces on a stock MSVC host ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
+3. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
+4. The issue draft for the Windows container host's lost shutdown notification
    ([host](upstream-windows-host.md)).
 
 ## Drop on the next bump
@@ -68,7 +64,7 @@ moves past the fix. Its `retired_by` names the pin.
 | llvm/llvm-project | [#219276](https://github.com/llvm/llvm-project/pull/219276) SEH pseudos as zero-size | open |
 | microsoft/hcsshim | [#2855](https://github.com/microsoft/hcsshim/pull/2855) configurable teardown timeouts | closed by us 2026-12-18: not needed since Windows build 26300.10253 |
 | microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | closed; fixed by the host update to build 26300.10253, nothing local to drop |
-| google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | open |
+| google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | closed; [#5234](https://github.com/google-ai-edge/LiteRT-LM/pull/5234) carries what still broke |
 | microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | open |
 | mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed. The deadlock was a broken cache mount. The watchdog stays. |
 | opencv/opencv | [#29788](https://github.com/opencv/opencv/issues/29788) dnn ORT `char*` against `ORTCHAR_T` | closed; it was already fixed upstream |

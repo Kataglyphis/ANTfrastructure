@@ -43,6 +43,13 @@ app_packaging_assert_artifact() {
   echo "Created: ${artifact} ($(du -h "$artifact" 2>/dev/null | cut -f1))"
 }
 
+# _app_packaging_report FILE PREFIX: tells the packager's caller what to check, the file and the bundle's folder inside it.
+_app_packaging_report() {
+  app_packaging_assert_artifact "$1" || return $?
+  # shellcheck disable=SC2034 # library output
+  APP_PACKAGING_ARTIFACT="$1" APP_PACKAGING_PREFIX="$2"
+}
+
 # appimagetool comes from ANTfrastructure (pinned version + SHA256) — AGENTS.md § 2.
 app_packaging_ensure_appimagetool_via_antfrastructure() {
   if command -v appimagetool >/dev/null 2>&1; then return 0; fi
@@ -187,7 +194,7 @@ app_packaging_package_bundle_outputs_tar() {
     echo "Error: tar failed for out/${tar_name}" >&2
     return 1
   fi
-  app_packaging_assert_artifact "out/${tar_name}"
+  _app_packaging_report "out/${tar_name}" "${app_name}-bundle"
   cp -f "out/${tar_name}" "${tar_name}"
 }
 
@@ -389,6 +396,7 @@ _app_packaging_package_bundle() {
   shift
   local matrix_arch="${1:?matrix_arch is required (x64|arm64)}" app_name="${2:?app_name is required}"
   local bundle_dir version package_name binary_name app_id icon_file icon_name out_dir artifact
+  local -A bundle_parents=([deb]=opt [appimage]=usr/lib [flatpak]=files/lib)
   app_packaging_resolve_bundle_facts "$matrix_arch" "$app_name"
   icon_name="$package_name"
   # A conditional call would disable errexit throughout the format callback.
@@ -400,7 +408,7 @@ _app_packaging_package_bundle() {
   esac
   local render_rc=$?
   [ "$render_rc" -eq 0 ] || return "$render_rc"
-  app_packaging_assert_artifact "$artifact"
+  _app_packaging_report "$artifact" "${bundle_parents[$format]}/$package_name"
 }
 
 app_packaging_package_linux_bundle_deb() {
@@ -522,7 +530,7 @@ EOF
 }
 
 # KATAGLYPHIS_FLATPAK_FINISH_ARGS is appended, never replacing the four that keep network/wayland/dri.
-app_packaging_flatpak_finish_args_block() {
+app_packaging_flatpak_finish_args() {
   local -a finish_args=(
     --share=network
     --socket=wayland
@@ -533,10 +541,11 @@ app_packaging_flatpak_finish_args_block() {
   if [[ -n "${KATAGLYPHIS_FLATPAK_FINISH_ARGS:-}" ]]; then
     IFS=' ' read -r -a extra <<< "${KATAGLYPHIS_FLATPAK_FINISH_ARGS}"
   fi
-  local _arg
-  for _arg in "${finish_args[@]}" ${extra[@]+"${extra[@]}"}; do
-    printf '  - %s\n' "${_arg}"
-  done
+  printf '%s\n' "${finish_args[@]}" ${extra[@]+"${extra[@]}"}
+}
+
+app_packaging_flatpak_finish_args_block() {
+  app_packaging_flatpak_finish_args | sed 's/^/  - /'
 }
 
 _app_packaging_bundle_flatpak() {
@@ -643,6 +652,16 @@ app_packaging_ensure_flatpak_runtime() {
     "${sdk}/${flatpak_arch}/${runtime_version}"
 }
 
+# A user install asks malcontent on the system bus, which a container lacks; on an empty bus it skips the check.
+app_packaging_flatpak_install_user() {
+  local bundle="${1:?bundle required}" bus="" bus_pid="" rc=0
+  { read -r bus && read -r bus_pid; } < <(dbus-daemon --session --address="unix:path=$(mktemp -u)" --fork --print-address=1 --print-pid=1) || true
+  [[ -n "${bus_pid}" ]] || { echo "Error: no private D-Bus for the flatpak install" >&2; return 1; }
+  DBUS_SYSTEM_BUS_ADDRESS="${bus}" flatpak install --user -y --noninteractive "${bundle}" || rc=$?
+  kill "${bus_pid}" 2> /dev/null || true
+  return "${rc}"
+}
+
 # CMake names files after the project, flatpak after the app id; a second run finds them renamed.
 app_packaging_rename_installed_file() {
   local dir="${1:?directory required}" from_name="${2:?source name required}" to_name="${3:?target name required}"
@@ -664,6 +683,9 @@ app_packaging_write_cmake_flatpak_manifest() {
   local runtime="${3:?runtime required}" runtime_version="${4:?runtime version required}"
   local sdk="${5:?sdk required}" command_name="${6:?command required}"
   local source_app_path="${7:?source path required}"
+  local finish_json
+  # Without finish-args the app gets no display, GPU or network.
+  finish_json="$(app_packaging_flatpak_finish_args | sed 's/.*/    "&"/; $!s/$/,/')"
 
   cat > "$path" <<MANIFEST
 {
@@ -672,6 +694,9 @@ app_packaging_write_cmake_flatpak_manifest() {
   "runtime-version": "${runtime_version}",
   "sdk": "${sdk}",
   "command": "${command_name}",
+  "finish-args": [
+${finish_json}
+  ],
   "modules": [
     {
       "name": "${command_name}",

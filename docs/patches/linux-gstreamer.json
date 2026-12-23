@@ -22,51 +22,6 @@
   ]
  },
  {
-  "id": "8",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/gstreamer",
-  "change": "cargo wrapper prepends `RUSTFLAGS`",
-  "paths": [
-   "linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch"
-  ],
-  "class": "workaround",
-  "importance": "nothing: upstream merges `RUSTFLAGS`; ours doubles each flag",
-  "status": {
-   "state": "withdrawn",
-   "refs": [],
-   "note": "still applied"
-  },
-  "retired_by": "n/a: withdrawn; goes with 9",
-  "next": "delete with 9",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags-withdrawn"
-  ]
- },
- {
-  "id": "9",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/gstreamer",
-  "change": "`CARGO_BUILD_TARGET` forwarded to cargo",
-  "paths": [
-   "linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch",
-   "linux/scripts/patches/gstreamer/004-meson-build-cargo-build-target.patch"
-  ],
-  "class": "workaround",
-  "importance": "the cross target misses cargo while `cross-meson.sh` hides it",
-  "status": {
-   "state": "withdrawn",
-   "refs": [],
-   "note": "still applied"
-  },
-  "retired_by": "n/a: withdrawn; leaves when `cross-meson.sh` passes the target",
-  "next": "put `--target` in the meson `rust` list, delete 003 and 004",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo-withdrawn"
-  ]
- },
- {
   "id": "10",
   "group": "linux-gstreamer",
   "lane": "linux",
@@ -223,19 +178,14 @@
    "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI"
   ],
   "class": "workaround",
-  "importance": "the riscv64 GI cross build cannot resolve glib",
+  "importance": "the riscv64 prebuild stops: `glib-2.0` names two targets",
   "status": {
    "state": "not-filed",
-   "refs": [
-    {
-     "ref": "mesonbuild/meson#16297",
-     "upstream": "merged"
-    }
-   ],
-   "note": "#16297 may fix it; untested"
+   "refs": [],
+   "note": "reproduced with 1.12.1, 1.13.0, 1.13.1 and master"
   },
-  "retired_by": "n/a: unproven whether meson 1.13 fixes it",
-  "next": "re-test with meson 1.13 and no pin",
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "the owner reports it, as meson takes no AI-written text",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
   ]

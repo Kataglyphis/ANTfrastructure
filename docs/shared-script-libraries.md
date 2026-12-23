@@ -366,8 +366,7 @@ a wrong verdict once, and none announces itself:
 
 ## The tree, as AGENTS.md drew it
 
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), and edited since
-only to keep it current. [`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
+[`overview.md` § Repo map](overview.md#repo-map) keeps one line per top-level directory; the
 per-file detail, the deletion history and the consumer-surface notes are here.
 
 ```
@@ -638,7 +637,7 @@ Bash associative arrays reject an empty key.
 Vulkan SDK, and they are resolved in one place: an explicit `--vulkan-version` /
 `--vulkan-setup-script` / `--vulkan-sdk` flag overwrites whatever the image
 exported, and `CMAKE_BUILD_DEFAULT_VULKAN_SETUP_SCRIPT` is consulted last — only
-when nothing else set `VULKAN_SETUP_SCRIPT` **and** the file it names exists.
+when nothing else set `VULKAN_SETUP_SCRIPT` and the file it names exists.
 That `-f` test is the load-bearing half: `cmake_build_prepare_env` sources
 `VULKAN_SETUP_SCRIPT` unconditionally once it is set, so adopting a default that
 is not on disk turns a missing SDK into a sourcing error much later.
@@ -672,8 +671,7 @@ Linux TAR selects its source through `app_packaging_detect_bundle_dir`, honoring
 `APP_PACKAGING_BUNDLE_DIR` and its default Flutter path. It refuses a missing selected tree
 or failed resolution instead of falling back to raw build output. The generic TAR writer
 retains its legacy `out/` and project-root copies; Android APK TAR still selects its own
-build output. Real TAR fixture tests cover selected bytes, notices and paths with spaces,
-but do not establish native execution or complete licence coverage.
+build output.
 
 Every packager in the file obeys three rules. Staging trees are container-native,
 never inside the mounted workspace: a bind-mounted host drive refuses chmod/fchmod
@@ -681,12 +679,14 @@ for the container uid, so dpkg-deb, appimagetool and flatpak-builder fail there,
 and only finished artifacts are copied into `out/`. flatpak-builder's exit code is
 reported but never the verdict; `ostree --repo=<repo> refs` decides whether the app
 is committed. And nothing prints `Created:` without `app_packaging_assert_artifact`.
+The four bundle packagers then set `APP_PACKAGING_ARTIFACT` (the file) and
+`APP_PACKAGING_PREFIX` (the bundle's folder in it) for the caller's
+[package checks](third-party-licenses.md#checking-delivered-package-licences).
 Bundle DEBs use `dpkg-deb --root-owner-group` so payload ownership is root even when the
 staging tree is owned by the unprivileged build user; an unsupported dpkg fails the build.
 Two entry
-points were added on 2026-09-15 for a consumer that packages a **CMake install
-tree** rather than a Flutter bundle; the finish-args block and the CON2 probe
-landed on 2026-09-17:
+points serve a consumer that packages a **CMake install tree** rather than a
+Flutter bundle:
 
 * **`app_packaging_ensure_flatpak_runtime [arch] [runtime] [sdk] [version]`** —
   flathub plus the runtime/SDK pair, for a run that is **not** inside the family
@@ -697,31 +697,26 @@ landed on 2026-09-17:
   installation first, system as the fallback, for the remote and for both refs —
   an unprivileged user cannot write the system installation, and pulling a
   second copy of a ref the machine already has system-wide costs 1-2 GB.
-  `app_packaging_setup_dependencies_for_container` now probes **both scopes**
-  before installing too (CON2, 2026-09-17): the CI image installs the pair
-  system-wide as root while the container runs as uid 1001, so its unconditional
-  `--user install` was pulling that second copy on every flatpak-packaging run.
-* **`app_packaging_flatpak_finish_args_block`** — the manifest's `finish-args`
-  list: the four generated entries (network, the two display sockets, DRI) plus
-  whatever `KATAGLYPHIS_FLATPAK_FINISH_ARGS` adds, space-separated. **Appended,
-  never replaced** (CON6, 2026-09-17). V4L2 capture needs `--device=all` (there
-  is no per-device video grant in flatpak) and a user-chosen model path needs a
-  `--filesystem=`; the knob exists because the omission is invisible to every
-  gate — the bundle ships, the window opens, and only the camera stays silent.
+  `app_packaging_setup_dependencies_for_container` probes **both scopes** too
+  (CON2): the CI image installs the pair system-wide as root, and the container
+  runs as uid 1001.
+* **`app_packaging_flatpak_finish_args`** — the manifest's `finish-args`, one per line
+  (`..._block` indents them for YAML, the CMake manifest writes JSON). Network, Wayland, X11 fallback and DRI come first.
+  `KATAGLYPHIS_FLATPAK_FINISH_ARGS`, space-separated, appends and never replaces.
+  A camera needs `--device=all`, and a user-chosen model path needs a `--filesystem=`.
+  Without them the window opens and the camera stays silent.
 * **`app_packaging_package_cmake_install_flatpak <build_dir> <out_dir> <app_id>
   <project_name> <version_suffix> [runtime] [sdk] [version] [branch] [arch]`** —
   `cmake --install` into a container-native staging prefix, rename the
   PROJECT-named `.desktop`/`.png`/`.appdata.xml` to the APP ID, write the
   manifest, build, and copy only the finished bundle into `<out_dir>`. `<out_dir>`
-  is routinely the build directory on a mounted workspace, which is exactly why
-  nothing but the bundle is written there.
+  is routinely the build directory on a mounted workspace, so nothing but the
+  bundle is written there.
 
 `app_packaging_require_flatpak_tools`, which both packagers call first, requires
-**three** binaries: `flatpak`, `flatpak-builder` and — since 2026-09-15 —
-`ostree`. The verdict above is `ostree refs`, but Debian's and Ubuntu's `flatpak`
-package depends on libostree and **not** on the ostree CLI, so a box with the two
-obvious tools installed passed the check and then reported `is not in <repo>`
-over an export that had succeeded. Each missing tool is reported with what the
+**three** binaries: `flatpak`, `flatpak-builder` and `ostree`. The verdict above
+is `ostree refs`, and Debian's and Ubuntu's `flatpak` package does not bring the
+ostree CLI. Each missing tool is reported with what the
 packaging step wanted it for, and all of them at once: one `apt-get` installs the
 set.
 
@@ -729,6 +724,13 @@ set.
 flatpak/flatpak-builder/ostree/cmake, including the two cases the exit code
 cannot see: a non-zero `flatpak-builder` whose app **is** committed still ships,
 and a zero exit with an empty repo fails.
+
+`06-packaging/verify-flatpak-install.sh BUNDLE APP_ID START...` checks a finished
+Flatpak. It installs the bundle for this user, starts the app once per START and
+removes it again. A START is one argument for the app, such as
+`--version`, or `--command=PROGRAM` for another program of the bundle. Every start runs
+in an empty folder and has two minutes. The container must be privileged, because
+Flatpak sandboxes with bubblewrap.
 
 ## `app-packaging-artifacts.sh` — one finished artifact per format
 
@@ -748,10 +750,7 @@ It expands the caller's glob and changes no shell option, so hidden files count 
 ## `06-packaging/package_archive.sh` — one binary, four formats
 
 One release binary, a tar always, and by `--package-types` a deb, an AppImage and
-a flatpak. The types are comma- or space-separated, in any case. Until 2026-10-06 it wrote the tar and stopped: its
-`create_deb()` was deleted on 2026-08-08 as unreachable, and `--flatpak-manifest`,
-`--desktop-file` and `--appdata-file` were checked for existence and then never
-read.
+a flatpak. The types are comma- or space-separated, in any case.
 
 It requires the project's nonempty `LICENSE` (or `--license-file`) and stages it
 with the binary in the tar and bundle. `app_packaging_stage_project_license`
@@ -955,6 +954,18 @@ package is used.
 `linux/scripts/tests/test-linker-select.sh` pins it with stub drivers and a stubbed
 download.
 
+## `container-guard.sh`
+
+A consumer's build, test and package scripts refuse a host run, whose toolchain is not CI's.
+`require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which `run-in-ci-image.sh`
+sets. Otherwise it prints the command to use and exits 2. A suite hands its scripts to
+[`t_assert_container_only`](#libtest-harnesssh), which starts each and wants that refusal.
+
+```bash
+antfrastructure_source linux/scripts/lib/container-guard.sh
+require_container_run
+```
+
 ## `rust-toolchain.sh` — the wasm32 std and a locked wasm-bindgen
 
 Both helpers return 1 with a warning instead of exiting: whether wasm is required is the
@@ -1114,7 +1125,7 @@ process writes them. Measured on 6002 synthetic 23 KB pages and 32 cores: 2.20 s
 `DARTDOC_BUILD_IMAGES_DIR`, guide source or theme sheet fails the build instead
 of being skipped: a docs site quietly missing its theme and half its pages is
 worse than a build that stops and says so. The same rule governs the CI
-ownership fix — the container writes `doc/` as root over a bind mount, and a
+ownership fix. The container writes `doc/` as root over a bind mount, and a
 `chown` that fails leaves a tree the host user cannot rebuild.
 
 ### The API generator
@@ -1126,11 +1137,9 @@ and an explicit `DARTDOC_BUILD_DOC_CMD` bypasses resolution. The SDK, app depend
 caller's global tool cache are untouched. This follows the host-tool bootstrap convention;
 the Dart executable still comes from the image.
 
-The image's bundled dartdoc 9.0.6 crashes while stripping dependency `@docImport` comments
-(`RangeError (end)`, offset 80 in a 79-character comment). Upstream
-[9.0.8 fixes the offset drift](https://github.com/dart-lang/dartdoc/blob/main/CHANGELOG.md#908).
-On 2026-10-22, the exact published image reproduced that crash on ANThology; the pinned tool
-completed its full themed site and the link gate found zero issues across 1179 documents.
+The pin is needed while the image's bundled dartdoc lacks
+[dartdoc#4294](https://github.com/dart-lang/dartdoc/pull/4294): it stops with `Bad state: No element`
+when a doc comment names the bare prefix of a prefixed `@docImport`.
 `tests/test-dartdoc-tool.sh` checks pin, cache, caller override and error propagation with
 recording executables; it does not substitute for that real documentation build.
 
@@ -1184,21 +1193,14 @@ a recorded probe. The image itself is checked by the smoke only.
 
 ## The rustdoc theme sheet
 
-`02-toolchain/rust/cargo_build_doc.sh` styles `cargo doc` output with the same
-generated brand sheet the Sphinx and dartdoc builds use: DocumANTation's
-`style/generate_style.py` renders it from `style/brand.json` and ships it inside
-the `sphinx_kataglyphis` package.
+`02-toolchain/rust/cargo_build_doc.sh` passes the theme's `rustdoc.css` to rustdoc's
+`--extend-css`. DocumANTation renders it from `style/brand.json` and
+`style/rustdoc-layout.css`, as it does the Dart pages' sheet, so a Rust repository keeps no
+CSS of its own.
 
-It did not always find it. Both probes that stood in that script named a hub path
-that resolves to nothing — the hub's own `docs/_static/css/custom.css` was dropped
-in `fc26b1d1` (2026-07-15) as a stale fork of that very sheet, and the fallback
-pointed one level short, at `linux/docs/_static/`, which has never existed in this
-repository. The block therefore produced an empty `EXT_CSS` on every run and
-rustdoc got no theme at all, silently.
-
-The path is now resolved from `SCRIPT_DIR` rather than the working directory, so
-it answers the same inside a consumer's `third_party/ANTfrastructure` checkout —
-which is the case the cwd-relative probe existed for in the first place.
+The path is resolved from `SCRIPT_DIR`, not from the working directory. It is therefore the
+same inside a consumer's `third_party/ANTfrastructure` checkout. Without the theme submodule
+the build says so and the pages keep rustdoc's own look.
 
 ### Every crate of a workspace
 
@@ -1264,10 +1266,10 @@ It brings `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert
 `t_summary` removes every `t_mktemp` path. `t_logged` writes a command's output to a file,
 and `t_fn_src` prints one function's source.
 A suite runs under `set -u`, or under `set -euo pipefail` when each command that may fail sits
-inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` sets the exit
-code, `0` only when at least one assertion ran and none failed. It prints the same
-`N assertion(s) passed` line the consumers' own `passed` counters did. Like every `lib/` module it
-loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`, `warn` and `err` are there too.
+inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` prints
+`N assertion(s) passed` and sets the exit code, `0` only when at least one assertion ran and none
+failed. Like every `lib/` module it loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`,
+`warn` and `err` are there too.
 
 | A consumer's own helper | The harness |
 | --- | --- |
@@ -1469,9 +1471,9 @@ is; the consumers' CI lanes run privileged, so a local run that should match the
 
 **Under a rootless engine on Linux the command runs as the image's user, as in CI.** Only the
 container's root maps to the host user, so only root can write the bind mount, and a refusal test
-never refuses for root. Without `--user` the container starts as root with the checkout at
-`/host-checkout`, copies it to `/workspace` for the image's user and runs the command as that user
-through `setpriv`. Every file whose ctime then changed goes back; deletions do not. A root image, or
+never refuses for root. Without `--user` the container starts as root, copies the checkout from
+`/host-checkout` to `/workspace` and runs the command as the image's user through `setpriv`.
+Files whose ctime changed go back; deletions do not. What is in a `--volume` stays there. A root image, or
 `--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=--no-same-owner`
 ([why](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)). A caller's
 `--user` and `TAR_OPTIONS` are kept.

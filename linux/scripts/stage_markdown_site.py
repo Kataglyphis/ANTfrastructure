@@ -44,6 +44,8 @@ LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\((<[^>]+>|[^)\s]+)[^)]*\)")
 DOCS_SECTION = re.compile(r"^## Documentation\n.*?(?=^## |\Z)", re.DOTALL | re.MULTILINE)
 HEADER = re.compile(r"\s*<div[^>]*>.*?</div>", re.DOTALL)
 TAGLINE = re.compile(r"<(h[2-6]|p)\b[^>]*>(.*?)</\1>", re.DOTALL)
+# The tagline as a paragraph the theme's hero recognises by its class.
+HERO = "```{{rst-class}} hero-section\n{hero}\n```\n\n"
 # GitHub shows the generated badge table; on the site the sidebar and the header carry that.
 BADGES = re.compile(r"<!-- readme-badges:start -->.*?<!-- readme-badges:end -->\n?", re.DOTALL)
 # The family's sites, from the theme the site is built with: the hub's DocumANTation submodule.
@@ -332,7 +334,7 @@ def titled(text: str, name: str) -> str:
     tagline = TAGLINE.search(HTML_H1.sub("", block))
     hero = re.sub(r"<[^>]+>", "", tagline.group(2)).strip() if tagline else ""
     rest = text[header.end() :].lstrip("\n")
-    return f"# {title}\n\n" + (f'<p class="hero-section">{hero}</p>\n\n' if hero else "") + rest
+    return f"# {title}\n\n" + (HERO.format(hero=hero) if hero else "") + rest
 
 
 def rewrite(text: str, page: str, linker: Linker) -> str:
@@ -382,10 +384,22 @@ def heading_at(text: str, frag: str) -> str:
     return next((plain(title) for title in found if not frag or slug(title) == frag), "")
 
 
+def without_title(topic: str, title: str) -> str:
+    """topic without the title it opens with, which the card already shows: "Scenes: how they load"."""
+    if not topic.lower().startswith(title.lower()):
+        return topic
+    rest = topic[len(title) :]
+    if rest and not rest.startswith(":"):
+        return topic
+    rest = rest.lstrip(": ")
+    return rest[:1].upper() + rest[1:]
+
+
 def card(title: str, href: str, body: str) -> str:
     """One card of the start page."""
-    # A backtick fence: a colon fence needs an extension the site's conf.py may not name.
-    return f"```{{grid-item-card}} {title}\n:link: {href}\n:link-type: url\n\n{body}\n```\n"
+    # A backtick fence, as a colon fence needs a MyST extension; link-alt, as a screen reader would read the address.
+    text = f"\n{body}\n" if body else ""
+    return f"```{{grid-item-card}} {title}\n:link: {href}\n:link-type: url\n:link-alt: {title}\n{text}```\n"
 
 
 class StartPage:
@@ -434,7 +448,7 @@ class StartPage:
         if not cards:
             return section
         body = "".join(
-            card(title, href, ". ".join(t for t in topics if t.lower() != title.lower()))
+            card(title, href, ". ".join(filter(None, (without_title(t, title) for t in topics))))
             for href, (title, *topics) in cards.items()
         )
         listed = "\n" + "\n".join(more) + "\n" if more else ""

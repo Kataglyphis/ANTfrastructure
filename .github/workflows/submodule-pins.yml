@@ -1,4 +1,4 @@
-# The hub runs its own pin gate too; a Windows runner because run-pester-suite's Pester 3.4.0 is a Windows PowerShell-era module.
+# The hub runs its own pin gate too; Pester follows the hub's PESTER_VERSION unless a caller pins another.
 name: Submodule pins (reusable)
 
 on:
@@ -10,17 +10,18 @@ on:
         default: 'third_party/ANTfrastructure/shared/windows/tests/Submodule.Pins.Tests.ps1'
       pester-version:
         description: >-
-          Exact Pester version run-pester-suite installs. The pin suite runs
-          under 3.4.0 and under 5.0.0 or later, which the action runs through
-          a Pester configuration.
+          Exact Pester version run-pester-suite installs; empty takes
+          PESTER_VERSION from the checked-out hub's versions.env. The pin suite
+          runs under 3.4.0 and under 5.0.0 or later, which the action runs
+          through a Pester configuration.
         type: string
-        default: '3.4.0'
+        default: ''
       hub-checkout:
         description: Check out ANTfrastructure separately when the caller has no hub submodule.
         type: boolean
         default: false
       runner:
-        description: Runner label; a Windows one, because Pester 3.4.0 is a Windows PowerShell-era module.
+        description: Runner label; Windows by default, so a caller that pins Pester 3.4.0 still finds Windows PowerShell.
         type: string
         default: 'windows-2025'
   push:
@@ -74,8 +75,26 @@ jobs:
           path: antfrastructure-tools
           persist-credentials: false
 
+      - name: Pester version from the hub's pin
+        id: pester
+        if: ${{ !inputs.pester-version }}
+        shell: pwsh
+        env:
+          HUB_TOOLS: ${{ inputs.hub-checkout && 'antfrastructure-tools' || '' }}
+        run: |
+          foreach ($root in @($env:HUB_TOOLS, 'third_party/ANTfrastructure', '.') | Where-Object { $_ }) {
+            $file = Join-Path $root 'linux/scripts/01-core/versions.env'
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            $match = Select-String -LiteralPath $file -Pattern '^PESTER_VERSION=(\S+)' | Select-Object -First 1
+            if ($match) {
+              Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "version=$($match.Matches[0].Groups[1].Value)"
+              exit 0
+            }
+          }
+          throw 'No checked-out hub versions.env names PESTER_VERSION; pass pester-version.'
+
       - name: Submodule pins sit at their recorded, restorable commits
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-pester-suite@develop
         with:
           path: ${{ inputs.hub-checkout && 'antfrastructure-tools/shared/windows/tests/Submodule.Pins.Tests.ps1' || inputs.suite-path || 'shared/windows/tests/Submodule.Pins.Tests.ps1' }}
-          version: ${{ inputs.pester-version || '3.4.0' }}
+          version: ${{ inputs.pester-version || steps.pester.outputs.version }}

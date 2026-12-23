@@ -117,9 +117,6 @@ mutation-family:lint-gates
 mutation-family:ci-image-ref
 mutation-family:consumer-inventory
 mutation-family:develop-red
-# windows/scripts/patches/ffmpeg/makedef writes every FFmpeg DLL's EXPORTS list: an
-# ordinary build input no slug owns. Proof: linux/scripts/tests/test-ffmpeg-makedef.sh.
-mutation-family:ffmpeg-makedef
 # linux/scripts/lib/compiler-llvm-tools.sh picks a build tree's own LLVM tools: a
 # library no slug owns. Proof: linux/scripts/tests/test-compiler-llvm-tools.sh.
 mutation-family:compiler-llvm-tools
@@ -140,6 +137,8 @@ mutation-family:renovate
 # no slug owns either. Proof: linux/scripts/tests/test-renovate-cmake.sh.
 mutation-family:renovate-cmake
 mutation-family:run-user-unit
+# The hook's image rerun, which no slug owns. Proof: linux/scripts/tests/test-rerun-host-red.sh.
+mutation-family:rerun-host-red
 
 mutation-family:native-gcc-san
 mutation-family:native-gcc-ma
@@ -153,6 +152,7 @@ mutation-family:gst-blacklist
 mutation-family:gst-validate-ssim
 mutation-family:cuda-stack
 mutation-family:cmake-arch
+mutation-family:cmake-options
 mutation-family:tvm-llvm
 # The riscv64 consumer lanes' sysroot build (export and skopeo), cross env and index lookup: library and
 # host scripts no slug owns. Proof: test-riscv64-cross.sh and test-oci-layers-extract.sh.
@@ -211,6 +211,8 @@ mutation-family:gitleaks
 mutation-family:version-bump
 # The ordered parallel runner run-tests.sh, preflight.sh and lint-shell.sh share (linux/scripts/lib-ordered-jobs.sh), which no slug owns; proof: test-run-tests.sh, test-preflight-parallel.sh.
 mutation-family:ordered-jobs
+# Which script suites of a consumer run-tests.sh --root starts (linux/scripts/lib/suite-inventory.sh), which no slug owns; proof: test-consumer-suites.sh.
+mutation-family:suite-inventory
 # The runtime lane's wrapper-smoke gate beside the wrapper build (01-core/runtime-build-fns.sh), which no slug owns; proof: test-runtime-smoke-overlap.sh.
 mutation-family:runtime-smoke
 # The host's orphan report (linux/host-config/ghost-watch.sh), which no slug owns; proof: test-ghost-watch.sh.

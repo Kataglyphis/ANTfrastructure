@@ -319,6 +319,11 @@ COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts
 COPY --chmod=755 linux/scripts/06-packaging/intel-npu-driver.sh /opt/scripts/packaging/intel-npu-driver.sh
 COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh linux/scripts/06-packaging/media-payloads.sh /opt/scripts/packaging/
 COPY --chmod=755 linux/scripts/06-packaging/setup-vulkan-symlinks.sh /opt/scripts/packaging/setup-vulkan-symlinks.sh
+COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/smoke-common.sh
+COPY --chmod=755 linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/smoke-media.sh
+COPY --chmod=755 linux/scripts/06-packaging/smoke-cross-all-arches.sh /opt/scripts/packaging/smoke-cross-all-arches.sh
+COPY --chmod=755 linux/scripts/06-packaging/smoke-torch-venv.sh /opt/scripts/packaging/smoke-torch-venv.sh
+COPY --chmod=644 linux/scripts/06-packaging/venv-version-probe.py /opt/scripts/packaging/venv-version-probe.py
 
 # The Vulkan SDK installs under x86_64/, so the other arches get symlinks.
 LABEL kataglyphis.step=vulkan-symlinks
@@ -388,6 +393,18 @@ RUN --mount=type=secret,id=asset_mirror,required=false set -euo pipefail; \
         bash /opt/scripts/packaging/validate-compilers.sh package; \
     fi
 
+# DeepStream's runtime wiring and gates, or proof that the image carries none: docs/linux-accelerator-images.md#deepstream-nvidia-variant
+LABEL kataglyphis.step=deepstream
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks,target=/opt/scripts/05-frameworks,readonly \
+    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \
+    set -euo pipefail; \
+    if [ "${ENABLE_DEEPSTREAM:-false}" = "true" ]; then \
+        DS_CORE_DIR=/opt/scripts/core bash /opt/scripts/05-frameworks/deepstream.sh stage-runtime; \
+    else \
+        bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
+    fi
+
 # docs/consumer-image-contract.md#flets-desktop-and-web-client
 ENV FLET_VIEW_PATH=/opt/flet-client/linux
 ENV FLET_WEB_PATH=/opt/flet-client/web
@@ -417,7 +434,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 ENV SLANGC=/opt/slang/bin/slangc
 ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
 
-# Late: a Chrome bump re-runs small layers only. docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
+# Last: a Chrome bump re-runs one small layer. docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
 LABEL kataglyphis.step=chrome-for-testing
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-chrome-for-testing.sh,target=/tmp/tr/install-chrome-for-testing.sh,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \
@@ -425,25 +442,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     set -euo pipefail; \
     TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh
-
-# After the emulated steps, which an edit in 05-frameworks would re-run. DeepStream's runtime wiring and gates, or proof that the image carries none: docs/linux-accelerator-images.md#deepstream-nvidia-variant
-LABEL kataglyphis.step=deepstream
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks,target=/opt/scripts/05-frameworks,readonly \
-    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \
-    set -euo pipefail; \
-    if [ "${ENABLE_DEEPSTREAM:-false}" = "true" ]; then \
-        DS_CORE_DIR=/opt/scripts/core bash /opt/scripts/05-frameworks/deepstream.sh stage-runtime; \
-    else \
-        bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
-    fi
-
-# Only the smoke gates read these, and a fix there must not rebuild the emulated steps above.
-COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/smoke-common.sh
-COPY --chmod=755 linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/smoke-media.sh
-COPY --chmod=755 linux/scripts/06-packaging/smoke-cross-all-arches.sh /opt/scripts/packaging/smoke-cross-all-arches.sh
-COPY --chmod=755 linux/scripts/06-packaging/smoke-torch-venv.sh /opt/scripts/packaging/smoke-torch-venv.sh
-COPY --chmod=644 linux/scripts/06-packaging/venv-version-probe.py /opt/scripts/packaging/venv-version-probe.py
 
 LABEL org.opencontainers.image.title="Kataglyphis Package" \
       org.opencontainers.image.description="Runtime package image with assembled cross-compiled artifacts"

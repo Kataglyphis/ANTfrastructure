@@ -10,7 +10,7 @@ this repo as a submodule.
 
 ## Consuming them
 
-Put this directory on `CMAKE_MODULE_PATH` and include modules **by name** — never
+Put this directory on `CMAKE_MODULE_PATH` and include modules by name — never
 by path. That is what lets a module move between the consumer and this repo
 without its callers changing:
 
@@ -28,9 +28,8 @@ include(PreventInSourceBuilds)
 include(Sanitizers)
 ```
 
-The explicit existence check matters: without it a missing submodule surfaces as
-`include could not find requested file: Sanitizers`, which reads like a typo
-rather than an uninitialised checkout.
+Keep the existence check: without it a missing submodule shows up as
+`include could not find requested file: Sanitizers`, which reads like a typo.
 
 ## What is here
 
@@ -43,7 +42,7 @@ rather than an uninitialised checkout.
 | `CorrosionToolchain.cmake` | `kataglyphis_configure_corrosion_target(target ADDRESS_SANITIZER bool)` — the configured CC/CXX and matching native C++ bridge flags, Windows system libraries and CRT/iterator settings; clang-cl Debug ASan uses the release CRT. Consumers choose the target and sanitizer policy. |
 | `CPackCommon.cmake` | `kataglyphis_cpack_common` — the CPack *wiring*: generator selection per platform, the architecture-normalised package name, and the NSIS, WiX, DEB and AppImage blocks. A **macro**, because CPack reads `CPACK_*` out of the scope that runs `include(CPack)`. Every per-product value is an argument; `VENDOR` and `WIX_UPGRADE_GUID` are mandatory, the latter because the two consumers it was hoisted from were carrying the *same* MSI upgrade code. On Windows it also installs the DLL closure a build script staged in `KATAGLYPHIS_PACKAGE_DLL_DIR` beside the executables (`kataglyphis_install_package_dlls`), and an arm64 package gets the VC++ runtime without the ARM64EC `vcruntime<ver>_1.dll` (`kataglyphis_arm64_system_runtime_libs`) — [`windows-cross-builds.md`](../docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml). On Linux, `kataglyphis_install_linux_closure` bundles what a clean machine lacks into `lib/<PRIVATE_DIR>` — [`linux-build-basics.md`](../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image) |
 | `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Include it from the top-level `CMakeLists.txt`, before the `add_subdirectory` calls: `include_guard(GLOBAL)` leaves the handler's path in the first includer's directory scope, so an executable whose directory does not inherit that scope silently gets no handler. Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
-| `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
+| `Doxygen.cmake` | `enable_doxygen` — the target `doc_doxygen`, outside `ALL`; the caller's `Doxyfile.in` includes the shared `Doxyfile.base` |
 | `EmbedTextFile.cmake` | `kataglyphis_embed_text_file` — a text file compiled in as `inline constexpr std::string_view`, written as a char array because MSVC refuses a string literal over 16380 bytes; CRLF embeds as LF |
 | `FamilyDependencies.cmake` | `kataglyphis_declare_dependencies(<name>...)` — the one FetchContent pin of `abseil-cpp`, `googletest`, `GSL` and `Corrosion`; call `FetchContent_MakeAvailable` after it |
 | `GccHeaderUnits.cmake` | `kataglyphis_enable_gcc_header_units(HEADER_MAP <map.json> [DROP_DEFINE_PREFIXES <name>...] [DROP_FLAG_PREFIXES <flag>...] [DROP_INCLUDE_PREFIXES <dir>...] [CANONICAL_FLAGS <from=to>...])` — GNU only: routes module compiles through `linux/scripts/gcc_header_unit_launcher.py`, which builds the mapped headers once per flag set — [`../docs/gcc-header-units.md`](../docs/gcc-header-units.md) |
@@ -57,7 +56,7 @@ rather than an uninitialised checkout.
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
 | `PreventInSourceBuilds.cmake` | in-source build guard |
 | `MsvcRuntime.cmake` | `kataglyphis_force_msvc_runtime`, `kataglyphis_check_msvc_runtime` — one MSVC runtime per build: every compiled target under a directory takes the project's `CMAKE_MSVC_RUNTIME_LIBRARY`, and a configure fails naming any that would still link another. A no-op outside MSVC; the consumer chooses the runtime |
-| `ProjectOptionsCommon.cmake` | `myproject_define_core_options` (the 14 core option names the other modules here read — `myproject_ENABLE_*` plus `myproject_WARNINGS_AS_ERRORS` — with the four contested defaults as **required** keyword arguments), `myproject_mark_core_options_advanced`, `myproject_cpp_modules_supported`, and the per-target dispatch — `myproject_create_option_targets`, `myproject_enable_profiling`, `myproject_apply_sanitizers`, `myproject_apply_unity_pch_cache`, `myproject_apply_static_analysis`, `myproject_apply_iwyu`, `myproject_apply_static_analyzer_flags`, `myproject_apply_warnings_as_errors_linker_check`, `myproject_set_output_directories`, `myproject_configure_lwyu_and_ipo`. Defines `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` so a consumer can assert it did not load a stale local shadow |
+| `ProjectOptionsCommon.cmake` | `myproject_define_core_options` (the 14 core option names the other modules here read — `myproject_ENABLE_*` plus `myproject_WARNINGS_AS_ERRORS` — with the four contested defaults as **required** keyword arguments), `myproject_mark_core_options_advanced`, `myproject_cpp_modules_supported` and `myproject_require_cpp_modules`, and the per-target dispatch — `myproject_create_option_targets`, `myproject_set_exceptions`, `myproject_enable_profiling`, `myproject_apply_sanitizers`, `myproject_apply_unity_pch_cache`, `myproject_apply_static_analysis`, `myproject_apply_iwyu`, `myproject_apply_static_analyzer_flags`, `myproject_apply_warnings_as_errors_linker_check`, `myproject_set_output_directories`, `myproject_configure_lwyu_and_ipo`. Defines `MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION` so a consumer can assert it did not load a stale local shadow |
 | `SanitizerSupport.cmake` | `myproject_supports_sanitizers`, `myproject_default_debug_sanitizers` — what this toolchain can run, and Debug defaults |
 | `Sanitizers.cmake` | `myproject_enable_sanitizers` — applies the selected set to a target, Debug-gated; clang-cl runtime story: [`../docs/windows-clang-cl-sanitizers.md`](../docs/windows-clang-cl-sanitizers.md) |
 | `Speedup.cmake` | parallel build level from the detected core count |
@@ -139,9 +138,9 @@ another file, which must then exist. Wiring: [`adopting-in-a-new-project.md` § 
   2026-09-07): it links, but undefined behaviour is a fast-fail at the faulting instruction with
   no report. With ASan, the dynamic ASan runtime carries the UBSan handlers and reports, so on
   Windows keep UBSan beside ASan. ASan moves the whole Debug build to the release CRT:
-  `myproject_apply_compiler_build_flags(<ASan option>)` strips `/MDd`, and a consumer's own
-  `CMAKE_MSVC_RUNTIME_LIBRARY` and any foreign build it drives (a Rust bridge's `CXXFLAGS`) must
-  follow. Why there is no `/MD` UBSan runtime, and which ASan runtime links:
+  `myproject_apply_compiler_build_flags(<ASan option>)` strips `/MDd` and sets
+  `CMAKE_MSVC_RUNTIME_LIBRARY`; a foreign build (a Rust bridge's `CXXFLAGS`) must follow too. Why there
+  is no `/MD` UBSan runtime, and which ASan runtime links:
   [`../docs/windows-clang-cl-sanitizers.md`](../docs/windows-clang-cl-sanitizers.md).
 
 ## Warnings as errors: per target
@@ -175,7 +174,9 @@ kataglyphis_fuzztest_enabled(_fuzz)
 if(_fuzz)
   kataglyphis_add_fuzztest("${CMAKE_CURRENT_SOURCE_DIR}/FUZZTEST")
 endif()
-# Test/fuzz/CMakeLists.txt, added only where kataglyphis_fuzztest_enabled says ON:
+# After enable_testing(); the fuzz suite only where FuzzTest builds:
+kataglyphis_add_test_suites(DEBUG commit fuzz RELEASE commit fuzz)
+# Test/fuzz/CMakeLists.txt:
 kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_options <lib> [WORKING_DIRECTORY <dir>])
 ```
 
@@ -205,11 +206,9 @@ contested option defaults for the second.
 directory reads — `Sanitizers`, `StaticAnalyzers`, `Cache`, `Tests` and
 `InterproceduralOptimization` all key off `myproject_ENABLE_*`, so a consumer
 that spells one differently silently loses the feature. The *defaults* stay
-policy and are required arguments. The language standard, the exceptions
-policy, whether C++ modules are mandatory, and the build-type gating all remain
-in the consumer.
-Those stay in the consumer's own `cmake/` — typically a `ProjectOptions.cmake`
-that includes the modules above and composes them.
+policy and are required arguments. Policy lives in the consumer's own
+`cmake/` — typically a `ProjectOptions.cmake` that includes the modules above
+and composes them.
 
 Presets follow the same line. A base in `presets/` carries only what every consumer sets alike: the generator,
 the compilers, the compiler cache, a build type or one feature switch. Which presets exist, their visible names,
@@ -280,6 +279,7 @@ kataglyphis_fuzztest_setup_flags(<FuzzTest source dir>)   # macro; a no-op unles
 kataglyphis_fuzztest_enabled(<out_var>)
 kataglyphis_add_fuzztest(<FuzzTest source dir>)
 kataglyphis_add_fuzz_suite(<target> SOURCES <src>... [LINK <lib>...] [WORKING_DIRECTORY <dir>])
+kataglyphis_add_test_suites([DEBUG <suite>...] [RELWITHDEBINFO <suite>...] [RELEASE <suite>...])   # Test/<suite>
 ```
 
 `cmake/CrashDump.cmake`:
@@ -293,7 +293,7 @@ Adds the crash handler to a Windows executable; KATAGLYPHIS_CRASH_DUMP_DIR at ru
 
 ```text
 Applies Debug/Release/RelWithDebInfo flags (the *-Profile presets resolve to RelWithDebInfo).
-  myproject_apply_compiler_build_flags(${myproject_ENABLE_SANITIZER_ADDRESS})  # ASan tells clang-cl to strip /MDd
+  myproject_apply_compiler_build_flags(${myproject_ENABLE_SANITIZER_ADDRESS})  # ASan puts clang-cl on the release CRT
 ```
 
 `cmake/CPackCommon.cmake`:

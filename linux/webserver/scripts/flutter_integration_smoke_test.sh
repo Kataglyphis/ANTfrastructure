@@ -157,7 +157,7 @@ fi
 if [ "$CHECK_LOADING_SHELL" = "1" ]; then
   # The shared shell (shared/web/README.md): its markup in index.html, its files beside it.
   echo "--- Testing: the shared loading shell ---"
-  for needle in 'class="loading"' 'id="background-animation"' 'id="cookie-notice"' 'javascript/init.js' 'css/loading_animation.css'; do
+  for needle in 'class="loading kg-boot"' '<kg-sky' 'id="cookie-notice"' 'javascript/init.js' 'javascript/sky-compass.js' 'css/brand.css' 'css/cookie.css'; do
     if grep -qF "$needle" <<<"$HTML"; then
       echo "PASS: index.html has $needle"
     else
@@ -165,7 +165,7 @@ if [ "$CHECK_LOADING_SHELL" = "1" ]; then
       exit 1
     fi
   done
-  for asset in javascript/utils.js javascript/cookies.js javascript/init.js css/cookie.css css/loading_animation.css; do
+  for asset in javascript/{utils,cookies,init,sky-compass}.js css/{brand,cookie}.css; do
     expect_http_200 "$asset" "$asset"
     echo "PASS: $asset served"
   done

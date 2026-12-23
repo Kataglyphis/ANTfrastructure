@@ -115,21 +115,23 @@ not guarantee a certificate. Windows ARM GPU tuples are rejected. This check doe
 not run Windows installers or verify GPU inference: separate trusted clean-host and
 hardware receipts are still required before staging.
 
-For Windows GPU artifacts, `Assert-PackageOrtFamily` in
-`WindowsPackageBinary.Common` requires exactly the named ORT-family DLLs in a
-declared bundle or ZIP, MSI, MSIX or NSIS setup directory. Unexpected, duplicate, nested or
-linked ORT-family files fail, including files outside that directory. MSI checks
-the installed file table and root-relative paths; an NSIS setup its `$INSTDIR`-relative listing. This census does not verify
-the files' bytes: use `Assert-PackageBinary` against wheel-proven inputs and
-verify their notices separately.
+Check each finished Windows GPU package with one call of `Assert-PackagePayload` from
+`WindowsPackageBinary.Common`:
 
-`Assert-PackageOrtProviderSet -Path <package> -Directory <dir> -Expected <names> -Label <name>`
-compares one package directory's ORT provider DLLs with a proven list. It reads the package
-through `Get-PackageOrtProviderNames`, with the same MSI root parameters. `-Expected` may hold the
-whole proven family: only `onnxruntime_providers_*.dll` names count, and order does not. A missing
-or an extra provider fails, and the message names both sets after the label. A proven list
-without a provider, a duplicate or a miscased provider name fails too. It does not verify the
-providers' bytes.
+```powershell
+Assert-PackagePayload -Path app-1.0.zip -Prefix 'app-1.0/' -File @{ 'bin/onnxruntime.dll' = $provenDll; 'bin/app.exe' = $exe }
+```
+
+`-File` maps each path in the program's folder to its proven source. Every file must be in the ZIP,
+MSIX or MSI unchanged. The package must hold no other ONNX Runtime or DirectML DLL in any folder.
+An MSI needs `-MsiRoot`, the Directory row of the program's folder. `-MsiRootName` also checks that
+folder's name. `Assert-PackageLicenses` checks the notices.
+
+`Assert-PackageOrtFamily` is the DLL half alone. It also reads a bundle folder and an NSIS setup.
+Unexpected, duplicate, nested or linked files fail.
+
+The older `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames` compare the provider DLLs of
+one folder only. Do not add calls; they go once every product has moved.
 
 ## Stage checked bytes for a release
 
@@ -187,6 +189,8 @@ preserving the caller's environment and GPU visibility. Apply any intentional
 diagnostic setting inside the command; a diagnostic run does not establish default
 runtime behavior. Callers still select and verify the physical GPU independently.
 
+[linux-gpu-package-checks.md](linux-gpu-package-checks.md) shows how a repository opens, proves and runs its packages.
+
 ### Comparing a Windows AMD display with WSL HIP
 
 For a local WSL check, first enumerate Windows display devices with
@@ -212,28 +216,26 @@ changes, and do not assign that value to another adapter.
 
 ## Detector parity
 
-`shared/python/compare_detector_parity.py CPU.json GPU.json` compares detections
-from the two-cats fixture. Both inputs use schema version 1 with image dimensions
+`shared/python/compare_detector_parity.py CPU.json GPU.json...` compares detections
+from the two-cats fixture. The inputs use schema version 1 with image dimensions
 and detection classes, scores and pixel boxes. It requires a credible CPU baseline
-and a one-to-one class, score and box match. Empty, malformed and non-finite results
-fail. Callers must run the actual packaged detector twice, independently verify the
+and a one-to-one class, score and box match, with the CPU and between all other results. Empty, malformed
+and non-finite results fail. Callers must run the actual packaged detector twice, independently verify the
 CPU and GPU operator profiles, and pass results from those same runs. A match alone
 does not establish GPU execution or prove parity on other images.
 
-After validating a CPU baseline against every result, use `--pairwise` to compare
-repeated results to each other. It retains the schema, bounds and one-to-one tolerance
-checks without reapplying the CPU-only two-cats score oracle to a GPU reference.
-Pairwise checks must not replace the default CPU-baseline checks.
+The CPU-only two-cats score oracle applies to the first result alone. `--pairwise` drops it there too, for
+results that a CPU baseline has already validated. Pairwise checks must not replace the default CPU-baseline
+checks.
 
-**The three-process run.** `shared/python/check_detector_parity.py` is the run a consumer's Windows GPU
-lane makes around the comparator: the packaged detector in three processes (CPU, the GPU, the GPU again),
-each writing an output, a repeat and one provider profile; `verify_ort_profile.py --min-runs 2` on each
-profile; and the comparator over every pair of the six outputs, `--pairwise` unless the CPU output is
-one side. Each child gets a clean environment (no inherited `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or
-`GST_` variable), the package's own `onnxruntime.dll`, which must be a regular file in the stage, and
-on DirectML the adapter index that `verify-dxgi-adapter.py` checked. The photo must match its SHA-256.
-A consumer's `scripts/windows/check_gpu_detector_parity.py` keeps only the launcher command and its
-model check, and calls `check_parity(hub, stage, device, index, work, launch, run)`.
+**The three-process run.** `shared/python/check_detector_parity.py` runs the packaged detector on Windows in
+three processes (CPU, the GPU, the GPU again). Each writes an output, a repeat and one provider profile, and has
+three minutes. `verify_ort_profile.py --min-runs 2` reads each profile and the comparator all six outputs. A child
+inherits no `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or `GST_` variable and gets the package's own `onnxruntime.dll`,
+which must be a regular file in the stage. The photo must match its SHA-256, the model files OxidANT's
+`models.lock`, and a DirectML index an adapter that `verify-dxgi-adapter.py` accepts.
+A consumer's `scripts/windows/check_gpu_detector_parity.py` describes its `Product` (executable, command line,
+place of OxidANT's sources) and ends in `main(product, repo)`.
 `linux/scripts/tests/test-detector-parity.sh` runs both with a fake detector as a real subprocess.
 
 ### Tensor diagnosis

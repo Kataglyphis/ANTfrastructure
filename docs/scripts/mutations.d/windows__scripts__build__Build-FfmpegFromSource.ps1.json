@@ -102,5 +102,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "unwired, a missing import library stays missing."
+ },
+ {
+  "id": "linker-select.ffmpeg-makedef-llvm-tools",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "'$1AR=llvm-ar NM=llvm-nm $2 ",
+  "replace": "'$1$2 ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "Without AR and NM upstream's makedef runs MSVC's lib.exe and dumpbin.exe."
+ },
+ {
+  "id": "linker-select.ffmpeg-makedef-empty-list",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": " && grep -Hc \"^ \" $3 || { echo \"makedef: no exports in $3\"; false; }'",
+  "replace": "'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "Upstream's makedef exits 0 on an empty list, and the DLL then exports nothing."
+ },
+ {
+  "id": "linker-select.ffmpeg-makedef-line-gone",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "if ($cm -notmatch $makedefCmd) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "A configure that stops writing the line must fail here, not fall back to MSVC's tools."
  }
 ]

@@ -39,7 +39,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ${{ inputs.runner || 'ubuntu-26.04' }}
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       # Full history: push mode reads the base commit's lockfiles.
       - name: Check out
@@ -58,7 +58,7 @@ jobs:
           path: antfrastructure-tools
           persist-credentials: false
 
-      - name: Choose mode, base and runtime
+      - name: Choose mode and base
         id: plan
         shell: bash
         env:
@@ -83,13 +83,11 @@ jobs:
           fi
           hub=antfrastructure-tools
           if [ "${IS_HUB}" = true ]; then hub=.; fi
-          cargo=false
-          if cargo_locks="$(git ls-files -- ':(glob)**/Cargo.lock' ':(exclude)third_party/**')" && [ -n "${cargo_locks}" ]; then cargo=true; fi
-          echo "mode ${mode}; base ${base:-none}; hub ${hub}; Cargo.lock: ${cargo}"
-          { echo "mode=${mode}"; echo "base=${base}"; echo "hub=${hub}"; echo "cargo=${cargo}"; } >> "${GITHUB_OUTPUT}"
+          echo "mode ${mode}; base ${base:-none}; hub ${hub}"
+          { echo "mode=${mode}"; echo "base=${base}"; echo "hub=${hub}"; } >> "${GITHUB_OUTPUT}"
 
-      - name: Audit on the runner
-        if: ${{ steps.plan.outputs.cargo != 'true' }}
+      # On the runner, not in the family image: the scanner is one pinned download, the image 39 GB.
+      - name: Audit
         shell: bash
         env:
           HUB: ${{ steps.plan.outputs.hub }}
@@ -97,21 +95,6 @@ jobs:
           BASE: ${{ steps.plan.outputs.base }}
         run: bash "${HUB}/linux/scripts/security-audit.sh" --root . --mode "${MODE}" ${BASE:+--base "${BASE}"} --output security-audit.json
 
-      # cargo_security_checks.sh needs cargo, cargo-audit and cargo-deny, which the family image carries.
-      - name: Pull the family image
-        if: ${{ steps.plan.outputs.cargo == 'true' }}
-        uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
-        with:
-          checkout: 'false'
-          # The fast reclaim can leave the image pull short of disk; the audit builds nothing, so the full reclaim costs only time.
-          free-disk-space: 'true'
-
-      - name: Audit in the family image
-        if: ${{ steps.plan.outputs.cargo == 'true' }}
-        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
-        with:
-          extra-args: -e AUDIT_HUB=${{ steps.plan.outputs.hub }} -e AUDIT_MODE=${{ steps.plan.outputs.mode }} -e AUDIT_BASE=${{ steps.plan.outputs.base }}
-          script: bash -lc 'bash "${AUDIT_HUB}/linux/scripts/security-audit.sh" --root . --mode "${AUDIT_MODE}" ${AUDIT_BASE:+--base "${AUDIT_BASE}"} --output security-audit.json'
 
       - name: Upload security-audit.json
         if: ${{ always() }}

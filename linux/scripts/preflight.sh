@@ -301,15 +301,7 @@ check_cmake_format() {
       './.git/*' './third_party/*' './external/*'
       './windows/scripts/patches/*' './.venv*' './out/*' './logs/*'
     )
-    code_quality_ensure_cmake_format
-    local files=()
-    mapfile -t files < <(code_quality_find_cmake_files)
-    if [[ ${#files[@]} -eq 0 ]]; then
-      echo "cmake-format gate: the CMake file walk returned nothing - a broken scope/exclude list must not pass vacuously" >&2
-      exit 1
-    fi
-    echo "checking ${#files[@]} CMake file(s) against .cmake-format.yaml"
-    code_quality_run_cmake_format --check "${files[@]}"
+    code_quality_gate_cmake_format
   )
 }
 run_check cmake-format "cmake-format check" check_cmake_format

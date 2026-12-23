@@ -966,6 +966,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "brotli (`/opt/venv`, fontTools' WOFF2 codec)",
+              "var": "PY_BROTLI_VERSION",
+              "url": "https://github.com/google/brotli",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
               "name": "patchelf (`/opt/venv`, auditwheel's dependency)",
               "var": "PY_PATCHELF_VERSION",
               "url": "https://github.com/NixOS/patchelf",

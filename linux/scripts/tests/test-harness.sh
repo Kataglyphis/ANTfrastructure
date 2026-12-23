@@ -129,6 +129,8 @@ trap _t_tmp_cleanup EXIT
 # Subjects run `git config --global --add safe.directory`, which must never reach the host's ~/.gitconfig.
 if [ -z "${GIT_CONFIG_GLOBAL:-}" ]; then
   GIT_CONFIG_GLOBAL="$(t_mktemp)" && export GIT_CONFIG_GLOBAL
+  # The maintenance a commit starts in the background still writes .git while the fixture is read or removed.
+  printf '[maintenance]\n\tauto = false\n' > "${GIT_CONFIG_GLOBAL}"
 fi
 
 _t_fail() {
@@ -249,6 +251,16 @@ SH
 
 # t_is_elf <file>: true when the file starts with the ELF magic; Git Bash's own binaries are PE.
 t_is_elf() { if [ "$(head -c 4 "$1" 2>/dev/null | tail -c 3)" = ELF ]; then return 0; fi; return 1; }
+
+# t_cc_builds_elf: cc links an ELF; asked of its output, since the CI image's cc is a wrapper script.
+t_cc_builds_elf() {
+  local d rc=1
+  d="$(mktemp -d)" || return 1
+  printf 'int main(void) { return 0; }\n' > "${d}/p.c"
+  if cc -o "${d}/p" "${d}/p.c" >/dev/null 2>&1 && t_is_elf "${d}/p"; then rc=0; fi
+  rm -rf "${d}"
+  return "${rc}"
+}
 
 # t_zip <archive> <member>...: a zip of empty members, the wheel fixture the wheel gates read by name and member list.
 t_zip() {
@@ -562,6 +574,22 @@ t_assert_rc() {
   if [ "${rc}" = "${want}" ]; then _t_pass; else _t_fail "expected rc ${want}, got ${rc}: $*
 $(printf '%s
 ' "${out}" | tail -n 20)"; fi
+}
+
+# t_assert_container_only <script>...: on a host each stops at lib/container-guard.sh, before its work.
+t_assert_container_only() {
+  local _tco_script _tco_out _tco_rc
+  for _tco_script in "$@"; do
+    _T_RUN=$((_T_RUN + 1))
+    # Without the call it is not started: it would do its work here.
+    grep -qx 'require_container_run' "${_tco_script}" || { _t_fail "${_tco_script} does not call require_container_run"; continue; }
+    _tco_rc=0
+    _tco_out="$(env -u KATAGLYPHIS_IN_CONTAINER bash "${_tco_script}" 2>&1 < /dev/null)" || _tco_rc=$?
+    case "${_tco_rc} ${_tco_out##*$'\n'}" in
+      "2 error: ${_tco_script##*/} runs in the CI image only: "*) _t_pass ;;
+      *) _t_fail "${_tco_script} passes the guard's line on a host (exit ${_tco_rc}): ${_tco_out}" ;;
+    esac
+  done
 }
 
 # t_assert_grep <file> <ERE>, t_assert_no_grep <file> <ERE>: the file holds a matching line, or none; a miss prints the file.

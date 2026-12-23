@@ -150,5 +150,21 @@
   "replace": "    if _bypass_out=\"(no -o)\"; then",
   "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
   "why": "a configure probe that fails without sccache too had nothing to cache; counting it is the noise that hid real bypasses"
+ },
+ {
+  "id": "lib.compile-governor-nested-shares-the-slot",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ -z \"${KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED:-}\" ]; then\n  _governor_acquire",
+  "replace": "if true; then\n  _governor_acquire",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "an inner launcher waits for the slot its own parent holds; with every slot held that way nothing compiles until the limit"
+ },
+ {
+  "id": "lib.compile-governor-marks-its-children",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  export KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "without the mark an inner launcher cannot know that its parent already holds a slot"
  }
 ]

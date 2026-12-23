@@ -4,7 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_skip_unless "a native ELF C compiler" command -v cc
-t_skip_unless "an ELF host compiler" t_is_elf "$(command -v cc)"
+t_skip_unless "an ELF host compiler" t_cc_builds_elf
 SUBJECT="${TESTS_DIR}/../03-media/runtime/assemble-torch-app.sh"
 _T="$(t_mktemp -d)" || exit 1
 FIXTURE_PYTHON="$(command -v "${PREFLIGHT_PYTHON:-python3}")" || exit 1

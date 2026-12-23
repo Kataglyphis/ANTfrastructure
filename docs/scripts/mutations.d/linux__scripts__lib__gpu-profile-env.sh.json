@@ -1,0 +1,90 @@
+[
+ {
+  "id": "packaging.gpu-env-app-settings",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "\"${!KATAGLYPHIS_@}\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "an inherited KATAGLYPHIS_ setting could select another model or the CPU"
+ },
+ {
+  "id": "packaging.gpu-env-runtime-settings",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "\"${!ORT_@}\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "ORT_DYLIB_PATH or ORT_AMDGPU_EP_ROOT would load the image's runtime instead of the package's"
+ },
+ {
+  "id": "packaging.gpu-env-gstreamer-settings",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": " \"${!GST_@}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "a host GStreamer path would let a package pass without its own plugins"
+ },
+ {
+  "id": "packaging.gpu-env-loader-and-python",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "    LD_PRELOAD LD_AUDIT LD_DEBUG LD_DEBUG_OUTPUT ONNX_ROOT PYTHONHOME PYTHONPATH --",
+  "replace": "    LD_PRELOAD --",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "an injected library or a foreign Python path changes what the packaged program runs"
+ },
+ {
+  "id": "packaging.gpu-one-package",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "if [[ $# -ne 2 || ! -f \"$2\" ]]; then",
+  "replace": "if [[ $# -lt 2 || ! -f \"$2\" ]]; then",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "two candidates of one format must stop the check, not grade the first"
+ },
+ {
+  "id": "packaging.gpu-one-package-exists",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "if [[ $# -ne 2 || ! -f \"$2\" ]]; then",
+  "replace": "if [[ $# -ne 2 ]]; then",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "without nullglob an unmatched pattern stays a word, and no package would count as one"
+ },
+ {
+  "id": "packaging.gpu-image-download-untouched",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "    GPU_PACKAGE_IMAGE=\"$2/candidate.AppImage\"\n    cp -- \"$1\" \"$GPU_PACKAGE_IMAGE\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "a check must not change the artifact whose digest was recorded"
+ },
+ {
+  "id": "packaging.gpu-image-extract-env",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "env -u LD_PRELOAD -u LD_AUDIT -u APPIMAGE_EXTRACT_AND_RUN ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "APPIMAGE_EXTRACT_AND_RUN makes the AppImage start its program instead of unpacking"
+ },
+ {
+  "id": "packaging.gpu-image-launch-settings",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "  GPU_PACKAGE_ENV=(APPIMAGE_EXTRACT_AND_RUN=1 \"TMPDIR=$2/appimage-tmp\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "without these settings an AppImage needs FUSE, which the GPU host may lack"
+ },
+ {
+  "id": "packaging.gpu-open-resets-image",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "GPU_PACKAGE_IMAGE='' GPU_PACKAGE_ENV=()",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
+  "why": "a tarball opened after an AppImage must not start that image again"
+ },
+ {
+  "id": "packaging.gpu-packages-exists",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "  [[ -f \"$1\" ]] || { printf '%s: no such package\\n' \"$1\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a pattern without a match must fail by name, not when it is opened"
+ }
+]

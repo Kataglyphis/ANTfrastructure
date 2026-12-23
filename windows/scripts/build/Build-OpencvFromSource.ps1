@@ -26,6 +26,8 @@ function Invoke-OpencvGeneralPatches {
     # Source patches (idempotent git apply) -- see docs/windows-builds.md "Source Patch Policy".
     $patchDir = Join-Path $scriptAssetRoot 'patches'
     Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv\001-cmake-clang-cl-compat.patch') -SourceDir $mainSrc -Description 'opencv: cmake clang-cl/CUDA compat' -IgnoreWhitespace
+    # The bundled libpng 1.6.57 has CVE-2026-46675.
+    Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv\002-libpng-1.6.59.patch') -SourceDir $mainSrc -Description 'opencv: bundled libpng 1.6.59' -IgnoreWhitespace
     if ($contribSrc) {
         # cudafilters picks the x86 _mm_popcnt_u64 for any _MSC_VER; the fallthrough to __builtin_popcountll is a no-op on x64.
         Invoke-SourcePatch -PatchFile (Join-Path $patchDir 'opencv_contrib\002-arm64-cudafilters-popcount.patch') -SourceDir $contribSrc -Description 'opencv_contrib: cudafilters popcount for Windows ARM64'

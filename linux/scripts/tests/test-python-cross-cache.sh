@@ -15,7 +15,8 @@ for _f in python_cross_cache_wrap python_cross_sysconfig_dir python_cross_scrub_
   _src="$(t_fn_src "${BUILD_PY}" "${_f}")" || exit 1
   _fns+="${_src}"$'\n'
 done
-for _f in python_sysconfig_text_files python_scrub_sysconfig_cache python_sysconfig_names_cache; do
+for _f in python_sysconfig_text_files python_scrub_sysconfig_cache python_sysconfig_names_cache \
+          python_sysconfig_links_libpython python_sysconfig_file_clean; do
   _src="$(t_fn_src "${SCRUB_SH}" "${_f}")" || exit 1
   _fns+="${_src}"$'\n'
 done
@@ -64,9 +65,21 @@ _cfg="$(t_fn_src "${BUILD_PY}" _python_cross_configure)" || exit 1
 _order="$(printf '%s\n' "${_cfg}" | awk '/prepare_cross_target_env "/ {p = NR} /^  python_cross_cache_wrap( \|\| return \$\?)?$/ {w = NR} /^  \($/ {s = NR} END {print (p && w && s && p < w && w < s) ? "ordered" : "unordered"}')"
 t_assert_eq "ordered" "${_order}" "prepare, then wrap, then the configure subshell"
 
-t_case "both target variants scrub and verify their staged sysconfig, and each target dumps its stats"
 _payload="$(t_fn_src "${BUILD_PY}" build_cross_target_python_payload)" || exit 1
-t_assert_eq "2" "$(printf '%s\n' "${_payload}" | grep -c -F 'python_cross_finish_sysconfig' || true)" "free-threaded and GIL each call it"
+# <variant>: the real payload function with every step stubbed; prints what reached the finisher.
+_finished_variant() {
+  _bp "${_payload}
+for _f in _python_cross_configure _python_cross_build _python_cross_altinstall_staging _python_cross_install_staging \\
+          _python_cross_fixup_libdynload _python_cross_stage_into_compiler; do eval \"\${_f}() { :; }\"; done
+arch_deb_multiarch_triplet_for() { printf aarch64-linux-gnu; }
+build_deb_multiarch_triplet() { printf x86_64-linux-gnu; }
+python_cross_finish_sysconfig() { printf 'FINISHED %s\n' \"\$*\"; }
+PY_LDVERSION=3.15 PYTHON_VERSION=3.15.2 PY_VARIANT=$1
+build_cross_target_python_payload /src arm64"
+}
+t_case "both target variants finish their staged sysconfig, and each target dumps its stats"
+t_assert_eq "FINISHED arm64 aarch64-linux-gnu" "$(_finished_variant gil)" "the GIL tree"
+t_assert_eq "FINISHED arm64 aarch64-linux-gnu" "$(_finished_variant freethreaded)" "the free-threaded tree"
 _stage="$(t_fn_src "${BUILD_PY}" stage_requested_cross_python_payloads)" || exit 1
 t_assert_eq "1" "$(printf '%s\n' "${_stage}" | grep -c -F 'dump_compiler_cache_stats' || true)" "one stats dump per cross target"
 
@@ -95,31 +108,45 @@ _bp "python_cross_scrub_sysconfig '${_ft}' ${LAUNCHER}" > /dev/null
 t_assert_eq "" "$(grep -r -l -e sccache "${_ft}" || true)" "module and Makefile are both clean"
 t_assert_contains "$(cat "${_ft}/config-3.15t-aarch64-linux-gnu/Makefile")" "aarch64-linux-gnu-gcc" "the Makefile keeps its compiler"
 
+# <dir> <build_time_vars>: a cross sysconfig module with these values.
+_module() { mkdir -p "$1"; printf 'build_time_vars = %s\n' "$2" > "$1/_sysconfigdata__linux_aarch64-linux-gnu.py"; }
+
+# <name> <build_time_vars> <launcher>: the verify over one module with these values; PASSED means the stage goes on.
+_verified() {
+  _module "${_work}/$1" "$2"
+  _bp "python_cross_verify_sysconfig '${_work}/$1' '$3'; echo PASSED"
+}
+
 t_case "the verify fails while the launcher path survives, or a bare cache word does, and passes a clean tree"
-_left="${_work}/left"; mkdir -p "${_left}"
-printf '%s\n' "build_time_vars = {'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}" > "${_left}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_left}' ${LAUNCHER}; echo PASSED")"
+_out="$(_verified left "{'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}" "${LAUNCHER}")"
 t_assert_contains "${_out}" "names the compiler cache launcher" "the exact path is caught"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -F PASSED || true)" "a surviving path stops the stage"
-_bare="${_work}/bare"; mkdir -p "${_bare}"
-printf '%s\n' "build_time_vars = {'CC': 'sccache aarch64-linux-gnu-gcc'}" > "${_bare}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_bare}' ''; echo PASSED")"
+_out="$(_verified bare "{'CC': 'sccache aarch64-linux-gnu-gcc'}" '')"
 t_assert_contains "${_out}" "names a compiler cache launcher" "a bare word is caught with no launcher"
-_clean="${_work}/clean"; mkdir -p "${_clean}"
-printf '%s\n' "build_time_vars = {'CC': 'aarch64-linux-gnu-gcc'}" > "${_clean}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "python_cross_verify_sysconfig '${_clean}' ${LAUNCHER}; echo PASSED")"
+_out="$(_verified clean "{'CC': 'aarch64-linux-gnu-gcc', 'LIBPYTHON': ''}" "${LAUNCHER}")"
 t_assert_contains "${_out}" "PASSED" "a clean tree passes"
 
-t_case "a cross stage without its target module fails, and a present one comes out clean"
+t_case "the verify fails a cross tree whose LIBPYTHON is not empty, and names the value"
+_out="$(_verified linked "{'CC': 'aarch64-linux-gnu-gcc', 'LIBPYTHON': '-lpython3.15'}" '')"
+t_assert_contains "${_out}" "links libpython into everything built against it: 'LIBPYTHON': '-lpython3.15"
+t_assert_contains "${_out}" "ERR cross sysconfig under" "the stage stops"
+
 _stage_root="${_work}/stage"; mkdir -p "${_stage_root}"
-_out="$(_bp "PY_STAGE_ROOT='${_stage_root}'; python_cross_finish_sysconfig arm64 aarch64-linux-gnu; echo PASSED")"
-t_assert_contains "${_out}" "ERR cross stage for arm64 ships no" "a missing module is refused"
 _mod="${_stage_root}/arm64/usr/local/lib/python3.15/lib-dynload"
-mkdir -p "${_mod}"
-printf '%s\n' "build_time_vars = {'CC': 'sccache aarch64-linux-gnu-gcc', 'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}" > "${_mod}/_sysconfigdata__linux_aarch64-linux-gnu.py"
-_out="$(_bp "PY_STAGE_ROOT='${_stage_root}'; PY_CROSS_CACHE_LAUNCHER=${LAUNCHER}; python_cross_finish_sysconfig arm64 aarch64-linux-gnu; echo PASSED")"
-t_assert_contains "${_out}" "PASSED" "a present module is scrubbed and verified in place"
-t_assert_eq "" "$(grep -l -e sccache "${_mod}/_sysconfigdata__linux_aarch64-linux-gnu.py" || true)" "and names no cache"
+# <launcher>: the finisher over the arm64 stage; PASSED means the stage goes on.
+_finished() { _bp "PY_STAGE_ROOT='${_stage_root}'; PY_CROSS_CACHE_LAUNCHER=$1; python_cross_finish_sysconfig arm64 aarch64-linux-gnu; echo PASSED"; }
+
+t_case "a cross stage without its target module fails, and a present one comes out clean"
+t_assert_contains "$(_finished '')" "ERR cross stage for arm64 ships no" "a missing module is refused"
+_module "${_mod}" "{'CC': 'sccache aarch64-linux-gnu-gcc', 'CXX': '${LAUNCHER} aarch64-linux-gnu-g++'}"
+t_assert_contains "$(_finished "${LAUNCHER}")" "PASSED" "a present module is scrubbed and verified in place"
+t_assert_eq "" "$(grep -r -l -e sccache "${_mod}" || true)" "and names no cache"
+
+t_case "a cross stage whose module links libpython stops: its finisher runs the gate"
+_module "${_mod}" "{'CC': 'aarch64-linux-gnu-gcc', 'LIBPYTHON': '-lpython3.15'}"
+_out="$(_finished '')"
+t_assert_contains "${_out}" "ERR cross sysconfig under ${_mod}" "the gate names the tree"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -F PASSED || true)" "nothing runs after it"
 
 _run="$(awk '/^RUN /{blk = ""; inrun = 1} inrun {blk = blk $0 "\n"} inrun && $0 !~ /\\$/ {if (blk ~ /build_python\.sh/) printf "%s", blk; inrun = 0}' "${DOCKERFILE}")"
 t_case "the Python RUN keeps the sccache mount, the S3 secret and per-file core binds, and no ccache mount"

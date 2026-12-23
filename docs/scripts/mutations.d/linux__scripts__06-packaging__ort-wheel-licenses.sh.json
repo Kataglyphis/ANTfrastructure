@@ -10,34 +10,10 @@
  {
   "id": "package.ort-archive-notices",
   "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
-  "find": "  for name in LICENSE ThirdPartyNotices.txt; do\n    rules+=(--require",
-  "replace": "  for name in LICENSE; do\n    rules+=(--require",
+  "find": "  for name in LICENSE ThirdPartyNotices.txt; do\n    rules+=(\"${prefix%/}",
+  "replace": "  for name in LICENSE; do\n    rules+=(\"${prefix%/}",
   "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
-  "why": "Every archive must contain both original notice texts."
- },
- {
-  "id": "package.ort-appimage-notices",
-  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
-  "find": "  for name in LICENSE ThirdPartyNotices.txt; do\n    bash \"${_ORT_WHEEL_LICENSE_DIR}/verify-native-appimage-license.sh\"",
-  "replace": "  for name in LICENSE; do\n    bash \"${_ORT_WHEEL_LICENSE_DIR}/verify-native-appimage-license.sh\"",
-  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
-  "why": "A native AppImage must contain both original notice texts."
- },
- {
-  "id": "package.ort-appimage-failure",
-  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
-  "find": "\"${prefix:+${prefix%/}/}licenses/onnxruntime/${name}\" \"${bundle}/licenses/onnxruntime/${name}\" || return $?",
-  "replace": "\"${prefix:+${prefix%/}/}licenses/onnxruntime/${name}\" \"${bundle}/licenses/onnxruntime/${name}\" || true",
-  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
-  "why": "AppImage extraction or content failures remain fatal."
- },
- {
-  "id": "package.ort-appimage-root-prefix",
-  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
-  "find": "  [ \"$prefix\" != . ] || prefix=''",
-  "replace": "  :",
-  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
-  "why": "An AppImage whose payload is at the root must still check both safe paths."
+  "why": "Every package must contain both original notice texts."
  },
  {
   "id": "packaging.ort-restore-wrapper-mode",

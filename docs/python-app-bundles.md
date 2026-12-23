@@ -43,7 +43,7 @@ proven by moving the bundle elsewhere and running it again.
 
 `name`, `id`, `distribution`, `extras`, `data_env`, `data_dir`, `license_file` and `self_test` are required.
 The packagers read `description`, `publisher`, `homepage`, `license_file`, `icon`,
-`gui_script` and `msi_upgrade_code`.
+`gui_script` and `msi_upgrade_code`. [A Flatpak](python-app-flatpak.md) also needs `flatpak_id`.
 The Linux and Windows builders validate the declared project license before
 resetting an existing bundle, and stage its original text at `LICENSE`. A missing,
 empty or whitespace-only source fails. Linux copies carry
@@ -470,12 +470,13 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
 
 | Package | Built by | Started as |
 |---|---|---|
+| `<id>-<version>-<x86_64\|aarch64>.flatpak` | `python-app-package.sh --formats flatpak` | installed with `flatpak install --user`, `bin/<script>` started with `flatpak run`, removed again |
 | `<id>-<version>-linux-<x86_64\|aarch64>.tar.gz` | `python-app-package.sh` | unpacked, then `bin/<script>` |
 | `<id>_<version>_<amd64\|arm64>.deb` | `python-app-package.sh` | as root: installed with `dpkg -i`, started as `/usr/bin/<script>`, removed again, and `/opt/<id>` must then be gone. Without root (CI's uid 1001), the payload is unpacked with `dpkg-deb -x` instead |
 | `<id>-<version>-<x86_64\|aarch64>.AppImage` | `python-app-package.sh` | `APPIMAGE_EXTRACT_AND_RUN=1` (no FUSE in a container), started under a script's name |
 | `<id>-<version>-windows-<x64\|arm64>.zip` | `New-PythonAppPackage.ps1` | unpacked, then `<script>.exe`; an arm64 package on its device (below) |
-| `<id>-<version>-windows-<x64\|arm64>.msi` | `New-PythonAppPackage.ps1` | inside an elevated Windows container only: installed, the installed `<script>.exe` started, the system `PATH` checked, removed again, and the install folder must then be gone. Anywhere else (a developer's machine), an administrative unpack (`msiexec /a`) proves the payload without touching the machine |
-| `<id>-<version>-windows-<x64\|arm64>.msix` + `…-test-signing.cer` | `New-PythonAppPackage.ps1` | unpacked with `makeappx unpack`, then `<script>.exe`. Inside an elevated Windows container, the `.cer` is also trusted for a moment, `signtool verify /pa` must pass, and the root is removed again. Server Core cannot install an MSIX at all |
+| `<id>-<version>-windows-<x64\|arm64>.msi` | `New-PythonAppPackage.ps1` | in an elevated Windows container or on a hosted runner: installed, its `<script>.exe` started, the system `PATH` checked, removed, and the install folder must be gone. Anywhere else (a developer's machine), an administrative unpack (`msiexec /a`) proves the payload without touching the machine |
+| `<id>-<version>-windows-<x64\|arm64>.msix` + `…-test-signing.cer` | `New-PythonAppPackage.ps1` | unpacked with `makeappx unpack`, then `<script>.exe`. On such a machine, the `.cer` is also trusted for a moment, `signtool verify /pa` must pass, and the root is removed again. A hosted runner then installs it |
 
 Besides glibc, a Linux package takes only the GL dispatch libraries (`libGL`, `libEGL`, `libGLX`,
 `libOpenGL`) from the host, and a GPU package also the driver. The GL libraries stay with the host on purpose: the host's GPU driver plugs into
@@ -637,9 +638,6 @@ Measured in `:winarm64` on 2026-10-01 for OrchestrANT 0.0.29:
 
 - **An MSIX install test.** Server Core cannot install an MSIX, so the package is proven
   unpacked and by its signature; an install needs a client Windows host.
-- **flatpak.** The bundle needed glibc 2.43 before it carried its own. org.freedesktop.Platform 24.08 shipped an
-  older one; 26.08, the image's runtime since 2026-10-07, ships glibc 2.44 (`ldd --version` in
-  it), so that blocker is gone. No flatpak of a bundle has been built yet.
 - **Size.** OrchestrANT's core dependencies pull in Cython and matplotlib at runtime.
 
 ## Packaging and licence invariants

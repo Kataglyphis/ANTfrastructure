@@ -2,7 +2,7 @@
  {
   "id": "packaging.python-app-tar-license",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_python_app_package_license \"${OUT_DIR}/${name}.tar.gz\" \"${name}/LICENSE\" || return $?",
+  "find": "  verify_package \"${OUT_DIR}/${name}.tar.gz\" \"${name}\" || return $?",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
   "why": "The tar must contain the complete project license even when self-tests are disabled."
@@ -10,7 +10,7 @@
  {
   "id": "packaging.python-app-deb-license",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
+  "find": "  verify_package \"${output}\" \"opt/${APP_ID}\" || return $?",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
   "why": "The actual deb payload must contain the complete project license."
@@ -18,10 +18,10 @@
  {
   "id": "packaging.python-app-appimage-license",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  bash \"${SCRIPT_DIR}/verify-native-appimage-license.sh\" \"${output}\" \"${UNAME_ARCH}\" \"usr/lib/${APP_ID}/LICENSE\" \"${LICENSE_FILE}\" || return $?",
+  "find": "  verify_package \"${output}\" \"usr/lib/${APP_ID}\" || return $?",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
-  "why": "The built native AppImage must be checked by the shared extractor."
+  "why": "The finished AppImage must be checked like every other format."
  },
  {
   "id": "packaging.python-app-license-source",
@@ -50,7 +50,7 @@
  {
   "id": "packaging.deb-control-gpu-call",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || return $?",
+  "find": "  verify_gpu_package \"$1\" \"$2\" || return $?",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
   "why": "The Python DEB must verify the finished GPU payload before its license check."
@@ -58,15 +58,15 @@
  {
   "id": "packaging.deb-control-gpu-failure",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || return $?",
-  "replace": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || true",
+  "find": "  verify_gpu_package \"$1\" \"$2\" || return $?",
+  "replace": "  verify_gpu_package \"$1\" \"$2\" || true",
   "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
   "why": "A failed GPU payload verification must stop Python DEB packaging."
  },
  {
   "id": "packaging.deb-control-license-call",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
+  "find": "  verify_python_app_package_license \"$1\" \"$2/LICENSE\"",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
   "why": "The Debian control fixture must detect a removed license check."
@@ -74,8 +74,8 @@
  {
   "id": "packaging.deb-control-license-failure",
   "target": "linux/scripts/06-packaging/python-app-package.sh",
-  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
-  "replace": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || true",
+  "find": "  verify_package \"${output}\" \"opt/${APP_ID}\" || return $?",
+  "replace": "  verify_package \"${output}\" \"opt/${APP_ID}\" || true",
   "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
   "why": "A failed license check must preserve its status and stop packaging."
  },
@@ -86,5 +86,21 @@
   "replace": "ARTIFACT_ID=\"${APP_ID}\"",
   "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
   "why": "an AMD artifact must not collide with the CPU artifact"
+ },
+ {
+  "id": "packaging.python-app-flatpak-gpu",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "[ -z \"${required_provider}\" ] || err \"a GPU bundle has no Flatpak",
+  "replace": "true || err \"a GPU bundle has no Flatpak",
+  "test": "bash linux/scripts/tests/test-python-app-package-flatpak.sh",
+  "why": "A sandbox cannot see the host GPU runtime, so a GPU bundle must not become a Flatpak."
+ },
+ {
+  "id": "packaging.python-app-flatpak-wrapper-resolves-links",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "$(dirname \"$(readlink -f \"$0\")\")/bin/%s",
+  "replace": "$(dirname \"$0\")/bin/%s",
+  "test": "bash linux/scripts/tests/test-python-app-package-flatpak.sh",
+  "why": "/app/bin links into /app/lib, so the launcher must resolve the link to find its bundle."
  }
 ]

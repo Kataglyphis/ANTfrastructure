@@ -3,7 +3,7 @@
 
 # PYTHON_APP_GPU_FINISHED_BINARY_API=1
 
-# Wraps a python-app-bundle.sh folder as tar.gz, deb and AppImage, and starts each as a user would; see docs/python-app-bundles.md § Packages
+# Wraps a python-app-bundle.sh folder as tar.gz, deb, AppImage and Flatpak, and starts each as a user would; see docs/python-app-bundles.md § Packages
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +23,7 @@ RUN_TESTS=true
 WORK_DIR="${KATAGLYPHIS_PACKAGING_WORKDIR:-/tmp/packaging-work}/python-app"
 
 usage() {
-  printf 'usage: %s --bundle DIR [--repo-root DIR] [--config FILE] [--out-dir DIR] [--formats tar,deb,appimage] [--no-test] [--work-dir DIR]\n' "$0"
+  printf 'usage: %s --bundle DIR [--repo-root DIR] [--config FILE] [--out-dir DIR] [--formats tar,deb,appimage,flatpak] [--no-test] [--work-dir DIR]\n' "$0"
 }
 
 parse_python_app_args package "$@"
@@ -81,7 +81,7 @@ prove() {
 # This checks the declared project text, not the completeness of bundled dependency licenses.
 verify_python_app_package_license() {
   local artifact="${1:?artifact required}" member="${2:?license member required}"
-  python3 "${SCRIPT_DIR}/../verify_package_license.py" "${artifact}" --require "${member}=${LICENSE_FILE}"
+  bash "${SCRIPT_DIR}/verify-package-licenses.sh" "${artifact}" "${member}=${LICENSE_FILE}"
 }
 
 verify_gpu_package() {
@@ -90,15 +90,20 @@ verify_gpu_package() {
     --wheel-dir "${ORT_CHAIN_WHEEL_DIR:-/opt/onnxruntime-wheels}" --artifact "$1" --prefix "$2"
 }
 
+# verify_package PACKAGE BUNDLE_DIR: what every finished package has to pass before its self-test.
+verify_package() {
+  app_packaging_assert_artifact "$1" || return $?
+  verify_gpu_package "$1" "$2" || return $?
+  verify_python_app_package_license "$1" "$2/LICENSE"
+}
+
 package_tar() {
   local name="${ARTIFACT_ID}-${VERSION}-linux-${UNAME_ARCH}" stage test_dir
   stage="${WORK_DIR}/tar"
   rm -rf "${stage}" && mkdir -p "${stage}"
   cp -a "${BUNDLE}" "${stage}/${name}"
   tar -C "${stage}" -czf "${OUT_DIR}/${name}.tar.gz" "${name}"
-  app_packaging_assert_artifact "${OUT_DIR}/${name}.tar.gz"
-  verify_gpu_package "${OUT_DIR}/${name}.tar.gz" "${name}" || return $?
-  verify_python_app_package_license "${OUT_DIR}/${name}.tar.gz" "${name}/LICENSE" || return $?
+  verify_package "${OUT_DIR}/${name}.tar.gz" "${name}" || return $?
   test_dir="${WORK_DIR}/tar-test"
   rm -rf "${test_dir}" && mkdir -p "${test_dir}"
   tar -C "${test_dir}" -xzf "${OUT_DIR}/${name}.tar.gz"
@@ -135,9 +140,7 @@ package_deb() {
     "${MAINTAINER}" "${depends}" "${APP_NAME}" "${DESCRIPTION}" "${HOMEPAGE}"
   chmod 0755 "${root}/DEBIAN"
   dpkg-deb --root-owner-group -Zgzip --build "${root}" "${output}" > /dev/null
-  app_packaging_assert_artifact "${output}"
-  verify_gpu_package "${output}" "opt/${APP_ID}" || return $?
-  verify_python_app_package_license "${output}" "opt/${APP_ID}/LICENSE" || return $?
+  verify_package "${output}" "opt/${APP_ID}" || return $?
   [ "${RUN_TESTS}" = true ] || return 0
   if [ "$(id -u)" -eq 0 ] || sudo -n true > /dev/null 2>&1; then
     app_packaging_run_privileged_cmd dpkg -i "${output}" > /dev/null
@@ -174,13 +177,39 @@ EOF
     "${appdir}/${APP_ID}.desktop" "${APP_ID}" "${APP_NAME}" "AppRun" "${APP_ID}"
   cp "${ICON}" "${appdir}/${APP_ID}.png"
   APPIMAGE_EXTRACT_AND_RUN=1 NO_APPSTREAM=1 ARCH="${UNAME_ARCH}" "${tool}" ${runtime_file:+--runtime-file "${runtime_file}"} "${appdir}" "${output}" > /dev/null
-  app_packaging_assert_artifact "${output}"
-  verify_gpu_package "${output}" "usr/lib/${APP_ID}" || return $?
-  bash "${SCRIPT_DIR}/verify-native-appimage-license.sh" "${output}" "${UNAME_ARCH}" "usr/lib/${APP_ID}/LICENSE" "${LICENSE_FILE}" || return $?
+  verify_package "${output}" "usr/lib/${APP_ID}" || return $?
   link="${WORK_DIR}/appimage-test/${SELF_TEST[0]}"
   mkdir -p "$(dirname "${link}")" "${WORK_DIR}/appimage-run" && ln -sf "${output}" "${link}"
   # Extract-and-run needs no FUSE, which a container lacks; its temp dir is the root ORT must come from.
   APPIMAGE_EXTRACT_AND_RUN=1 TMPDIR="${WORK_DIR}/appimage-run" prove "${WORK_DIR}/appimage-run" "${link}" "${SELF_TEST[@]:1}"
+}
+
+# Opt-in: it needs app.json's flatpak_id and a privileged container, since flatpak-builder sandboxes with bubblewrap.
+package_flatpak() {
+  local staging="${WORK_DIR}/flatpak-bundle" built="${WORK_DIR}/flatpak-out" matrix_arch flatpak_id package
+  local output="${OUT_DIR}/${ARTIFACT_ID}-${VERSION}-${UNAME_ARCH}.flatpak"
+  [ -z "${required_provider}" ] || err "a GPU bundle has no Flatpak: the sandbox does not see the host's GPU runtime"
+  flatpak_id="$(app flatpak_id)"
+  [ -n "${flatpak_id}" ] || err "a Flatpak needs a reverse-DNS flatpak_id in app.json, such as io.github.owner.app"
+  [ -n "${ICON}" ] || err "a Flatpak needs an icon; app.json names none"
+  case "${UNAME_ARCH}" in x86_64) matrix_arch=x64 ;; aarch64) matrix_arch=arm64 ;; *) err "no Flatpak for ${UNAME_ARCH}" ;; esac
+  rm -rf "${staging}" "${built}" && mkdir -p "${staging}" "${built}"
+  cp -a "${BUNDLE}/." "${staging}/"
+  # The hub's Flatpak packager runs a file at the bundle's root.
+  printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/bin/%s" "$@"\n' "${GUI_SCRIPT}" > "${staging}/${APP_ID}-flatpak"
+  chmod 0755 "${staging}/${APP_ID}-flatpak"
+  app_packaging_ensure_flatpak_runtime
+  APP_PACKAGING_BUNDLE_DIR="${staging}" APP_PACKAGING_BINARY_NAME="${APP_ID}-flatpak" APP_PACKAGING_VERSION="${VERSION}" \
+    APP_PACKAGING_APP_ID="${flatpak_id}" APP_PACKAGING_ICON_FILE="${ICON}" APP_PACKAGING_OUT_DIR="${built}" \
+    APP_PACKAGING_COMMENT="${DESCRIPTION}" KATAGLYPHIS_FLATPAK_FINISH_ARGS="$(app flatpak_finish_args)" \
+    app_packaging_package_linux_bundle_flatpak "${matrix_arch}" "${APP_NAME}"
+  mv "${built}"/*.flatpak "${output}"
+  package="$(app_packaging_sanitize_package_name "${APP_NAME}")"
+  verify_package "${output}" "files/lib/${package}" || return $?
+  [ "${RUN_TESTS}" = true ] || return 0
+  app_packaging_flatpak_install_user "${output}" > /dev/null || err "the Flatpak does not install"
+  prove "/app/lib/${package}" flatpak run --user "--command=/app/lib/${package}/bin/${SELF_TEST[0]}" "${flatpak_id}" "${SELF_TEST[@]:1}"
+  flatpak uninstall --user -y --noninteractive "${flatpak_id}" > /dev/null
 }
 
 IFS=',' read -r -a wanted <<< "${FORMATS}"
@@ -190,7 +219,8 @@ for format in "${wanted[@]}"; do
     tar) package_tar ;;
     deb) package_deb ;;
     appimage) package_appimage ;;
-    *) err "unknown format '${format}' (tar, deb, appimage)" ;;
+    flatpak) package_flatpak ;;
+    *) err "unknown format '${format}' (tar, deb, appimage, flatpak)" ;;
   esac
 done
 info "packages ready in ${OUT_DIR}"

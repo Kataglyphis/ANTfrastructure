@@ -305,16 +305,15 @@ ONNX Runtime or IREE's LLVM gets about three times the jobs.
 
 **Traps.** Every child the launcher starts gets `9>&-`. The slot fd must not reach a sccache server that
 the client autostarts, or that server holds the slot for good. The slot opens read-only through
-`command exec`, without a `2>` on it. A redirection on a bare `exec` stays on the shell, and one there
-swallowed every compiler message in the first draft. `flock` needs no write access, so builds that run
-as different uids share the slots.
+`command exec`, without a `2>` on it. A redirection on a bare `exec` stays on the shell and swallows
+every compiler message. `flock` needs no write access, so builds that run as different uids share the
+slots. A launcher under a launcher shares its parent's slot through `KATAGLYPHIS_COMPILE_GOVERNOR_ADMITTED`.
 
 **What it does not cover:** linkers and anything that does not go through the launcher, a compile's
 memory after it was admitted, and the runtime lane's QEMU builds. Their `TARGETARCH` gives them their own
 `sccache-<arch>` cache mount, so their slots are separate. Tests:
 `linux/scripts/tests/test-compile-governor.sh` runs real concurrent launchers against real `flock` slots.
-The first chain that runs it validates the peak: read the resource monitor's `compilers` and
-`mem_used_mb` columns.
+The resource monitor's `compilers` and `mem_used_mb` columns show the peak.
 
 ## How to tune safely (procedure for an agent)
 

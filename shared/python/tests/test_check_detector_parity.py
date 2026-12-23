@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """check_detector_parity.py against a fake detector run as a real subprocess, with the hub's real verifiers."""
 
+import contextlib
+import hashlib
+import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -138,6 +142,104 @@ class Parity(unittest.TestCase):
             parity.check_parity(self.root, self.root, "cuda", "0", self.root,
                                 lambda *a: launched.append(a) or [], run)
         self.assertEqual(launched, [])
+
+
+MODEL_FILES = ("deim_dfine_n_coco.onnx", "deim_dfine_n_coco.LICENSE", "deim_dfine_n_coco.NOTICE")
+
+
+class Package(unittest.TestCase):
+    """A product's extracted package and its repository, whose OxidANT sources lie in a submodule."""
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.repo, self.stage = self.root / "repo", self.root / "installed app"
+        hub = self.repo / "third_party/ANTfrastructure"
+        for name in (parity.MODEL_CHECK, parity.COMPARATOR, parity.INTERVALS, "linux/scripts/lib/fetch-data-lock.py"):
+            (hub / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(HUB / name, hub / name)
+        (hub / parity.DXGI).parent.mkdir(parents=True)
+        (hub / parity.DXGI).write_text('import sys\nsys.exit(sys.argv[1:] != ["--vendor", "amd", "--index", "3"])\n')
+        oxidant = self.repo / "third_party/OxidANT"
+        self.photo = oxidant / "crates/inference/tests/fixtures/two_cats.jpg"
+        self.lock = oxidant / "resources/models/models.lock"
+        self.models = self.stage / "resources/models"
+        app, runtime = self.stage / "app.exe", self.stage / "onnxruntime.dll"
+        for path, text in ((self.photo, "photo"), (app, FAKE), (runtime, "ort")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.models.mkdir(parents=True)
+        self.lock.parent.mkdir(parents=True)
+        for name in MODEL_FILES:
+            (self.models / name).write_text(name)
+        digests = {name: hashlib.sha256(name.encode()).hexdigest() for name in MODEL_FILES}
+        self.lock.write_text("".join(f"{sha} {name} https://example.invalid/{name}\n" for name, sha in digests.items()))
+        self.commands: list[list[str]] = []
+        self.product = parity.Product("demo", "app.exe", self.command, "third_party/OxidANT",
+                                      {"KATAGLYPHIS_ONNX_BACKEND": "ort"})
+        for patcher in (patch.object(parity, "FIXTURE_SHA256", hashlib.sha256(b"photo").hexdigest()),
+                        patch.dict(os.environ, {"FAKE_WANT_BACKEND": "ort", "RUNNER_TEMP": str(self.root)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def command(self, executable: Path, photo: Path, output: Path, repeat: Path, profile: Path) -> list[str]:
+        self.commands.append([str(executable), str(photo)])
+        return [sys.executable, "-I", str(executable), str(output), str(repeat), str(profile)]
+
+    def check(self, device: str = "directml", index: str = "3") -> Path:
+        return parity.check_package(self.product, self.stage, device, index, self.repo, self.root)
+
+    def test_the_packaged_executable_runs_three_times_on_the_locked_model(self) -> None:
+        work = self.check()
+        self.assertEqual(self.commands, [[str(self.stage / "app.exe"), str(self.photo)]] * 3)
+        self.assertTrue(work.name.startswith("demo-windows-parity-"))
+        self.check("cuda", "0")
+
+    def test_a_changed_input_blocks_before_any_run(self) -> None:
+        for path in (*(self.models / name for name in MODEL_FILES), self.photo):
+            original = path.read_bytes()
+            path.write_text("changed")
+            with self.subTest(changed=path.name), self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                self.check()
+            path.write_bytes(original)
+        for path in (self.photo, self.lock, self.stage / "app.exe", self.stage / "onnxruntime.dll",
+                     self.repo / "third_party/ANTfrastructure" / parity.MODEL_CHECK):
+            moved = path.rename(path.with_name(path.name + ".away"))
+            with self.subTest(missing=path.name), self.assertRaisesRegex(ValueError, "missing"):
+                self.check()
+            moved.rename(path)
+        for device, index in (("directml", "2"), ("directml", "03"), ("cpu", "0")):
+            with (self.subTest(device=device, index=index),
+                  self.assertRaises((ValueError, subprocess.CalledProcessError))):
+                self.check(device, index)
+        self.assertEqual(self.commands, [])
+
+    def test_the_lock_names_the_model_files(self) -> None:
+        for name in MODEL_FILES:
+            (self.models / name).rename(self.models / f"new-{name}")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.check()
+        self.lock.write_text(self.lock.read_text().replace(" deim", " new-deim"))
+        self.check()
+
+    def test_the_command_line_reports_each_failure(self) -> None:
+        arguments = [str(self.stage), "--device", "directml", "--directml-index"]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(parity.main(self.product, self.repo, [*arguments, "3"]), 0)
+        self.assertIn("demo-windows-parity-", said.getvalue())
+        for name, value, index in (("FAKE_FAIL", "gpu2", "3"), ("FAKE_X", "x", "2")):
+            with (self.subTest(name=name), patch.dict(os.environ, {name: value}), self.assertRaises(SystemExit) as end,
+                  contextlib.redirect_stderr(io.StringIO()) as said):
+                parity.main(self.product, self.repo, [*arguments, index])
+            self.assertEqual(end.exception.code, 1)
+            self.assertIn("Windows detector parity failed: ", said.getvalue())
+
+    def test_a_child_that_hangs_fails_the_check(self) -> None:
+        with (patch.object(parity, "run_process", side_effect=subprocess.TimeoutExpired("app", 180)) as child,
+              self.assertRaises(subprocess.TimeoutExpired)):
+            self.check()
+        self.assertEqual(child.call_args.kwargs["timeout"], 180)
 
 
 if __name__ == "__main__":

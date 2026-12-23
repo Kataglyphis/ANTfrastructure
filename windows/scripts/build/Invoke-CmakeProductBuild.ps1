@@ -44,6 +44,14 @@ param(
     [ValidateRange(0, 1024)][int]$ParallelJobs = 0,
     [switch]$StageTests,
     [switch]$WarningCensus,
+    # Past a failed critical step too, so one local run lists every failure; the exit code is still 1.
+    [switch]$ContinueOnError,
+    # Instruments Tests.Row with Coverage.ConfigureArgs and reports its test run's line cover; needs a Coverage section.
+    [switch]$Coverage,
+    # Builds Pgo.Row instrumented, runs Pgo.Train and merges its profiles into Pgo.Profile; nothing is packaged.
+    [switch]$PgoTrain,
+    # The profile -PgoTrain writes and a build reads, instead of Pgo.Profile.
+    [string]$PgoProfile = '',
     [hashtable]$HookArguments = @{}
 )
 

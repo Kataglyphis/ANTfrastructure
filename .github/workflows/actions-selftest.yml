@@ -504,11 +504,11 @@ jobs:
           '@ | Set-Content -LiteralPath (Join-Path $good 'Selftest.Tests.ps1') -Encoding utf8
           "throw 'discovery broke'" | Set-Content -LiteralPath (Join-Path $broken 'Broken.Tests.ps1') -Encoding utf8
 
+      # No version: the default reads versions.env, as every consumer's call does.
       - name: run-pester-suite (modern Pester)
         uses: ./.github/actions/run-pester-suite
         with:
           path: ${{ runner.temp }}/selftest-pester-modern/Selftest.Tests.ps1
-          version: ${{ steps.modern-pester.outputs.version }}
 
       - name: run-pester-suite on a file that breaks in discovery
         id: broken-pester

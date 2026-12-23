@@ -298,6 +298,18 @@ t_assert_contains "$(cat "${_manifest}")" "\"runtime-version\": \"26.08\""
 t_assert_contains "$(cat "${_manifest}")" "\"command\": \"${PROJECT}\""
 t_assert_contains "$(cat "${_manifest}")" "\"path\": \"${FLATPAK_WORK}/cmake-install/source/app\""
 
+# The finish args of a manifest, one per line; a manifest that is not JSON prints nothing.
+_finish_of() { python3 -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["finish-args"]))' "$1"; }
+
+t_case "package_cmake_install_flatpak: the app is granted the display, GPU and network"
+t_assert_eq "$(printf '%s\n' --share=network --socket=wayland --socket=fallback-x11 --device=dri)" "$(_finish_of "${_manifest}")"
+
+t_case "package_cmake_install_flatpak: the knob reaches the JSON manifest too"
+_call KATAGLYPHIS_FLATPAK_FINISH_ARGS=--filesystem=home -- app_packaging_package_cmake_install_flatpak \
+  "${_bdir}" "${_odir}" "${APP_ID}" "${PROJECT}" "v1"
+_manifest="${FLATPAK_WORK}/cmake-install/${APP_ID}.json"
+t_assert_contains "$(_finish_of "${_manifest}")" "--filesystem=home"
+
 t_case "package_cmake_install_flatpak: the PROJECT-named install files are renamed to the APP ID"
 # flatpak resolves by app id; a project-named .desktop is a silently iconless, unlaunchable app.
 _stage="${FLATPAK_WORK}/cmake-install/source/app"
@@ -362,5 +374,35 @@ printf 'x' > "${_work}/skel-rt/.local/share/appimagekit/${_rt}"
 t_assert_eq "${_work}/home-rt/.local/share/appimagekit/${_rt}" "$(_runtime "${_work}/home-rt" "${_work}/skel-rt")" "HOME first"
 t_assert_eq "${_work}/skel-rt/.local/share/appimagekit/${_rt}" "$(_runtime "${_work}/home-none" "${_work}/skel-rt")" "the skeleton next"
 t_assert_eq "" "$(_runtime "${_work}/home-none" "${_work}/skel-none")" "none: appimagetool is left to fetch one"
+
+t_case "flatpak_install_user: installs on a private bus it stops again, and fails without one"
+_busbin="${_work}/bus-bin"
+mkdir -p "${_busbin}"
+cat > "${_busbin}/dbus-daemon" <<'STUB'
+#!/usr/bin/env bash
+[ "${STUB_DBUS_SILENT:-0}" = 1 ] && exit 1
+sleep 30 > /dev/null 2>&1 &
+echo "$!" > "${STUB_BUS_PID_FILE}"
+printf 'unix:path=/stub/bus\n%s\n' "$!"
+STUB
+cat > "${_busbin}/flatpak" <<'STUB'
+#!/usr/bin/env bash
+printf 'bus=%s %s\n' "${DBUS_SYSTEM_BUS_ADDRESS:-unset}" "$*"
+exit "${STUB_INSTALL_RC:-0}"
+STUB
+chmod +x "${_busbin}/dbus-daemon" "${_busbin}/flatpak"
+_install_user() {
+  PATH="${_busbin}:${PATH}" STUB_BUS_PID_FILE="${_work}/bus.pid" \
+    bash -c 'source "$1"; app_packaging_flatpak_install_user /x/app.flatpak' _ "${LIB}" 2>&1
+}
+OUT="$(_install_user)"; rc=$?
+t_assert_eq "0" "${rc}"
+t_assert_contains "${OUT}" 'bus=unix:path=/stub/bus install --user -y --noninteractive /x/app.flatpak'
+t_assert_eq "dead" "$(sleep 0.3; t_pid_state "$(cat "${_work}/bus.pid")")" "the private bus is stopped"
+OUT="$(STUB_INSTALL_RC=3 _install_user)"; rc=$?
+t_assert_eq "3" "${rc}" "the install's verdict is the function's"
+OUT="$(STUB_DBUS_SILENT=1 _install_user)"; rc=$?
+t_assert_eq "1" "${rc}"
+t_assert_contains "${OUT}" 'no private D-Bus'
 
 t_summary

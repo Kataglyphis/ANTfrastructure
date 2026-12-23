@@ -170,10 +170,8 @@ function Assert-MsiOrtFamily {
         if (-not (Test-PackageOrtFamilyName $leaf)) { continue }
         Add-PackageOrtFamilyName -Name $leaf -Allowed $Allowed -Seen $Seen -Context 'MSI ORT family'
     }
-    foreach ($item in $Allowed) {
-        $relative = (Join-PackagePath -Directory $Directory -Leaf $item)
-        $null = Get-MsiInstalledFileId -Path $Path -RelativePath $relative -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
-    }
+    $relative = @($Allowed | ForEach-Object { Join-PackagePath -Directory $Directory -Leaf $_ })
+    $null = Get-MsiInstalledFileId -Path $Path -RelativePath $relative -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
 }
 
 function Assert-ArchiveOrtFamily {
@@ -210,4 +208,29 @@ function Assert-PackageOrtFamily {
     if ($seen.Count -ne $allowed.Count) { throw 'package is missing a required ORT family file' }
 }
 
-Export-ModuleMember -Function Assert-PackageBinary, Get-PackageOrtProviderNames, Assert-PackageOrtProviderSet, Assert-PackageOrtFamily
+function Assert-PackagePayload {
+    <#
+    .SYNOPSIS
+        Fails unless a finished ZIP, MSIX or MSI holds every given file unchanged and no other ONNX Runtime DLL.
+    .PARAMETER File
+        Path in the program's folder -> the proven source file.
+    .PARAMETER Prefix
+        What an archive puts before the program's folder, such as 'app-1.0/'.
+    .PARAMETER MsiRoot
+        The MSI's Directory row of the program's folder, which must have the name MsiRootName if that is given.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$File, [string]$Prefix = '',
+        [string]$MsiRoot = '', [string]$MsiRootName = '')
+    $installed = [string[]]@($File.Keys)
+    $family = @($installed | Where-Object { Test-PackageOrtFamilyName ($_ -split '/')[-1] })
+    $folder = @($family -replace '/?[^/]*$', '' | Sort-Object -Unique)
+    if ($folder.Count -ne 1) { throw "the files for $Path must name its ONNX Runtime DLLs, all in one folder" }
+    $root = @{ RootDirectoryId = $MsiRoot; RootDirectoryName = $MsiRootName }
+    Assert-PackageOrtFamily -Path $Path -Directory "$Prefix$($folder[0])".TrimEnd('/') -Name @($family -replace '^.*/', '') @root
+    $member = @(if ([IO.Path]::GetExtension($Path) -ieq '.msi') { Get-MsiInstalledFileId -Path $Path -RelativePath $installed @root }
+        else { $installed | ForEach-Object { "$Prefix$_" } })
+    Assert-PackageBinary -Path $Path -Member $member -SourcePath @($File.Values)
+}
+
+Export-ModuleMember -Function Assert-PackageBinary, Get-PackageOrtProviderNames, Assert-PackageOrtProviderSet, Assert-PackageOrtFamily, Assert-PackagePayload

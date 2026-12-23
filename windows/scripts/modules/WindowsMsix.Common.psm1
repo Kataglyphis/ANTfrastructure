@@ -68,6 +68,18 @@ function Resolve-WindowsSdkToolPath {
   return $null
 }
 
+function Invoke-SdkTool {
+  <#
+    .SYNOPSIS
+      Runs one Windows SDK tool, such as makeappx.exe or signtool.exe, and throws when it is missing or fails.
+  #>
+  param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string[]]$Arguments)
+  $exe = Resolve-WindowsSdkToolPath -ToolName $Tool -OverridePath ''
+  if (-not $exe) { throw "$Tool not found; it comes with the Windows SDK" }
+  & $exe @Arguments
+  if ($LASTEXITCODE -ne 0) { throw "$Tool $($Arguments[0]) failed (exit $LASTEXITCODE)" }
+}
+
 function ConvertTo-XmlEscapedText {
   param([AllowNull()][string]$Value)
 
@@ -558,4 +570,4 @@ function ConvertTo-XmlSafeText { param($Text) return ConvertTo-XmlEscapedText -V
 
 function New-TransparentImage { param($Path,$Width,$Height) return New-TransparentPng -Path $Path -Width $Width -Height $Height }
 
-Export-ModuleMember -Function Resolve-WindowsSdkToolPath, Expand-XmlTemplateTokens, New-TransparentPng, Get-WindowsSdkToolPath, ConvertTo-XmlSafeText, New-TransparentImage, Get-PackageVersion, Invoke-MsixPackage, Resolve-WixExe, New-WixPayloadFragment, Invoke-MsiPackage, Resolve-PackageLicense, Copy-PackageLicense, Write-MsixStageAssets, Read-MsixLogo, Invoke-PackagerTool, Assert-PackagerInput, New-PackagerParentDirectory
+Export-ModuleMember -Function Resolve-WindowsSdkToolPath, Invoke-SdkTool, Expand-XmlTemplateTokens, New-TransparentPng, Get-WindowsSdkToolPath, ConvertTo-XmlSafeText, New-TransparentImage, Get-PackageVersion, Invoke-MsixPackage, Resolve-WixExe, New-WixPayloadFragment, Invoke-MsiPackage, Resolve-PackageLicense, Copy-PackageLicense, Write-MsixStageAssets, Read-MsixLogo, Invoke-PackagerTool, Assert-PackagerInput, New-PackagerParentDirectory

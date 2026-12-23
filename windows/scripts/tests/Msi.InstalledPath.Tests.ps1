@@ -3,6 +3,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Duplicate filenames need the installed directory, not the first File-table row.
+Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/tests/WindowsMsiDatabase.Fixture.psm1') -Force -DisableNameChecking
 foreach ($module in 'WindowsMsiLicense.Common', 'WindowsPackageBinary.Common') {
     Import-Module (Join-Path (Get-RepoRoot) "windows/scripts/modules/$module.psm1") -Force -DisableNameChecking
 }
@@ -31,6 +32,8 @@ Describe 'MSI installed-path mapping' {
         Assert-Equal 'gpu' (Resolve-MsiInstalledFileId -RelativePath 'AccelerANTgine\bin\onnxruntime.dll' -Files $files -Components $components -Directories $directories)
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'OtherProduct/bin/onnxruntime.dll' -Files $files -Components $components -Directories $directories } -MessagePattern 'matched 0 rows'
         Assert-Equal 'ort' (Resolve-MsiInstalledFileId -RelativePath 'licenses/onnxruntime/LICENSE' -RootDirectoryId app -RootDirectoryName AccelerANTgine -Files $files -Components $components -Directories $directories)
+        $several = @(Resolve-MsiInstalledFileId -RelativePath 'licenses/other/LICENSE', 'bin/onnxruntime.dll', 'licenses/onnxruntime/license' -RootDirectoryId app -Files $files -Components $components -Directories $directories)
+        Assert-Equal 'other,gpu,ort' ($several -join ',') 'one id per path, in input order'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId otherdir -Files $files -Components $components -Directories $directories } -MessagePattern 'matched 0 rows'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId app -RootDirectoryName OtherProduct -Files $files -Components $components -Directories $directories } -MessagePattern 'expected'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId missing -Files $files -Components $components -Directories $directories } -MessagePattern 'missing MSI root directory'
@@ -74,29 +77,19 @@ Describe 'MSI installed-path mapping' {
         It 'reads the installed path from actual MSI database tables' {
             Invoke-InTestDir { param($dir)
                 $msi = Join-Path $dir 'paths.msi'
-                & (Get-Module WindowsMsiLicense.Common) { param($path)
-                    Invoke-WithMsiLicenseDatabase -Path $path -Mode 3 -Body {
-                        param($database)
-                        foreach ($sql in @(
-                            'CREATE TABLE `Directory` (`Directory` CHAR(72) NOT NULL, `Directory_Parent` CHAR(72), `DefaultDir` CHAR(255) NOT NULL PRIMARY KEY `Directory`)',
-                            'CREATE TABLE `Component` (`Component` CHAR(72) NOT NULL, `Directory_` CHAR(72) NOT NULL PRIMARY KEY `Component`)',
-                            'CREATE TABLE `File` (`File` CHAR(72) NOT NULL, `FileName` CHAR(255) NOT NULL, `Component_` CHAR(72) NOT NULL PRIMARY KEY `File`)',
-                            'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''root'', NULL, ''SourceDir'')',
-                            'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''licenses'', ''root'', ''licenses'')',
-                            'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''ort'', ''licenses'', ''onnxruntime'')',
-                            'INSERT INTO `Component` (`Component`, `Directory_`) VALUES (''ortc'', ''ort'')',
-                            'INSERT INTO `Component` (`Component`, `Directory_`) VALUES (''otherc'', ''licenses'')',
-                            'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''ortlicense'', ''LICENSE'', ''ortc'')',
-                            'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''ortprovider'', ''ONNXP~1.DLL|onnxruntime_providers_shared.dll'', ''ortc'')',
-                            'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''otherlicense'', ''LICENSE'', ''otherc'')'
-                        )) {
-                            $view = $database.OpenView($sql)
-                            try { $null = $view.Execute(); $null = $view.Close() }
-                            finally { Clear-MsiLicenseComReference $view }
-                        }
-                        $null = $database.Commit()
-                    }
-                } $msi
+                Invoke-TestMsiStatement -Path $msi -Create -Statement @(
+                    'CREATE TABLE `Directory` (`Directory` CHAR(72) NOT NULL, `Directory_Parent` CHAR(72), `DefaultDir` CHAR(255) NOT NULL PRIMARY KEY `Directory`)'
+                    'CREATE TABLE `Component` (`Component` CHAR(72) NOT NULL, `Directory_` CHAR(72) NOT NULL PRIMARY KEY `Component`)'
+                    'CREATE TABLE `File` (`File` CHAR(72) NOT NULL, `FileName` CHAR(255) NOT NULL, `Component_` CHAR(72) NOT NULL PRIMARY KEY `File`)'
+                    'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''root'', NULL, ''SourceDir'')'
+                    'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''licenses'', ''root'', ''licenses'')'
+                    'INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES (''ort'', ''licenses'', ''onnxruntime'')'
+                    'INSERT INTO `Component` (`Component`, `Directory_`) VALUES (''ortc'', ''ort'')'
+                    'INSERT INTO `Component` (`Component`, `Directory_`) VALUES (''otherc'', ''licenses'')'
+                    'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''ortlicense'', ''LICENSE'', ''ortc'')'
+                    'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''ortprovider'', ''ONNXP~1.DLL|onnxruntime_providers_shared.dll'', ''ortc'')'
+                    'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''otherlicense'', ''LICENSE'', ''otherc'')'
+                )
                 Assert-Equal 'ortlicense' (Get-MsiInstalledFileId -Path $msi -RelativePath 'licenses/onnxruntime/LICENSE')
                 Assert-Equal 'ortlicense' (Get-MsiInstalledFileId -Path $msi -RelativePath 'onnxruntime/LICENSE' -RootDirectoryId licenses -RootDirectoryName licenses)
                 $mapped = @(Get-MsiInstalledFileId -Path $msi -RelativePath @('onnxruntime/LICENSE', 'onnxruntime/onnxruntime_providers_shared.dll') -RootDirectoryId licenses -RootDirectoryName licenses)
@@ -112,14 +105,7 @@ Describe 'MSI installed-path mapping' {
                 Assert-Throws { Assert-PackageOrtProviderSet -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName Other -Expected 'onnxruntime_providers_shared.dll' -Label MSI } -MessagePattern 'expected'
                 Assert-PackageOrtFamily -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses -Name 'onnxruntime_providers_shared.dll'
                 Assert-Throws { Get-MsiInstalledFileId -Path $msi -RelativePath 'LICENSE' } -MessagePattern 'matched 2 rows'
-                & (Get-Module WindowsMsiLicense.Common) { param($path)
-                    Invoke-WithMsiLicenseDatabase -Path $path -Mode 1 -Body {
-                        param($database)
-                        $view = $database.OpenView('INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''duplicate'', ''onnxruntime_providers_shared.dll'', ''ortc'')')
-                        try { $null = $view.Execute(); $null = $view.Close(); $null = $database.Commit() }
-                        finally { Clear-MsiLicenseComReference $view }
-                    }
-                } $msi
+                Invoke-TestMsiStatement -Path $msi -Statement 'INSERT INTO `File` (`File`, `FileName`, `Component_`) VALUES (''duplicate'', ''onnxruntime_providers_shared.dll'', ''ortc'')'
                 Assert-Throws { Get-PackageOrtProviderNames -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses } -MessagePattern 'duplicate ORT provider'
                 Assert-Throws { Assert-PackageOrtFamily -Path $msi -Directory 'onnxruntime' -RootDirectoryId licenses -RootDirectoryName licenses -Name 'onnxruntime_providers_shared.dll' } -MessagePattern 'duplicate MSI ORT family'
                 Rename-Item -LiteralPath $msi -NewName 'closed.msi' -ErrorAction Stop

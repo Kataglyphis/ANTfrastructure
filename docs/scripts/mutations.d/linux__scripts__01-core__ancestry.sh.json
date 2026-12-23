@@ -1,0 +1,18 @@
+[
+ {
+  "id": "cross-build.resume-checks-flutter",
+  "target": "linux/scripts/01-core/ancestry.sh",
+  "find": "      _ancestry_assert_branch flutter \"${arch}\" || rc=1\n",
+  "replace": "      :\n",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "riscv64's package takes its SDK and engine from the flutter image, and a stale one ships without a word"
+ },
+ {
+  "id": "cross-build.resume-flutter-only-when-inherited",
+  "target": "linux/scripts/01-core/ancestry.sh",
+  "find": "      \"${from_stage}\") return 1 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "a run that builds flutter itself must not be refused for the image it is about to replace"
+ }
+]

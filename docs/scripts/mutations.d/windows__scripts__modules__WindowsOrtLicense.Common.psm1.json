@@ -82,7 +82,7 @@
  {
   "id": "windows-lane.python-ort-wheel-text",
   "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
-  "find": "        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($texts[$name])) { throw \"Python ONNX Runtime text differs from matching wheel: $path\" }",
+  "find": "        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($Text[$name])) { throw \"ONNX Runtime text differs from matching wheel: $path\" }",
   "replace": "        $null = $actual",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
   "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."

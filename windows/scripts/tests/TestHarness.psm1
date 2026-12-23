@@ -596,6 +596,10 @@ function Get-RepoText {
     return [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $Path))
 }
 
+# The host's Python program; Linux runners name it python3.
+function Get-TestPython { return @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source }
+Export-ModuleMember -Function Get-TestPython
+
 # Test-Container.ps1's 63-byte Identity model as lowercase hex, the form a Python probe or the arm64 gate embeds.
 function Get-IdentityOnnxHex {
     $tc = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Test-Container.ps1'))
@@ -1192,7 +1196,7 @@ function Get-TestVersionPin {
     <# .SYNOPSIS The release a versions.env key pins, as [version]; a key that is not a plain release fails the test. #>
     param([Parameter(Mandatory)][string]$Key)
     $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
-    Assert-True ($pins -match "(?m)^$Key=v?(\d+(?:\.\d+){1,3})\r?$") "$Key is a plain release"
+    Assert-True ($pins -match "(?m)^$Key=[nv]?(\d+(?:\.\d+){1,3})\r?$") "$Key is a plain release"
     return [version]$Matches[1]
 }
 Export-ModuleMember -Function Get-TestVersionPin

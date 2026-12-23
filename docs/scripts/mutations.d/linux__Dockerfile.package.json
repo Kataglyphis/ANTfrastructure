@@ -334,5 +334,61 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "riscv64's installer finds no lock and fails hours into the emulated package stage"
+ },
+ {
+  "id": "flet-build.package-copies-sdk-from-artifact-source",
+  "target": "linux/Dockerfile.package",
+  "find": "--from=flutter-engine-src /opt/flutter /opt/flutter\n",
+  "replace": "--from=artifact-source /opt/flutter /opt/flutter\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "riscv64's artifact holds an empty /opt/flutter, so its image would ship no SDK"
+ },
+ {
+  "id": "flet-build.package-default-sdk-is-the-artifact",
+  "target": "linux/Dockerfile.package",
+  "find": "FROM artifact-source AS flutter-engine-none\n",
+  "replace": "FROM ${BASE_IMAGE} AS flutter-engine-none\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "amd64 and arm64 take their SDK through this stage; on any other image they ship none"
+ },
+ {
+  "id": "flet-build.package-engine-store-beside-its-sdk",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "replace": "    --mount=type=bind,from=flutter-engine-none,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "an empty store sends riscv64's first start to Google's host, which has no riscv64 engine"
+ },
+ {
+  "id": "flet-build.package-client-on-every-arch",
+  "target": "linux/Dockerfile.package",
+  "find": "    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub ",
+  "replace": "    if [ \"${TARGET_ARCH:-${TARGETARCH}}\" = riscv64 ]; then exit 0; fi; \\\n    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub ",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "the final gate asks riscv64 for the client as it asks the other arches, so a package step that skips it is found hours later"
+ },
+ {
+  "id": "runtime-smoke.stage-from-smoke-base",
+  "target": "linux/Dockerfile.package",
+  "find": "FROM ${SMOKE_BASE} AS wrapper-smoke",
+  "replace": "FROM package AS wrapper-smoke",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "the gate would build the whole package once more and grade that sibling, not the package that ships"
+ },
+ {
+  "id": "runtime-smoke.stage-default-is-package",
+  "target": "linux/Dockerfile.package",
+  "find": "ARG SMOKE_BASE=package\n",
+  "replace": "ARG SMOKE_BASE=package-image\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "a wrapper-smoke build by hand would grade the half-assembled stage below the package"
+ },
+ {
+  "id": "chrome-emulator.chrome-is-the-last-run",
+  "target": "linux/Dockerfile.package",
+  "find": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\n",
+  "replace": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\nRUN true\n",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "every step after Chrome's is rebuilt by a Chrome bump, and the old order test compared two sorted line numbers"
  }
 ]

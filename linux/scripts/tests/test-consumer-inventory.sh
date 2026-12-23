@@ -218,16 +218,13 @@ expected = {("linux-shared-library", "linux/scripts/lib/*.sh", "filename"),
             ("shared-python", "shared/python/*.py", None)}
 sys.exit(not expected <= actual)' "${_REAL_INVENTORY}"
 
-  t_case "the real inventory expands every class and retires both requirements exports"
-  t_assert_ok "${PY}" -c '
-import sys
-sys.path.insert(0, sys.argv[1])
-import verify_consumer_inventory as v
-data = v.load_inventory(v.DEFAULT_INVENTORY)
-v.discover_entry_points(v.HUB_ROOT, data["entry_point_classes"])
-retired = {"linux-shared-requirements", "linux-requirements"}
-sys.exit(bool(retired & {c["kind"] for c in data["entry_point_classes"]}))
-' "${SCRIPTS}"
+  t_case "every class of the real inventory matches a file of this hub, as the nightly run requires"
+  _EMPTY="$("${PY}" -c "${_REAL_CLASSES}"'
+from pathlib import Path
+root = Path(sys.argv[2])
+print(" ".join(c["kind"] for c in classes if not any(p.is_file() for p in root.glob(c["glob"]))))' \
+    "${_REAL_INVENTORY}" "${SCRIPTS}/../..")"
+  t_assert_eq "" "${_EMPTY}" "a class whose last file was deleted turns the consumer inventory red"
 }
 
 _section_shared() {
@@ -243,9 +240,10 @@ _section_shared() {
     'cat "${SOME_DIR}/unreferenced.requirements.txt.bak"' >> "${_c}/scripts/build.sh"
   t_git_commit "${_h}"
   t_git_commit "${_c}"
-  # Synthetic classes keep filename-alias coverage after the real requirements exports were retired.
-  _LIB_CLASSES="[ $(_class linux-shared-library 'linux/scripts/lib/*.sh' '"alias": "filename"'),
-    $(_class linux-shared-requirements 'linux/scripts/lib/*.requirements.txt' '"alias": "filename"') ]"
+  _LIB_CLASSES="$("${PY}" -c "${_REAL_CLASSES}"'
+print(json.dumps([c for c in classes if c["kind"] == "linux-shared-library"]))' \
+    "${_REAL_INVENTORY}")"
+  _LIB_CLASSES="${_LIB_CLASSES%]}, $(_class lib-requirements 'linux/scripts/lib/*.requirements.txt' '"alias": "filename"') ]"
   _inventory "${_work}/lib-classes.json" "${_LIB_CLASSES}"
   _run "${_h}" "${_c}" "${_work}/lib-classes.json"
   t_assert_eq 0 "${rc}" "the shared library fixture must scan successfully"

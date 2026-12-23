@@ -377,10 +377,10 @@ echo "Using existing Python venv (expected at /opt/python/.venv)..."
 
 uv pip install -U pip "setuptools==${PY_SETUPTOOLS_VERSION:?setup-gstreamer.sh: PY_SETUPTOOLS_VERSION unset}" "wheel==${PY_WHEEL_VERSION:?setup-gstreamer.sh: PY_WHEEL_VERSION unset}"
 uv pip install -U "meson==${PY_MESON_VERSION:?setup-gstreamer.sh: PY_MESON_VERSION unset}" "ninja==${PY_NINJA_VERSION:?setup-gstreamer.sh: PY_NINJA_VERSION unset}"
-# meson 1.12 cannot find g-i's glib subproject in the riscv64 cross introspection build; re-bump once meson or g-i fix it (MESON-GI).
+# meson 1.12 and later also configure glib for the build machine, whose uninstalled .pc files replace the target's (MESON-GI).
 if command -v cross_target_arch >/dev/null 2>&1 \
    && [ "$(cross_target_arch 2>/dev/null || true)" = "riscv64" ]; then
-  echo "riscv64 cross: pinning meson 1.11.2 for the g-i glib-subproject resolution (MESON-GI)"
+  echo "riscv64 cross: pinning meson 1.11.2, which keeps one glib (MESON-GI)"
   uv pip install "meson==1.11.2"
 fi
 # pycairo (for the pygobject fallback) only with Python bindings: the cross CC/CXX leak into uv and break Meson in cross builds.

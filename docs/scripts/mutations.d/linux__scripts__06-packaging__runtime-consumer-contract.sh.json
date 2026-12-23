@@ -442,8 +442,8 @@
  {
   "id": "runtime-gates.consumer-tools-vulkan-dev-dispatched",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|",
-  "replace": "        auditwheel|rust-codegen|slangc|googletest|",
+  "find": "        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|",
+  "replace": "        auditwheel|woff2|rust-codegen|slangc|googletest|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route is a silently dropped consumer promise"
  },
@@ -470,6 +470,14 @@
   "replace": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | tail -1",
   "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
   "why": "The first matching report line wins, including an empty first fact followed by a later value."
+ },
+ {
+  "id": "runtime-gates.consumer-tools-woff2-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        auditwheel|woff2|rust-codegen|",
+  "replace": "        auditwheel|rust-codegen|",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the dispatcher does not route would ship an image whose fontTools cannot write WOFF2"
  },
  {
   "id": "probe.contract-exempt-count-is-stale",

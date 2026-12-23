@@ -213,7 +213,6 @@ function Sync-FastLocalArtifactsToHost {
     if ($failures.Count -gt 0) { throw ($failures -join ' ') }
 }
 
-# A pub-activated dartdoc: the SDK-bundled 9.0.4 crashes on Flutter apps (_stripDocImports), >= 9.0.9 does not.
 function Invoke-FlutterApiDocs {
   param(
     [Parameter(Mandatory)]
@@ -223,10 +222,8 @@ function Invoke-FlutterApiDocs {
 
   Push-Location $WorkspacePath
   try {
-    & dart pub global activate dartdoc
-    if ($LASTEXITCODE -ne 0) { throw "dart pub global activate dartdoc failed ($LASTEXITCODE)" }
-    & dart pub global run dartdoc --output $OutputPath
-    if ($LASTEXITCODE -ne 0) { throw "dartdoc failed ($LASTEXITCODE)" }
+    & dart doc --validate-links --output $OutputPath
+    if ($LASTEXITCODE -ne 0) { throw "dart doc failed ($LASTEXITCODE)" }
   } finally {
     Pop-Location
   }

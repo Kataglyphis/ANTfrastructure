@@ -31,7 +31,7 @@ macro(myproject_strip_clang_cl_asan_debug_runtime_flags)
   endforeach()
 endmacro()
 
-# ASan must remove /MDd from clang-cl flags; see cmake/README.md.
+# Under clang-cl it names the Debug build's CRT too: with ASan the release one, so /MDd goes as well; see cmake/README.md.
 macro(myproject_apply_compiler_build_flags enable_sanitizer_address)
   if(MSVC AND NOT (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"))
     myproject_strip_msvc_debug_runtime_flags()
@@ -49,6 +49,10 @@ macro(myproject_apply_compiler_build_flags enable_sanitizer_address)
     myproject_strip_msvc_debug_runtime_flags()
     if(${enable_sanitizer_address})
       myproject_strip_clang_cl_asan_debug_runtime_flags()
+      set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+    elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+      # CMake's default spelled out: MsvcRuntime's check holds the targets to a named runtime only.
+      set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDebugDLL")
     endif()
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /Od ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /O2 -DNDEBUG ${_MYPROJECT_CLANG_CL_SAFE_WARNINGS}")

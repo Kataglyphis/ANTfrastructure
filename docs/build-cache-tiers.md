@@ -439,13 +439,22 @@ Each tick:
 * below `CROSS_DISK_GUARD_GB` it calls the same `_disk_guard_trim_cache_export`
   as § 3.1 — keep-floor and all — and then `_disk_guard_reclaim_record`, which
   emits exactly one `[disk-reclaim]` line per reclaim **including the reclaim
-  that freed nothing**. That last case is a `WARN`: it is the one an operator
-  must act on, and it is what silence used to look like.
+  that freed nothing**. That last case is a `WARN`, the one an operator must act
+  on.
 
 It never calls `nerdctl system prune` / `builder prune`; those wipe the
 `exec.cachemount` records and cost hours (§ 7). When the trim leaves the disk
 still short, the watchdog falls back to a *filtered* buildkit prune instead of
 giving up — § 3.2.1.
+
+#### The Windows drive below WSL
+
+WSL keeps its disk in one file on a Windows drive
+([the disk file](linux-containers-on-windows.md#getting-disk-space-back-from-wsl)). The guest's free space says
+nothing about that drive, so a lane could fill it while the guest still showed plenty. Each sample therefore
+reads `CROSS_HOST_DRIVE` too. When the drive is the tighter one, the watch asks the guest for what the drive
+lacks: a sparse file gives freed blocks back. The lane entry only warns, because the file may still hold unused
+room, and no figure in the guest shows that.
 
 #### A stopped chain leaves records in use
 
@@ -465,18 +474,18 @@ after the chain has pulled every `cross-android-<arch>` parent, so those cost
 nothing more. It trims first, then refuses. `FORCE_LOW_DISK=1` or
 `CROSS_RUNTIME_LANE_GB=0` override it.
 
-The need is a sum, not one wrapper: the arches build one after another, but every
-wrapper stays local until the content gates and smokes after the arch loop, and
-the index's image-env gate reads them again. Per arch it takes the measured growth,
-165 G for amd64 and 105 G for arm64 and riscv64 (`CROSS_RUNTIME_LANE_GB` sets one
-figure for all; a GPU variant uses 180). An arch whose `latest-<arch>` is already
-local costs `CROSS_RUNTIME_WRAPPER_GB` (50) less, because the new wrapper replaces
-it. `CROSS_DISK_GUARD_GB` (40) is added on top, so the lane ends above the
-in-stage watch threshold instead of trimming mid-run.
+The need is a sum: every wrapper stays local until the gates after the arch loop.
+Per arch it takes the measured growth, 165 G for amd64 and 105 G for arm64 and
+riscv64 (`CROSS_RUNTIME_LANE_GB` sets one figure for all; a GPU variant uses 280).
+An arch whose `latest-<arch>` is already local costs `CROSS_RUNTIME_WRAPPER_GB`
+(50) less, because the new wrapper replaces it. A run that publishes the index adds
+50 G for the image acceptance, which builds OxidANT beside the local wrappers.
+`CROSS_DISK_GUARD_GB` (40) comes on top, so the lane ends above the in-stage watch
+threshold.
 
 Measured (CON141): the 2026-10-20 3-arch run went 456 → 80 G (376 G), amd64 alone
 on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrapper
-local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G.
+local, 289 → 93 G (196 G). A fresh 3-arch run that publishes needs 465 G, that rerun 315 G.
 
 The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
 to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
@@ -509,12 +518,11 @@ free space is measured against what is about to be spent.
 
 ### 3.2.1 The buildkit-store fallback (DISK1)
 
-Landed 2026-09-04, after the 2026-09-03 runtime run died at **4 G** free while
-**415 G** sat in `~/.local/share/buildkit`. The watchdog fired, trimmed
-`~/.cache/kata-buildcache`, freed nothing — the dir held exactly three slugs and
-`CROSS_TRIM_KEEP_SLUGS` is 3 — and logged `NOTHING was reclaimable`. The manual
+The 2026-09-03 runtime run died at **4 G** free while **415 G** sat in
+`~/.local/share/buildkit`. The watchdog trimmed `~/.cache/kata-buildcache` and freed
+nothing: the dir held only the three slugs `CROSS_TRIM_KEEP_SLUGS` keeps. The manual
 rescue, `PRUNE_KEEP_GB=120 linux/host-config/prune-safe.sh`, freed **223 G in
-36 s** with all **97** cache-mount records surviving.
+36 s** and kept all **97** cache mounts.
 
 `_disk_guard_buildkit_fallback` is that rescue, wired **after** the cache-export
 trim at all three places the chain reclaims — `_disk_guard_watch_once` (the
@@ -542,8 +550,7 @@ numbers measure different things and do not compete. `CROSS_DISK_GUARD_GB` (40)
 is *free space on the filesystem* — the point at which a stage is about to
 ENOSPC. `CROSS_BUILDKIT_KEEP_GB` (120) is *how much layer cache stays in the
 store* — the reuse the remaining stages still need. A prune that clears the
-40 G emergency while keeping 120 G of layers satisfies both, which is exactly
-what the 2026-09-03 rescue did on a 415 G store. Below ~100 G of retained
+40 G emergency while keeping 120 G of layers satisfies both. Below ~100 G of retained
 layers the next stages start recompiling what they should have pulled from
 cache (the `rebuild-disk-management` note), so a non-zero
 `CROSS_BUILDKIT_KEEP_GB` under 100 is raised to 100 and logged. `0` is the
@@ -572,9 +579,8 @@ running build — and free nothing. The second and later samples log `already
 pruned once here` and stop. An episode is one whole stage for the sampler, which
 is a backgrounded subshell and so latches on its own; for the two chain gates,
 which run in the orchestrator process and are hours apart, it is one invocation.
-Those call `_disk_guard_reclaim_begin` first — without it the store the base
-stage pruned would still be latched when the runtime lane refuses, which is the
-same "reclaim unreachable from the gate that refuses" defect one level down.
+Those call `_disk_guard_reclaim_begin` first, or the store the base stage pruned
+would still be latched when the runtime lane refuses.
 
 **What it logs.** Every arm is greppable as `[disk-buildkit]`:
 
@@ -592,21 +598,15 @@ same "reclaim unreachable from the gate that refuses" defect one level down.
 The reclaimed GB also reaches `_disk_guard_reclaim_record`, so the single
 `[disk-reclaim]` line per reclaim now reads `… freed X GiB + 223G of buildkit
 layer cache`, and `NOTHING was reclaimable` is emitted only when *both* tiers
-came up empty. Pinning that give-up line as correct behaviour is what the old
-suite did.
+came up empty.
 
 **Degradation.** A missing `buildctl`, an unreachable socket, a non-numeric
 target or an unknown free-space reading all return 0 after one WARN, leaving
 exactly the pre-2026-09-04 behaviour. The fallback never aborts the stage it
-samples — it is a watchdog, and a watchdog that kills the build it watches is
-worse than the drain.
+samples.
 
-Unit coverage: the DISK1 section of `linux/scripts/tests/test-disk-guard.sh`
-(trim-first ordering, the filter and keep-storage argument, the keep floor,
-the once-latch, the survival count, both SKIP arms, and a structural assertion
-that `disk-guard.sh` does not name `nerdctl` or `builder prune` anywhere), the
-DISK2 cases in `test-chain-lifecycle.sh` (both gates reach the store before they
-refuse, and each opens its own episode), plus the `disk-guard.*` mutations.
+Unit coverage: the DISK1 section of `linux/scripts/tests/test-disk-guard.sh`, the
+DISK2 cases in `test-chain-lifecycle.sh` and the `disk-guard.*` mutations.
 
 **What DISK2 left open, measured on the live store 2026-09-05** (buildkit
 v0.31.2, 219.13 GB total / 187.99 GB reclaimable, no build running):
@@ -1367,8 +1367,8 @@ The rules:
      `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
-   - Keep the sccache mount on every heavy RUN; no RUN keeps a ccache mount. The only `ccache` is the
-     cerbero run's shim: it runs the resolver's launcher and refuses ccache's own commands.
+   - Every heavy RUN keeps the sccache mount and no ccache mount. The only `ccache` is the
+     cerbero run's shim: it drops a doubled `ccache`, refuses ccache's own commands and runs the launcher.
      `USE_SCCACHE=0` writes no shim.
    - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
      the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and
@@ -1443,6 +1443,7 @@ Moved out of `AGENTS.md` on 2026-09-15: the evidence for the rules in
 | `CROSS_RUNTIME_LANE_GB` | unset (165 amd64, 105 others) | free GB one arch adds to the runtime lane, summed over the arches; `0` disables the lane-entry gate (§ 3.2) |
 | `CROSS_RUNTIME_WRAPPER_GB` | `50` | lane need taken off an arch whose wrapper is already local (§ 3.2) |
 | `RUNTIME_DROP_PUSHED_IMAGES` | `1` | `0` keeps the pushed runtime images local after the run (§ 3.2) |
+| `CROSS_HOST_DRIVE` | `/mnt/c` | the Windows drive that holds WSL's disk file; a path that is not there reads none (§ 3.2) |
 | `CROSS_DISK_WATCH=0` | unset (watch on) | disable the in-stage disk watchdog (§ 3.2) |
 | `CROSS_DISK_WATCH_SECS` | `120` | in-stage sampling interval |
 | `CROSS_TRIM_KEEP_SLUGS` | `3` | newest T2 slugs the trim will never remove |
@@ -2252,6 +2253,6 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 
 ## The CPython sysconfig names no launcher
 
-`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. The gate then fails the native build if a name survives there, because downstream C builds read these values.
+`build_python.sh` runs `sysconfig-scrub.sh` after `make altinstall`. The scrub strips a `sccache` or `ccache` command word from the sysconfig module, its JSON twin and the config Makefile, and deletes the module's bytecode. Downstream C builds read these values, so the gate then fails the native build if a name survives there, or if [`LIBPYTHON` is not empty](linux-cross-failures.md#could-not-run-sizeof-test-binary).
 
-A cross configure is the only build that takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and fails the stage if a cache name survives.
+Only a cross configure takes the launcher, in its `CC` and `CXX`; the native build stays bare. Each cross variant's stage ends with `python_cross_finish_sysconfig`. It runs the same scrub on the target prefix, removes the launcher's exact text from the same files, and applies the same gate.

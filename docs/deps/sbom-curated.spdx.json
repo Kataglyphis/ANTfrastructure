@@ -1378,6 +1378,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-brotli-opt-venv-fontTools-WOFF2-codec-dabb14d7",
+      "name": "brotli (`/opt/venv`, fontTools' WOFF2 codec)",
+      "versionInfo": "1.2.1",
+      "downloadLocation": "https://github.com/google/brotli",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-patchelf-opt-venv-auditwheel-s-dependency-d95ac52e",
       "name": "patchelf (`/opt/venv`, auditwheel's dependency)",
       "versionInfo": "0.19.3.0",
@@ -3393,6 +3406,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-auditwheel-opt-venv-d00ee457"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-brotli-opt-venv-fontTools-WOFF2-codec-dabb14d7"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

@@ -74,8 +74,8 @@
  {
   "id": "package.msi-media-selection",
   "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
-  "find": "    $eligible = @($Media | Where-Object { [int]$_.LastSequence -ge [int]$file[0].Sequence } | Sort-Object DiskId)",
-  "replace": "    $eligible = @($Media | Where-Object { [int]$_.LastSequence -ge [int]$file[0].Sequence } | Sort-Object DiskId -Descending)",
+  "find": "        $winner = $ordered | Where-Object { [int]$_.LastSequence -ge $sequence } | Select-Object -First 1",
+  "replace": "        $winner = $ordered | Where-Object { [int]$_.LastSequence -ge $sequence } | Select-Object -Last 1",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
   "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
  },
@@ -90,10 +90,58 @@
  {
   "id": "package.msi-embedded-only",
   "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
-  "find": "    if ($cabinet -notmatch '^#[^\\\\/:*?\\[\\]\\x00-\\x1f]+\\.cab$') { throw \"MSI media is not a safe embedded cabinet: $cabinet\" }",
-  "replace": "    $null = $cabinet",
+  "find": "        if ($winner.Cabinet -notmatch '^#[^\\\\/:*?\\[\\]\\x00-\\x1f]+\\.cab$') { throw \"MSI media is not a safe embedded cabinet: $($winner.Cabinet)\" }",
+  "replace": "        $null = $winner",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
   "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-media-number-order",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    $ordered = @($Media | Sort-Object { [int]$_.DiskId })",
+  "replace": "    $ordered = @($Media | Sort-Object DiskId)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "An exported table holds strings, so disk '10' would sort before '9' and an MSI with ten cabinets would be refused."
+ },
+ {
+  "id": "package.msi-file-id-unique",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "if ($sequences.ContainsKey($file.Id)) { 0 } else { [int]$file.Sequence }",
+  "replace": "[int]$file.Sequence",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "Two rows with one identifier leave open which cabinet holds the file."
+ },
+ {
+  "id": "package.msi-file-id-case",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "[Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)",
+  "replace": "[Collections.Generic.Dictionary[string, int]]::new([StringComparer]::OrdinalIgnoreCase)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "MSI identifiers differ by case, so 'F1' and 'f1' are two files."
+ },
+ {
+  "id": "package.msi-table-code-page",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "if ([int]::TryParse($lines[2].Split(\"`t\")[0], [ref]$codePage)) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "A table with non-ASCII names is written in the database's code page; read as Latin-1, a UTF-8 name would not match its file."
+ },
+ {
+  "id": "package.msi-table-missing-column",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        if ($index[$property] -lt 0) { throw \"MSI table has no column '$($Column[$property])'\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "Without the check, index -1 reads the last column under the wrong name."
+ },
+ {
+  "id": "package.msi-table-row-width",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        if ($values.Count -ne $names.Count) { throw",
+  "replace": "        if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1",
+  "why": "A cut row must fail as an unreadable table, not as a file that is not in the package."
  },
  {
   "id": "windows-lane.nsis-header-aligned",
@@ -126,5 +174,53 @@
   "replace": "if ($false) { throw \"7-Zip cannot read",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
   "why": "A failed 7-Zip listing stops the gate instead of returning an empty setup."
+ },
+ {
+  "id": "windows-lane.msi-row-every-field",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "            , @(1..$count | ForEach-Object { [string]$record.StringData($_) })\n",
+  "replace": "            , @([string]$record.StringData(1))\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseTable.Tests.ps1 -ResultFile logs/code-quality/msi-row-every-field.json",
+  "why": "a query for several columns would return the first alone, and a firewall rule would be read without its scope"
+ },
+ {
+  "id": "windows-lane.package-texts-verdict",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"package license verification failed for $Path",
+  "replace": "    if ($false) { throw \"package license verification failed for $Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "A text the verifier misses must stop the packaging."
+ },
+ {
+  "id": "windows-lane.package-texts-prefix",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "\"$Prefix$name=$($Text[$name])\"",
+  "replace": "\"*$name=$($Text[$name])\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "A crate's LICENSE must not stand in for the project's at the package's root."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-subfolders",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "$below = @(Get-ChildItem -LiteralPath $source.FullName -Recurse -File)",
+  "replace": "$below = @(Get-ChildItem -LiteralPath $source.FullName -File)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "Crate texts lie in one folder per crate."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-empty-folder",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        if ($below.Count -eq 0) { throw \"no license text in folder: $source\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "An empty source folder means that staging failed."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-root",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "-RootDirectoryId $MsiRoot)",
+  "replace": "-RootDirectoryId '')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "Without the root, the project's LICENSE is one of many files of that name."
  }
 ]

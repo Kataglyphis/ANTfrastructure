@@ -364,13 +364,14 @@
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled"
   ],
   "class": "workaround",
-  "importance": "each fails under clang-cl; cairo crashes clang",
+  "importance": "each fails under clang-cl; cairo 1.18.4 breaks clang's headers",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "cairo: fixed in 1.18.6 (cairo!612), GStreamer wraps 1.18.4"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "re-test on LLVM 23, reduce, file",
+  "next": "re-test the other plugins on LLVM 23, reduce, file",
   "evidence": [
    "docs/upstream-windows-media.md#wm17"
   ]
@@ -518,10 +519,11 @@
   "importance": "MSVC-only syntax fails under clang-cl",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "clang-cl 22.1.3: 10 errors without it, none with it"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "send `&& !defined(__clang__)`",
+  "next": "the owner sends it as a GitLab merge request",
   "evidence": [
    "docs/upstream-windows-media.md#wm24"
   ]
@@ -538,11 +540,21 @@
   "class": "workaround",
   "importance": "a bare `#if __GNUC__` fails under clang-cl",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ebassi/graphene#251",
+     "upstream": "open"
+    },
+    {
+     "ref": "ebassi/graphene#292",
+     "upstream": "open"
+    }
+   ],
+   "note": "#251 no longer applies; #292 is ours"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "send a `defined()` guard",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-media.md#wm25"
   ]
@@ -559,11 +571,17 @@
   "class": "workaround",
   "importance": "unproven: SSE intrinsics on aarch64",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ebassi/graphene#292",
+     "upstream": "open"
+    }
+   ],
+   "note": "clang-cl was assumed to have SSE4.1"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "read the configure log first",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-media.md#wm26"
   ]
@@ -680,50 +698,6 @@
   ]
  },
  {
-  "id": "WM32",
-  "group": "windows-meson",
-  "lane": "windows",
-  "repo": "mesonbuild/meson",
-  "change": "a failed build-machine subproject keeps its machine",
-  "paths": [
-   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
-  ],
-  "class": "required",
-  "importance": "a native subproject failure is filed under the host",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "in 1.13.0rc3"
-  },
-  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
-  "next": "drop at 1.13.0; it throws there",
-  "evidence": [
-   "docs/upstream-windows-media.md#mesonbuildmeson"
-  ]
- },
- {
-  "id": "WM33",
-  "group": "windows-meson",
-  "lane": "windows",
-  "repo": "mesonbuild/meson",
-  "change": "`configure_file` of a build-only subproject gets its prefix",
-  "paths": [
-   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
-  ],
-  "class": "required",
-  "importance": "two machines write one output path",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "in 1.13.0rc3"
-  },
-  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
-  "next": "drop with WM32",
-  "evidence": [
-   "docs/upstream-windows-media.md#mesonbuildmeson"
-  ]
- },
- {
   "id": "WM34",
   "group": "windows-ffmpeg",
   "lane": "windows",
@@ -749,24 +723,18 @@
   "group": "windows-ffmpeg",
   "lane": "windows",
   "repo": "FFmpeg/FFmpeg",
-  "change": "`compat/windows/makedef` replaced",
+  "change": "`config.mak` gives `makedef` `llvm-ar`, `llvm-nm` and an empty-list check",
   "paths": [
-   "windows/scripts/patches/ffmpeg/makedef",
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::patches\\ffmpeg\\makedef"
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::SLIB_CREATE_DEF_CMD"
   ],
-  "class": "required",
-  "importance": "a DLL exports nothing, links fail later",
+  "class": "policy",
+  "importance": "else MSVC's `lib.exe` and `dumpbin.exe` run, unchecked",
   "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "url:https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591",
-     "upstream": "merged"
-    }
-   ]
+   "state": "wont-file",
+   "refs": []
   },
-  "retired_by": "FFMPEG_VERSION n9.1, pinned: test without it",
-  "next": "drop ours after a test build",
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-media.md#wm35"
   ]
@@ -790,27 +758,6 @@
   "next": "keep local",
   "evidence": [
    "docs/upstream-windows-media.md#wm36"
-  ]
- },
- {
-  "id": "WM37",
-  "group": "windows-ffmpeg",
-  "lane": "windows",
-  "repo": "FFmpeg/FFmpeg",
-  "change": "`EXTRALIBS-lib*` import libs forced",
-  "paths": [
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::Update-FfmpegGeneratedMakefiles"
-  ],
-  "class": "workaround",
-  "importance": "unproven: inter-library links",
-  "status": {
-   "state": "not-filed",
-   "refs": []
-  },
-  "retired_by": "n/a: no upstream defect shown",
-  "next": "capture the link error without it",
-  "evidence": [
-   "docs/upstream-windows-media.md#wm37"
   ]
  },
  {
@@ -974,11 +921,17 @@
   "class": "workaround",
   "importance": "libvpl's `/MT` option never applies",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "intel/libvpl#201",
+     "upstream": "open"
+    }
+   ],
+   "note": "covers the policy, not the `.pc` edits"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "PR: move the policy after `project()`",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-media.md#wm45"
   ]

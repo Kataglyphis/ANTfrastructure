@@ -77,6 +77,8 @@ declared shared copies only after the shared-config drift checker passes. A
 consumer such as DocumANTation needs no Hub submodule to be measured. The list
 must contain the Hub and every active owned nonfork repo must have a declared
 checkout; missing entries and broken inputs fail. Findings remain advisory.
+CI marks private repositories in that list. The scan prints no marked name.
+The run log and the integrity issue are public.
 
 To reproduce the report with sibling local checkouts, run:
 
@@ -146,10 +148,10 @@ by full path:
   and writes `include(Sanitizers)`.
 - `shared-python` grades the `shared/python/*.py` verifiers consumers run by hub
   path, such as `verify_ort_profile.py` and `compare_detector_parity.py`.
-- `linux-shared-library` also scans complete filenames, including dynamic sibling
-  paths. An unqualified consumer basename is an ambiguous mention, even when a
-  local file has the same name; it blocks a "named by nobody" conclusion without
-  claiming a proven call.
+- `linux-shared-library` also scans complete filenames, including dynamic
+  sibling paths. An unqualified
+  consumer basename is an ambiguous mention, even when a local file has the same
+  name; it blocks a "named by nobody" conclusion without claiming a proven call.
 
 Windows-module and CMake aliases are discarded when the consumer owns a file of
 that basename: its own module shadows the hub's. The conservative filename aliases

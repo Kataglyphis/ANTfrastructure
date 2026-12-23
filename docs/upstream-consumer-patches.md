@@ -11,14 +11,13 @@ send upstream, and to see what a bump retires.
 
 The chains have their own registers: [Linux](upstreamable-patches.md) and
 [Windows](upstream-windows-patches.md). Family repositories under `third_party/` are not covered
-here; the hub's chains are audited on those two pages. The audit was read-only: nothing was filed,
-commented on or changed.
+here; the hub's chains are audited on those two pages.
 
 ## How to read the inventory
 
 The grades: A is ready to
 file, B needs work first, C stays local, ✔ is fixed upstream and drops at the bump, W is withdrawn.
-A dash means someone else has already reported it. The Upstream column says `open` when the defect is
+A dash means it is already reported. The Upstream column says `open` when the defect is
 on upstream's main branch and nothing is filed, a number when an issue exists, and `unverified` when
 the sweep could not tell.
 
@@ -26,17 +25,17 @@ the sweep could not tell.
 
 | # | Project | Change | Local | Upstream | Grade | Next |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | tract | `tract-linalg` builds VNNI templates as MASM under clang-cl | OxidANT `third_party/tract-linalg-0.23.8` | open on v0.23.11 and main | A | issue and one-line PR |
+| 1 | tract | `tract-linalg` builds VNNI templates as MASM under clang-cl | OxidANT `third_party/tract-linalg-0.23.11` | #3972, unreleased | ✔ | drop at the first release after v0.23.12 |
 | 2 | burn | `burn-dispatch` drops the `burn-tch` backend | OxidANT `third_party/burn-dispatch-0.22.1` | #6009, in 0.23.0 pre-releases | ✔ | drop at 0.23.0 stable |
-| 3 | llguidance | `instant` shim re-exports `web-time` | OxidANT `third_party/instant-0.1.13` | open on 1.10.1 and main | A | PR: `wasm` uses `web-time` |
-| 4a | cargokit | `compileSdk` minor version breaks the parse | OmniAccelerANT `gradle/plugin.gradle` | open | A | PR |
+| 3 | llguidance | `instant` shim re-exports `web-time` | OxidANT `third_party/instant-0.1.13` | #505 open | — | watch #505 |
+| 4a | cargokit | `compileSdk` minor version breaks the parse | OmniAccelerANT `gradle/plugin.gradle` | #16 open | — | watch #16 |
 | 4b | cargokit | default toolchain is rustup's active one | OmniAccelerANT `builder.dart`, `rustup.dart` | open | A | PR or issue |
 | 4c | cargokit | `CARGOKIT_PREBUILT_DIR` copies a prebuilt library | OmniAccelerANT `cmake/cargokit.cmake` | absent | B | feature request |
 | 4d | cargokit | `build_pod.sh` in POSIX `sh` | OmniAccelerANT `build_pod.sh` | open | C | keep; a lint finding |
 | 4e | cargokit | Gradle 9 `ExecOperations` and `buildDirectory` | OmniAccelerANT `gradle/plugin.gradle` | #11 | ✔ | re-sync the vendored copy |
 | 4f | cargokit | `windows-arm64` target | OmniAccelerANT `target.dart` | irondash #99 | ✔ | re-sync the vendored copy |
 | 4g | cargokit | release builds use `panic=unwind` | OmniAccelerANT `builder.dart` | — | C | keep |
-| 5 | ONNX Runtime | DirectML `MatMul` by a 1-D vector rewritten | ModelANT `scripts/onnx_compat.py` | open | A | repro issue, with the Windows patch |
+| 5 | ONNX Runtime | DirectML `MatMul` by a 1-D vector rewritten | ModelANT `scripts/onnx_compat.py` | #34750 open | — | watch #34750 |
 | 6 | ONNX Runtime quantizer | tied embedding shares the int8 `lm_head` | ModelANT `scripts/export_genai.py` | open | B | optional feature request |
 | 7 | opencv-python | `scikit-build<1.0` build constraint | OrchestrANT `pyproject.toml` | #1298 open | — | watch #1298 |
 | 8 | mlflow | `pyarrow>=26` override | OrchestrANT `pyproject.toml` | fixed in 3.18.1 | ✔ | drop, re-lock |
@@ -50,20 +49,17 @@ the sweep could not tell.
 
 ## What to send first
 
-1. tract 1 and llguidance 3: one-line fixes on main, and 3 clears an advisory.
-2. ONNX Runtime 5: a wrong result with no error. File the repro with the Windows chain's patch, the
-   [DML MatMul row](upstream-windows-onnxruntime.md#microsoftonnxruntime).
-3. cargokit 4a, 4b and 4d, after a re-sync from upstream picks up 4e and 4f.
-4. GenieX 15: re-probe the two server defects on the current release, then file both.
+1. cargokit 4b, after a re-sync from upstream picks up 4e and 4f.
+2. GenieX 15: re-probe the two server defects on the current release, then file both.
 
 ## 1. tract: guard the AVX-512 VNNI block
 
 OxidANT vendors `tract-linalg` and patches one line of `build.rs`. With `CC=clang-cl` on
 `x86_64-pc-windows-msvc`, the script renders the VNNI templates in MASM syntax and then compiles them
 through clang-cl, which fails on `_text`. The fix is `if !use_masm() && assembler_supports_avx512vnni()`.
-The `AVX512_BF16` block below it on main already has that guard, which makes the PR easy to argue.
-OrchestrANT reaches the same copy through its OxidANT submodule. `PATCHED.md` in the vendored
-directory holds the issue text. Until a release carries the fix, every tract bump needs a re-vendor,
+[tract#3972](https://github.com/sonos/tract/pull/3972) merged it.
+OrchestrANT reaches the same copy through its OxidANT submodule. Until a release carries the fix,
+every tract bump needs a re-vendor,
 because tract pins `tract-linalg` exactly.
 
 ## 2. burn: drop the libtorch backend
@@ -78,8 +74,8 @@ Renovate exclusion.
 
 OxidANT replaces `instant` 0.1 with a shim that re-exports `web_time::Instant` and `Duration`.
 llguidance's `wasm` feature pulls `instant`, which is unmaintained (RUSTSEC-2024-0384). llguidance
-uses only `instant::Instant`, so a PR that switches the `wasm` feature to `web-time` is small. Drop
-the shim at the release that carries it. This is separate from the chains' `Cargo.lock` bump, the
+uses only `instant::Instant`, and [#505](https://github.com/guidance-ai/llguidance/pull/505) switches
+the `wasm` feature to `web-time`. Drop the shim at the release that carries it. This is separate from the chains' `Cargo.lock` bump, the
 [Linux entry 111](upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance).
 
 ## 4. cargokit, the vendored Flutter Rust builder
@@ -88,7 +84,8 @@ OmniAccelerANT vendors cargokit under `rust_builder/cargokit/` and marks each lo
 code. The original irondash repository is archived; flutter_rust_bridge takes cargokit from
 <https://github.com/fzyzcjy/cargokit>, which is the live upstream.
 
-- 4a. Android API 37 reports `android-37.0`, and `substring(8) as int` fails on it.
+- 4a. Android API 37 reports `android-37.0`, and `substring(8) as int` fails on it. Filed as
+  [cargokit#16](https://github.com/fzyzcjy/cargokit/pull/16).
 - 4b. The toolchain defaults to `stable` and ignores `rust-toolchain.toml` and `RUSTUP_TOOLCHAIN`.
   Upstream #9 resolves aliases but keeps that default.
 - 4c. `CARGOKIT_PREBUILT_DIR` copies a cross-built library instead of running cargo. It is CMake
@@ -103,10 +100,9 @@ code. The original irondash repository is archived; flutter_rust_bridge takes ca
 
 ModelANT's export rewrites `MatMul(matrix, 1-D vector)` as Unsqueeze, MatMul and Squeeze, because
 the DirectML EP computes it wrongly. D-FINE's box integral came out as garbage on AMD GPUs at every
-optimisation level, so no detections survived. No matching onnxruntime or DirectML issue exists. Build
-a one-node repro that compares the CPU and DML results, record the GPU, driver and ORT versions, and
-file it with the `ep:DML` label. The DirectML EP is in sustained engineering, so the rewrite stays
-either way. The Windows chain patches the same defect in ORT itself.
+optimisation level, so no detections survived. The Windows chain patches the same defect in ORT itself,
+filed as [onnxruntime#34750](https://github.com/microsoft/onnxruntime/pull/34750). The DirectML EP is
+in sustained engineering, so the rewrite stays either way.
 
 ## 6. ONNX Runtime quantizer: tied embedding
 
@@ -190,15 +186,15 @@ These were found and are not local changes to upstream code:
 ## Verification
 
 The verification pass checked each row below against upstream's current code. The verdicts: send
-means open and not filed, filed means add our evidence there, unclear names the capture that
+means open and not filed, filed names the pull request, unclear names the capture that
 decides, fixed means drop ours at the bump, and skip names the local fix. The hub's own records use
 [the register's status words](patch-register.md#status) instead.
 
 | Row | Verdict | Why | Evidence |
 | --- | --- | --- | --- |
-| [1](#1-tract-guard-the-avx-512-vnni-block) | send | The AVX-512 VNNI block in `linalg/build.rs` still lacks the `!use_masm()` guard the BF16 block below it has, on `main` and v0.23.11. A one-line PR ends our re-vendoring. | [tract `build.rs:486`](https://github.com/sonos/tract/blob/af22eac/linalg/build.rs#L486) |
-| [3](#3-llguidance-replace-instant-with-web-time) | send | The `wasm` feature still depends on the unmaintained `instant` 0.1.13 (RUSTSEC-2024-0384) and uses only `Instant`; `web-time` is already in the lockfile. A small swap ends our shim crate. | [`Cargo.toml:28`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/Cargo.toml#L28), [`lib.rs:84`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/src/lib.rs#L84) |
-| [4a](#4-cargokit-the-vendored-flutter-rust-builder) | send | The fork still parses `compileSdkVersion` with `substring(8)`, which breaks on `android-37.0`. Other projects patch it locally; no PR exists, and the fork merges outside PRs. | [`plugin.gradle:170`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/gradle/plugin.gradle#L170), [dart-vodozemac#66](https://github.com/famedly/dart-vodozemac/issues/66) |
+| [1](#1-tract-guard-the-avx-512-vnni-block) | fixed | The AVX-512 VNNI block in `linalg/build.rs` has the `!use_masm()` guard on `main`; v0.23.12 lacks it. | [tract#3972](https://github.com/sonos/tract/pull/3972) |
+| [3](#3-llguidance-replace-instant-with-web-time) | filed | The `wasm` feature still depends on the unmaintained `instant` 0.1.13 (RUSTSEC-2024-0384) and uses only `Instant`; `web-time` is already in the lockfile. | [llguidance#505](https://github.com/guidance-ai/llguidance/pull/505), [`Cargo.toml:28`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/Cargo.toml#L28), [`lib.rs:84`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/src/lib.rs#L84) |
+| [4a](#4-cargokit-the-vendored-flutter-rust-builder) | filed | The fork still parses `compileSdkVersion` with `substring(8)`, which breaks on `android-37.0`. Other projects patch it locally, and the fork merges outside PRs. | [cargokit#16](https://github.com/fzyzcjy/cargokit/pull/16), [`plugin.gradle:170`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/gradle/plugin.gradle#L170), [dart-vodozemac#66](https://github.com/famedly/dart-vodozemac/issues/66) |
 | [4b](#4-cargokit-the-vendored-flutter-rust-builder) | send | Without the option the fork still uses `stable` and overrides `rust-toolchain.toml` and `RUSTUP_TOOLCHAIN`. A small PR fits the merged toolchain PR #9, at little gain to us. | [`builder.dart:147`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_tool/lib/src/builder.dart#L147), [cargokit#9](https://github.com/fzyzcjy/cargokit/pull/9) |
 | [4c](#4-cargokit-the-vendored-flutter-rust-builder) | skip | `CARGOKIT_PREBUILT_DIR` is a new feature for our cross build; upstream would want Gradle and Pod parity and already has URL-based precompiled binaries. | [`options.dart:114`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_tool/lib/src/options.dart#L114) |
 | [4d](#4-cargokit-the-vendored-flutter-rust-builder) | skip | Still `#!/bin/sh` with Bash arrays, but macOS `sh` is Bash. For us it was a lint finding, not an observed build break; low value. | [`build_pod.sh:1`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_pod.sh#L1) |

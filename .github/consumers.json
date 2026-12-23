@@ -165,6 +165,14 @@
       "note": "Private LaTeX decks. Vendors DocumANTation, not the hub; listed so the owned-repo check of the reuse scan finds it."
     },
     {
+      "name": "gardien-du-velo",
+      "clone_url": "https://github.com/Kataglyphis/gardien-du-velo.git",
+      "ref": "main",
+      "self": false,
+      "confirmed": true,
+      "note": "Private. Does not vendor the hub; listed so the owned-repo check of the reuse scan finds it."
+    },
+    {
       "name": "track-anything-annotate",
       "clone_url": "https://github.com/Kataglyphis/track-anything-annotate.git",
       "ref": "master",

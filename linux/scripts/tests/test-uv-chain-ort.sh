@@ -10,6 +10,8 @@ FIX="${TESTS_DIR}/chain-ort-fixtures.py"
 _PY="${PREFLIGHT_PYTHON:-python3}"
 
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
+# Each case names its own twin store; an image exports one that would answer for the older name.
+unset PYTHON_WHEELS_FREE_THREADED PYTHON_WHEELS_CP314T ORT_CHAIN_WHEEL_DIR
 # <dir>: a venv without pip there, and its interpreter's path (bin/ on POSIX, Scripts/ on Windows).
 _new_venv() {
   "${_PY}" -m venv --without-pip "$1" >/dev/null 2>&1 || { echo "FAIL: ${_PY} -m venv $1 failed" >&2; return 1; }

@@ -56,7 +56,7 @@ None that I found.
   `dart analyze` (only the deprecation infos `main` has too), `flutter test`, the Windows example
   build with MSVC, and with ClangCL plus `-Wno-error` (on `main` that build fails on the lines above).
   Not run: the Windows integration test, which needs a desktop session; upstream's CI runs it.
-- Filed as draft https://github.com/fluttercommunity/plus_plugins/pull/4056.
+- Filed as https://github.com/fluttercommunity/plus_plugins/pull/4056.
 - No open PR for it (plus_plugins PRs searched for clang and EncodableValue, 2026-12-18).
 
 ## Submit
@@ -68,5 +68,4 @@ git am /path/to/0001-fix-battery_plus-*.patch
 ```
 
 Upstream merges commits with a
-`Co-authored-by: Claude` trailer (#3991, #3992), so the trailer can stay; drop the
-`Claude-Session` line if you would rather not link the session.
+`Co-authored-by: Claude` trailer (#3991, #3992), so the trailer can stay.

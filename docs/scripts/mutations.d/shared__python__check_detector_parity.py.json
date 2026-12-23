@@ -38,5 +38,45 @@
   "replace": "        pass",
   "test": "bash linux/scripts/tests/test-detector-parity.sh",
   "why": "DirectML picks adapter 0 by default; the verified adapter must be the one the child uses"
+ },
+ {
+  "id": "packaging.detector-parity-locked-model",
+  "target": "shared/python/check_detector_parity.py",
+  "find": "    run([sys.executable, \"-I\", str(model_check), *models])\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "Without the lock check a package with another model could still agree with itself on the CPU and the GPU."
+ },
+ {
+  "id": "packaging.detector-parity-package-photo",
+  "target": "shared/python/check_detector_parity.py",
+  "find": "    verify_fixture(photo)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "A changed photo gives other detections, and the run would compare them with each other only."
+ },
+ {
+  "id": "packaging.detector-parity-package-adapter",
+  "target": "shared/python/check_detector_parity.py",
+  "find": "    verify_adapter(hub, device, index, run)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "A DirectML run on the software adapter would pass as a GPU run."
+ },
+ {
+  "id": "packaging.detector-parity-child-timeout",
+  "target": "shared/python/check_detector_parity.py",
+  "find": "run_process(command, timeout=180, cwd=cwd, env=env)",
+  "replace": "run_process(command, timeout=86400, cwd=cwd, env=env)",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "A detector that hangs must fail the lane, not hold its GPU runner."
+ },
+ {
+  "id": "packaging.detector-parity-exit-code",
+  "target": "shared/python/check_detector_parity.py",
+  "find": "        parser.exit(1, f\"Windows detector parity failed: {error}\\n\")",
+  "replace": "        parser.exit(0, f\"Windows detector parity failed: {error}\\n\")",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "The lanes read only the exit code."
  }
 ]

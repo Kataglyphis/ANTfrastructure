@@ -86,7 +86,8 @@ _app() {
   printf 'edited 9.9.9 sdist\n' >> "$1/deps.txt"
 }
 _app "${_work}/app"
-# The image's ENV names X.Y; the seed builds for it unless --python says otherwise.
+# The image's ENV names X.Y; the seed takes it unless --python says, so the CI image's own is unset for the cases' 3.14.
+unset PYTHON_MAJOR_MINOR
 _seed() { PYTHON_MAJOR_MINOR="${PYTHON_MAJOR_MINOR:-3.14}" bash "${SEED}" "$@"; }
 
 t_case "an arch outside --arches gets a record that says so, and no cache"

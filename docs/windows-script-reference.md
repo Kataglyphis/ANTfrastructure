@@ -16,7 +16,7 @@ linkable, and a refusal condition or a trap gets its own paragraph, not a table 
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: their own page, [Windows diagnostic probes](windows-diagnostic-probes.md)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
-- **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
+- **No entry here yet** (the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
 
 ### Chain components — `windows/scripts/build/`
 
@@ -383,9 +383,9 @@ Not covered: a husk the reclaim script keeps (younger than 7 days, foreign owner
 
 #### `Clear-DiskSpace.ps1`
 
-HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (2026-08-21
-incident: an improvised one went past the container stores into the installed programs and the user
-profile, and the host had to be rebuilt by hand).
+HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (an improvised
+one once wiped installed programs
+and the user profile).
 
 - **Cleans exactly the regenerable classes**: **unused container layers**
   (`buildctl prune --free-storage`, `docker image prune -f`; the daemon knows what is still
@@ -512,7 +512,7 @@ separate phases; caller definitions retain their final override position.
 
 #### `WindowsSmokeTest.Common.psm1`
 
-Smoke-test assertion harness, extracted 2026-08-08: counters plus `Initialize-SmokeTestRun`,
+Smoke-test assertion harness: counters plus `Initialize-SmokeTestRun`,
 `Get-SmokeTestSummary`, `Assert-Test`,
 `Assert-CommandExists/FileExists/DirectoryExists/ArtifactPresent/NativeLinkRun/DllLoads/EnvVarSet`,
 `Skip-Test`, `Write-TestHeader`. **Call `Initialize-SmokeTestRun -ExitOnFirstFailure:$ExitOnFirstFailure`
@@ -573,7 +573,7 @@ The top-level scripts a human or CI actually invokes.
 *`windows/`*
 
 Not a script: the automatic verification stage (backlog #44), solved against the finished image as
-the last step of every BK chain, on **both lanes** since 2026-08-24 (arm64: its own floors, 76/20).
+the last step of every BK chain, on **both lanes** (arm64: its own floors, 76/20).
 Runs a buildctl solve rather than `nerdctl run`, because containerd's pipe is admin-only while the
 driver is non-admin. Invokes the test **through `entrypoint.cmd`** and **bind-mounts** the current
 script + modules; why both: § Smoke Testing. Knobs: `-SkipSmokeGate`, `-SmokeMinPassed`,
@@ -640,20 +640,18 @@ as the sccache probe: `PROBE_NONCE` (a re-run with an unchanged script otherwise
 replays an old verdict) and a `probe complete` marker check. `--no-cache` is not the alternative, it
 empties cache mounts (#96).
 
-## Why the pin suite runs on a Windows runner, under Pester 3.4.0
+## Why the pin suite runs on a Windows runner, under the hub's Pester pin
 
 Written here once because three consumers each carried a 40-line copy of it in their own
 `submodule-pins.yml`, and they had begun to disagree.
 
-- **Windows runner.** `.github/actions/run-pester-suite` installs **Pester 3.4.0** by default, the
-  dialect BeschleunigerBallett's Windows lane pins, and 3.4.0 is a Windows PowerShell-era module.
-  So the lane needs a **Windows** runner, not one of the cheaper `ubuntu-26.04` ones the rest of the
-  Linux jobs use.
+- **Pester follows the hub.** The workflow installs the checked-out hub's `PESTER_VERSION`
+  (`linux/scripts/01-core/versions.env`) unless a caller sets `pester-version`. A caller that pins
+  3.4.0, a Windows PowerShell-era module, needs the **Windows** runner.
 - **The suite is version-agnostic**: `shared/windows/tests/Submodule.Pins.Tests.ps1` asserts with
   `throw` rather than `Should`, verified under both 3.4.0 and 6.1.0. The action runs Pester 5.0.0 and
-  later through a Pester configuration, so a caller may pass `pester-version: '6.2.0'`. The lane can
-  then move to a cheaper runner; the workflow's `pester-version` and `runner` inputs are the switch,
-  and nothing else has to change.
+  later through a Pester configuration. Under the hub's pin the lane may move to a cheaper runner
+  through the `runner` input.
 - **The label is `windows-2025`, pinned**, not `windows-latest`. The alias resolves to windows-2025
   today, so pinning is a no-op right now; a future repoint would swap the OS image, and with it the
   Windows PowerShell 5.1 that Pester 3.4.0 needs, under a green build with no commit to blame.
@@ -760,9 +758,8 @@ The ONNX, Torchvision, Python bundle and shared call-assertion callers retain th
 cases under Linux and Windows. Its Dockerfile destination mapping recognises either
 trailing separator after host path conversion. It shares the wheel-store tree with
 the native sync suite through `WindowsUv.ChainFixtures.psm1`; all native sync cases
-remain discovered. The inherited-twin mutation and directory-mapping mutation run
-the complete portable suite through `Invoke-HarnessSuite.ps1`. These tests inspect
-paths and stub interpreter replies; they do not prove real uv, Python or inference.
+remain discovered. These tests inspect paths and stub interpreter replies; they do not
+prove real uv, Python or inference.
 
 `WindowsTorchRocm.RefusalFixture.psm1` shares the original refusal assertion with
 native installer cases and the portable `Torch.Rocm.Refusal.Tests.ps1` control.
@@ -801,9 +798,8 @@ compares parsed source offsets; it proves source order, not runtime execution.
 variable, optional condition marker and required copy command.
 `Invoke-TestSourceCopyLoop` parses the selected text before creating source and
 stage trees, then executes it with caller-named path variables and caller-supplied
-fixture files. Ballett and OxidANT keep their distinct source lists and assertions;
-`Harness.SourceCopy.Tests.ps1` covers missing, duplicate and malformed loops plus
-a removed-copy mutant. It does not compile or run the staged binaries.
+fixture files. `Harness.SourceCopy.Tests.ps1` covers missing, duplicate and malformed
+loops plus a removed-copy mutant. It does not run the staged binaries.
 
 `WindowsStageDirectory.Fixture.psm1` applies those AST helpers to consumer staging
 scripts. A caller passes its stage script, reset command, literal `-Path` argument
@@ -811,9 +807,17 @@ and reset callback. It uses `Assert-TestAstCommand` to require the literal
 `<reset> -Path <argument> -Empty` call before the first copy,
 removes stale files, and requires a failed directory allocation to propagate.
 `WindowsStageDirectory.Fixture.Tests.ps1` breaks each of those guarantees to prove
-the checks fail. It does not build or run the staged application payload.
+the checks fail.
 
-Four test fixtures share what source-build and host suites used to copy:
+`WindowsMsiDatabase.Fixture.psm1` writes real MSI packages for package checks, on
+Windows only: `New-TestMsiCabinet`, `New-TestMsi`, `Set-TestMsiCabinet` and
+`Invoke-TestMsiStatement`. `MsiDatabaseFixture.Tests.ps1` reads its output back.
+
+`WindowsOrtGpu.Fixture.psm1` builds an image's ONNX Runtime install and its wheel from
+stand-in DLLs, on any system. `New-GpuRuntimeCase` returns both folders, and
+`Set-GpuRuntimeDll` changes one DLL, so a consumer's suite tests only its own choices.
+
+Four test fixtures serve the source-build and host suites:
 
 - `WindowsSourceBuild.OrderFixture.psm1`: `Select-TestScriptCall` picks the calls to one
   command, optionally only top-level ones, filtered and counted. `Assert-TestCallOrder`

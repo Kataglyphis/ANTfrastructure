@@ -96,6 +96,17 @@ over an empty directory. Checking out a commit that still tracked the scenes doe
 build scripts run the fetcher before the hub copies `packaging/app.json`'s `data`. BeschleunigerBallett's
 configure fetches before the install rules run.
 
+## Checking packaged files
+
+`shared/python/verify_locked_files.py --root PACKAGE --directory DIR --lock FILE` proves that an unpacked
+package or a runner holds the locked bytes. It downloads nothing.
+
+- It checks every file that the lock pins. `--file NAME`, once per file, checks only those.
+- A lock that pins a `.onnx` without its `.LICENSE` and `.NOTICE` fails, so no model ships without its texts.
+- Every file must be a regular file. No directory from `PACKAGE` down may be a link.
+- `--before-staging` takes the place of `--lock` and checks only those directories, which may still be missing.
+  Run it before you copy files into a runner that something else prepared.
+
 ## What stays in a code repository
 
 ModelANT also owns `contracts/inference-v1.json` and the licensed two-cats test fixture.

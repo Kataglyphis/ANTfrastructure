@@ -21,11 +21,13 @@ coco-classes         | shared/config/coco-classes.txt                   | resour
 pre-commit           | shared/config/.pre-commit-config.yaml            | .pre-commit-config.yaml                 | exact |
 antfrastructure-sh      | shared/linux/templates/antfrastructure.sh           | scripts/linux/lib/antfrastructure.sh       | body  | : "${KATAGLYPHIS_REPO_ROOT_RELATIVE:=
 renovate-git-mode-sh    | shared/linux/templates/renovate-git-mode.sh          | scripts/linux/lib/renovate-git-mode.sh      | exact |
+run-in-container-sh     | shared/linux/templates/run-in-container.sh           | scripts/linux/run-in-container.sh          | body  | RUN_IN_CONTAINER_ARGS=(
 resolve-build-module | shared/windows/templates/Resolve-BuildModule.ps1 | scripts/windows/Resolve-BuildModule.ps1 | body  | $script:RepoRootRelativeToHere
 agentic-loop-sh      | shared/agentic-loop/templates/Run-AgenticLoop.sh     | scripts/agentic-loop/Run-AgenticLoop.sh     | body  |
 agentic-loop-ps1     | shared/agentic-loop/templates/Invoke-AgenticLoop.ps1 | scripts/agentic-loop/Invoke-AgenticLoop.ps1 | body  |
 web-cookie-css       | shared/web/css/cookie.css                         | web/css/cookie.css                          | exact |
-web-loading-css      | shared/web/css/loading_animation.css              | web/css/loading_animation.css               | exact |
+web-brand-css        | shared/web/css/brand.css                          | web/css/brand.css                           | exact |
+web-sky-js           | shared/web/javascript/sky-compass.js              | web/javascript/sky-compass.js               | exact |
 web-cookies-js       | shared/web/javascript/cookies.js                  | web/javascript/cookies.js                   | exact |
 web-utils-js         | shared/web/javascript/utils.js                    | web/javascript/utils.js                     | exact |
 web-init-js          | shared/web/javascript/init.js                     | web/javascript/init.js                      | exact |
@@ -40,6 +42,8 @@ utf8-path-native | shared/native/utf8_path.hpp | runtime_support/utf8_path.hpp |
 usable-cpus-native | shared/native/usable_cpus.hpp | runtime_support/usable_cpus.hpp | exact |
 file-read-native | shared/native/file_read.hpp | runtime_support/file_read.hpp | exact |
 log-level-native | shared/native/log_level.hpp | runtime_support/log_level.hpp | exact |
+environment-native | shared/native/environment.hpp | runtime_support/environment.hpp | exact |
+temp-files-native | shared/native/temp_files.hpp | runtime_support/temp_files.hpp | exact |
 ort-plugin-registration-rust | shared/rust/ort_plugin_eps.rs | runtime_support/ort_plugin_eps.rs | exact |
 loaded-module-rust | shared/rust/loaded_module.rs | runtime_support/loaded_module.rs | exact |
 isolated-helper-rust | shared/rust/isolated_helper.rs | runtime_support/isolated_helper.rs | exact |
@@ -48,3 +52,6 @@ isolated-helper-native-source | shared/native/isolated_helper.c | runtime_suppor
 isolated-helper-native-header | shared/native/isolated_helper.h | runtime_support/isolated_helper.h | exact |
 hip-probe-native-header | shared/native/hip_copy.hpp | runtime_support/hip_copy.hpp | exact |
 hip-probe-native-main | shared/native/hip_probe_main.cpp | runtime_support/hip_probe_main.cpp | exact |
+# This repo's own copies of the theme's web files (shared/web/theme.manifest), so an app needs no nested submodule.
+theme-brand-css      | third_party/DocumANTation/style/brand.css         | shared/web/css/brand.css                    | exact |
+theme-sky-js         | third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/js/sky-compass.js | shared/web/javascript/sky-compass.js | exact |

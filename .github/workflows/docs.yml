@@ -30,6 +30,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
+      # The one pull-request job with the theme submodule; refresh with --write: shared/web/README.md#the-themes-two-files
+      - name: Check the web shell's copies of the theme
+        run: bash shared/config/sync-shared-config.sh --repo-root . --manifest shared/web/theme.manifest --check
       - name: Check docs configuration types
         run: bash linux/scripts/lint-python-types.sh --docs-conf
       - name: Upload docs type report

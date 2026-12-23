@@ -144,6 +144,12 @@ export default {
     const down = await run(fake({ body: '<html>503 overloaded</html>', status: 503 })).catch((e) => e);
     assert.deepEqual({ code: down.code, status: down.status, body: down.message.includes('503 overloaded') }, { code: 'endpoint_status', status: 503, body: true });
     await rejects('endpoint_unreachable', run(fake({ refuse: new TypeError('Failed to fetch') })), 'no server');
+    // A refused answer must not leave the server generating it: the request is aborted.
+    for (const sent of [{ lines: [lines[0].lines[0], 'data: {"error":{"message":"model gone"}}'] }, { body: `data: ${'x'.repeat(E.STREAM_LINE_LIMIT + 1)}` }]) {
+      const server = fake({ ...sent, stall: true });
+      await assert.rejects(run(server));
+      assert.equal(server.calls[0].init.signal.aborted, true, 'a refused stream is aborted');
+    }
   },
   async cancel() {
     const stop = new AbortController();

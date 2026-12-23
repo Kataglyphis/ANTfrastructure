@@ -3,6 +3,8 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# The expected tags are an amd64 build host's; an arm64 one would add -hostarm64.
+export BUILDARCH=amd64
 FR="$(cd "${TESTS_DIR}/.." && pwd)/family-run.sh"
 CHAIN="${TESTS_DIR}/../build-cross-chain.sh"
 W="$(t_mktemp -d)"
@@ -319,7 +321,7 @@ _disk() {
 }
 _disk 500
 t_assert_eq "0" "${RC}" "$(_tail)"
-t_assert_contains "${OUT}" "disk-check: 500G free, ~200G needed for amd64 from-stage base"
+t_assert_contains "${OUT}" "disk-check: 500G free, ~250G needed for amd64 from-stage base"
 _disk 150
 t_assert_eq "3" "${RC}" "$(_tail)"
 t_assert_fails test -e "${W}/pid"

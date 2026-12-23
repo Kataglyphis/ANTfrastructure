@@ -95,10 +95,10 @@ apply_ort_gpu_source_patches() {
     || err "ORT CUDA plugin standard options are not verified"
 }
 
-# The CPU fixes every arch compiles (docs/upstreamable-patches.md entry 27).
+# The CPU fixes every arch compiles (docs/upstream-patches-onnxruntime.md entries 27 and 141).
 apply_ort_cpu_source_patches() {
   _apply_ort_source_patches "${1:-/opt/scripts/patches/onnxruntime}" "${2:-/opt/scripts/core/apply-patch.sh}" \
-    004-mlas-shared-prepack-scales-guard.patch
+    004-mlas-shared-prepack-scales-guard.patch 005-cpuinfo-l2-count.patch
 }
 
 init_defaults() {
@@ -668,8 +668,6 @@ append_onnx_optional_lto_webgpu_args() {
   fi
   if onnx_webgpu_enabled_for_target; then
     build_args_ref+=(--use_webgpu static_plugin --use_external_dawn)
-    # GCC 16 errors on the constexpr matchers Dawn's tint generates; Dawn only silences them with clang flags.
-    build_args_ref+=(--cmake_extra_defines "CMAKE_CXX_FLAGS=-Wno-error=invalid-constexpr -Wno-invalid-constexpr")
   fi
 }
 

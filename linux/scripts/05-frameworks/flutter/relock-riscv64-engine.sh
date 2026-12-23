@@ -13,7 +13,10 @@ main() {
   work="$(mktemp -d)"
   re_checkout "${commit}" "${work}/flutter"
   files="$(re_hosted_files "${work}/flutter")"
-  grep -e '^#' "${HERE}/riscv64-engine.lock"
+  cat <<'HEADER'
+# What the riscv64 SDK takes from upstream besides its source: its version, and what Google hosts that the engine build cannot make in full.
+# Bound to one commit; `relock-riscv64-engine.sh <commit> <version>` prints the next one. docs/consumer-image-contract.md#the-riscv64-flutter-engine
+HEADER
   printf 'commit %s\nversion %s\n' "${commit}" "${version}"
   while read -r path _; do
     download_file "${RE_STORAGE}/${path}" "${work}/file"

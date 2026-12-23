@@ -8,7 +8,8 @@ SPDX-License-Identifier: MIT
 A change runs only the script suites it can break, and the nightly run on `develop` runs them
 all. `linux/scripts/test_impact.py` is the one selector. Each suite declares what its text
 cannot show, and a `test-deps` preflight gate holds those declarations. This page owns the
-selector, the declarations, the two suite tiers and where each tier runs.
+selector, the declarations, the two suite tiers, where each tier runs and how a consumer runs
+its own suites.
 
 ## Run a selection by hand
 
@@ -28,7 +29,38 @@ selection is the union. `--stdin` reads changed paths instead of a range.
 | `RUN_TESTS_RANGE` | Space-separated git ranges. Only the suites the selector prints run. |
 | `RUN_TESTS_TIER` | `unit`, `integration` or `all` (the default). Any other value exits 2. |
 
+The runner strips a trailing CR from each selected name: Windows python writes CRLF into the pipe,
+and an unstripped CR matches no suite basename — every line but the last (command substitution
+strips the final CR with the newline), so a CRLF selection silently ran one arbitrary suite.
+
 Neither knob is set by default, so `make preflight` still runs every suite.
+
+## A consumer's script suites
+
+`run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own
+`TMPDIR`, git config and time limit. The consumer's `scripts/linux/pre-push-checks.sh` needs only this:
+
+```bash
+#!/usr/bin/env bash
+# This repository's script suites, run by the hub's push hook and by the lint workflow.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+exec bash third_party/ANTfrastructure/linux/scripts/tests/run-tests.sh --root "$PWD" "$@"
+```
+
+The push hook runs that file. With `script-suites: true`, the reusable `lint-gates.yml` runs it with `--lane`. On Git Bash
+the run moves into the CI image when the consumer has `scripts/linux/run-in-container.sh`.
+
+A suite is any tracked `test-*.sh`, `test-*.py` or `test_*.py` in a `tests/` folder below `scripts/`. A new one needs no
+entry anywhere. A Python suite starts its tests in a `__main__` block, or the run fails: without one, the file would pass
+and run none. A marker in the first 15 lines changes where a suite runs:
+
+| Marker | Effect |
+| --- | --- |
+| `# suite-runner: <file>` | Another lane runs it. That file must name the suite. |
+| `# suite-lane-only: <what it needs>` | Only a run with `--lane` starts it. |
+
+`RUN_TESTS_ONLY="test-a.sh"` runs the named suites. `RUN_TESTS_JOBS` sets how many run at once.
 
 ## How the selector picks
 
@@ -142,3 +174,19 @@ It also holds the nightly docs publish, which needs the whole Linux lane.
 
 This does not cover a suite that turns red on a pull request's merge commit only through
 `develop`: the selection reads the pull request's own diff. The nightly run catches it.
+
+## Suites red on a host
+
+CI runs the suites on an x86-64 runner. Another host can lack a tool they need. In a clone
+that sets `git config kataglyphis.imageRunner "<command> --"`, the pre-push hook runs the
+suites that are red on the host again through that command, and that run decides.
+
+[`rerun-host-red.sh`](../linux/scripts/tests/rerun-host-red.sh) is what it runs:
+
+- The image starts as root, so the script switches to the checkout's owner, or to the
+  image's own user where a rootless engine hides it. As root, a read-only fixture is writable.
+- A suite whose only failures read `prerequisite missing:` is named and left to CI. Any
+  other failure stops the push, and so does a suite that ends without a verdict.
+
+A suite must not depend on what the image holds: its `/opt/scripts`, its exported
+variables, its `cc` wrapper. Point such a path or variable at the fixture in the suite.

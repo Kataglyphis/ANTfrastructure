@@ -110,5 +110,21 @@
   "replace": "        if False:",
   "test": "bash linux/scripts/tests/test-test-impact.sh -k check",
   "why": "a suite that drives a real Chrome or container engine must be marked integration, or it times out in the pull request tier"
+ },
+ {
+  "id": "script-tests.push-budget-names-the-rest",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    if over:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k budget",
+  "why": "a suite left to CI must be named, or its silence reads as a pass"
+ },
+ {
+  "id": "script-tests.push-budget-fails-open",
+  "target": "linux/scripts/test_impact.py",
+  "find": "every selected suite runs here\", file=sys.stderr)\n        return suites\n",
+  "replace": "every selected suite runs here\", file=sys.stderr)\n        return suites[:1]\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k budget",
+  "why": "a cost table that cannot be read must defer no suite"
  }
 ]

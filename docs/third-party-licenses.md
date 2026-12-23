@@ -1,13 +1,12 @@
 # Third-Party Software & Licenses
 
-The container images published by this project bundle several open-source and
-proprietary software components.  This document lists the major components,
-their versions, and their licenses.
+The images this project publishes bundle open-source and proprietary
+components. This page lists the major ones, their versions and their licenses.
 
-The project's own code is licensed under MIT — see the [`LICENSE`](../LICENSE)
-file, the `SPDX-License-Identifier: MIT` header on every source file, and the
-`org.opencontainers.image.licenses="MIT"` label on the published images.  Each
-upstream component below carries its own license terms.
+The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
+`SPDX-License-Identifier: MIT` header on every source file and the
+`org.opencontainers.image.licenses="MIT"` label on the published images. Each
+upstream component below keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
@@ -21,8 +20,8 @@ not the complete linked binary's licence closure.
 Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
-The selected source files must be nonempty regular files and match the same
-members in that invocation's source archive. Missing, rewritten or linked inputs,
+The selected sources must be nonempty regular files matching the same
+members of that invocation's source archive. Missing, rewritten or linked inputs,
 invalid output paths and raw extraction, hashing, installation or metadata failures
 abort before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
@@ -127,9 +126,9 @@ receipt never certifies complete binary, licence or corresponding-source closure
 
 ## Maintaining this list
 
-Everything between the `generated:deps-table` markers is **generated**. Editing
-it by hand is lost on the next `sync_versions.py --write`; the two sections after
-the end marker are hand-written. The sources are:
+Everything between the `generated:deps-table` markers is **generated**. The next
+`sync_versions.py --write` undoes a hand edit. The two sections after the end
+marker are hand-written. Sources:
 
 | File | Holds |
 |---|---|
@@ -181,9 +180,8 @@ binary. The gate refuses a copyleft component without one:
 }
 ```
 
-`build_flags` matters more than it looks: FFmpeg is LGPL by default and becomes
-**GPLv3** because this project builds it `--enable-gpl --enable-version3`. The
-flags are the reason for the obligation, so they are recorded next to it.
+`build_flags` can change the licence: FFmpeg is LGPL by default and **GPLv3** here,
+because this project builds it `--enable-gpl --enable-version3`.
 
 ### If this repo patches it
 
@@ -218,29 +216,42 @@ PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
 
 ### What this list is NOT
 
-It is the **curated** half: components this project chooses and builds. It does
+It is the curated half: components this project chooses and builds. It does
 not enumerate transitive dependencies — the apt closure, cargo crates, Python
 wheels. Those come from an image scan; see [`sbom.md`](sbom.md) for how the two
 halves fit together and why neither is sufficient alone.
 
 ### Checking delivered package licences
 
-`linux/scripts/verify_package_license.py` checks the **complete supplied text** in
-the named members of a built package. Rules are explicit; repeat `--require` for
-each project or third-party text the consumer has verified against its actual
-payload:
+`linux/scripts/06-packaging/verify-package-licenses.sh` checks the complete supplied text in
+the named members of any finished package. Name each project or third-party text the consumer has
+verified against its actual payload. A folder stands for all texts below:
 
 ```bash
-python3 third_party/ANTfrastructure/linux/scripts/verify_package_license.py \
-  out/app.deb --require 'opt/app/LICENSE=LICENSE'
+bash third_party/ANTfrastructure/linux/scripts/06-packaging/verify-package-licenses.sh \
+  out/app.deb 'opt/app/LICENSE=LICENSE' 'opt/app/licenses=bundle/licenses'
 ```
 
-The same command accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
+It runs an AppImage once to unpack it, so use it only where that package was built.
+
+On Windows, `Assert-PackageLicenses` from `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
+does the same for a bundle folder, ZIP, MSIX, NSIS setup or MSI:
+
+```powershell
+$texts = @{ LICENSE = 'LICENSE'; licenses = 'dist\bundle\licenses' }
+Assert-PackageLicenses -Path out\app.zip -Text $texts -Prefix 'app-1.0/'
+Assert-PackageLicenses -Path out\app.msi -Text $texts -MsiRoot INSTALLFOLDER
+```
+
+`-Prefix` is what an archive puts before the program's folder, and `-MsiRoot` that folder's
+row in the MSI's `Directory` table. An MSI's texts are found by installed path, so their names
+may repeat. A missing, ambiguous or unsafe path fails, and so does an external cabinet.
+
+Both hand the texts to `linux/scripts/verify_package_license.py`.
+It accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
 and Debian packages (`dpkg-deb`); MSI and AppImage require `7z`. Flatpak packages
 are read using `flatpak` and `ostree` in a disposable local repository, without
-installation. On a matching Linux architecture, `linux/scripts/06-packaging/verify-native-appimage-license.sh`
-can instead extract the declared license from an AppImage without `7z` or FUSE;
-it rejects a foreign architecture. An NSIS setup (`.exe`) is read with `7z -tNsis`. Its paths are
+installation. An NSIS setup (`.exe`) is read with `7z -tNsis`. Its paths are
 relative to `$INSTDIR`. `$PLUGINSDIR` and other `$` entries never match. A path held twice, in any
 case, fails. Only the selected files are extracted, and exactly those must come back.
 MSI paths are cabinet file identifiers, not installed paths;
@@ -257,26 +268,13 @@ shipped dependencies and their exact source/build provenance before declaring th
 third-party notices complete; an unrelated wheel's notices do not prove a separately
 built native library's coverage.
 
-Windows consumers can import `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
-and call `Assert-MsiPackageLicense` with the actual MSI, license filename and
-expected text. It reads the MSI File table using Windows Installer COM, requires
-one unique match and checks the resulting cabinet ID through the same Python
-verifier and 7-Zip. For an MSI, `Assert-PackageLicense` maps either that ID or
-an ID from WiX to its embedded cabinet using the File and Media tables; external
-or ambiguous cabinets fail. `Assert-PackageLicense` also checks other supported formats.
-For multiple texts, `Assert-PackageLicenses` takes paired `Pattern` and
-`LicensePath` arrays, and `Assert-MsiPackageLicenses` takes paired `FileName`
-and `LicensePath` arrays. Counts must match and each MSI filename must resolve
-uniquely; all rules are checked together.
-These checks do not inventory native or transitive dependencies.
+The older Windows functions take one text or one file name each: `Assert-PackageLicense`,
+`Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses` and `Assert-OrtWheelLicensesInPackage`.
+Do not add calls; they go once every product has moved.
 
-When the installed location matters, map each bundle-relative path with
-`Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`.
-It reads the MSI directory, component and file tables once, applies the same unique
-installed-path checks for each path, and returns IDs in input order for
-`Assert-PackageLicenses`. Missing, ambiguous or unsafe paths fail. Set
-`RootDirectoryName` as well when the expected install-folder name is known. This
-maps paths; the separate package licence verifier must still compare the text bytes.
+For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
+returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
+install-folder name is known.
 
 For a binary that has already been proven against its source, import
 `windows/scripts/modules/WindowsPackageBinary.Common.psm1` and call
@@ -301,9 +299,8 @@ Keep `verify_package_license.py` beside it for shared cabinet and dpkg transport
 
 On a matching native Linux architecture,
 `linux/scripts/06-packaging/verify-native-appimage-binary.sh` extracts one exact
-entry and passes its bytes to that binary verifier. It shares architecture,
-path, extraction and cleanup checks with the native licence reader, retaining
-raw extraction failures and requiring no 7-Zip. Copies carry
+entry and passes its bytes to that binary verifier. It shares extraction and
+cleanup with the licence check and needs no 7-Zip. Copies carry
 `appimage-verification.sh`, `../01-core/platform.sh` and both Python verifiers.
 For a helper changed by normal ELF assembly, compare against the selected
 post-assembly file and retain its separate link to the original producer:
@@ -328,7 +325,7 @@ matches and missing, empty or duplicate texts fail. Optional `-ProviderDll` and
 `-DirectMlDll` arguments also match the selected provider and DirectML bytes
 against that same wheel; other shipped dependencies need separate proof.
 The shared Windows Python app packager applies the same check when its runtime
-contains ONNX Runtime: it compares the installed texts to the matched wheel and
+contains ONNX Runtime. It compares the installed texts to the matched wheel and
 checks their real runtime paths in ZIP, MSI and MSIX. Apps without that runtime
 do not require an ORT wheel.
 
@@ -364,8 +361,8 @@ live `cargo tree --edges normal` lists for the root, target and feature flags, t
 root and proc macros included and build dependencies not, and fails above N with the
 count; it refuses `--metadata`. The conservative metadata graph holds more than that:
 for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three
-(2026-11-19). Neither gate sees native libraries.
+Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
 `ThirdPartyNotices.txt` from the checkout it actually builds to the corresponding
@@ -397,32 +394,20 @@ A failed bundle remains unaccepted. Re-run strict finished-package checks with
 `--require-unstripped`; this staging operation does not establish GPU inference.
 
 `linux/scripts/06-packaging/ort-wheel-licenses.sh` shares bundle library
-selection and archive or native AppImage verification. Its relative layout
+selection and the check of both texts in any finished package. Its relative layout
 includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
-`verify-native-appimage-license.sh`, `../01-core/platform.sh` and
+`verify-package-licenses.sh`, `appimage-verification.sh`, `../01-core/platform.sh` and
 `../verify_package_license.py`. Set `ORT_CHAIN_WHEEL_DIR` for a different wheel
 store or `STRIP` for the target architecture's strip tool. Already staged texts
 must still match exactly on repeated runs.
 
-`linux/scripts/06-packaging/verify-ort-appimage-payload.sh` extracts the finished
-native GPU AppImage's ONNX Runtime files and original texts, then matches them to
-one wheel. NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
-core, so the core must match the wheel's after `strip --strip-all`. It checks the selected NVIDIA or AMD
-provider, rejects unsupported architectures and scans the whole payload for host
-GPU SDK libraries. Its path and alias rules live in
-`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers source to check
-their tarball and DEB trees without a second copy. Run it after AppImage generation:
+`linux/scripts/06-packaging/verify-gpu-packages.sh` matches the ONNX Runtime files and original texts of finished
+GPU packages to one wheel ([Check a whole candidate](linux-gpu-package-checks.md#check-a-whole-candidate)).
+NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
+core, so the core must match the wheel's after `strip --strip-all`. The command also proves AMD's plugin with its
+texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation:
 the generator can alter ELF files after an install-tree check has passed. It does
 not prove GPU execution or account for other dependencies.
-Some NVIDIA bundles ship only the bare `libonnxruntime.so` that ort dlopens. They pass
-`--nvidia-core libonnxruntime.so` first. The versioned soname stays the default. No other name is
-accepted.
-
-AMD package consumers can pass a fourth provenance-file path to both
-`ort_package_stage_amdgpu_licenses` and `ort_package_verify_amdgpu`. It binds the image's
-original `provenance.txt` separately from the complete license tree; linked or changed
-files and paths outside the package refuse. Original source metadata does not establish
-linkage, licence completeness or GPU inference.
 
 ### A plugin EP's own texts
 
@@ -658,8 +643,9 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | PyTorch | v2.15.0 | [pytorch.org](https://pytorch.org/) | BSD-3-Clause |
 | TorchVision | v0.29.2 | [github.com/pytorch/vision](https://github.com/pytorch/vision) | BSD-3-Clause |
 | Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
+| Flutter SDK (riscv64, main) | d2ed487e5b1552fb14459160f83229151411779a | [github.com/flutter/flutter](https://github.com/flutter/flutter) | BSD 3-Clause |
 | flet-cli (`flet-build`, amd64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
-| Flet desktop and web client (built from client/, amd64 and arm64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| Flet desktop and web client (built from client/) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | Flet's CPython for Android (amd64 image) | 3.14.10 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
@@ -698,6 +684,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
+| brotli (`/opt/venv`, fontTools' WOFF2 codec) | 1.2.1 | [github.com/google/brotli](https://github.com/google/brotli) | MIT |
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
 | Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
@@ -1021,12 +1008,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://github.com/zeromq/libzmq>
 - **Revision:** 4.3.5
 
-### Flet desktop and web client (built from client/, amd64 and arm64) — Linux Images
+### Flet desktop and web client (built from client/) — Linux Images
 
 - **Licence:** Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0
 - **Source:** <https://pub.dev/>
 - **Revision:** —
-- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
 
 ### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
 
@@ -1259,11 +1246,11 @@ Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 `licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
-because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, reached Bing's start page on
-2026-11-05. The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
+because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
+The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
-page the user accepts; a ZIP or MSIX only carries it, and whether a carried notice meets the terms'
-"agree to terms" condition is not settled by Microsoft's text. Downloading the runtime at install time
+page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
+that meets the "agree to terms" condition. Downloading the runtime at install time
 instead of shipping it avoids that question.
 
 - **CPack** (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both
@@ -1275,7 +1262,7 @@ instead of shipping it avoids that question.
   `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX.
 - **The gate** (`Assert-PackageMsvcRuntimeNotice`, `WindowsMsvcRuntimeNotice.Common.psm1`) fails a
   finished package that carries the runtime without a `Redist.txt` byte-equal to the staged one. It
-  reads the package's members, so it does not depend on the staging step having run.
+  reads the package's members, so it needs no staging step.
   `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate does not judge the terms. It does
   not check a setup's licence page either.
 

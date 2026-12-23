@@ -254,5 +254,13 @@
   "replace": "  stage_gstreamer_original_notices /opt/gst-plugins-rs rust rust-standalone",
   "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
   "why": "The actual selected handoff must fail before cleanup even when setup is conditionally sourced."
+ },
+ {
+  "id": "lib.gst-meson-riscv64-one-glib",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "= \"riscv64\" ]; then\n  echo \"riscv64 cross: pinning meson",
+  "replace": "= \"never\" ]; then\n  echo \"riscv64 cross: pinning meson",
+  "test": "bash linux/scripts/tests/test-gstreamer-meson-pin.sh",
+  "why": "On riscv64 a newer meson configures a second glib, and the prebuild stops at the ambiguous target name."
  }
 ]

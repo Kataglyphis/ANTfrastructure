@@ -18,18 +18,15 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [4](#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it) | libcamera/libcamera | apps_lib declares its libtiff dependency | `linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch` | required | a static apps_lib consumer fails to link on TIFF symbols | not-filed; master still lacks it | LIBCAMERA_VERSION at the first release listing libtiff in apps_lib | send the patch to the libcamera list |
 | [16](#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream) | libyuv/libyuv | libyuv's RVV rows build with GCC, not only clang | `linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::patch_libyuv_rvv_sources` | required | a GCC riscv64 build references RVV rows that compiled to nothing | fixed-upstream; libcamera's libyuv.wrap still pins the old revision | LIBCAMERA_VERSION once its libyuv.wrap passes the fix | ask libcamera to bump the wrap |
-| [59](#59-and-60-libcamera-warning-waivers) | libcamera/libcamera | native GCC 16 build waives array-bounds errors | `linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Wno-error=array-bounds` | workaround | the native build fails on a likely false array-bounds warning | not-filed; owner unproven: libcamera or GCC | n/a: no owner until the diagnostic is captured | capture the diagnostic; report to GCC if it reproduces |
-| [60](#59-and-60-libcamera-warning-waivers) | libcamera/libcamera | cross build turns werror off | `linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Dwerror=false` | workaround | the cross build fails on warnings nobody has captured | not-filed; warnings not captured | n/a: no owner until the warnings are captured | log the cross build without the waiver |
 | [61](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | configure gets -U__USE_TIME_BITS64 | `linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-U__USE_TIME_BITS64` | workaround | likely nothing: glibc sets the macro again | wont-file; likely dead code | n/a: our own dead flag; delete once proven | prove it dead, then delete it |
-| [62](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | riscv64 links with -z notext | `linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-Wl,-z,notext` | workaround | riscv64 shared libraries fail to link on text relocations | not-filed; no text relocation visible upstream | n/a: the cause is unproven | capture the link error without -z,notext |
 | [63](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | ORT and TensorFlow paths passed through --extra-* | `linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime` | workaround | configure's bare require misses the chain's ONNX Runtime and TensorFlow | filed; [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495) open; someone else's PR, ORT part only | FFMPEG_VERSION at the first release with PR 26495 | test or comment on PR 26495 |
-| [64](#64-libvpl-cxx_lib-is-never-set) | intel/libvpl | CXX_LIB set to -lstdc++ for vpl.pc | `linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++` | workaround | a static link through vpl.pc misses -lstdc++ | filed; [intel/libvpl#197](https://github.com/intel/libvpl/issues/197) open; no PR yet | LIBVPL_VERSION at the release that sets CXX_LIB | send a small PR citing #197 |
-| [83](#83-vvdec) | fraunhoferhhi/vvdec | warning waivers and --allow-shlib-undefined | `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized`, `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined` | workaround | the riscv64 GCC 16 build stops on warnings and an undefined shared symbol | not-filed; unexplained | n/a: the cause is unproven | capture a riscv64 GCC 16 log; try -DVVDEC_ENABLE_WERROR=OFF |
-| [90](#90-to-94-deepstream) | NVIDIA/DeepStream | dsexample_lib's literal gcc becomes $(CC) | `linux/scripts/05-frameworks/deepstream.sh::ds_patch_literal_compiler` | required | a cross build archives an x86-64 object | not-filed; main and develop still have it | DEEPSTREAM_VERSION at a release using $(CC) there | draft PR |
-| [91](#90-to-94-deepstream) | NVIDIA/DeepStream | GCC 16 compat header force-included; typedef waiver | `linux/scripts/05-frameworks/deepstream.sh::gcc16-compat.h`, `linux/scripts/05-frameworks/deepstream.sh::-Wno-error=non-c-typedef-for-linkage` | workaround | sources missing <cstdint> and <algorithm> fail under GCC 16 | not-filed; affected files unknown | DEEPSTREAM_VERSION at a release that includes its headers | build without the force-include to list the files |
-| [92](#90-to-94-deepstream) | NVIDIA/DeepStream | helper libraries moved out of gst-plugins/ | `linux/scripts/05-frameworks/deepstream.sh::ds_fix_layout` | workaround | the registry scan unloads a helper and crashes the next plugin | not-filed | DEEPSTREAM_VERSION at a release installing helpers outside gst-plugins | file a bug issue |
-| [93](#90-to-94-deepstream) | NVIDIA/DeepStream | NVCC_CFLAGS gives nvvideotestsrc the GStreamer includes | `linux/scripts/05-frameworks/deepstream.sh::NVCC_CFLAGS` | workaround | gst-nvvideotestsrc misses GStreamer headers outside /usr/include | not-filed | DEEPSTREAM_VERSION at a release using pkg-config there | PR with a pkg-config call |
-| [94](#90-to-94-deepstream) | NVIDIA/DeepStream | the new nvstreammux is selected | `linux/Dockerfile.package::USE_NEW_NVSTREAMMUX` | workaround | the legacy mux reads unmapped buffer data, NULL from GStreamer 1.28 | not-filed | DEEPSTREAM_VERSION at a release fixing the legacy mux | issue with the two-line swap |
+| [64](#64-libvpl-cxx_lib-is-never-set) | intel/libvpl | CXX_LIB set to -lstdc++ for vpl.pc | `linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++` | workaround | a static link through vpl.pc misses -lstdc++ | filed; [intel/libvpl#200](https://github.com/intel/libvpl/issues/200) open, [intel/libvpl#197](https://github.com/intel/libvpl/issues/197) open | LIBVPL_VERSION at the release that sets CXX_LIB | address review feedback |
+| [83](#83-vvdec) | fraunhoferhhi/vvdec | warning waivers and --allow-shlib-undefined | `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized`, `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined` | workaround | the riscv64 GCC 16 build stops on warnings and an undefined shared symbol | filed; [fraunhoferhhi/vvdec#495](https://github.com/fraunhoferhhi/vvdec/issues/495) open; the warning waiver; upstream main linked on riscv64 without the second flag | n/a: the cause is unproven | address review feedback |
+| [90](#90-to-94-deepstream) | NVIDIA/DeepStream | dsexample_lib's literal gcc becomes $(CC) | `linux/scripts/05-frameworks/deepstream.sh::ds_patch_literal_compiler` | required | a cross build archives an x86-64 object | filed; [NVIDIA/DeepStream#172](https://github.com/NVIDIA/DeepStream/issues/172) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release using $(CC) there | wait for a maintainer |
+| [91](#90-to-94-deepstream) | NVIDIA/DeepStream | GCC 16 compat header force-included; typedef waiver | `linux/scripts/05-frameworks/deepstream.sh::gcc16-compat.h`, `linux/scripts/05-frameworks/deepstream.sh::-Wno-error=non-c-typedef-for-linkage` | workaround | sources missing <cstdint> and <algorithm> fail under GCC 16 | filed; [NVIDIA/DeepStream#174](https://github.com/NVIDIA/DeepStream/issues/174) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release that includes its headers | wait for a maintainer |
+| [92](#90-to-94-deepstream) | NVIDIA/DeepStream | helper libraries moved out of gst-plugins/ | `linux/scripts/05-frameworks/deepstream.sh::ds_fix_layout` | workaround | the registry scan unloads a helper and crashes the next plugin | filed; [NVIDIA/DeepStream#175](https://github.com/NVIDIA/DeepStream/issues/175) open | DEEPSTREAM_VERSION at a release installing helpers outside gst-plugins | watch the issue |
+| [93](#90-to-94-deepstream) | NVIDIA/DeepStream | NVCC_CFLAGS gives nvvideotestsrc the GStreamer includes | `linux/scripts/05-frameworks/deepstream.sh::NVCC_CFLAGS` | workaround | gst-nvvideotestsrc misses GStreamer headers outside /usr/include | filed; [NVIDIA/DeepStream#173](https://github.com/NVIDIA/DeepStream/issues/173) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release using pkg-config there | wait for a maintainer |
+| [94](#90-to-94-deepstream) | NVIDIA/DeepStream | the new nvstreammux is selected | `linux/Dockerfile.package::USE_NEW_NVSTREAMMUX` | workaround | the legacy mux reads unmapped buffer data, NULL from GStreamer 1.28 | filed; [NVIDIA/DeepStream#171](https://github.com/NVIDIA/DeepStream/issues/171) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release fixing the legacy mux | wait for a maintainer |
 | [95](#95-mesa-lavapipes-bvh-sort-needs-8-lane-subgroups) | mesa/mesa | llvmpipe vector width forced to 256 bits | `linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH=256` | workaround | lavapipe's BVH sort breaks with 4-lane llvmpipe on arm64 and riscv64 | fixed-upstream; [https://gitlab.freedesktop.org/mesa/mesa/-/commit/ebcfbe60](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ebcfbe60) merged; in Mesa 26.3 | n/a: the image takes Ubuntu's Mesa, not a pin of ours | drop when Ubuntu ships Mesa 26.3 |
 | [96](#96-to-98-flet-and-python-build-standalone) | flet-dev/serious-python | Flet download tasks run only when outputs are missing | `linux/scripts/06-packaging/flet-build-toolchain.py::downloadDistArchive_` | policy | an offline build tries to revalidate its archives online | wont-file; the ETag check is intended | n/a: offline policy, never retires | keep local |
 | [97](#96-to-98-flet-and-python-build-standalone) | flet-dev/flet | Flet's tool pins replaced; pub get runs offline | `linux/scripts/06-packaging/flet-build-shim.py::offline_first_run` | policy | Flet fetches its own Flutter and JDK and resolves packages online | wont-file | n/a: offline policy, never retires | keep local; an offline flag is an optional request |
@@ -81,24 +78,19 @@ When libcamera moves it, delete our patch and the `patch_libyuv_rvv_sources` cal
 
 ## 59 and 60. libcamera warning waivers
 
-`build-libcamera.sh` sets `-Wno-error=array-bounds` on the native GCC 16 build (59), a likely false
-positive on the shared `std::mutex` teardown and logger path, and `-Dwerror=false` on the cross build
-(60), which is wider. Capture both diagnostics. If 59 reproduces standalone, it is a GCC report.
-
-Checked upstream: without a captured diagnostic and a minimal repro, neither libcamera nor GCC is the
-proven owner of 59. The cross warnings behind 60 are not captured; log the cross build without the
-waiver first ([`build-libcamera.sh`](../linux/scripts/03-media/build/libcamera/build-libcamera.sh)).
+Retired with GCC 16.2.0. In 16.1.0 its libstdc++ let GCC report a false `-Warray-bounds` where a
+`std::shared_ptr` releases its object ([GCC PR 122197](https://gcc.gnu.org/PR122197)). Both waivers hid
+only that, so libcamera's own `werror=true` applies again on every lane. On arm64, `LITERT_OUTPUT_DIR`
+must stay a system folder such as `/usr/local`: from any other, LiteRT's headers stop `awb_nn.cpp` with
+15 errors.
 
 ## 61 to 63. FFmpeg
 
 - 61. `build-ffmpeg.sh` passes `-U__USE_TIME_BITS64`, with a comment about Clang. FFmpeg now builds
   with GCC, and glibc's `features-time64.h` sets the macro again after the command line. Prove it is
   dead, then delete it.
-- 62. riscv64 links with `-Wl,-z,notext`: FFmpeg's RVV assembly uses absolute relocations, which need
-  text relocations in a shared library. Checked upstream: the RVV assembly addresses with `lla` and puts
-  absolute tables in `.data.rel.ro`, so no text relocation shows. Capture the real link error without
-  `-z,notext` ([`asm.S:73`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/libavutil/riscv/asm.S#L73),
-  [`h264dsp_rvv.S:165`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/libavcodec/riscv/h264dsp_rvv.S#L165)).
+- 62. Retired: the shipped riscv64 FFmpeg libraries have no relocation in a read-only segment, so the
+  link no longer passes `-Wl,-z,notext`.
 - 63. `configure` requires `libonnxruntime` and `libtensorflow` with a bare `require`, not
   `require_pkg_config`. `ffmpeg-dnn-backends.sh` passes the paths through `--extra-*`. FFmpeg PR
   [#26495](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495) moves libonnxruntime to pkg-config and is
@@ -108,7 +100,7 @@ waiver first ([`build-libcamera.sh`](../linux/scripts/03-media/build/libcamera/b
 
 `CMakeLists.txt` writes `CXX_LIB` into `vpl.pc` but never sets it, so a static link misses
 `-lstdc++`. `build-libvpl.sh` passes `-DCXX_LIB=-lstdc++`. intel/libvpl#197 reports it with the same
-workaround. It is open with no PR, so a small PR citing it is cheap
+workaround. [libvpl#200](https://github.com/intel/libvpl/pull/200) fixes it
 ([libvpl#197](https://github.com/intel/libvpl/issues/197)).
 
 ## 83. vvdec
@@ -125,14 +117,15 @@ Checked upstream: vvdec defaults to `-Werror` and no issue covers GCC 16 or RVV.
 [NVIDIA/DeepStream](https://github.com/NVIDIA/DeepStream), not deepstream_reference_apps:
 
 - 90. It replaces the literal `gcc` in `dsexample_lib/Makefile` with `$(CC)`. `main` and `develop`
-  still have it, and no issue is open
+  still have it
   ([`Makefile:17`](https://github.com/NVIDIA/DeepStream/blob/2a77198/src/gst-plugins/gst-dsexample/dsexample_lib/Makefile#L17)).
 - 91. A force-included header and `-Wno-error=non-c-typedef-for-linkage` cover sources that miss
-  `<cstdint>` and `<algorithm>` under GCC 16. The force-include is global, so the affected sources are
-  unknown: a build without it lists them for an issue.
+  `<cstdint>` and `<algorithm>` under GCC 16. The filed fix adds the includes where the
+  errors are.
 - 92. Helper libraries move out of `gst-plugins/`, because the registry scan loads and unloads them
   and crashes. Upstream still installs them into `lib/gst-plugins`
-  ([`Makefile:48`](https://github.com/NVIDIA/DeepStream/blob/2a77198/src/gst-plugins/gst-nvdspreprocess/nvdspreprocess_lib/Makefile#L48)).
+  ([`Makefile:48`](https://github.com/NVIDIA/DeepStream/blob/2a77198/src/gst-plugins/gst-nvdspreprocess/nvdspreprocess_lib/Makefile#L48)). Filed as
+  [DeepStream#175](https://github.com/NVIDIA/DeepStream/issues/175).
 - 93. `NVCC_CFLAGS` replaces gst-nvvideotestsrc's hard-coded `/usr/include/gstreamer-1.0`. A
   `pkg-config` call is the general fix
   ([`Makefile:52`](https://github.com/NVIDIA/DeepStream/blob/2a77198/src/gst-plugins/gst-nvvideotestsrc/Makefile#L52)).

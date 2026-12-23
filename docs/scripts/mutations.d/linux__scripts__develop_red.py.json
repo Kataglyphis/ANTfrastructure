@@ -206,5 +206,13 @@
   "replace": "        except (urllib.error.URLError, TimeoutError) as error:\n            # One repository",
   "test": "bash linux/scripts/tests/test-develop-red.sh",
   "why": "A repository whose connection keeps dropping is named and the others still settle, rather than a traceback."
+ },
+ {
+  "id": "develop-red.empty-reply-is-an-answer",
+  "target": "linux/scripts/develop_red.py",
+  "find": "        return json.loads(answer) if answer else {}",
+  "replace": "        return json.loads(answer)",
+  "test": "bash linux/scripts/tests/test-develop-red.sh",
+  "why": "GitHub answers 204 with no body for a setting that is on, and a JSON error there stops the whole settings run"
  }
 ]

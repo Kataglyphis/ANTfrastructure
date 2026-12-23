@@ -310,8 +310,8 @@ unknown path: only its changed recipes are in scope.
 Its first step, `--print-scope`, writes `scope` to the job outputs: `full` on a core file
 (`CORE`), a failed selection, or an unknown path. A path is unknown when no entry names it,
 it is not prose (`INERT`), and it is not an unread member of `UNREAD` (workflows, test
-fixtures, Pester suites, compose files). A member is unread while no test command or suite it
-names spells its file name. Then the twelve shards run instead. The hook refuses a failed selection and names any other reason.
+fixtures, Pester suites, compose files). A member is unread while no test command, suite or
+helper beside it spells its name. Then the twelve shards run. The hook refuses a failed selection and names any other reason.
 
 - `shell: bash` sets pipefail: a crashed scope step is red.
 - A [proof receipt](proof-receipts.md#what-ci-accepts) skips the scope step and sets `scope=receipt`.
@@ -601,7 +601,7 @@ the first red:
 A push to `develop` counts from its old tip, any other ref from its merge-base with
 `origin/develop`, as the PR check does. A missing `origin/develop` is fetched or the push
 stops. A deletion-only push runs no check; beside an update, all run.
-`PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
+`PREPUSH_MUTATION_JOBS` caps the jobs; [a budget](push-budget.md) caps the proof.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
 committed range changes, a Windows suite passed to `-Only` included. It also selects recipes the range adds or edits, since a new

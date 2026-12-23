@@ -64,7 +64,7 @@ Describe 'Reusable Pester action on genuine Pester' {
     }
 
     It 'runs each case through the action at the pinned Pester and, on Windows, at 3.4.0' {
-        $pin = [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/versions.env')), '(?m)^PESTER_VERSION=(\S+)').Groups[1].Value
+        $pin = (Get-TestVersionPin -Key 'PESTER_VERSION').ToString()
         Assert-Match '^[5-9]\.' $pin 'the pin is a Pester 5-or-later version'
         $dialects = @(@{ Name = 'modern'; Version = $pin; Should = 'Should -Be' })
         # Pester 3.4.0 is a Windows PowerShell-era module that only the Windows hosts carry.

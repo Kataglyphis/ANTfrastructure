@@ -212,17 +212,15 @@ write lands. The harness, `run-tests.sh` and `verify_mutations.py` each set a pr
 `test-gitconfig-isolation.sh` proves the three under a fake `HOME`; it misses `--system` and
 a write to `~/.gitconfig` by path.
 
-**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a
-POSIX `python3`, `jq`. Such a suite says so with `t_skip_unless <what> <cmd…>`
-after sourcing the harness. On Git Bash that prints `SKIP [suite] this host
-lacks <what>` and exits 77, and `run-tests.sh` lists the suite as skipped. On
+**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a POSIX `python3`, `jq`.
+Such a suite says so with `t_skip_unless <what> <cmd…>` after sourcing the harness; the reason names a missing tool or fixture-embedded absolute paths. On Git Bash it prints `SKIP [suite] this host lacks <what>`, exits 77, and `run-tests.sh` lists the suite as skipped. On
 Linux the same line fails the suite, so CI never runs less than it claims. When
-only one case needs it, `t_needs <what> <cmd…>` right after its `t_case` waives
-that case's failures, and `t_summary` prints how many it waived. The probes are
-`t_posix_symlinks`, `t_posix_modes`, `t_posix_python` and `t_is_elf`.
+one case needs it, `t_needs <what> <cmd…>` after its `t_case` waives
+that case's failures; `t_summary` prints how many. Probes:
+`t_posix_symlinks`, `t_posix_modes`, `t_posix_python`, `t_is_elf`.
 `test-host-skips.sh` holds both verdicts to that split. A Windows-only failure
 in the code under test is a bug, not a skip. Two gates printed `linux\scripts\…`
-there, and they print POSIX paths now.
+there; they print POSIX paths now.
 
 **Scripts that end in `main "$@"` cannot be sourced.** Several subjects are
 executables, not libraries. The idiom is to cut the region under test out with
@@ -918,11 +916,10 @@ largely **deliberate** and should not be "fixed":
   (toolchain, `Dockerfile.toolchain`), `smoke-android` (android,
   `Dockerfile.android`), the wrapper-smoke set `validate-compilers` +
   `smoke-media` + `smoke-torch-venv` + `smoke-cross-all-arches`
-  (`Dockerfile.package`, `FROM package AS wrapper-smoke`). The wrapper-smoke
-  stage is a separate `--target wrapper-smoke` build run by
-  `_runtime_run_package_smoke` in `runtime_build_chain`, between the package
-  and wrapper builds (`WRAPPER_SMOKE_GATE=0` to skip) — it is NOT reached by the
-  package build's own `--target package`, which prunes everything after `package`.
+  (`Dockerfile.package`, target `wrapper-smoke`). The package build's own
+  `--target package` never reaches that stage. `_runtime_run_package_smoke` runs
+  it on the finished package image, beside the wrapper build
+  ([how](linux-cross-builds.md#the-wrapper-smoke-gate-runs-beside-the-wrapper-build)).
   Also host-side `smoke-runtime-image` (in `build-runtime-manifest.sh`,
   `RUNTIME_IMAGE_SMOKE=0` to skip).
   The one deliberate exception is `smoke-vulkan`, which is wired into **no**
@@ -1297,7 +1294,7 @@ counted in the summary. Anything that is not that exact quadruple still
 FAILS. (KNOWN_DRIFT is empty on 2026-09-25: no case is tolerated.) It uses each module's __version__ (the actual runtime
 version) -- which for onnxruntime intentionally differs from its pip dist
 metadata (source-built lib vs locked wheel; the build pin governs). Also
-asserts the torch/vision build VARIANT (+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
+asserts the torch/vision build VARIANT (+openblas/+cpu/+<PYTORCH_CUDA_INDEX>/+rocm<ROCM_VERSION>) matches
 PYTORCH_EXTRA and that OpenCV's major matches OPENCV_VERSION, and runs the
 cv2 media backends for real (SMOKE-DEPTH a).
 TVM codegen skips only when the module import is absent; unexpected initialization errors fail the smoke.
@@ -2180,7 +2177,7 @@ The host and GStreamer Rust compiler wrappers both use `make_compiler_wrapper` i
 `01-core/cross-gcc.sh`. It owns executable creation, shell quoting and the `-B` prefix.
 The host wrapper supplies its fixed host PATH; the cargo target wrapper inherits PATH.
 `test-compiler-resolution.sh` checks arguments containing spaces, both search paths and
-empty required arguments. Meson's Rust-specific template keeps its separate target handling.
+empty required arguments. Meson's cross file names the Rust target itself.
 
 ### LiteRT wheel build helpers
 

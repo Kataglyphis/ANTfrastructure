@@ -58,7 +58,7 @@ None that I found.
   `dart analyze` (only the deprecation infos `main` has too), `flutter test`, the Windows example
   build with MSVC, and with ClangCL plus `-Wno-error` (on `main` that build fails on the lines above).
   Not run: the Windows integration test, which needs a desktop session; upstream's CI runs it.
-- Filed as draft https://github.com/fluttercommunity/plus_plugins/pull/4058.
+- Filed as https://github.com/fluttercommunity/plus_plugins/pull/4058.
 - No open PR for it (plus_plugins PRs searched for clang and EncodableValue, 2026-12-18).
 
 ## Submit
@@ -68,6 +68,3 @@ gh repo fork fluttercommunity/plus_plugins --clone
 cd plus_plugins && git checkout -b fix-share-clang-cl
 git am /path/to/0001-fix-share_plus-*.patch
 ```
-
-Drop the `Claude-Session` trailer
-line if you would rather not link the session.

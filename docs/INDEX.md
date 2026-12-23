@@ -31,7 +31,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Rules for agents, the family rules, the canonical commands | [`../AGENTS.md`](../AGENTS.md) |
-| The repositories, their layout, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
+| The repositories, their layout, shared GitHub settings, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
 | Writing a page, a rule, a failure entry or a README; the word budgets | [`writing-docs.md`](writing-docs.md) |
 | Family terms: admission, census, chain, closure, floor, lane, proof, ratchet, receipt | [`glossary.md`](glossary.md) |
 | Owner decisions with their dates and reasons | [`decisions.md`](decisions.md) |
@@ -55,11 +55,14 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
+| Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
-| ORT run paths: final at build time, the packaging pass | [`ort-run-paths.md`](ort-run-paths.md) |
+| ORT run paths: final at build time, the packaging pass; a C++ program that crashes after DNNL | [`ort-run-paths.md`](ort-run-paths.md) |
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
+| A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
@@ -154,6 +157,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| A Flatpak of that Python app, `flatpak_id` and its sandbox grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
@@ -163,6 +167,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Capping what a push proves on a slow host | [`push-budget.md`](push-budget.md) |
 | Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
@@ -188,7 +193,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Where |
 |---|---|
 | CI composite actions and their self-test | [`../.github/actions/README.md`](../.github/actions/README.md) |
-| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml` |
+| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
 | Canonical tool configs: clang-format, clang-tidy, cmake-format, gcovr, pre-commit, Dart analysis | [`../shared/config/README.md`](../shared/config/README.md) |
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |
