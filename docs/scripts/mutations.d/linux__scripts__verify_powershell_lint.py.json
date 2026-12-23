@@ -1,0 +1,66 @@
+[
+ {
+  "id": "powershell-lint.strict-analyzer",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "Invoke-Lint.ps1 -FailOnAnalyzer @scope",
+  "replace": "Invoke-Lint.ps1 @scope",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "without the switch the analyzer prints its warnings and exits 0"
+ },
+ {
+  "id": "powershell-lint.strict-complexity",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "Invoke-CodeComplexity.ps1 -Strict @scope",
+  "replace": "Invoke-CodeComplexity.ps1 @scope",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "without the switch the limits are only a report"
+ },
+ {
+  "id": "powershell-lint.lint-exit-code",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "if ($LASTEXITCODE) { exit $LASTEXITCODE }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "the complexity check's success would hide the lint's failure"
+ },
+ {
+  "id": "powershell-lint.scope",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "n.startswith(SCOPE) and ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "a script outside the Windows lane's scope was never held to its rules"
+ },
+ {
+  "id": "powershell-lint.deleted-file",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "\"--diff-filter=d\", base",
+  "replace": "base",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "the lint throws on a path the branch deleted"
+ },
+ {
+  "id": "powershell-lint.rules-change",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "if RULES & set(names) or ",
+  "replace": "if ",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "a changed rule can turn up findings in files the branch leaves alone"
+ },
+ {
+  "id": "powershell-lint.pin-change",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": " or b\"PSSCRIPTANALYZER_VERSION\" in git(root, \"diff\", \"-U0\", \"--no-ext-diff\", base, \"--\", VERSIONS)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "a newer analyzer can turn up findings in files the branch leaves alone"
+ },
+ {
+  "id": "powershell-lint.no-base",
+  "target": "linux/scripts/verify_powershell_lint.py",
+  "find": "        print(f\"verify_powershell_lint.py: {exc}\", file=sys.stderr)\n        return 2",
+  "replace": "        print(f\"verify_powershell_lint.py: {exc}\", file=sys.stderr)\n        return 0",
+  "test": "bash linux/scripts/tests/test-powershell-lint-gate.sh",
+  "why": "a shallow clone would pass with nothing graded"
+ }
+]

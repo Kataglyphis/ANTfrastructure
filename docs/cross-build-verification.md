@@ -399,7 +399,7 @@ itself — and its dev-surface check must be a WARN, not a fail-loud exit (a
 script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
-`preflight.sh`'s `KNOWN_SLUGS` array (`preflight.sh:8-35`, 55 slugs) is
+`preflight.sh`'s `KNOWN_SLUGS` array (`preflight.sh:8-36`, 56 slugs) is
 the vocabulary of `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=`. **It decides
 membership and run order**; the table groups by kind.
 
@@ -456,9 +456,10 @@ membership and run order**; the table groups by kind.
 | `agents-drift` | `verify_agents_drift.py` | a line over 40 characters repeated verbatim in the hub's `AGENTS.md`; the four AI consumers run all six checks through `run-lint-gates.sh --agents-drift` |
 | `shellcheck-warnings` | `verify_shellcheck_warnings.py` | a new or grown `shellcheck -S warning` finding per (file, code), over exactly `lint-shell.sh --list-files`, against `shellcheck-warnings.allow` |
 | `mutations` | `docs/scripts/verify_mutations.py` | a test that CANNOT fail: each recorded mutant neuters one guarantee and the named test must go red |
-| `shared-config` | inline (`bash shared/config/sync-shared-config.sh --repo-root . --check`, the bash twin, because no hub Linux image ships pwsh) | ANTfrastructure's own root `.cmake-format.yaml` — a consumer copy of the canonical file beside the sync script — drifting from it or deleted; the root `.antfrastructure-shared.manifest` declares it as the one taken file, and the other four canonical names have no root copy here, so they are simply not declared |
+| `shared-config` | inline (`bash shared/config/sync-shared-config.sh --repo-root . --check`, the bash twin, because no hub Linux image ships pwsh) | ANTfrastructure's own root `.cmake-format.yaml` — a consumer copy of the canonical file beside the sync script — drifting from it or deleted; the root `.antfrastructure-shared.manifest` declares only this file |
 | `cmake-format` | inline (`lib/code-quality.sh` + `cmake-format --check`) | a repo-owned CMake file (`cmake/`, any `CMakeLists.txt`) deviating from the root `.cmake-format.yaml` — including CRLF endings, which `line_ending: unix` treats as drift; the `windows/scripts/patches/` shims are excluded because their bytes are Windows layer-cache keys |
 | `cmake-presets` | `verify-cmake-presets.sh` | a preset in `cmake/presets/KataglyphisPresets.json` that is visible, not named `kataglyphis-*`, or breaks a graph rule of `WindowsCMakePresets.Common.psm1` (a missing or cyclic parent, parents that disagree); needs `pwsh` |
+| `powershell-lint` | `verify_powershell_lint.py` | a strict lint or complexity finding in a changed PowerShell file; needs `pwsh` |
 | `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` holding anything but its stub; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
 
 `crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.

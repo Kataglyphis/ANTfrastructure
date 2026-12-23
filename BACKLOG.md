@@ -2737,23 +2737,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 ## Open — hub tooling and the dev host
 
-- [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
-      AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
-      build. The owner chose real PGO, trained in its own workflow:
-      1. The hub's CMake learns `KATAGLYPHIS_PGO=GENERATE|USE`. For clang-cl, GENERATE adds `-fprofile-generate` and links
-         `clang_rt.profile`, and USE adds `-fprofile-use=<KATAGLYPHIS_PGO_PROFILE>`.
-      2. The driver gets a `Pgo` section and two modes. `-PgoTrain` builds the training configuration instrumented,
-         runs the training command with one profile per process, and merges the profiles into one `.profdata`. Without
-         it, the Release configuration builds with `-fprofile-use` when `Pgo.Profile` exists, and logs a warning when
-         it does not.
-      3. AccelerANTgine adds a training workflow, on request and nightly. It runs the perf suite (detector, session
-         and tiny text benchmarks) and uploads the `.profdata`. `windows-x64.yml` hands the newest such artifact to its
-         build.
-      Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
-      recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
-      Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
-      reads the profile of the first nightly training run.
-
 - [ ] **CON368 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
       replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
       `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. `Assert-PackagePayload`

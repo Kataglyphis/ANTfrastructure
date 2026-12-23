@@ -31,6 +31,7 @@ KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon
              shared-config \
              cmake-format \
              cmake-presets \
+             powershell-lint \
              test-deps \
              doc-links doc-dupes doc-moves doc-prose patch-register sbom)
 # Before the hooks and Python checks: the proof-receipt verifier reads the list on a bare runner.
@@ -308,6 +309,9 @@ run_check cmake-format "cmake-format check" check_cmake_format
 
 # The base presets the C++ consumers include, read by the same module their integrity suite uses.
 run_check cmake-presets "CMake base presets" bash linux/scripts/verify-cmake-presets.sh
+
+# A finding on develop stops the nightly Windows lane before any of its suites.
+run_check powershell-lint "PowerShell lint (changed files)" ${PREFLIGHT_PYTHON} linux/scripts/verify_powershell_lint.py
 
 # 7. Runtime PATH/LD_LIBRARY_PATH/PKG_CONFIG_PATH match runtime-paths.env.
 if [ -f linux/scripts/04-runtime/verify-runtime-paths.sh ]; then
