@@ -170,8 +170,8 @@
  {
   "id": "probe.runtime-heartbeat-child-pid",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
-  "find": "  trap 'kill -KILL \"${!:-}\" 2>/dev/null || true; wait \"${!:-}\" 2>/dev/null || true; exit 0' TERM INT\n  sleep \"${RUNTIME_HEARTBEAT_FIRST_SECS:-900}\" & wait \"$!\" || exit 0",
-  "replace": "  trap 'kill \"${s:-}\" 2>/dev/null; exit 0' TERM INT\n  sleep \"${RUNTIME_HEARTBEAT_FIRST_SECS:-900}\" & s=$!; wait \"${s}\" || exit 0",
+  "find": "  trap 'kill -KILL \"${!:-}\" 2>/dev/null || true; wait \"${!:-}\" 2>/dev/null || true; exit 0' TERM INT\n  # Short naps: a lane that is stopped by its pid alone never reaches the line that ends this.\n  while kill -0 \"$$\" 2>/dev/null; do\n    secs=$(( $(date +%s) - t0 ))\n    if [ \"${secs}\" -ge \"${next}\" ]; then\n      log \"[heartbeat ${arch} ${step}] elapsed $(( secs / 60 )) min\"\n      next=$(( secs + ${RUNTIME_HEARTBEAT_EVERY_SECS:-600} ))\n    fi\n    left=$(( next - secs ))\n    [ \"${left}\" -le 10 ] || left=10\n    sleep \"${left}\" & wait \"$!\" || exit 0",
+  "replace": "  trap 'kill \"${s:-}\" 2>/dev/null; exit 0' TERM INT\n  # Short naps: a lane that is stopped by its pid alone never reaches the line that ends this.\n  while kill -0 \"$$\" 2>/dev/null; do\n    secs=$(( $(date +%s) - t0 ))\n    if [ \"${secs}\" -ge \"${next}\" ]; then\n      log \"[heartbeat ${arch} ${step}] elapsed $(( secs / 60 )) min\"\n      next=$(( secs + ${RUNTIME_HEARTBEAT_EVERY_SECS:-600} ))\n    fi\n    left=$(( next - secs ))\n    [ \"${left}\" -le 10 ] || left=10\n    sleep \"${left}\" & s=$!; wait \"${s}\" || exit 0",
   "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
   "why": "termination between spawning sleep and assigning a PID must not leave an inherited output pipe open"
  },
@@ -454,5 +454,21 @@
   "replace": "    printf '%s' \"${pin}\"\n    return 0\n  fi\n  printf '[ERROR] no local image holds",
   "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
   "why": "nerdctl create cannot resolve a never-pushed <repo>@sha256 and pulls it; the extraction names the tag"
+ },
+ {
+  "id": "runtime-gates.heartbeat-ends-with-its-lane",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  while kill -0 \"$$\" 2>/dev/null; do\n    secs=",
+  "replace": "  while :; do\n    secs=",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a lane stopped by its pid alone left the heartbeat running, with the lane's lock"
+ },
+ {
+  "id": "runtime-gates.heartbeat-naps-are-short",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    [ \"${left}\" -le 10 ] || left=10\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a heartbeat that sleeps 15 minutes keeps the lock of a dead lane as long"
  }
 ]
