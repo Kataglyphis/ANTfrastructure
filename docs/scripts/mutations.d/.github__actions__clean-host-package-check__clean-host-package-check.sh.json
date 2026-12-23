@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.clean-host-left-to-host",
+  "target": ".github/actions/clean-host-package-check/clean-host-package-check.sh",
+  "find": "    [[ \"${1%% => not found*}\" == ${glob} ]] && return 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-clean-host-package-check.sh",
+  "why": "naming one library as the host's must not excuse every missing one"
+ },
+ {
+  "id": "packaging.clean-host-symbol-version",
+  "target": ".github/actions/clean-host-package-check/clean-host-package-check.sh",
+  "find": "[[ \"${1%% => not found*}\" == ${glob} ]]",
+  "replace": "[[ \"$1\" == *${glob}* ]]",
+  "test": "bash linux/scripts/tests/test-clean-host-package-check.sh",
+  "why": "a host library that is present but too old breaks the package as a missing one does"
+ }
+]

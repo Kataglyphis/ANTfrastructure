@@ -637,7 +637,7 @@ Bash associative arrays reject an empty key.
 Vulkan SDK, and they are resolved in one place: an explicit `--vulkan-version` /
 `--vulkan-setup-script` / `--vulkan-sdk` flag overwrites whatever the image
 exported, and `CMAKE_BUILD_DEFAULT_VULKAN_SETUP_SCRIPT` is consulted last — only
-when nothing else set `VULKAN_SETUP_SCRIPT` **and** the file it names exists.
+when nothing else set `VULKAN_SETUP_SCRIPT` and the file it names exists.
 That `-f` test is the load-bearing half: `cmake_build_prepare_env` sources
 `VULKAN_SETUP_SCRIPT` unconditionally once it is set, so adopting a default that
 is not on disk turns a missing SDK into a sourcing error much later.
@@ -1189,21 +1189,14 @@ a recorded probe. The image itself is checked by the smoke only.
 
 ## The rustdoc theme sheet
 
-`02-toolchain/rust/cargo_build_doc.sh` styles `cargo doc` output with the same
-generated brand sheet the Sphinx and dartdoc builds use: DocumANTation's
-`style/generate_style.py` renders it from `style/brand.json` and ships it inside
-the `sphinx_kataglyphis` package.
+`02-toolchain/rust/cargo_build_doc.sh` passes the theme's `rustdoc.css` to rustdoc's
+`--extend-css`. DocumANTation renders it from `style/brand.json` and
+`style/rustdoc-layout.css`, as it does the Dart pages' sheet, so a Rust repository keeps no
+CSS of its own.
 
-It did not always find it. Both probes that stood in that script named a hub path
-that resolves to nothing — the hub's own `docs/_static/css/custom.css` was dropped
-in `fc26b1d1` (2026-07-15) as a stale fork of that very sheet, and the fallback
-pointed one level short, at `linux/docs/_static/`, which has never existed in this
-repository. The block therefore produced an empty `EXT_CSS` on every run and
-rustdoc got no theme at all, silently.
-
-The path is now resolved from `SCRIPT_DIR` rather than the working directory, so
-it answers the same inside a consumer's `third_party/ANTfrastructure` checkout —
-which is the case the cwd-relative probe existed for in the first place.
+The path is resolved from `SCRIPT_DIR`, not from the working directory. It is therefore the
+same inside a consumer's `third_party/ANTfrastructure` checkout. Without the theme submodule
+the build says so and the pages keep rustdoc's own look.
 
 ### Every crate of a workspace
 

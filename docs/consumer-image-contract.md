@@ -1851,9 +1851,10 @@ docker run --device /dev/kvm --group-add "$(stat -c %g /dev/kvm)" \
   `avdmanager` does not recognise an emulator installed from its zip (*"\"emulator\"
   package must be installed!"*). `AVD_PORT`, `AVD_BOOT_TIMEOUT`, `AVD_RAM_MB`,
   `AVD_CORES` and `AVD_DATA_SIZE` tune it.
+  [Patch 141](upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) says when to use two.
 - **`--abi arm64-v8a`.** An APK that also carries an `x86_64` slice is otherwise
   installed as x86_64, and a library built for arm64 only is then missing.
-- **Measured 2026-10-01** under Rancher Desktop with KVM, in the proof image: boot in
+- **Measured 2026-10-01** with KVM: boot in
   25 s, `ro.product.cpu.abilist=x86_64,arm64-v8a`, and OmniAccelerANT's release APK
   installed with `primaryCpuAbi=arm64-v8a` and stayed up.
 - **What the image cannot prove.** The build host has no KVM, so the runtime smoke never
@@ -1943,7 +1944,7 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
 - Windows arm64 has no client in its image. Flutter cannot cross-build Windows arm64, so its client
   is built on a `windows-11-arm` runner, not in the cross-built `:winarm64` image.
 - riscv64 builds its client on [our engine](#the-riscv64-flutter-engine). A failed build fails the
-  package stage, as on every arch. No chain has built this client yet.
+  package stage, as on every arch.
 - **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
   `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
@@ -1959,8 +1960,7 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
 
 Google hosts no riscv64 engine, so `linux/Dockerfile.flutter` builds one from
 `FLUTTER_RISCV64_MAIN_COMMIT`. The stage runs on riscv64 only, beside `media` on `sdk`, and the package stage
-takes its SDK and its engine store through `FLUTTER_ENGINE_FROM`. No chain has shipped them yet
-([what is left](../BACKLOG.md)).
+takes its SDK and its engine store through `FLUTTER_ENGINE_FROM` ([what is left](../BACKLOG.md)).
 
 The flutter tool asks for its archives under the engine's content hash, not under the Flutter commit. So they lie
 in `/opt/flutter-engine/flutter_infra_release/flutter/<content hash>/`. Only the fonts and the Gradle wrapper keep

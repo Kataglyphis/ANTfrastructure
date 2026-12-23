@@ -16,9 +16,22 @@ one() {
 # tr: a file opening with NUL bytes would make the substitution warn for every one of them.
 is_elf() { [ -f "$1" ] && [ "$(head -c 4 -- "$1" 2>/dev/null | tr -d '\0')" = $'\x7fELF' ]; }
 
+read -ra host_libraries <<< "${HOST_LIBRARIES:-}"
+
+# A library the host brings may be absent, never too old: ldd's line on a missing symbol version starts with a path.
+left_to_host() {
+  local glob
+  for glob in "${host_libraries[@]}"; do
+    # shellcheck disable=SC2053  # a glob on purpose
+    [[ "${1%% => not found*}" == ${glob} ]] && return 0
+  done
+  return 1
+}
+
 # A missing library and a missing symbol version both print "not found"; the image hides either.
 scan_elves() {
-  local f out
+  local f line
+  local -a missing
   if [ "${SCAN_ELVES:-true}" = false ]; then
     cat >/dev/null
     echo "  (ldd scan skipped: scan-elves is false; the command below is the proof)"
@@ -26,10 +39,17 @@ scan_elves() {
   fi
   while IFS= read -r f; do
     is_elf "${f}" || continue
-    out="$(ldd "${f}" 2>&1 || true)"
-    if grep -q 'not found' <<< "${out}"; then
+    missing=()
+    while read -r line; do
+      if left_to_host "${line}"; then
+        printf '  %s leaves %s to the host\n' "${f}" "${line%% *}"
+      else
+        missing+=("${line}")
+      fi
+    done < <(ldd "${f}" 2>&1 | grep 'not found' || true)
+    if [ "${#missing[@]}" -gt 0 ]; then
       printf '::error file=%s::unresolved on a clean host\n' "${f}"
-      grep 'not found' <<< "${out}" | sed 's/^/    /'
+      printf '    %s\n' "${missing[@]}"
       failures=$((failures + 1))
     fi
   done
