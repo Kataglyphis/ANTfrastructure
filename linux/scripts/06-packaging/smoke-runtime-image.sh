@@ -2025,7 +2025,6 @@ cxx="$(command -v g++ || command -v c++ || true)"
 [ -n "$cc" ] || { echo "no gcc/cc on PATH"; exit 3; }
 d="$(mktemp -d)"; rc=0
 report(){ if [ "$2" = 0 ]; then echo "  OK  $1"; else echo "  XX  $1"; sed "s/^/       /" "$d/e" 2>/dev/null | head -4; rc=1; fi; }
-# C: hello (compile+link+RUN, verify stdout)
 printf "#include <stdio.h>\nint main(void){puts(\"c-ok\");return 0;}\n" > "$d/c.c"
 { "$cc" -O2 "$d/c.c" -o "$d/c" 2>"$d/e" && [ "$("$d/c")" = c-ok ]; }; report "C   hello (stdout=c-ok)" $?
 printf "#include <pthread.h>\nstatic void* w(void*a){*(int*)a=42;return 0;}\nint main(void){pthread_t t;int v=0;pthread_create(&t,0,w,&v);pthread_join(t,0);return v==42?0:1;}\n" > "$d/th.c"
@@ -2038,14 +2037,15 @@ printf "#include <stdio.h>\nint main(void){long long v=0;__atomic_fetch_add(&v,4
 # C: a scrubbed-env harness has no LIBRARY_PATH; riscv64 then lost -lgcc_s_asneeded and -latomic_asneeded
 { env -u LIBRARY_PATH "$cc" -O2 "$d/a.c" -o "$d/a0" -latomic 2>"$d/e" && "$d/a0"; }; report "C   link without LIBRARY_PATH (-latomic)" $?
 if [ -n "$cxx" ]; then
-# C++: hello (compile+link+RUN libstdc++, verify stdout)
 printf "#include <iostream>\nint main(){std::cout<<\"cxx-ok\"<<std::endl;return 0;}\n" > "$d/x.cpp"
 { "$cxx" -O2 "$d/x.cpp" -o "$d/x" 2>"$d/e" && [ "$("$d/x")" = cxx-ok ]; }; report "C++ hello (stdout=cxx-ok)" $?
 { env -u LIBRARY_PATH "$cxx" -O2 "$d/x.cpp" -o "$d/x0" 2>"$d/e" && [ "$("$d/x0")" = cxx-ok ]; }; report "C++ link without LIBRARY_PATH" $?
+# C++: CMake reads the std module from the map the driver names and counts its source paths from that folder
+map="$("$cxx" -print-file-name=libstdc++.modules.json)"; src="$(sed -n "s/.*\"source-path\": \"\([^\"]*\)\".*/\1/p" "$map" 2>/dev/null | head -n 1)"
+{ echo "$map names \"$src\"" > "$d/e"; [ -n "$src" ] && [ -f "${map%/*}/$src" ]; }; report "C++ std module map names a file that exists" $?
 # C++: exceptions + STL -- regression guard for the -idirafter wrapper fix
 printf "#include <vector>\n#include <string>\n#include <stdexcept>\n#include <algorithm>\nint main(){std::vector<std::string> v{\"c\",\"a\",\"b\"};std::sort(v.begin(),v.end());std::string j;for(auto&s:v)j+=s;try{throw std::runtime_error(\"x\");}catch(const std::exception&e){j+=e.what();}return j==\"abcx\"?0:1;}\n" > "$d/e.cpp"
 { "$cxx" -O2 "$d/e.cpp" -o "$d/ex" 2>"$d/e" && "$d/ex"; }; report "C++ exceptions+STL (throw/catch/sort)" $?
-# C++: std::thread
 printf "#include <thread>\n#include <atomic>\nint main(){std::atomic<int> n{0};std::thread t([&]{n=42;});t.join();return n==42?0:1;}\n" > "$d/t.cpp"
 { "$cxx" -O2 "$d/t.cpp" -o "$d/tt" -pthread 2>"$d/e" && "$d/tt"; }; report "C++ std::thread" $?
 printf "int sq(int x){return x*x;}\nint main(){return sq(7)==49?0:1;}\n" > "$d/l.cpp"

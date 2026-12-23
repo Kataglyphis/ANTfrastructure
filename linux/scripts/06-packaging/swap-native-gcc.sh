@@ -76,6 +76,10 @@ _link_runtime_into_libsubdir() {
     [ -f "${f}" ] || continue
     [ -e "${libsubdir}/${f##*/}" ] || ln -s "../../../${f##*/}" "${libsubdir}/${f##*/}"
   done
+  # CMake counts a module map's source paths from the folder the driver names, so the map becomes a file of its own.
+  for f in "${libsubdir}"/*.modules.json; do
+    [ ! -L "${f}" ] || sed -i 's|"source-path": "\.\./|"source-path": "../../../../|' "${f}"
+  done
 }
 
 # Values expand when the profile is sourced, so existing consumer flags survive.
