@@ -343,8 +343,8 @@ deliberately reduced image, never to "get the build green":
 
 Verify the shipped bytes, never the push. `:latest` (then `:latest-cross`) shipped stale five
 times with every static gate and every smoke green, because all of them checked the push, not the
-content. `verify-shipped-wrapper.sh` gates it in `build-runtime-manifest.sh`, over every arch,
-before the boot smokes and before the manifest is assembled. `WRAPPER_CONTENT_GATE=0` downgrades it
+content. `verify-shipped-wrapper.sh` gates it in `build-runtime-manifest.sh`, for every arch,
+before its boot smoke and before the manifest is assembled. `WRAPPER_CONTENT_GATE=0` downgrades it
 to advisory, a decision and not a default.
 
 Backlog RTCACHE3; 2026-08-15 → 2026-08-16.
@@ -355,8 +355,8 @@ were all byte-identical to a prior run. The real cause was the
 [`linux-cross-builds.md` § versions.env feature toggles](linux-cross-builds.md#versionsenv-feature-toggles-linux-lane),
 "Why the explicit `RUNTIME_NO_CACHE`"), NOT a cache; media+android were always
 fresh. This is now GATED automatically: `verify-shipped-wrapper.sh` runs in
-`build-runtime-manifest.sh` in its OWN pass over every arch, before the boot
-smokes and before the manifest is assembled —
+`build-runtime-manifest.sh` before each arch's boot smoke
+and before the manifest is assembled —
 it lists each wrapper's rootfs (`nerdctl export | tar -t`, arch-agnostic, no
 emulation) and asserts the `/opt/ffmpeg` lib set matches the versions.env
 toggles (`FFMPEG_ENABLE_TF` → `libtensorflow` present/absent, ffmpeg intact).
@@ -364,13 +364,11 @@ A mismatch aborts before `:latest` goes live; `WRAPPER_CONTENT_GATE=0`
 makes it advisory. To spot-check by hand: pull the wrapper and grep for the
 expected lib set.
 
-The two-pass order is load-bearing and was learned the hard way. Both checks
-used to share ONE loop with the boot smoke first, so a smoke failure on arch N
-skipped the content gate for arch N *and every arch after it*. On 2026-08-27
-riscv64's smoke failed on an ARCH-PARITY arm, and the riscv64 wrapper that then
-shipped in the index had never been content-checked at all. Content gate first
-is also simply cheaper: `verify-shipped-wrapper.sh` is a tar listing — no boot,
-no emulation — so it runs anywhere, while the smoke needs QEMU for foreign
+Two rules hold here: an arch's content gate runs before its smoke, and a red smoke skips no
+other arch's content gate. Both checks once shared ONE loop with the smoke first, so a red
+smoke on arch N skipped the content gate for arch N *and every arch after it*. A riscv64
+wrapper that no gate had content-checked shipped in the index that way. The content gate is
+also cheaper: a tar listing, no boot and no emulation, while the smoke needs QEMU for foreign
 arches.
 
 That gate covers each wrapper's CONTENT. The INDEX went ungated until
@@ -1633,7 +1631,7 @@ did. The two deliveries are in
 Runtime dry-run steps retain their timing line and command status but start no
 heartbeat. Live heartbeats send SIGKILL to the current background sleep and wait for
 it. TERM can be lost while Bash starts the timer, leaving its output pipe open for
-the 900-second interval. `test-runtime-heartbeat.sh` injects that startup signal,
+the rest of that sleep, ten seconds at most. `test-runtime-heartbeat.sh` injects that startup signal,
 has the timer ignore TERM, and bounds the pipe wait; it also checks normal periodic
 output and dry-run status propagation.
 GPU graph fixtures supply an immutable parent and disposable runtime context, and

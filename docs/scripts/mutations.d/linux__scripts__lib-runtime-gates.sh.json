@@ -1,0 +1,250 @@
+[
+ {
+  "id": "runtime-gates.early-default",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "runtime_switch_mode RUNTIME_EARLY_GATES 1 ",
+  "replace": "runtime_switch_mode RUNTIME_EARLY_GATES 0 ",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "an arch is gated right after its build unless RUNTIME_EARLY_GATES=0 asks for the old order"
+ },
+ {
+  "id": "runtime-gates.early-start-refuses-bad-knob",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  mode=\"$(runtime_gates_mode)\" || return 2",
+  "replace": "  mode=\"$(runtime_gates_mode)\" || mode=early",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_jobs",
+  "why": "a caller that skips the lane's own check would start the worker on a typo"
+ },
+ {
+  "id": "runtime-gates.early-no-worker-without-smoke",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": " || [ \"${RUNTIME_IMAGE_SMOKE:-1}\" != 1 ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "RUNTIME_IMAGE_SMOKE=0 gates nothing, so the worker must not either"
+ },
+ {
+  "id": "runtime-gates.early-beside-the-build",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "      \"$1\" \"${arch}\" &\n      gates+=(\"$!\")\n",
+  "replace": "      \"$1\" \"${arch}\"\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_jobs",
+  "why": "the built arches are gated at once, as the phases do"
+ },
+ {
+  "id": "runtime-gates.early-cap",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    [ \"${live}\" -ge \"${jobs}\" ] || return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_jobs",
+  "why": "RUNTIME_GATE_JOBS caps the worker as it caps the phases"
+ },
+ {
+  "id": "runtime-gates.early-last-arch-seen",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    if [ \"${closed}\" = 1 ] || ! kill -0",
+  "replace": "    [ ! -e \"${RUNTIME_GATES_DIR}/closed\" ] || closed=1\n    if [ \"${closed}\" = 1 ] || ! kill -0",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_edges",
+  "why": "an arch queued between the look and the close would never be gated early"
+ },
+ {
+  "id": "runtime-gates.early-owner-gone",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": " || ! kill -0 \"$3\" 2>/dev/null; then break; fi",
+  "replace": "; then break; fi",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a worker whose lane was killed hard would poll forever"
+ },
+ {
+  "id": "runtime-gates.early-red-not-kept",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  if [ \"${rc}\" -eq 0 ]; then\n    log",
+  "replace": "  if true; then\n    log",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a red gate must never be kept as passed"
+ },
+ {
+  "id": "runtime-gates.early-red-shown",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  sed -u \"s/^/[gate $4] /\" \"${out}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "the output of a red gate is worth the most while the other arches still build"
+ },
+ {
+  "id": "runtime-gates.early-red-named",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    warn \"[runtime-gates] early $2 FAILED for $4 (rc ${rc}); the other",
+  "replace": "    log \"[runtime-gates] early $2 ended for $4; the other",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a red gate names its arch at once"
+ },
+ {
+  "id": "runtime-gates.early-exit-cleans",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  trap_push runtime_gates_stop\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a lane that ends leaves no worker and no directory behind"
+ },
+ {
+  "id": "runtime-gates.dead-gate-frees-slot",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "      if kill -0 \"${pid}\" 2>/dev/null; then live=$(( live + 1 )); fi\n",
+  "replace": "      live=$(( live + 1 ))\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a killed gate leaves no file behind, so the arches after it waited for its slot forever"
+ },
+ {
+  "id": "runtime-gates.early-reason-shown",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  \"$@\" > \"${out}\" 2>&1 || rc=$?\n",
+  "replace": "  \"$@\" > \"${out}\" || rc=$?\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "the gates print their FAIL lines on stderr"
+ },
+ {
+  "id": "runtime-gates.early-last-red-final",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    : > \"${out}.red\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a gate that had no build beside it gets one run, or a flaky gate has two chances"
+ },
+ {
+  "id": "runtime-gates.early-last-after-the-close",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "$(_runtime_gates_built; sleep 1)",
+  "replace": "$(sleep 1; _runtime_gates_built)",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "the last arch's gates could start before the close and pass for gates beside a build"
+ },
+ {
+  "id": "runtime-gates.early-red-beside-runs-again",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  [ ! -e \"${RUNTIME_GATES_DIR}/alone\" ] || beside=0\n",
+  "replace": "  beside=0\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a gate that was red only for the load of a build must not fail the lane"
+ },
+ {
+  "id": "runtime-gates.early-mark-failure-harmless",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "/built.$1\" || true\n",
+  "replace": "/built.$1\"\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_edges",
+  "why": "a mark that cannot be written would report a green build as failed"
+ },
+ {
+  "id": "runtime-gates.early-close-failure-harmless",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": " || { runtime_gates_stop; return 0; }",
+  "replace": " || true",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_edges",
+  "why": "the worker never sees the close, so the lane would wait for it forever"
+ },
+ {
+  "id": "runtime-gates.early-unseen-arch-has-no-verdict",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    if [ -e \"${out}.${word}\" ]; then printf '%s' \"${word}\"; fi\n",
+  "replace": "    printf '%s' \"${word}\"; return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "an arch without a verdict must still be gated by the phases"
+ },
+ {
+  "id": "runtime-gates.early-exit-freezes-worker",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  kill -STOP \"$1\" 2>/dev/null || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a gate or a smoke that starts while the stop lists the others outlives the lane"
+ },
+ {
+  "id": "runtime-gates.early-owner-is-the-lane",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  _runtime_gates_loop \"$1\" \"$2\" \"$$\" &\n",
+  "replace": "  _runtime_gates_loop \"$1\" \"$2\" \"${BASHPID}\" &\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane_killed",
+  "why": "a lane that is killed hard runs no exit handler, and a worker that watches itself would never end"
+ },
+ {
+  "id": "runtime-gates.jobs-zero-refused",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    ''|0*|*[!0-9]*)\n",
+  "replace": "    ''|*[!0-9]*)\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "RUNTIME_GATE_JOBS=0 is a typo, not a request to gate in turn"
+ },
+ {
+  "id": "runtime-gates.start-checks-the-jobs",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  runtime_gates_jobs 99 >/dev/null || return 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "a bad RUNTIME_GATE_JOBS would show only when the runtime lane starts"
+ },
+ {
+  "id": "runtime-gates.early-exit-reaches-the-children",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  for kid in $(pgrep -P \"$1\" 2>/dev/null || true); do _runtime_gates_end \"${kid}\"; done\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "the gate script below the worker would run on without a lane"
+ },
+ {
+  "id": "runtime-gates.slot-counts-gates-only",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    for pid in \"$@\"; do\n      if kill -0 \"${pid}\" 2>/dev/null; then live=$(( live + 1 )); fi\n    done\n",
+  "replace": "    live=\"$(jobs -rp | wc -l)\"\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "the pusher is a job of the same shell and would take a gate's slot"
+ },
+ {
+  "id": "runtime-gates.early-exit-stops-gate",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "    ( trap '' HUP INT TERM; _runtime_gates_end \"${RUNTIME_GATES_PID}\" )\n    wait \"${RUNTIME_GATES_PID}\" 2>/dev/null || true\n",
+  "replace": "    kill -TERM \"${RUNTIME_GATES_PID}\" 2>/dev/null || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a TERM to the worker alone leaves its gates running"
+ },
+ {
+  "id": "runtime-gates.early-exit-stops-gates-first",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  _EXIT_TRAP_STACK=(runtime_gates_stop \"${_EXIT_TRAP_STACK[@]}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane_killed",
+  "why": "a second Ctrl-C ends a slow exit handler, and the stop behind it never ran"
+ },
+ {
+  "id": "runtime-gates.early-stop-is-not-interrupted",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "( trap '' HUP INT TERM; _runtime_gates_end",
+  "replace": "( _runtime_gates_end",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane_killed",
+  "why": "a second signal ended the sweep between STOP and CONT, and the frozen worker stayed for good"
+ },
+ {
+  "id": "runtime-gates.early-dead-lane-starts-no-gate",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  kill -0 \"$$\" 2>/dev/null || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane_killed",
+  "why": "a lane that was killed hard got a smoke of every queued arch"
+ },
+ {
+  "id": "runtime-gates.early-alone-before-the-close",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  [ -z \"${RUNTIME_GATES_DIR:-}\" ] || : > \"${RUNTIME_GATES_DIR}/alone\" || true\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a gate with no build beside it gets one run, or a flaky gate has two chances"
+ },
+ {
+  "id": "runtime-gates.repeated-arch-refused",
+  "target": "linux/scripts/lib-runtime-gates.sh",
+  "find": "  [ -n \"${twice}\" ] || return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "the second image of a repeated arch would pass with the first one's verdict"
+ }
+]

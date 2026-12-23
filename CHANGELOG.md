@@ -91,6 +91,23 @@
 - No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
   `cross-meson.sh`.
 
+## 2026-12-23 — Each arch is gated right after its build
+
+- An arch's content gate and smoke used to wait for the last arch's build. On 2026-12-22 all three arches were red, and
+  the first had been ready for hours. A worker now runs both beside the next build and prints each result at once
+  ([page](docs/linux-cross-builds.md#each-arch-is-gated-right-after-its-build)). `RUNTIME_EARLY_GATES=0` restores the old order.
+- The two phases after the last build still decide. They take over the worker's verdicts. A gate that was red beside a
+  build runs once more, so a failure that comes and goes can pass; the first red stays in the log as a WARN.
+- Reused children are gated beside the last built arch. The index comes earlier only when that arch has quick gates.
+- A lane stopped beside its builds leaves no gate behind. Smoke containers run under an init process, because bash as the first process
+  ignores TERM. The content gate removes its container and its extracted file, and the heartbeat ends within ten
+  seconds of its lane. A second Ctrl-C no longer cuts the stop off.
+- A gate that is killed no longer keeps its slot under `RUNTIME_GATE_JOBS`. A bad value stops the chain at its start, not
+  after its last build, and `chain-latest.sh` and `family-run.sh` pass both switches on.
+- After a failed build the report no longer says that nothing was checked: an arch with another build after it may have
+  passed its gates.
+- Not proven: no chain has run with the worker.
+
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 
 - From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full

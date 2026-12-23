@@ -14,6 +14,9 @@ source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-wheels.sh"
 # RUNTIME_ASYNC_PUSH: the wrapper push beside the next arch's build; host-side for the same reason.
 # shellcheck source=linux/scripts/lib-runtime-push.sh
 source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-push.sh"
+# RUNTIME_EARLY_GATES: an arch's final gates beside the next arch's build; host-side as well.
+# shellcheck source=linux/scripts/lib-runtime-gates.sh
+source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-gates.sh"
 # RUNTIME_INPUT_PREFLIGHT: apt plans and pinned installers before the first build; host-side as well.
 # shellcheck source=linux/scripts/lib-runtime-preflight.sh
 source "${_LIB_ORCHESTRATOR_DIR}/lib-runtime-preflight.sh"

@@ -302,5 +302,13 @@
   "replace": "  ancestry_assert_chain \"${FROM_STAGE}\" \"${TARGET_ARCHES}\" \\\n",
   "test": "bash linux/scripts/tests/test-ancestry.sh",
   "why": "a run that ends before runtime reads no flutter image and must not be refused for it"
+ },
+ {
+  "id": "runtime-gates.chain-checks-the-switches",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_gates_check \"${TARGET_ARCHES}\" || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "the runtime lane reads it hours later; a typo must stop the chain at its start"
  }
 ]

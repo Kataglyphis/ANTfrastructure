@@ -14,5 +14,13 @@
   "replace": "; }",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ },
+ {
+  "id": "lib.chain-latest-passes-early-gates",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": " --env \"RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "a unit gets only what is named, so the switch would be lost without a word"
  }
 ]
