@@ -950,5 +950,29 @@
   "replace": " run --rm --platform ",
   "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
   "why": "bash as the first process ignores TERM, so a stopped gate left its container running"
+ },
+ {
+  "id": "boot.wheel-floor-riscv64",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        riscv64) _wheel_floor=14 ;;",
+  "replace": "        riscv64) _wheel_floor=13 ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a riscv64 image that lost one component of the app would pass"
+ },
+ {
+  "id": "boot.wheel-floor-arm64",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        arm64)   _wheel_floor=15 ;;",
+  "replace": "        arm64)   _wheel_floor=14 ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an arm64 image that lost one component of the app would pass"
+ },
+ {
+  "id": "probe.parity-asserts-flutter",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "ffmpeg flet-client flutter gcc",
+  "replace": "ffmpeg gcc",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "riscv64's image would ship without Flutter again and only a contract row would notice"
  }
 ]
