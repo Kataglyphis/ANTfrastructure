@@ -67,8 +67,8 @@
  {
   "id": "script-tests.run-tests-isolates-global-gitconfig",
   "target": "linux/scripts/tests/run-tests.sh",
-  "find": " \"GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\" bash \"${suite}\"",
-  "replace": " bash \"${suite}\"",
+  "find": " \"GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\" \"${_run[@]}\" \"${suite}\"",
+  "replace": " \"${_run[@]}\" \"${suite}\"",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
  },
@@ -128,5 +128,53 @@
   "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
   "timeout": 90,
   "why": "the nested suite runner must not discard a late scheduler or cleanup failure and print a green aggregate"
+ },
+ {
+  "id": "script-tests.consumer-inventory-counts",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "suite_inventory \"${ROOT}\" \"${LANE}\" || FAILED+=(\"suite inventory\")",
+  "replace": "suite_inventory \"${ROOT}\" \"${LANE}\" || true",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a suite whose runner forgot it, or a folder without a repository, must fail the run, not only print"
+ },
+ {
+  "id": "script-tests.consumer-own-root",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "unset RUN_TESTS_RANGE RUN_TESTS_BUDGET; cd \"${ROOT}\" || exit 2; fi",
+  "replace": "unset RUN_TESTS_RANGE RUN_TESTS_BUDGET; fi",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a consumer's suites start at its root, and the checkout guard watches that repository"
+ },
+ {
+  "id": "script-tests.consumer-without-the-selector",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "if [ -n \"${ROOT}\" ]; then unset RUN_TESTS_RANGE RUN_TESTS_BUDGET; cd",
+  "replace": "if [ -n \"${ROOT}\" ]; then cd",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "the range selector reads the hub's tree and would grade a consumer's suites by it"
+ },
+ {
+  "id": "script-tests.consumer-python-isolated",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "_run=(${PREFLIGHT_PYTHON:-python3} -I)",
+  "replace": "_run=(${PREFLIGHT_PYTHON:-python3})",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "without -I a module next to the suite can shadow the standard library"
+ },
+ {
+  "id": "script-tests.consumer-git-bash-uses-the-image",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "if [ \"${SKIP_OK}\" -eq 1 ] && [ -n \"${ROOT}\" ] && [ -f scripts/linux/run-in-container.sh ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a push from Git Bash would stop on suites that need dpkg-deb or symbolic links"
+ },
+ {
+  "id": "script-tests.consumer-image-run-keeps-the-lane",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "  [ \"${LANE}\" -eq 0 ] || set -- \"$@\" --lane\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "the suites that need the image would be left out inside the image"
  }
 ]

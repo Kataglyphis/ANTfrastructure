@@ -51,6 +51,13 @@ on:
           to the tree. Needs the six-section AGENTS.md and quality-report.toml.
         type: boolean
         default: false
+      script-suites:
+        description: >-
+          Run scripts/linux/pre-push-checks.sh --lane after the gates: the
+          caller's own script suites, by the file its push hook runs. Needs the
+          third_party/ANTfrastructure submodule.
+        type: boolean
+        default: false
       allow-empty-shell:
         description: >-
           Permit a consumer with no tracked shell scripts. The shell gate then
@@ -122,6 +129,11 @@ jobs:
           if [ "${LINT_ALLOW_EMPTY_SHELL}" = 'true' ]; then args+=(--allow-empty-shell); fi
           if [ "${LINT_AGENTS_DRIFT}" = 'true' ]; then args+=(--agents-drift); fi
           bash "${hub}/linux/scripts/run-lint-gates.sh" "${GITHUB_WORKSPACE}" "${args[@]}"
+
+      # After red gates too, so one run names every finding.
+      - name: Script suites
+        if: ${{ !cancelled() && inputs.script-suites }}
+        run: bash scripts/linux/pre-push-checks.sh --lane
 
       - name: Save duplication report
         if: ${{ always() && inputs.code-dupes-report }}

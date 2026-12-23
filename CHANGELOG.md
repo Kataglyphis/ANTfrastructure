@@ -58,6 +58,16 @@
   a test its files and folders. BeschleunigerBallett and AccelerANTgine had two readers, six setters and eight
   temp-file classes between them. Assets `environment-native` and `temp-files-native`.
 
+## 2026-12-23 — One runner for the script suites of every repository
+
+- `run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own temp
+  folder, git config and time limit. It finds them itself. A suite that another lane runs names that lane, which must
+  name it back. The rules come from OmniAccelerANT. On Git Bash the run moves into the CI image. A Python suite that
+  never starts its tests fails the run.
+- The reusable `lint-gates.yml` has the switch `script-suites`. It runs `scripts/linux/pre-push-checks.sh --lane` after
+  the gates, the file the push hook runs. Before, two repositories had a job of their own for this, one listed its
+  suites by hand and missed one, and one ran them only before a push.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,

@@ -214,6 +214,8 @@ mutation-family:gitleaks
 mutation-family:version-bump
 # The ordered parallel runner run-tests.sh, preflight.sh and lint-shell.sh share (linux/scripts/lib-ordered-jobs.sh), which no slug owns; proof: test-run-tests.sh, test-preflight-parallel.sh.
 mutation-family:ordered-jobs
+# Which script suites of a consumer run-tests.sh --root starts (linux/scripts/lib/suite-inventory.sh), which no slug owns; proof: test-consumer-suites.sh.
+mutation-family:suite-inventory
 # The runtime lane's wrapper-smoke gate beside the wrapper build (01-core/runtime-build-fns.sh), which no slug owns; proof: test-runtime-smoke-overlap.sh.
 mutation-family:runtime-smoke
 # The host's orphan report (linux/host-config/ghost-watch.sh), which no slug owns; proof: test-ghost-watch.sh.

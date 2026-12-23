@@ -930,7 +930,8 @@ uncommitted. It checks nothing when the push updates no ref or only deletes refs
 without a terminal (`git hook run pre-push`) hands it no ref either: run the wrapper to check by hand.
 
 **The extension point.** `scripts/linux/pre-push-checks.sh` is the one place for what a repo
-checks before a push beyond lint, for example the script suites its CI lint lane runs. The contract:
+checks before a push beyond lint, such as
+[its script suites](test-tiers.md#a-consumers-script-suites). The contract:
 
 - The hook runs `bash scripts/linux/pre-push-checks.sh`, without arguments, from the top level of
   the repository, after the lint gates passed. Failed gates stop the push before it runs.
@@ -938,7 +939,8 @@ checks before a push beyond lint, for example the script suites its CI lint lane
 - Standard input is `/dev/null`. `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_PREFIX` are
   unset, so a `git` call in a test fixture acts on the fixture and not on the repository.
 - It reads the working tree, as the gates do. The hook sets no time limit.
-- The file needs no executable bit. CI does not call it: let the CI step it mirrors call the same file.
+- The file needs no executable bit. In CI the reusable `lint-gates.yml` runs it, with `--lane`, for a
+  caller that sets `script-suites: true`.
 - **A host without a tool the image has** (CON277): when the run fails and its output says
   `prerequisite missing:` (the harness's `t_skip_unless` on Linux), and the clone sets
   `git config kataglyphis.imageRunner "<command> --"`, the hook runs `bash scripts/linux/pre-push-checks.sh`

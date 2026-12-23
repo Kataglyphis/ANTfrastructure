@@ -1,0 +1,66 @@
+[
+ {
+  "id": "suite-inventory.runner-names-it-back",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "if [ -f \"${root}/${runner}\" ] && grep -qF -e \"${suite##*/}\" \"${root}/${runner}\"; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a renamed suite would run nowhere while its marker still names a runner"
+ },
+ {
+  "id": "suite-inventory.unreferenced-fails",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "  [ \"${lost}\" -eq 0 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a suite that no lane runs must turn the run red"
+ },
+ {
+  "id": "suite-inventory.runner-marker",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "runner=\"$(_suite_marker \"${root}/${suite}\" suite-runner)\"",
+  "replace": "runner=\"\"",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a suite that needs another lane's tools would run here and fail"
+ },
+ {
+  "id": "suite-inventory.lane-only",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "elif [ \"${lane}\" -eq 0 ] && [ -n \"${needs}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "the push hook would run a suite on a host that lacks what it needs"
+ },
+ {
+  "id": "suite-inventory.lane-runs-all",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "elif [ \"${lane}\" -eq 0 ] && [ -n \"${needs}\" ]; then",
+  "replace": "elif [ -n \"${needs}\" ]; then",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "the lane is the only place left for a suite the push hook leaves out"
+ },
+ {
+  "id": "suite-inventory.every-tests-folder",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "':(glob)scripts/**/tests/test[-_]*.py'",
+  "replace": "':(glob)scripts/linux/tests/test[-_]*.py'",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "the Python suites of the Windows scripts belong to the same run"
+ },
+ {
+  "id": "suite-inventory.needs-a-repository",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "|| return 2",
+  "replace": "|| return 0",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "git's failure must not read as a repository without suites"
+ },
+ {
+  "id": "suite-inventory.python-suite-starts",
+  "target": "linux/scripts/lib/suite-inventory.sh",
+  "find": "    elif ! _suite_starts_its_tests \"${root}/${suite}\"; then",
+  "replace": "    elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-suites.sh",
+  "why": "a Python suite without a __main__ block passes and runs no test"
+ }
+]
