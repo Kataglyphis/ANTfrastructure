@@ -33,6 +33,12 @@
 - The chain stopped during the second consumer because `C:` was nearly full. The local copies of the three Android
   stage images, which the runtime lane does not read, took 100 GB. The acceptance ran again over the same candidate.
 
+## 2026-12-23 — The web console capture takes expected errors
+
+- `flutter_capture_console_errors.py --expect-error TEXT` lets a console error with that text pass. OmniAccelerANT's
+  Stream page looks for a signalling server, which the capture's own server does not have. The new image is the first
+  with Playwright, so the capture ran there for the first time and turned the web lane red.
+
 ## 2026-12-23 — Five more workarounds go after a test run each
 
 - **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are

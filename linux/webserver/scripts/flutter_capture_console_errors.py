@@ -60,6 +60,14 @@ def parse_args() -> argparse.Namespace:
         help="fail when the page requests this host or a subdomain of it, e.g. gstatic.com; repeat it",
     )
     parser.add_argument(
+        "--expect-error",
+        action="append",
+        dest="expected_errors",
+        default=[],
+        metavar="TEXT",
+        help="a console error that holds this text does not fail the run, e.g. a service this server lacks; repeat it",
+    )
+    parser.add_argument(
         "--screenshot-path",
         default="/tmp/flutter_web_screenshot.png",
         help="Where to write the captured screenshot",
@@ -83,6 +91,7 @@ class SpaHandler(http.server.SimpleHTTPRequestHandler):
 class E2ETestSuite:
     routes: list[str]
     forbidden_hosts: list[str]
+    expected_errors: list[str]
     third_party: collections.Counter[str]
     third_party_urls: set[str]
     http_errors: set[str]
@@ -106,9 +115,11 @@ class E2ETestSuite:
         engine: str = "chromium",
         routes: list[str] | None = None,
         forbidden_hosts: list[str] | None = None,
+        expected_errors: list[str] | None = None,
     ) -> None:
         self.routes = routes or []
         self.forbidden_hosts = forbidden_hosts or []
+        self.expected_errors = expected_errors or []
         self.third_party = collections.Counter()
         self.third_party_urls = set()
         self.http_errors = set()
@@ -469,6 +480,8 @@ class E2ETestSuite:
             if log_type == "error":
                 if "404" in text:
                     print(f"  ℹ️  [{log_type}] {text[:200]} (expected - missing private content)")
+                elif any(expected in text for expected in self.expected_errors):
+                    print(f"  ℹ️  [{log_type}] {text[:200]} (expected - named by the caller)")
                 else:
                     print(f"  ❌ [{log_type}] {text[:200]}")
                     has_errors = True
@@ -580,5 +593,6 @@ if __name__ == "__main__":
         screenshot_path=arguments.screenshot_path,
         routes=arguments.routes,
         forbidden_hosts=arguments.forbidden_hosts,
+        expected_errors=arguments.expected_errors,
     )
     sys.exit(suite.run_all())
