@@ -13,8 +13,8 @@ where it matters. A fully emulated riscv64 build was rejected: QEMU riscv64 meas
 3500 s on riscv64, [`consumer-image-contract.md`](consumer-image-contract.md)), which
 puts the C++ repos past GitHub's 6 h job limit.
 
-Consumers: OxidANT (the pilot), AccelerANTgine, BeschleunigerBallett. OmniAccelerANT waits:
-riscv64 Flutter is unproven.
+Consumers: OxidANT (the pilot), AccelerANTgine, BeschleunigerBallett. OmniAccelerANT has
+no lane yet. The image ships the Flutter it needs.
 
 ## The pieces
 
@@ -269,7 +269,7 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
 | AccelerANTgine | `linux-riscv64.yml` | Debug ctest (commit, compile, FuzzTest unit mode) + `fuzzTestSuite` | sanitizers, coverage, TSan build, perf |
 | BeschleunigerBallett | `linux-riscv64.yml` | Debug ctest (commit, compile, FuzzTest unit mode) + `fuzzTestSuite` on every push; `GoldenRender` and `Integration` (GPU, lavapipe) weekly in eleven shards, four path-traced tests in their light variant | sanitizers, coverage |
 | OrchestrANT | `linux-riscv64.yml` | pytest + the arch-specific Cython wheel through `python-ci-linux.yml`'s `arches: riscv64` row with `package-emulated` (the riscv64 image under QEMU, `test` extra): 139 min tests-only on 2026-10-02, the 300-minute budget since 2026-10-03 | static analysis, docs, the `3.15t` leg, the amd64-arm64 app packages |
-| OmniAccelerANT | none | — | waits for Flutter in the riscv64 image |
+| OmniAccelerANT | none | — | the lane is not written yet; Flutter is in the riscv64 image |
 
 **Not covered.** A riscv64 *product* build (packages, AppImage) — these lanes test, they do
 not ship. The sysroot follows the pulled tag, so a lane is only as fresh as `:latest`.
