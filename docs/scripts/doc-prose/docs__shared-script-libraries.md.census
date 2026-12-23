@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/shared-script-libraries.md | avg-sentence | 16.1
-docs/shared-script-libraries.md | long-share | 6.4
-docs/shared-script-libraries.md | ids-per-k | 1.4
+docs/shared-script-libraries.md | avg-sentence | 16.0
+docs/shared-script-libraries.md | long-share | 6.2
+docs/shared-script-libraries.md | ids-per-k | 1.2
 docs/shared-script-libraries.md | bold-per-k | 2.7
-docs/shared-script-libraries.md | words | 27570
+docs/shared-script-libraries.md | words | 27568

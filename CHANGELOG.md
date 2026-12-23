@@ -58,6 +58,14 @@
   a test its files and folders. BeschleunigerBallett and AccelerANTgine had two readers, six setters and eight
   temp-file classes between them. Assets `environment-native` and `temp-files-native`.
 
+## 2026-12-23 — Finished Linux packages are checked for hardening and started as a Flatpak
+
+- `verify-elf-hardening.sh --in PACKAGE... -- SPEC...` grades programs inside finished `.deb`, `.tar.gz` and `.AppImage`
+  files. AccelerANTgine had a script of its own for this, and BeschleunigerBallett unpacked only its `.deb` in the workflow.
+- New `verify-flatpak-install.sh BUNDLE APP_ID START...` installs a finished Flatpak, starts its programs in an empty
+  folder and removes it. BeschleunigerBallett and OmniAccelerANT each had their own copy, and AccelerANTgine's Flatpak was
+  never started.
+
 ## 2026-12-23 — One runner for the script suites of every repository
 
 - `run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own temp

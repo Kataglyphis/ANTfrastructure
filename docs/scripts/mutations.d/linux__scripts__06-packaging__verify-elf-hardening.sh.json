@@ -46,5 +46,37 @@
   "replace": "  printf 'hardening: %d check(s) failed\\n' \"${failures}\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
   "why": "a failed check must end the gate with exit 1"
+ },
+ {
+  "id": "packaging.elf-hardening-package-one-elf",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "  [[ ${#found[@]} -eq 1 ]] || return 1",
+  "replace": "  [[ ${#found[@]} -ge 1 ]] || return 1",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a package that holds two ELFs of one name must not be graded by whichever comes first"
+ },
+ {
+  "id": "packaging.elf-hardening-package-missing",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "  [[ -f \"$1\" ]] || { fail \"$1: no such package\"; return 1; }",
+  "replace": "  [[ -f \"$1\" ]] || return 1",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a pattern that matches no package must fail the gate"
+ },
+ {
+  "id": "packaging.elf-hardening-package-unopened",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "|| { fail \"$1: cannot be unpacked\"; return 1; }",
+  "replace": "|| return 1",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a package that does not open must fail the gate"
+ },
+ {
+  "id": "packaging.elf-hardening-package-logger-fail",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "fail() {\n  printf 'hardening FAIL: %s\\n' \"$*\" >&2\n  failures=$((failures + 1))\n}",
+  "replace": "fail() {\n  printf 'hardening FAIL: %s\\n' \"$*\" >&2\n}",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a FAIL line that is not counted lets a weak ELF pass"
  }
 ]

@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/linux-build-basics.md | avg-sentence | 18.7
-docs/linux-build-basics.md | long-share | 12.0
+docs/linux-build-basics.md | avg-sentence | 18.5
+docs/linux-build-basics.md | long-share | 11.5
 docs/linux-build-basics.md | ids-per-k | 3.1
-docs/linux-build-basics.md | bold-per-k | 4.9
-docs/linux-build-basics.md | words | 5869
+docs/linux-build-basics.md | bold-per-k | 4.8
+docs/linux-build-basics.md | words | 5853

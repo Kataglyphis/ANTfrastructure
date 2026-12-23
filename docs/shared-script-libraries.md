@@ -685,9 +685,8 @@ The four bundle packagers then set `APP_PACKAGING_ARTIFACT` (the file) and
 Bundle DEBs use `dpkg-deb --root-owner-group` so payload ownership is root even when the
 staging tree is owned by the unprivileged build user; an unsupported dpkg fails the build.
 Two entry
-points were added on 2026-09-15 for a consumer that packages a **CMake install
-tree** rather than a Flutter bundle; the finish-args block and the CON2 probe
-landed on 2026-09-17:
+points serve a consumer that packages a **CMake install tree** rather than a
+Flutter bundle:
 
 * **`app_packaging_ensure_flatpak_runtime [arch] [runtime] [sdk] [version]`** —
   flathub plus the runtime/SDK pair, for a run that is **not** inside the family
@@ -698,10 +697,9 @@ landed on 2026-09-17:
   installation first, system as the fallback, for the remote and for both refs —
   an unprivileged user cannot write the system installation, and pulling a
   second copy of a ref the machine already has system-wide costs 1-2 GB.
-  `app_packaging_setup_dependencies_for_container` now probes **both scopes**
-  before installing too (CON2, 2026-09-17): the CI image installs the pair
-  system-wide as root while the container runs as uid 1001, so its unconditional
-  `--user install` was pulling that second copy on every flatpak-packaging run.
+  `app_packaging_setup_dependencies_for_container` probes **both scopes** too
+  (CON2): the CI image installs the pair system-wide as root, and the container
+  runs as uid 1001.
 * **`app_packaging_flatpak_finish_args`** — the manifest's `finish-args`, one per line
   (`..._block` indents them for YAML, the CMake manifest writes JSON). Network, Wayland, X11 fallback and DRI come first.
   `KATAGLYPHIS_FLATPAK_FINISH_ARGS`, space-separated, appends and never replaces.
@@ -712,15 +710,13 @@ landed on 2026-09-17:
   `cmake --install` into a container-native staging prefix, rename the
   PROJECT-named `.desktop`/`.png`/`.appdata.xml` to the APP ID, write the
   manifest, build, and copy only the finished bundle into `<out_dir>`. `<out_dir>`
-  is routinely the build directory on a mounted workspace, which is exactly why
-  nothing but the bundle is written there.
+  is routinely the build directory on a mounted workspace, so nothing but the
+  bundle is written there.
 
 `app_packaging_require_flatpak_tools`, which both packagers call first, requires
-**three** binaries: `flatpak`, `flatpak-builder` and — since 2026-09-15 —
-`ostree`. The verdict above is `ostree refs`, but Debian's and Ubuntu's `flatpak`
-package depends on libostree and **not** on the ostree CLI, so a box with the two
-obvious tools installed passed the check and then reported `is not in <repo>`
-over an export that had succeeded. Each missing tool is reported with what the
+**three** binaries: `flatpak`, `flatpak-builder` and `ostree`. The verdict above
+is `ostree refs`, and Debian's and Ubuntu's `flatpak` package does not bring the
+ostree CLI. Each missing tool is reported with what the
 packaging step wanted it for, and all of them at once: one `apt-get` installs the
 set.
 
@@ -728,6 +724,13 @@ set.
 flatpak/flatpak-builder/ostree/cmake, including the two cases the exit code
 cannot see: a non-zero `flatpak-builder` whose app **is** committed still ships,
 and a zero exit with an empty repo fails.
+
+`06-packaging/verify-flatpak-install.sh BUNDLE APP_ID START...` checks a finished
+Flatpak. It installs the bundle for this user, starts the app once per START and
+removes it again. A START is one argument for the app, such as
+`--version`, or `--command=PROGRAM` for another program of the bundle. Every start runs
+in an empty folder and has two minutes. The container must be privileged, because
+Flatpak sandboxes with bubblewrap.
 
 ## `app-packaging-artifacts.sh` — one finished artifact per format
 

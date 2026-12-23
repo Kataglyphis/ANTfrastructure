@@ -98,7 +98,7 @@ other:
   objects hit.
 - **They multiply:** the layer cache is the fast path for "nothing changed", the compiler cache the
   amortizer for "something changed". A closure edit that costs hours cold costs minutes warm.
-- **Defense in depth:** compiler caches live in `--mount=type=cache` volumes that survive
+- Defense in depth: compiler caches live in `--mount=type=cache` volumes that survive
   layer-cache loss (GC, evictions, worker resets; see the 2026-08-08 unexplained base cache-miss),
   and a remote tier survives even cache-mount loss and extends across hosts.
 
@@ -394,21 +394,21 @@ byte. Suite `tests/test-elf-closure.sh`; the `packaging.elf-closure-*` mutations
 
 ### The ELF hardening gate
 
-`06-packaging/verify-elf-hardening.sh FILE[:executable|library][:fortify|no-fortify]...` reads each
-shipped ELF with `readelf` and requires PIE (an executable's type DYN with an INTERP segment), a
+`06-packaging/verify-elf-hardening.sh [--in PACKAGE... --] FILE[:executable|library][:fortify|no-fortify]...`
+reads each shipped ELF with `readelf` and requires PIE (an executable's type DYN with an INTERP segment), a
 `GNU_RELRO` segment, BIND_NOW, a `__stack_chk_fail` import and, unless the spec says `no-fortify`, a
 `__*_chk` import from `_FORTIFY_SOURCE`. It prints one `hardening ok:` line per file with what it
 found, one `hardening FAIL:` line per missing property, and exits 1 on any; 2 is a usage error.
-`Hardening.cmake` gives GCC and Clang on Linux the PIE and `-z relro -z now` half (CON294:
-BeschleunigerBallett had linked with neither, while AccelerANTgine had set them itself). A consumer
-extracts its packages and names the ELFs, as AccelerANTgine's `verify-package-hardening.sh` does;
-a binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a small demo, takes `no-fortify`.
+`Hardening.cmake` gives GCC and Clang on Linux the PIE and `-z relro -z now` half (CON294).
+With `--in`, FILE is a program's name, and each `.deb`, `.tar.gz` and `.AppImage` must hold exactly
+one ELF of that name. A package that is missing or does not open fails too.
+A binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a small demo, takes `no-fortify`.
 `tests/test-verify-elf-hardening.sh` compiles a hardened fixture and one per missing property.
 Its PE twin is `Assert-PeHardening -Path <files> [-NoCfg <leaf names>]` in
 `windows/scripts/modules/WindowsPeHardening.Common.psm1`: it reads each file's DllCharacteristics
-and throws naming every PE without DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA (PE32+) or GUARD_CF,
-the bit BeschleunigerBallett's binaries once lacked; `-NoCfg` waives CFG for a
-third-party DLL built without it. `windows/scripts/tests/PeHardening.Tests.ps1` holds it on synthetic PEs. Six refusal mutations check the required bits, header offset and fatal verdict; they do not inspect a real linked consumer binary.
+and throws naming every PE without DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA (PE32+) or GUARD_CF.
+`-NoCfg` waives CFG for a third-party DLL built without it.
+`windows/scripts/tests/PeHardening.Tests.ps1` holds it on synthetic PEs.
 
 ### glibc travels, and a newer host glibc wins
 
