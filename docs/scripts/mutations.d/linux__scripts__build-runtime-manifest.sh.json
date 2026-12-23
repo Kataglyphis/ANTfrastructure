@@ -352,7 +352,7 @@
   "why": "A failed promotion must stop before consumer dispatch, including when a conditional caller disables errexit."
  },
  {
-  "id": "addon-images.follow-the-promotion",
+  "id": "image-acceptance.addons-follow-the-promotion",
   "target": "linux/scripts/build-runtime-manifest.sh",
   "find": "  _manifest_addon_images || addons=$?\n",
   "replace": "",
@@ -360,7 +360,7 @@
   "why": "a promotion without the add-on left the consumers' Android lanes without an SDK"
  },
  {
-  "id": "addon-images.failure-reaches-the-run",
+  "id": "image-acceptance.addons-failure-reaches-the-run",
   "target": "linux/scripts/build-runtime-manifest.sh",
   "find": "  return \"${addons}\"\n",
   "replace": "  return 0\n",
@@ -368,7 +368,7 @@
   "why": "an add-on that was not built must not end in a green run"
  },
  {
-  "id": "addon-images.latest-only",
+  "id": "image-acceptance.addons-latest-only",
   "target": "linux/scripts/build-runtime-manifest.sh",
   "find": "  [ \"${IMAGE_NAME}\" = \"${IMAGE_REGISTRY_PREFIX}:latest\" ] || return 0\n",
   "replace": "",
@@ -376,7 +376,7 @@
   "why": "add-ons derive from :latest, so a variant's promotion has none to build"
  },
  {
-  "id": "addon-images.android-on-by-default",
+  "id": "image-acceptance.addons-android-on-by-default",
   "target": "linux/scripts/build-runtime-manifest.sh",
   "find": "\"${CROSS_ANDROID_IMAGE:=1}\"",
   "replace": "\"${CROSS_ANDROID_IMAGE:=0}\"",

@@ -32,7 +32,7 @@
   "why": "a defined but uncalled check asserts nothing"
  },
  {
-  "id": "android-abi.python-tree-names-its-abi",
+  "id": "packaging.android-abi-python-tree-names-its-abi",
   "target": "linux/scripts/06-packaging/smoke-android-image.sh",
   "find": "tree=\"${path#\"${ANDROID_PAYLOAD_DIR}\"/python/}\"; tree=\"${tree%%/*}\" ;;",
   "replace": ": ;;",
@@ -40,7 +40,7 @@
   "why": "flet's emulator Python is x86_64 by design; one ABI for the whole payload refused every correct add-on"
  },
  {
-  "id": "android-abi.trees-counted-apart",
+  "id": "packaging.android-abi-trees-counted-apart",
   "target": "linux/scripts/06-packaging/smoke-android-image.sh",
   "find": "key = (abi_tree(path), got)",
   "replace": "key = (\"\", got)",
