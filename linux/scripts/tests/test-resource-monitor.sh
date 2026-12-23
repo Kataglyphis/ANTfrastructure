@@ -166,11 +166,11 @@ t_assert_eq "0" "$?" "the gate assertions above"
 
 t_case "every phase after the arch loop is named"
 _main="$(t_fn_src "${BRM}" main)"
-_build="$(t_fn_src "${BRM}" _manifest_build_and_smoke)"
+_build="$(t_fn_src "${BRM}" _manifest_gates_finish; t_fn_src "${BRM}" _manifest_build_and_smoke)"
 for _phase in 'reuse-plan _manifest_plan_reuse' 'manifest create_manifest' 'freshness _manifest_check_freshness' 'drop-pushed _manifest_drop_pushed_images'; do
   t_assert_contains "${_main}" "runtime_step_phase ${_phase}"
 done
-for _phase in 'binfmt ensure_foreign_binfmt' 'input-preflight runtime_input_preflight' 'reuse-pull runtime_reuse_pull' 'push-wait runtime_push_queue_finish'; do
+for _phase in 'binfmt ensure_foreign_binfmt' 'input-preflight runtime_input_preflight' 'early-gates runtime_gates_finish' 'reuse-pull runtime_reuse_pull' 'push-wait runtime_push_queue_finish'; do
   t_assert_contains "${_build}" "runtime_step_phase ${_phase}"
 done
 t_assert_contains "$(t_fn_src "${BRM}" create_manifest)" "runtime_step_phase acceptance _manifest_accept_and_promote"

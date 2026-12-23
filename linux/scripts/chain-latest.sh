@@ -37,7 +37,7 @@ print_plan() {
   echo "  worktree:  ${CHAIN_WORKTREE} (at ${CHAIN_REF})"
   echo "  unit:      ${CHAIN_UNIT}, RuntimeMaxSec=${CHAIN_RUNTIME_MAX}"
   echo "  arches:    ${CHAIN_ARCHES}, stages from ${CHAIN_FROM_STAGE}"
-  echo "  parallel:  MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS} PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET} PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS} RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}"
+  echo "  parallel:  MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS} PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET} PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS} RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS} RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}"
   echo "  divisor:   BUILD_MEM_DIVISOR=$(mem_divisor) (min(arches, ${MAX_PARALLEL_ARCHS}) x PAR_INTRA_STEP_BUDGET, docs/build-parallelism-memory-tuning.md)"
   echo "  command:   bash linux/scripts/build-cross-chain.sh --target-arches ${CHAIN_ARCHES} --parallel-archs --from-stage ${CHAIN_FROM_STAGE} ${CHAIN_PUSH}"
   echo "  disk:      $(free_gb "${HOME}")G free on ${HOME} (gate ${CHAIN_MIN_FREE_GB}G)"
@@ -68,7 +68,7 @@ start_unit() {
     --dir "${CHAIN_WORKTREE}" --env "CHAIN_LOG=${log}" --env "CHAIN_ARCHES=${CHAIN_ARCHES}" \
     --env "CHAIN_FROM_STAGE=${CHAIN_FROM_STAGE}" --env "MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS}" \
     --env "PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET}" --env "PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS}" \
-    --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" -- bash -c 'exec bash linux/scripts/chain-latest.sh --run' || return 1
+    --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" --env "RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}" -- bash -c 'exec bash linux/scripts/chain-latest.sh --run' || return 1
   echo "chain-latest: started ${CHAIN_UNIT}; log ${log}"
 }
 

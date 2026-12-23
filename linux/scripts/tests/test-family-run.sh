@@ -240,10 +240,11 @@ DRIVER="${FR}" flow dry-resume -- --dry-run --from-variant nvidia
 t_assert_eq "0" "$(printf '%s\n' "${OUT}" | grep -c -e '^  latest: ')" "a resume plans no :latest"
 
 t_case "a start prepares the worktree, then hands the family to one bounded user unit"
-DRIVER="${W}/bin/starter" flow start CROSS_NO_PUSH_FORCE=1 -- --from-variant nvidia --no-push
+DRIVER="${W}/bin/starter" flow start CROSS_NO_PUSH_FORCE=1 RUNTIME_EARLY_GATES=0 -- --from-variant nvidia --no-push
 t_assert_eq "0" "${RC}" "$(_tail)"
 t_assert_grep "${CALLS}" "^systemd-run .*--unit=family-run -p RuntimeMaxSec=48h .*--working-directory=${FLOW}/tree "
 t_assert_grep "${CALLS}" "CHAIN_FAMILY_STATE=${FLOW}/tree/logs/family-run/[0-9]{8}-[0-9]{6} "
+t_assert_grep "${CALLS}" "-E RUNTIME_GATE_JOBS=3 -E RUNTIME_EARLY_GATES=0 "
 t_assert_grep "${CALLS}" "CROSS_NO_PUSH_FORCE=1 bash linux/scripts/family-run.sh --run --from-variant nvidia --no-push$"
 DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
 t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"

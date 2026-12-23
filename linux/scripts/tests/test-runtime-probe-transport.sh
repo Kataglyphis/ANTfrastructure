@@ -95,4 +95,8 @@ t_assert_eq 1 "${FAILURES}"
 CONFIG_JSON='[{"Config":{"WorkingDir":"NONE"}}]'
 check_workdir fixture arm64 > "${WORK}/output"
 t_assert_contains "$(cat "${WORK}/output")" 'PASS:WORKDIR: NONE'
+t_case 'the probe container has an init process, which ends it when a stopped gate gets its TERM'
+eval "$(t_fn_src "${RUNTIME}" _rt_run)"
+t_assert_eq 'run --rm --init --platform linux/arm64 -e A=1 img bash -lc true' \
+  "$(export NERDCTL_BIN=echo target_arch=arm64 image_tag=img; _rt_run -e A=1 bash -lc true)"
 t_summary

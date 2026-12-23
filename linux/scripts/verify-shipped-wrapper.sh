@@ -25,7 +25,8 @@ source "${_here}/01-core/platform.sh"
 
 # List the shipped rootfs by name only, so foreign arches need no emulation
 _listing="$(mktemp)"
-trap 'rm -f "${_listing}"; [ -n "${_cid:-}" ] && "${_nerdctl}" rm "${_cid}" >/dev/null 2>&1 || true' EXIT
+# A stopped lane's TERM can arrive in here, and bash would then leave the container behind.
+trap 'trap "" TERM; rm -rf "${_listing}" "${_xdir:-}"; [ -n "${_cid:-}" ] && "${_nerdctl}" rm "${_cid}" >/dev/null 2>&1 || true' EXIT
 
 # Pull only if missing: re-pulling would re-point the tag at the published image and mask staleness.
 if ! "${_nerdctl}" image inspect "${_ref}" >/dev/null 2>&1; then
@@ -96,7 +97,6 @@ if [ -n "${_avc_path}" ] && command -v readelf >/dev/null 2>&1; then
   else
     _advise "AP4 strip check skipped (could not extract ${_avc_path})"
   fi
-  rm -rf "${_xdir}"
 fi
 
 if [ "${_hard_fail}" -ne 0 ]; then

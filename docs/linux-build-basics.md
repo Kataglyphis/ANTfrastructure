@@ -47,10 +47,11 @@ The full `:latest` pipeline:
    - `base` → `compiler` → `sdk` → `media` → `android`
 2. **Runtime lane** (stage 6, target platform via QEMU/binfmt for foreign arches):
    - `base` → `package` → `torch`/`wrapper` → `manifest`
-   - The arches build one after another. Each wrapper uploads in the background while the next
-     arch builds, the content gates and smokes run for every arch at once during the uploads, and
-     `manifest` waits for the last upload
-     ([why](linux-cross-builds.md#the-wrapper-push-runs-beside-the-next-build)).
+   - The arches build one after another. While the next arch builds, the finished wrapper uploads
+     in the background ([why](linux-cross-builds.md#the-wrapper-push-runs-beside-the-next-build)) and
+     runs through its content gate and its smoke
+     ([how](linux-cross-builds.md#each-arch-is-gated-right-after-its-build)).
+     `manifest` waits for the last gate and the last upload.
 
 The stage graph itself — `CROSS_STAGE_ORDER`, the orchestration helpers and the digest-pinning
 API — is owned by

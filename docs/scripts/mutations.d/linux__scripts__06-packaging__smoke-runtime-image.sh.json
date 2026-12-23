@@ -942,5 +942,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
   "why": "the check must run in the final smoke, not only exist"
+ },
+ {
+  "id": "runtime-gates.probe-has-an-init",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " run --rm --init --platform ",
+  "replace": " run --rm --platform ",
+  "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
+  "why": "bash as the first process ignores TERM, so a stopped gate left its container running"
  }
 ]

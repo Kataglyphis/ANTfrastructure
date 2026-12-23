@@ -316,6 +316,7 @@ fr_cmd_start() {
   tree="$(bash "${FR_CHAIN_LATEST}" --prepare | tail -n 1)" || exit $?
   state="${tree}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
   bash "${FR_SCRIPTS}/run-user-unit.sh" --unit "${CHAIN_FAMILY_UNIT}" --max "${CHAIN_FAMILY_RUNTIME_MAX}" --dir "${tree}" \
+    --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" --env "RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}" \
     --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" \
     -- bash linux/scripts/family-run.sh "${args[@]}"
   echo "family-run: started ${CHAIN_FAMILY_UNIT}; state ${state}"

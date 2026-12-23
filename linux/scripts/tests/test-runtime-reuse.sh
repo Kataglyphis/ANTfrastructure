@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/runtime-flow-fixtures.sh"
 # test-deps: linux/hailo-sdk/README.md linux/jetson-webcam/app.py linux/scripts/* linux/vulkan/nvidia_icd.json.in linux/vulkan/nvidia_layers.json.in linux/vulkan/10_nvidia.json
 SCRIPTS="${TESTS_DIR}/.."
 LIB="${SCRIPTS}/lib-runtime-reuse.sh"
@@ -241,9 +242,10 @@ t_assert_contains "$(_plan 'REC_amd64="run-old other" runtime_reuse_recheck; ech
 
 # --- the manifest lane ------------------------------------------------------------
 _manifest_fns=""
-for fn in _manifest_completeness_gate _manifest_index_refs create_manifest _manifest_each_arch _manifest_gate_jobs _manifest_build_and_smoke _manifest_plan_reuse; do
+for fn in _manifest_completeness_gate _manifest_index_refs create_manifest _manifest_each_arch _manifest_gates_finish _manifest_build_and_smoke _manifest_plan_reuse; do
   _manifest_fns+="$(t_fn_src "${MANIFEST}" "${fn}")"$'\n' || exit 1
 done
+_manifest_fns+="$(t_fn_src "${SCRIPTS}/lib-runtime-gates.sh" runtime_gates_jobs)"$'\n' || exit 1
 # _lane <body>: the manifest functions over the plan above; gates, binfmt and the build loop are recorders.
 _lane() {
   _lib '
@@ -256,9 +258,8 @@ _lane() {
     ensure_foreign_binfmt() { printf "BINFMT %s\n" "$1"; }
     runtime_input_preflight() { :; }
     runtime_push_queue_start() { :; }
-    runtime_push_queue_finish() { :; }
+    runtime_test_quiet_lane
     run_parallel_arch_loop() { shift 3; printf "BUILT %s\n" "$*"; }
-    arch_loop_flag_prefix() { :; }
     _manifest_gate_arch() { printf "GATE %s %s\n" "$1" "$3"; }
     _manifest_image_env_gate() { printf "ENVGATE\n"; }
     _manifest_wrapper_gate() { printf "COHERENCE\n"; }

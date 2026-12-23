@@ -304,9 +304,13 @@ _manifest_pull_if_missing() {
   run "${NERDCTL_BIN:-nerdctl}" pull -q "$1" || true
 }
 
-# <label> <script> <arch>: one gate run on that arch's wrapper.
+# <label> <script> <arch>: one gate run on that arch's wrapper, unless the worker has settled it.
 _manifest_gate_arch() {
   local tag step rc=0
+  case "$(runtime_gates_verdict "$2" "$3")" in
+    ok) log "$1: $3 passed, its output is above"; return 0 ;;
+    red) log "$1: $3 FAILED, its output is above"; return 1 ;;
+  esac
   tag="$(runtime_wrapper_tag "$3")"
   step="$(basename "$2" .sh)"
   log "$1: ${tag} ($3)"
@@ -317,25 +321,12 @@ _manifest_gate_arch() {
   return "${rc}"
 }
 
-# RUNTIME_GATE_JOBS: arches gated at once, default all of them.
-_manifest_gate_jobs() {
-  local n="$1" jobs="${RUNTIME_GATE_JOBS:-$1}"
-  case "${jobs}" in
-    ''|*[!0-9]*|0)
-      printf '[ERROR] RUNTIME_GATE_JOBS=%s: expected a positive integer\n' "${jobs}" >&2
-      return 2
-      ;;
-  esac
-  [ "${jobs}" -le "${n}" ] || jobs="${n}"
-  printf '%s' "${jobs}"
-}
-
 # <label> <script>: that gate for every arch; RUNTIME_GATE_JOBS=1 runs them in turn and stops at the first failure.
 _manifest_each_arch() {
   local label="$1" script="$2" jobs arch
   local -a arches=()
   mapfile -t arches < <(arch_list_to_words "${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}" | sed '/^$/d')
-  jobs="$(_manifest_gate_jobs "${#arches[@]}")" || return 2
+  jobs="$(runtime_gates_jobs "${#arches[@]}")" || return 2
   if [ "${jobs}" -gt 1 ]; then
     _manifest_gates_parallel "${label}" "${script}" "${jobs}" "${arches[@]}"
     return
@@ -347,20 +338,19 @@ _manifest_each_arch() {
 
 # <label> <script> <jobs> <arch...>: each arch's output is printed whole, in arch order, once all have ended.
 _manifest_gates_parallel() {
-  local label="$1" script="$2" jobs="$3" dir arch rc failed="" launched=0
+  local label="$1" script="$2" jobs="$3" dir arch rc failed=""
   local -a pids=()
   shift 3
   dir="$(mktemp -d "${TMPDIR:-/tmp}/runtime-gates.XXXXXX")" || return 1
   log "[runtime-gates] ${label}: $# arch(es), ${jobs} at a time (RUNTIME_GATE_JOBS=1 runs them in turn)"
   for arch in "$@"; do
-    # Counted by rc files, never a bare wait: the background pusher is a child of this shell too.
-    while [ $(( launched - $(find "${dir}" -name '*.rc' | wc -l) )) -ge "${jobs}" ]; do sleep 2; done
+    runtime_gates_slot "${jobs}" "${pids[@]}"
     # A background job ignores SIGINT; a gate keeps it, as it had in turn.
     ( trap - INT QUIT; rc=0; _manifest_gate_arch "${label}" "${script}" "${arch}" > "${dir}/${arch}.log" 2>&1 || rc=$?; printf '%s\n' "${rc}" > "${dir}/${arch}.rc" ) &
     pids+=("$!")
-    launched=$(( launched + 1 ))
   done
-  for rc in "${pids[@]}"; do wait "${rc}" 2>/dev/null || true; done
+  # Never a bare wait: the background pusher is a child of this shell too.
+  wait "${pids[@]}" 2>/dev/null || true
   for arch in "$@"; do
     rc="$(cat "${dir}/${arch}.rc" 2>/dev/null || printf 'none')"
     log "[runtime-gates] ${label} ${arch}: rc=${rc}"
@@ -373,6 +363,35 @@ _manifest_gates_parallel() {
   return 1
 }
 
+# <arch>: the gate worker's job, in the order of the two phases below.
+_manifest_gate_built_arch() {
+  runtime_gates_run _manifest_gate_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" "$1" || return 1
+  runtime_gates_run _manifest_gate_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" "$1"
+}
+
+# Before the first build, so a bad switch or arch list stops the lane at its start too.
+_manifest_gates_start() {
+  runtime_gates_check "${TARGET_ARCHES}" || return 2
+  # 99: no cap of its own.
+  runtime_gates_start _manifest_gate_built_arch "$(runtime_gates_jobs 99)"
+}
+
+_manifest_build_arch() {
+  runtime_wheels_arch_chain "$1" || return $?
+  runtime_gates_enqueue "$1"
+}
+
+# After the last build: the reused children join the worker, or they would be gated only after the last arch.
+_manifest_gates_finish() {
+  local arch
+  runtime_gates_alone
+  runtime_step_phase reuse-pull runtime_reuse_pull || return 1
+  while read -r arch _; do
+    [ -z "${arch}" ] || runtime_gates_enqueue "${arch}"
+  done <<< "${RUNTIME_REUSED_REFS:-}"
+  runtime_step_phase early-gates runtime_gates_finish
+}
+
 # Build-only half of main(), skipped by --manifest-only/--repair.
 _manifest_build_and_smoke() {
   # Foreign wrappers build under QEMU, so emulators must exist before the build loop; reused children boot in the smoke.
@@ -380,16 +399,17 @@ _manifest_build_and_smoke() {
   # After binfmt, which its foreign apt plans run under; before any arch spends hours.
   runtime_step_phase input-preflight runtime_input_preflight || return $?
 
+  _manifest_gates_start || return $?
   runtime_push_queue_start || return $?
-  run_parallel_arch_loop runtime_wheels_arch_chain "$(arch_loop_flag_prefix runtime-arch-loop-flags)" "${MAX_PARALLEL_ARCHS}" $(arch_list_to_words "${TARGET_ARCHES}")
-  runtime_step_phase reuse-pull runtime_reuse_pull || return 1
+  run_parallel_arch_loop _manifest_build_arch "$(arch_loop_flag_prefix runtime-arch-loop-flags)" "${MAX_PARALLEL_ARCHS}" $(arch_list_to_words "${TARGET_ARCHES}")
+  _manifest_gates_finish || return 1
 
   # Smoke before the index goes live so a broken image never ships as :latest; queued pushes stream meanwhile.
   if [ "${RUNTIME_IMAGE_SMOKE}" = "1" ]; then
     [ "${_BINFMT_ENSURED:-0}" = "1" ] || runtime_step_phase binfmt ensure_foreign_binfmt "${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}"
-    # Every arch's content gate before any boot smoke: a stale wrapper boots green too. docs/cross-build-verification.md#verify-the-shipped-bytes-never-the-push
-    _manifest_each_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh"
-    _manifest_each_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh"
+    # The content gate goes first: a stale wrapper boots green too. docs/cross-build-verification.md#verify-the-shipped-bytes-never-the-push
+    _manifest_each_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" || return 1
+    _manifest_each_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" || return 1
   fi
   # The index lists every arch, so it waits for the last upload.
   runtime_step_phase push-wait runtime_push_queue_finish

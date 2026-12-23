@@ -298,6 +298,7 @@ _chain_validate_stages() {
   hailo_validate_knobs || exit 2
   runtime_host_payload_arches >/dev/null || exit 2
   runtime_push_mode >/dev/null || exit 2
+  runtime_gates_check "${TARGET_ARCHES}" || exit 2
   chain_arch_pipeline_validate || exit 2
 
   log "Cross chain: arches=${TARGET_ARCHES} stages=${FROM_STAGE}..${TO_STAGE} repo=${IMAGE_REPO}${CROSS_GPU_VARIANT:+ variant=${CROSS_GPU_VARIANT}} stage_repo=$(cross_stage_repo) final=${FINAL_IMAGE}"
@@ -580,8 +581,8 @@ _chain_runtime_failure_report() {
   if [ -n "${absent}" ]; then
     _CHAIN_GATES_NOT_RUN="${_CHAIN_RUNTIME_GATES}"
     warn "[runtime-failure] the wrapper loop produced no image of THIS run for: ${absent}"
-    warn "[runtime-failure] every gate downstream of that loop was therefore SKIPPED for ALL arches: ${_CHAIN_RUNTIME_GATES}"
-    warn "[runtime-failure] NOTHING in this run is verified — a --manifest-only repair would index UNCHECKED wrappers. chain-status.json records this."
+    warn "[runtime-failure] the gates after that loop therefore ran for NO arch: ${_CHAIN_RUNTIME_GATES}"
+    warn "[runtime-failure] an arch with another build after it may have passed some beside that build ([runtime-gates] above); nothing else is verified, and a --manifest-only repair would index UNCHECKED wrappers. chain-status.json records this."
   else
     _CHAIN_GATES_NOT_RUN=""
     warn "[runtime-failure] every arch carries this run's id, so the failure is AT or AFTER one of: ${_CHAIN_RUNTIME_GATES} — find which one above."
