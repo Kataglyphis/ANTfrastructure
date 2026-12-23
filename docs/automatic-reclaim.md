@@ -2,8 +2,8 @@
 
 Part of [Linux host setup § B7a](linux-host-setup.md#b7a-automatic-reclaim), which owns the
 reclaim script, its build check and the steps that free the WSL or Linux disk. This page owns
-its two other steps: finished work clones, and the Windows drive of a WSL host. Both run inside
-the distro, from the same daily timer.
+its other steps: finished work clones, leftovers of test runs, and the Windows drive of a WSL
+host. They run inside the distro.
 
 ```bash
 bash linux/host-config/reclaim-build-space.sh --dry-run --work-clones --windows    # what it would remove
@@ -38,6 +38,16 @@ mounts one, keeps them. `~/GitHub` is never touched: not as a root, and not
 through a symlink. An origin that wants a password or an unlocked key cannot
 answer, so its clones stay. A linked worktree is left to `git worktree`. Each kept clone
 is logged with its reason, each removed one with its size and why.
+
+## Leftovers
+
+`leftovers` runs with `--leftovers`, at any free space. It removes what a test run leaves behind:
+
+- a container that ended, or was created and never started, more than 24 hours ago (`--leftover-age-hours`).
+  A compose service and a container with a restart policy stay, and so do all volumes.
+- the `consumers` checkouts of an image acceptance, once nothing in them was written for that time and
+  nothing uses them. The receipt and the logs stay. The runs are in this checkout's `logs/image-acceptance`,
+  or in each `--acceptance-root=DIR`.
 
 ## The Windows drive
 

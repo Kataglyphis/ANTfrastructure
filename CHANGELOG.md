@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — The reclaim script removes the leftovers of test runs
+
+- `reclaim-build-space.sh --leftovers` removes containers that stopped more than a day ago, and the checkouts
+  of finished image acceptances. An agent could reclaim the build cache, but had to hand the owner delete
+  commands for these. Services, volumes, receipts and logs stay.
+
 ## 2026-12-23 — riscv64's `:latest` ships Flutter
 
 - `:latest` is the index `sha256:235032a18e1d` of the chain of 2026-12-22, built from commit ed28b11f4. For the first
