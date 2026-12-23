@@ -4,8 +4,7 @@
 # The MSVC runtime ships only with its notice; MSI parsing itself is covered by the package licence suites.
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1') -DisableNameChecking -Force
-# Linux runners name the interpreter python3.
-$script:noticePython = @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source
+$script:noticePython = Get-TestPython
 
 function New-MsvcNoticeFixture {
     param([string]$Dir, [string]$Dll = '')
@@ -102,7 +101,7 @@ Describe 'Every Windows package path stages and checks the notice' {
         }
         $text = $body.Definition
         Assert-True ($text.IndexOf('Copy-PeImportClosure') -lt $text.IndexOf('Copy-MsvcRuntimeNotice -Root $bundle')) 'stages after the closure'
-        Assert-Match '\$PackageCheck = \{ param\(\$Path, \$RedistText\) Assert-PackageMsvcRuntimeNotice -Path \$Path -RedistText \$RedistText \}' $body.ScriptBlock.Ast.Extent.Text
-        Assert-Match '& \$PackageCheck \$installer\.FullName \$redist' $text
+        Assert-Match '\$PackageCheck = \{ param\(\$Path, \$RedistText, \$Text\) Assert-CpackPackageTexts -Path \$Path -RedistText \$RedistText ' $body.ScriptBlock.Ast.Extent.Text
+        Assert-Match '& \$PackageCheck \$installer\.FullName \$redist \$texts' $text
     }
 }

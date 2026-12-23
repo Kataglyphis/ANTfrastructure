@@ -7,6 +7,7 @@ SUBJECT="$(cd "${TESTS_DIR}/../06-packaging" && pwd)/python-app-package.sh"
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 eval "$(t_fn_src "${SUBJECT}" package_flatpak)" || exit 1
+eval "$(t_fn_src "${SUBJECT}" verify_package)" || exit 1
 
 BUNDLE="${_work}/bundle"
 mkdir -p "${BUNDLE}/bin"
@@ -40,6 +41,7 @@ app_packaging_package_linux_bundle_flatpak() {
   cp -a "${APP_PACKAGING_BUNDLE_DIR}" "${_work}/staged"
   printf 'bytes\n' > "${APP_PACKAGING_OUT_DIR}/demo-app-1.2.3.flatpak"
 }
+verify_gpu_package() { echo "gpu $2" >> "${_work}/calls"; }
 verify_python_app_package_license() { echo "license $2" >> "${_work}/calls"; }
 app_packaging_flatpak_install_user() { echo "install $1" >> "${_work}/calls"; return "${INSTALL_RC:-0}"; }
 prove() { echo "prove $*" >> "${_work}/calls"; }

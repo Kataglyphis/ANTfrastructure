@@ -1,43 +1,62 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Checks package-verifier wiring; native WiX, ZIP and MSIX builders are exercised by the image lane.
+# Runs the packager's text check on a small ZIP and checks where it is called; the image lane builds real ZIP, MSI and MSIX packages.
+foreach ($name in 'modules/WindowsMsiLicense.Common', 'modules/WindowsMsvcRuntimeNotice.Common', 'modules/WindowsSourceOffer.Build', 'modules/WindowsSourceOffer.Common',
+    'tests/WindowsSourceOffer.Fixture', 'tests/WindowsPackageArchive.Fixture') {
+    Import-Module (Join-Path (Get-RepoRoot) "windows/scripts/$name.psm1") -Force -DisableNameChecking
+}
+$script:packager = 'windows/scripts/python/New-PythonAppPackage.ps1'
+# Linux runners name the interpreter python3.
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Set-Alias -Name python -Value python3 -Scope Global }
 
 Describe 'Python application package license checks' {
-    It 'checks the project and optional ONNX texts before the start test' {
-        $path = 'windows/scripts/python/New-PythonAppPackage.ps1'
-        $ast = Get-TestScriptAst -ScriptPath $path
-        Assert-Equal 1 @(Get-TestAstCommands -Ast $ast -Name 'Resolve-PythonOrtLicenses').Count
-        foreach ($case in @(
-            @{ Function = 'Invoke-ZipPackage'; Pattern = '"$stem/LICENSE"'; Build = 'tar.exe'; Artifact = '$zip'; Ort = 'Assert-PythonAppArchiveLicenses -Path $zip -ArchivePrefix $stem' },
-            @{ Function = 'Invoke-MsiAppPackage'; Pattern = '$licenseId'; Build = '$wix build'; Artifact = '$msi'; Ort = 'if ($ortLicenses) { Assert-OrtWheelLicensesInPackage -Path $msi -LicenseDirectory $ortLicenses -Format msi -WixPath $wxs }' },
-            @{ Function = 'Invoke-MsixAppPackage'; Pattern = "'LICENSE'"; Build = "'makeappx.exe'"; Artifact = '$msix'; Ort = 'Assert-PythonAppArchiveLicenses -Path $msix' }
-        )) {
-            $body = (Get-ScriptFunctionDefinition -ScriptPath $path -FunctionName $case.Function).ToString()
-            $check = 'Assert-PackageLicense -Path ' + $case.Artifact + ' -Pattern ' + $case.Pattern + ' -LicensePath $licensePath'
-            Assert-True ($body.Contains($check)) "$($case.Function) checks the project license"
-            Assert-True ($body.IndexOf($case.Build) -lt $body.IndexOf($check)) "$($case.Function) checks after building"
-            Assert-True ($body.IndexOf($check) -lt $body.IndexOf('if (-not $test)')) "$($case.Function) checks even with SkipTest"
-            Assert-True ($body.Contains($case.Ort)) "$($case.Function) checks optional ONNX Runtime texts"
-            Assert-True ($body.IndexOf($case.Ort) -lt $body.IndexOf('if (-not $test)')) "$($case.Function) checks ORT even with SkipTest"
-            $msvc = "Assert-PackageMsvcRuntimeNotice -Path $($case.Artifact) -RedistText `$msvcRedist"
-            Assert-True ($body.Contains($msvc) -and $body.IndexOf($msvc) -lt $body.IndexOf('if (-not $test)')) "$($case.Function) checks the MSVC runtime notice even with SkipTest"
-            $offer = "Assert-PackageSourceOffer -Path $($case.Artifact) -Offer `$ffmpegOffer"
-            Assert-True ($body.Contains($offer) -and $body.IndexOf($offer) -lt $body.IndexOf('if (-not $test)')) "$($case.Function) checks FFmpeg's source offer even with SkipTest"
+    It 'refuses a package without any one of the texts it owes' {
+        Invoke-InTestDir { param($dir)
+            $image = New-SourceOfferFixture -Dir (Join-Path $dir 'image')
+            $null = Publish-NativeSourceOffer @image
+            $bundle = Join-Path $dir 'app'
+            $ort = 'runtime/Lib/site-packages/onnxruntime'
+            Write-TestFileTree -Root $bundle -Files ([ordered]@{
+                    'LICENSE' = 'project terms'; "$ort/LICENSE" = 'runtime terms'; "$ort/ThirdPartyNotices.txt" = 'runtime notices'
+                    'runtime/msvcp140.dll' = 'MZ'; 'licenses/msvc-runtime/Redist.txt' = 'redist list'; 'runtime/Lib/site-packages/cv2/bin/avcodec-63.dll' = 'MZ'
+                })
+            # The names the packager's function reads from its script.
+            $licensePath = Join-Path $bundle 'LICENSE'; $ortLicenses = Join-Path $bundle $ort
+            $msvcRedist = Join-Path $bundle 'licenses/msvc-runtime/Redist.txt'
+            $ffmpegOffer = @{ Root = $image.Root; Owner = 'ffmpeg'; Bundle = $bundle; Indicator = 'avcodec-*.dll' }
+            $null = Copy-NativeSourceOffer @ffmpegOffer
+            . (Get-ScriptFunctionDefinition -ScriptPath $script:packager -FunctionName 'Assert-PythonAppPackageTexts')
+
+            $pack = @{ Root = $bundle; Path = Join-Path $dir 'app.zip'; Prefix = 'app-1.0/' }
+            $check = { Assert-PythonAppPackageTexts -Path $pack.Path -Prefix 'app-1.0/' 2>$null }
+            $null = New-TestPackageArchive @pack
+            & $check
+            foreach ($lost in 'LICENSE', "$ort/LICENSE", "$ort/ThirdPartyNotices.txt", 'licenses/msvc-runtime/Redist.txt', 'licenses/ffmpeg-source/SOURCE-OFFER.txt') {
+                $null = New-TestPackageArchive @pack -Drop $lost
+                Assert-Throws $check -Message "without $lost" -MessagePattern 'license verification failed|ships only with its notice'
+            }
         }
-        $bundleText = [IO.File]::ReadAllText([IO.Path]::Combine((Get-RepoRoot), 'windows', 'scripts', 'python', 'New-PythonAppBundle.ps1'))
+    }
+
+    It 'checks each format once it is built, also with -SkipTest' {
+        foreach ($case in @(
+                @{ Function = 'Invoke-ZipPackage'; Build = 'tar.exe'; Check = 'Assert-PythonAppPackageTexts -Path $zip -Prefix "$stem/"' }
+                @{ Function = 'Invoke-MsiAppPackage'; Build = '$wix build'; Check = 'Assert-PythonAppPackageTexts -Path $msi' }
+                @{ Function = 'Invoke-MsixAppPackage'; Build = "'makeappx.exe'"; Check = 'Assert-PythonAppPackageTexts -Path $msix' })) {
+            $body = (Get-ScriptFunctionDefinition -ScriptPath $script:packager -FunctionName $case.Function).ToString()
+            $built = $body.IndexOf($case.Build); $checked = $body.IndexOf($case.Check); $tested = $body.IndexOf('if (-not $test)')
+            Assert-True ($built -ge 0 -and $built -lt $checked -and $checked -lt $tested) "$($case.Function): built at $built, checked at $checked, tested from $tested"
+        }
+    }
+
+    It 'takes ONNX Runtime''s texts from its wheel and puts FFmpeg''s sources beside the packages' {
+        Assert-Equal 1 @(Get-TestScriptCommands -ScriptPath $script:packager -Name 'Resolve-PythonOrtLicenses').Count
+        $bundleText = Get-RepoText 'windows/scripts/python/New-PythonAppBundle.ps1'
         $copyAt = $bundleText.IndexOf('Copy-PythonAppFfmpegOffer -Bundle $bundle')
         Assert-True ($copyAt -gt $bundleText.IndexOf('Install-PythonAppChainOpenCv @cv2Args')) 'the bundle copies the offer after cv2\bin holds FFmpeg'
-        $packageText = [IO.File]::ReadAllText([IO.Path]::Combine((Get-RepoRoot), $path))
+        $packageText = Get-RepoText $script:packager
         $exportAt = $packageText.IndexOf("Export-NativeSourceArchive -Offer `$ffmpegOffer -Destination (Join-Path `$OutDir 'source-offer')")
         Assert-True ($exportAt -gt $packageText.IndexOf("'msix' { Invoke-MsixAppPackage }")) 'the release sources go beside the packages, under the collected packages folder'
-        $msi = (Get-ScriptFunctionDefinition -ScriptPath $path -FunctionName 'Invoke-MsiAppPackage').ToString()
-        Assert-True ($msi.Contains("Get-WixSourceFileId -WixPath `$wxs -SourcePath (Join-Path `$Bundle 'LICENSE')")) 'MSI maps this bundle license dynamically'
-        $archive = (Get-ScriptFunctionDefinition -ScriptPath $path -FunctionName 'Assert-PythonAppArchiveLicenses').ToString()
-        foreach ($required in @('if ($ortLicenses)',
-                'Assert-OrtWheelLicensesInPackage -Path $Path -LicenseDirectory $ortLicenses -Format archive -ArchivePrefix $ArchivePrefix',
-                "-ArchiveDirectory 'runtime/Lib/site-packages/onnxruntime'")) {
-            Assert-True ($archive.Contains($required)) "archive check needs $required"
-        }
     }
 }

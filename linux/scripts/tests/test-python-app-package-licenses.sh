@@ -86,8 +86,8 @@ export required_provider=CUDAExecutionProvider
 PYTHON_APP_REQUIRE_ACTIVE_PROVIDER=false t_assert_ok prove /bundle demo
 t_assert_contains "$(cat "${work}/provider-args")" '--require-available-provider' "the CUDA plugin EP stays in the compile-time list and registers on import"
 
-t_case 'AppImage packaging invokes the native verifier on its exact output and license'
+t_case 'AppImage packaging checks the license in its exact output'
 _appimage="$(t_fn_src "$SUBJECT" package_appimage)" || exit 1
-t_assert_contains "${_appimage}" 'bash "${SCRIPT_DIR}/verify-native-appimage-license.sh" "${output}" "${UNAME_ARCH}" "usr/lib/${APP_ID}/LICENSE" "${LICENSE_FILE}" || return $?'
+t_assert_contains "${_appimage}" 'verify_package "${output}" "usr/lib/${APP_ID}" || return $?'
 
 t_summary

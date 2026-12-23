@@ -77,26 +77,20 @@ function Copy-NativeSourceOffer {
     Fails a finished package built from -Bundle that carries the owner's binaries without every text and offer file byte-equal to the image's.
 .PARAMETER Offer
     Copy-NativeSourceOffer's arguments as one table: Root, Owner, Bundle and Indicator.
-.PARAMETER Format
-    archive (ZIP or MSIX, members under -ArchivePrefix) or msi (each member mapped through -WixPath).
+.PARAMETER Prefix
+    As in Assert-PackageLicenses, like -MsiRoot.
 #>
 function Assert-PackageSourceOffer {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][hashtable]$Offer, [ValidateSet('archive', 'msi')][string]$Format = 'archive',
-        [string]$ArchivePrefix = '', [string]$WixPath = '', [string]$PythonPath = 'python')
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][hashtable]$Offer, [string]$Prefix = '', [string]$MsiRoot = '',
+        [string]$PythonPath = 'python')
     $Owner = $Offer.Owner; $Bundle = $Offer.Bundle
     $owed = Get-OwedSourceOffer -Root $Offer.Root -Owner $Owner -Bundle $Bundle -Indicator $Offer.Indicator
     if (-not ($owed -and $owed.Count)) { return }
-    $plan = $owed
     $absent = [Collections.Generic.List[string]]::new()
-    foreach ($target in $plan.Keys) { if (-not [IO.File]::Exists((Join-Path $Bundle $target))) { $absent.Add($target) } }
+    foreach ($target in $owed.Keys) { if (-not [IO.File]::Exists((Join-Path $Bundle $target))) { $absent.Add($target) } }
     if ($absent.Count) { throw "the bundle carries $Owner but lacks $([string]::Join(', ', $absent)); run Copy-NativeSourceOffer before packaging" }
-    if ($Format -eq 'msi' -and -not $WixPath) { throw 'an MSI source offer check needs -WixPath' }
-    $members = @(foreach ($target in $plan.Keys) {
-            if ($Format -eq 'msi') { Get-WixSourceFileId -WixPath $WixPath -SourcePath (Join-Path $Bundle $target) }
-            else { (@($ArchivePrefix.Trim('/')) + @($target -split '\\') | Where-Object { $_ }) -join '/' }
-        })
-    Assert-PackageLicenses -Path $Path -Pattern $members -LicensePath @($plan.Values) -PythonPath $PythonPath
+    Assert-PackageLicenses -Path $Path -Text $owed -Prefix $Prefix -MsiRoot $MsiRoot -PythonPath $PythonPath
 }
 
 <#

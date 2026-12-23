@@ -19,8 +19,9 @@ t_case "app_packaging_package_linux_bundle_tar tars the release bundle under out
 mkdir -p "${_work}/build/linux/x64/release/bundle/lib" "${_work}/build/linux/x64/release/obj"
 printf 'app\n' > "${_work}/build/linux/x64/release/bundle/demo"
 printf 'lib\n' > "${_work}/build/linux/x64/release/bundle/lib/libapp.so"
-lc_call out rc "${LIB}" "${HOME_ENV}; app_packaging_package_linux_bundle_tar x64 demo"
+lc_call out rc "${LIB}" "${HOME_ENV}; app_packaging_package_linux_bundle_tar x64 demo; echo \"reported \$APP_PACKAGING_ARTIFACT \$APP_PACKAGING_PREFIX\""
 t_assert_eq "0" "${rc}"
+t_assert_contains "${out}" 'reported out/demo-linux-x64.tar.gz demo-bundle'
 t_assert_eq "demo-bundle/ demo-bundle/demo demo-bundle/lib/ demo-bundle/lib/libapp.so " "$(_tar_list out/demo-linux-x64.tar.gz)"
 t_assert_ok cmp "${_work}/out/demo-linux-x64.tar.gz" "${_work}/demo-linux-x64.tar.gz"
 t_assert_contains "${out}" "Created: out/demo-linux-x64.tar.gz ("

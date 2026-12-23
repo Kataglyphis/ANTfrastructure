@@ -18,6 +18,28 @@ t_assert_ok python3 "$SCRIPT" "$work/tree" --require "share/doc/app/LICENSE=$wor
 t_assert_ok python3 "$SCRIPT" "$work/app.tar.gz" --require "app/LICENSE=$work/LICENSE"
 t_assert_ok python3 "$SCRIPT" "$work/app.zip" --require "share/doc/*/LICENSE=$work/LICENSE"
 
+t_case 'a folder stands for every text below it, and an empty one for a mistake'
+mkdir -p "$work/texts/a [x]" "$work/none/below" "$work/crates/licenses"
+printf 'First crate\n' > "$work/texts/a [x]/LICENSE"
+printf 'Second crate\n' > "$work/texts/NOTICE"
+cp -a "$work/texts/." "$work/crates/licenses/"
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses/=$work/texts")" '2 declared license text(s)'
+t_assert_ok python3 "$SCRIPT" "$work/crates" --require "*licenses=$work/texts"
+printf 'Another crate\n' > "$work/crates/licenses/a [x]/LICENSE"
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses=$work/texts" 2>&1)" 'missing or incorrect license text: licenses/a [[]x]/LICENSE'
+t_assert_contains "$(python3 "$SCRIPT" "$work/crates" --require "licenses=$work/none" 2>&1)" "no license text in folder: $work/none"
+
+t_case 'an MSIX lists its names percent-encoded, a ZIP as they are'
+printf 'Third crate\n' > "$work/texts/one@1.0"
+t_assert_ok python3 "$SCRIPT" "$work/app.msix" --require "licenses=$work/texts"
+t_assert_contains "$(python3 "$SCRIPT" "$work/encoded.zip" --require "licenses=$work/texts" 2>&1)" 'missing or incorrect license text: licenses/one@1.0'
+
+t_case 'rules can come from standard input, and no rule at all is a mistake'
+stdin_rules() { printf '%b' "$1" | python3 "$SCRIPT" "$work/app.zip" --require - 2>&1; }
+t_assert_contains "$(stdin_rules "share/doc/app/LICENSE=$work/LICENSE\\r\\nassets/NOTICES.Z=$work/LICENSE\\r\\n")" '2 declared license text(s)'
+t_assert_contains "$(stdin_rules "missing/LICENSE=$work/LICENSE\\n")" 'missing or incorrect license text: missing/LICENSE'
+t_assert_contains "$(stdin_rules '')" 'FAIL: no license rule given'
+
 t_case 'a compressed Flutter notice contains the entire expected text'
 t_assert_ok python3 "$SCRIPT" "$work/app.zip" --require "assets/NOTICES.Z=$work/LICENSE"
 

@@ -7,7 +7,7 @@ Set-StrictMode -Version Latest
 
 # No -Force: see docs/windows-build-invariants.md § Import-Module -Force only at entry-script top level
 foreach ($sibling in 'WindowsScripts.Shared', 'WindowsBuild.Common', 'WindowsConfig.Common', 'WindowsTargetArch.Common',
-    'WindowsCrossBundle.Common', 'WindowsCMake.Common', 'WindowsClang.Common', 'WindowsTesting.Common',
+    'WindowsCrossBundle.Common', 'WindowsMsiLicense.Common', 'WindowsCMake.Common', 'WindowsClang.Common', 'WindowsTesting.Common',
     'WindowsFormatting.Common', 'WindowsToolchain.Common', 'WindowsMsix.Common', 'WindowsPeHardening.Common',
     'WindowsWebDav.Common') {
     Import-Module (Join-Path $PSScriptRoot "$sibling.psm1") -DisableNameChecking -ErrorAction Stop
@@ -932,6 +932,8 @@ function Invoke-CmakeProductMsix([pscustomobject]$Product, [pscustomobject]$Step
     if ($stage['ExePath']) { $package['ExePath'] = $stage['ExePath'] }
     if ($stage['ExtraFiles']) { $package['ExtraFiles'] = @($stage['ExtraFiles']) }
     $null = Invoke-MsixPackage @package
+    # Only a MsixStage hook knows its payload's layout, so its product compares the texts in MsixVerify.
+    if (-not $Product.Hooks['MsixStage']) { Assert-PackageLicenses -Path $output -Text (Get-LicenseTextTable -Root (Join-Path $Product.DistDir 'bundle')) | Out-Host }
     $null = Invoke-CmakeProductHook -Product $Product -Point 'MsixVerify' -Arguments @{ Msix = $output }
     Write-BuildLog -Context $Product.Context -Message "MSIX package created: $output"
 }

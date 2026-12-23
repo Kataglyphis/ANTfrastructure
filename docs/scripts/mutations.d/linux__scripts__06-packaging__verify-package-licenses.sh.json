@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.package-licenses-every-rule",
+  "target": "linux/scripts/06-packaging/verify-package-licenses.sh",
+  "find": "for rule in \"$@\"; do rules+=(--require \"$rule\"); done",
+  "replace": "rules=(--require \"$1\")",
+  "test": "bash linux/scripts/tests/test-verify-package-licenses.sh",
+  "why": "Every text the caller names must be checked, not just the first."
+ },
+ {
+  "id": "packaging.package-licenses-appimage",
+  "target": "linux/scripts/06-packaging/verify-package-licenses.sh",
+  "find": "  *.appimage)\n",
+  "replace": "  *.never)\n",
+  "test": "bash linux/scripts/tests/test-verify-package-licenses.sh",
+  "why": "An AppImage is no tar: it has to unpack itself before the texts can be read."
+ },
+ {
+  "id": "packaging.package-licenses-needs-a-text",
+  "target": "linux/scripts/06-packaging/verify-package-licenses.sh",
+  "find": "if [ \"$#\" -lt 2 ]; then",
+  "replace": "if [ \"$#\" -lt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-verify-package-licenses.sh",
+  "why": "A call without a text must be refused before it runs an AppImage."
+ }
+]

@@ -2,7 +2,7 @@
  {
   "id": "packaging.ort-appimage-uses-package-proof",
   "target": "linux/scripts/06-packaging/verify-ort-appimage-payload.sh",
-  "find": "  ort_package_verify_gpu_tree ${plugin_notice_dir:+--plugin-notices \"${root}/${plugin_notice_dir}\"} \\\n    \"$kind\" \"$root\" \"${root}/${lib_dir}\" \"${root}/${notice_dir}\" \"$core\"\n",
+  "find": "ort_package_verify_gpu_tree ${plugin_notice_dir:+--plugin-notices \"${root}/${plugin_notice_dir}\"} \\\n  \"$kind\" \"$root\" \"${root}/${lib_dir}\" \"${root}/${notice_dir}\" \"$core\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
   "why": "the AppImage check must match its libraries and notices to one chain wheel"

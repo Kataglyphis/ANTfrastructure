@@ -1,25 +1,25 @@
 [
  {
-  "id": "packaging.native-appimage-license-verdict",
+  "id": "packaging.native-appimage-entry-verdict",
   "target": "linux/scripts/06-packaging/appimage-verification.sh",
-  "find": "    python3 \"$verifier\" squashfs-root --require \"${entry}=${expected}\"",
-  "replace": "    true",
-  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
-  "why": "Shared native extraction must actually verify selected original licence content; binary policy remains separate."
+  "find": "  python3 \"$verifier\" \"$work/squashfs-root\" --require \"${entry}=${expected}\"",
+  "replace": "  true \"$verifier\" \"$work/squashfs-root\" --require \"${entry}=${expected}\"",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
+  "why": "The extracted entry must reach the verifier, or any payload passes."
  },
  {
-  "id": "packaging.native-appimage-license-path",
+  "id": "packaging.native-appimage-entry-path",
   "target": "linux/scripts/06-packaging/appimage-verification.sh",
   "find": "case \"$part\" in .|..)",
   "replace": "case \"$part\" in impossible_literal)",
-  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
   "why": "An AppImage entry must not traverse outside the extracted payload."
  },
  {
   "id": "package.binary-native-extraction-status",
   "target": "linux/scripts/06-packaging/appimage-verification.sh",
-  "find": "    \"$image\" --appimage-extract \"$entry\" > /dev/null || exit $?",
-  "replace": "    \"$image\" --appimage-extract \"$entry\" > /dev/null || true",
+  "find": "  (cd \"$work\" && \"$image\" --appimage-extract \"$@\") > /dev/null || return $?",
+  "replace": "  (cd \"$work\" && \"$image\" --appimage-extract \"$@\") > /dev/null || true",
   "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
   "why": "The native extractor failure retains its actual status through the shared transport."
  },
@@ -34,9 +34,9 @@
  {
   "id": "package.native-extraction-root",
   "target": "linux/scripts/06-packaging/appimage-verification.sh",
-  "find": "if [[ ! -d squashfs-root || -L squashfs-root ]]; then",
-  "replace": "if false; then",
-  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
+  "find": "  if [[ ! -d \"$work/squashfs-root\" || -L \"$work/squashfs-root\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-verify-package-licenses.sh",
   "why": "The native extraction root itself must be a real directory before reading selected payload files."
  },
  {

@@ -23,21 +23,12 @@ stage_ort_wheel_licenses() {
 # Only byte-proved originals may replace native-prefix copies in a disposable package bundle.
 stage_ort_wheel_originals() { stage_ort_wheel_licenses "$1" --restore-unstripped; }
 
+# verify_ort_wheel_package_licenses PACKAGE BUNDLE PREFIX: PREFIX is the bundle's folder inside the package, . at its root.
 verify_ort_wheel_package_licenses() {
-  local artifact="${1:?artifact required}" bundle="${2:?bundle required}" prefix="${3:?package prefix required}"
-  local name
+  local package="${1:?package required}" bundle="${2:?bundle required}" prefix="${3:?package prefix required}" name
   local -a rules=()
   for name in LICENSE ThirdPartyNotices.txt; do
-    rules+=(--require "${prefix%/}/licenses/onnxruntime/${name}=${bundle}/licenses/onnxruntime/${name}")
+    rules+=("${prefix%/}/licenses/onnxruntime/${name}=${bundle}/licenses/onnxruntime/${name}")
   done
-  python3 "${_ORT_WHEEL_LICENSE_DIR}/../verify_package_license.py" "$artifact" "${rules[@]}"
-}
-
-verify_ort_wheel_appimage_licenses() {
-  local artifact="${1:?artifact required}" bundle="${2:?bundle required}" arch="${3:?architecture required}" prefix="${4:?package prefix required}" name
-  [ "$prefix" != . ] || prefix=''
-  for name in LICENSE ThirdPartyNotices.txt; do
-    bash "${_ORT_WHEEL_LICENSE_DIR}/verify-native-appimage-license.sh" "$artifact" "$arch" \
-      "${prefix:+${prefix%/}/}licenses/onnxruntime/${name}" "${bundle}/licenses/onnxruntime/${name}" || return $?
-  done
+  bash "${_ORT_WHEEL_LICENSE_DIR}/verify-package-licenses.sh" "$package" "${rules[@]}"
 }

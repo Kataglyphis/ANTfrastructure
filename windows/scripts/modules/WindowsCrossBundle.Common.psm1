@@ -13,6 +13,7 @@ foreach ($sibling in 'WindowsTargetArch.Common', 'WindowsMsvcRuntimeNotice.Commo
 $script:ImageRuntimeBin = 'C:\runtime\bin'
 # vcomp140.dll, the OpenMP runtime oneDNN and torch import, ships in Microsoft.VC*.OpenMP, not in the CRT folder.
 $script:MsvcRedistFolderPattern = '^Microsoft\.VC\d+\.(CRT|OpenMP)$'
+$script:LicenseTextPattern = '(^|/)licenses/|(^|/)(licen[cs]e|copying|notice|cc-by)[^/]*$|\.(licen[cs]e|notice)$'
 
 <#
 .SYNOPSIS
@@ -181,13 +182,38 @@ function Assert-InstallTreeLayout {
 
 <#
 .SYNOPSIS
+    The license texts of an install tree, as Assert-PackageLicenses takes them: path below -Root -> file.
+.DESCRIPTION
+    Every file below a licenses folder, and every other file that is named like a license text, such as a model's .NOTICE.
+#>
+function Get-LicenseTextTable {
+    param([Parameter(Mandatory)][string]$Root)
+    $texts = [ordered]@{}
+    foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -File) {
+        $path = [IO.Path]::GetRelativePath($Root, $file.FullName).Replace('\', '/')
+        if ($path -match $script:LicenseTextPattern) { $texts[$path] = $file.FullName }
+    }
+    return $texts
+}
+
+# CPack's own layout: a ZIP holds one folder named like itself, and an MSI's program folder is INSTALL_ROOT.
+function Assert-CpackPackageTexts {
+    param([Parameter(Mandatory)][string]$Path, [string]$RedistText = '', [Parameter(Mandatory)][Collections.IDictionary]$Text)
+    Assert-PackageMsvcRuntimeNotice -Path $Path -RedistText $RedistText
+    $prefix = if ([IO.Path]::GetExtension($Path) -ieq '.zip') { "$([IO.Path]::GetFileNameWithoutExtension($Path))/" } else { '' }
+    Assert-PackageLicenses -Path $Path -Text $Text -Prefix $prefix -MsiRoot 'INSTALL_ROOT'
+}
+
+<#
+.SYNOPSIS
     <DistDir>\bundle, the -BuildDir install tree plus the DLLs its binaries import, and <DistDir>\packages, the build's installers.
 .DESCRIPTION
     The bundle runs on a clean machine. The installers are the build dir's .msi, .zip and NSIS setups (found by their NSIS header),
     plus an .exe named like one of them; its other .exe files are tests. With -RequireCompleteInstall a DLL the closure has to add throws: the installers pack the
     install tree, so every one of them would lack it.
 .PARAMETER PackageCheck
-    Checks one finished .msi, .zip or NSIS setup as { param($Path, $RedistText) }; the default is Assert-PackageMsvcRuntimeNotice.
+    Checks one finished .msi, .zip or NSIS setup as { param($Path, $RedistText, $Text) }. The default wants every license text of the install tree
+    in it, and the MSVC runtime's notice beside the runtime.
 .PARAMETER ForbidBuildTimeFiles
     Refuses an install tree with headers, CMake or pkg-config packages or libraries in it (Assert-InstallTreeLayout); AllowBuildTimeFile excepts paths.
 .PARAMETER Runner
@@ -206,7 +232,7 @@ function New-PortableBundle {
         [switch]$RequireCompleteInstall,
         [switch]$ForbidBuildTimeFiles,
         [string[]]$AllowBuildTimeFile = @(),
-        [scriptblock]$PackageCheck = { param($Path, $RedistText) Assert-PackageMsvcRuntimeNotice -Path $Path -RedistText $RedistText },
+        [scriptblock]$PackageCheck = { param($Path, $RedistText, $Text) Assert-CpackPackageTexts -Path $Path -RedistText $RedistText -Text $Text },
         [scriptblock]$Runner = { param($File, [string[]]$Arguments) & $File @Arguments; if ($LASTEXITCODE) { throw "$File $($Arguments -join ' ') exited $LASTEXITCODE" } }
     )
 
@@ -218,6 +244,8 @@ function New-PortableBundle {
     # Out-Host: cmake's install lines must not join this function's result.
     & $Runner 'cmake' @('--install', $BuildDir, '--prefix', $bundle, '--config', $Configuration) | Out-Host
     if ($ForbidBuildTimeFiles) { Assert-InstallTreeLayout -Root $bundle -Allow $AllowBuildTimeFile }
+    # Read here, because what the closure adds below reaches the bundle alone, not the installers.
+    $texts = Get-LicenseTextTable -Root $bundle
 
     $bin = Join-Path $bundle 'bin'
     $installed = @(Get-ChildItem -LiteralPath $bin -File | ForEach-Object Name)
@@ -235,7 +263,7 @@ function New-PortableBundle {
     $null = New-Item -ItemType Directory -Force -Path $packages
     $cpack = @(Get-ChildItem -LiteralPath $BuildDir -File | Where-Object { $_.Extension -in '.msi', '.zip' -or ($_.Extension -eq '.exe' -and (Test-NsisSetup $_.FullName)) })
     # A check's own output (a verifier's stdout) must not join this function's result.
-    foreach ($installer in $cpack) { & $PackageCheck $installer.FullName $redist | Out-Host }
+    foreach ($installer in $cpack) { & $PackageCheck $installer.FullName $redist $texts | Out-Host }
     $installers = $cpack + @($cpack | ForEach-Object { Join-Path $BuildDir "$($_.BaseName).exe" } | Select-Object -Unique |
             Where-Object { $_ -notin $cpack.FullName -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Get-Item)
     $installers | Copy-Item -Destination $packages
@@ -346,4 +374,4 @@ function New-StagedTestTree {
 }
 
 Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-MsvcRedistRuntimeDirectory, Get-MsvcRedistSearchPath, Get-ProductDllSearchPath, Get-PeImportClosure, Copy-PeImportClosure,
-    New-PortableBundle, Assert-InstallTreeLayout, New-StagedTestTree, Copy-StagedTestSources
+    Get-LicenseTextTable, New-PortableBundle, Assert-InstallTreeLayout, New-StagedTestTree, Copy-StagedTestSources

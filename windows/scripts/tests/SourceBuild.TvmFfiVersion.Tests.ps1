@@ -115,7 +115,7 @@ function script:Invoke-TvmFfiMetadataFixture {
     param([Parameter(Mandatory)][scriptblock]$Body)
     $metadataBody = $Body
     Invoke-InTestDir -Body { param($dir)
-        $hostPython = @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source
+        $hostPython = Get-TestPython
         $venv = Join-Path $dir 'isolated python'
         & $hostPython -I -m venv --without-pip $venv | Out-Host
         Assert-Equal 0 $LASTEXITCODE 'create a real isolated metadata environment'

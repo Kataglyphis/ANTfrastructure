@@ -42,7 +42,7 @@ t_needs 'real POSIX symlinks for the declared executable fixture' t_posix_symlin
 ln -s oxidant "$work/bundle/link"
 t_assert_eq 1 "$(t_rc env APP_PACKAGING_BINARY_NAME=link bash -c 'source "$1"; app_packaging_detect_bundle_binary "$2"' _ "$LIB" "$work/bundle")"
 
-t_case 'real shared renderers route DEB and AppImage launchers to the selected CLI'
+t_case 'real shared renderers route DEB and AppImage launchers to the selected CLI, and report where the bundle sits'
 export APP_PACKAGING_BUNDLE_DIR="$work/bundle" APP_PACKAGING_VERSION=1.0
 export APP_PACKAGING_OUT_DIR="$work/out" KATAGLYPHIS_PACKAGING_WORKDIR="$work/stage"
 export APP_PACKAGING_ICON_FILE="$work/icon.png" APP_PACKAGING_DESKTOP_FILE=''
@@ -57,7 +57,9 @@ TOOL
 chmod +x "$work/appimagetool"
 app_packaging_package_linux_bundle_deb x64 oxidant > "$work/deb.log"
 t_assert_contains "$(cat "$work/stage/deb/usr/bin/oxidant")" 'exec /opt/oxidant/oxidant "$@"'
+t_assert_ok cmp "$work/bundle/oxidant" "$work/stage/deb/$APP_PACKAGING_PREFIX/oxidant"
 app_packaging_package_linux_bundle_appimage x64 oxidant > "$work/appimage.log"
+t_assert_ok cmp "$work/bundle/oxidant" "$work/stage/oxidant.AppDir/$APP_PACKAGING_PREFIX/oxidant"
 t_assert_eq 47 "$(t_rc bash "$work/stage/oxidant.AppDir/AppRun" --fixture 'two words' '' literal)"
 t_assert_eq $'--fixture\ntwo words\n\nliteral' "$(cat "$ENTRYPOINT_TRACE")"
 t_assert_ok test -s "$work/out/oxidant_1.0_amd64.deb"

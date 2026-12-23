@@ -16,3 +16,6 @@ with zipfile.ZipFile(root / "wrong.zip", "w") as archive:
 with zipfile.ZipFile(root / "bad-gzip.zip", "w") as archive:
     archive.writestr("assets/NOTICES.Z", b"\x1f\x8b" + b"not-a-gzip-stream")
 fixture.write_symlink_zip(root / "link.zip", "LICENSE", license_text)
+crates = [("licenses/a%20%5Bx%5D/LICENSE", b"First crate\n"), ("licenses/NOTICE", b"Second crate\n"), ("licenses/one%401.0", b"Third crate\n")]
+for name in ("app.msix", "encoded.zip"):
+    fixture.write_zip(root / name, crates)

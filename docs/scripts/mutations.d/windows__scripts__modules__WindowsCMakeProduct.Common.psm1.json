@@ -310,5 +310,21 @@
   "replace": "-Allowed 'Exe', 'Args' -Key @()",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
   "why": "a training run without a binary would only fail at the end of a full instrumented build"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-texts",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (-not $Product.Hooks['MsixStage']) { Assert-PackageLicenses",
+  "replace": "if ($false) { Assert-PackageLicenses",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an MSIX that lost one of the bundle's licence texts would ship"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-texts-own-stage",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (-not $Product.Hooks['MsixStage']) { Assert-PackageLicenses",
+  "replace": "if ($true) { Assert-PackageLicenses",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a product that stages its own payload has another layout, so its complete MSIX would be refused"
  }
 ]

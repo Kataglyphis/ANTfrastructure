@@ -193,6 +193,14 @@ build's `bin` first for the DLL closure. `Directories` and `Files` are the sourc
 Staging runs in `ProductRow`'s steps, so `Build.Order` must not list a suite's `Row` after it.
 The run job and the runner: [`windows-cross-builds.md` § Consumer cross lanes](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml).
 
+### Licence texts
+
+The driver wants every licence text in every package: all files below a `licenses` folder, and any other file named like
+one, such as a model's `.NOTICE` (`Get-LicenseTextTable`). `New-PortableBundle` compares those of the install tree with
+each ZIP, MSI and NSIS setup before it copies them out, and the driver compares those of the bundle with the MSIX. Two
+checks stay with the product: a `PostBundle` hook that compares the bundle with the texts' sources, and `MsixVerify`
+after a `MsixStage` hook, because only the product knows that payload's layout.
+
 ### Msix
 
 | Key | Meaning |
