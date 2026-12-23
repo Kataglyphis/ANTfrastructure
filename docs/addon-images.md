@@ -107,7 +107,7 @@ It does not cover:
 ## Not yet
 
 - The build proof of `:latest-esp`: the next add-on build's `esp-smoke` printing the `esp32` contract row as held on amd64 and arm64 (CON309).
-- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
+- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next promotion builds the add-on by itself. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
 
 ## `has no linux/amd64 child`
 
