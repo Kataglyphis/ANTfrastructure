@@ -218,23 +218,19 @@ printf wrong > "$work/package/app/licenses/onnxruntime/ThirdPartyNotices.txt"
 tar -C "$work/package" -czf "$work/bad.tar.gz" app
 t_assert_fails verify_ort_wheel_package_licenses "$work/bad.tar.gz" "$work/bundles/wrapped" app
 
-t_case 'the AppImage wrapper checks both declared paths and the requested architecture'
-cat > "$work/appimage" <<'APPIMAGE'
+t_case 'the same check reads an AppImage, its bundle in a folder or at the root'
+cat > "$work/app.AppImage" <<'APPIMAGE'
 #!/usr/bin/env bash
 set -euo pipefail
-[ "$1" = --appimage-extract ]
-case "$2" in usr/lib/app/licenses/onnxruntime/LICENSE|usr/lib/app/licenses/onnxruntime/ThirdPartyNotices.txt|licenses/onnxruntime/LICENSE|licenses/onnxruntime/ThirdPartyNotices.txt) ;; *) exit 2 ;; esac
-mkdir -p "squashfs-root/$(dirname "$2")"
-if [ "${BAD_NOTICE:-0}" = 1 ] && [[ "$2" == *ThirdPartyNotices.txt ]]; then
-  printf wrong > "squashfs-root/$2"
-else
-  cp "$FIXTURE_LICENSES/$(basename "$2")" "squashfs-root/$2"
-fi
+[ "$*" = --appimage-extract ]
+mkdir -p "squashfs-root/$FIXTURE_PREFIX/licenses"
+cp -a "$FIXTURE_LICENSES" "squashfs-root/$FIXTURE_PREFIX/licenses/onnxruntime"
+[ -z "${BAD_NOTICE:-}" ] || printf wrong > "squashfs-root/$FIXTURE_PREFIX/licenses/onnxruntime/ThirdPartyNotices.txt"
 APPIMAGE
-chmod +x "$work/appimage"
+chmod +x "$work/app.AppImage"
 export FIXTURE_LICENSES="$work/bundles/wrapped/licenses/onnxruntime"
-t_assert_ok verify_ort_wheel_appimage_licenses "$work/appimage" "$work/bundles/wrapped" "$(uname -m)" usr/lib/app
-BAD_NOTICE=1 t_assert_fails verify_ort_wheel_appimage_licenses "$work/appimage" "$work/bundles/wrapped" "$(uname -m)" usr/lib/app
-t_assert_ok verify_ort_wheel_appimage_licenses "$work/appimage" "$work/bundles/wrapped" "$(uname -m)" .
-BAD_NOTICE=1 t_assert_fails verify_ort_wheel_appimage_licenses "$work/appimage" "$work/bundles/wrapped" "$(uname -m)" .
+for prefix in usr/lib/app .; do
+  FIXTURE_PREFIX="$prefix" t_assert_ok verify_ort_wheel_package_licenses "$work/app.AppImage" "$work/bundles/wrapped" "$prefix"
+  FIXTURE_PREFIX="$prefix" BAD_NOTICE=1 t_assert_fails verify_ort_wheel_package_licenses "$work/app.AppImage" "$work/bundles/wrapped" "$prefix"
+done
 t_summary

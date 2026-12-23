@@ -77,11 +77,9 @@ function Assert-PackageMsvcRuntimeNotice {
     $notices = @($members | Where-Object { ($_ -replace '\\', '/') -match '(^|/)licenses/msvc-runtime/Redist\.txt$' -or $_ -ieq 'Redist.txt' })
     if ($notices.Count -ne 1) { throw "$Path carries $($runtime -join ', ') but $($notices.Count) licenses/msvc-runtime/Redist.txt; the MSVC runtime ships only with its notice" }
     if (-not $RedistText) { throw "$Path carries the MSVC runtime, and no -RedistText names the notice it must ship" }
-    if ([IO.Path]::GetExtension($Path) -ieq '.msi') {
-        Assert-MsiPackageLicense -Path $Path -FileName 'Redist.txt' -LicensePath $RedistText -PythonPath $PythonPath
-    } else {
-        Assert-PackageLicense -Path $Path -Pattern $notices[0] -LicensePath $RedistText -PythonPath $PythonPath
-    }
+    # An MSI's listing holds bare names.
+    $member = if ($notices[0] -ieq 'Redist.txt') { "$script:MsvcNoticeDir/Redist.txt" } else { $notices[0] }
+    Assert-PackageLicenses -Path $Path -Text @{ $member = $RedistText } -PythonPath $PythonPath
 }
 
 Export-ModuleMember -Function Test-MsvcRuntimeDllName, Find-MsvcRedistText, Copy-MsvcRuntimeNotice, Assert-PackageMsvcRuntimeNotice

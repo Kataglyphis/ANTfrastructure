@@ -39,6 +39,16 @@ appimage_create_work() {
   trap 'rm -rf -- "$work"' EXIT
 }
 
+# appimage_unpack [ENTRY]: the whole payload, or one entry of it, lands in $work/squashfs-root; the image's own runtime writes it.
+appimage_unpack() {
+  appimage_create_work || return $?
+  (cd "$work" && "$image" --appimage-extract "$@") > /dev/null || return $?
+  if [[ ! -d "$work/squashfs-root" || -L "$work/squashfs-root" ]]; then
+    printf 'AppImage extraction root is missing or linked\n' >&2
+    return 1
+  fi
+}
+
 appimage_verify_file() {
   local verifier="$1" entry expected allow_empty=0
   local -a empty_args=()
@@ -54,16 +64,8 @@ appimage_verify_file() {
   appimage_validate_path "$entry" 'AppImage entry' || return $?
   appimage_require_native "$2" || return $?
   if [ "$allow_empty" -eq 1 ]; then empty_args=(--allow-empty "$entry"); fi
-  appimage_create_work || return $?
-  (
-    cd "$work" || exit $?
-    "$image" --appimage-extract "$entry" > /dev/null || exit $?
-    if [[ ! -d squashfs-root || -L squashfs-root ]]; then
-      printf 'AppImage extraction root is missing or linked\n' >&2
-      exit 1
-    fi
-    python3 "$verifier" squashfs-root --require "${entry}=${expected}" "${empty_args[@]}"
-  ) || return $?
+  appimage_unpack "$entry" || return $?
+  python3 "$verifier" "$work/squashfs-root" --require "${entry}=${expected}" "${empty_args[@]}" || return $?
   rm -rf -- "$work" || return $?
   trap - EXIT
 }

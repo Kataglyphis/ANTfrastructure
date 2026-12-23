@@ -9,7 +9,7 @@ for fn in _app_packaging_arch_for_format app_packaging_map_arch_to_deb app_packa
   app_packaging_map_arch_to_flatpak app_packaging_resolve_bundle_facts app_packaging_sanitize_package_name \
   _app_packaging_package_bundle app_packaging_package_linux_bundle_deb app_packaging_package_linux_bundle_appimage \
   app_packaging_package_linux_bundle_flatpak _app_packaging_stage_desktop_icon app_packaging_create_desktop_file \
-  app_packaging_assert_artifact _app_packaging_copy_bundle app_packaging_icon_size; do
+  app_packaging_assert_artifact _app_packaging_report _app_packaging_copy_bundle app_packaging_icon_size; do
   eval "$(t_fn_src "$LIB" "$fn")"
 done
 for fn in app_packaging_validate_project_license app_packaging_stage_project_license; do
@@ -48,6 +48,7 @@ for format in deb appimage flatpak; do
   t_assert_eq "$format|arm64|Demo App|bundle/arm64|1.2.3|demo-app|demo-app" "$(cat "$_work/facts")"
   t_assert_eq 'parent|parent|parent|parent|parent|parent|parent|parent' "$matrix_arch|$app_name|$version|$package_name|$icon_name|$out_dir|$bundle_dir|$artifact"
   t_assert_contains "$_out" "Created: $APP_PACKAGING_OUT_DIR/$format.bundle"
+  t_assert_eq "$APP_PACKAGING_OUT_DIR/$format.bundle" "$APP_PACKAGING_ARTIFACT" 'the caller checks this file next'
 
   t_case "$format cannot succeed with an empty artifact"
   : > "$APP_PACKAGING_OUT_DIR/$format.bundle"

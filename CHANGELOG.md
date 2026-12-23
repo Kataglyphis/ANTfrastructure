@@ -59,6 +59,30 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — One licence check for every finished Windows package
+
+- `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
+  MSIX, NSIS setup or MSI. An MSI's texts are found by installed path, so hundreds of crate texts named `LICENSE` can
+  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
+- `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
+  matched. `--require -` reads the rules from standard input, and no rule at all now fails.
+- An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. The 58 texts of
+  OrchestrANT's MSI, which holds 8340 files, took 40 seconds and now take 16.
+- `New-PortableBundle` compares every licence text of the install tree with each ZIP, MSI and NSIS setup, and the CMake
+  product driver does the same with the MSIX it stages. BeschleunigerBallett checked only its MSIX until now, and
+  AccelerANTgine compared three texts and never opened its setup.
+- `New-PythonAppPackage.ps1` checks each package in one function. Its test now runs that function on small packages.
+
+## 2026-12-22 — One licence check for every finished Linux package
+
+- New `06-packaging/verify-package-licenses.sh PACKAGE MEMBER=TEXT...` checks all texts of a package in one call,
+  whatever its format. An AppImage unpacks itself once, not once per text. It replaces
+  `verify-native-appimage-license.sh`, which took one text per call and AppImages only.
+- A folder in place of a text stands for every text below it, also in `verify_package_license.py`.
+- `verify_ort_wheel_package_licenses` reads an AppImage too, so `verify_ort_wheel_appimage_licenses` is gone.
+- The bundle packagers in `app-packaging.sh` report the file they wrote and the bundle's folder inside it, as
+  `APP_PACKAGING_ARTIFACT` and `APP_PACKAGING_PREFIX`.
+
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
 - New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a
@@ -465,6 +489,16 @@
   ([why](docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file)). Two recipes.
 - The gate's message names both causes: a tree installed on the build host, or a vendor's archive.
 
+## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
+
+- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
+- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
+
+## 2026-12-21 — WSL compaction passes the distro name, not the step label
+
+- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
+- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
 ## 2026-12-22 — Four workarounds go after a test run each, because the pinned versions carry the fix
 
 - **SPIRV-Tools** (record 39): the cross build no longer passes `-DSPIRV_WERROR=OFF`. SPIRV-Tools#6807 silences the
@@ -483,16 +517,6 @@
 - Each removal rests on a pin, so four floors with recipes hold them: `VULKAN_VERSION` 1.4.363.0, `LITERT_VERSION`
   v2.4.0, `FLUTTER_VERSION` 3.50.0 and `FFMPEG_VERSION` n9.0.
 - No chain build has run with these changes, and neither Windows part has run in a Windows image.
-
-## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
-
-- The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.
-- `Assert-LocalScriptPath` now refuses `\\wsl.localhost\` and `\\wsl$\` before module import. A real Windows PowerShell 5.1 invocation through UNC exits 1 with the local-drive message and leaves WSL running. `Host.WslDiskCompact` passes 18/18 and `Bootstrap.Ps51Compat` 15/15; mutations `host.wsl-compact-unc-path-refused` and `host.wsl-compact-unc-guard-wired` bite.
-
-## 2026-12-21 — WSL compaction passes the distro name, not the step label
-
-- `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
-- The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
 
 ## 2026-12-21 — Consumer inventory drops the retired requirements classes
 

@@ -34,7 +34,7 @@
  {
   "id": "windows-lane.source-offer-package-verified",
   "target": "windows/scripts/modules/WindowsSourceOffer.Common.psm1",
-  "find": "    Assert-PackageLicenses -Path $Path -Pattern $members -LicensePath @($plan.Values) -PythonPath $PythonPath",
+  "find": "    Assert-PackageLicenses -Path $Path -Text $owed -Prefix $Prefix -MsiRoot $MsiRoot -PythonPath $PythonPath",
   "replace": "    $null = $PythonPath",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Common.Tests.ps1",
   "why": "The package's texts are compared with the image's bytes."
