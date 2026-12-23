@@ -627,16 +627,16 @@
   "class": "required",
   "importance": "clang-cl rejects the zero-argument optional emplace",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3116",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "address review feedback",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]

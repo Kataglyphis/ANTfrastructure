@@ -219,11 +219,11 @@
   "class": "workaround",
   "importance": "the registry scan unloads a helper and crashes the next plugin",
   "status": {
-   "state": "filed",
-   "refs": [{"ref": "NVIDIA/DeepStream#175", "upstream": "open"}]
+   "state": "fixed-upstream",
+   "refs": [{"ref": "NVIDIA/DeepStream#117", "upstream": "merged"}, {"ref": "NVIDIA/DeepStream#175", "upstream": "closed"}]
   },
-  "retired_by": "DEEPSTREAM_VERSION at a release installing helpers outside gst-plugins",
-  "next": "watch the issue",
+  "retired_by": "DEEPSTREAM_VERSION at the first release with NVIDIA/DeepStream#117",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
