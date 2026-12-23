@@ -17,6 +17,11 @@ specific project is hard-coded. A thin wrapper sets the path variables, sources
 the library, and calls `slang_compile_main`. Everything else is data, read from
 a manifest JSON the wrapper points at.
 
+Both lanes compile with the same `slangc`, `versions.env`'s `SLANG_VERSION`: consumers compare the
+generated WGSL as text, and each release words it differently. The Linux image ships it and names it in
+`$SLANGC`. On Windows, `Install-PinnedSlang` fetches the release on first use, unless `$env:SLANGC` names
+another one. The Vulkan SDK's `slangc` is not used there.
+
 The shell library deliberately does not set `-e`/`-u`/`-o pipefail`, so sourcing
 it cannot change the caller's shell options; wrappers run under
 `set -euo pipefail` themselves.
@@ -151,7 +156,7 @@ With `spirvInvariantPosition: true` the drivers patch each compiled SPIR-V modul
 - An `Output` variable decorated `BuiltIn Position` gains `Invariant`.
 - An `Output` block's `Position` member gains the member form.
 - An `Input` `Position` stays as it is. So does one already invariant, so the pass is idempotent.
-- A module that gained a decoration goes through `spirv-val`, found beside `slangc` or on `PATH`.
+- A module that gained a decoration goes through `spirv-val`, found beside `slangc`, on Windows also in the Vulkan SDK, or on `PATH`.
   The target environment is `vulkan1.3`.
 - A rejected module fails the run and is deleted, so the next run compiles it again.
 - Without `spirv-val` the run warns and keeps the module.
