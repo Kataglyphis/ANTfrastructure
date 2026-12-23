@@ -336,7 +336,7 @@ _chain_assert_ancestry() {
   if is_dry_run; then
     return 0
   fi
-  ancestry_assert_chain "${FROM_STAGE}" "${TARGET_ARCHES}" \
+  ancestry_assert_chain "${FROM_STAGE}" "${TARGET_ARCHES}" "${TO_STAGE}" \
     || err "Stale ancestor — refusing to build on it (see the [ancestry] lines above). Restart from the oldest stage reported, or set CROSS_VERIFY_ANCESTRY=0 to accept it."
 }
 

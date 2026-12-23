@@ -1,82 +1,150 @@
 #!/usr/bin/env bash
-# The wrapper-smoke gate runs beside the wrapper build, and nothing of the arch ships before its verdict.
+# The wrapper-smoke gate runs beside the wrapper build, nothing ships before its verdict, and a stage's directory goes once its last reader is done.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-source "${TESTS_DIR}/runtime-flow-fixtures.sh"
-source "${TESTS_DIR}/meet.sh"
 
-_work="$(mktemp -d)"
-trap 'rm -rf "${_work}"' EXIT
+_work="$(t_mktemp -d)" || exit 1
 
-_FNS="$(runtime_test_timer_sources "${TESTS_DIR}/.." runtime_build_chain _runtime_smoke_start _runtime_smoke_wait _runtime_timed \
-           runtime_build_wrapper_image runtime_build_wrapper_rootfs _runtime_wrapper_then_ship _runtime_ship_image _runtime_ship_rootfs _runtime_push_wrapper_tag)" || exit 1
-
-# Each step appends "<what> <epoch>" to ${E}; SMOKE_RC/WRAP_RC fail a step, SMOKE_SECS/WRAP_SECS make it last, MEET makes both meet there.
-_mark_step() { echo "$1 $(date +%s)" >> "${E}"; }
-_say() { echo "$*"; }
-_STUBS="$(declare -f _mark_step _say meet_peers)"'
-log() { _say "$@"; }
-warn() { _say "$@"; }
-is_dry_run() { test "${DRY_RUN:-0}" -eq 1; }
-runtime_pushes_wrapper_images() { :; }
-runtime_build_base_image() { _mark_step base; }
-runtime_build_package_image() { _mark_step package; }
-_runtime_run_package_smoke() { _mark_step smoke-start; _say "smoke says hi"; [ -z "${MEET:-}" ] || _mark_step "smoke-$(meet_peers "${MEET}" smoke 2 20)"; sleep "${SMOKE_SECS:-0}"; _mark_step smoke-end; return "${SMOKE_RC:-0}"; }
-_runtime_build_wrapper() { local -n _t=$2; _t="repo:latest-$1"; _mark_step wrapper-start; [ -z "${MEET:-}" ] || _mark_step "wrapper-$(meet_peers "${MEET}" wrapper 2 20)"; sleep "${WRAP_SECS:-0}"; _mark_step wrapper-end; return "${WRAP_RC:-0}"; }
-runtime_push_tag() { _mark_step push; }
-export_rootfs_from_image() { _mark_step export; }'
-# _chain [rootfs-dir]: one arch's chain; prints its output and CHAIN-RC, and marks when it returned.
-_chain() {
-  {
-    echo 'set -uo pipefail'
-    echo "${_STUBS}"
-    echo "${_FNS}"
-    echo "runtime_build_chain arm64 ${1:-}; rc=\$?; _mark_step returned; echo \"CHAIN-RC=\${rc}\""
-  } > "${_work}/chain.sh"
-  : > "${_work}/events"
-  E="${_work}/events" bash "${_work}/chain.sh" 2>&1
+# The real lane from base to ship over an engine that appends "<step>: <stage directories on disk>" to ${E}; RED names a step that fails.
+cat > "${_work}/lane.sh" <<'LANE'
+set -uo pipefail
+source "${SCRIPTS}/lib-orchestrator.sh" || exit 9
+source "${SCRIPTS}/tests/meet.sh"
+# The full table forks twice per pin, seconds a call.
+_VERSION_BUILD_ARG_VARS=(GCC_VERSION)
+ctx="${RUNTIME_CONTEXT_WORKDIR}"
+[ -z "${BESIDE}" ] || mkdir "${ctx}/base-${BESIDE}" "${ctx}/package-${BESIDE}"
+_saw() {
+  local dirs
+  dirs="$(cd "${ctx}" 2>/dev/null && shopt -s nullglob && echo *)"
+  printf '%s: %s\n' "$1" "${dirs:-nothing}" >> "${E}"
 }
-_at() { sed -n "s/^$1 //p" "${_work}/events"; }
-_has() { grep -q "^$1 " "${_work}/events"; }
+run_nerdctl_build() {
+  local step=" $* "
+  case "${step}" in
+    # The gate outlasts the wrapper build: it ends once the lane waits for its verdict, or gives up alone.
+    *" wrapper-smoke "*) echo "smoke says hi"; step="smoke"; _saw "smoke-$(meet_peers "${MEET}" gate 2 "${PATIENCE_SECS}")" ;;
+    *) step="${step##* -f }"; step="${step%% *}"; _saw "${step}" ;;
+  esac
+  [ "${step}" != "${RED}" ]
+}
+_export_container_rootfs() { mkdir -p "$3"; }
+export_image_to_oci_layout() { mkdir -p "$3"; }
+remove_local_image_if_exists() { :; }
+export_rootfs_from_image() { _saw export; }
+runtime_push_tag() { _saw "push ${1##*:}"; }
+eval "$(declare -f _runtime_smoke_wait | sed '1s/^/_lane/')"
+_runtime_smoke_wait() { : > "${MEET}/meet.verdict"; _lane_runtime_smoke_wait "$@"; }
+
+rc=0
+runtime_build_chain arm64 "${ROOTFS}" || rc=$?
+_saw "returned ${rc}"
+# A gate the lane left behind ends here, after that line.
+: > "${MEET}/meet.verdict"
+[ -z "${_RUNTIME_SMOKE_PID:-}" ] || wait "${_RUNTIME_SMOKE_PID}"
+LANE
+
+# _lane [VAR=value...]: one arm64 lane that pushes its wrapper; OUT is its output, EVENTS what the engine and the ship step saw.
+OUT="" EVENTS=""
+_lane() {
+  local run
+  run="$(mktemp -d "${_work}/run.XXXXXX")" || return 1
+  mkdir "${run}/ctx" "${run}/meet"
+  OUT="$(env -i PATH="${PATH}" SCRIPTS="${TESTS_DIR}/.." E="${run}/events" MEET="${run}/meet" RUNTIME_CONTEXT_WORKDIR="${run}/ctx" \
+    IMAGE_REPO=repo RUNTIME_IMAGE_PREFIX=repo:latest ARTIFACT_IMAGE_PREFIX=repo:cross-android ARTIFACT_BUILD_MODE=cross \
+    RUNTIME_ANDROID_PIN_arm64=repo@sha256:a BASE_DOCKERFILE_PATH=base PACKAGE_DOCKERFILE_PATH=package WRAPPER_DOCKERFILE_PATH=wrapper \
+    PUSH_IMAGES=1 RED="" BESIDE="" ROOTFS="" PATIENCE_SECS=20 "$@" bash "${_work}/lane.sh" 2>&1)"
+  EVENTS="$(cat "${run}/events")"
+}
+
+t_case "by default the gate runs beside the wrapper build; its verdict comes before the push, and the package's layout stays until then"
+_lane
+t_assert_eq "base: nothing
+package: base-arm64
+wrapper: package-arm64
+smoke-met: package-arm64
+push latest-arm64: nothing
+returned 0: nothing" "${EVENTS}"
+t_assert_contains "${OUT}" "[smoke arm64] smoke says hi"
+t_assert_contains "${OUT}" "[runtime-timing] arch=arm64 step=smoke-wait"
+# Without the overlap each lane below would wait in vain for its gate.
+case "${EVENTS}" in *smoke-alone*) t_summary; exit 1 ;; esac
 
 t_case "in turn (RUNTIME_SMOKE_OVERLAP=0) the wrapper starts after the gate ends"
-out="$(RUNTIME_SMOKE_OVERLAP=0 SMOKE_SECS=1 WRAP_SECS=1 _chain)"
-t_assert_contains "${out}" "CHAIN-RC=0"
-t_assert_ok test "$(_at wrapper-start)" -ge "$(_at smoke-end)"
+_lane RUNTIME_SMOKE_OVERLAP=0 PATIENCE_SECS=1
+t_assert_eq "base: nothing
+package: base-arm64
+smoke-alone: package-arm64
+wrapper: package-arm64
+push latest-arm64: nothing
+returned 0: nothing" "${EVENTS}"
 
-# A rendezvous, never a wall-clock comparison: a loaded host slows both runs unevenly.
-t_case "by default the gate runs beside the wrapper build, and the push waits for both"
-mkdir -p "${_work}/meet"
-out="$(MEET="${_work}/meet" SMOKE_SECS=1 _chain)"
-t_assert_contains "${out}" "CHAIN-RC=0"
-t_assert_ok _has smoke-met
-t_assert_ok _has wrapper-met
-t_assert_ok test "$(_at push)" -ge "$(_at smoke-end)"
-t_assert_contains "${out}" "[smoke arm64] smoke says hi"
-t_assert_contains "${out}" "[runtime-timing] arch=arm64 step=smoke-wait"
+t_case "without the gate each directory goes just as early"
+_lane WRAPPER_SMOKE_GATE=0
+t_assert_eq "base: nothing
+package: base-arm64
+wrapper: package-arm64
+push latest-arm64: nothing
+returned 0: nothing" "${EVENTS}"
 
-t_case "a red gate fails the arch and nothing is pushed"
-out="$(SMOKE_SECS=2 SMOKE_RC=1 _chain)"
-t_assert_contains "${out}" "CHAIN-RC=1"
-t_assert_fails _has push
+t_case "a red gate fails the arch: nothing is pushed, and its layout does not stay for the next arch's lane"
+_lane RED=smoke
+t_assert_eq "base: nothing
+package: base-arm64
+wrapper: package-arm64
+smoke-met: package-arm64
+returned 1: nothing" "${EVENTS}"
+_lane RED=smoke RUNTIME_SMOKE_OVERLAP=0 PATIENCE_SECS=1
+t_assert_eq "base: nothing
+package: base-arm64
+smoke-alone: package-arm64
+returned 1: nothing" "${EVENTS}" "in turn the wrapper is not built either"
 
-t_case "a failed wrapper build still collects the gate before the arch fails"
-out="$(SMOKE_SECS=3 WRAP_RC=1 _chain)"
-t_assert_contains "${out}" "CHAIN-RC=1"
-t_assert_ok test "$(_at returned)" -ge "$(_at smoke-end)"
-t_assert_fails _has push
+t_case "a failed wrapper build collects the gate, layout intact, before the arch fails"
+_lane RED=wrapper
+t_assert_eq "base: nothing
+package: base-arm64
+wrapper: package-arm64
+smoke-met: package-arm64
+returned 1: nothing" "${EVENTS}"
+
+t_case "a failed package build leaves no base directory"
+_lane RED=package
+t_assert_eq "base: nothing
+package: base-arm64
+returned 1: nothing" "${EVENTS}"
+
+t_case "a failed arch keeps the directories of an arch that builds beside it (--parallel-archs)"
+_lane RED=smoke BESIDE=amd64
+t_assert_eq "returned 1: base-amd64 package-amd64" "$(printf '%s\n' "${EVENTS}" | tail -n 1)"
 
 t_case "the rootfs path exports only after a green gate"
-out="$(SMOKE_SECS=2 _chain "${_work}/rootfs/rootfs")"
-t_assert_contains "${out}" "CHAIN-RC=0"
-t_assert_ok test "$(_at export)" -ge "$(_at smoke-end)"
-out="$(SMOKE_SECS=1 SMOKE_RC=1 _chain "${_work}/rootfs/rootfs")"
-t_assert_contains "${out}" "CHAIN-RC=1"
-t_assert_fails _has export
+_lane ROOTFS="${_work}/rootfs/rootfs"
+t_assert_eq "wrapper: package-arm64
+smoke-met: package-arm64
+export: nothing
+push latest-arm64: nothing
+returned 0: nothing" "$(printf '%s\n' "${EVENTS}" | sed 1,2d)"
+_lane ROOTFS="${_work}/rootfs/rootfs" RED=smoke
+t_assert_eq "wrapper: package-arm64
+smoke-met: package-arm64
+returned 1: nothing" "$(printf '%s\n' "${EVENTS}" | sed 1,2d)"
 
-t_case "a dry run keeps the gate in turn"
-out="$(DRY_RUN=1 SMOKE_SECS=1 _chain)"
-t_assert_eq "0" "$(printf '%s\n' "${out}" | grep -c 'runs beside the wrapper build' || true)"
+t_case "with --push-all the gate starts once its package is pushed, and no directory is written"
+_lane PUSH_INTERMEDIATE_IMAGES=1
+t_assert_eq "base: nothing
+push latest-base-arm64: nothing
+package: nothing
+push latest-package-arm64: nothing
+wrapper: nothing
+smoke-met: nothing
+push latest-arm64: nothing
+returned 0: nothing" "${EVENTS}"
+
+t_case "a dry run keeps the gate in turn and starts no engine"
+_lane DRY_RUN=1
+t_assert_eq "returned 0: nothing" "${EVENTS}"
+t_assert_eq "0" "$(printf '%s\n' "${OUT}" | grep -c 'runs beside the wrapper build' || true)"
 
 t_summary

@@ -6,6 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 COPY="${1:-${TESTS_DIR}/../06-packaging/copy-media-payloads.sh}"
 VALIDATOR="${2:-${TESTS_DIR}/../06-packaging/validate-compilers.sh}"
 INVENTORY="${3:-${TESTS_DIR}/../06-packaging/media-payloads.sh}"
+SMOKE="${TESTS_DIR}/../06-packaging/smoke-media.sh"
 # shellcheck source=../06-packaging/media-payloads.sh
 source "${INVENTORY}"
 t_source_functions "${COPY}" _dest copy_path copy_media_payloads || exit 1
@@ -51,6 +52,25 @@ output="$(copy_media_payloads "${WORK}/missing destination")"; status=$?
 t_assert_eq 0 "${status}"
 t_assert_contains "${output}" "optional payload missing: ${SRCPREFIX}/usr/local/include/absl"
 t_assert_ok test -f "${WORK}/missing destination/usr/local/lib/onnxruntime-web/marker"
+t_case "a payload only its owner could read is readable in the image, and no file gains an execute bit"
+t_needs "POSIX modes" t_posix_modes
+_npm=/usr/local/lib/litert-web/core
+_image="${WORK}/npm image"
+mkdir -p "${SRCPREFIX}${_npm}"
+printf '\0asm' > "${SRCPREFIX}${_npm}/a.wasm"; printf 'js' > "${SRCPREFIX}${_npm}/index.js"; printf 'tool' > "${SRCPREFIX}${_npm}/tool"
+ln -s nowhere "${SRCPREFIX}${_npm}/dangling"
+chmod 640 "${SRCPREFIX}${_npm}/index.js"; chmod 755 "${SRCPREFIX}${_npm}/tool"; chmod 755 "${SRCPREFIX}${_npm}"
+COPY_TARGET_DIR="${_image}" copy_path "${_npm}"
+t_assert_eq "755 644 755" "$(cd "${_image}${_npm}" && stat -c %a . index.js tool | tr '\n' ' ' | sed 's/ $//')"
+t_assert_ok test -L "${_image}${_npm}/dangling"
+
+t_case "the media smoke refuses a web payload that only root can read"
+t_source_functions "${SMOKE}" _check_web_readable || exit 1
+_web_smoke() { ( pass() { printf 'PASS %s\n' "$*"; }; fail() { printf 'FAIL %s\n' "$*"; }; _check_web_readable fixture "$1" ); }
+t_assert_eq "PASS fixture is readable for every user" "$(_web_smoke "${_image}${_npm}")"
+t_assert_eq "FAIL fixture: only its owner can read ${SRCPREFIX}${_npm}/index.js" "$(_web_smoke "${SRCPREFIX}${_npm}")"
+t_assert_eq "" "$(_web_smoke "${WORK}/no such payload")" "a payload this image does not ship is the runtime check's business"
+t_assert_eq 3 "$(grep -c '^_check_web_readable "' "${SMOKE}")" "each of the three web payloads is checked"
 function [ {
   if builtin [ "${1:-}" = -e ]; then builtin [ -e "${WORK}/smoke$2" ]; else builtin [ "$@"; fi
 }

@@ -278,5 +278,45 @@
   "replace": "    true || { echo \"ERROR: ${key} is not pinned",
   "test": "bash linux/scripts/tests/test-setup-package-image.sh",
   "why": "an unpinned cargo-expand or cxxbridge must stop the stage, not install whatever cargo resolves"
+ },
+ {
+  "id": "flutter.bootstrap-missing-sdk",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        echo \"ERROR: no Flutter SDK at /opt/flutter on ${arch}; Dockerfile.sdk brings it, on riscv64 Dockerfile.flutter\" >&2\n        return 1\n",
+  "replace": "        return 0\n",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a silent return lets an image without Flutter go on to the final gate"
+ },
+ {
+  "id": "flutter.bootstrap-on-the-mirror",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "python3 -I /tmp/flutter-storage-mirror.py /opt/flutter-engine -- /opt/flutter/bin/flutter",
+  "replace": "/opt/flutter/bin/flutter",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the first start downloads the Dart SDK by the engine's hash, and Google hosts none for riscv64's"
+ },
+ {
+  "id": "packaging.opencv-ort-links-dropped",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "            rm -f -- \"${name}\"\n",
+  "replace": "            :\n",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "with a link in OpenCV's folder a C++ program on the image's LD_LIBRARY_PATH cannot load the DNNL provider"
+ },
+ {
+  "id": "packaging.opencv-ort-second-copy-refused",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "not a link into the chain\" >&2\n            return 1",
+  "replace": "not a link into the chain\" >&2\n            return 0",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a real file there is another ONNX Runtime, which the loader would take before the chain's"
+ },
+ {
+  "id": "packaging.openmp-marked-in-the-package-stage",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    keep_openmp_loaded\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "ONNX Runtime unloads libgomp under its idle threads, and every C++ program that used DNNL crashes at its end"
  }
 ]

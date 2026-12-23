@@ -910,5 +910,37 @@
   "replace": " gnu-time auditwheel rust-codegen ",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "without the row the shipped-image smoke never asks fontTools to write WOFF2"
+ },
+ {
+  "id": "flutter.smoke-missing-sdk-named",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "[ -x /opt/flutter/bin/flutter ] || printf \"MISSING %s\\n\" /opt/flutter/bin/flutter; ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an image without any SDK must say so; read as a tool that does not start, the search begins at the engine instead of at the missing COPY"
+ },
+ {
+  "id": "probe.flatpak-fact-printed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf 'FACT flatpak-runtimes %s\\n' \"$(flatpak list --runtime 2>/dev/null | grep -c . || echo 0)\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the riscv64 exemption is re-checked by this fact, so a probe that no longer prints it fails every riscv64 image"
+ },
+ {
+  "id": "probe.appimage-runtime-fact-printed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  printf 'FACT appimage-runtime no\\n'\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the riscv64 exemption is re-checked by this fact, so a probe that no longer prints it fails every riscv64 image"
+ },
+ {
+  "id": "probe.ort-dnnl-cpp-runs",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_ort_dnnl_from_cpp \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-dnnl-from-cpp.sh",
+  "why": "the check must run in the final smoke, not only exist"
  }
 ]

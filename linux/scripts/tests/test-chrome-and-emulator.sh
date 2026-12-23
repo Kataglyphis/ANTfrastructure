@@ -248,11 +248,10 @@ t_assert_eq 2 "$(t_rc env ANDROID_HOME="${_W}/avdsdk" bash "${AVD}" bogus)" "an 
 _PKG_STAGE="$(sed -n '/^FROM \${PACKAGE_BASE_STAGE} AS package$/,/^FROM /p' "${PKGF}")"
 
 t_case "the package stage installs Chrome last, after DeepStream; the emulator is the Android add-on's"
-_RUNS=()
-while IFS=: read -r _n _; do _RUNS+=("${_n}"); done < <(printf '%s\n' "${_PKG_STAGE}" | grep -n \
-  -e 'deepstream.sh assert-absent' -e 'install-chrome-for-testing.sh,target')
-t_assert_eq 2 "${#_RUNS[@]}" "the DeepStream RUN and the Chrome RUN are found"
-t_assert_ok test "${_RUNS[0]:-0}" -lt "${_RUNS[1]:-0}"
+_last_line_with() { printf '%s\n' "${_PKG_STAGE}" | grep -n -e "$1" | tail -n 1 | cut -d: -f1; }
+_CHROME_RUN="$(_last_line_with '^RUN .*install-chrome-for-testing.sh,target')"
+t_assert_ok test "$(_last_line_with 'deepstream.sh assert-absent')" -lt "${_CHROME_RUN:-0}"
+t_assert_eq "$(_last_line_with '^RUN ')" "${_CHROME_RUN}" "no RUN after Chrome's, so its bump rebuilds one layer"
 t_assert_fails grep -q 'install-android-emulator.sh' <<< "${_PKG_STAGE}"
 t_assert_contains "$(cat "${ADDONF}")" "bash /android-scripts/06-packaging/install-android-emulator.sh"
 

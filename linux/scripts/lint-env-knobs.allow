@@ -208,6 +208,8 @@ CROSS_TRIM_KEEP_SLUGS
 # riscv64 venv parity: the docs-extra fallback fails the assemble step by
 # default; APP_EXTRAS_REQUIRED=0 downgrades it to a warning.
 APP_EXTRAS_REQUIRED
+# The Windows drive that holds WSL's disk file, as a mount point (01-core/disk-guard.sh, default /mnt/c; a path that is not there reads none).
+CROSS_HOST_DRIVE
 # In-stage disk watchdog sampling interval, seconds (build-cross-chain.sh).
 CROSS_DISK_WATCH_SECS
 

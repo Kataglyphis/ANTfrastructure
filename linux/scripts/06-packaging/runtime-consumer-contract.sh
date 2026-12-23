@@ -129,8 +129,8 @@ _consumer_dir_verdict() {
 # An exemption re-proves itself from the row's own fact; a missing fact is NOFACT, never a grant.
 _consumer_exempt_verdict() {
   case "$3" in
-    yes) printf 'STALE %s FACT %s says it IS present on %s -- delete the %s:%s arm from _consumer_contract_exempt' "$1" "$4" "$2" "$2" "$1" ;;
-    no)  printf 'EXEMPT %s' "$1" ;;
+    yes|[1-9]*) printf 'STALE %s FACT %s says it IS present on %s -- delete the %s:%s arm from _consumer_contract_exempt' "$1" "$4" "$2" "$2" "$1" ;;
+    no|0) printf 'EXEMPT %s' "$1" ;;
     *)   printf 'NOFACT %s no FACT %s, so the exemption cannot be re-checked' "$1" "$4" ;;
   esac
 }
@@ -244,6 +244,11 @@ _consumer_ort_env_problem() {
     "${lreal}"/libonnxruntime.so*) ;;
     *) printf 'ORT_DYLIB_PATH (%s) resolves to %s, not a chain libonnxruntime.so' \
          "$(_consumer_contract_fact "${p}" ENV ort-dylib-path)" "${dreal:-nothing}"; return 0 ;;
+  esac
+  v="$(_consumer_contract_fact "${p}" FACT ort-loaded-from)"
+  case "${v}" in
+    /usr/local/lib/onnxruntime-cpu/lib|/usr/local/lib/onnxruntime-gpu/lib) ;;
+    *) printf 'the loader takes libonnxruntime.so.1 from %s, and ONNX Runtime looks for its provider libraries there' "${v:-nowhere}"; return 0 ;;
   esac
   for v in ort-prefer-dynamic ort-skip-download; do
     case "$(_consumer_contract_fact "${p}" ENV "${v}" | tr '[:upper:]' '[:lower:]')" in
@@ -449,9 +454,8 @@ _consumer_contract_exempt() {
 _consumer_exempt_fact() {
   case "$1" in
     appimagetool) printf '%s' 'appimagetool-readable' ;;
-    chrome|android-emulator|cargo-qa-tools) printf '%s' "$1" ;;
+    chrome|android-emulator|cargo-qa-tools|flatpak-runtimes|appimage-runtime) printf '%s' "$1" ;;
     playwright|mingw|flet-build|esp32) printf '%s' "$1-present" ;;
-    *)            printf '%s' 'flutter-sdk' ;;
   esac
 }
 
@@ -611,7 +615,7 @@ rm -rf "${_et}"
 PROBE
 }
 
-# <row>: the FACT line the shipped image must print for it, built from its pins.
+# <row> <arch>: the FACT line the shipped image must print for it, built from its pins.
 _consumer_image_tool_want() {
   local _v
   case "$1" in
@@ -626,8 +630,9 @@ _consumer_image_tool_want() {
     libsecret)    printf 'yes' ;;
     mingw)        printf 'pe=yes rust-std=yes' ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
-    flet-client)  printf 'flet=%s flutter=%s extensions=none ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
-                    "$(_rt_versions_env_pin FLUTTER_VERSION)" ;;
+    flet-client)  _v=FLUTTER_VERSION; [ "$2" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT
+                  printf 'flet=%s flutter=%s extensions=none ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
+                    "$(_rt_versions_env_pin "${_v}")" ;;
     esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
                     "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
                     "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
@@ -649,13 +654,14 @@ _consumer_esp32_payload_verdict() {
 
 # The pinned consumer tools: docs/consumer-image-contract.md#the-pinned-consumer-tools
 _consumer_image_tool_verdict() {
-  local row="$1" probe="$2" want have
+  # The ESP add-on's smoke judges its one row without an arch.
+  local row="$1" probe="$2" arch="${3:-}" want have
   if [ "${row}" = flet-build ] && [ "$(_consumer_contract_fact "${probe}" FACT android-payload-off)" = yes ]; then
     printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"
     return 0
   fi
   [ "${row}" != esp32 ] || _consumer_esp32_payload_verdict "${row}" "${probe}" || return 0
-  want="$(_consumer_image_tool_want "${row}")"
+  want="$(_consumer_image_tool_want "${row}" "${arch}")"
   have="$(_consumer_contract_fact "${probe}" FACT "${row}")"
   if [ -z "${have}" ]; then
     printf 'NOFACT %s no FACT %s line' "${row}" "${row}"
@@ -679,7 +685,7 @@ _consumer_contract_row_verdict() {
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
         auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
-                       line="$(_consumer_image_tool_verdict "${row}" "${probe}")" ;;
+                       line="$(_consumer_image_tool_verdict "${row}" "${probe}" "${arch}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
         flatpak-runtimes|appimage-runtime|web-lane-tools)

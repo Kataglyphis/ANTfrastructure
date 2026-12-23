@@ -378,7 +378,7 @@ arch_list_to_words() { printf '%s' "${1//,/ }"; }
 _disk_guard_protected_slugs() { printf ''; }
 TARGET_ARCHES="amd64,arm64,riscv64"
 BUILDKIT_CACHE_DIR="${workdir}/lane-bc"; mkdir -p "${BUILDKIT_CACHE_DIR}"
-_lane_free=999
+_lane_free=999; export CROSS_HOST_DRIVE=/nonexistent
 _disk_guard_free_gb() { printf '%s' "${_lane_free}"; }
 FINAL_IMAGE="ghcr.io/example/img:latest"
 runtime_wrapper_tag() { printf '%s' "${RUNTIME_IMAGE_PREFIX}-$1"; }
@@ -388,30 +388,35 @@ image_exists() { case " ${_lane_local} " in *" $2 "*) return 0 ;; esac; return 1
 
 # Every wrapper stays local until the gates after the arch loop, so a 3-arch run adds them up (CON141).
 t_case "lane need sums the measured per-arch figures plus the disk-watch floor"
-t_assert_eq "415" "$(_chain_runtime_lane_need_gb)" "165 amd64 + 105 arm64 + 105 riscv64 + 40 floor"
-t_assert_eq "205" "$(TARGET_ARCHES=amd64 _chain_runtime_lane_need_gb)" "amd64 alone: 165 + 40"
-t_assert_eq "145" "$(TARGET_ARCHES=riscv64 _chain_runtime_lane_need_gb)"
-t_assert_eq "375" "$(CROSS_DISK_GUARD_GB=0 _chain_runtime_lane_need_gb)" "a 0 floor adds nothing"
+t_assert_eq "465" "$(_chain_runtime_lane_need_gb)" "165 amd64 + 105 arm64 + 105 riscv64 + 50 acceptance + 40 floor"
+t_assert_eq "255" "$(TARGET_ARCHES=amd64 _chain_runtime_lane_need_gb)" "amd64 alone: 165 + 50 + 40"
+t_assert_eq "195" "$(TARGET_ARCHES=riscv64 _chain_runtime_lane_need_gb)"
+t_assert_eq "425" "$(CROSS_DISK_GUARD_GB=0 _chain_runtime_lane_need_gb)" "a 0 floor adds nothing"
+
+t_case "only a run that publishes the index pays for the acceptance"
+for _knob in CROSS_NO_PUSH CROSS_RUNTIME_DEFER_PUBLISH CROSS_RUNTIME_SKIP_MANIFEST; do
+  t_assert_eq "415" "$(export "${_knob}=1"; _chain_runtime_lane_need_gb)" "${_knob}=1 runs no acceptance"
+done
 
 t_case "--parallel-archs does not change the lane need: the lane builds one arch at a time"
-t_assert_eq "415" "$(PARALLEL_ARCHS=1 _chain_runtime_lane_need_gb)"
+t_assert_eq "465" "$(PARALLEL_ARCHS=1 _chain_runtime_lane_need_gb)"
 
 t_case "a wrapper already local costs its CROSS_RUNTIME_WRAPPER_GB less"
 _lane_local="ghcr.io/example/img:latest-amd64 ghcr.io/example/img:latest-riscv64"
-t_assert_eq "315" "$(_chain_runtime_lane_need_gb)" "415 - 2 x 50"
-t_assert_eq "355" "$(CROSS_RUNTIME_WRAPPER_GB=30 _chain_runtime_lane_need_gb)"
-t_assert_eq "415" "$(CROSS_RUNTIME_WRAPPER_GB=0 _chain_runtime_lane_need_gb)"
+t_assert_eq "365" "$(_chain_runtime_lane_need_gb)" "465 - 2 x 50"
+t_assert_eq "405" "$(CROSS_RUNTIME_WRAPPER_GB=30 _chain_runtime_lane_need_gb)"
+t_assert_eq "465" "$(CROSS_RUNTIME_WRAPPER_GB=0 _chain_runtime_lane_need_gb)"
 _lane_local="ghcr.io/example/img:latest-amd64-tmp-reduced-platform"
-t_assert_eq "415" "$(_chain_runtime_lane_need_gb)" "only the wrapper tag itself earns the credit"
+t_assert_eq "465" "$(_chain_runtime_lane_need_gb)" "only the wrapper tag itself earns the credit"
 _lane_local=""
 
 t_case "a GPU variant budgets 280G a runtime arch: its package, wrapper and smoke filled 225G"
 t_assert_contains "$(grep -e 'CROSS_RUNTIME_LANE_GB:=' "${TESTS_DIR}/../build-cross-chain.sh")" 'CROSS_GPU_VARIANT:-}" ] || : "${CROSS_RUNTIME_LANE_GB:=280}"'
 
 t_case "CROSS_RUNTIME_LANE_GB is one figure for every arch, and 0 disables the need"
-t_assert_eq "580" "$(CROSS_RUNTIME_LANE_GB=180 _chain_runtime_lane_need_gb)" "3 x 180 + 40"
+t_assert_eq "630" "$(CROSS_RUNTIME_LANE_GB=180 _chain_runtime_lane_need_gb)" "3 x 180 + 50 + 40"
 t_assert_eq "0" "$(CROSS_RUNTIME_LANE_GB=0 _chain_runtime_lane_need_gb)"
-t_assert_eq "415" "$(CROSS_RUNTIME_LANE_GB=lots _chain_runtime_lane_need_gb)" "garbage falls back to the measured per-arch figures"
+t_assert_eq "465" "$(CROSS_RUNTIME_LANE_GB=lots _chain_runtime_lane_need_gb)" "garbage falls back to the measured per-arch figures"
 
 t_case "the lane gate PASSES with ample headroom"
 _lane_free=500
@@ -422,8 +427,8 @@ t_case "the lane gate REFUSES when the lane cannot fit, also where one wrapper w
 # Red if the gate is removed, stubbed to `return 0`, or its threshold defaults to 0; 289G passed the old one-wrapper gate.
 for _lane_free in 88 289; do
   ( _chain_runtime_lane_disk_gate ) > "${workdir}/lane.txt" 2>&1 && _lane_rc=0 || _lane_rc=$?
-  t_assert_eq "1" "${_lane_rc}" "${_lane_free}G free against a ~415G lane MUST refuse"
-  t_assert_contains "$(cat "${workdir}/lane.txt")" "runtime lane refused: ${_lane_free}G free, ~415G needed"
+  t_assert_eq "1" "${_lane_rc}" "${_lane_free}G free against a ~465G lane MUST refuse"
+  t_assert_contains "$(cat "${workdir}/lane.txt")" "runtime lane refused: ${_lane_free}G free, ~465G needed"
 done
 t_assert_contains "$(cat "${workdir}/lane.txt")" "FORCE_LOW_DISK=1"
 
@@ -468,14 +473,14 @@ t_case "the lane-entry gate reaches the buildkit store before it refuses the run
 _bk_reset_calls 88
 _BK_FREED=0 _BK_RESCUE_TO="" _lane_run
 t_assert_eq "1" "${_lane_rc}" "a fallback that cannot help must still leave the refusal intact"
-t_assert_contains "$(_bk_calls)" "CALL ${BUILDKIT_CACHE_DIR} 415 latch=0" \
+t_assert_contains "$(_bk_calls)" "CALL ${BUILDKIT_CACHE_DIR} 465 latch=0" \
   "the lane gate must offer the store the SAME need it is about to refuse on, on a fresh episode"
 
 t_case "a store that CAN be reclaimed rescues the lane instead of refusing it"
 _bk_reset_calls 88
-_BK_FREED=343 _BK_RESCUE_TO=431 _lane_run
-t_assert_eq "0" "${_lane_rc}" "343G reclaimed from the store must let the lane start"
-t_assert_contains "$(cat "${workdir}/lane.txt")" "+ 343G of buildkit layer cache" \
+_BK_FREED=393 _BK_RESCUE_TO=481 _lane_run
+t_assert_eq "0" "${_lane_rc}" "393G reclaimed from the store must let the lane start"
+t_assert_contains "$(cat "${workdir}/lane.txt")" "+ 393G of buildkit layer cache" \
   "the reclaim record must credit the store, not cry defeat"
 _BK_FREED=0; _BK_RESCUE_TO=""
 
@@ -562,7 +567,7 @@ t_case "the lane-entry gate reaches it too, protecting every stage it can name"
 _im_reset 88
 _bk_reset_calls 88
 _lane_run
-t_assert_contains "$(_im_calls)" "CALL ${BUILDKIT_CACHE_DIR} 145 in_flight=0"
+t_assert_contains "$(_im_calls)" "CALL ${BUILDKIT_CACHE_DIR} 195 in_flight=0"
 t_assert_contains "$(_im_calls)" "ghcr.io/x/y:cross-base"
 t_assert_contains "$(_im_calls)" "ghcr.io/x/y:cross-runtime-arm64"
 

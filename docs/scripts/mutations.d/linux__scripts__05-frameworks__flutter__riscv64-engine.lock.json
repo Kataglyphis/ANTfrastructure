@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.riscv64-engine-lock-names-every-file",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine.lock",
+  "find": "/flutter_gpu.zip\n",
+  "replace": "/flutter_gpu.tar\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a lock without one hosted file stops the engine stage of the image chain"
+ }
+]

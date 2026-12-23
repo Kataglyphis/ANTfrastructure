@@ -6,6 +6,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import types
@@ -317,6 +318,44 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(receipt["consumers"][0]["first_attempt"]["exit_code"], 1)
         self.assertTrue((Path(self.directory.name) / "sources" / "first").exists(), "the failed checkout stays for inspection")
 
+    def test_one_network_failure_while_cloning_is_not_the_images_fault(self) -> None:
+        spec = {"name": "fixture", "repository": "owner/fixture", "ref": "develop"}
+        for step, failures in (("fetch", 1), ("submodule", 1), ("fetch", 2), ("submodule", 2)):
+            with self.subTest(step=step, failures=failures), tempfile.TemporaryDirectory() as scratch:
+                left = [failures]
+
+                def flaky_git(root: Path, *command: str, step: str = step, left: list[int] = left) -> str:
+                    if command[0] == step and left[0]:
+                        left[0] -= 1
+                        raise subprocess.CalledProcessError(128, ["git", *command], stderr="HTTP 500")
+                    return "a" * 40 if command[0] == "rev-parse" else ""
+
+                with patch.object(module, "git", side_effect=flaky_git):
+                    if failures == 1:
+                        self.assertEqual("a" * 40, module.source_snapshot(Path(scratch) / "fixture", spec)["revision"])
+                    else:
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            module.source_snapshot(Path(scratch) / "fixture", spec)
+
+    def test_locks_of_a_killed_fetch_do_not_stop_the_second_attempt(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            locks = [root / ".git/shallow.lock", root / ".git/modules/third/index.lock"]
+            left_behind: list[list[bool]] = []
+
+            def stalled_git(_: Path, *command: str) -> str:
+                left_behind.append([lock.exists() for lock in locks])
+                if len(left_behind) == 1:
+                    for lock in locks:
+                        lock.parent.mkdir(parents=True, exist_ok=True)
+                        lock.touch()
+                    raise subprocess.TimeoutExpired(["git", *command], 300)
+                return ""
+
+            with patch.object(module, "git", side_effect=stalled_git):
+                module.git_over_network(root, "fetch")
+            self.assertEqual([[False, False], [False, False]], left_behind)
+
     def test_changed_sources_are_not_retried(self) -> None:
         _, calls = self.run_check(dirty_after=True)
         first_runs = [c for c in calls if c.args[0][1] == "run" and "--entrypoint" not in c.args[0]
@@ -379,6 +418,17 @@ class ReceiptTests(unittest.TestCase):
         runs = [call.args[0] for call in calls if call.args[0][1] == "run" and "chown" not in call.args[0]]
         self.assertEqual(len(runs), 2)
         self.assertTrue(all(IMAGE in command and "never" in command for command in runs))
+
+    def test_the_consumers_container_guard_lets_the_run_in(self) -> None:
+        _, calls = self.run_check()
+        command = next(call.args[0] for call in calls if call.args[0][1] == "run" and "chown" not in call.args[0])
+        passed = dict(command[index + 1].split("=", 1) for index, word in enumerate(command) if word == "-e")
+        guard = f'source "{SOURCE.parent / "lib/container-guard.sh"}"; require_container_run'
+        for extra, expected in ((passed, 0), ({}, 2)):
+            with self.subTest(expected=expected):
+                result = subprocess.run(["bash", "-c", guard], env={"PATH": os.environ["PATH"], **extra},
+                                        capture_output=True, text=True, check=False, timeout=30)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
     def test_linux_bind_owner_is_restored_after_success_failure_and_timeout(self) -> None:
         for code, timeout in ((0, False), (1, False), (0, True)):

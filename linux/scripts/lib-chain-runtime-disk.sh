@@ -13,6 +13,15 @@ _chain_runtime_arch_gb() {
   printf '%s' "${gb}"
 }
 
+# GB the image acceptance fills while every wrapper is still local: OxidANT's build tree alone is 49; 0 for a run that publishes no index.
+_chain_runtime_acceptance_gb() {
+  local knob
+  for knob in CROSS_NO_PUSH CROSS_RUNTIME_DEFER_PUBLISH CROSS_RUNTIME_SKIP_MANIFEST; do
+    if [ "${!knob:-0}" = "1" ]; then printf '0'; return 0; fi
+  done
+  printf '50'
+}
+
 # Free-GB the runtime lane needs: every wrapper stays local until the gates after the arch loop, so arches add up.
 _chain_runtime_lane_need_gb() {
   local arch per tag need=0 credit="${CROSS_RUNTIME_WRAPPER_GB:-50}"
@@ -27,6 +36,7 @@ _chain_runtime_lane_need_gb() {
     fi
     need=$(( need + per ))
   done
+  need=$(( need + $(_chain_runtime_acceptance_gb) ))
   # The in-stage watch trims below CROSS_DISK_GUARD_GB, so the lane must end above it.
   case "${CROSS_DISK_GUARD_GB:-40}" in ''|*[!0-9]*) ;; *) need=$(( need + ${CROSS_DISK_GUARD_GB:-40} )) ;; esac
   printf '%s' "${need}"
@@ -60,8 +70,12 @@ _chain_runtime_lane_disk_gate() {
   [ "${DISK_PREFLIGHT:-1}" = "1" ] || return 0
   _disk_guard_positive_integer "${CROSS_RUNTIME_LANE_GB:-1}" || return 0
   local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
-  local need free_gb protected
+  local need free_gb host_gb protected
   need="$(_chain_runtime_lane_need_gb)"
+  host_gb="$(_disk_guard_host_free_gb)"
+  if [ "${host_gb:-${need}}" -lt "${need}" ]; then
+    warn "[disk-guard] the Windows drive below WSL has ${host_gb}G free and this lane needs ~${need}G; only what the disk file already holds unused comes on top"
+  fi
   free_gb="$(_disk_guard_free_gb "${bc_dir}")"
   [ -n "${free_gb}" ] || return 0
   if [ "${free_gb}" -ge "${need}" ]; then

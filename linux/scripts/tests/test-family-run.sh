@@ -321,7 +321,7 @@ _disk() {
 }
 _disk 500
 t_assert_eq "0" "${RC}" "$(_tail)"
-t_assert_contains "${OUT}" "disk-check: 500G free, ~200G needed for amd64 from-stage base"
+t_assert_contains "${OUT}" "disk-check: 500G free, ~250G needed for amd64 from-stage base"
 _disk 150
 t_assert_eq "3" "${RC}" "$(_tail)"
 t_assert_fails test -e "${W}/pid"

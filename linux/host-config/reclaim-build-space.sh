@@ -189,7 +189,12 @@ volume_is_kept() {
 }
 
 reclaim_volumes() {
-  local volume
+  local volume unused
+  # Newer nerdctl refuses this filter; without a list the step must not look like one that found nothing.
+  if ! unused="$(nerdctl volume ls -q --filter dangling=true 2>&1)"; then
+    say "SKIPPED the volumes, nerdctl does not list the unused ones: ${unused##*$'\n'}"
+    return 0
+  fi
   while IFS= read -r volume; do
     [ -n "${volume}" ] || continue
     if volume_is_kept "${volume}"; then
@@ -197,7 +202,7 @@ reclaim_volumes() {
       continue
     fi
     act nerdctl volume rm "${volume}" || say "could not remove volume ${volume}; keeping it"
-  done < <(nerdctl volume ls -q --filter dangling=true 2>/dev/null)
+  done <<< "${unused}"
 }
 
 reclaim_layers() {

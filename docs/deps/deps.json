@@ -685,6 +685,13 @@
               "spdx": "BSD-3-Clause"
             },
             {
+              "name": "Flutter SDK (riscv64, main)",
+              "var": "FLUTTER_RISCV64_MAIN_COMMIT",
+              "url": "https://github.com/flutter/flutter",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
               "name": "flet-cli (`flet-build`, amd64)",
               "var": "FLET_BUILD_VERSION",
               "url": "https://github.com/flet-dev/flet",
@@ -692,7 +699,7 @@
               "spdx": "Apache-2.0"
             },
             {
-              "name": "Flet desktop and web client (built from client/, amd64 and arm64)",
+              "name": "Flet desktop and web client (built from client/)",
               "var": "FLET_BUILD_VERSION",
               "url": "https://github.com/flet-dev/flet",
               "license": "Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower)",
@@ -700,7 +707,7 @@
               "source": {
                 "kind": "bundle",
                 "url": "https://pub.dev/",
-                "note": "Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified."
+                "note": "Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified."
               }
             },
             {

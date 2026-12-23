@@ -916,11 +916,10 @@ largely **deliberate** and should not be "fixed":
   (toolchain, `Dockerfile.toolchain`), `smoke-android` (android,
   `Dockerfile.android`), the wrapper-smoke set `validate-compilers` +
   `smoke-media` + `smoke-torch-venv` + `smoke-cross-all-arches`
-  (`Dockerfile.package`, `FROM package AS wrapper-smoke`). The wrapper-smoke
-  stage is a separate `--target wrapper-smoke` build run by
-  `_runtime_run_package_smoke` in `runtime_build_chain`, between the package
-  and wrapper builds (`WRAPPER_SMOKE_GATE=0` to skip) — it is NOT reached by the
-  package build's own `--target package`, which prunes everything after `package`.
+  (`Dockerfile.package`, target `wrapper-smoke`). The package build's own
+  `--target package` never reaches that stage. `_runtime_run_package_smoke` runs
+  it on the finished package image, beside the wrapper build
+  ([how](linux-cross-builds.md#the-wrapper-smoke-gate-runs-beside-the-wrapper-build)).
   Also host-side `smoke-runtime-image` (in `build-runtime-manifest.sh`,
   `RUNTIME_IMAGE_SMOKE=0` to skip).
   The one deliberate exception is `smoke-vulkan`, which is wired into **no**

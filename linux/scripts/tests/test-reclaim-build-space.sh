@@ -34,7 +34,7 @@ cat > "${work}/bin/nerdctl-more" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   "images -q --filter dangling=true") printf 'aaa\n' ;;
-  "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
+  "volume ls -q --filter dangling=true") [ -z "${FAKE_NO_DANGLING}" ] || { echo 'level=fatal msg="invalid filter"' >&2; exit 1; }; printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
   "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
 esac
@@ -162,6 +162,11 @@ t_assert_eq 0 "${rc}" "exit status"
 t_assert_contains "${out}" "keeping every build tree"
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old tree stays"
 t_assert_eq yes "$(exists "${work}/ctx/old")" "the floor-driven steps stay skipped"
+
+t_case "a nerdctl that refuses to list unused volumes is named, and the later steps still run"
+run_reclaim 10 FAKE_NO_DANGLING=1
+t_assert_contains "${out}" 'SKIPPED the volumes, nerdctl does not list the unused ones: level=fatal msg="invalid filter"'
+t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
 
 t_case "below the floor every step runs and only the allowed items go"
 run_reclaim 10 FAKE_PUBLISHED=sha256:pub
