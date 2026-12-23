@@ -136,12 +136,11 @@
   "class": "required",
   "importance": "every em++ compile fails with `Compiler not supported`",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branches `detection-probe-env` and `emcc-support` on our sccache fork"
+   "state": "filed",
+   "refs": [{"ref": "mozilla/sccache#3308", "upstream": "draft"}, {"ref": "mozilla/sccache#3309", "upstream": "draft"}]
   },
-  "retired_by": "SCCACHE_SOURCE_REV once both PRs merge",
-  "next": "the owner writes both PRs, the probe environment first",
+  "retired_by": "SCCACHE_SOURCE_REV once #3308 and #3309 merge",
+  "next": "the owner words both PRs and marks them ready",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -182,15 +181,14 @@
   "paths": [
    "linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER"
   ],
-  "class": "policy",
+  "class": "workaround",
   "importance": "em++ compiles deadlock the jobserver",
   "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "our configuration"
+   "state": "filed",
+   "refs": [{"ref": "mozilla/sccache#3309", "upstream": "draft"}]
   },
-  "retired_by": "n/a: our launcher setup, never retires",
-  "next": "a sentence in the emcc PR",
+  "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3309",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]

@@ -1023,8 +1023,8 @@ Each of these is a measured failure of NVIDIA's own `build/build.sh` flow in thi
   include path for its CUDA file; the build hands nvcc `/opt/gstreamer`'s through
   `NVCC_CFLAGS`, which that Makefile appends to.
 - **Only plugins in `lib/gst-plugins/`.** Upstream installs `libpostprocess_impl.so` and
-  `libcustom2d_preprocess.so` there. The registry scan `dlclose()`s them, which unloads
-  libraries that registered static quark strings, and the next plugin segfaults in
+  `libcustom2d_preprocess.so` there. The registry scan `dlclose()`s them. `libpostprocess_impl.so`
+  registers a static quark string, so the next plugin can segfault in
   `g_quark_from_static_string` (seen with `nvmultistreamtiler`, from a clean registry). The
   build moves them to `lib/`. NVIDIA's configs still name the old place: measured 2026-10-12,
   the sample data's `config_preprocess.txt` stops with `Could not parse custom lib path` until
