@@ -6,14 +6,11 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsOrtLicen
 
 function New-OrtLicenseZipFixture {
     param([string]$Path, [string]$Dll = 'native dll', [string]$License = 'original MIT text',
-        [string]$Notice = 'original notices', [switch]$MissingNotice, [switch]$DuplicateLicense, [switch]$Archive,
-        [string]$ArchiveDirectory = 'licenses/onnxruntime', [hashtable]$Runtime = @{})
-    $prefix = if ($Archive) { "app/$ArchiveDirectory" } else { 'onnxruntime' }
-    $members = [ordered]@{ "$prefix/LICENSE" = $License }
-    if (-not $Archive) { $members['onnxruntime/capi/onnxruntime.dll'] = $Dll }
+        [switch]$MissingNotice, [switch]$DuplicateLicense, [hashtable]$Runtime = @{})
+    $members = [ordered]@{ 'onnxruntime/LICENSE' = $License; 'onnxruntime/capi/onnxruntime.dll' = $Dll }
     foreach ($name in $Runtime.Keys) { $members["onnxruntime/capi/$name"] = $Runtime[$name] }
-    if (-not $MissingNotice) { $members["$prefix/ThirdPartyNotices.txt"] = $Notice }
-    $duplicate = if ($DuplicateLicense) { @("$prefix/LICENSE") } else { @() }
+    if (-not $MissingNotice) { $members['onnxruntime/ThirdPartyNotices.txt'] = 'original notices' }
+    $duplicate = if ($DuplicateLicense) { @('onnxruntime/LICENSE') } else { @() }
     New-TestZipFile -Path $Path -Member $members -DuplicateName $duplicate
 }
 
@@ -130,22 +127,6 @@ Describe 'ONNX Runtime wheel license provenance' {
             })
             $out = Copy-OrtWheelLicenses -OrtDll $dll -WheelDir $wheels -Destination $bundle -ProviderDll $provider
             Assert-Equal 'original text' ([IO.File]::ReadAllText((Join-Path $out 'LICENSE')))
-        }
-    }
-
-    It 'verifies both original texts inside the completed archive' {
-        Invoke-OrtLicenseFixture { param($dir, $wheels, $bundle, $dll)
-            $licenses = Copy-OrtWheelLicenses -OrtDll $dll -WheelDir $wheels -Destination $bundle
-            $archive = Join-Path $dir 'app.zip'
-            Assert-Throws { Assert-OrtWheelLicensesInPackage -Path $archive -LicenseDirectory $licenses -Format msi } -MessagePattern 'WiX source is required'
-            foreach ($path in 'licenses/onnxruntime', 'runtime/Lib/site-packages/onnxruntime') {
-                New-OrtLicenseZipFixture -Path $archive -Archive -ArchiveDirectory $path
-                Assert-OrtWheelLicensesInPackage -Path $archive -LicenseDirectory $licenses -Format archive -ArchivePrefix app -ArchiveDirectory $path
-                Remove-Item -LiteralPath $archive
-                New-OrtLicenseZipFixture -Path $archive -Notice 'wrong notice' -Archive -ArchiveDirectory $path
-                Assert-Throws { Assert-OrtWheelLicensesInPackage -Path $archive -LicenseDirectory $licenses -Format archive -ArchivePrefix app -ArchiveDirectory $path } -MessagePattern 'verification failed'
-                Remove-Item -LiteralPath $archive
-            }
         }
     }
 

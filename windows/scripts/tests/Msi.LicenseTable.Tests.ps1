@@ -39,16 +39,12 @@ function New-MsiLicenseTableFixture {
 
 Describe 'MSI license tables on a real database' {
     if ($IsWindows) {
-        It 'reads an actual MSI table, closes its handles and refuses ambiguous names' {
+        It 'finds the cabinet of each file and closes its handles' {
             Invoke-InTestDir { param($dir)
                 $msi = Join-Path $dir 'file table.msi'
                 New-MsiLicenseTableFixture -Path $msi
-                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICES.Z')
-                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICE~1.Z')
                 Assert-Equal 'cab1.cab::payloadA' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadA')
                 Assert-Equal 'cab2.cab::payloadC cab1.cab::payloadB' ((Get-MsiCabinetPattern -Path $msi -FileId 'payloadC', 'payloadB') -join ' ')
-                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'same.txt' } -MessagePattern 'matched 2 rows'
-                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'missing' } -MessagePattern 'matched 0 rows'
                 Rename-Item -LiteralPath $msi -NewName 'renamed.msi' -ErrorAction Stop
             }
         }
@@ -75,25 +71,6 @@ Describe 'MSI license tables on a real database' {
                 Assert-Equal 'payloadB=2 payloadC=3' (($rows | ForEach-Object { $_ -join '=' }) -join ' ')
                 Assert-Equal 1 @(Get-MsiRow -Path $msi -Query 'SELECT `Cabinet` FROM `Media` WHERE `DiskId` = 1').Count
                 Assert-Equal 0 @(Get-MsiRow -Path $msi -Query 'SELECT `File` FROM `File` WHERE `FileName` = ''none''').Count
-            }
-        }
-
-        It 'batches exact filename mappings across cabinets in one verifier call' {
-            Invoke-InTestDir { param($dir)
-                $msi = Join-Path $dir 'batch.msi'; $verifier = Join-Path $dir 'verifier.py'
-                $one = Join-Path $dir 'one'; $two = Join-Path $dir 'two'
-                New-MsiLicenseTableFixture -Path $msi
-                Set-Content -LiteralPath $one -Value 'first text'
-                Set-Content -LiteralPath $two -Value 'second text'
-                Set-Content -LiteralPath $verifier -Value "import sys; sys.exit(0 if len(sys.argv) == 6 and sys.argv[2] == '--require' and sys.argv[3].startswith('cab1.cab::payloadA=') and sys.argv[4] == '--require' and sys.argv[5].startswith('cab2.cab::payloadD=') else 9)"
-                $python = Get-TestPython
-                Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'same.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 2 rows'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'missing') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 0 rows'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'equal, nonzero counts'
-                Set-Content -LiteralPath $verifier -Value 'import sys; sys.exit(42)'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'exit 42'
-                Rename-Item -LiteralPath $msi -NewName 'renamed-batch.msi' -ErrorAction Stop
             }
         }
 

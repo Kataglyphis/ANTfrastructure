@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: MIT
 # Verifies exact finished-package bytes against an already-proven source file.
 
-# PACKAGE_ORT_PROVIDER_SET_API=1
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'WindowsMsiLicense.Common.psm1') -DisableNameChecking -ErrorAction Stop
 
@@ -16,21 +15,12 @@ function Assert-PackageBinary {
         [string]$PythonPath = 'python',
         [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_binary.py')
     )
-    $request = @{ Path = $Path; Member = $Member; Source = $SourcePath; PythonPath = $PythonPath; VerifierPath = $VerifierPath }
-    Invoke-PackageVerifier -Request $request -Binary
-}
-
-function Get-ArchiveOrtProviderName {
-    param([string]$Raw, [bool]$IsLink, [AllowEmptyString()][string]$Directory)
-    $parts = @($Raw.Replace('\', '/') -split '/' | Where-Object { $_ -and $_ -ne '.' })
-    if ($parts.Count -eq 0 -or $parts[-1] -in @('.', '..') -or $parts[-1] -inotmatch '^onnxruntime_providers_') { return }
-    if ($parts -contains '..') { throw "unsafe provider archive path: $Raw" }
-    $parent = if ($parts.Count -gt 1) { $parts[0..($parts.Count - 2)] -join '/' } else { '' }
-    $expected = (Join-PackagePath -Directory $Directory -Leaf $parts[-1])
-    if ($Raw -ceq $expected -and -not $IsLink) { return $parts[-1] }
-    if ([StringComparer]::OrdinalIgnoreCase.Equals($parent, $Directory)) {
-        throw "aliased or non-file provider archive member: $Raw"
-    }
+    if (-not (Test-Path -LiteralPath $VerifierPath -PathType Leaf)) { throw "package binary verifier is missing: $VerifierPath" }
+    if ($Member.Count -ne $SourcePath.Count) { throw 'package binary members and sources must have equal, nonzero counts' }
+    $entries = @(if ($Path -like '*.msi') { Get-MsiCabinetPattern -Path $Path -FileId $Member } else { $Member })
+    $rules = @(for ($i = 0; $i -lt $entries.Count; $i++) { '--require'; "$($entries[$i])=$($SourcePath[$i])" })
+    & $PythonPath -I $VerifierPath $Path @rules
+    if ($LASTEXITCODE -ne 0) { throw "package binary verification failed for '$($Member -join ', ')' (exit $LASTEXITCODE)" }
 }
 
 function Test-ZipEntryLink {
@@ -55,72 +45,12 @@ function Join-PackagePath {
     return (@($Directory, $Leaf) | Where-Object { $_ }) -join '/'
 }
 
-function Get-ArchiveOrtProviderNames {
-    param([string]$Path, [AllowEmptyString()][string]$Directory)
-    foreach ($record in @(Get-PackageMemberRecords -Path $Path)) { Get-ArchiveOrtProviderName -Raw $record.Name -IsLink $record.IsLink -Directory $Directory }
-}
-
-function New-OrtNameSet {
-    param([string[]]$Names, [string]$Select, [string]$Valid, [string]$Invalid, [string]$Duplicate)
-    $set = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $Names | Where-Object { $null -ne $_ -and $_ -imatch $Select } | ForEach-Object {
-        if ($_ -cnotmatch $Valid) { throw ($Invalid -f $_) }
-        if (-not $set.Add($_)) { throw ($Duplicate -f $_) }
-    }
-    return ,$set
-}
-
-function Get-ValidatedOrtProviderNames {
-    param([string[]]$Names)
-    $seen = New-OrtNameSet -Names $Names -Select '^onnxruntime_providers_' -Valid '^onnxruntime_providers_[a-z0-9_]+\.dll$' `
-        -Invalid 'invalid ORT provider name: {0}' -Duplicate 'duplicate ORT provider name: {0}'
-    return @($seen | Sort-Object)
-}
-
 function Resolve-SafePackagePath {
     param([string]$Path, [AllowEmptyString()][string]$Directory)
     if ($Directory -match '(^/|//|(^|/)\.{1,2}(/|$)|[:*?\[\]<>"|\x00-\x1f\\]|[ .](/|$))' -or $Directory.EndsWith('/')) {
         throw "unsafe package directory: $Directory"
     }
     return (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
-}
-
-function Get-PackageOrtProviderNames {
-    <#
-    .SYNOPSIS
-        Enumerates the exact ORT provider DLL basenames in one installed package directory.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$Directory = '',
-        [string]$RootDirectoryId = '', [string]$RootDirectoryName = '')
-    $resolved = Resolve-SafePackagePath -Path $Path -Directory $Directory
-    $extension = [IO.Path]::GetExtension($resolved)
-    $names = if ($extension -ieq '.msi') {
-        if (-not $RootDirectoryId) { throw 'MSI provider enumeration requires a root directory identifier' }
-        @(Get-MsiDirectoryFileNames -Path $resolved -Directory $Directory -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName)
-    } elseif ($extension -in @('.zip', '.msix', '.exe')) {
-        @(Get-ArchiveOrtProviderNames -Path $resolved -Directory $Directory)
-    } else { throw 'provider enumeration requires ZIP, MSIX, MSI or an NSIS setup' }
-    return @(Get-ValidatedOrtProviderNames -Names $names)
-}
-
-function Assert-PackageOrtProviderSet {
-    <#
-    .SYNOPSIS
-        Requires one package directory's ORT provider DLLs to equal the providers among the proven names, in any order.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$Directory = '',
-        [Parameter(Mandatory)][string[]]$Expected, [Parameter(Mandatory)][string]$Label,
-        [string]$RootDirectoryId = '', [string]$RootDirectoryName = '')
-    $want = @(Get-ValidatedOrtProviderNames -Names $Expected)
-    if ($want.Count -eq 0) { throw "$Label proven names carry no ORT provider" }
-    $have = @(Get-PackageOrtProviderNames -Path $Path -Directory $Directory -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName)
-    # Both sides leave the same validator sorted, so the joined text compares sets.
-    if (($want -join "`n") -cne ($have -join "`n")) {
-        $found = if ($have.Count) { $have -join ', ' } else { '(none)' }
-        throw "$Label ORT providers differ from the proven set in ${Path}: expected $($want -join ', '); found $found"
-    }
 }
 
 function Test-PackageOrtFamilyName {
@@ -130,9 +60,9 @@ function Test-PackageOrtFamilyName {
 
 function New-PackageOrtFamilySet {
     param([string[]]$Name)
-    $family = 'invalid or duplicate ORT family name: {0}'
-    $allowed = New-OrtNameSet -Names $Name -Select '' -Valid '(?i)^(onnxruntime[^\\/:*?\[\]<>"|\x00-\x1f]*\.dll|directml\.dll)$' `
-        -Invalid $family -Duplicate $family
+    $allowed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $wrong = @($Name | Where-Object { $_ -notmatch '^(onnxruntime[^\\/:*?\[\]<>"|\x00-\x1f]*\.dll|directml\.dll)$' -or -not $allowed.Add($_) })
+    if ($wrong.Count) { throw "invalid or duplicate ORT family name: $($wrong -join ', ')" }
     if ($allowed.Count -eq 0) { throw 'ORT family name list is empty' }
     return ,$allowed
 }
@@ -233,4 +163,4 @@ function Assert-PackagePayload {
     Assert-PackageBinary -Path $Path -Member $member -SourcePath @($File.Values)
 }
 
-Export-ModuleMember -Function Assert-PackageBinary, Get-PackageOrtProviderNames, Assert-PackageOrtProviderSet, Assert-PackageOrtFamily, Assert-PackagePayload
+Export-ModuleMember -Function Assert-PackageBinary, Assert-PackageOrtFamily, Assert-PackagePayload

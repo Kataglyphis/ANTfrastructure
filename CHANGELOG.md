@@ -188,6 +188,15 @@
 - Git starts no background maintenance in a suite's repositories any more. Its lock file came and went while
   `test-reclaim-work-clones.sh` walked a clone, and failed that suite on a busy runner.
 
+## 2026-12-23 — The older Windows licence checks are gone
+
+- All five products use `Assert-PackageLicenses -Text`. Its old form with `-Pattern` goes, and with it
+  `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
+  `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and `Get-MsiLicenseFileId` (CON368).
+- `Assert-PackagePayload` replaces `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames`. Both go, and
+  `Get-MsiDirectoryFileNames` and `Resolve-MsiDirectoryFileNames` with them.
+- `Read-SafeXmlDocument` has no `-DtdPolicy` any more: it always skips a document type.
+
 ## 2026-12-22 — One licence check for every finished Windows package
 
 - `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
