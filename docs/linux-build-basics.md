@@ -395,15 +395,16 @@ byte. Suite `tests/test-elf-closure.sh`; the `packaging.elf-closure-*` mutations
 ### The ELF hardening gate
 
 `06-packaging/verify-elf-hardening.sh [--in PACKAGE... --] FILE[:executable|library][:fortify|no-fortify]...`
-reads each shipped ELF with `readelf` and requires PIE (an executable's type DYN with an INTERP segment), a
+wants in each shipped ELF PIE (an executable's type DYN with an INTERP segment), a
 `GNU_RELRO` segment, BIND_NOW, a `__stack_chk_fail` import and, unless the spec says `no-fortify`, a
-`__*_chk` import from `_FORTIFY_SOURCE`. It prints one `hardening ok:` line per file with what it
-found, one `hardening FAIL:` line per missing property, and exits 1 on any; 2 is a usage error.
+`__*_chk` import from `_FORTIFY_SOURCE`. It prints what each file has, a `hardening FAIL:` line per
+missing property, and exits 1 on any; 2 is a usage error.
 `Hardening.cmake` gives GCC and Clang on Linux the PIE and `-z relro -z now` half (CON294).
 With `--in`, FILE is a program's name, and each `.deb`, `.tar.gz` and `.AppImage` must hold exactly
-one ELF of that name. A package that is missing or does not open fails too.
-A binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a small demo, takes `no-fortify`.
-`tests/test-verify-elf-hardening.sh` compiles a hardened fixture and one per missing property.
+one such ELF. With a slash it is a path pattern: `'site-packages/x/*.so:library:no-fortify'` grades
+every module, and a package with none fails. So does a package that is missing or does not open.
+A binary that calls nothing `_FORTIFY_SOURCE` can bound, such as a Cython module, takes
+`no-fortify`. Tests: `tests/test-verify-elf-hardening.sh`.
 Its PE twin is `Assert-PeHardening -Path <files> [-NoCfg <leaf names>]` in
 `windows/scripts/modules/WindowsPeHardening.Common.psm1`: it reads each file's DllCharacteristics
 and throws naming every PE without DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA (PE32+) or GUARD_CF.

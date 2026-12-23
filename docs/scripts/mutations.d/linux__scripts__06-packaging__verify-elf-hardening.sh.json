@@ -50,10 +50,26 @@
  {
   "id": "packaging.elf-hardening-package-one-elf",
   "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
-  "find": "  [[ ${#found[@]} -eq 1 ]] || return 1",
-  "replace": "  [[ ${#found[@]} -ge 1 ]] || return 1",
+  "find": "    [[ ${#elfs[@]} -eq 1 ]] || {",
+  "replace": "    [[ ${#elfs[@]} -ge 1 ]] || {",
   "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
   "why": "a package that holds two ELFs of one name must not be graded by whichever comes first"
+ },
+ {
+  "id": "packaging.elf-hardening-pattern-none",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "    [[ ${#elfs[@]} -gt 0 ]] || { fail \"$2: no ELF on ${name}\"; return 0; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a package without a single ELF on the pattern must fail, or a moved folder is never graded again"
+ },
+ {
+  "id": "packaging.elf-hardening-pattern-every",
+  "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
+  "find": "  for file in \"${elfs[@]}\"; do",
+  "replace": "  for file in \"${elfs[0]}\"; do",
+  "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
+  "why": "a pattern grades every ELF on it, not only the first"
  },
  {
   "id": "packaging.elf-hardening-package-missing",
