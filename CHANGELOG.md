@@ -96,6 +96,11 @@
   scan-build, and a small tree to run them in. The hub and AccelerANTgine each wrote their own. BeschleunigerBallett had
   no test for its analysis script, whose scan-build step graded nothing until 2026-12-22.
 
+## 2026-12-23 — One stand-in GPU image for the Windows suites
+
+- `WindowsOrtGpu.Fixture.psm1` builds an ONNX Runtime install and its wheel from stand-in DLLs. The suites of the hub,
+  AccelerANTgine and OmniAccelerANT each built their own, and the two products graded the hub's proof a second time.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
