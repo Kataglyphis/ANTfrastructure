@@ -153,7 +153,7 @@ _check() {
 t_case "the in-image run is offline, skips only the T2 slugs and runs preflight over committed HEAD"
 t_assert_ok _check --platform linux/arm64 img:gates
 t_assert_grep "${_work}/args" '^none$'
-t_assert_grep "${_work}/args" '^PREFLIGHT_SKIP=mutations,script-tests,cmake-presets$'
+t_assert_grep "${_work}/args" '^PREFLIGHT_SKIP=mutations,script-tests,cmake-presets,powershell-lint$'
 t_assert_grep "${_work}/args" '^linux/arm64$'
 t_assert_grep "${_work}/args" '^linux/scripts/preflight.sh$'
 t_assert_grep "${_work}/tree" '^tracked.txt$'
