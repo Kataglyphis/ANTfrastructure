@@ -38,6 +38,8 @@
 - `flutter_capture_console_errors.py --expect-error TEXT` lets a console error with that text pass. OmniAccelerANT's
   Stream page looks for a signalling server, which the capture's own server does not have. The new image is the first
   with Playwright, so the capture ran there for the first time and turned the web lane red.
+- It leaves a page only once nothing loads any more. It used to move on after two seconds, and Firefox reports a
+  download that this cuts off as an error. On a slowed-down CPU two of three runs failed, now none of four.
 
 ## 2026-12-23 — Five more workarounds go after a test run each
 
