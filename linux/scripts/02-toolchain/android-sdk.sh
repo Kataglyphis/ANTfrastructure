@@ -62,6 +62,11 @@ verify_sdk_license() {
   return 1
 }
 
+# The CLI lets only the owner run most tools, and the lanes run as uid 1001: docs/addon-images.md#an-android-tool-is-there-but-uid-1001-cannot-run-it
+open_sdk_to_every_user() {
+  chmod -R a+rX "${ANDROID_HOME}"
+}
+
 # Record why the payload is absent, so smoke-android.sh reads the decision instead of re-deriving it.
 if ! android_require_amd64_build_host "Android SDK/NDK installation"; then
   mkdir -p /opt/android
@@ -208,6 +213,7 @@ if [ "${sdk_restored}" -eq 0 ]; then
 fi
 
 verify_sdk_license
+open_sdk_to_every_user
 
 # Downstream builds derive this exact NDK path, so it must exist.
 ndk_dir="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}"

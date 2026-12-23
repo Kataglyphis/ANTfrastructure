@@ -275,7 +275,7 @@ t_assert_eq "0" "$(printf '%s\n' "${_lt_out}" | grep -c '^FAIL')"
 ADDON_SMOKE="${TESTS_DIR}/../06-packaging/smoke-android-image.sh"
 _ABI_TABLE="$(grep -E '^_ANDROID_ABI_MACHINE=' "${ADDON_SMOKE}")"
 _abi_gate() {
-  ABI_OUT="$1" bash -c '
+  ABI_OUT="$1" ANDROID_PAYLOAD_DIR=/opt/android bash -c '
     '"${_STUBS}"'
     '"${_ABI_TABLE}"'
     '"$(t_runtime_function "${ADDON_SMOKE}" _android_abi_want)"'
@@ -317,6 +317,25 @@ MACH 183 400 /opt/android/ok.so
 MACH 62 20 /opt/android/gstreamer/libgstreamer-1.0.a")" \
   "libgstreamer-1.0.a" "one stale ABI among many is exactly how it reached the consumer"
 
+# <tree> <machine>: the gate's failures for one Python object in that tree.
+_abi_python_fails() {
+  _abi_gate "ABI arm64-v8a"$'\n'"MACH $2 1 /opt/android/python/$1/lib/libpython3.14.so" | grep -c '^FAIL' || true
+}
+
+t_case "flet's Python is judged by the ABI its own directory names"
+t_assert_eq "0 0" "$(_abi_python_fails arm64-v8a 183) $(_abi_python_fails x86_64 62)"
+t_assert_eq "1 1 1" "$(_abi_python_fails arm64-v8a 62) $(_abi_python_fails x86_64 183) $(_abi_python_fails other 183)"
+
+t_case "the walker counts each Python tree apart, so one cannot hide behind the other"
+_aw="$(t_mktemp -d)"
+mkdir -p "${_aw}/lib" "${_aw}/python/x86_64/lib" "${_aw}/python/arm64-v8a/lib"
+_elf() { python3 -c 'import struct,sys; open(sys.argv[2],"wb").write(b"\x7fELF"+bytes(14)+struct.pack("<H",int(sys.argv[1])))' "$1" "$2"; }
+_elf 62 "${_aw}/lib/a.so"; _elf 62 "${_aw}/python/x86_64/lib/b.so"; _elf 183 "${_aw}/python/arm64-v8a/lib/c.so"
+t_assert_eq "MACH 183 1 ${_aw}/python/arm64-v8a/lib/c.so
+MACH 62 1 ${_aw}/lib/a.so
+MACH 62 1 ${_aw}/python/x86_64/lib/b.so" \
+  "$(bash -c "$(t_runtime_function "${ADDON_SMOKE}" _android_abi_py)"$'\n_android_abi_py' | python3 - "${_aw}" | LC_ALL=C sort)"
+
 t_case "an empty tree warns instead of passing silently"
 t_assert_contains "$(_abi_gate "ABI arm64-v8a")" \
   "no Android ELF objects" "nothing found is not the same as everything correct"
@@ -350,7 +369,7 @@ t_assert_contains "$(cat "${ADDON_SMOKE}")" $'\nandroid_prefix_rows /opt\n' "the
 t_case "no tree is arch-exempt (CON342), and the add-on's ABI gate judges /opt/android against the advertised ABI"
 t_assert_contains "$(grep -E '^_RT_TREE_ARCH_EXEMPT=' "${SMOKE}")" '_RT_TREE_ARCH_EXEMPT=""' \
   "the Android trees left :latest; a tree named here would narrow the tree-arch gate"
-t_assert_contains "$(t_runtime_function "${ADDON_SMOKE}" _android_abi_py)" "/opt/android" \
+t_assert_contains "$(t_runtime_function "${ADDON_SMOKE}" android_abi_probe)" 'python3 - "${ANDROID_PAYLOAD_DIR}"' \
   "the walker reads that tree inside the add-on"
 t_assert_contains "$(t_runtime_function "${ADDON_SMOKE}" android_abi_gate)" "ANDROID_TARGET_ABI" \
   "and judges it against the ABI the image advertises, not against the image arch"

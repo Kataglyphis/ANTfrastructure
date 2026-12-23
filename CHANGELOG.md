@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — Every user can run the Android SDK
+
+- **The first `:latest-android` stopped at its own smoke.** Uid 1001 could not start `ndk-build`, `aapt2`,
+  `zipalign` or `apksigner`: 1,953 of the SDK's 2,086 executables were `-rwxr--r--`. The Android CLI, in use since
+  2026-12-11, installs them so. The chain's Android smoke runs as root and passed.
+- `android-sdk.sh` opens the tree after every install and every cache restore. The add-on's `COPY` opens it as well,
+  because the published `cross-android-amd64` is older than the fix.
+- `smoke-android.sh` reads the mode bits, tells a closed tool from a missing one, and fails when adb, CMake or an
+  NDK clang cannot run. It used to skip those without a finding.
+- **The add-on's ABI gate refused flet's emulator Python.** Its smoke requires `python/x86_64`, and its ABI gate held
+  the whole payload to `arm64-v8a`. The gate now holds each `python/<abi>` tree to the ABI its directory names, which
+  also catches an arm64 object in the x86_64 tree.
+
 ## 2026-12-23 — Five more workarounds go after a test run each
 
 - **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are

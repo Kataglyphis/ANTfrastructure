@@ -58,6 +58,7 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 - The payload comes from the chain's `cross-android-amd64` artifact, pinned by digest, because `:latest` no longer carries `/opt/android`. The chain must have pushed that artifact before the add-on builds.
 - The installers are the ones `:latest` ran before, unchanged. The add-on's ENVs name the same trees the chain's Android stage advertises ([consumer-image-contract.md](consumer-image-contract.md#the-android-sdk-roots-are-advertised)).
 - `android-smoke` runs `smoke-android-image.sh` as uid 1001: the chain's `smoke-android.sh` checks, the emulator and system image, flet's Python per ABI, and the four prebuilt trees.
+- Every user can read and run the SDK. The installer, the add-on's `COPY` and the smoke each see to it ([why](#an-android-tool-is-there-but-uid-1001-cannot-run-it)).
 - It asserts `/opt/android` and `/opt/android-sdk` present and not empty (`_ANDROID_ADDON_PREFIXES`). `:latest`'s ARCH-PARITY table asserted them until the stack moved here.
 - `:latest` keeps the JDK (`JAVA_HOME`). Gradle and `flutter doctor` need `java` on every lane, so the JDK is not part of the add-on.
 
@@ -119,3 +120,11 @@ It does not cover:
 **Cause.** `Dockerfile.esp` mounted only the installer. The installer finds its libraries at `../01-core` beside itself, and failing that at `/opt/scripts/core`. In the add-on that is the copy baked into `:latest`, older than `installer_pin_defaults`, and its `tool-pins.env` is as old. `Dockerfile.android-addon` had the same skew: the flet step set `TR_CORE_DIR=/opt/scripts/core`, the emulator step fell back to it, and a COPY put today's `versions.env` beside the old libraries.
 
 **Fix.** Each add-on RUN mounts its installer with the libraries and pin files it reads from a staged script-closure plan, laid out as a checkout ([this checkout's scripts](#an-add-on-runs-this-checkouts-scripts)). The `addon-closure` gate fails an add-on RUN that leaves one out.
+
+## An Android tool is there, but uid 1001 cannot run it
+
+**Symptom.** `android-smoke` fails for `ndk-build`, `aapt2`, `zipalign` and `apksigner`, although the files are in the image. The chain's own Android smoke passed.
+
+**Cause.** The Android CLI installs most executables as `-rwxr--r--`. The chain's smoke runs as root, which may run them. The add-on and every lane run as uid 1001, which may not.
+
+**Fix.** `android-sdk.sh` runs `chmod -R a+rX` over the SDK, a restored cache tree included. The add-on's `COPY --chmod=a+rX` does the same for an artifact built before that. `smoke-android.sh` reads the mode bits, so it fails as root too, and it tells a closed tool from a missing one. `test-android-sdk-rights.sh` covers all three.

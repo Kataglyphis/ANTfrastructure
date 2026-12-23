@@ -24,8 +24,8 @@ ARG ANDROID_API_LEVEL
 ARG ANDROID_TARGET_ABI
 ARG LITERT_SAMSUNG_DISPATCH
 
-# The payload is root-owned, as the chain's artifact left it; the add-on's own RUNs below need root to write into it.
-COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk
+# Root-owned, so the RUNs below write as root; a+rX, since an older artifact lets only root run most SDK tools: docs/addon-images.md#an-android-tool-is-there-but-uid-1001-cannot-run-it
+COPY --link --chmod=a+rX --from=android-payload /opt/android-sdk /opt/android-sdk
 COPY --link --from=android-payload /opt/android /opt/android
 # build-addon-image.sh stages script-closures/android-addon.txt as hub-scripts, laid out as a checkout, so the installers find this checkout's 01-core beside them: docs/addon-images.md#an-add-on-runs-this-checkouts-scripts
 LABEL org.kataglyphis.build-script-closure=android-addon

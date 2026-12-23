@@ -102,7 +102,7 @@ t_assert_ok grep -qE '^ENV ANDROID_HOME=/opt/android-sdk \\$' "${ADDON}"
 t_assert_ok grep -qE '^    ANDROID_SDK_ROOT=/opt/android-sdk \\$' "${ADDON}"
 
 t_case "the advertised root is a tree this Dockerfile actually copies in"
-t_assert_ok grep -qE '^COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk$' "${ADDON}"
+t_assert_ok grep -qE '^COPY --link( --chmod=[^ ]+)? --from=android-payload /opt/android-sdk /opt/android-sdk$' "${ADDON}"
 
 t_case "the android PATH entries are APPENDED, never fronted"
 _p="$(grep -E '^ENV PATH="\$\{PATH\}.*ANDROID_HOME' "${ADDON}")"
