@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — A running CUDA build can use the idle cores
+
+- ONNX Runtime's CUDA step ran two jobs on 32 cores: 5 files in nine minutes. `lend-make-jobs.sh` adds jobs to the
+  running `make` while memory allows and takes them back when it does not. With eight jobs the same step finished 44
+  files in nine minutes and kept 22 GB available.
+- `CUDA_MB_PER_CICC` stays at 3500. It was measured on a 61 GB host that ran out of memory with 23 `cicc`.
+
 ## 2026-12-23 — Every user can run the Android SDK
 
 - **The first `:latest-android` stopped at its own smoke.** Uid 1001 could not start `ndk-build`, `aapt2`,

@@ -117,6 +117,23 @@ with `--near-oom-mb` (default 4096) and `--low-disk-gb` (default 20; the chain o
 > The CSV is **rewritten** on each start, so give each build a distinct
 > `--run-id` (the orchestrator passes `CROSS_RUN_ID`) to preserve history.
 
+## A CUDA build that is already running
+
+ONNX Runtime's CUDA step sizes its jobs for four `cicc` at 3.5 GB each. Most of its files target one GPU
+architecture and need one `cicc`, so a 52 GB host runs two jobs and leaves its cores idle. Start the helper beside
+the chain:
+
+```bash
+bash linux/scripts/run-user-unit.sh --unit lend-jobs --max 3d --dir "$PWD" -- \
+  bash linux/scripts/lend-make-jobs.sh --while-unit <the chain's unit> --extra 4
+```
+
+It writes extra tokens into the job queue of the running `make`, so nothing restarts and no build input changes. It
+takes a job back below 20 GB of available memory (`--low-gb`), lends only from 32 GB on (`--high-gb`), and returns
+every job when it stops. `make` reports a wrong token count if it ends while jobs are lent; that message is harmless.
+
+On WSL the limits must leave room for Windows: the VM returns memory late.
+
 ## Mining a build log for the actual failure
 
 The monitoring above tells you what a build *consumed*. When one fails, the
