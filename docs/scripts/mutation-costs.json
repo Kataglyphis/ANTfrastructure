@@ -2179,10 +2179,6 @@
   "baseline": 1.16,
   "per_entry": 1.18
  },
- "bash linux/scripts/tests/test-ort-appimage-payload.sh": {
-  "baseline": 1.92,
-  "per_entry": 1.93
- },
  "bash linux/scripts/tests/test-ort-census.sh": {
   "baseline": 7.43,
   "per_entry": 6.87

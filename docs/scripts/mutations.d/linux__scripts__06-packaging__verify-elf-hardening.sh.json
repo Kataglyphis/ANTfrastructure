@@ -58,10 +58,10 @@
  {
   "id": "packaging.elf-hardening-package-missing",
   "target": "linux/scripts/06-packaging/verify-elf-hardening.sh",
-  "find": "  [[ -f \"$1\" ]] || { fail \"$1: no such package\"; return 1; }",
-  "replace": "  [[ -f \"$1\" ]] || return 1",
+  "find": "  format=\"$(gpu_package_format \"$1\" 2>&1)\" || { fail \"${format}\"; return 1; }\n",
+  "replace": "  format=\"$(gpu_package_format \"$1\" 2>&1)\" || return 1\n",
   "test": "bash linux/scripts/tests/test-verify-elf-hardening.sh",
-  "why": "a pattern that matches no package must fail the gate"
+  "why": "a package that is missing or of another kind must fail the gate, not be left out"
  },
  {
   "id": "packaging.elf-hardening-package-unopened",

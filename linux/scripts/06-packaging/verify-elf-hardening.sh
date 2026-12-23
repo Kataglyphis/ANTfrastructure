@@ -91,13 +91,7 @@ check_spec() {
 # Usage: open_package PACKAGE WORK; unpacks it into WORK and sets GPU_PACKAGE_ROOT.
 open_package() {
   local format
-  case "${1,,}" in
-    *.deb) format=deb ;;
-    *.tar.gz | *.tgz) format=tar ;;
-    *.appimage) format=appimage ;;
-    *) fail "$1: neither a .deb, a .tar.gz nor an .AppImage"; return 1 ;;
-  esac
-  [[ -f "$1" ]] || { fail "$1: no such package"; return 1; }
+  format="$(gpu_package_format "$1" 2>&1)" || { fail "${format}"; return 1; }
   gpu_package_open "${format}" "$1" "$2" || { fail "$1: cannot be unpacked"; return 1; }
 }
 

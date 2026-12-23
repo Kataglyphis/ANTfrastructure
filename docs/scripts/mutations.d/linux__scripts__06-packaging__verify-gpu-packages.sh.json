@@ -1,0 +1,122 @@
+[
+ {
+  "id": "packaging.gpu-packages-proof",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  ort_package_verify_gpu_tree \"${strict[@]}\"",
+  "replace": "  : \"${strict[@]}\"",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "each package must match its libraries and notices to one chain wheel"
+ },
+ {
+  "id": "packaging.gpu-packages-plugin-texts",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": " ${plugin_notices:+--plugin-notices \"${app}/${plugin_notices}\"} \\\n",
+  "replace": " \\\n",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a changed text of AMD's plugin must not ship"
+ },
+ {
+  "id": "packaging.gpu-packages-dangling-library",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "strict=(--reject-invalid)",
+  "replace": "strict=()",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a library link without a target is a package that cannot start"
+ },
+ {
+  "id": "packaging.gpu-packages-reject-links",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "strict+=(\"$1\"); shift; continue; fi",
+  "replace": "shift; continue; fi",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a caller that refuses linked libraries must get that rule"
+ },
+ {
+  "id": "packaging.gpu-packages-plugin-core",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "kind=migraphx cores+=(\"${ORT_PLUGIN_CORE}\")",
+  "replace": "kind=migraphx",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "AMD's plugin module loads libonnxruntime.so.1 whatever the program itself loads"
+ },
+ {
+  "id": "packaging.gpu-packages-core-name",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "ort_core_name \"$2\" || usage; cores+=(\"$2\")",
+  "replace": "cores+=(\"$2\")",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a provider named as the core would let a package without its core pass"
+ },
+ {
+  "id": "packaging.gpu-packages-model",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "    python3 -I \"${here}/../../../shared/python/verify_locked_files.py\"",
+  "replace": "    : \"${here}/../../../shared/python/verify_locked_files.py\"",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "the packaged model must be the locked one"
+ },
+ {
+  "id": "packaging.gpu-packages-model-needs-lock",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": " && \"${models:+set}\" == \"${lock:+set}\" ]] || usage",
+  "replace": " ]] || usage",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a model directory without its lock would be named and never checked"
+ },
+ {
+  "id": "packaging.gpu-packages-program-file",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  for program in \"${programs[@]}\"; do ort_package_require_program \"${GPU_PACKAGE_ROOT}\" \"$1/${program}\" || return 1; done\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a program without its executable bit must not ship"
+ },
+ {
+  "id": "packaging.gpu-packages-same-programs",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  [[ \"${program_sums:=${sums}}\" == \"${sums}\" ]] ||",
+  "replace": "  true ||",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a program built anew for one format is not the one the other packages were tested with"
+ },
+ {
+  "id": "packaging.gpu-packages-deb-architecture",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "for field in \"Architecture=${arch}\" \"${fields[@]}\"; do",
+  "replace": "for field in \"${fields[@]}\"; do",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a DEB for another architecture installs nowhere it was meant for"
+ },
+ {
+  "id": "packaging.gpu-packages-deb-field",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "    [[ \"${value}\" == ${field#*=} ]] ||",
+  "replace": "    true ||",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "the DEB must have the identity the caller names"
+ },
+ {
+  "id": "packaging.gpu-packages-one-per-format",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  [[ -z \"${seen[${format}]:-}\" ]] ||",
+  "replace": "  true ||",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "two packages of one format mean an old one lies beside the new one"
+ },
+ {
+  "id": "packaging.gpu-packages-one-top-directory",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  if [[ ${#tops[@]} -eq 1 && -d \"${tops[0]}\" && ! -L \"${tops[0]}\" ]]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "with two top directories the check could grade the wrong one"
+ },
+ {
+  "id": "packaging.gpu-packages-amd-architecture",
+  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
+  "find": "  amd:amd64) kind=migraphx",
+  "replace": "  amd:*) kind=migraphx",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "no image builds AMD packages for arm64, so such a candidate is a mistake"
+ }
+]

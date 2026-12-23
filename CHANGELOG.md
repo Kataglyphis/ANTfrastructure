@@ -66,6 +66,15 @@
   folder and removes it. BeschleunigerBallett and OmniAccelerANT each had their own copy, and AccelerANTgine's Flatpak was
   never started.
 
+## 2026-12-23 — One command checks the finished Linux GPU packages
+
+- `verify-gpu-packages.sh` checks a tarball, a DEB and an AppImage in one call: the image's ONNX Runtime files and texts,
+  the locked model, the programs and the DEB's identity. The caller only says where its files lie. AccelerANTgine, OxidANT
+  and OmniAccelerANT each had a script for this, with 610 lines of tests between them.
+- `gpu-package-fixture.sh` builds stand-in packages in a repository's own layout, so its suite tests that layout alone.
+- `verify-ort-appimage-payload.sh` is gone: the new command also takes a single AppImage. AccelerANTgine's CMake hook
+  must move to it together with its next hub pin.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
