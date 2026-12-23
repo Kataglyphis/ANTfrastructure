@@ -32,6 +32,8 @@ Describe 'MSI installed-path mapping' {
         Assert-Equal 'gpu' (Resolve-MsiInstalledFileId -RelativePath 'AccelerANTgine\bin\onnxruntime.dll' -Files $files -Components $components -Directories $directories)
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'OtherProduct/bin/onnxruntime.dll' -Files $files -Components $components -Directories $directories } -MessagePattern 'matched 0 rows'
         Assert-Equal 'ort' (Resolve-MsiInstalledFileId -RelativePath 'licenses/onnxruntime/LICENSE' -RootDirectoryId app -RootDirectoryName AccelerANTgine -Files $files -Components $components -Directories $directories)
+        $several = @(Resolve-MsiInstalledFileId -RelativePath 'licenses/other/LICENSE', 'bin/onnxruntime.dll', 'licenses/onnxruntime/license' -RootDirectoryId app -Files $files -Components $components -Directories $directories)
+        Assert-Equal 'other,gpu,ort' ($several -join ',') 'one id per path, in input order'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId otherdir -Files $files -Components $components -Directories $directories } -MessagePattern 'matched 0 rows'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId app -RootDirectoryName OtherProduct -Files $files -Components $components -Directories $directories } -MessagePattern 'expected'
         Assert-Throws { Resolve-MsiInstalledFileId -RelativePath 'bin/onnxruntime.dll' -RootDirectoryId missing -Files $files -Components $components -Directories $directories } -MessagePattern 'missing MSI root directory'

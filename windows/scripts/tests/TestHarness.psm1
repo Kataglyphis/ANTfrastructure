@@ -596,6 +596,10 @@ function Get-RepoText {
     return [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $Path))
 }
 
+# The host's Python program; Linux runners name it python3.
+function Get-TestPython { return @(Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue)[0].Source }
+Export-ModuleMember -Function Get-TestPython
+
 # Test-Container.ps1's 63-byte Identity model as lowercase hex, the form a Python probe or the arm64 gate embeds.
 function Get-IdentityOnnxHex {
     $tc = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Test-Container.ps1'))

@@ -223,22 +223,35 @@ halves fit together and why neither is sufficient alone.
 
 ### Checking delivered package licences
 
-`linux/scripts/verify_package_license.py` checks the **complete supplied text** in
-the named members of a built package. Rules are explicit; repeat `--require` for
-each project or third-party text the consumer has verified against its actual
-payload:
+`linux/scripts/06-packaging/verify-package-licenses.sh` checks the complete supplied text in
+the named members of any finished package. Name each project or third-party text the consumer has
+verified against its actual payload. A folder stands for all texts below:
 
 ```bash
-python3 third_party/ANTfrastructure/linux/scripts/verify_package_license.py \
-  out/app.deb --require 'opt/app/LICENSE=LICENSE'
+bash third_party/ANTfrastructure/linux/scripts/06-packaging/verify-package-licenses.sh \
+  out/app.deb 'opt/app/LICENSE=LICENSE' 'opt/app/licenses=bundle/licenses'
 ```
 
-The same command accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
+It runs an AppImage once to unpack it, so use it only where that package was built.
+
+On Windows, `Assert-PackageLicenses` from `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
+does the same for a bundle folder, ZIP, MSIX, NSIS setup or MSI:
+
+```powershell
+$texts = @{ LICENSE = 'LICENSE'; licenses = 'dist\bundle\licenses' }
+Assert-PackageLicenses -Path out\app.zip -Text $texts -Prefix 'app-1.0/'
+Assert-PackageLicenses -Path out\app.msi -Text $texts -MsiRoot INSTALLFOLDER
+```
+
+`-Prefix` is what an archive puts before the program's folder, and `-MsiRoot` that folder's
+row in the MSI's `Directory` table. An MSI's texts are found by installed path, so their names
+may repeat. A missing, ambiguous or unsafe path fails, and so does an external cabinet.
+
+Both hand the texts to `linux/scripts/verify_package_license.py`.
+It accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
 and Debian packages (`dpkg-deb`); MSI and AppImage require `7z`. Flatpak packages
 are read using `flatpak` and `ostree` in a disposable local repository, without
-installation. On a matching Linux architecture, `linux/scripts/06-packaging/verify-native-appimage-license.sh`
-can instead extract the declared license from an AppImage without `7z` or FUSE;
-it rejects a foreign architecture. An NSIS setup (`.exe`) is read with `7z -tNsis`. Its paths are
+installation. An NSIS setup (`.exe`) is read with `7z -tNsis`. Its paths are
 relative to `$INSTDIR`. `$PLUGINSDIR` and other `$` entries never match. A path held twice, in any
 case, fails. Only the selected files are extracted, and exactly those must come back.
 MSI paths are cabinet file identifiers, not installed paths;
@@ -255,26 +268,13 @@ shipped dependencies and their exact source/build provenance before declaring th
 third-party notices complete; an unrelated wheel's notices do not prove a separately
 built native library's coverage.
 
-Windows consumers can import `windows/scripts/modules/WindowsMsiLicense.Common.psm1`
-and call `Assert-MsiPackageLicense` with the actual MSI, license filename and
-expected text. It reads the MSI File table using Windows Installer COM, requires
-one unique match and checks the resulting cabinet ID through the same Python
-verifier and 7-Zip. For an MSI, `Assert-PackageLicense` maps either that ID or
-an ID from WiX to its embedded cabinet using the File and Media tables; external
-or ambiguous cabinets fail. `Assert-PackageLicense` also checks other supported formats.
-For multiple texts, `Assert-PackageLicenses` takes paired `Pattern` and
-`LicensePath` arrays, and `Assert-MsiPackageLicenses` takes paired `FileName`
-and `LicensePath` arrays. Counts must match and each MSI filename must resolve
-uniquely; all rules are checked together.
-These checks do not inventory native or transitive dependencies.
+The older Windows functions take one text or one file name each: `Assert-PackageLicense`,
+`Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses` and `Assert-OrtWheelLicensesInPackage`.
+Do not add calls; they go once every product has moved.
 
-When the installed location matters, map each bundle-relative path with
-`Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`.
-It reads the MSI directory, component and file tables once, applies the same unique
-installed-path checks for each path, and returns IDs in input order for
-`Assert-PackageLicenses`. Missing, ambiguous or unsafe paths fail. Set
-`RootDirectoryName` as well when the expected install-folder name is known. This
-maps paths; the separate package licence verifier must still compare the text bytes.
+For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
+returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
+install-folder name is known.
 
 For a binary that has already been proven against its source, import
 `windows/scripts/modules/WindowsPackageBinary.Common.psm1` and call
@@ -299,9 +299,8 @@ Keep `verify_package_license.py` beside it for shared cabinet and dpkg transport
 
 On a matching native Linux architecture,
 `linux/scripts/06-packaging/verify-native-appimage-binary.sh` extracts one exact
-entry and passes its bytes to that binary verifier. It shares architecture,
-path, extraction and cleanup checks with the native licence reader, retaining
-raw extraction failures and requiring no 7-Zip. Copies carry
+entry and passes its bytes to that binary verifier. It shares extraction and
+cleanup with the licence check and needs no 7-Zip. Copies carry
 `appimage-verification.sh`, `../01-core/platform.sh` and both Python verifiers.
 For a helper changed by normal ELF assembly, compare against the selected
 post-assembly file and retain its separate link to the original producer:
@@ -362,8 +361,8 @@ live `cargo tree --edges normal` lists for the root, target and feature flags, t
 root and proc macros included and build dependencies not, and fails above N with the
 count; it refuses `--metadata`. The conservative metadata graph holds more than that:
 for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three
-(2026-11-19). Neither gate sees native libraries.
+Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
 `ThirdPartyNotices.txt` from the checkout it actually builds to the corresponding
@@ -395,9 +394,9 @@ A failed bundle remains unaccepted. Re-run strict finished-package checks with
 `--require-unstripped`; this staging operation does not establish GPU inference.
 
 `linux/scripts/06-packaging/ort-wheel-licenses.sh` shares bundle library
-selection and archive or native AppImage verification. Its relative layout
+selection and the check of both texts in any finished package. Its relative layout
 includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
-`verify-native-appimage-license.sh`, `../01-core/platform.sh` and
+`verify-package-licenses.sh`, `appimage-verification.sh`, `../01-core/platform.sh` and
 `../verify_package_license.py`. Set `ORT_CHAIN_WHEEL_DIR` for a different wheel
 store or `STRIP` for the target architecture's strip tool. Already staged texts
 must still match exactly on repeated runs.
@@ -1256,8 +1255,8 @@ link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases
 because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
 The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
-page the user accepts; a ZIP or MSIX only carries it, and whether a carried notice meets the terms'
-"agree to terms" condition is not settled by Microsoft's text. Downloading the runtime at install time
+page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
+that meets the "agree to terms" condition. Downloading the runtime at install time
 instead of shipping it avoids that question.
 
 - **CPack** (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both
