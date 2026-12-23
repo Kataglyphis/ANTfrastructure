@@ -122,6 +122,13 @@
 - `WindowsOrtGpu.Fixture.psm1` builds an ONNX Runtime install and its wheel from stand-in DLLs. The suites of the hub,
   AccelerANTgine and OmniAccelerANT each built their own, and the two products graded the hub's proof a second time.
 
+## 2026-12-23 — The mutation shards share their work evenly again
+
+- `mutation_shards.py --from-log` reads the folder of recipe fragments. Since the manifest is a folder, the documented
+  refresh of the cost table stopped with an error, and 199 of 1,418 test commands had no recorded cost.
+- The table is refreshed from 75 job logs. By their costs the slowest shard had 27 % more work than the average; two
+  shards took 28 of their 30 minutes.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
