@@ -70,5 +70,21 @@
   "replace": "apt-get update\n",
   "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
   "why": "the android stage's update is the one a mirror sync killed; a bare call loses the retry"
+ },
+ {
+  "id": "android-env.sdk-open-to-every-user",
+  "target": "linux/scripts/02-toolchain/android-sdk.sh",
+  "find": "  chmod -R a+rX \"${ANDROID_HOME}\"\n",
+  "replace": "  chmod -R u+rX \"${ANDROID_HOME}\"\n",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "the android CLI lets only the owner run most tools, so uid 1001 cannot start ndk-build or aapt2"
+ },
+ {
+  "id": "android-env.sdk-opened-after-install",
+  "target": "linux/scripts/02-toolchain/android-sdk.sh",
+  "find": "\nverify_sdk_license\nopen_sdk_to_every_user\n",
+  "replace": "\nverify_sdk_license\n",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "the function alone opens nothing; the installer must call it for a fresh and for a restored tree"
  }
 ]

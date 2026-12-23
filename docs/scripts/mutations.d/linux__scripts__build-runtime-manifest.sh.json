@@ -82,8 +82,8 @@
  {
   "id": "wheels-source.manifest-lane-loop",
   "target": "linux/scripts/build-runtime-manifest.sh",
-  "find": "run_parallel_arch_loop runtime_wheels_arch_chain ",
-  "replace": "run_parallel_arch_loop runtime_build_chain ",
+  "find": "  runtime_wheels_arch_chain \"$1\" || return $?",
+  "replace": "  runtime_build_chain \"$1\" || return $?",
   "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
   "why": "looping runtime_build_chain directly would never stage the wheelhouse"
  },
@@ -106,7 +106,7 @@
  {
   "id": "runtime-gates.no-bare-wait",
   "target": "linux/scripts/build-runtime-manifest.sh",
-  "find": "  for rc in \"${pids[@]}\"; do wait \"${rc}\" 2>/dev/null || true; done",
+  "find": "  wait \"${pids[@]}\" 2>/dev/null || true",
   "replace": "  wait",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
   "why": "a bare wait also waits for the background pusher, so the gates would hang until every upload ends"
@@ -134,14 +134,6 @@
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
   "why": "one red arch fails the phase, so a broken wrapper never reaches the index"
- },
- {
-  "id": "runtime-gates.jobs-zero-refused",
-  "target": "linux/scripts/build-runtime-manifest.sh",
-  "find": "    ''|*[!0-9]*|0)",
-  "replace": "    ''|*[!0-9]*)",
-  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
-  "why": "RUNTIME_GATE_JOBS=0 is a typo, not a request to gate in turn"
  },
  {
   "id": "runtime-gates.serial-stops-first",
@@ -350,5 +342,173 @@
   "replace": "  python3 \"${REPO_ROOT}/linux/scripts/image-acceptance.py\" promote --receipt \"${receipt}\" --target \"${IMAGE_NAME}\"\n",
   "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
   "why": "A failed promotion must stop before consumer dispatch, including when a conditional caller disables errexit."
+ },
+ {
+  "id": "image-acceptance.addons-follow-the-promotion",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_addon_images || addons=$?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "a promotion without the add-on left the consumers' Android lanes without an SDK"
+ },
+ {
+  "id": "image-acceptance.addons-failure-reaches-the-run",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  return \"${addons}\"\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "an add-on that was not built must not end in a green run"
+ },
+ {
+  "id": "image-acceptance.addons-latest-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  [ \"${IMAGE_NAME}\" = \"${IMAGE_REGISTRY_PREFIX}:latest\" ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "add-ons derive from :latest, so a variant's promotion has none to build"
+ },
+ {
+  "id": "image-acceptance.addons-android-on-by-default",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "\"${CROSS_ANDROID_IMAGE:=1}\"",
+  "replace": "\"${CROSS_ANDROID_IMAGE:=0}\"",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "a promotion by hand sets no knob, and it is the one that left the Android lanes without an SDK"
+ },
+ {
+  "id": "runtime-gates.early-worker-started",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_gates_start || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "without the worker a red gate shows only after the last arch is built"
+ },
+ {
+  "id": "runtime-gates.early-verdicts-awaited",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_gates_finish || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "the phases would gate an arch the worker is still gating"
+ },
+ {
+  "id": "runtime-gates.early-built-arch-queued",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_gates_enqueue \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "an arch nobody queues is gated only after the last build"
+ },
+ {
+  "id": "runtime-gates.early-failed-build-not-gated",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_wheels_arch_chain \"$1\" || return $?\n",
+  "replace": "  runtime_wheels_arch_chain \"$1\" || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "a failed build has no wrapper to gate, and its failure must reach the loop"
+ },
+ {
+  "id": "runtime-gates.early-verdict-reused",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    ok) log \"$1: $3 passed, its output is above\"; return 0 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a kept verdict is the time the worker saves"
+ },
+ {
+  "id": "runtime-gates.early-content-gate-first",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "verify-shipped-wrapper.sh\" \"$1\" || return 1\n",
+  "replace": "verify-shipped-wrapper.sh\" \"$1\" || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a stale wrapper boots green, so its smoke says nothing"
+ },
+ {
+  "id": "runtime-gates.early-jobs-checked-first",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_gates_check \"${TARGET_ARCHES}\" || return 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_jobs",
+  "why": "a bad RUNTIME_GATE_JOBS would show only after the last build"
+ },
+ {
+  "id": "runtime-gates.early-red-verdict-reused",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    red) log \"$1: $3 FAILED, its output is above\"; return 1 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early",
+  "why": "a final red verdict must fail the phase without another run"
+ },
+ {
+  "id": "runtime-gates.phases-capped",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    runtime_gates_slot \"${jobs}\" \"${pids[@]}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "RUNTIME_GATE_JOBS=2 printed 2 at a time and could still run three"
+ },
+ {
+  "id": "runtime-gates.phases-stop-the-lane",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    _manifest_each_arch \"Wrapper content gate\" \"${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh\" || return 1\n    _manifest_each_arch \"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" || return 1\n",
+  "replace": "    _manifest_each_arch \"Wrapper content gate\" \"${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh\" || true\n    _manifest_each_arch \"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "a wrapper with a red gate must never reach the index"
+ },
+ {
+  "id": "runtime-gates.phases-content-first",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    _manifest_each_arch \"Wrapper content gate\" \"${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh\" || return 1\n    _manifest_each_arch \"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" || return 1\n",
+  "replace": "    _manifest_each_arch \"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" || return 1\n    _manifest_each_arch \"Wrapper content gate\" \"${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh\" || return 1\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "a red smoke must not keep the content gate from reading every arch"
+ },
+ {
+  "id": "runtime-gates.early-bad-jobs-stops-the-lane",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_gates_start || return $?\n",
+  "replace": "  _manifest_gates_start || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "a typo must stop the lane before its first build, not after its last"
+ },
+ {
+  "id": "runtime-gates.early-smoke-is-the-real-one",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" \"$1\"\n",
+  "replace": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/smoke-runtime-image.sh\" \"$1\"\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "a wrong path is only an early red, so every smoke would run after the last build again"
+ },
+ {
+  "id": "runtime-gates.early-reused-join-the-worker",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    [ -z \"${arch}\" ] || runtime_gates_enqueue \"${arch}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "a rerun of one arch gated the reused ones only after it, about a quarter of an hour later"
+ },
+ {
+  "id": "runtime-gates.early-reused-pulled-first",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_step_phase reuse-pull runtime_reuse_pull || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "the gates must read the bytes the index lists, not a local copy"
+ },
+ {
+  "id": "runtime-gates.early-failed-pull-stops",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_gates_finish || return 1\n",
+  "replace": "  _manifest_gates_finish || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "an arch that could not be pulled would reach the index ungated"
+ },
+ {
+  "id": "runtime-gates.early-alone-before-the-pull",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_gates_alone\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
+  "why": "the last arch's gates start while the reused ones are pulled, and would get a second chance"
  }
 ]

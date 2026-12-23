@@ -56,6 +56,7 @@ _android_abi_py() {
 import collections
 import os
 import struct
+import sys
 
 
 def machine(b):
@@ -77,8 +78,12 @@ def archive_machine(path):
                 return got
     return None
 
+def abi_tree(path):
+    parts = os.path.relpath(path, sys.argv[1]).split(os.sep)
+    return parts[1] if parts[0] == "python" and len(parts) > 2 else ""
+
 seen, sample = collections.Counter(), {}
-for root, _dirs, files in os.walk("/opt/android"):
+for root, _dirs, files in os.walk(sys.argv[1]):
     for name in files:
         path = os.path.join(root, name)
         try:
@@ -92,30 +97,37 @@ for root, _dirs, files in os.walk("/opt/android"):
         except OSError:
             continue
         if got:
-            seen[got] += 1
-            sample.setdefault(got, path)
-for got, count in seen.most_common():
-    print(f"MACH {got} {count} {sample[got]}")
+            key = (abi_tree(path), got)
+            seen[key] += 1
+            sample.setdefault(key, path)
+for key, count in seen.most_common():
+    print(f"MACH {key[1]} {count} {sample[key]}")
 PY
 }
 
 # <probe text>: the advertised ABI, then the MACH lines of _android_abi_py. Judges it; a missing claim fails.
 android_abi_gate() {
-  local out="$1" abi want mach count path total=0 bad=0
+  local out="$1" abi want mach count path tree total=0 bad=0
   abi="$(printf '%s' "${out}" | sed -n 's/^ABI //p' | head -1)"
   if [ -z "${abi}" ] || [ "${abi}" = unset ]; then
     fail "the add-on does not advertise ANDROID_TARGET_ABI -- a consumer cannot tell which Android ABI /opt/android was built for"
     return 0
   fi
-  if ! want="$(_android_abi_want "${abi}")"; then
+  if ! _android_abi_want "${abi}" >/dev/null; then
     fail "ANDROID_TARGET_ABI=${abi} in the add-on is not an ABI this gate knows (${_ANDROID_ABI_MACHINE})"
     return 0
   fi
   while read -r _tag mach count path; do
     [ "${_tag}" = MACH ] || continue
     total=$((total + count))
+    tree="${abi}"
+    # flet-build targets two ABIs, so its Python has one tree per ABI, and the directory names the claim.
+    case "${path}" in
+      "${ANDROID_PAYLOAD_DIR}"/python/*/*) tree="${path#"${ANDROID_PAYLOAD_DIR}"/python/}"; tree="${tree%%/*}" ;;
+    esac
+    want="$(_android_abi_want "${tree}")" || want=unknown
     if [ "${mach}" != "${want}" ]; then
-      fail "/opt/android carries ${count} object(s) of ELF machine ${mach} but the image advertises ANDROID_TARGET_ABI=${abi} (machine ${want}) -- e.g. ${path}; a consumer linking for ${abi} gets \"is incompatible\" at link time"
+      fail "/opt/android carries ${count} object(s) of ELF machine ${mach} but that tree is for ${tree} (machine ${want}) -- e.g. ${path}; a consumer linking for ${tree} gets \"is incompatible\" at link time"
       bad=$((bad + 1))
     fi
   done <<EOF
@@ -124,14 +136,14 @@ EOF
   if [ "${total}" -eq 0 ]; then
     echo "  WARN no Android ELF objects found under /opt/android -- non-fatal"
   elif [ "${bad}" -eq 0 ]; then
-    echo "  OK  ${total} Android object(s) are all ${abi}"
+    echo "  OK  ${total} Android object(s) are all ${abi}, flet's Python each its own directory's ABI"
   fi
 }
 
 # What the add-on says and holds: the advertised ABI, then one MACH line per ELF machine under /opt/android.
 android_abi_probe() {
   printf 'ABI %s\n' "${ANDROID_TARGET_ABI:-unset}"
-  _android_abi_py | python3 -
+  _android_abi_py | python3 - "${ANDROID_PAYLOAD_DIR}"
 }
 
 # flet's Android Python, for the two ABIs flet-build targets.

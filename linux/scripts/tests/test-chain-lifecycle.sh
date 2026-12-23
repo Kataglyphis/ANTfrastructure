@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CORE_DIR="${TESTS_DIR}/../01-core"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/process-end-fixture.sh"
 source "${CORE_DIR}/chain-lifecycle.sh"
 source "${CORE_DIR}/chain-storage.sh"
 
@@ -74,9 +75,7 @@ _fixture_leaf_pid="$leaf"
 t_assert_ok test -n "${leaf}"
 chain_terminate_descendants TERM "${root}"
 # The leaf (a descendant of root) must terminate; wait briefly for signal.
-_waited=0
-while kill -0 "${leaf}" 2>/dev/null && [ "${_waited}" -lt 25 ]; do sleep 0.1; _waited=$((_waited + 1)); done
-t_assert_fails kill -0 "${leaf}"
+t_assert_ok t_wait_gone "${leaf}" 25
 t_stop_children "${leaf}" "${root}"
 t_assert_rc 1 kill -0 "${root}"
 _fixture_root_pid=""

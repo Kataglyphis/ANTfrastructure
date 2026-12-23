@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.android-smoke-closed-tool",
+  "target": "linux/scripts/06-packaging/smoke-android.sh",
+  "find": " \\\n    -o \\( -type f -perm -100 ! -perm -001 \\)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "the chain's smoke runs as root, which can run a tool closed to uid 1001; only the mode bits show it"
+ },
+ {
+  "id": "packaging.android-smoke-rights-read",
+  "target": "linux/scripts/06-packaging/smoke-android.sh",
+  "find": "    _check_open_to_every_user\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "a check nobody calls lets the closed SDK through again"
+ },
+ {
+  "id": "packaging.android-smoke-ndk-clang-absent",
+  "target": "linux/scripts/06-packaging/smoke-android.sh",
+  "find": "    fail \"NDK clang for ${target_arch}: $(_unusable \"${cc}\")\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "an NDK clang that cannot run was skipped without a line, so the smoke said nothing about it"
+ },
+ {
+  "id": "packaging.android-smoke-closed-is-not-missing",
+  "target": "linux/scripts/06-packaging/smoke-android.sh",
+  "find": "  if [ -e \"$1\" ]; then\n    printf 'uid %s cannot run",
+  "replace": "  if false; then\n    printf 'uid %s cannot run",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "'not found' for a file that is there sends the reader to the download instead of the rights"
+ }
+]

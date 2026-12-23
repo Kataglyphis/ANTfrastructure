@@ -625,12 +625,18 @@ _runtime_smoke_wait() {
 
 # Heartbeats show progress; SIGKILL on interrupt closes a timer exec race (CON157).
 _runtime_heartbeat() {
-  local step="$1" arch="$2" t0="$3"
+  local step="$1" arch="$2" t0="$3" next="${RUNTIME_HEARTBEAT_FIRST_SECS:-900}" secs left
   trap 'kill -KILL "${!:-}" 2>/dev/null || true; wait "${!:-}" 2>/dev/null || true; exit 0' TERM INT
-  sleep "${RUNTIME_HEARTBEAT_FIRST_SECS:-900}" & wait "$!" || exit 0
-  while :; do
-    log "[heartbeat ${arch} ${step}] elapsed $(( ($(date +%s) - t0) / 60 )) min"
-    sleep "${RUNTIME_HEARTBEAT_EVERY_SECS:-600}" & wait "$!" || exit 0
+  # Short naps: a lane that is stopped by its pid alone never reaches the line that ends this.
+  while kill -0 "$$" 2>/dev/null; do
+    secs=$(( $(date +%s) - t0 ))
+    if [ "${secs}" -ge "${next}" ]; then
+      log "[heartbeat ${arch} ${step}] elapsed $(( secs / 60 )) min"
+      next=$(( secs + ${RUNTIME_HEARTBEAT_EVERY_SECS:-600} ))
+    fi
+    left=$(( next - secs ))
+    [ "${left}" -le 10 ] || left=10
+    sleep "${left}" & wait "$!" || exit 0
   done
 }
 

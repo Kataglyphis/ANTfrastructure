@@ -2,8 +2,8 @@
 
 Part of [Linux host setup § B7a](linux-host-setup.md#b7a-automatic-reclaim), which owns the
 reclaim script, its build check and the steps that free the WSL or Linux disk. This page owns
-its two other steps: finished work clones, and the Windows drive of a WSL host. Both run inside
-the distro, from the same daily timer.
+its other steps: finished work clones, leftovers of test runs, and the Windows drive of a WSL
+host. They run inside the distro.
 
 ```bash
 bash linux/host-config/reclaim-build-space.sh --dry-run --work-clones --windows    # what it would remove
@@ -38,6 +38,54 @@ mounts one, keeps them. `~/GitHub` is never touched: not as a root, and not
 through a symlink. An origin that wants a password or an unlocked key cannot
 answer, so its clones stay. A linked worktree is left to `git worktree`. Each kept clone
 is logged with its reason, each removed one with its size and why.
+
+## Leftovers
+
+`leftovers` runs with `--leftovers`, at any free space. It removes what a test run leaves behind:
+
+- a container that ended, or was created and never started, more than 24 hours ago (`--leftover-age-hours`).
+  A compose service and a container with a restart policy stay, and so do all volumes.
+- the `consumers` checkouts of an image acceptance, once nothing in them was written for that time and
+  nothing uses them. The receipt and the logs stay. The runs are in this checkout's `logs/image-acceptance`,
+  or in each `--acceptance-root=DIR`.
+
+The daily timer does not pass `--leftovers`, because a stopped container may still be wanted for reading.
+
+## An agent reclaims the space itself
+
+The owner does not want delete commands to copy and paste. An agent that needs space does this:
+
+1. Preview, and read every line that says `would remove`:
+
+   ```bash
+   bash linux/host-config/reclaim-build-space.sh --leftovers --dry-run
+   ```
+
+2. Run the same command without `--dry-run`. Below the floor of 300 GB (`--min-free-gb=N`) the steps of
+   [§ B7a](linux-host-setup.md#b7a-automatic-reclaim) run too, and they remove images and build layers.
+3. Report what went and what is free now, on the Windows drive as well: `df -h / /mnt/c`.
+
+A shorter `--leftover-age-hours` needs the owner's word: it can reach the containers of another session.
+Any other prune, image, container or volume removal is a question to the owner first.
+
+From Windows, start it with `wsl.exe -d <distro> --cd <checkout> --exec bash ...`. A rootless nerdctl needs
+`~/.local/bin` on `PATH`.
+
+### Allow it on a new host
+
+Claude Code's auto mode denies every prune by default. The permission belongs in the owner's user settings
+(`~/.claude/settings.json`), not in this repository, so each host needs it once. Keep `$defaults` in
+`autoMode.allow` and add one entry that names this script and nothing else:
+
+```text
+Reclaiming local build storage through the ANTfrastructure repository's tracked script
+linux/host-config/reclaim-build-space.sh (all its options, --leftovers included) is owner-authorized without
+asking each time: it stops beside a running build and keeps compile caches, running containers, services and
+receipts. This allows no other prune, rmi, container or volume removal.
+```
+
+Write it as one JSON string. Leave the deny rules and any delete hook as they are. The stores of the Windows
+engines have [their own entry](windows-stevedore-and-docker.md#one-time-setup-on-each-host).
 
 ## The Windows drive
 

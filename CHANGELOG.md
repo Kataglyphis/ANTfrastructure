@@ -23,6 +23,34 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — Every user can run the Android SDK
+
+- **The first `:latest-android` stopped at its own smoke.** Uid 1001 could not start `ndk-build`, `aapt2`,
+  `zipalign` or `apksigner`: 1,953 of the SDK's 2,086 executables were `-rwxr--r--`. The Android CLI, in use since
+  2026-12-11, installs them so. The chain's Android smoke runs as root and passed.
+- `android-sdk.sh` opens the tree after every install and every cache restore. The add-on's `COPY` opens it as well,
+  because the published `cross-android-amd64` is older than the fix.
+- `smoke-android.sh` reads the mode bits, tells a closed tool from a missing one, and fails when adb, CMake or an
+  NDK clang cannot run. It used to skip those without a finding.
+- **The add-on's ABI gate refused flet's emulator Python.** Its smoke requires `python/x86_64`, and its ABI gate held
+  the whole payload to `arm64-v8a`. The gate now holds each `python/<abi>` tree to the ABI its directory names, which
+  also catches an arm64 object in the x86_64 tree.
+
+## 2026-12-23 — The add-ons follow every promotion of `:latest`
+
+- `build-runtime-manifest.sh` builds the Android add-on right after it promotes `:latest`, before it starts the
+  consumers' lanes. Only `build-cross-chain.sh` did that, behind a knob, and not for a promotion that ran on its own.
+  The promotion of 2026-12-23 therefore left the Android lanes without an SDK.
+- `CROSS_ANDROID_IMAGE` is on by default. Slim, gates and ESP keep their knobs until their first published run.
+- A failed add-on fails the run; `:latest` stays promoted and the lanes are dispatched.
+
+## 2026-12-23 — The reclaim script removes the leftovers of test runs
+
+- `reclaim-build-space.sh --leftovers` removes containers that stopped more than a day ago, and the checkouts
+  of finished image acceptances. An agent could reclaim the build cache, but had to hand the owner delete
+  commands for these. Services, volumes, receipts and logs stay.
+- `docs/automatic-reclaim.md` says how an agent runs it, and which settings entry a new host needs.
+
 ## 2026-12-23 — The riscv64 GCC's std module map names a file that exists
 
 - `swap-native-gcc.sh` linked `libstdc++.modules.json` into GCC's libsubdir. CMake counts the map's source paths from
@@ -70,6 +98,23 @@
   libcamera's compiler probe gone, the duplicate-code gate counted them as a copied block.
 - No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
   `cross-meson.sh`.
+
+## 2026-12-23 — Each arch is gated right after its build
+
+- An arch's content gate and smoke used to wait for the last arch's build. On 2026-12-22 all three arches were red, and
+  the first had been ready for hours. A worker now runs both beside the next build and prints each result at once
+  ([page](docs/linux-cross-builds.md#each-arch-is-gated-right-after-its-build)). `RUNTIME_EARLY_GATES=0` restores the old order.
+- The two phases after the last build still decide. They take over the worker's verdicts. A gate that was red beside a
+  build runs once more, so a failure that comes and goes can pass; the first red stays in the log as a WARN.
+- Reused children are gated beside the last built arch. The index comes earlier only when that arch has quick gates.
+- A lane stopped beside its builds leaves no gate behind. Smoke containers run under an init process, because bash as the first process
+  ignores TERM. The content gate removes its container and its extracted file, and the heartbeat ends within ten
+  seconds of its lane. A second Ctrl-C no longer cuts the stop off.
+- A gate that is killed no longer keeps its slot under `RUNTIME_GATE_JOBS`. A bad value stops the chain at its start, not
+  after its last build, and `chain-latest.sh` and `family-run.sh` pass both switches on.
+- After a failed build the report no longer says that nothing was checked: an arch with another build after it may have
+  passed its gates.
+- Not proven: no chain has run with the worker.
 
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 

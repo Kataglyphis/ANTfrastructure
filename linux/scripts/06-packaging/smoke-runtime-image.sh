@@ -27,14 +27,14 @@ _rt_image_config_value() {
   inspect_image_config "import sys,json; print(json.load(sys.stdin)[0].get('Config',{}).get('$1',''))"
 }
 
-# Leading -e/--network pairs go to nerdctl run; reads the caller's ${image_tag}/${target_arch}.
+# Leading -e/--network pairs go to nerdctl run; reads the caller's ${image_tag}/${target_arch}. --init, as bash ignores a stopped gate's TERM when it is the first process.
 _rt_run() {
   local -a _opts=()
   while [ "${1:-}" = "-e" ] || [ "${1:-}" = "--network" ]; do
     _opts+=("$1" "$2")
     shift 2
   done
-  "${NERDCTL_BIN}" run --rm --platform "linux/${target_arch}" \
+  "${NERDCTL_BIN}" run --rm --init --platform "linux/${target_arch}" \
     ${_opts[@]+"${_opts[@]}"} "${image_tag}" "$@"
 }
 

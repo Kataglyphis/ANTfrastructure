@@ -721,10 +721,11 @@ the in-stage watch hid by trimming, which records low.
 
 When one arch fails, `set -e` aborts `build-runtime-manifest.sh` inside
 `run_parallel_arch_loop`, and **every** gate downstream of that loop is skipped:
-the wrapper content gate, `verify-shipped-wrapper.sh`, the runtime-image smoke
+the wrapper content gate, the runtime-image smoke
 (and with it `assert_pinned_versions`), and the manifest coherence /
-completeness / freshness gates. In r2 the run ended with a bare
-`[ERROR] runtime stage failed`; `grep -c` returns 0 for all of them.
+completeness / freshness gates. r2 ended with a bare
+`[ERROR] runtime stage failed`. An arch followed by another build may have passed
+[both early gates](linux-cross-builds.md#each-arch-is-gated-right-after-its-build).
 
 `_chain_runtime_failure_report` now runs on that failure path. It reads each
 wrapper tag's own run-id stamp (`ancestry_recorded_run_id`, the same provenance

@@ -45,7 +45,6 @@ cross_stage_assemble_runtime_helper_args() { local -n _h=$1; _h=(--image x); }
 _chain_runtime_lane_disk_gate() { :; }
 _chain_disk_watch_start() { :; }
 _chain_disk_watch_stop() { :; }
-_chain_addon_images() { :; }
 _chain_status_emit() { printf "STATUS %s %s\n" "$1" "$2" >> "${BLOG}"; }
 run() { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_)" | sort | sed "s/^/LANE-ENV /" >> "${BLOG}"; }
 nerdctl() { printf "NERDCTL %s\n" "$*" >> "${BLOG}"; }'

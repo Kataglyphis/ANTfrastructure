@@ -13,7 +13,11 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 
 `--addon slim` is the same builder, through `build-slim-image.sh` ([slim-image.md](slim-image.md)). `--addon gates` derives from the published `:latest-slim` instead ([gates-image.md](gates-image.md)). A variant chain (`CROSS_VARIANT`) refuses to derive an add-on.
 
-The chain builds an add-on after the manifest lane when its opt-in knob is set: `CROSS_SLIM_IMAGE=1` for slim, `CROSS_GATES_IMAGE=1` for gates (after slim), `CROSS_ESP_IMAGE=1` for ESP, `CROSS_ANDROID_IMAGE=1` for android. Each stays opt-in until its first published run.
+Every promotion of `:latest` builds the add-ons, because an add-on is as old as the `:latest` it derives from. `build-runtime-manifest.sh` does it between the promotion and the dispatch of the consumers' lanes, so the chain, the family run, the autopilot and a promotion by hand all do.
+
+- Android is on; `CROSS_ANDROID_IMAGE=0` turns it off.
+- The others are off until their first published run: `CROSS_SLIM_IMAGE=1`, `CROSS_GATES_IMAGE=1` (after slim) and `CROSS_ESP_IMAGE=1`.
+- A failed add-on leaves `:latest` promoted and the lanes dispatched, and fails the run.
 
 ## A CI lane in an add-on
 
@@ -58,6 +62,7 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 - The payload comes from the chain's `cross-android-amd64` artifact, pinned by digest, because `:latest` no longer carries `/opt/android`. The chain must have pushed that artifact before the add-on builds.
 - The installers are the ones `:latest` ran before, unchanged. The add-on's ENVs name the same trees the chain's Android stage advertises ([consumer-image-contract.md](consumer-image-contract.md#the-android-sdk-roots-are-advertised)).
 - `android-smoke` runs `smoke-android-image.sh` as uid 1001: the chain's `smoke-android.sh` checks, the emulator and system image, flet's Python per ABI, and the four prebuilt trees.
+- Every user can read and run the SDK. The installer, the add-on's `COPY` and the smoke each see to it ([why](#an-android-tool-is-there-but-uid-1001-cannot-run-it)).
 - It asserts `/opt/android` and `/opt/android-sdk` present and not empty (`_ANDROID_ADDON_PREFIXES`). `:latest`'s ARCH-PARITY table asserted them until the stack moved here.
 - `:latest` keeps the JDK (`JAVA_HOME`). Gradle and `flutter doctor` need `java` on every lane, so the JDK is not part of the add-on.
 
@@ -102,7 +107,7 @@ It does not cover:
 ## Not yet
 
 - The build proof of `:latest-esp`: the next add-on build's `esp-smoke` printing the `esp32` contract row as held on amd64 and arm64 (CON309).
-- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
+- The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next promotion builds the add-on by itself. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
 
 ## `has no linux/amd64 child`
 
@@ -119,3 +124,11 @@ It does not cover:
 **Cause.** `Dockerfile.esp` mounted only the installer. The installer finds its libraries at `../01-core` beside itself, and failing that at `/opt/scripts/core`. In the add-on that is the copy baked into `:latest`, older than `installer_pin_defaults`, and its `tool-pins.env` is as old. `Dockerfile.android-addon` had the same skew: the flet step set `TR_CORE_DIR=/opt/scripts/core`, the emulator step fell back to it, and a COPY put today's `versions.env` beside the old libraries.
 
 **Fix.** Each add-on RUN mounts its installer with the libraries and pin files it reads from a staged script-closure plan, laid out as a checkout ([this checkout's scripts](#an-add-on-runs-this-checkouts-scripts)). The `addon-closure` gate fails an add-on RUN that leaves one out.
+
+## An Android tool is there, but uid 1001 cannot run it
+
+**Symptom.** `android-smoke` fails for `ndk-build`, `aapt2`, `zipalign` and `apksigner`, although the files are in the image. The chain's own Android smoke passed.
+
+**Cause.** The Android CLI installs most executables as `-rwxr--r--`. The chain's smoke runs as root, which may run them. The add-on and every lane run as uid 1001, which may not.
+
+**Fix.** `android-sdk.sh` runs `chmod -R a+rX` over the SDK, a restored cache tree included. The add-on's `COPY --chmod=a+rX` does the same for an artifact built before that. `smoke-android.sh` reads the mode bits, so it fails as root too, and it tells a closed tool from a missing one. `test-android-sdk-rights.sh` covers all three.

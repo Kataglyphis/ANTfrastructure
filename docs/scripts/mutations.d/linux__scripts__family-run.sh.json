@@ -94,5 +94,13 @@
   "replace": "  bash \"${FR_MANIFEST}\"",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the index step waits for the lock a build holds"
+ },
+ {
+  "id": "lib.family-run-passes-gate-switches",
+  "target": "linux/scripts/family-run.sh",
+  "find": " --env \"RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a unit gets only what is named, so the switch would be lost without a word"
  }
 ]
