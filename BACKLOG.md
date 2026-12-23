@@ -2437,6 +2437,34 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 ## Open — Linux arm64 and riscv64
 
+SpacemiT K3 (owner request 2026-12-23): its eight A100 cores run AI models faster than the eight X100 cores that `:latest`
+uses today. All numbers are from the owner's board:
+[k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md) and
+[camera-performance.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/camera-performance.md).
+
+- [ ] **CON370 — SpacemiT's ONNX Runtime plugin in the riscv64 image, off by default** [L, ★★★].
+      [`spacemit-com/spacemit-ep`](https://github.com/spacemit-com/spacemit-ep) (MIT) is a plugin EP for ONNX Runtime
+      1.31.1 and later. A hand build of 2.1.0-a4 takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to
+      43 ms with CON371, at the same accuracy. The riscv64 `:latest`'s own ONNX
+      Runtime (`67c2bed89012`) gives the same time and the same boxes as SpacemiT's package. Steps:
+      1. A build script beside `38-build-openvino-plugin-ep.sh`, riscv64 only, source and toolchain pinned by commit and
+         sha256, with a census row and a smoke check that the plugin registers. No device is needed for that check.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. It stays off until CON373 passes.
+      Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
+- [ ] **CON371 — the A100 cores' scratch memory (`libspine_tcm.so`)** [S, ★★].
+      SpacemiT's package `spacemit-tcm` lets the plugin and llama.cpp use the fast memory inside the A100 cores: the
+      detector goes from 59 to 43 ms, and Qwen3 4B reads 19 % faster. Read its licence first: ship it only if it may be
+      redistributed, with its `docs/deps/deps.json` entry; otherwise document the install on the board.
+- [ ] **CON372 — decide whether llama.cpp with SpacemiT's code belongs in the riscv64 image** [M, ★★].
+      ObservANT's agent runs on it, built by OmniAccelerANT's `k3-llama.sh`. Qwen3 4B writes about 1.7 times as fast on
+      the A100 cores. Owner decision: a pinned build in the image, or the consumer's script as today.
+- [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
+      Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
+      run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
+- [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
+      ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
+      with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
+
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
