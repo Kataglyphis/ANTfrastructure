@@ -2,98 +2,66 @@
  {
   "id": "windows-lane.python-package-zip-license",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageLicense -Path $zip -Pattern \"$stem/LICENSE\" -LicensePath $licensePath",
-  "replace": "    $null = $zip",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-license-mutation.json",
-  "why": "Verify project license in built ZIP."
+  "find": "    Assert-PythonAppPackageTexts -Path $zip -Prefix \"$stem/\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "The built ZIP is searched for its texts."
  },
  {
   "id": "windows-lane.python-package-msi-license",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageLicense -Path $msi -Pattern $licenseId -LicensePath $licensePath",
-  "replace": "    $null = $msi",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-license-mutation.json",
-  "why": "Verify project license in built MSI."
+  "find": "    Assert-PythonAppPackageTexts -Path $msi\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "The built MSI is searched for its texts."
  },
  {
   "id": "windows-lane.python-package-msix-license",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageLicense -Path $msix -Pattern 'LICENSE' -LicensePath $licensePath",
-  "replace": "    $null = $msix",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-license-mutation.json",
-  "why": "Verify project license in built MSIX."
+  "find": "    Assert-PythonAppPackageTexts -Path $msix\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "The built MSIX is searched for its texts."
  },
  {
-  "id": "windows-lane.python-package-msi-source",
+  "id": "windows-lane.python-package-project-text",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    $licenseId = Get-WixSourceFileId -WixPath $wxs -SourcePath (Join-Path $Bundle 'LICENSE')",
-  "replace": "    $licenseId = 'f1'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-license-mutation.json",
-  "why": "Map the MSI cabinet entry from the current WiX source."
+  "find": "    Assert-PackageLicenses @layout -Text $texts\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "The project's and ONNX Runtime's texts are compared, not only listed."
  },
  {
   "id": "windows-lane.python-ort-preflight",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
   "find": "$ortLicenses = Resolve-PythonOrtLicenses -Bundle $Bundle -WheelDir $OrtWheelDir",
   "replace": "$ortLicenses = ''",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
   "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
  },
  {
-  "id": "windows-lane.python-ort-zip",
+  "id": "windows-lane.python-ort-texts",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PythonAppArchiveLicenses -Path $zip -ArchivePrefix $stem",
-  "replace": "    $null = $zip",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json",
-  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
+  "find": "    if ($ortLicenses) { foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {",
+  "replace": "    if ($ortLicenses) { foreach ($name in 'LICENSE') {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "A bundle with ONNX Runtime owes both of its wheel's texts."
  },
  {
-  "id": "windows-lane.python-ort-msi",
+  "id": "windows-lane.python-package-msvc-notice",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    if ($ortLicenses) { Assert-OrtWheelLicensesInPackage -Path $msi -LicenseDirectory $ortLicenses -Format msi -WixPath $wxs }",
-  "replace": "    $null = $msi",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json",
-  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
- },
- {
-  "id": "windows-lane.python-ort-msix",
-  "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PythonAppArchiveLicenses -Path $msix",
-  "replace": "    $null = $msix",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json",
-  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
- },
- {
-  "id": "windows-lane.python-ort-archive-gate",
-  "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    if ($ortLicenses) {\n        Assert-OrtWheelLicensesInPackage -Path $Path",
-  "replace": "    if ($false) {\n        Assert-OrtWheelLicensesInPackage -Path $Path",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.PackageLicense.Tests.ps1 -ResultFile logs/code-quality/python-package-ort-mutation.json",
-  "why": "Optional ONNX archive checks must execute when ONNX is present."
- },
- {
-  "id": "windows-lane.source-offer-zip-gated",
-  "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageSourceOffer -Path $zip -Offer $ffmpegOffer -ArchivePrefix $stem\n",
+  "find": "    Assert-PackageMsvcRuntimeNotice -Path $Path -RedistText $msvcRedist\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
-  "why": "The ZIP package is checked for FFmpeg's source offer."
+  "why": "The MSVC runtime ships only with its notice."
  },
  {
-  "id": "windows-lane.source-offer-msi-gated",
+  "id": "windows-lane.source-offer-package-gated",
   "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageSourceOffer -Path $msi -Offer $ffmpegOffer -Format msi -WixPath $wxs\n",
+  "find": "    Assert-PackageSourceOffer @layout -Offer $ffmpegOffer\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
-  "why": "The MSI package is checked for FFmpeg's source offer."
- },
- {
-  "id": "windows-lane.source-offer-msix-gated",
-  "target": "windows/scripts/python/New-PythonAppPackage.ps1",
-  "find": "    Assert-PackageSourceOffer -Path $msix -Offer $ffmpegOffer\n",
-  "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
-  "why": "The MSIX package is checked for FFmpeg's source offer."
+  "why": "Every package is checked for FFmpeg's source offer."
  },
  {
   "id": "windows-lane.source-offer-release-export",

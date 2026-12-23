@@ -38,6 +38,30 @@
   `msix/` folder beside it. The arm64 device job does so for every product, an x64 lane once its hub pin has this.
 - `New-PythonAppPackage.ps1` installs its MSIX on a hosted runner; `Invoke-SdkTool` moved from there to `WindowsMsix.Common`.
 
+## 2026-12-22 — One licence check for every finished Windows package
+
+- `Assert-PackageLicenses` takes a table of texts, each a file or a folder, and finds them in a bundle folder, ZIP,
+  MSIX, NSIS setup or MSI. An MSI's texts are found by installed path, so hundreds of crate texts named `LICENSE` can
+  be checked, and no WiX source is needed. The older functions stay until the five products have moved (CON365).
+- `verify_package_license.py` decodes an MSIX's percent-encoded names. Before, no pattern with the `@` of a crate folder
+  matched. `--require -` reads the rules from standard input, and no rule at all now fails.
+- An MSI's file table is read once for all paths, and a file's cabinet is found by one keyed query. The 58 texts of
+  OrchestrANT's MSI, which holds 8340 files, took 40 seconds and now take 16.
+- `New-PortableBundle` compares every licence text of the install tree with each ZIP, MSI and NSIS setup, and the CMake
+  product driver does the same with the MSIX it stages. BeschleunigerBallett checked only its MSIX until now, and
+  AccelerANTgine compared three texts and never opened its setup.
+- `New-PythonAppPackage.ps1` checks each package in one function. Its test now runs that function on small packages.
+
+## 2026-12-22 — One licence check for every finished Linux package
+
+- New `06-packaging/verify-package-licenses.sh PACKAGE MEMBER=TEXT...` checks all texts of a package in one call,
+  whatever its format. An AppImage unpacks itself once, not once per text. It replaces
+  `verify-native-appimage-license.sh`, which took one text per call and AppImages only.
+- A folder in place of a text stands for every text below it, also in `verify_package_license.py`.
+- `verify_ort_wheel_package_licenses` reads an AppImage too, so `verify_ort_wheel_appimage_licenses` is gone.
+- The bundle packagers in `app-packaging.sh` report the file they wrote and the bundle's folder inside it, as
+  `APP_PACKAGING_ARTIFACT` and `APP_PACKAGING_PREFIX`.
+
 ## 2026-12-22 — CI installs the MSI and the setup of every Windows product
 
 - New `WindowsPackageInstall.Common`: `Assert-MsiInstall`, `Assert-NsisInstall` and `Assert-InstalledProgram` install a

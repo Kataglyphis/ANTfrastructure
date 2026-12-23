@@ -134,5 +134,45 @@
   "replace": "            , @([string]$record.StringData(1))\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseTable.Tests.ps1 -ResultFile logs/code-quality/msi-row-every-field.json",
   "why": "a query for several columns would return the first alone, and a firewall rule would be read without its scope"
+ },
+ {
+  "id": "windows-lane.package-texts-verdict",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"package license verification failed for $Path",
+  "replace": "    if ($false) { throw \"package license verification failed for $Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "A text the verifier misses must stop the packaging."
+ },
+ {
+  "id": "windows-lane.package-texts-prefix",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "\"$Prefix$name=$($Text[$name])\"",
+  "replace": "\"*$name=$($Text[$name])\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "A crate's LICENSE must not stand in for the project's at the package's root."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-subfolders",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "$below = @(Get-ChildItem -LiteralPath $source.FullName -Recurse -File)",
+  "replace": "$below = @(Get-ChildItem -LiteralPath $source.FullName -File)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "Crate texts lie in one folder per crate."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-empty-folder",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        if ($below.Count -eq 0) { throw \"no license text in folder: $source\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "An empty source folder means that staging failed."
+ },
+ {
+  "id": "windows-lane.package-texts-msi-root",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "-RootDirectoryId $MsiRoot)",
+  "replace": "-RootDirectoryId '')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageLicense.Texts.Tests.ps1",
+  "why": "Without the root, the project's LICENSE is one of many files of that name."
  }
 ]

@@ -563,6 +563,8 @@ function Get-PackageVersion { '1.2.3.0' }
 function Get-CmakeProductMsixPlan { [pscustomobject]@{ FileName = 'product.msix'; TokenMap = @{}; ExeRelPath = 'product.exe' } }
 function Get-CmakeProductMsixStage { $State.Calls.Add('stage'); @{ StagingDir = 'staging' } }
 function Invoke-MsixPackage { param($OutputPath, [switch]$Sign) $State.Calls.Add("package $(Split-Path -Leaf $OutputPath) signed=$Sign") }
+function Get-LicenseTextTable { param($Root) @{ LICENSE = "$(Split-Path -Leaf $Root) text" } }
+function Assert-PackageLicenses { param($Path, $Text) $State.Calls.Add("licenses $(Split-Path -Leaf $Path) $($Text.LICENSE)") }
 function Invoke-CmakeProductHook { param($Point, $Arguments) $State.Calls.Add("$Point $(Split-Path -Leaf $Arguments.Msix)") }
 function Write-BuildLog { }
 '@
@@ -572,7 +574,8 @@ function Write-BuildLog { }
             @{ MakeAppx = 'makeappx.exe'; Template = 'dir'; Logo = 'file'; Pattern = 'MSIX manifest template not found' }
             @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'none'; Pattern = 'MSIX project logo not found' }
             @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'dir'; Pattern = 'MSIX project logo not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = ''; Hooks = @{}; Check = 'licenses product.msix bundle text|' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = ''; Hooks = @{ MsixStage = 'New-Stage' }; Check = '' }
         )
         Invoke-CmakeProductLiftedCase -FunctionName 'Invoke-CmakeProductMsix' -Prelude $prelude -Case $cases -Body { param($state, $dir)
             foreach ($entry in @(@{ Path = 'AppxManifest.xml.in'; Kind = $state.Template }, @{ Path = 'logo.png'; Kind = $state.Logo })) {
@@ -581,7 +584,7 @@ function Write-BuildLog { }
                 if ($entry.Kind -eq 'file') { $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path); [IO.File]::WriteAllText($path, 'fixture') }
             }
             $product = [pscustomobject]@{
-                Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist')
+                Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist'); Hooks = @{}
                 Settings = @{ Msix = @{ ManifestTemplate = 'msix/AppxManifest.xml.in'; Logo = 'msix/logo.png' } }
             }
             if ($state.Pattern) {
@@ -589,8 +592,9 @@ function Write-BuildLog { }
                 Assert-Equal '' ($state.Calls -join '|') "nothing staged or packed when $($state.Pattern)"
                 return
             }
+            $product.Hooks = $state.Hooks
             Invoke-MutCmakeProductMsix -Product $product -Step $null
-            Assert-Equal 'stage|package product.msix signed=True|MsixVerify product.msix' ($state.Calls -join '|') 'staged, packed and signed, then handed to MsixVerify'
+            Assert-Equal "stage|package product.msix signed=True|$($state.Check)MsixVerify product.msix" ($state.Calls -join '|') 'staged, packed and signed, its texts compared unless a hook staged it, then handed to MsixVerify'
         }
     }
 }

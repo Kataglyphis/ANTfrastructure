@@ -130,7 +130,7 @@
  {
   "id": "package.bundle-artifact-verdict",
   "target": "linux/scripts/lib/app-packaging.sh",
-  "find": "  app_packaging_assert_artifact \"$artifact\"",
+  "find": "  _app_packaging_report \"$artifact\" \"${bundle_parents[$format]}/$package_name\"",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
   "why": "All three format entry points must reject missing or empty artifacts."
@@ -310,5 +310,21 @@
   "replace": "flatpak install",
   "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
   "why": "A user install asks malcontent on the system bus, which a CI container does not have."
+ },
+ {
+  "id": "package.bundle-reported-folder",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "[deb]=opt [appimage]=usr/lib",
+  "replace": "[deb]=opt [appimage]=opt",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "A caller checks its texts below the reported folder, so that must be where the bundle really sits."
+ },
+ {
+  "id": "packaging.bundle-tar-reports-artifact",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  _app_packaging_report \"out/${tar_name}\" \"${app_name}-bundle\"\n",
+  "replace": "  app_packaging_assert_artifact \"out/${tar_name}\"\n",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "Without the report the caller would check the package of the format before."
  }
 ]
