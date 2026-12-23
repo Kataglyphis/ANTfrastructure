@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.doxygen-not-in-all",
+  "target": "cmake/Doxygen.cmake",
+  "find": "        doc_doxygen\n",
+  "replace": "        doc_doxygen ALL\n",
+  "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
+  "why": "Every compile job would draw thousands of graphs that only the docs job reads."
+ },
+ {
+  "id": "lib.doxygen-shared-settings",
+  "target": "cmake/Doxygen.cmake",
+  "find": "      configure_file(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Doxyfile.base.in ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile.base\n                     @ONLY)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
+  "why": "A project's Doxyfile.in includes the shared settings from Doxygen's working directory."
+ },
+ {
+  "id": "lib.doxygen-missing-tool",
+  "target": "cmake/Doxygen.cmake",
+  "find": "    if(DOXYGEN_FOUND)\n",
+  "replace": "    if(TRUE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
+  "why": "A tree without Doxygen must say so instead of offering a target that cannot run."
+ }
+]

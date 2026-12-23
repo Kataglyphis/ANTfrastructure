@@ -75,6 +75,14 @@
 - `verify-ort-appimage-payload.sh` is gone: the new command also takes a single AppImage. AccelerANTgine's CMake hook
   must move to it together with its next hub pin.
 
+## 2026-12-23 — The C++ repositories share their Doxygen settings
+
+- `cmake/Doxyfile.base.in` holds the settings AccelerANTgine and BeschleunigerBallett have in common. A project's
+  `Doxyfile.in` includes it and names only what is its own. Both had a copy of Doxygen's whole template, 5,774 lines
+  together, of which about 20 settings each differed from the default. A complete `Doxyfile.in` still works.
+- `doc_doxygen` is no longer part of `ALL`. Every debug build ran Doxygen, and only the docs jobs read the result.
+- Doxygen writes no LaTeX any more. On both projects the XML and the graphs stay the same, and a run takes a third less time.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or

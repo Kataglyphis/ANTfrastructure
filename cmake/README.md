@@ -28,9 +28,8 @@ include(PreventInSourceBuilds)
 include(Sanitizers)
 ```
 
-The explicit existence check matters: without it a missing submodule surfaces as
-`include could not find requested file: Sanitizers`, which reads like a typo
-rather than an uninitialised checkout.
+Keep the existence check: without it a missing submodule shows up as
+`include could not find requested file: Sanitizers`, which reads like a typo.
 
 ## What is here
 
@@ -43,7 +42,7 @@ rather than an uninitialised checkout.
 | `CorrosionToolchain.cmake` | `kataglyphis_configure_corrosion_target(target ADDRESS_SANITIZER bool)` — the configured CC/CXX and matching native C++ bridge flags, Windows system libraries and CRT/iterator settings; clang-cl Debug ASan uses the release CRT. Consumers choose the target and sanitizer policy. |
 | `CPackCommon.cmake` | `kataglyphis_cpack_common` — the CPack *wiring*: generator selection per platform, the architecture-normalised package name, and the NSIS, WiX, DEB and AppImage blocks. A **macro**, because CPack reads `CPACK_*` out of the scope that runs `include(CPack)`. Every per-product value is an argument; `VENDOR` and `WIX_UPGRADE_GUID` are mandatory, the latter because the two consumers it was hoisted from were carrying the *same* MSI upgrade code. On Windows it also installs the DLL closure a build script staged in `KATAGLYPHIS_PACKAGE_DLL_DIR` beside the executables (`kataglyphis_install_package_dlls`), and an arm64 package gets the VC++ runtime without the ARM64EC `vcruntime<ver>_1.dll` (`kataglyphis_arm64_system_runtime_libs`) — [`windows-cross-builds.md`](../docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml). On Linux, `kataglyphis_install_linux_closure` bundles what a clean machine lacks into `lib/<PRIVATE_DIR>` — [`linux-build-basics.md`](../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image) |
 | `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Include it from the top-level `CMakeLists.txt`, before the `add_subdirectory` calls: `include_guard(GLOBAL)` leaves the handler's path in the first includer's directory scope, so an executable whose directory does not inherit that scope silently gets no handler. Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
-| `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
+| `Doxygen.cmake` | `enable_doxygen` — the target `doc_doxygen`, outside `ALL`; the caller's `Doxyfile.in` includes the shared `Doxyfile.base` |
 | `EmbedTextFile.cmake` | `kataglyphis_embed_text_file` — a text file compiled in as `inline constexpr std::string_view`, written as a char array because MSVC refuses a string literal over 16380 bytes; CRLF embeds as LF |
 | `FamilyDependencies.cmake` | `kataglyphis_declare_dependencies(<name>...)` — the one FetchContent pin of `abseil-cpp`, `googletest`, `GSL` and `Corrosion`; call `FetchContent_MakeAvailable` after it |
 | `GccHeaderUnits.cmake` | `kataglyphis_enable_gcc_header_units(HEADER_MAP <map.json> [DROP_DEFINE_PREFIXES <name>...] [DROP_FLAG_PREFIXES <flag>...] [DROP_INCLUDE_PREFIXES <dir>...] [CANONICAL_FLAGS <from=to>...])` — GNU only: routes module compiles through `linux/scripts/gcc_header_unit_launcher.py`, which builds the mapped headers once per flag set — [`../docs/gcc-header-units.md`](../docs/gcc-header-units.md) |
