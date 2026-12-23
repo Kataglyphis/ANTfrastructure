@@ -721,7 +721,7 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 `linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
 authorized it to run unasked, from a daily timer and the chain
 preflight. Apart from stale build trees, it only reads the disk until free space
-is below its floor. Work clones and the Windows drive:
+is below its floor. Other steps, and an agent's permission:
 [`automatic-reclaim.md`](automatic-reclaim.md).
 
 ```bash

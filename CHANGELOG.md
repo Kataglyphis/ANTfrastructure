@@ -28,6 +28,7 @@
 - `reclaim-build-space.sh --leftovers` removes containers that stopped more than a day ago, and the checkouts
   of finished image acceptances. An agent could reclaim the build cache, but had to hand the owner delete
   commands for these. Services, volumes, receipts and logs stay.
+- `docs/automatic-reclaim.md` says how an agent runs it, and which settings entry a new host needs.
 
 ## 2026-12-23 — riscv64's `:latest` ships Flutter
 
