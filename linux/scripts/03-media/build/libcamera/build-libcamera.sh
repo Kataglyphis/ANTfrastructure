@@ -150,26 +150,6 @@ if command -v cross_build_is_active >/dev/null 2>&1 && cross_build_is_active; th
   MESON_SETUP_ARGS+=(-Dqcam=disabled)
 fi
 
-compiler_probe="${CXX:-}"
-if [ -z "${compiler_probe}" ] && command -v resolve_build_gcc_tool >/dev/null 2>&1; then
-  compiler_probe="$(resolve_build_gcc_tool g++ 2>/dev/null || resolve_build_gcc_tool c++ 2>/dev/null || true)"
-fi
-if [ -z "${compiler_probe}" ] && command -v c++ >/dev/null 2>&1; then
-  compiler_probe="$(command -v c++)"
-fi
-if [ -n "${compiler_probe}" ] && [ -x "${compiler_probe}" ]; then
-  compiler_details="$("${compiler_probe}" -v 2>&1 || true)"
-  compiler_major="$("${compiler_probe}" -dumpfullversion -dumpversion 2>/dev/null | cut -d. -f1 || true)"
-  if [ -n "${compiler_major}" ] && [ "${compiler_major}" -ge 16 ] 2>/dev/null; then
-    case "${compiler_details}" in
-      *"gcc version "*)
-        # GCC 16 misdiagnoses libcamera's shared std::mutex teardown as array-bounds.
-        append_flag_if_missing CXXFLAGS "-Wno-error=array-bounds"
-        ;;
-    esac
-  fi
-fi
-
 if cross_build_is_active; then
   cross_triplet="$(cross_target_triplet)"
 
@@ -185,9 +165,6 @@ if cross_build_is_active; then
 
   # lc-compliance is only a test tool, and cross builds get an incomplete GTest link line for it.
   MESON_SETUP_ARGS+=(-Dlc-compliance=disabled)
-
-  # In a meson cross build env CXXFLAGS reach only the build machine, so GCC 16's false -Warray-bounds needs this.
-  MESON_SETUP_ARGS+=(-Dwerror=false)
 
   # Pinned here so this step never depends on the base stage's /opt/python-target link.
   PYTHON_CROSS_ACTIVE_ROOT="${PYTHON_CROSS_STAGE_ROOT:-/opt/python-cross}/$(cross_target_arch)"

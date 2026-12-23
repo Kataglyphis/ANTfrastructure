@@ -46,50 +46,6 @@
   ]
  },
  {
-  "id": "59",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "libcamera/libcamera",
-  "change": "native GCC 16 build waives array-bounds errors",
-  "paths": [
-   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Wno-error=array-bounds"
-  ],
-  "class": "workaround",
-  "importance": "the native build fails on a likely false array-bounds warning",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "the amd64 build of v0.8.0 warns nowhere with every part enabled"
-  },
-  "retired_by": "n/a: no owner until the diagnostic is captured",
-  "next": "drop the waiver, sharing the FFmpeg triplet lookup in the same change",
-  "evidence": [
-   "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
-  ]
- },
- {
-  "id": "60",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "libcamera/libcamera",
-  "change": "cross build turns werror off",
-  "paths": [
-   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Dwerror=false"
-  ],
-  "class": "workaround",
-  "importance": "the cross build fails on warnings nobody has captured",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "arm64 and riscv64 compile without warnings with gstreamer and pycamera off"
-  },
-  "retired_by": "n/a: no owner until the warnings are captured",
-  "next": "log a cross build with both on",
-  "evidence": [
-   "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
-  ]
- },
- {
   "id": "61",
   "group": "linux-media",
   "lane": "linux",
