@@ -19,6 +19,9 @@ leftover_parse_arg() {
 
 leftover_args_valid() { _disk_guard_positive_integer "${LEFTOVER_AGE_HOURS}"; }
 
+# The steps this file adds to the age-based ones.
+leftover_steps() { [ "${LEFTOVERS}" = 0 ] || printf 'reclaim_leftovers\n'; }
+
 # <"status|finished|created|labels">: prints why the container stays, or nothing.
 container_keep_reason() {
   local status finished created labels since

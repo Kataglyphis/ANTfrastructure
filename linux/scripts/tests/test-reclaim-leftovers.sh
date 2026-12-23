@@ -81,6 +81,7 @@ t_case "without the flag nothing of it runs, and a bad age is refused"
 fixture
 reclaim_fixture_run "${work}" FAKE_NERDCTL_MORE="${work}/bin/more" FAKE_CONTAINERS= FAKE_PS_FAIL= FAKE_VOLUMES='' FAKE_VOLROOT="${work}/none" -- > /dev/null
 t_assert_eq " yes" "$(removed) $(exists "${runs}/finished/consumers")"
+status=0
 t_capture_command out status reclaim -- --leftover-age-hours=x
 t_assert_eq 2 "${status}"
 t_summary

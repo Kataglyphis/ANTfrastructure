@@ -275,7 +275,7 @@ main() {
   before="$(free_gb)"
   say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
   [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
-  [ "${LEFTOVERS}" = 0 ] || AGE_STEPS+=(reclaim_leftovers)
+  mapfile -t -O "${#AGE_STEPS[@]}" AGE_STEPS < <(leftover_steps)
   for step in "${AGE_STEPS[@]}"; do
     say "step ${step#reclaim_} (age-based: runs at any free space)"
     "${step}"
