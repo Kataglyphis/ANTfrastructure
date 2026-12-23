@@ -659,14 +659,12 @@ owner carries the breakage that costs.
       `FLET_BUILD_VERSION` in the package stage, all extensions dropped, its pub packages locked by
       `flet-client.pubspec.lock`, on amd64 and arm64. `FLET_VIEW_PATH` and `FLET_WEB_PATH` name it, and
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
-      a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. Left:
-      1. A chain: row `flet-client` OK on amd64 and arm64, and the time arm64's two builds take under QEMU.
-      2. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
+      a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. The chain of 2026-12-22 built both on
+      all three arches, and row `flet-client` passed on each; arm64's step took 12 min under QEMU. Left:
+      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
          Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
-      3. riscv64 waits on CON70's engine, built from the pinned Flutter main commit.
 - [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
-      Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
-      on CON70's engine.
+      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
       to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
@@ -2445,12 +2443,11 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (2026-12-07). `bump_versions.py`'s report row says when. Media and android keep `sdk` as their parent (2026-12-08).
       In source since 2026-12-22 (CHANGELOG): the engine stage, the SDK and store in the package stage, riscv64's Flet
       lock and the smoke gate on the real package. How it works:
-      [the riscv64 Flutter engine](docs/consumer-image-contract.md#the-riscv64-flutter-engine). Left:
-      1. The final gates pass on riscv64's image. The engine stage is pushed, and a chain has built Flutter and both
-         Flet clients from it (2026-12-23).
-      2. OmniAccelerANT's riscv64 lane.
-      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET).
-      4. Add `verify_engine_deps_pins.py` to preflight. It passes on the real snapshot.
+      [the riscv64 Flutter engine](docs/consumer-image-contract.md#the-riscv64-flutter-engine). Riscv64's image passed
+      the final gates on 2026-12-23. Left:
+      1. OmniAccelerANT's riscv64 lane.
+      2. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET).
+      3. Add `verify_engine_deps_pins.py` to preflight. It passes on the real snapshot.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
