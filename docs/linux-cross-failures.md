@@ -655,9 +655,11 @@ none, so apt moves all libc6 arches to the new version together. Guarded by
 run showed a substring check over the file still passes with the call deleted,
 because the helper's name appears in a comment.
 
-**Retry after a drift.** Nothing in the image needs rebuilding. Wait for the
-mirror to catch up and re-run the stage (`--from-stage android`, ancestry
-checked) — the failed run left no partial tags (0/7 cache stages exported).
+The reverse drift, ports ahead of the archive, reads `libc6:i386 : Depends:
+libc-gconv-modules-extra:i386 ... not going to be installed`. The install names
+that package itself; apt stays on the older version.
+
+**Retry.** Re-run the stage (`--from-stage android`).
 
 ### Windows CPython zlib-ng loses AVX-512 features
 
