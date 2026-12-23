@@ -96,6 +96,14 @@
   "why": "a Pester suite another suite dot-sources is read, though only -Only names that other suite"
  },
  {
+  "id": "mutations.scope-reads-suite-helpers",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "            # A helper or a Python suite beside it spells the fixtures.\n            named += [posixpath.join(posixpath.dirname(rel), t.rsplit(\"/\", 1)[-1])\n                      for t in _TOKEN.findall(texts[rel]) if t.endswith((\".sh\", \".py\"))]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a suite's helper or Python half names its fixtures, so a pull request that changes only such a fixture would prove no recipe"
+ },
+ {
   "id": "mutations.scope-fixture-category",
   "target": "docs/scripts/mutation_scope.py",
   "find": "    \"test fixture\": (\"*/fixtures/*\", \"*/testdata/*\"),\n",

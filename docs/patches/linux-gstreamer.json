@@ -169,6 +169,28 @@
   ]
  },
  {
+  "id": "54",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "mesonbuild/meson",
+  "change": "meson 1.11.2 pinned on riscv64",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 prebuild stops: `glib-2.0` names two targets",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "reproduced with 1.12.1, 1.13.0, 1.13.1 and master"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "the owner reports it, as meson takes no AI-written text",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
+  ]
+ },
+ {
   "id": "55",
   "group": "linux-gstreamer",
   "lane": "linux",

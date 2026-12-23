@@ -44,6 +44,13 @@
 - No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
   `cross-meson.sh`.
 
+## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
+
+- From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
+  riscv64 options the prebuild then stops with ``Can't invoke target `glib-2.0`: ambiguous name``. Both copies also
+  write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs no longer links the target's glib.
+- The pin retired in the entry on meson 1.13.0 is back; 1.11.2 passes both. No chain build has run on this tree.
+
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
 - New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
@@ -96,6 +103,14 @@
 - No chain build has run with the five removed.
 - The register records the drafts and issues of the second batch. onnxruntime-ep-amdgpu takes PRs from
   collaborators only.
+
+## 2026-12-22 — ONNX Runtime no longer kills arm64 apps on the Android emulator
+
+- cpuinfo inside `libonnxruntime.so` wrote through a null pointer where only sysfs knows a core's L2 cache. An arm64 app on
+  the x86_64 emulator died as it loaded the library. `005-cpuinfo-l2-count.patch` takes pytorch/cpuinfo#457 on Linux and Android.
+- Until an image has it, `AVD_CORES=2` avoids the crash: an arm64 app reads two cores there, whatever the emulator has.
+- The bug and the fix are reproduced with the pinned cpuinfo source and on the emulator; no chain has built the library
+  with the patch. LiteRT's own cpuinfo has the same bug (CON364).
 
 ## 2026-12-22 — A refused endpoint answer ends its request
 
@@ -175,6 +190,13 @@
   `CMakePresets.Integrity` suites. Each check is a boolean input, and every suite runs at `pester-version`, the hub's
   `PESTER_VERSION` by default. `docs/cmake-product-build.md#the-pester-lane`.
 - `test-cmake-product-pester-workflow.sh` (7 assertions) and three recipes.
+
+## 2026-12-22 — The pull request check sees fixtures that a helper reads
+
+- `mutation_scope.py` looked for a fixture's name only in the suite a recipe runs. When a helper or the
+  suite's Python half read the file, a pull request that changed only the fixture proved no recipe. It now
+  reads the scripts beside the suite too, which covers 15 more of the 125 fixtures.
+- BACKLOG: CON365 to CON367, three gaps found while reviewing the cpuinfo patch.
 
 ## 2026-12-22 — The consumer scan no longer names a private repository
 
