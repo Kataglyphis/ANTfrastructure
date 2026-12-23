@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
+
+- From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
+  riscv64 options the prebuild then stops with ``Can't invoke target `glib-2.0`: ambiguous name``. Both copies also
+  write the same `meson-uninstalled/*.pc` files, so gst-plugins-rs no longer links the target's glib.
+- The pin retired in the entry on meson 1.13.0 is back; 1.11.2 passes both. No chain build has run on this tree.
+
 ## 2026-12-22 — CI installs the MSIX of every Windows product
 
 - New `Assert-MsixInstall` in `WindowsPackageInstall.Common` installs a finished MSIX, checks it and removes it. It
