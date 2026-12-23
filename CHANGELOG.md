@@ -30,6 +30,12 @@
   configure. No rocm image was built yet; the `iree-compile rocm gate` checks that at the next one.
 - `BACKLOG.md` lists which local patches go at which version bump.
 
+## 2026-12-24 — The android stage survives a libc6 update that reaches ports first
+
+- Both arches of the nvidia android stage failed on `libc6:i386`: ports had 2.43-2ubuntu2.9, the archive still 2.8.
+  `android-sdk.sh` now names `libc-gconv-modules-extra:i386` in the same install. Proven on both media images while
+  the drift lasted.
+
 ## 2026-12-23 — A running CUDA build can use the idle cores
 
 - ONNX Runtime's CUDA step ran two jobs on 32 cores: 5 files in nine minutes. `lend-make-jobs.sh` adds jobs to the

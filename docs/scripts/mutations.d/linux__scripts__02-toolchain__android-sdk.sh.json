@@ -86,5 +86,13 @@
   "replace": "\nverify_sdk_license\n",
   "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
   "why": "the function alone opens nothing; the installer must call it for a fresh and for a restored tree"
+ },
+ {
+  "id": "android-env.sdk-i386-libc-dependency-named",
+  "target": "linux/scripts/02-toolchain/android-sdk.sh",
+  "find": "  libc6:i386 libc-gconv-modules-extra:i386 libncurses6:i386",
+  "replace": "  libc6:i386 libncurses6:i386",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "while ports is ahead of the archive, apt rejects libc6:i386 unless its dependency is named beside it"
  }
 ]
