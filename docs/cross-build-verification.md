@@ -2177,7 +2177,7 @@ The host and GStreamer Rust compiler wrappers both use `make_compiler_wrapper` i
 `01-core/cross-gcc.sh`. It owns executable creation, shell quoting and the `-B` prefix.
 The host wrapper supplies its fixed host PATH; the cargo target wrapper inherits PATH.
 `test-compiler-resolution.sh` checks arguments containing spaces, both search paths and
-empty required arguments. Meson's Rust-specific template keeps its separate target handling.
+empty required arguments. Meson's cross file names the Rust target itself.
 
 ### LiteRT wheel build helpers
 

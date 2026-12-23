@@ -23,6 +23,27 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — Five more workarounds go after a test run each
+
+- **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are
+  gone. They came in for GCC 16's warning in SPIRV-Tools' `timer.h`, silenced since SDK 1.4.363.0; all 21 components
+  build without them on x86-64. `CC` and `CXX` now name our GCC for `./vulkansdk`. The wrappers had done that by
+  accident: CMake alone takes the distro's `c++` once apt unpacks `g++` again.
+- **DXC** (the rest of 39): its cross build no longer passes `-DSPIRV_WERROR=OFF`. The SPIRV-Tools copy in DXC
+  builds with `-Werror` for arm64 and riscv64, and fails again without SPIRV-Tools#6807. `LLVM_ENABLE_WERROR=OFF`
+  repeated DXC's default and goes too.
+- **libcamera** (59, 60): the native `-Wno-error=array-bounds` and the cross `-Dwerror=false` are gone. Both hid a
+  false warning in `std::shared_ptr` that GCC 16.2.0 no longer gives (GCC PR 122197). v0.8.0 builds without a warning
+  for amd64, arm64 and riscv64. Its own `werror=true` also makes a linker warning fatal. A floor with a recipe holds
+  `GCC_VERSION` at 16.2.0 or later.
+- **gst-plugins-rs** (8, 9): Meson's cross file now lists rustc with its `--target`, which is where upstream's
+  `cargo_wrapper.py` looks. `meson-rust-wrapper.sh`, the patches 003 and 004 and the second patch run after
+  `meson setup` are gone. The webp, dav1d, sodium and json plugins build for arm64, and for riscv64 with Meson 1.11.2.
+- The cross-triplet lookups in `ffmpeg-probe-framework.sh` and `install-rice-proto.sh` are one line each: with
+  libcamera's compiler probe gone, the duplicate-code gate counted them as a copied block.
+- No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
+  `cross-meson.sh`.
+
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 
 - From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full

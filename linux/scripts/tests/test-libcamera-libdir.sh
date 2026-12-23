@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# libcamera installs under lib on every lane, where the image's paths look, and the media smoke fails a plugin that is not there; no meson or image runs.
+# libcamera installs under lib on every lane, where the image's paths look, the media smoke fails a plugin that is not there, and GCC_VERSION is new enough for its werror; no meson or image runs.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -12,6 +12,10 @@ _work="$(t_mktemp -d)"
 t_case "libcamera's meson setup pins libdir to lib: native meson on Debian picks lib/<triplet>, cross picks lib"
 t_assert_contains "$(sed -n '/^MESON_SETUP_ARGS=(/,/^)/p' "${CAM}")" '--libdir=lib' \
   "the amd64 plugin sat in lib/x86_64-linux-gnu/gstreamer-1.0, outside GST_PLUGIN_PATH, so bundles reported it missing"
+
+t_case "GCC_VERSION builds libcamera with its own werror=true (GCC PR 122197, 16.2.0)"
+_gcc_pin="$(sed -n 's/^GCC_VERSION=//p' "${TESTS_DIR}/../01-core/versions.env")"
+t_assert_eq "16.2.0" "$(printf '%s\n' 16.2.0 "$_gcc_pin" | sort -V | head -n 1)" "GCC_VERSION=$_gcc_pin predates 16.2.0: its std::shared_ptr gives a false array-bounds warning"
 
 t_case "every consumer of the layout reads lib/gstreamer-1.0 and lib"
 for dockerfile in Dockerfile.media Dockerfile.package; do

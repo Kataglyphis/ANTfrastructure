@@ -18,8 +18,6 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [4](#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it) | libcamera/libcamera | apps_lib declares its libtiff dependency | `linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch` | required | a static apps_lib consumer fails to link on TIFF symbols | not-filed; master still lacks it | LIBCAMERA_VERSION at the first release listing libtiff in apps_lib | send the patch to the libcamera list |
 | [16](#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream) | libyuv/libyuv | libyuv's RVV rows build with GCC, not only clang | `linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::patch_libyuv_rvv_sources` | required | a GCC riscv64 build references RVV rows that compiled to nothing | fixed-upstream; libcamera's libyuv.wrap still pins the old revision | LIBCAMERA_VERSION once its libyuv.wrap passes the fix | ask libcamera to bump the wrap |
-| [59](#59-and-60-libcamera-warning-waivers) | libcamera/libcamera | native GCC 16 build waives array-bounds errors | `linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Wno-error=array-bounds` | workaround | the native build fails on a likely false array-bounds warning | not-filed; the amd64 build of v0.8.0 warns nowhere with every part enabled | n/a: no owner until the diagnostic is captured | drop the waiver, sharing the FFmpeg triplet lookup in the same change |
-| [60](#59-and-60-libcamera-warning-waivers) | libcamera/libcamera | cross build turns werror off | `linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Dwerror=false` | workaround | the cross build fails on warnings nobody has captured | not-filed; arm64 and riscv64 compile without warnings with gstreamer and pycamera off | n/a: no owner until the warnings are captured | log a cross build with both on |
 | [61](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | configure gets -U__USE_TIME_BITS64 | `linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-U__USE_TIME_BITS64` | workaround | likely nothing: glibc sets the macro again | wont-file; likely dead code | n/a: our own dead flag; delete once proven | prove it dead, then delete it |
 | [63](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | ORT and TensorFlow paths passed through --extra-* | `linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime` | workaround | configure's bare require misses the chain's ONNX Runtime and TensorFlow | filed; [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495) open; someone else's PR, ORT part only | FFMPEG_VERSION at the first release with PR 26495 | test or comment on PR 26495 |
 | [64](#64-libvpl-cxx_lib-is-never-set) | intel/libvpl | CXX_LIB set to -lstdc++ for vpl.pc | `linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++` | workaround | a static link through vpl.pc misses -lstdc++ | filed; [intel/libvpl#200](https://github.com/intel/libvpl/issues/200) open, [intel/libvpl#197](https://github.com/intel/libvpl/issues/197) open | LIBVPL_VERSION at the release that sets CXX_LIB | address review feedback |
@@ -80,11 +78,11 @@ When libcamera moves it, delete our patch and the `patch_libyuv_rvv_sources` cal
 
 ## 59 and 60. libcamera warning waivers
 
-`build-libcamera.sh` sets `-Wno-error=array-bounds` on the native GCC 16 build (59) and
-`-Dwerror=false` on the cross build (60). On v0.8.0 with GCC 16.2.0 the amd64 build warns nowhere
-with every part enabled, so there is nothing to file for 59. The arm64 and riscv64 compile steps warn
-nowhere with gstreamer and pycamera off; log a cross build with both on before dropping 60
-([`build-libcamera.sh`](../linux/scripts/03-media/build/libcamera/build-libcamera.sh)).
+Retired with GCC 16.2.0. In 16.1.0 its libstdc++ let GCC report a false `-Warray-bounds` where a
+`std::shared_ptr` releases its object ([GCC PR 122197](https://gcc.gnu.org/PR122197)). Both waivers hid
+only that, so libcamera's own `werror=true` applies again on every lane. On arm64, `LITERT_OUTPUT_DIR`
+must stay a system folder such as `/usr/local`: from any other, LiteRT's headers stop `awb_nn.cpp` with
+15 errors.
 
 ## 61 to 63. FFmpeg
 
