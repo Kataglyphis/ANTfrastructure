@@ -241,8 +241,8 @@ check_app_wheel_smoke() {
       local _wheel_floor _wheel_out _wheel_ok tiny_py="${_SCRIPT_DIR}/../lib/tiny-genai-model.py" tiny_src=""
       case "${target_arch}" in
         amd64)   _wheel_floor=15 ;;
-        arm64)   _wheel_floor=14 ;;
-        riscv64) _wheel_floor=13 ;;
+        arm64)   _wheel_floor=15 ;;
+        riscv64) _wheel_floor=14 ;;
         *)       _wheel_floor=0  ;;
       esac
       # The GenAI check decodes the model ORCHESTRANT_SMOKE_GENAI_MODEL names against its fixture.json; without one it only warns.
@@ -982,7 +982,7 @@ du -sh /opt 2>/dev/null | sed "s/^/    /"' || echo "  (size probe unavailable)"
 }
 
 # Arch-parity table conformance, not a cross-arch diff. See docs/cross-build-verification.md#in-image-smoke-tests-need-a-built-image-not-part-of-preflight
-_PARITY_PREFIXES="OrchestrANT cmake ffmpeg gcc gstreamer libcamera opencv5 python scripts venv vulkan"
+_PARITY_PREFIXES="OrchestrANT cmake ffmpeg flet-client flutter gcc gstreamer libcamera opencv5 python scripts venv vulkan"
 # Wheel names in dist-info form ('-' and '.' normalised to '_').
 _PARITY_WHEELS="torch torchvision ai_edge_litert iree_base_compiler iree_base_runtime onnxruntime_genai"
 
