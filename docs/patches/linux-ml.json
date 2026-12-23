@@ -326,33 +326,6 @@
   ]
  },
  {
-  "id": "77",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "tensorflow/lite linked to tflite/ for the C API build",
-  "paths": [
-   "linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_prepare_symlink"
-  ],
-  "class": "workaround",
-  "importance": "nothing since v2.4.0: the C API build reads tflite/ itself",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "url:https://github.com/google-ai-edge/LiteRT/commit/9128db947a",
-     "upstream": "merged"
-    }
-   ],
-   "note": "since v2.4.0"
-  },
-  "retired_by": "LITERT_VERSION v2.4.0 or later, already pinned",
-  "next": "drop the symlink",
-  "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
-  ]
- },
- {
   "id": "78",
   "group": "linux-ml",
   "lane": "linux",

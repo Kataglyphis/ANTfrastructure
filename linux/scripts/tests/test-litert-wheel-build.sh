@@ -65,12 +65,19 @@ _prepare_calls() {
   local LITERT_SRC="${WORK}/src" LITERT_VERSION=v2.5.0 HOST_PYTHON_BIN=/py pip_pkg_dir="" extra_cmake_flags="" _fixed=""
   mkdir -p "${LITERT_SRC}/tflite/tools/pip_package"
   bash() { printf '%s\n' "$*"; }
-  _litert_link_tensorflow_lite() { :; }
+  _litert_link_tensorflow_lite() { echo link-tensorflow-lite; }
   litert_eigen_fetch_flags_str() { :; }
   _litert_wheel_prepare_env
 }
 calls="$( (_prepare_calls) 2>&1)"
 t_assert_contains "${calls}" "patches/litert/002-tensorflow-headers-pybind11-lib.patch ${WORK}/src "
+
+t_case "wheel preparation links tensorflow/lite itself, for the pip script"
+t_assert_contains "${calls}" "link-tensorflow-lite"
+
+t_case "LITERT_VERSION builds the C API without that link (LiteRT v2.4.0)"
+_litert_pin="$(sed -n 's/^LITERT_VERSION=v\{0,1\}//p' "${TESTS_DIR}/../01-core/versions.env")"
+t_assert_eq "2.4.0" "$(printf '%s\n' 2.4.0 "$_litert_pin" | sort -V | head -n 1)" "LITERT_VERSION=$_litert_pin predates v2.4.0: the C API configure needs TF_SOURCE_DIR and the link again"
 
 t_case "patch 002 adds pybind11_lib.h at the hash LiteRT's Bazel shim pins"
 fixture="${WORK}/tree/tflite/tools/cmake/modules"

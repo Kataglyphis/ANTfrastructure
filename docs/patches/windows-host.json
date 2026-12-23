@@ -349,28 +349,6 @@
   ]
  },
  {
-  "id": "WH16",
-  "group": "windows-host-tools",
-  "lane": "windows",
-  "repo": "dart-lang/dartdoc",
-  "change": "a pub-activated `dartdoc` replaces the SDK's",
-  "paths": [
-   "windows/scripts/modules/WindowsFlutter.Common.psm1::Invoke-FlutterApiDocs"
-  ],
-  "class": "workaround",
-  "importance": "the SDK's dartdoc 9.0.4 crashes on Flutter apps",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "fixed in dartdoc 9.0.9"
-  },
-  "retired_by": "n/a: drops when the Flutter SDK bundles dartdoc 9.0.9 or later",
-  "next": "pin it to `DARTDOC_VERSION`",
-  "evidence": [
-   "docs/upstream-windows-host.md#host-tools"
-  ]
- },
- {
   "id": "WH17",
   "group": "windows-host-tools",
   "lane": "windows",

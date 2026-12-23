@@ -512,7 +512,6 @@ _vulkan_target_build_loader() {
   fi
 }
 
-# SPIRV_WERROR=OFF: GCC 16's -Warray-bounds false positive on timer.h would fail -Werror.
 _vulkan_target_build_spirv_tools() {
   local arch_suffix="$1" archdir="$2" spirv_tools_src="$3" spirv_headers_src="$4"
 
@@ -521,8 +520,7 @@ _vulkan_target_build_spirv_tools() {
     if _vk_build_target_component "${spirv_tools_src}" "spirv-tools" "${arch_suffix}" "${archdir}" \
         -DSPIRV-Headers_SOURCE_DIR="${spirv_headers_src}" \
         -DSPIRV_SKIP_TESTS=ON \
-        -DSPIRV_SKIP_EXECUTABLES=OFF \
-        -DSPIRV_WERROR=OFF; then
+        -DSPIRV_SKIP_EXECUTABLES=OFF; then
       _vk_note_success "Installed target SPIRV-Tools: $(ls "${archdir}"/bin/spirv-* 2>/dev/null | wc -l) tools, $(ls "${archdir}"/lib/libSPIRV-Tools*.a 2>/dev/null | wc -l) libs"
     else
       _vk_note_failure spirv-tools "Target SPIRV-Tools unavailable; cross TVM Vulkan may fail to configure"

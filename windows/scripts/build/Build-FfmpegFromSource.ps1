@@ -42,15 +42,6 @@ function ConvertTo-MsysPath([string]$Path) {
     return '/' + $Path.Substring(0, 1).ToLower() + ($Path.Substring(2) -replace '\\', '/')
 }
 
-# makedef lists each DLL's exports with llvm-nm, which must be the one beside the clang-cl make resolves.
-function Get-FfmpegLlvmNm([string]$ClangClPath) {
-    $nm = Join-Path (Split-Path -Parent $ClangClPath) 'llvm-nm.exe'
-    if (-not (Test-Path -LiteralPath $nm -PathType Leaf)) {
-        throw "FFmpeg: no llvm-nm.exe beside $ClangClPath; makedef needs the compiler's own to list exports."
-    }
-    return $nm
-}
-
 function Assert-FfmpegPkgConfig {
     # Catches .pc files that look fine but are not (empty Version, MSYS prefix); kept out of Common.psm1, whose edits re-key every media branch.
     param(
@@ -507,10 +498,6 @@ function Get-FfmpegConfigurePlan {
         # The amd64 floor (CON265); empty on arm64.
         $ffIsa = Get-WindowsTargetSimdFlags -Arch $ffTargetArch
         if ($ffIsa) { $confFlags += "--extra-cflags=$ffIsa" }
-        # Unset, makedef runs the first llvm-nm bash finds, and a DLL can end up exporting nothing.
-        $ffLlvmNm = Get-FfmpegLlvmNm (Get-Command clang-cl.exe -ErrorAction Stop).Source
-        $env:LLVM_NM = ConvertTo-MsysPath $ffLlvmNm
-        Write-Host "FFmpeg makedef: llvm-nm = $ffLlvmNm"
     } else {
         Write-Host 'FFmpeg toolchain: msvc (cl.exe + link.exe)'
         $confFlags += '--toolchain=msvc'
@@ -621,7 +608,7 @@ function Assert-FfmpegAccelerationConfigured {
 }
 
 function Update-FfmpegGeneratedMakefiles {
-    param([string]$srcDir, [string]$scriptAssetRoot)
+    param([string]$srcDir)
     # Inline, not .patch files: configure generates these per run. See docs/windows-builds.md § Source Patch Policy
     $ffbuildDir = Join-Path $srcDir 'ffbuild'
     Get-ChildItem -Path $ffbuildDir -Filter '*.mak' -ErrorAction SilentlyContinue | ForEach-Object {
@@ -630,11 +617,13 @@ function Update-FfmpegGeneratedMakefiles {
     foreach ($fn in @('library.mak', 'subdir.mak', 'Makefile')) {
         Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn) -StripWildcardInclude
     }
-    # A full overwrite, not a .patch: a context diff of a full rewrite kept breaking on upstream drift.
-    $makedefSrc = Join-Path $scriptAssetRoot 'patches\ffmpeg\makedef'
-    $makedefDst = Join-Path $srcDir 'compat\windows\makedef'
-    Copy-Item $makedefSrc $makedefDst -Force
-    Write-Host "Replaced compat/windows/makedef (glob-expanding, response-file-aware)"
+    # Without AR and NM makedef runs MSVC's lib.exe and dumpbin.exe; it also exits 0 on an empty export list, so grep checks it.
+    $configMak = Join-Path $ffbuildDir 'config.mak'
+    $cm = [System.IO.File]::ReadAllText($configMak)
+    $makedefCmd = '(?m)^(SLIB_CREATE_DEF_CMD=)(.+> (\S+))$'
+    if ($cm -notmatch $makedefCmd) { throw 'FFmpeg: config.mak has no SLIB_CREATE_DEF_CMD to edit, so makedef would run MSVC''s lib.exe and dumpbin.exe' }
+    $cm = $cm -replace $makedefCmd, '$1AR=llvm-ar NM=llvm-nm $2 && grep -Hc "^ " $3 || { echo "makedef: no exports in $3"; false; }'
+    [System.IO.File]::WriteAllText($configMak, $cm)
 }
 
 function Invoke-FfmpegMakeInstall {
@@ -981,7 +970,7 @@ Invoke-FfmpegConfigure -confFlags $confFlags -scriptAssetRoot $scriptAssetRoot -
 Assert-FfmpegConfiguredFeatures -srcDir $srcDir -ffCross $ffCross -ffCodecs $ffCodecs -ffAmfPlan $ffAmfPlan -ffVulkanPlan $ffVulkanPlan -ffUseLauncher $ffUseLauncher
 
 Write-Host 'Building FFmpeg (this may take 30-60 minutes)...'
-Update-FfmpegGeneratedMakefiles -srcDir $srcDir -scriptAssetRoot $scriptAssetRoot
+Update-FfmpegGeneratedMakefiles -srcDir $srcDir
 
 Invoke-FfmpegMakeInstall -srcDir $srcDir -cygSrc $cygSrc -bashExe $bashExe -ffUseLauncher $ffUseLauncher -ffCcTargetFlag $ffCcTargetFlag -ffmpegDir $ffmpegDir
 

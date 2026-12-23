@@ -66,8 +66,8 @@
  {
   "id": "vulkan.spirv-tools-executables-built",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
-  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF \\",
-  "replace": "        -DSPIRV_SKIP_EXECUTABLES=ON \\",
+  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF; then",
+  "replace": "        -DSPIRV_SKIP_EXECUTABLES=ON; then",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
   "why": "the spirv-* executables are what make the foreign-arch prefix a usable SDK rather than link fodder for TVM; skipping them ships libs with no tools, which is the state HT5's prune would then make permanent"
  },
@@ -78,6 +78,14 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
   "why": "without it find_library never looks in /usr/lib/<triplet>, so the TARGET's X11, XCB, ZSTD and OpenGL read as 'NOT found' with the dev packages installed -- the 2026-09-05 gfxreconstruct failure"
+ },
+ {
+  "id": "vulkan.spirv-tools-keeps-werror",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF; then",
+  "replace": "        -DSPIRV_SKIP_EXECUTABLES=OFF -DSPIRV_WERROR=OFF; then",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "SPIRV-Tools#6807 silences the GCC 16 warning the flag was for; back in the argv it would hide the next real one, and an assertion that stops before the end of the line cannot see it"
  },
  {
   "id": "vulkan.required-component-is-fatal",
@@ -149,7 +157,7 @@
   "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
   "replace": "-DHLSL_INCLUDE_TESTS=OFF",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
-  "why": "MEASURED 2026-09-09: without it the riscv64 cross-build dies at external/SPIRV-Tools/source/util/timer.h on GCC 16 -Warray-bounds promoted by -Werror, and the lane silently ships 23/24 -- the standalone SPIRV-Tools builder in the same file already carries the flag for the identical warning"
+  "why": "Without it DXC's vendored SPIRV-Tools builds with -Werror, which no run has shown to pass (record 39)."
  },
  {
   "id": "vulkan.dxc-nonsdk-prune-wired",

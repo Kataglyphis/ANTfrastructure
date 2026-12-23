@@ -29,7 +29,6 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [74](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | externals staged, launcher through env -i, pybind11_DIR, TAPPAS libdir | `linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR`, `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::_HAILO_CLEAN_ENV_CHANNEL`, `linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas` | workaround | a stub module builds and the nested build loses the compiler cache | wont-file; optional forum posts | n/a: local offline and cache layout | optional forum posts |
 | [75](#75-and-76-arm-nn-and-compute-library) | ARM-software/armnn | source_group name quoted | `linux/scripts/patches/armnn/001-quote-source-group-name.patch`, `linux/scripts/03-media/build/armnn/build-armnn.sh::001-quote-source-group-name.patch` | required | CMake 4.5 rejects the empty source_group name at configure | filed; [ARM-software/armnn#832](https://github.com/ARM-software/armnn/issues/832) open; #832, by another author, quotes the same line | ARMNN_VERSION at a release quoting the name | wait for #832 |
 | [76](#75-and-76-arm-nn-and-compute-library) | ARM-software/ComputeLibrary | `Werror=0` for the Compute Library | `linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0` | workaround | GCC 16 `-Wmaybe-uninitialized` in libstdc++ `std_function.h` fails `-Werror` | not-filed; 56 warnings, all at one `std_function.h` line | n/a: no owner until reduced | reduce it, then report it to GCC |
-| [77](#77-to-82-litert) | google-ai-edge/LiteRT | tensorflow/lite linked to tflite/ for the C API build | `linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_prepare_symlink` | workaround | nothing since v2.4.0: the C API build reads tflite/ itself | fixed-upstream; [https://github.com/google-ai-edge/LiteRT/commit/9128db947a](https://github.com/google-ai-edge/LiteRT/commit/9128db947a) merged; since v2.4.0 | LITERT_VERSION v2.4.0 or later, already pinned | drop the symlink |
 | [78](#77-to-82-litert) | google-ai-edge/LiteRT | Samsung vendor code switched off | `linux/scripts/03-media/build/litert/build-litert.sh::LITERT_ENABLE_SAMSUNG` | workaround | cross GCC 16 ICEs on the Samsung vendor code | fixed-upstream; v2.5.0 gates it; the GCC ICE is unreported | n/a: upstream's own switch; the GCC ICE has no fix yet | reduce the ICE for GCC |
 | [79](#77-to-82-litert) | google-ai-edge/LiteRT | unhashed vendor SDK downloads switched off | `linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args` | policy | the build would fetch vendor SDKs without a hash | filed; [google-ai-edge/LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437) open | LITERT_VERSION at a release hashing the vendor downloads | PR once the issue is answered |
 | [80](#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | filed; [google-ai-edge/LiteRT#13434](https://github.com/google-ai-edge/LiteRT/issues/13434) open | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | address review feedback |
@@ -137,10 +136,10 @@ libstdc++'s `std_function.h`, which its `-Werror` turns into errors.
 
 ## 77 to 82. LiteRT
 
-- 77. `build-litert.sh` links `tensorflow/lite` to `tflite/` before the C API build. Since v2.4.0
-  `tflite/c/CMakeLists.txt` builds from `CMAKE_CURRENT_LIST_DIR/..`, so that link is no longer needed
-  ([LiteRT commit](https://github.com/google-ai-edge/LiteRT/commit/9128db947a)). The header link for
-  consumers is separate and stays.
+- 77. Retired: since v2.4.0 the C API build reads `tflite/` itself
+  ([LiteRT commit](https://github.com/google-ai-edge/LiteRT/commit/9128db947a)), so it needs no
+  `tensorflow/lite` link. The wheel step still makes one for the pip script (13), and the header link
+  for consumers stays.
 - 78. GCC 16 cross ICEs on the Samsung vendor code, which also includes a Samsung SDK header the
   repository does not ship. Since v2.5.0 both lanes pass `LITERT_ENABLE_SAMSUNG=OFF` instead of
   stubbing the directory. Reduce the ICE for GCC.

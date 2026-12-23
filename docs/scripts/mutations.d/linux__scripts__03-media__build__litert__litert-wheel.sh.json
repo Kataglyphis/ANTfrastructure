@@ -22,5 +22,13 @@
   "replace": "        /opt/scripts/patches/litert/001-env-var-overrides.patch \\\n",
   "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
   "why": "v2.5.0's CMake header list lacks pybind11_lib.h, so _pywrap_tensorflow_interpreter_wrapper fails to compile"
+ },
+ {
+  "id": "lib.litert-wheel-tflite-link-unmade",
+  "target": "linux/scripts/03-media/build/litert/litert-wheel.sh",
+  "find": "    _litert_link_tensorflow_lite\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
+  "why": "the pip script reads tensorflow/lite, and no earlier step links it to tflite any more"
  }
 ]

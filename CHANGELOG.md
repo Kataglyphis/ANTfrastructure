@@ -584,6 +584,25 @@
 - `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
 - The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
 
+## 2026-12-22 — Four workarounds go after a test run each, because the pinned versions carry the fix
+
+- **SPIRV-Tools** (record 39): the cross build no longer passes `-DSPIRV_WERROR=OFF`. SPIRV-Tools#6807 silences the
+  GCC 16 warning; arm64 and riscv64 build with `-Werror`, and fail again without that fix. The DXC row keeps the
+  flag: DXC has not been built with `-Werror`.
+- **LiteRT** (77): the C API build gets no `tensorflow/lite` link and no `TF_SOURCE_DIR`. On amd64 the library is
+  byte-identical with and without them.
+- **dartdoc** (WH16): `Invoke-FlutterApiDocs` runs `dart doc --validate-links` and no longer fetches the newest
+  dartdoc on every run. The old crash needs CRLF sources, as in the Windows SDK zip. On a CRLF copy the bundled
+  dartdoc writes all of OmniAccelerANT's pages. The page text differs slightly from dartdoc 10.0.0's.
+  It lacks dartdoc#4294, so a doc comment that names the bare prefix of a prefixed `@docImport` stops it.
+  On Windows the function documents a small CRLF package with Dart 3.14.2.
+- **FFmpeg on Windows** (WM35): our copy of `makedef` is gone, with its suite and five recipes. Upstream's script
+  reads response files. One edit of `config.mak` names `llvm-ar` and `llvm-nm` for it and fails a DLL whose export
+  list is empty. All seven export lists are byte-identical with both scripts, on x64 and arm64.
+- Each removal rests on a pin, so four floors with recipes hold them: `VULKAN_VERSION` 1.4.363.0, `LITERT_VERSION`
+  v2.4.0, `FLUTTER_VERSION` 3.50.0 and `FFMPEG_VERSION` n9.0.
+- No chain build has run with these changes, and neither Windows part has run in a Windows image.
+
 ## 2026-12-21 — Consumer inventory drops the retired requirements classes
 
 - #980 failed because `linux-shared-requirements` and `linux-requirements` still declared exports deleted on 2026-12-17. Both classes are removed; the zero-match guard stays, and the stage-local Flet inputs are not reclassified as shared entry points.
