@@ -1,0 +1,50 @@
+[
+ {
+  "id": "cross-build.riscv64-smoke-no-program",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": "  check \"SDK holds source only, no program\" sdk_has_no_program\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "an x86-64 tool in the SDK would show only in the image's arch gate, hours later"
+ },
+ {
+  "id": "cross-build.riscv64-smoke-version-tag",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": "  check \"SDK carries its version as a tag\" sdk_has_version\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "an SDK without its version would show only when pub refuses a package in the client build"
+ },
+ {
+  "id": "cross-build.riscv64-smoke-locked-bytes",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": "hosted_ok \"${from}\" \"${to}\"\n",
+  "replace": "test -f \"${STORAGE}/${to}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a truncated or swapped file in a cached store would pass as present"
+ },
+ {
+  "id": "cross-build.riscv64-smoke-foreign-program",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": "heads and not foreign and",
+  "replace": "heads and",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "an x86-64 gen_snapshot in an engine archive passed the stage and stopped the image lane hours later"
+ },
+ {
+  "id": "cross-build.riscv64-smoke-empty-archive",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": "sys.exit(0 if heads and",
+  "replace": "sys.exit(0 if",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "an archive that came out without its files passed the stage"
+ },
+ {
+  "id": "cross-build.riscv64-smoke-named-program",
+  "target": "linux/scripts/05-frameworks/flutter/smoke-riscv64-flutter.sh",
+  "find": " ${program:+\"${program}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "an engine archive without the program the flutter tool runs passed the stage"
+ }
+]

@@ -214,5 +214,13 @@
   "replace": "  if false; then\n    say \"would remove $1",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-refused-volume-list-named",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if ! unused=\"$(nerdctl volume ls -q --filter dangling=true 2>&1)\"; then\n",
+  "replace": "  if ! unused=\"$(nerdctl volume ls -q --filter dangling=true 2>/dev/null || true)\"; then\n",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "nerdctl refuses the filter, and the step passed that off as nothing to reclaim"
  }
 ]

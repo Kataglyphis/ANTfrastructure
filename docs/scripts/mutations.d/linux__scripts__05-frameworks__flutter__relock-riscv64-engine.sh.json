@@ -1,0 +1,18 @@
+[
+ {
+  "id": "cross-build.riscv64-relock-version",
+  "target": "linux/scripts/05-frameworks/flutter/relock-riscv64-engine.sh",
+  "find": "  printf 'commit %s\\nversion %s\\n' \"${commit}\" \"${version}\"\n",
+  "replace": "  printf 'commit %s\\n' \"${commit}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the builder tags the SDK with this line; without it no build starts from the printed lock"
+ },
+ {
+  "id": "cross-build.riscv64-relock-own-header",
+  "target": "linux/scripts/05-frameworks/flutter/relock-riscv64-engine.sh",
+  "find": "  cat <<'HEADER'\n",
+  "replace": "  grep -e '^#' \"${HERE}/riscv64-engine.lock\"\n  : <<'HEADER'\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the shell empties the old lock before the script reads it, so writing straight onto it loses the lock"
+ }
+]

@@ -30,6 +30,14 @@ runtime_android_pin() {
   printf '%s' "${pin}"
 }
 
+# <arch>: its flutter image by digest (RUNTIME_FLUTTER_PIN_<arch>, else what the tag names now); empty where no such stage runs.
+runtime_flutter_pin() {
+  local arch="$1" var
+  cross_stage_applies flutter "${arch}" || return 0
+  var="$(runtime_flutter_pin_varname "${arch}")"
+  resolve_pin "${!var:-}" "$(cross_flutter_tag "${arch}")"
+}
+
 # <arch> <pin>: rc 1 unless <pin> is a digest that the android layout the package reads holds.
 runtime_android_pin_in_layout() {
   local arch="$1" pin="$2" var dir digests
@@ -189,7 +197,7 @@ append_package_build_args() {
   local -n _apba_out=$1
   local arch="$2" parent_image="$3" artifact_image="$4" package_base_stage="$5"
   # A local, so a failure stops here instead of an empty ARTIFACT_PLATFORM letting BuildKit pick the wrong image.
-  local _apba_plat _apba_payload
+  local _apba_plat _apba_payload _apba_flutter
   _apba_plat="$(runtime_artifact_platform "${arch}")" || return 1
   [ -n "${_apba_plat}" ] || { err "ARTIFACT_PLATFORM resolved empty for ${arch}"; return 1; }
   _apba_payload="$(runtime_host_payload "${arch}")" || return 1
@@ -202,9 +210,11 @@ append_package_build_args() {
     --build-arg "TARGET_ARCH=${arch}"
     --build-arg "HOST_PAYLOAD=${_apba_payload}"
   )
-  # riscv64's flutter stage supplies the engine store (CON70); other arches keep the empty default.
-  if [ "${arch}" = riscv64 ]; then
-    _apba_out+=(--build-arg "FLUTTER_ENGINE_FROM=$(cross_flutter_tag "${arch}")")
+  # Always the published one: a --no-push run writes no flutter layout. docs/linux-cross-builds.md#the-handoff-layouts-lifetime
+  _apba_flutter="$(runtime_flutter_pin "${arch}")" || return 1
+  if [ -n "${_apba_flutter}" ]; then
+    log "[runtime] ${arch}: Flutter SDK and engine from ${_apba_flutter}"
+    _apba_out+=(--build-arg "FLUTTER_ENGINE_FROM=${_apba_flutter}")
   fi
 }
 
@@ -380,15 +390,10 @@ runtime_build_package_image() {
     "${build_args[@]}" \
     . || return 1
 
-  # wrapper-smoke builds FROM package FROM base, so the smoke gate cleans up base unless it is skipped.
-  if [ "${WRAPPER_SMOKE_GATE:-1}" = "0" ]; then
-    _runtime_finish_stage package "${arch}" "${tag}" base
-  else
-    _runtime_finish_stage package "${arch}" "${tag}" ""
-  fi
+  _runtime_finish_stage package "${arch}" "${tag}" base
 }
 
-# Builds the wrapper-smoke target, which the package build prunes; cheap on a cache hit. WRAPPER_SMOKE_GATE=0 skips.
+# Runs the smoke target on the package image the wrapper builds on. WRAPPER_SMOKE_GATE=0 skips.
 _runtime_run_package_smoke() {
   local arch="$1"
 
@@ -399,34 +404,25 @@ _runtime_run_package_smoke() {
     return 0
   fi
 
+  local package_image parent_context_dir
   local -a build_args=()
   append_common_build_args build_args "${arch}"
-  append_runtime_accelerator_build_args build_args "${arch}"
-
-  local _android_pin
-  _android_pin="$(runtime_android_pin "${arch}")" || return 1
-
-  local artifact_image
-  _runtime_package_artifact_context "${arch}" "${_android_pin}" artifact_image build_args
-
-  local parent_image parent_context_dir
-  _runtime_resolve_parent_context base "${arch}" parent_image parent_context_dir build_args
-
-  append_package_build_args build_args "${arch}" "${parent_image}" "${artifact_image}" package-image || return 1
+  _runtime_resolve_parent_context package "${arch}" package_image parent_context_dir build_args || return 1
+  build_args+=(--build-arg "SMOKE_BASE=${package_image}" --build-arg "TARGET_ARCH=${arch}")
 
   log "[smoke] running wrapper-smoke gate for ${arch} (target wrapper-smoke)"
 
+  # An unnamed image output keeps nothing; nerdctl's default loads the whole image into containerd.
   run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" \
     --pull=false \
     --platform "linux/${arch}" \
     --target wrapper-smoke \
+    --output type=image \
     -f "${PACKAGE_DOCKERFILE_PATH}" \
     "${build_args[@]}" \
     . || return 1
 
   log "[smoke] wrapper-smoke gate PASSED for ${arch}"
-  runtime_remove_stage_context base "${arch}"
-  return 0
 }
 
 _runtime_build_wrapper() {
@@ -476,8 +472,6 @@ _runtime_build_wrapper() {
     . || return 1
 
   runtime_assert_provenance_stamped "${_wrapper_tag_out}" || return 1
-
-  runtime_remove_stage_context package "${arch}"
 }
 
 # Reads the stamp back: fails only on a missing or foreign run-id, warns if unreadable; ANCESTRY_STAMP_ENFORCE=0 overrides.
@@ -530,6 +524,8 @@ _runtime_wrapper_then_ship() {
   fi
   # Nothing ships past a red wrapper-smoke gate.
   _runtime_smoke_wait "${arch}" || return 1
+  # Only now: the gate reads the package's layout as well.
+  runtime_remove_stage_context package "${arch}"
   "${ship}" ship "${tag}" "${arch}" "$@"
 }
 
@@ -579,22 +575,24 @@ _runtime_push_wrapper_tag() {
 runtime_build_chain() {
   local arch="$1"
   local rootfs_dir="${2:-}"
+  local -a wrapper=(runtime_build_wrapper_image "${arch}")
+  [ -z "${rootfs_dir}" ] || wrapper=(runtime_build_wrapper_rootfs "${arch}" "${rootfs_dir}")
   # This arch's BuildKit output goes to its own log; the chain log keeps the status lines.
   # shellcheck disable=SC2034 # build-helpers.sh reads this per-arch path in run_nerdctl_build.
   RUN_NERDCTL_LOG="$(cross_stage_log_redirect "runtime-${arch}")"
   export RUN_NERDCTL_LOG
 
-  # Explicit || return 1 on every step: run_parallel_arch_loop's `if !` disables errexit for the whole tree.
-  _runtime_timed base "${arch}" runtime_build_base_image "${arch}" || return 1
-  _runtime_timed package "${arch}" runtime_build_package_image "${arch}" || return 1
-  _runtime_smoke_start "${arch}" || return 1
-
-  if [ -n "${rootfs_dir}" ]; then
-    _runtime_timed wrapper "${arch}" runtime_build_wrapper_rootfs "${arch}" "${rootfs_dir}" || return 1
+  # One && chain, since run_parallel_arch_loop's `if !` disables errexit for the whole tree.
+  if _runtime_timed base "${arch}" runtime_build_base_image "${arch}" &&
+    _runtime_timed package "${arch}" runtime_build_package_image "${arch}" &&
+    _runtime_smoke_start "${arch}" &&
+    _runtime_timed wrapper "${arch}" "${wrapper[@]}"; then
     return 0
   fi
-
-  _runtime_timed wrapper "${arch}" runtime_build_wrapper_image "${arch}" || return 1
+  # A failed step leaves its parent's tree behind, and the next arch's lane needs that space.
+  runtime_remove_stage_context base "${arch}"
+  runtime_remove_stage_context package "${arch}"
+  return 1
 }
 
 _RUNTIME_SMOKE_PID=""

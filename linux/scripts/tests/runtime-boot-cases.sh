@@ -183,7 +183,7 @@ _flut_ok="$(_flutter "Flutter 3.47.1 • channel stable
   Machine:                           AArch64")"
 t_assert_contains "${_flut_ok}" "PASS flutter 3.47.1 runs offline as the image user on a AArch64 Dart SDK, whole SDK owned and writable by that user (arm64)" "what a correct arm64 image prints"
 
-# Stubbed output only: no riscv64 image exists here, so only a chain run proves the riscv64 probe.
+# A stub tool and a fake ELF stand for the SDK, so only a chain run proves that a real one starts.
 _FLUTTER_RV_COMMIT=0123456789abcdef0123456789abcdef01234567
 _FLUTTER_RV_OK="Flutter 3.99.0-0.0.pre • channel master
   \"frameworkRevision\": \"${_FLUTTER_RV_COMMIT}\",
@@ -234,7 +234,26 @@ FOREIGN /opt/flutter/bin/cache/dart-sdk" riscv64)" \
 t_case "the riscv64 probe runs offline and calls the SDK by path"
 _flut_rv="$(_flutter "${_FLUTTER_RV_OK}" riscv64)"
 t_assert_contains "${_flut_rv}" "opts=--network none bash" "a cache that downloads at runtime must not pass"
-t_assert_contains "${_flut_rv}" "/opt/flutter/bin/flutter --suppress-analytics --version --machine" "riscv64 has no profile.d PATH entry"
+t_assert_contains "${_flut_rv}" "/opt/flutter/bin/flutter --suppress-analytics --version --machine" "a login shell may rebuild PATH"
+
+t_case "the riscv64 probe itself tells an empty SDK dir, a foreign Dart and a missing .dart_tool from a bootstrapped SDK"
+_FLUTTER_PROBE="$(sed -n 's/^opts=--network none bash -lc //p' <<<"${_flut_rv}")"
+_FL_SDK="$(t_mktemp -d)"
+# _flutter_on: the riscv64 gate over what its own probe text answers for the SDK in _FL_SDK.
+_flutter_on() { _flutter "$(bash -c "${_FLUTTER_PROBE//\/opt\/flutter/${_FL_SDK}}")" riscv64; }
+t_assert_contains "$(_flutter_on)" "FAIL flutter is missing from /opt/flutter on riscv64" "the empty dir the sdk stage leaves on riscv64"
+mkdir -p "${_FL_SDK}/bin/cache/dart-sdk/bin" "${_FL_SDK}/packages/flutter_tools"
+t_fake_elf "${_FL_SDK}/bin/cache/dart-sdk/bin/dart" 243
+cat > "${_FL_SDK}/bin/flutter" <<STUB
+#!/usr/bin/env bash
+case "\$*" in *--machine) echo '  "frameworkRevision": "${_FLUTTER_RV_COMMIT}",' ;; *) echo "Flutter 3.99.0-0.0.pre • channel master" ;; esac
+STUB
+chmod +x "${_FL_SDK}/bin/flutter"
+t_assert_contains "$(_flutter_on)" "FAIL the shipped SDK is not writable by the image user (riscv64): UNWRITABLE ${_FL_SDK}/packages/flutter_tools/.dart_tool"
+mkdir "${_FL_SDK}/packages/flutter_tools/.dart_tool"
+t_assert_contains "$(_flutter_on)" "PASS flutter ${_FLUTTER_RV_COMMIT} runs offline as the image user on a RISC-V Dart SDK"
+t_fake_elf "${_FL_SDK}/bin/cache/dart-sdk/bin/dart" 62
+t_assert_contains "$(_flutter_on)" "FAIL the cached Dart SDK is not RISC-V on riscv64" "an x86-64 dart runs natively on the build host"
 
 t_case "the gate asks whether the SDK is USABLE, not merely runnable"
 t_assert_contains "${_flut_ok}" '[ -w "$d" ] || printf "UNWRITABLE' "flutter --version ran green for a whole ship while pub get could not write .dart_tool"

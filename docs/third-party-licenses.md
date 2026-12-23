@@ -126,9 +126,9 @@ receipt never certifies complete binary, licence or corresponding-source closure
 
 ## Maintaining this list
 
-Everything between the `generated:deps-table` markers is **generated**. Editing
-it by hand is lost on the next `sync_versions.py --write`; the two sections after
-the end marker are hand-written. The sources are:
+Everything between the `generated:deps-table` markers is **generated**. The next
+`sync_versions.py --write` undoes a hand edit. The two sections after the end
+marker are hand-written. Sources:
 
 | File | Holds |
 |---|---|
@@ -180,9 +180,8 @@ binary. The gate refuses a copyleft component without one:
 }
 ```
 
-`build_flags` matters more than it looks: FFmpeg is LGPL by default and becomes
-**GPLv3** because this project builds it `--enable-gpl --enable-version3`. The
-flags are the reason for the obligation, so they are recorded next to it.
+`build_flags` can change the licence: FFmpeg is LGPL by default and **GPLv3** here,
+because this project builds it `--enable-gpl --enable-version3`.
 
 ### If this repo patches it
 
@@ -217,7 +216,7 @@ PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
 
 ### What this list is NOT
 
-It is the **curated** half: components this project chooses and builds. It does
+It is the curated half: components this project chooses and builds. It does
 not enumerate transitive dependencies — the apt closure, cargo crates, Python
 wheels. Those come from an image scan; see [`sbom.md`](sbom.md) for how the two
 halves fit together and why neither is sufficient alone.
@@ -644,8 +643,9 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | PyTorch | v2.15.0 | [pytorch.org](https://pytorch.org/) | BSD-3-Clause |
 | TorchVision | v0.29.2 | [github.com/pytorch/vision](https://github.com/pytorch/vision) | BSD-3-Clause |
 | Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
+| Flutter SDK (riscv64, main) | d2ed487e5b1552fb14459160f83229151411779a | [github.com/flutter/flutter](https://github.com/flutter/flutter) | BSD 3-Clause |
 | flet-cli (`flet-build`, amd64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
-| Flet desktop and web client (built from client/, amd64 and arm64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| Flet desktop and web client (built from client/) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | Flet's CPython for Android (amd64 image) | 3.14.10 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
@@ -1008,12 +1008,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://github.com/zeromq/libzmq>
 - **Revision:** 4.3.5
 
-### Flet desktop and web client (built from client/, amd64 and arm64) — Linux Images
+### Flet desktop and web client (built from client/) — Linux Images
 
 - **Licence:** Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0
 - **Source:** <https://pub.dev/>
 - **Revision:** —
-- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
 
 ### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
 
@@ -1246,11 +1246,11 @@ Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 `licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
-because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, reached Bing's start page on
-2026-11-05. The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
+because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
+The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
-page the user accepts; a ZIP or MSIX only carries it, and whether a carried notice meets the terms'
-"agree to terms" condition is not settled by Microsoft's text. Downloading the runtime at install time
+page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
+that meets the "agree to terms" condition. Downloading the runtime at install time
 instead of shipping it avoids that question.
 
 - **CPack** (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both

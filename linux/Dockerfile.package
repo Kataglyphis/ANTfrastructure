@@ -11,7 +11,9 @@ ARG BUILD_MODE=native
 ARG TARGETPLATFORM
 ARG ARTIFACT_PLATFORM=${TARGETPLATFORM}
 ARG PACKAGE_BASE_STAGE=package-image
-# riscv64's chain passes its flutter stage for the engine store (CON70); other arches keep the empty default.
+# The runtime lane smokes the package image it built; the default smokes the stage, for a build by hand.
+ARG SMOKE_BASE=package
+# riscv64's chain names its flutter stage, whose SDK and engine the package takes (CON70); the default is the artifact's own SDK.
 ARG FLUTTER_ENGINE_FROM=flutter-engine-none
 ARG ENABLE_NVIDIA=false
 ARG ENABLE_AMD=false
@@ -76,12 +78,12 @@ FROM artifact-source AS slang-source-src
 LABEL kataglyphis.step=slang-source-dir
 RUN mkdir -p /opt/slang-source
 
-# The empty engine store the other arches copy; riscv64 names its flutter stage instead (CON70).
+# The artifact's SDK beside an empty engine store: Google hosts what the other arches need.
 FROM artifact-source AS flutter-engine-none
 LABEL kataglyphis.step=flutter-engine-none-dir
 RUN mkdir -p /opt/flutter-engine
 
-# COPY --from cannot expand a variable, so a global-ARG stage names the selected engine store.
+# COPY --from cannot expand a variable, so a global-ARG stage names the selected image.
 FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src
 
 
@@ -119,9 +121,7 @@ COPY --link --from=artifact-source /opt/acl /opt/acl
 # amd64 only, like the two above: docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin
 COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
-COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
-# The engine store the riscv64 Flet client builds against; empty elsewhere (install-flet-client.sh, CON70).
-COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine
+COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src /opt/flutter /opt/flutter
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
 COPY --link --from=artifact-source /opt/vulkan /opt/vulkan
 COPY --link --from=artifact-source /opt/gcc-${GCC_VERSION} /opt/gcc-${GCC_VERSION}
@@ -307,7 +307,7 @@ COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-tool
 COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/
 COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py /opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py
 COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scripts/06-packaging/python_app_deb_symbols.py /opt/scripts/06-packaging/
-COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py linux/scripts/06-packaging/python_app_deb_elf.py /opt/scripts/06-packaging/
+COPY --chmod=644 linux/scripts/06-packaging/python_app_deb_dynsym.py linux/scripts/06-packaging/python_app_deb_elf.py linux/scripts/06-packaging/elf-nodelete.py /opt/scripts/06-packaging/
 # The final install-deps.sh sources media_load_arch_flags from here.
 COPY --chmod=755 linux/scripts/03-media/core/ /opt/scripts/03-media/core/
 COPY --chmod=755 linux/scripts/05-frameworks/tvm.sh /opt/scripts/frameworks/tvm.sh
@@ -375,6 +375,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     --mount=type=bind,from=web-lane-tools-src,source=/opt/web-lane-tools,target=/tmp/wlt/artifact,ro \
     --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-bin-${TARGETARCH},sharing=locked \
     --mount=type=bind,from=artifact-source,source=/opt/python-cross/${TARGET_ARCH:-${TARGETARCH}},target=/opt/python-cross/${TARGET_ARCH:-${TARGETARCH}},ro \
+    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \
     set -euo pipefail; \
     bash /opt/scripts/packaging/setup-package-image.sh
 # No apt lists cleanup above: /var/lib/apt is a shared cache mount, never committed.
@@ -403,20 +405,22 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
         bash /opt/scripts/05-frameworks/deepstream.sh assert-absent; \
     fi
 
-# Both trees on every arch; an arch that records .flet-client-off leaves them empty. docs/consumer-image-contract.md#flets-desktop-and-web-client
+# docs/consumer-image-contract.md#flets-desktop-and-web-client
 ENV FLET_VIEW_PATH=/opt/flet-client/linux
 ENV FLET_WEB_PATH=/opt/flet-client/web
 LABEL kataglyphis.step=flet-client
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-client.sh,target=/tmp/fc/install-flet-client.sh,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=/tmp/fc/flet-client-trim.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-engine-mirror.py,target=/tmp/fc/flet-engine-mirror.py,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=/tmp/fc/flet-client.pubspec.lock,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flet-client.riscv64.pubspec.lock,target=/tmp/fc/flet-client.riscv64.pubspec.lock,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \
+    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     --mount=type=cache,target=/var/cache/flet-client-pub,id=flet-client-pub-${TARGETARCH} \
     --mount=type=tmpfs,target=/tmp/fc-work \
     set -euo pipefail; \
     TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
-      bash /tmp/fc/install-flet-client.sh
+      python3 -I /tmp/flutter-storage-mirror.py /opt/flutter-engine -- bash /tmp/fc/install-flet-client.sh
 
 # Slang newer than the Vulkan SDK's (riscv64's from the android stage), and googletest's source. docs/consumer-image-contract.md#slangc-and-googletest
 LABEL kataglyphis.step=pinned-dev-tools
@@ -443,7 +447,10 @@ LABEL org.opencontainers.image.title="Kataglyphis Package" \
       org.opencontainers.image.description="Runtime package image with assembled cross-compiled artifacts"
 
 # Smoke-only target; the real runtime wrapper is Dockerfile.torch's final stage.
-FROM package AS wrapper-smoke
+FROM ${SMOKE_BASE} AS wrapper-smoke
+
+# The parent is an image here, and its login SHELL does not have to survive the export.
+SHELL ["bash", "-c"]
 
 ARG TARGET_ARCH
 ARG TARGETARCH

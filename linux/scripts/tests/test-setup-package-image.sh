@@ -107,18 +107,51 @@ t_assert_ok test "$(_at wire_cargo_symlinks)" -lt "${_handover_at}"
 t_assert_contains "${_main}" 'hand_root_created_paths_to_runtime_user "${RUSTUP_HOME:?}" "${CARGO_HOME:?}"' \
   "both trees, or the half root re-installed stays unwritable at uid 1001"
 
+# drop_opencv_ort_links: the real loader over a real tree; see docs/onnxruntime-single-source.md#the-rules-on-linux
+_fn_src="$(t_fn_src "${SUBJECT}" drop_opencv_ort_links)" || exit 1
+
+# _ort_links <shell line that shapes the tree>: OpenCV's folder with links into a chain, then the step.
+_ort_links() {
+  local tmp; tmp="$(mktemp -d)"
+  mkdir -p "${tmp}/chain" "${tmp}/cv/lib"
+  : > "${tmp}/chain/libonnxruntime.so.1.31.1"; : > "${tmp}/cv/lib/libopencv_dnn.so.501"
+  (cd "${tmp}" && eval "$1")
+  OPENCV_PREFIX="${tmp}/cv" bash -c "set -eu; ${_fn_src}"$'\n''drop_opencv_ort_links; echo rc=0' 2>&1 | sed "s#${tmp}#TMP#g"
+  printf 'left=%s\n' "$(cd "${tmp}" && find cv chain ! -type d | LC_ALL=C sort | tr '\n' ' ')"
+  rm -rf "${tmp}"
+}
+
+t_case "OpenCV's folder names no ONNX Runtime, or a C++ program finds no provider library beside it"
+_out="$(_ort_links 'for n in libonnxruntime.so libonnxruntime.so.1 libonnxruntime.so.1.31.1; do ln -s "$PWD/chain/$n" cv/lib/; done')"
+t_assert_contains "${_out}" "rc=0" "links into the chain are what the media stage leaves"
+t_assert_eq "left=chain/libonnxruntime.so.1.31.1 cv/lib/libopencv_dnn.so.501 " "$(printf '%s\n' "${_out}" | grep '^left=')" \
+  "every link goes, dangling ones too; the chain's file and OpenCV's own stay"
+
+t_case "a real ONNX Runtime file in OpenCV's folder stops the stage"
+_out="$(_ort_links ': > cv/lib/libonnxruntime.so.1.25.1')"
+t_assert_contains "${_out}" "ERROR: TMP/cv/lib/libonnxruntime.so.1.25.1 is a second ONNX Runtime" "named, not removed"
+t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^rc=0')" "and the step fails"
+
+t_case "an OpenCV without any ONNX Runtime name is left alone"
+t_assert_contains "$(_ort_links ':')" "rc=0"
+
+t_case "main drops the links before the loader's folders are read"
+t_assert_ok test "$(_at drop_opencv_ort_links)" -lt "$(_at 03-media/final/configure-runtime.sh)"
+
 # bootstrap_flutter_sdk, with the real handover helper; see docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 _fn_src="$(t_fn_src "${SUBJECT}" bootstrap_flutter_sdk)" || exit 1
 _handover_src="$(t_fn_src "${SUBJECT}" hand_root_created_paths_to_runtime_user)" || exit 1
+_MIRROR="$(cd "${TESTS_DIR}/../06-packaging" && pwd)/flutter-storage-mirror.py"
 
 # A uid this test does NOT run as, so every fixture path reads as root-created.
 _UID_FOREIGN=1001; [ "$(id -u)" != 1001 ] || _UID_FOREIGN=1002
 
-# _flutter <bin/flutter present yes|no> <flutter rc> <flutter output> <RUNTIME_UID>: prints the output, then rc=<n>.
+# _flutter <bin/flutter present yes|no> <flutter rc> <flutter output> <RUNTIME_UID>: prints the output, rc=<n> and how flutter was started; FAKE_ARCH is the image's arch, FAKE_STORE a file in its engine store.
 _flutter() {
   local present="$1" flutter_rc="$2" flutter_out="$3" uid="$4"
   local tmp; tmp="$(mktemp -d)"
-  mkdir -p "${tmp}/bin"
+  mkdir -p "${tmp}/bin" "${tmp}/opt/flutter-engine"
+  [ -z "${FAKE_STORE:-}" ] || : > "${tmp}/opt/flutter-engine/${FAKE_STORE}"
   printf '#!/bin/sh\nprintf "chown %%s\\n" "$*"\n' > "${tmp}/bin/chown"
   chmod +x "${tmp}/bin/chown"
   if [ "${present}" = yes ]; then
@@ -131,26 +164,41 @@ _flutter() {
     : > "${tmp}/opt/flutter/bin/cache/dart-sdk/bin/dart"
     : > "${tmp}/opt/flutter/packages/flutter_tools/.dart_tool/package_config.json"
     : > "${tmp}/opt/flutter/packages/flutter/lib/material.dart"
-    printf '#!/bin/sh\nprintf "%%s\\n" "${FLUTTER_OUT}"; exit "${FLUTTER_RC}"\n' > "${tmp}/opt/flutter/bin/flutter"
+    printf '#!/bin/sh\necho "flutter $* from $(printenv FLUTTER_STORAGE_BASE_URL || echo Google)" > "%s"; printf "%%s\\n" "${FLUTTER_OUT}"; exit "${FLUTTER_RC}"\n' \
+      "${tmp}/started" > "${tmp}/opt/flutter/bin/flutter"
     chmod +x "${tmp}/opt/flutter/bin/flutter"
   fi
-  PATH="${tmp}/bin:${PATH}" FLUTTER_RC="${flutter_rc}" FLUTTER_OUT="${flutter_out}" RUNTIME_UID="${uid}" bash -c '
+  env -u FLUTTER_STORAGE_BASE_URL PATH="${tmp}/bin:${PATH}" IMG_ARCH="${FAKE_ARCH:-arm64}" \
+    FLUTTER_RC="${flutter_rc}" FLUTTER_OUT="${flutter_out}" RUNTIME_UID="${uid}" bash -c '
     set -eu
-    dpkg() { printf "arm64\n"; }
+    dpkg() { printf "%s\n" "${IMG_ARCH}"; }
     git() { printf "git %s\n" "$*"; }
     assert_elf_arch() { printf "assert_elf_arch %s\n" "$*"; }
     '"${_handover_src}"'
-    '"$(printf '%s\n' "${_fn_src}" | sed "s#/opt/flutter#${tmp}/opt/flutter#g")"'
+    '"$(printf '%s\n' "${_fn_src}" | sed -e "s#/opt/flutter#${tmp}/opt/flutter#g" -e "s#/tmp/flutter-storage-mirror.py#${_MIRROR}#g")"'
     bootstrap_flutter_sdk
     echo "rc=$?"' 2>&1 || echo "rc=$?"
+  if [ -f "${tmp}/started" ]; then cat "${tmp}/started"; fi
   rm -rf "${tmp}"
 }
 
-t_case "riscv64's empty /opt/flutter is a no-op"
-_out="$(_flutter no 0 "" "${_UID_FOREIGN}")"
-t_assert_eq "rc=0" "${_out}" "nothing to bootstrap, nothing printed"
+t_case "an image without the Flutter SDK is an error on every arch, not a silent skip (mutation)"
+for _a in amd64 arm64 riscv64; do
+  _out="$(FAKE_ARCH="${_a}" _flutter no 0 "" "${_UID_FOREIGN}")"
+  t_assert_contains "${_out}" "ERROR: no Flutter SDK at "
+  t_assert_contains "${_out}" "/opt/flutter on ${_a}; Dockerfile.sdk brings it, on riscv64 Dockerfile.flutter"$'\nrc=1' "the stage stops there and names who brings the SDK"
+done
+
+t_case "flutter's first start takes its downloads from the image's engine store, or from Google where that is empty (mutation)"
+t_needs "a POSIX Python" t_posix_python
+_out="$(FAKE_STORE=engine _flutter yes 0 "Flutter 3.51.0-1.0.pre" "${_UID_FOREIGN}")"
+t_assert_contains "${_out}" "flutter --suppress-analytics --version from http://127.0.0.1:" "riscv64's engine is on no public host"
+t_assert_contains "${_out}" "rc=0"
+_out="$(_flutter yes 0 "Flutter 3.51.0-1.0.pre" "${_UID_FOREIGN}")"
+t_assert_contains "${_out}" "flutter --suppress-analytics --version from Google" "amd64 and arm64 mount an empty store"
 
 t_case "a flutter that fails to bootstrap fails the stage and shows why"
+t_needs "a POSIX Python" t_posix_python
 _out="$(_flutter yes 1 "Downloading Dart SDK from Flutter engine ...
 curl: (6) Could not resolve host: storage.googleapis.com" "${_UID_FOREIGN}")"
 t_assert_contains "${_out}" "Could not resolve host" "flutter's own output is the diagnosis"
@@ -159,6 +207,7 @@ t_assert_contains "${_out}" "rc=1" "hard failure"
 t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^chown')" "no handover of a broken cache"
 
 t_case "a bootstrap that succeeds proves the Dart SDK's arch and hands EVERY root-created path over"
+t_needs "a POSIX Python" t_posix_python
 _out="$(_flutter yes 0 "Flutter 3.47.1 • channel stable • https://github.com/flutter/flutter.git
 Tools • Dart 3.13.1 • DevTools 2.60.0" "${_UID_FOREIGN}")"
 t_assert_contains "${_out}" "git config --system --add safe.directory" "root needs the safe.directory to read the uid-1001 checkout"
@@ -181,6 +230,7 @@ t_assert_eq 0 "$(printf '%s\n' "${_fn_src}" | grep -c -e '-exec chown')" \
   "a second copy of the find/chown drifts from the helper the size rule is proven against"
 
 t_case "a tree the runtime user already owns is not chowned at all"
+t_needs "a POSIX Python" t_posix_python
 _out="$(_flutter yes 0 "Flutter 3.47.1 • channel stable" "$(id -u)")"
 t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c '^chown')" \
   "a blanket chown -R would rewrite 716 MB of COPY --chown'd metadata into this layer on every arch"

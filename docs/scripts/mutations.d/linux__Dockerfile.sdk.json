@@ -46,5 +46,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
   "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "packaging.sdk-stage-installs-flutter-on-arm64",
+  "target": "linux/Dockerfile.sdk",
+  "find": "    if [ \"${TARGET_ARCH:-amd64}\" = \"riscv64\" ]; then \\\n        mkdir -p /opt/flutter; \\\n",
+  "replace": "    if [ \"${TARGET_ARCH:-amd64}\" != \"amd64\" ]; then \\\n        mkdir -p /opt/flutter; \\\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "an arch the sdk stage starts to skip needs a flutter stage of its own; the package would copy an empty directory"
  }
 ]

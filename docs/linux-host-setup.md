@@ -202,11 +202,11 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
   `Environment=`, because a user unit starts with systemd's PATH, which misses a
   `$HOME/.local` stack. The install refuses when either tool is not on PATH.
 - **Registry access** (GHCR) for pushing intermediate and final images
-- **Disk space**: far more than the ~50GB+ this line used to say. The chain's disk
-  preflight (`_chain_disk_preflight` in `build-cross-chain.sh`) budgets 60 GB per
-  arch for a run from `base` (40 GB from `media` on), plus the runtime lane's sum (165 GB amd64,
-  105 GB per other arch, plus a 40 GB floor; `CROSS_RUNTIME_LANE_GB`), and warns when free space is below the sum; the
-  runtime lane refuses to start without its share
+- **Disk space**: the chain's disk preflight (`_chain_disk_preflight` in `build-cross-chain.sh`)
+  budgets 60 GB per arch for a run from `base` (40 GB from `media` on), plus the runtime lane's
+  sum: 165 GB amd64, 105 GB per other arch, 50 GB for the acceptance of a publishing run and a
+  40 GB floor (`CROSS_RUNTIME_LANE_GB`). It warns when free space is below the sum. The runtime
+  lane refuses to start without its share
 - **Python 3** for digest resolution (`registry-digest.py`)
 
 ## Phase B — Container runtime host config

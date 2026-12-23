@@ -550,6 +550,73 @@
   ([why](docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file)). Two recipes.
 - The gate's message names both causes: a tree installed on the build host, or a vendor's archive.
 
+## 2026-12-22 — The disk watch sees the Windows drive below WSL
+
+- WSL's disk is one file on C:. On 2026-12-21 that drive ran full in the runtime lane while the guest still showed 188 GB
+  free, and 225 minutes were lost. Every disk check read the guest only.
+- The in-stage watch reads the Windows drive as well (`CROSS_HOST_DRIVE`, `/mnt/c`). When it falls below
+  `CROSS_DISK_GUARD_GB`, the watch frees in the guest what the drive lacks. The lane entry names a drive with less room
+  than the lane needs, and starts: unused room inside the disk file cannot be read from the guest.
+- The lane's need counts 50 GB for the image acceptance of a run that publishes the index. OxidANT's build tree alone took
+  49 GB there, while every wrapper was still local.
+- `reclaim-build-space.sh` says when nerdctl refuses to list the unused volumes. nerdctl 2.4.4 does, so the step had
+  never removed one and looked as if there were none.
+
+## 2026-12-22 — riscv64 gets Flutter and Flet's client, and the smoke gate grades the real package
+
+- The final gate of the last image run failed on riscv64: the image had no Flutter SDK and no Flet client. The engine
+  stage existed, but nothing put its result into the image, and its store could not start the tool. The owner decided:
+  no exemption, and `:latest` waits for both (CON70).
+- The engine store is laid out by the engine's content hash, the name the flutter tool asks for. What our build does
+  not make in full comes from Google's host, each file against a sha256 in the new `riscv64-engine.lock`: the riscv64
+  Dart SDK, the web SDK, `sky_engine`, `flutter_gpu`, the fonts, the Gradle wrapper and `engine_stamp.json`. So gn's
+  `--full-dart-sdk` and two ninja targets are gone. `relock-riscv64-engine.sh` prints the next lock.
+- The SDK holds the checkout's tracked files and its `.git`, without the x86-64 tools and the githooks setting that
+  gclient leaves there. HEAD carries the version as a tag, the only place the tool reads it from.
+- The package stage takes `/opt/flutter` from riscv64's flutter image. The store is mounted into the two RUNs that
+  start flutter and no longer ships (about 304 MB); `/opt/flutter` is about 1 GB on riscv64 after the first start. A
+  missing SDK stops the stage on every arch. It was a silent return, which is how the gap stayed hidden.
+- riscv64's Flet client has its own lock, `flet-client.riscv64.pubspec.lock`, because its Flutter pins a newer
+  `test_api` and `vector_math`. Its stamp names the Flutter commit. `.flet-client-off` is gone, and
+  `flutter-storage-mirror.py` replaces `flet-engine-mirror.py`.
+- The consumer contract re-checks each exemption by its own fact. `flatpak-runtimes` and `appimage-runtime` hung on
+  `flutter-sdk`, so shipping Flutter would have turned both red. `flet-client` is compared with
+  `FLUTTER_RISCV64_MAIN_COMMIT` on riscv64.
+- The package names riscv64's flutter image by digest, and the reuse key contains that digest. A wrapper built on
+  another engine is never reused.
+- The `wrapper-smoke` gate runs on the exported package image, the one the wrapper reads. It used to rebuild the whole
+  package from the base directory (905 s and 1306 s in the last lanes) and graded that sibling. With a stand-in image
+  on the host it takes 2 to 3 s, passes a good one, fails a bad one and leaves no image behind. Base's directory now
+  goes right after the package build, and the package's layout after the smoke verdict.
+- `verify-artifact-copy-parity.sh` also reads the COPYs from `flutter-engine-src`, the stage that picks the flutter
+  image.
+- A run that starts behind `flutter` now checks riscv64's flutter image as well. The resume check walked only the
+  parent line, so the package could be built on an outdated engine without a word.
+- The order test of the package stage reads each RUN by name. It compared two sorted line numbers, which can never
+  fail.
+- The licence list names riscv64's Flutter commit and its Flet lock, and the SBOM names the commit.
+- Measured under emulation in the current riscv64 image: the tool's first start takes 11.5 min from zero, 7.6 min with
+  resolved packages, and a second one 4 s. It starts offline as uid 1001. `flutter build linux --release` of Flet's
+  client takes 11.4 min.
+- A chain has built it from the pushed engine stage. Under emulation the desktop client took 14 min, the web client
+  10 min and the whole package stage 57 min, and riscv64's `wrapper-smoke` gate passed. Not proven: the final gates.
+
+## 2026-12-22 — The acceptance can pass again, and C++ programs can use DNNL
+
+- `image-acceptance.py` starts each consumer with `KATAGLYPHIS_IN_CONTAINER=1`. AccelerANTgine, OxidANT and WebDavClient
+  refuse a run without it since the container guard, so no image could have passed and `:latest` could not have moved.
+  A failed fetch of a consumer's sources is tried once more.
+- `/opt/opencv5/lib` names no ONNX Runtime in the image any more. `LD_LIBRARY_PATH` reads that folder, and ONNX Runtime
+  looks for its provider libraries beside the name the loader took, so an explicit DNNL session of a C++ program ended in
+  `Failed to load library /opt/opencv5/lib/libonnxruntime_providers_shared.so`. OpenCV, GStreamer and FFmpeg still find the
+  chain's file.
+- Our GCC's `libgomp.so.1` stays loaded. ONNX Runtime unloads DNNL with a program's last environment while OpenMP's threads
+  still run, so every real C++ program that had used DNNL crashed at its end ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)).
+- The amd64 smoke compiles and runs a C++ program on DNNL, and the contract row `ort-crate-env` reads where the loader takes
+  `libonnxruntime.so.1` from. AccelerANTgine's two DNNL tests fail in the amd64 image of 2026-12-22 and pass with both changes.
+- 23 files of the LiteRT.js payload were readable for root only, as npm packed them. The installer opens them for every user, the
+  package stage does so for each media payload it copies, and the media smoke checks the web payloads.
+
 ## 2026-12-21 — WSL compaction refuses a UNC-hosted entry point
 
 - The first rerun used `\\wsl.localhost\Ubuntu-26.04\home\jonas\ANTfrastructure-parser-fix` and shut down successfully, but Ubuntu restarted at 22:51:11 and the wait timed out after 120 s. diskpart and the final manage were not reached; the previous local-disk run had no such restart.

@@ -232,14 +232,6 @@
   "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
  },
  {
-  "id": "flet-build.package-copies-sdk-from-artifact-source",
-  "target": "linux/Dockerfile.package",
-  "find": "--from=artifact-source /opt/flutter /opt/flutter",
-  "replace": "--from=flutter-engine-none /opt/flutter /opt/flutter",
-  "test": "bash linux/scripts/tests/test-flet-client.sh",
-  "why": "riscv64's SDK reaches the package through artifact-source, which its media stage builds FROM flutter; an empty source ships none"
- },
- {
   "id": "gpu-runtime.provenance-copy-companion",
   "target": "linux/Dockerfile.package",
   "find": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/06-packaging/gpu_vendor_debs.py linux/scripts/lib/log-bootstrap.sh /tmp/",
@@ -248,19 +240,155 @@
   "why": "the payload copier runs the generator, and the generator imports the deb reader, so the package stage ships both beside it"
  },
  {
+  "id": "flet-build.package-copies-sdk-from-flutter-stage",
+  "target": "linux/Dockerfile.package",
+  "find": "--from=flutter-engine-src /opt/flutter /opt/flutter",
+  "replace": "--from=artifact-source /opt/flutter /opt/flutter",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's artifact holds no Flutter SDK; its flutter image is the only stage that brings one"
+ },
+ {
   "id": "flet-build.package-engine-from-variable",
   "target": "linux/Dockerfile.package",
-  "find": "COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine",
-  "replace": "COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine",
+  "find": "--chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src",
+  "replace": "--chown=${RUNTIME_UID}:${RUNTIME_UID} --from=${FLUTTER_ENGINE_FROM}",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "the Dockerfile frontend refuses variable expansion in COPY --from, so the package build fails before any gate runs"
  },
  {
+  "id": "flet-build.package-engine-mount-from-variable",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n    --mount=type=bind,from=flutter-engine-src,",
+  "replace": "    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n    --mount=type=bind,from=${FLUTTER_ENGINE_FROM},",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the frontend refuses a variable in a mount's from as well"
+ },
+ {
   "id": "flet-build.package-engine-from-stage-arg",
   "target": "linux/Dockerfile.package",
-  "find": "ARG PACKAGE_BASE_STAGE=package-image\n# riscv64's chain passes its flutter stage for the engine store (CON70); other arches keep the empty default.\nARG FLUTTER_ENGINE_FROM=flutter-engine-none\n",
-  "replace": "ARG PACKAGE_BASE_STAGE=package-image\n",
+  "find": "ARG FLUTTER_ENGINE_FROM=flutter-engine-none\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
-  "why": "without the global ARG, FROM ${FLUTTER_ENGINE_FROM} resolves to nothing and riscv64 loses its engine store"
+  "why": "without the global ARG, FROM ${FLUTTER_ENGINE_FROM} resolves to nothing and riscv64 loses its SDK and engine store"
+ },
+ {
+  "id": "flet-build.package-default-store-exists",
+  "target": "linux/Dockerfile.package",
+  "find": "LABEL kataglyphis.step=flutter-engine-none-dir\nRUN mkdir -p /opt/flutter-engine\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "amd64 and arm64 mount the default stage's store; without the directory their package build has nothing to mount"
+ },
+ {
+  "id": "flet-build.package-sdk-runtime-owned",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src /opt/flutter",
+  "replace": "COPY --link --from=flutter-engine-src /opt/flutter",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "flutter writes its own bin/cache; a root-owned SDK fails for the runtime user, or a chown copies it all into a second layer"
+ },
+ {
+  "id": "flet-build.package-engine-store-stays-out",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src /opt/flutter /opt/flutter\n",
+  "replace": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src /opt/flutter /opt/flutter\nCOPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "only the build reads the archives; copied, they ship as hundreds of dead megabytes in the riscv64 image"
+ },
+ {
+  "id": "flet-build.package-setup-sees-engine-store",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n",
+  "replace": "    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the mirror looks for the store at this path; without the mount the SDK's first start fails on every arch"
+ },
+ {
+  "id": "flet-build.package-setup-sees-mirror",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n",
+  "replace": "    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "setup-package-image.sh starts flutter through this file"
+ },
+ {
+  "id": "flet-build.package-client-sees-engine-store",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n",
+  "replace": "    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro \\\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the client build downloads the GTK and web engine from this store"
+ },
+ {
+  "id": "flet-build.package-client-on-the-mirror",
+  "target": "linux/Dockerfile.package",
+  "find": "python3 -I /tmp/flutter-storage-mirror.py /opt/flutter-engine -- bash /tmp/fc/install-flet-client.sh",
+  "replace": "bash /tmp/fc/install-flet-client.sh",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a riscv64 client built outside the mirror asks Google for an engine it does not host"
+ },
+ {
+  "id": "flet-build.package-client-riscv64-lock-mounted",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/flet-client.riscv64.pubspec.lock,target=/tmp/fc/flet-client.riscv64.pubspec.lock,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's installer finds no lock and fails hours into the emulated package stage"
+ },
+ {
+  "id": "flet-build.package-copies-sdk-from-artifact-source",
+  "target": "linux/Dockerfile.package",
+  "find": "--from=flutter-engine-src /opt/flutter /opt/flutter\n",
+  "replace": "--from=artifact-source /opt/flutter /opt/flutter\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "riscv64's artifact holds an empty /opt/flutter, so its image would ship no SDK"
+ },
+ {
+  "id": "flet-build.package-default-sdk-is-the-artifact",
+  "target": "linux/Dockerfile.package",
+  "find": "FROM artifact-source AS flutter-engine-none\n",
+  "replace": "FROM ${BASE_IMAGE} AS flutter-engine-none\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "amd64 and arm64 take their SDK through this stage; on any other image they ship none"
+ },
+ {
+  "id": "flet-build.package-engine-store-beside-its-sdk",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "replace": "    --mount=type=bind,from=flutter-engine-none,source=/opt/flutter-engine,target=/opt/flutter-engine,ro \\\n    --mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "an empty store sends riscv64's first start to Google's host, which has no riscv64 engine"
+ },
+ {
+  "id": "flet-build.package-client-on-every-arch",
+  "target": "linux/Dockerfile.package",
+  "find": "    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub ",
+  "replace": "    if [ \"${TARGET_ARCH:-${TARGETARCH}}\" = riscv64 ]; then exit 0; fi; \\\n    TMPDIR=/tmp/fc-work PUB_CACHE=/var/cache/flet-client-pub ",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "the final gate asks riscv64 for the client as it asks the other arches, so a package step that skips it is found hours later"
+ },
+ {
+  "id": "runtime-smoke.stage-from-smoke-base",
+  "target": "linux/Dockerfile.package",
+  "find": "FROM ${SMOKE_BASE} AS wrapper-smoke",
+  "replace": "FROM package AS wrapper-smoke",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "the gate would build the whole package once more and grade that sibling, not the package that ships"
+ },
+ {
+  "id": "runtime-smoke.stage-default-is-package",
+  "target": "linux/Dockerfile.package",
+  "find": "ARG SMOKE_BASE=package\n",
+  "replace": "ARG SMOKE_BASE=package-image\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "a wrapper-smoke build by hand would grade the half-assembled stage below the package"
+ },
+ {
+  "id": "chrome-emulator.chrome-is-the-last-run",
+  "target": "linux/Dockerfile.package",
+  "find": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\n",
+  "replace": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\nRUN true\n",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "every step after Chrome's is rebuilt by a Chrome bump, and the old order test compared two sorted line numbers"
  }
 ]

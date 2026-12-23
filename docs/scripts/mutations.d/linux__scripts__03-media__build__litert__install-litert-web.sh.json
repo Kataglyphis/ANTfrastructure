@@ -142,5 +142,13 @@
   "replace": "_npm_python_quiet _npm_digest_python",
   "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
   "why": "Prefix aliases retain original enclosing package arguments separately from interpreter arguments."
+ },
+ {
+  "id": "lib.litert-web-readable",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  chmod -R a+rX \"${dest}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "the media stage's own smoke refuses a web payload its user cannot read, at the end of an hours-long stage"
  }
 ]
