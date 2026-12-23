@@ -137,6 +137,35 @@ class BrowserSmokeTests(unittest.TestCase):
             suite.page_errors = ["a thrown /webrtc-ws error"]
             self.assertTrue(suite.report_console_logs())
 
+    def test_a_page_loads_to_the_end_before_the_next_one_opens(self) -> None:
+        # Firefox reports a fetch that leaving the page cuts off as an error of the app.
+        calls: list[str] = []
+
+        class FakePage:
+            url = ""
+
+            def goto(self, url: str, **_kwargs: object) -> None:
+                self.url = url
+                calls.append(url)
+
+            def wait_for_load_state(self, state: str, **_kwargs: object) -> None:
+                calls.append(state)
+
+        suite = self.make_suite()
+        suite.routes = ["/a", "/b"]
+        with patch.object(smoke.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            suite.test_navigation(FakePage(), "http://x")
+        self.assertEqual(["networkidle", "http://x/a", "networkidle", "http://x/b"], calls)
+
+    def test_a_page_that_never_goes_quiet_is_a_warning(self) -> None:
+        def busy(_state: str, **_kwargs: object) -> None:
+            raise PlaywrightError("Timeout 15000ms exceeded.")
+
+        suite = self.make_suite()
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.wait_for_network(types.SimpleNamespace(url="http://x/a", wait_for_load_state=busy))
+        self.assertEqual((0, 1), (suite.results["failed"], suite.results["warnings"]))
+
 
 unittest.main(verbosity=2)
 PY

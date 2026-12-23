@@ -206,6 +206,17 @@ class E2ETestSuite:
             timeout=timeout,
         )
 
+    def wait_for_network(self, page: Page) -> None:
+        try:
+            page.wait_for_load_state("networkidle", timeout=15000)
+        except PlaywrightError as exc:
+            self.log_warn(f"Still loading: {page.url}", str(exc)[:100])
+
+    def open_page(self, page: Page, url: str, timeout: float = 30000) -> None:
+        # Firefox reports a fetch that leaving the page cuts off as an error of the app.
+        self.wait_for_network(page)
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+
     def test_navigation(self, page: Page, base_url: str) -> None:
         print("\n📍 Navigation & Routing Tests")
         routes = [(route, route) for route in self.routes] if self.routes else [
@@ -218,7 +229,7 @@ class E2ETestSuite:
 
         for route, name in routes:
             try:
-                page.goto(f"{base_url}{route}", wait_until="domcontentloaded", timeout=15000)
+                self.open_page(page, f"{base_url}{route}", timeout=15000)
                 time.sleep(2)
                 current_url = page.url
                 if route in current_url or (route == "/" and current_url.rstrip("/") == base_url):
@@ -237,7 +248,7 @@ class E2ETestSuite:
             (1920, 1080, "Full HD"),
         ]
 
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url)
         self.wait_for_flutter(page)
 
         for width, height, name in viewports:
@@ -256,7 +267,7 @@ class E2ETestSuite:
 
     def test_assets_and_rendering(self, page: Page, base_url: str) -> None:
         print("\n🖼️  Asset & Rendering Tests")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url)
         try:
             page.wait_for_function(
                 """
@@ -332,7 +343,7 @@ class E2ETestSuite:
 
     def test_performance(self, page: Page, base_url: str) -> None:
         print("\n⚡ Performance Metrics")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url)
         self.wait_for_flutter(page)
 
         try:
@@ -378,7 +389,7 @@ class E2ETestSuite:
 
     def test_ui_interactions(self, page: Page, base_url: str) -> None:
         print("\n🎨 UI Interaction Tests")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url)
 
         try:
             page.wait_for_function(
@@ -542,6 +553,7 @@ class E2ETestSuite:
                 self.test_performance(page, base_url)
                 self.test_ui_interactions(page, base_url)
 
+                self.wait_for_network(page)
                 page.screenshot(path=self.screenshot_path)
                 print(f"\n📸 Screenshot saved to: {self.screenshot_path}")
 

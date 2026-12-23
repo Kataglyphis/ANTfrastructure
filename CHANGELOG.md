@@ -60,6 +60,12 @@
 - No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
   `cross-meson.sh`.
 
+## 2026-12-23 — the console capture lets a page finish loading
+
+- `flutter_capture_console_errors.py` opened the next page after a fixed two seconds. Firefox reports a fetch that this
+  cuts off as an error of the app, so OmniAccelerANT's web lane went red. The capture now waits until the network is
+  quiet, for up to 15 seconds; a page that stays busy is a warning.
+
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 
 - From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
