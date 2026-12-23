@@ -368,8 +368,8 @@ t_assert_contains "${_out}" "-CSDK/source/DirectXShaderCompiler/cmake/caches/Pre
 t_assert_contains "${_out}" "-DLLVM_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/llvm-tblgen"
 t_assert_contains "${_out}" "-DCLANG_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/clang-tblgen" \
   "an LLVM 3.7 fork: both generators must EXECUTE on the build host"
-t_assert_contains "${_out}" "-DHLSL_INCLUDE_TESTS=OFF -CSDK/" \
-  "DXC flags changed (its own SPIRV-Tools copy keeps -Werror since SPIRV-Tools#6807)"
+t_assert_eq "0" "$(printf '%s' "${_out}" | grep -c SPIRV_WERROR || true)" \
+  "DXC's own SPIRV-Tools copy keeps -Werror since SPIRV-Tools#6807"
 
 t_case "dxc without host tblgens says so instead of passing an empty path"
 _target_sources DirectXShaderCompiler
@@ -577,8 +577,8 @@ mkdir "${_host}/bin"
 for _c in gcc g++ ../vulkansdk; do t_write_exec_stub "${_host}/bin/${_c}"; done
 echo 'echo "during=$CC $CXX"' >> "${_host}/vulkansdk"
 for _sudo in "" _strict_sudo; do
-  _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" CC=cross-gcc CXX=cross-g++ bash -c '
-    set -euo pipefail
+  _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" bash -c '
+    set -euo pipefail; CC=cross-gcc CXX=cross-g++
     tee() { cat >/dev/null; }; _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
     _strict_sudo() {
       if [ "$1" = tee ]; then "$@"; return; fi
