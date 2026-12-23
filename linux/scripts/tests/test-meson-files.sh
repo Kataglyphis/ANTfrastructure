@@ -18,8 +18,8 @@ cross_target_rust_triple() { printf test-rust-target; }
 cross_target_arch() { printf arm64; }
 cross_target_cpu_family() { printf aarch64; }
 cross_target_cpu() { printf armv8; }
-make_meson_cross_rust_wrapper() { printf '%s' "$1"; }
 make_host_compiler_wrapper() { printf '%s' "$1"; }
+rustc() { :; }
 build_deb_multiarch_triplet() { printf host-linux-gnu; }
 resolve_build_gcc_tool() {
   case "$1" in
@@ -29,13 +29,12 @@ resolve_build_gcc_tool() {
 }
 
 t_case "cross-file emission preserves the target compiler and search paths"
-export MESON_RUST_TOOLCHAIN_DIR="${WORK}/rust"
 ensure_meson_cross_file "${WORK}/cross.ini"
 out="$(cat "${MESON_CROSS_FILE}")"
 for field in "c = 'target-cc'" "cpp = 'target-cxx'" "ar = 'target-ar'" \
   "strip = 'target-strip'" "pkg_config_libdir = '/target/pkgconfig'" \
   "CMAKE_LIBRARY_ARCHITECTURE = 'test-linux-gnu'" "cpu_family = 'aarch64'" \
-  "cpu = 'armv8'" "rust = '${WORK}/rust/rustc-arm64'"; do
+  "cpu = 'armv8'" "rust = ['rustc', '--target', 'test-rust-target']"; do
   t_assert_contains "${out}" "${field}"
 done
 

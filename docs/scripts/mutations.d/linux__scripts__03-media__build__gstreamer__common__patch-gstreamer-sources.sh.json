@@ -5,7 +5,7 @@
   "find": "  if [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ]; then\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"\n  fi",
   "replace": "  [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ] && \\\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"",
   "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
-  "why": "the last guarded patch decides the function's status, and both call sites invoke it bare under set -euo pipefail, so a tree without gst-devtools would abort the GStreamer build"
+  "why": "the last guarded patch decides the function's status, and its call site invokes it bare under set -euo pipefail, so a tree without gst-devtools would abort the GStreamer build"
  },
  {
   "id": "gst-validate-ssim.patch-wired",

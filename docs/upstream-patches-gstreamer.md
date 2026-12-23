@@ -21,8 +21,6 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | gstreamer/gstreamer | the lame probe requires the library | `linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch` | required | a sysroot with `lame.h` but no `libmp3lame` fails at link | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
-| [8](#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags-withdrawn) | gstreamer/gstreamer | cargo wrapper prepends `RUSTFLAGS` | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch` | workaround | nothing: upstream merges `RUSTFLAGS`; ours doubles each flag | withdrawn; still applied | n/a: withdrawn; goes with 9 | delete with 9 |
-| [9](#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo-withdrawn) | gstreamer/gstreamer | `CARGO_BUILD_TARGET` forwarded to cargo | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch`, `linux/scripts/patches/gstreamer/004-meson-build-cargo-build-target.patch` | workaround | the cross target misses cargo while `cross-meson.sh` hides it | withdrawn; still applied | n/a: withdrawn; leaves when `cross-meson.sh` passes the target | put `--target` in the meson `rust` list, delete 003 and 004 |
 | [10](#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 header includes | `linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch`, `linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch` | required | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [11](#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 cascade elements removed | `linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch` | workaround | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; upstream keeps the elements | GSTREAMER_VERSION 1.29.3 or later | drop after the bump; three elements return |
 | [12](#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream) | gstreamer/gstreamer | gst-libav defines codec IDs FFmpeg 8 removed | `linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch` | required | gst-libav fails to compile against FFmpeg 8 | fixed-upstream; [gstreamer/gstreamer!12217](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12217) merged; in 1.28.6, not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
@@ -64,34 +62,6 @@ have_lame is set from cc.has_header_symbol() alone; lame_dep is looked up and
 then never consulted. On a sysroot that carries lame/lame.h but no linkable
 libmp3lame the plugin is configured and fails at link.
 ```
-
-## 8. gst-plugins-rs: the cargo wrapper clobbers `RUSTFLAGS` (withdrawn)
-
-Part of `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch`. Do not file it.
-`cargo_wrapper.py` already folds the caller's `RUSTFLAGS` into `rust_flags` before it writes them
-back, so nothing is clobbered:
-
-```python
-rust_flags = rustc_cmdline[1:] + shlex.split(env.get('RUSTFLAGS', ''))  # caller's flags
-...
-env['RUSTFLAGS'] = shlex_join(rust_flags)                               # written back merged
-```
-
-Our patch prepends `env['RUSTFLAGS']` to a list that already holds it, so every flag appears twice.
-It is harmless, and it should leave our tree with entry 9.
-
-## 9. gst-plugins-rs: `CARGO_BUILD_TARGET` never reaches cargo (withdrawn)
-
-The second half of `003-cargo-wrapper-cross-rust-target.patch`, and
-`004-meson-build-cargo-build-target.patch`. Do not file these either: upstream has a working
-mechanism, and our build bypasses it.
-
-`gst-plugins-rs/meson.build` forwards meson's own compiler command as `RUSTC`, and `cargo_wrapper.py`
-pulls `--target <triple>` back out of it. In a meson cross build `rustc.cmd_array()` carries the
-triple. Ours does not, because `cross-meson.sh` writes `rust = '<wrapper script>'`, a wrapper that
-adds `--target` inside itself. Meson accepts a list for a binary, so
-`rust = ['<rustc>', '--target', '<triple>']` puts the triple where upstream looks. Do that, confirm the
-cross target, then delete `003` and `004`.
 
 ## 10. GStreamer: OpenCV 5 moved symbols into new headers (fixed upstream)
 
