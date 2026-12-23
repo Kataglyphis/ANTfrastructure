@@ -306,6 +306,18 @@ function New-CmakeProductState {
     }
 }
 
+# A cross build makes only Build.CrossConfigurations, and the benchmarks' one only without the benchmarks.
+function Assert-CmakeProductCrossSelection([pscustomobject]$Product) {
+    $cross = @(Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigurations')
+    $benchmarks = Get-ConfigValue -Config $Product.Settings -Path 'Benchmarks.Row'
+    $skipPerf = [bool]$Product.Options['SkipPerfTests']
+    $refused = @($Product.Requested | Where-Object { $cross -notcontains $_ -or ($_ -eq $benchmarks -and -not $skipPerf) })
+    if ($refused.Count -eq 0) { return }
+    $builds = @($cross | ForEach-Object { if ($_ -eq $benchmarks) { "$_ with -SkipPerfTests" } else { $_ } })
+    $list = if ($builds.Count) { $builds -join ', ' } else { 'no configuration' }
+    throw "-TargetArch $($Product.Arch) builds $list, not $($refused -join ', ') (third_party/ANTfrastructure/docs/windows-cross-builds.md)."
+}
+
 <#
 .SYNOPSIS
     Refuses a run the settings cannot carry, before the log opens.
@@ -328,15 +340,7 @@ function Assert-CmakeProductSelection {
     if ($Product.Options['Coverage'] -and ($Product.IsCross -or $Product.Options['SkipTests'])) {
         throw "-Coverage profiles the test run on this host, so it takes neither a cross -TargetArch nor -SkipTests"
     }
-    if (-not $Product.IsCross) { return }
-    $cross = @(Get-CmakeProductList -Config $Product.Settings -Path 'Build.CrossConfigurations')
-    $benchmarks = Get-ConfigValue -Config $Product.Settings -Path 'Benchmarks.Row'
-    $skipPerf = [bool]$Product.Options['SkipPerfTests']
-    $refused = @($Product.Requested | Where-Object { $cross -notcontains $_ -or ($_ -eq $benchmarks -and -not $skipPerf) })
-    if ($refused.Count -eq 0) { return }
-    $builds = @($cross | ForEach-Object { if ($_ -eq $benchmarks) { "$_ with -SkipPerfTests" } else { $_ } })
-    $list = if ($builds.Count) { $builds -join ', ' } else { 'no configuration' }
-    throw "-TargetArch $($Product.Arch) builds $list, not $($refused -join ', ') (third_party/ANTfrastructure/docs/windows-cross-builds.md)."
+    if ($Product.IsCross) { Assert-CmakeProductCrossSelection $Product }
 }
 
 function New-CmakeProductStep([string]$Name, [string]$Kind, [string]$Row = '', [bool]$Critical = $false) {
@@ -371,17 +375,10 @@ function Get-CmakeProductProducerSteps([pscustomobject]$Product) {
     if ($Product.StageTests) { New-CmakeProductStep "Stage tests ($($Product.Arch))" 'StageTests' $row $true }
 }
 
-function Get-CmakeProductRowSteps([pscustomobject]$Product, [string]$Name) {
+function Get-CmakeProductCheckSteps([pscustomobject]$Product, [string]$Name) {
     $options = $Product.Options
-    $row = $Product.Rows[$Name]
     $native = -not $Product.IsCross
     $owns = { param($Path) (Get-ConfigValue -Config $Product.Settings -Path $Path) -eq $Name }
-    New-CmakeProductStep "Configure/Build: $($row.Preset)$(if ($Product.IsCross) { " (cross, $($Product.Arch))" })" 'RowBuild' $Name $row.Critical
-    if ($options['PgoTrain']) {
-        New-CmakeProductStep "PGO training: $Name" 'PgoTrain' $Name $true
-        if ($Product.FastRoot) { New-CmakeProductStep "Sync $Name artifacts" 'Sync' $Name }
-        return
-    }
     # Non-critical, so a red census still lets every later build, package and stage run.
     if ($options['WarningCensus']) { New-CmakeProductStep "Warning census (windows-$($Product.PackageArch)-$Name)" 'Census' $Name }
     if (-not $options['SkipTidy'] -and (& $owns 'ClangTidy.Row')) { New-CmakeProductStep 'clang-tidy (Src)' 'Tidy' $Name (Test-CmakeProductCriticalGate $Product 'ClangTidy') }
@@ -389,7 +386,17 @@ function Get-CmakeProductRowSteps([pscustomobject]$Product, [string]$Name) {
     if ($native -and -not $options['SkipTests'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Tests: $Name" 'Tests' $Name (Test-CmakeProductCriticalGate $Product 'Tests') }
     if ($options['Coverage'] -and (& $owns 'Tests.Row')) { New-CmakeProductStep "Coverage: $Name" 'Coverage' $Name (Test-CmakeProductCriticalGate $Product 'Coverage') }
     if ($native -and -not $options['SkipPerfTests'] -and (& $owns 'Benchmarks.Row')) { New-CmakeProductStep 'Benchmarks' 'Benchmarks' $Name (Test-CmakeProductCriticalGate $Product 'Benchmarks') }
-    if ($Name -eq $Product.ProductRow) { Get-CmakeProductProducerSteps $Product }
+}
+
+function Get-CmakeProductRowSteps([pscustomobject]$Product, [string]$Name) {
+    $row = $Product.Rows[$Name]
+    New-CmakeProductStep "Configure/Build: $($row.Preset)$(if ($Product.IsCross) { " (cross, $($Product.Arch))" })" 'RowBuild' $Name $row.Critical
+    if ($Product.Options['PgoTrain']) {
+        New-CmakeProductStep "PGO training: $Name" 'PgoTrain' $Name $true
+    } else {
+        Get-CmakeProductCheckSteps $Product $Name
+        if ($Name -eq $Product.ProductRow) { Get-CmakeProductProducerSteps $Product }
+    }
     if ($Product.FastRoot) { New-CmakeProductStep "Sync $Name artifacts" 'Sync' $Name }
 }
 

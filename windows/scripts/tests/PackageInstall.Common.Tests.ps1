@@ -10,7 +10,7 @@ BeforeAll {
     $script:Module = 'WindowsPackageInstall.Common'
     # Pester mocks a command only where it exists, and these are Windows' own.
     foreach ($name in 'Add-AppxPackage', 'Get-AppxPackage', 'Remove-AppxPackage', 'Import-Certificate', 'Get-AuthenticodeSignature') {
-        if (-not (Get-Command $name -ErrorAction Ignore)) { Set-Item "function:global:$name" { [CmdletBinding()] param([string]$Path, [string]$LiteralPath, [string]$Name, [string]$FilePath, [string]$CertStoreLocation, [Parameter(ValueFromPipeline)]$Package) $null = $PSBoundParameters } }
+        if (-not (Get-Command $name -ErrorAction Ignore)) { Set-Item "function:global:$name" { [CmdletBinding()] param([string]$Path, [string]$LiteralPath, [string]$Name, [string]$FilePath, [string]$CertStoreLocation, [Parameter(ValueFromPipeline)]$Package) process { $null = $PSBoundParameters } } }
     }
     $script:Program = if ($IsWindows) { 'bin/app.cmd' } else { 'bin/app' }
 

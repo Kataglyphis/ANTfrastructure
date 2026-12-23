@@ -159,6 +159,14 @@
 - `verify-elf-hardening.sh --in` also takes a path pattern, such as `'site-packages/x/*.so:library:no-fortify'`.
   It grades every module on it, and a package without one fails.
 
+## 2026-12-23 — Pull requests run the strict PowerShell lint
+
+- The new gate `powershell-lint` runs the Windows lane's analyzer and complexity limits over the PowerShell files a
+  branch changes, and over all of them when the rules or the analyzer's version change. That lane runs nightly and
+  stops at its first finding, so three of the last six nights ran no Pester suite.
+- The seven warnings and three complexity findings on `develop` are fixed.
+- CON361 is done: AccelerANTgine's Release build on `develop` reads the profile its training workflow wrote.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or

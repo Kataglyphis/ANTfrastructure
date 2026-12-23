@@ -4,8 +4,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 NERDCTL_BIN="${NERDCTL_BIN:-nerdctl}"
-# The mutation gate and the suite run are T2; cmake-presets reads a PowerShell module, and the image has no pwsh.
-T1_SKIP="mutations,script-tests,cmake-presets"
+# The mutation gate and the suite run are T2; the last two run PowerShell, and the image has no pwsh.
+T1_SKIP="mutations,script-tests,cmake-presets,powershell-lint"
 
 err() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 

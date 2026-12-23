@@ -69,8 +69,8 @@ The slim and gates smokes share their row helpers (`smoke_row`, `smoke_rows_verd
 The smoke proves that each tool is there. It cannot prove that the gates need nothing else.
 `check-gates-image.sh [--platform P] <image>` runs `preflight.sh` inside the image with
 `--network none` and `UV_OFFLINE=1`, over a fresh commit of the checkout's `HEAD` on an empty
-base. It skips `mutations` and `script-tests`, which are T2, and `cmake-presets`, whose reader is
-a PowerShell module: without pwsh that gate runs on the bare runner. A gate that needs a tool the image lacks then tries to download it
+base. It skips `mutations` and `script-tests`, which are T2, and `cmake-presets` and
+`powershell-lint`, which run PowerShell: without pwsh those gates run on the bare runner. A gate that needs a tool the image lacks then tries to download it
 and fails. Only `pkg-names` degrades to a loud SKIP offline, by its own design.
 
 The run uses `--user 0:0`: under rootless nerdctl, root in the container is the host user, the
