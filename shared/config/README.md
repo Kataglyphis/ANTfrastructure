@@ -87,9 +87,9 @@ registration and device-selection contract lives in
 `python-wheel-rewrite` also uses this exact-copy mechanism: its canonical source is
 `shared/python/kataglyphis_wheel.py`, copied to `build_support/kataglyphis_wheel.py` in
 WebDavClient and OrchestrANT. A standalone sdist cannot import a hub submodule. Both
-packages include the helper in their sdist. It holds the clang setup, the Cython directives,
-both setuptools commands and an atomic wheel rewrite; module selection and metadata stay
-local. Its checks are `linux/scripts/tests/test-wheel-rewrite.sh`.
+sdists include the helper. It holds the clang setup, the Cython directives, the Linux
+hardening, both setuptools commands and an atomic wheel rewrite; module selection and
+metadata stay local. Its checks are `linux/scripts/tests/test-wheel-rewrite.sh`.
 
 Edit it **here**, then run `-Write` in each consumer and commit both. Editing a
 consumer's copy directly is what the check exists to catch.

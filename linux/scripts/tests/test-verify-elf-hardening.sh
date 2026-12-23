@@ -115,6 +115,27 @@ cp "${WORK}/twice/tree/usr/bin/app" "${WORK}/twice/tree/usr/lib/app/app"
 t_assert_contains "$(_gate --in "${WORK}/twice/app.AppImage" -- app)" "app.AppImage: not exactly one ELF named app"
 t_assert_rc 1 bash "${GATE}" --in "${WORK}/twice/app.AppImage" -- app
 
+t_case "a path pattern grades every ELF on it, and fails where a package has none"
+_pack modules app
+modules="${WORK}/modules/tree/usr/lib/app/modules"
+mkdir -p "${modules}/sub"
+cp "${WORK}/libfixture.so" "${modules}/a.so"
+cp "${WORK}/libfixture.so" "${modules}/sub/b.so"
+printf 'no ELF\n' > "${modules}/c.so"
+out="$(_gate --in "${WORK}/modules/app.AppImage" -- app 'app/modules/*.so:library')"
+t_assert_contains "${out}" "hardening ok: app.AppImage/usr/lib/app/modules/a.so: RELRO BIND_NOW __stack_chk_fail __"
+t_assert_contains "${out}" "hardening ok: app.AppImage/usr/lib/app/modules/sub/b.so: RELRO BIND_NOW __stack_chk_fail __"
+t_assert_contains "${out}" "hardening: 3 ELF file(s) passed"
+_build weak.so library -Wl,-z,lazy
+for weak in a.so sub/b.so; do
+  cp "${WORK}/libfixture.so" "${modules}/a.so"
+  cp "${WORK}/libfixture.so" "${modules}/sub/b.so"
+  cp "${WORK}/weak.so" "${modules}/${weak}"
+  t_assert_contains "$(_gate --in "${WORK}/modules/app.AppImage" -- 'app/modules/*.so:library')" "hardening FAIL: app.AppImage/usr/lib/app/modules/${weak}: no BIND_NOW"
+done
+t_assert_contains "$(_gate --in "${WORK}/modules/app.AppImage" "${WORK}/good/app.deb" -- 'app/modules/*.so:library')" "hardening FAIL: app.deb: no ELF on app/modules/*.so"
+t_assert_rc 1 bash "${GATE}" --in "${WORK}/good/app.deb" -- 'app/modules/*.so:library'
+
 t_case "a package that is missing, broken or of another kind fails, so a pattern that matches nothing cannot pass"
 printf 'broken\n' > "${WORK}/broken.deb"
 out="$(_gate --in "${WORK}"/none/*.tar.gz "${WORK}/broken.deb" "${WORK}/app" "${WORK}/good/app.deb" -- app)"

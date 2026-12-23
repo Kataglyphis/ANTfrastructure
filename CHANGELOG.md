@@ -135,6 +135,13 @@
   step. AccelerANTgine's first nightly training stopped with `0xC0000135`: its benchmark lies beside `bin\`, which holds
   the engine, ONNX Runtime and GStreamer.
 
+## 2026-12-23 — Compiled Python modules are hardened like the C++ programs
+
+- `kataglyphis_wheel.py` builds Linux modules with a stack protector, `-z now` and `_FORTIFY_SOURCE`, as `Hardening.cmake`
+  does for C++. OrchestrANT's 101 modules had none of them. They grow by 0.4 % and run as fast as before.
+- `verify-elf-hardening.sh --in` also takes a path pattern, such as `'site-packages/x/*.so:library:no-fortify'`.
+  It grades every module on it, and a package without one fails.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or

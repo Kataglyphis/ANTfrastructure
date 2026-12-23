@@ -64,28 +64,35 @@ check_elf() {
   if [[ ${failures} -eq ${before} ]]; then printf 'hardening ok: %s:%s\n' "${label}" "${verdict}"; fi
 }
 
-# Usage: package_elf ROOT NAME; the one ELF of that name, for a launcher script of the same name does not count.
-package_elf() {
+# Usage: find_elfs ROOT TEST PATTERN; sets elfs to the ELF files find's TEST takes, for a launcher script of the same name does not count.
+find_elfs() {
   local candidate
-  local -a found=()
+  elfs=()
   while IFS= read -r -d '' candidate; do
-    if readelf -h "${candidate}" > /dev/null 2>&1; then found+=("${candidate}"); fi
-  done < <(find "$1" -type f -name "$2" -print0)
-  [[ ${#found[@]} -eq 1 ]] || return 1
-  printf '%s\n' "${found[0]}"
+    if readelf -h "${candidate}" > /dev/null 2>&1; then elfs+=("${candidate}"); fi
+  done < <(find "$1" -type f "$2" "$3" -print0)
 }
 
-# Usage: check_spec SPEC [PACKAGE ROOT]; a file, or the ELF of that name in an unpacked package.
+# Usage: check_spec SPEC [PACKAGE ROOT]; a file, or in an unpacked package the ELF of that name or every ELF on a path pattern.
 check_spec() {
-  local file name kind fortify
+  local file name kind fortify label
+  local -a elfs=()
   IFS=: read -r name kind fortify <<< "$1"
-  file="${name}"
-  graded=$((graded + 1))
-  if [[ $# -gt 1 ]]; then
-    file="$(package_elf "$3" "${name}")" || { fail "$2: not exactly one ELF named ${name}"; return 0; }
+  if [[ $# -eq 1 ]]; then
+    [[ -f "${name}" ]] || { fail "${name}: no such file"; return 0; }
+    elfs=("${name}")
+  elif [[ "${name}" == */* ]]; then
+    find_elfs "$3" -path "*/${name}"
+    [[ ${#elfs[@]} -gt 0 ]] || { fail "$2: no ELF on ${name}"; return 0; }
+  else
+    find_elfs "$3" -name "${name}"
+    [[ ${#elfs[@]} -eq 1 ]] || { fail "$2: not exactly one ELF named ${name}"; return 0; }
   fi
-  [[ -f "${file}" ]] || { fail "${file}: no such file"; return 0; }
-  check_elf "${file}" "${2:+$2/}${name}" "${kind:-executable}" "${fortify:-fortify}"
+  for file in "${elfs[@]}"; do
+    graded=$((graded + 1)) label="${name}"
+    if [[ $# -gt 1 && "${name}" == */* ]]; then label="${file#"$3"/}"; fi
+    check_elf "${file}" "${2:+$2/}${label}" "${kind:-executable}" "${fortify:-fortify}"
+  done
 }
 
 # Usage: open_package PACKAGE WORK; unpacks it into WORK and sets GPU_PACKAGE_ROOT.

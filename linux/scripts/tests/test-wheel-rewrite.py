@@ -5,6 +5,8 @@
 import csv
 import io
 import runpy
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +17,15 @@ from unittest import mock
 
 HELPER = Path(__file__).resolve().parents[3] / "shared/python/kataglyphis_wheel.py"
 MODULE = runpy.run_path(str(HELPER))
+# An exported function with an array the compiler can bound, as Cython's own helpers have.
+EXTENSION_SOURCE = """
+#include <string.h>
+__attribute__((visibility("default"))) int copied(const char *text) {
+  char buffer[32];
+  strcpy(buffer, text);
+  return (int)strlen(buffer);
+}
+"""
 rewrite_wheel = MODULE["rewrite_wheel"]
 
 
@@ -105,8 +116,22 @@ class CythonBuildTests(unittest.TestCase):
         with mock.patch.object(sys, "platform", "win32"):
             self.assertNotIn(target, MODULE["optimisation_args"]({})[0])
             self.assertIn(target, MODULE["optimisation_args"]({"VSCMD_ARG_TGT_ARCH": "ARM64"})[0])
-        with mock.patch.object(sys, "platform", "linux"):
+        with mock.patch.object(sys, "platform", "darwin"):
             self.assertEqual(MODULE["optimisation_args"]({})[1], ["-flto"])
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("cc"), "needs a compiler on Linux")
+    def test_a_linux_extension_passes_the_packages_hardening_gate(self) -> None:
+        gate = HELPER.parents[2] / "linux/scripts/06-packaging/verify-elf-hardening.sh"
+        # Off first, so a distro compiler's defaults cannot stand in for a missing argument.
+        weak = ["-fno-stack-protector", "-Wl,-z,norelro", "-Wl,-z,lazy"]
+        compile_args, link_args = MODULE["optimisation_args"]({})
+        with tempfile.TemporaryDirectory() as directory:
+            source, module = Path(directory) / "module.c", Path(directory) / "module.so"
+            source.write_text(EXTENSION_SOURCE, encoding="utf-8")
+            command = ["cc", "-shared", "-fPIC", *weak, *compile_args, *link_args, str(source), "-o", str(module)]
+            subprocess.run(command, check=True)
+            verdict = subprocess.run(["bash", str(gate), f"{module}:library"], capture_output=True, text=True, check=False)
+        self.assertEqual(verdict.returncode, 0, verdict.stderr)
 
     def test_msvc_is_initialized_before_clang_cl_takes_over(self) -> None:
         command = _commands("lld-link")["build_ext"]()
