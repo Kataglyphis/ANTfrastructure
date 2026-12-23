@@ -134,5 +134,13 @@
   "replace": "native_gcc_system_paths /usr/include/${triplet} /usr/include/${triplet}",
   "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
   "why": "generated profiles bind the target library triplet independently of headers"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-module-map",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ ! -L \"${f}\" ] || sed -i",
+  "replace": "[ -n \"${f}\" ] || sed -i",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "a linked std module map names a source beside the wrong folder, and CMake stops at its first compiler check"
  }
 ]

@@ -38,5 +38,29 @@
   "replace": "    export | skopeo | *) ;;",
   "test": "bash linux/scripts/tests/test-oci-layers-extract.sh",
   "why": "an unknown mode falls through to export, so a caller's misspelt sysroot-mode would pass unnoticed"
+ },
+ {
+  "id": "riscv64-cross.sysroot-rebases-module-maps",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "-type l -name '*.modules.json'",
+  "replace": "-type d -name '*.modules.json'",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "with the map left as a link, every CMake project that scans for modules fails to configure in a cross lane"
+ },
+ {
+  "id": "riscv64-cross.sysroot-module-map-scope",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "-path '*/opt/gcc-*/lib/gcc/*'",
+  "replace": "-path '*/lib/gcc/*'",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "the added folders fit our GCC's prefix alone; the distro's map would get a path that does not exist"
+ },
+ {
+  "id": "riscv64-cross.sysroot-module-map-wiring",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "  rebase_module_maps \"${DEST}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "a repair main() never calls leaves the sysroot broken"
  }
 ]

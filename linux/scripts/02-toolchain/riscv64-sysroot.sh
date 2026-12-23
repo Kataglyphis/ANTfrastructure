@@ -45,6 +45,12 @@ relativize_symlinks() {
   done < <(find "${root}" -type l -lname '/*' -print0)
 }
 
+# CMake counts a module map's source paths from the folder the driver names; an image that links the map there breaks them.
+rebase_module_maps() {
+  find "$1" -path '*/opt/gcc-*/lib/gcc/*' -type l -name '*.modules.json' \
+    -exec sed -i 's|"source-path": "\.\./|"source-path": "../../../../|' {} +
+}
+
 # Prefers the digest the local tag was pulled from: a later push to the tag must not skew the pair.
 resolve_index_ref() {
   local engine="$1" ref="$2" repo digest
@@ -131,6 +137,7 @@ main() {
     export_child "${ENGINE}" "${repo}@${child}" "${DEST}"
   fi
   relativize_symlinks "${DEST}"
+  rebase_module_maps "${DEST}"
   [ -e "${DEST}/lib/ld-linux-riscv64-lp64d.so.1" ] || die "no riscv64 loader in ${DEST}"
   printf 'index=%s\nriscv64=%s@%s\nmode=%s\n' "${index_ref}" "${repo}" "${child}" "${MODE}" > "${DEST}/.riscv64-sysroot"
   du -sh "${DEST}"

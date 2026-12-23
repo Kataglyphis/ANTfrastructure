@@ -226,6 +226,9 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
   scanner, so `GST_REGISTRY_FORK=no`.
 - **clang does not look in a cross GCC's `lib/`** for `libstdc++`: `unable to find library
   -lstdc++`. The wrappers add `-L<sysroot>/opt/gcc-16.2.0/lib`.
+- `Cannot find source file: .../bits/std.cc` at CMake's first compiler check: the image linked
+  `libstdc++.modules.json` into GCC's libsubdir. CMake counts the map's paths from there. The
+  sysroot step now rewrites them (`rebase_module_maps`), and so does `swap-native-gcc.sh` in the image.
 - **Link flags on a compile line warn** (`argument unused during compilation`), which a
   `-Werror` build turns into a failure; the wrappers wrap them in
   `--start-no-unused-arguments`.
