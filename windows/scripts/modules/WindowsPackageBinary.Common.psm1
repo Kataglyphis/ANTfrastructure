@@ -16,8 +16,12 @@ function Assert-PackageBinary {
         [string]$PythonPath = 'python',
         [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_binary.py')
     )
-    $request = @{ Path = $Path; Member = $Member; Source = $SourcePath; PythonPath = $PythonPath; VerifierPath = $VerifierPath }
-    Invoke-PackageVerifier -Request $request -Binary
+    if (-not (Test-Path -LiteralPath $VerifierPath -PathType Leaf)) { throw "package binary verifier is missing: $VerifierPath" }
+    if ($Member.Count -ne $SourcePath.Count) { throw 'package binary members and sources must have equal, nonzero counts' }
+    $entries = @(if ($Path -like '*.msi') { Get-MsiCabinetPattern -Path $Path -FileId $Member } else { $Member })
+    $rules = @(for ($i = 0; $i -lt $entries.Count; $i++) { '--require'; "$($entries[$i])=$($SourcePath[$i])" })
+    & $PythonPath -I $VerifierPath $Path @rules
+    if ($LASTEXITCODE -ne 0) { throw "package binary verification failed for '$($Member -join ', ')' (exit $LASTEXITCODE)" }
 }
 
 function Get-ArchiveOrtProviderName {

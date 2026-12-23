@@ -40,22 +40,6 @@
   "why": "Keep wheel provenance and complete installed license texts fail-closed."
  },
  {
-  "id": "windows-lane.ort-license-verifier",
-  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
-  "find": "        Assert-PackageLicense -Path $Path -Pattern $member -LicensePath $source",
-  "replace": "        $null = $member",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
-  "why": "Keep wheel provenance and complete installed license texts fail-closed."
- },
- {
-  "id": "windows-lane.ort-license-msi-wix-required",
-  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
-  "find": "            if (-not $WixPath) { throw 'WiX source is required for MSI license mapping' }",
-  "replace": "            $null = $WixPath",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
-  "why": "Keep wheel provenance and complete installed license texts fail-closed."
- },
- {
   "id": "windows-lane.ort-license-notice-required",
   "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
   "find": "        foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {\n            $entry = Get-OrtWheelEntry -Archive $archive -Name \"onnxruntime/$name\"",
@@ -84,14 +68,6 @@
   "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
   "find": "        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($Text[$name])) { throw \"ONNX Runtime text differs from matching wheel: $path\" }",
   "replace": "        $null = $actual",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
-  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
- },
- {
-  "id": "windows-lane.python-ort-archive-directory",
-  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
-  "find": "        'archive' { return (@($ArchivePrefix.Trim('/'), $ArchiveDirectory.Trim('/'), $Name) | Where-Object { $_ }) -join '/' }",
-  "replace": "        'archive' { return (@($ArchivePrefix.Trim('/'), 'licenses/onnxruntime', $Name) | Where-Object { $_ }) -join '/' }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
   "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
  },

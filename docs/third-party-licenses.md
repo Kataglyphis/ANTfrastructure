@@ -268,10 +268,6 @@ shipped dependencies and their exact source/build provenance before declaring th
 third-party notices complete; an unrelated wheel's notices do not prove a separately
 built native library's coverage.
 
-The older Windows functions take one text or one file name each: `Assert-PackageLicense`,
-`Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses` and `Assert-OrtWheelLicensesInPackage`.
-Do not add calls; they go once every product has moved.
-
 For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
 returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
 install-folder name is known.
@@ -282,8 +278,7 @@ For a binary that has already been proven against its source, import
 Parallel `-Member` and `-SourcePath` arrays check several files together, staging
 each MSI cabinet once; the arrays must have the same nonzero length.
 The member is an exact ZIP/MSIX/wheel archive path, or an MSI File-table ID; for MSI
-the helper uses `Get-MsiCabinetPattern` to select its embedded cabinet. WiX
-callers can obtain the ID with `Get-WixSourceFileId`. The verifier streams SHA-256
+the helper uses `Get-MsiCabinetPattern` to select its embedded cabinet. The verifier streams SHA-256
 and file length, rejects missing, duplicate, aliased or changed members, and does
 not normalize binary bytes. It stages the selected MSI cabinet in temporary disk
 space and requires 7-Zip. This proves equality with the supplied source only; it
@@ -315,12 +310,10 @@ These checks establish selected regular-file byte equality. They do not prove
 producer authenticity, executable permissions, loader behavior, integrity of
 unselected archive members or complete native dependency licence obligations.
 
-`WindowsOrtLicense.Common.psm1` provides `Copy-OrtWheelLicenses` and
-`Assert-OrtWheelLicensesInPackage`: the former requires the actual DLL's SHA256
+`Copy-OrtWheelLicenses` in `WindowsOrtLicense.Common.psm1` requires the actual DLL's SHA256
 to match exactly one wheel's DLL before copying its original `LICENSE` and
-`ThirdPartyNotices.txt`; the latter checks those texts in an archive or MSI.
-Copies also require `WindowsOrtProvenance.Common.psm1`,
-`WindowsMsiLicense.Common.psm1`, `WindowsPythonWheel.Common.psm1` and their companions. Missing or ambiguous
+`ThirdPartyNotices.txt`. Copies also require `WindowsOrtProvenance.Common.psm1`,
+`WindowsPythonWheel.Common.psm1` and their companions. Missing or ambiguous
 matches and missing, empty or duplicate texts fail. Optional `-ProviderDll` and
 `-DirectMlDll` arguments also match the selected provider and DirectML bytes
 against that same wheel; other shipped dependencies need separate proof.

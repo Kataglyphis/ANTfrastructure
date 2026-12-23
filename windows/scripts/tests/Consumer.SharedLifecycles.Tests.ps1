@@ -239,7 +239,6 @@ Describe 'Shared compiler wrapper environment policy' {
     @('WindowsPythonApp.Common', 'WindowsMsix.Common', 'Copy-PackageLicense'),
     @('WindowsOrtPayload.Common', 'WindowsScripts.Shared', 'Initialize-BuildDirectory'),
     @('WindowsOrtLicense.Common', 'WindowsOrtProvenance.Common', 'Get-OrtChainWheel'),
-    @('WindowsOrtLicense.Common', 'WindowsMsiLicense.Common', 'Assert-PackageLicense'),
     @('WindowsOrtLicense.Common', 'WindowsPythonWheel.Common', 'Get-WheelEntryHash'),
     @('WindowsOrtGpu.Common', 'WindowsTargetArch.Common', 'Assert-PeTargetMachine'),
     @('WindowsOrtGpu.Common', 'WindowsOrtProvenance.Common', 'Get-OrtChainWheelStore'),

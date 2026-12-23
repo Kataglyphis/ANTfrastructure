@@ -102,5 +102,29 @@
   "replace": "$installed }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
   "why": "An MSI's files are found by their installed path below its root folder, never by the path itself."
+ },
+ {
+  "id": "package.msi-map-pattern",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "if ($Path -like '*.msi') { Get-MsiCabinetPattern -Path $Path -FileId $Member } else { $Member }",
+  "replace": "$Member",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Common.Tests.ps1",
+  "why": "The verifier finds an MSI's file only in its cabinet."
+ },
+ {
+  "id": "windows-lane.package-binary-verdict",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"package binary verification failed",
+  "replace": "    if ($false) { throw \"package binary verification failed",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Common.Tests.ps1",
+  "why": "A changed or missing binary must stop the packaging."
+ },
+ {
+  "id": "windows-lane.package-binary-pairs",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "    if ($Member.Count -ne $SourcePath.Count) { throw 'package binary members and sources must have equal, nonzero counts' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Common.Tests.ps1",
+  "why": "A member without a source would be compared with the empty path."
  }
 ]

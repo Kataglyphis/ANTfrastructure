@@ -29,6 +29,20 @@ Describe 'Finished-package binary verification' {
             Assert-Throws { Assert-PackageBinary -Path $zip -Member 'app/missing.dll' -SourcePath $source } -MessagePattern 'package binary verification failed'
         }
     }
+    It 'names each MSI member by its cabinet, one member too' {
+        Invoke-InTestDir { param($dir)
+            $verifier = Join-Path $dir 'verifier.py'
+            Set-Content -LiteralPath $verifier -Value 'import sys; print("|".join(sys.argv[2:]))'
+            $module = Get-Module WindowsPackageBinary.Common
+            & $module { Set-Item Function:script:Get-MsiCabinetPattern -Value { param($Path, $FileId) $FileId | ForEach-Object { "a.cab::$_" } } }
+            try {
+                foreach ($case in @(@{ Member = @('one'); Expected = '--require|a.cab::one=1' }, @{ Member = 'one', 'two'; Expected = '--require|a.cab::one=1|--require|a.cab::two=2' })) {
+                    $sources = @(1..$case.Member.Count | ForEach-Object { "$_" })
+                    Assert-Equal $case.Expected (Assert-PackageBinary -Path 'app.msi' -Member $case.Member -SourcePath $sources -PythonPath (Get-TestPython) -VerifierPath $verifier)
+                }
+            } finally { Import-Module $module.Path -Force -DisableNameChecking }
+        }
+    }
     It 'enumerates only providers in the exact archive directory and rejects aliases' {
         Invoke-InTestDir { param($dir)
             $zip = Join-Path $dir 'providers.zip'
