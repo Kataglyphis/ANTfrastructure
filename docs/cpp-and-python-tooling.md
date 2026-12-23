@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # C++ and Python tooling
 
-Part of [Code quality tooling](code-quality-tooling.md). The sections below moved here from that page unchanged; its headings stay behind as pointers, so existing links keep working.
+Part of [Code quality tooling](code-quality-tooling.md). That page's headings stay as pointers to the sections below.
 
 ## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
 
@@ -202,6 +202,13 @@ Each prints its verdict and returns non-zero when it is red, also when it graded
 The scan-build gate deletes and configures its own uncached tree. A built tree compiles nothing, so scan-build
 reports "No bugs found" over it. `scan-build-cxx.sh` restores the module map and `-pthread` that ccc-analyzer drops.
 
+#### Test your analysis script
+
+Source `linux/scripts/tests/analysis-tools-fixture.sh`. It has stand-ins for all these tools. `analysis_tree FILE...`
+makes a small tree, and `analysis_run COMMAND...` runs your script in it. `analysis_files clang-tidy` lists what
+clang-tidy was handed, so a test states your roots. `STUB_SCAN_BUG=1` plants a finding; `analysis_stub TOOL`
+replaces a stand-in.
+
 #### The pinned clang-format
 
 Releases format differently, so a gate grades only with the hub's LLVM.
@@ -219,8 +226,7 @@ app's own `lib/` falls below the floor. It reads the lcov `flutter_checks.sh --c
 or runs `flutter test --coverage` itself without `--lcov`. `lib/l10n/` never counts; an app adds
 its own generated trees with `--exclude <prefix>` (OmniAccelerANT: `lib/src/rust/`). It prints the
 five least covered files. Set the floor a point or two under what the app measures, and raise
-it as tests land. Moved here from OmniAccelerANT when jotrockenmitlocken took it
-too. Test: `tests/test-check-dart-coverage.sh`.
+it as tests land. Test: `tests/test-check-dart-coverage.sh`.
 
 #### The Flutter web artefacts gate
 
@@ -231,19 +237,18 @@ build step checks:
 - `web/sqlite3.wasm` is the `SQLITE3_WASM_SHA256` build, and `pubspec.lock` resolves sqlite3 at
   `SQLITE3_WASM_VERSION`;
 - every PNG under `web/` and `android/app/src/main/res/` is 8 bits per channel.
-  `flutter_launcher_icons` writes 16 bits, and a browser fetched a 123 kB `Icon-192.png` instead
-  of 26 kB on every cold load;
+  `flutter_launcher_icons` writes 16 bits, and a browser then fetches 123 kB for `Icon-192.png` instead
+  of 26 kB;
 - an Android manifest, when present, names an `@mipmap` launcher with a structurally valid PNG
   at each of mdpi through xxxhdpi. The source check does not decode pixels, compare visual
   identity or inspect the built APK; other Android icon configurations fail explicitly;
 - every icon `web/manifest.json` and `web/index.html` name (icon links, `og:image`) is on disk,
   and the manifest's lie in `web/<--icons-dir>/` (default `icons`);
 - with a `web/.htaccess`, so Apache serves the site, nothing is under `web/icons/` or named at
-  `/icons/`: Apache's default `Alias /icons/` answers that path from its own directory, and
-  jonasheinle.de's app icons 404ed there until that was fixed. jotrockenmitlocken passes
-  `--icons-dir app-icons`.
+  `/icons/`: Apache's default `Alias /icons/` answers that path from its own directory.
+  jotrockenmitlocken passes `--icons-dir app-icons`.
 
-It came out of OmniAccelerANT's `pinned_artefacts_test.dart`. Test: `tests/test-check-web-artefacts.sh`.
+Test: `tests/test-check-web-artefacts.sh`.
 
 #### The Flutter Linux unwinder order
 
@@ -275,8 +280,7 @@ writes `watchPerformance`'s report) and prints a Markdown table against the medi
 runs in `<history-dir>`. Over +25 % it warns. When the average or 90th-percentile build time
 doubles, it fails, but only once 3 earlier runs exist.
 `flutter-trace-summary.py <timeline.json>` lists a timeline's slowest frames and the slowest UI
-frame's self time per event, per widget with `debugProfileBuildsEnabled`. Both moved here from
-OmniAccelerANT. Test: `tests/test-perf-reports.sh`. In CI the
+frame's self time per event, per widget with `debugProfileBuildsEnabled`. Test: `tests/test-perf-reports.sh`. In CI the
 `frontend-perf-report` action delegates to the `bench-history` action (format `flutter-frame`,
 artifact `bench-history-<key>`), which gates the same two build times
 ([§ Benchmark history](#benchmark-history)). Its default timing input is
@@ -514,9 +518,8 @@ new coverage fatal; do not add quality exceptions or weaken thresholds for the r
 ## Python type analysis
 
 The Python consumer static-analysis drivers on Linux and Windows already gate `ty check`
-beside Ruff. Each consumer resolves ty from its own lockfile. This repo's Python scripts
-previously had Ruff linting but no type gate. `linux/scripts/lint-python-types.sh` now uses
-the exact `TY_VERSION` and `RUFF_VERSION` in `01-core/tool-pins.env`:
+beside Ruff. Each consumer resolves ty from its own lockfile. For this repo's Python scripts
+`linux/scripts/lint-python-types.sh` uses the exact `TY_VERSION` and `RUFF_VERSION` in `01-core/tool-pins.env`:
 
 ```bash
 PREFLIGHT_ONLY=python-types bash linux/scripts/preflight.sh

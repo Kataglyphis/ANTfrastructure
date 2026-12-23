@@ -90,6 +90,12 @@
 - `doc_doxygen` is no longer part of `ALL`. Every debug build ran Doxygen, and only the docs jobs read the result.
 - Doxygen writes no LaTeX any more. On both projects the XML and the graphs stay the same, and a run takes a third less time.
 
+## 2026-12-23 — One set of stand-in analysis tools for the C++ repositories' tests
+
+- `linux/scripts/tests/analysis-tools-fixture.sh` has stand-ins for clang-format, cmake-format, clang-tidy, IWYU and
+  scan-build, and a small tree to run them in. The hub and AccelerANTgine each wrote their own. BeschleunigerBallett had
+  no test for its analysis script, whose scan-build step graded nothing until 2026-12-22.
+
 ## 2026-12-23 — One check for the files of a finished Windows GPU package
 
 - `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
