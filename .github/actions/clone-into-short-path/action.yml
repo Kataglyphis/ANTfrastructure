@@ -97,7 +97,8 @@ runs:
         fi
 
         rm -rf "${TARGET}"
-        git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${TARGET}"
+        # No checkout yet: the default branch's files would keep its line ends where the ref changes only .gitattributes.
+        git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "${TARGET}"
         # A pull_request's github.sha is the merge commit under refs/pull/<n>/merge, which a clone never fetches.
         fetched=false
         checkout_ref="${REF}"

@@ -17,10 +17,10 @@ specific project is hard-coded. A thin wrapper sets the path variables, sources
 the library, and calls `slang_compile_main`. Everything else is data, read from
 a manifest JSON the wrapper points at.
 
-Both lanes compile with the same `slangc`, `versions.env`'s `SLANG_VERSION`: consumers compare the
-generated WGSL as text, and each release words it differently. The Linux image ships it and names it in
-`$SLANGC`. On Windows, `Install-PinnedSlang` fetches the release on first use, unless `$env:SLANGC` names
-another one. The Vulkan SDK's `slangc` is not used there.
+Both lanes compile with the `slangc` that `SLANG_VERSION` pins. Consumers compare the generated WGSL as
+text, and each release words it anew. The Linux image names its copy in `$SLANGC`. On Windows,
+`Install-PinnedSlang` fetches the release on first use. `$env:SLANGC` overrides it. The Vulkan SDK's
+`slangc` is not used there.
 
 The shell library deliberately does not set `-e`/`-u`/`-o pipefail`, so sourcing
 it cannot change the caller's shell options; wrappers run under

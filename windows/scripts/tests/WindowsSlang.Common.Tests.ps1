@@ -464,30 +464,28 @@ Describe 'WindowsSlang.Common' {
       Resolve-Slangc | Should -Be 'the pinned slangc'
     }
 
-    It 'fetches the versions.env release with its hash once, then reuses it' {
-      $release = New-SlangReleaseFixture -Name 'whole' -File 'bin/slangc.exe', 'bin/slang-compiler.dll'
+    It 'fetches the pinned release with its hash once, and refuses an archive without slangc' {
+      $release = @{
+        Whole = New-SlangReleaseFixture -Name 'whole' -File 'bin/slangc.exe', 'bin/slang-compiler.dll'
+        Hollow = New-SlangReleaseFixture -Name 'hollow' -File 'bin/slang-compiler.dll'
+      }
       InModuleScope WindowsSlang.Common -Parameters @{ Release = $release } -ScriptBlock {
         $version = Get-ANTfrastructurePin -Name 'SLANG_VERSION'
         $sha256 = Get-ANTfrastructurePin -Name 'SLANG_WINDOWS_X86_64_SHA256'
         $sha256 | Should -Match '^[0-9a-f]{64}$'
-        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Zip -Destination $DestinationPath }
-        $first = Install-PinnedSlang -CacheRoot $Release.Cache
+        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Whole.Zip -Destination $DestinationPath }
+        $first = Install-PinnedSlang -CacheRoot $Release.Whole.Cache
         Get-Content -LiteralPath $first | Should -Be 'whole'
         Test-Path -LiteralPath (Join-Path (Split-Path $first -Parent) 'slang-compiler.dll') | Should -BeTrue
-        Install-PinnedSlang -CacheRoot $Release.Cache | Should -Be $first
+        Install-PinnedSlang -CacheRoot $Release.Whole.Cache | Should -Be $first
         Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter {
           $ExpectedSha256 -eq $sha256 -and $Url -like "*/v$version/slang-$version-windows-x86_64.zip"
         }
-        @(Get-ChildItem -LiteralPath $Release.Cache).Count | Should -Be 1
-      }
-    }
+        @(Get-ChildItem -LiteralPath $Release.Whole.Cache).Count | Should -Be 1
 
-    It 'refuses an archive without slangc and leaves nothing behind' {
-      $release = New-SlangReleaseFixture -Name 'hollow' -File 'bin/slang-compiler.dll'
-      InModuleScope WindowsSlang.Common -Parameters @{ Release = $release } -ScriptBlock {
-        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Zip -Destination $DestinationPath }
-        { Install-PinnedSlang -CacheRoot $Release.Cache } | Should -Throw '*holds no bin*slangc.exe*'
-        @(Get-ChildItem -LiteralPath $Release.Cache).Count | Should -Be 0
+        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Hollow.Zip -Destination $DestinationPath }
+        { Install-PinnedSlang -CacheRoot $Release.Hollow.Cache } | Should -Throw '*holds no bin*slangc.exe*'
+        @(Get-ChildItem -LiteralPath $Release.Hollow.Cache).Count | Should -Be 0
       }
     }
   }
