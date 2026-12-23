@@ -64,12 +64,11 @@
   "class": "optimisation",
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branch `nvcc-long-std` on our sccache fork"
+   "state": "filed",
+   "refs": [{"ref": "mozilla/sccache#3307", "upstream": "draft"}]
   },
-  "retired_by": "SCCACHE_SOURCE_REV once sccache's nvcc table knows --std",
-  "next": "the owner writes the PR, as sccache asks",
+  "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3307",
+  "next": "the owner words the PR and marks it ready",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]

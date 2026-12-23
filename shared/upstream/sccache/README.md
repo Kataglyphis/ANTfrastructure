@@ -7,7 +7,7 @@ fixes in [`patches/`](patches/), each proposed upstream or drafted for it:
 |---|---|---|---|
 | `0001` | `iwithsysroot` | mozilla/sccache#3119 | emcc passes `-Xclang -iwithsysroot/include/fakesdl`, which the clang parser does not know, so every emcc compile is non-cacheable. |
 | `0002` | `plainasm` | mozilla/sccache#3124 | sccache appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s`; emcc builds its system libraries with `-Werror`, so every cold-cache emcc configure fails. |
-| `0003` | `emcc` | drafted, not yet filed | With sccache as CMake's launcher in front of em++, detection runs `em++ -E`, whose `EM_COMPILER_WRAPPER` sccache inherits the server's `SCCACHE_START_SERVER=1` and exits, so every compile fails with `Compiler not supported: ""`. The detection probes now drop the server's two start-up variables; emcc and em++ key as clang with a version naming both clang and Emscripten, `-s NAME=VALUE` is parsed, and `EMCC_CFLAGS` and `EMCC_STRICT` are hashed. |
+| `0003` | `emcc` | in two smaller parts: mozilla/sccache#3308, #3309 | With sccache as CMake's launcher in front of em++, detection runs `em++ -E`, whose `EM_COMPILER_WRAPPER` sccache inherits the server's `SCCACHE_START_SERVER=1` and exits, so every compile fails with `Compiler not supported: ""`. The detection probes now drop the server's two start-up variables; emcc and em++ key as clang with a version naming both clang and Emscripten, `-s NAME=VALUE` is parsed, and `EMCC_CFLAGS` and `EMCC_STRICT` are hashed. |
 
 The Linux images and hosts install it from the hub release (`SCCACHE_LINUX_DOWNLOAD_BASE`,
 `SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`); Windows keeps mozilla's zip, and runs no emcc. Linux

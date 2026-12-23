@@ -22,9 +22,9 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [29](#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors) | llvm/llvm-project | AArch64 isel abort at 256-bit llvmpipe vectors; nothing changed locally | `linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH` | workaround | consumers see an intermittent arm64 llvmpipe abort | not-filed; unreduced | n/a: no upstream fix yet | capture the IR with `GALLIVM_DEBUG=dumpbc`, reproduce with `llc` |
 | [30](#30-to-36-sccache) | mozilla/sccache | `-iwithsysroot` read as a preprocessor path | `shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch` | required | every emcc compile is non-cacheable | fixed-upstream; [mozilla/sccache#3119](https://github.com/mozilla/sccache/issues/3119) merged; not in our pin | SCCACHE_SOURCE_REV at or after b12d0face | drop at the re-pin |
 | [31](#30-to-36-sccache) | mozilla/sccache | no colour flag on a plain `.s` | `shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch` | required | every cold-cache emcc configure fails under `-Werror` | fixed-upstream; [mozilla/sccache#3124](https://github.com/mozilla/sccache/issues/3124) merged; not in our pin | SCCACHE_SOURCE_REV at or after b12d0face | drop at the re-pin |
-| [32](#30-to-36-sccache) | mozilla/sccache | emcc and em++ launcher detection | `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch` | required | every em++ compile fails with `Compiler not supported` | draft-ready; branches `detection-probe-env` and `emcc-support` on our sccache fork | SCCACHE_SOURCE_REV once both PRs merge | the owner writes both PRs, the probe environment first |
+| [32](#30-to-36-sccache) | mozilla/sccache | emcc and em++ launcher detection | `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch` | required | every em++ compile fails with `Compiler not supported` | filed; [mozilla/sccache#3308](https://github.com/mozilla/sccache/issues/3308) draft, [mozilla/sccache#3309](https://github.com/mozilla/sccache/issues/3309) draft | SCCACHE_SOURCE_REV once #3308 and #3309 merge | the owner words both PRs and marks them ready |
 | [33](#30-to-36-sccache) | mozilla/sccache | failed S3 writes re-uploaded; stale-socket and dead-level checks | `linux/scripts/01-core/sccache-s3-level.sh::sccache_start_server` | workaround | failed S3 writes are lost and one dead level stops the server | not-filed; [mozilla/sccache#3095](https://github.com/mozilla/sccache/issues/3095) closed; sccache#3142 closed #3095; the write retry is not filed | n/a: no upstream fix yet | file the write-retry issue |
-| [34](#30-to-36-sccache) | mozilla/sccache | `EM_COMPILER_WRAPPER` cleared for a wrapped emcc | `linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER` | policy | em++ compiles deadlock the jobserver | wont-file; our configuration | n/a: our launcher setup, never retires | a sentence in the emcc PR |
+| [34](#30-to-36-sccache) | mozilla/sccache | `EM_COMPILER_WRAPPER` cleared for a wrapped emcc | `linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER` | workaround | em++ compiles deadlock the jobserver | filed; [mozilla/sccache#3309](https://github.com/mozilla/sccache/issues/3309) draft | SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3309 | drop after the bump |
 | [35](#30-to-36-sccache) | mozilla/sccache | `-B` compiler resolution avoided by a probe | `linux/scripts/02-toolchain/probe-sccache.sh` | workaround | sccache fails on a compiler it cannot identify | filed; [mozilla/sccache#1102](https://github.com/mozilla/sccache/issues/1102) open | SCCACHE_SOURCE_REV once #1102 is fixed | keep the probe |
 | [36](#30-to-36-sccache) | mozilla/sccache | cache-key suffix for module interface units | `linux/scripts/01-core/sccache-module-buster.sh` | workaround | a stale module object could be served; never reproduced | wont-file; cause unproven | n/a: nothing to report upstream | keep |
 | [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | google/XNNPACK | pthreadpool and XNNPACK `FORCE` their own ccache launcher | `linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin` | workaround | fetched ORT, LiteRT and torch trees skip our compiler cache | filed; [google/pthreadpool#105](https://github.com/google/pthreadpool/issues/105) open, [google/XNNPACK#12491](https://github.com/google/XNNPACK/issues/12491) open | n/a: the trees come at ORT, LiteRT and torch pins | address feedback on #105 and #12491 |
@@ -107,8 +107,9 @@ Capture the llvmpipe IR with `GALLIVM_DEBUG=dumpbc` at width 256 and reproduce w
 
 Entries 30, 31 and 32 are the three patches of the hub's sccache build; their fixes, proof and the
 way back to mozilla's release are on [the sccache build page](../shared/upstream/sccache/README.md).
-Patch `0003` touches two concerns, so it goes as two PRs: the probe environment, then emcc support.
-Both are rebased on `main` as the branches `detection-probe-env` and `emcc-support` of our fork.
+Upstream gets two smaller fixes in place of `0003`:
+[sccache#3308](https://github.com/mozilla/sccache/pull/3308) hashes `EMCC_CFLAGS` and `EMCC_STRICT`, and
+[sccache#3309](https://github.com/mozilla/sccache/pull/3309) skips a nested sccache below a wrapped emcc.
 sccache wants the PR text in the contributor's own words, so the owner writes it.
 Upstream merged `0001` and `0002` as mozilla/sccache#3119 and #3124 after our pinned revision.
 `main` still does not know emcc, and its probe still inherits `SCCACHE_START_SERVER`
@@ -125,7 +126,7 @@ Upstream merged `0001` and `0002` as mozilla/sccache#3119 and #3124 after our pi
   [sccache#3142](https://github.com/mozilla/sccache/pull/3142); a write-only retry is not filed.
 - 34. `01-core/sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for a wrapped emcc. Otherwise the
   em++ compiles hold every job token while emcc's inner calls wait for one. The nested sccache is our
-  configuration, so this is at most a sentence in the emcc PR.
+  configuration; sccache#3309 clears the variable in sccache itself.
 - 35. mozilla/sccache#1102: sccache mishandles `-B`. `02-toolchain/probe-sccache.sh` detects the
   broken shape and avoids it; there is no patch.
 - 36. `01-core/sccache-module-buster.sh` adds a cache-key suffix for module interface units. The
