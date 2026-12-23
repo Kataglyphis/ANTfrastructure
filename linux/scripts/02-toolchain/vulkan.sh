@@ -269,29 +269,18 @@ EOF
   # ./vulkansdk builds host tools, so it must not see the cross compilers.
   local _saved_cc="${CC:-}" _saved_cxx="${CXX:-}"
   local _saved_cmake_cc="${CMAKE_C_COMPILER:-}" _saved_cmake_cxx="${CMAKE_CXX_COMPILER:-}"
-  unset CC CXX CMAKE_C_COMPILER CMAKE_CXX_COMPILER
+  unset CMAKE_C_COMPILER CMAKE_CXX_COMPILER
+  # By name: CMake pairs /usr/bin/cc with /usr/bin/c++, the distro's compiler once apt unpacks g++ again.
+  CC="$(command -v gcc)" CXX="$(command -v g++)"
+  export CC CXX
 
   local _saved_pc_libdir="${PKG_CONFIG_LIBDIR:-}" _saved_pc_sysroot="${PKG_CONFIG_SYSROOT_DIR:-}"
   local _saved_pc_cross="${PKG_CONFIG_ALLOW_CROSS:-}"
   _vulkan_pkgconfig_use_host
 
-  # Shims append -Wno-error last: GCC 16 false positives hit -Werror, and env CXXFLAGS land before it.
-  local _cc_shim_dir _real_cc _real_cxx _shim
-  _cc_shim_dir="$(mktemp -d)"
-  _real_cc="$(command -v cc || command -v gcc || echo /usr/bin/cc)"
-  _real_cxx="$(command -v c++ || command -v g++ || echo /usr/bin/c++)"
-  for _shim in cc gcc; do
-    printf '#!/bin/sh\nexec "%s" "$@" -Wno-error\n' "${_real_cc}" > "${_cc_shim_dir}/${_shim}"
-  done
-  for _shim in c++ g++; do
-    printf '#!/bin/sh\nexec "%s" "$@" -Wno-error\n' "${_real_cxx}" > "${_cc_shim_dir}/${_shim}"
-  done
-  chmod +x "${_cc_shim_dir}"/*
-  export PATH="${_cc_shim_dir}:${PATH}"
-
   # --preserve-env only with sudo: with SUDO empty the shell runs the flag as the command (exit 127).
   if [ -n "${SUDO:-}" ]; then
-    ${SUDO} --preserve-env=PATH,CMAKE_C_COMPILER_LAUNCHER,CMAKE_CXX_COMPILER_LAUNCHER,SCCACHE_SERVER_UDS,SCCACHE_DIR,LD_LIBRARY_PATH,LIBRARY_PATH,PKG_CONFIG_PATH,PKG_CONFIG_LIBDIR,PKG_CONFIG_ALLOW_CROSS,PKG_CONFIG_SYSROOT_DIR,CMAKE_PREFIX_PATH,CMAKE_INCLUDE_PATH,CPATH,C_INCLUDE_PATH,CPLUS_INCLUDE_PATH,DEBIAN_FRONTEND \
+    ${SUDO} --preserve-env=PATH,CC,CXX,CMAKE_C_COMPILER_LAUNCHER,CMAKE_CXX_COMPILER_LAUNCHER,SCCACHE_SERVER_UDS,SCCACHE_DIR,LD_LIBRARY_PATH,LIBRARY_PATH,PKG_CONFIG_PATH,PKG_CONFIG_LIBDIR,PKG_CONFIG_ALLOW_CROSS,PKG_CONFIG_SYSROOT_DIR,CMAKE_PREFIX_PATH,CMAKE_INCLUDE_PATH,CPATH,C_INCLUDE_PATH,CPLUS_INCLUDE_PATH,DEBIAN_FRONTEND \
       ./vulkansdk -j "$JOBS" "$@"
   else
     ./vulkansdk -j "$JOBS" "$@"

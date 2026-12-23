@@ -16,6 +16,22 @@
   "why": "without the swap the host build keeps the cross search path it is sudo --preserve-env'd with, which is exactly the configuration that failed; the compilers were already saved and restored here and pkg-config was the one that was not"
  },
  {
+  "id": "vulkan.host-build-names-its-compilers",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  CC=\"$(command -v gcc)\" CXX=\"$(command -v g++)\"\n  export CC CXX\n",
+  "replace": "  unset CC CXX\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "with CC and CXX unset CMake takes /usr/bin/cc and its neighbour /usr/bin/c++, which is the distro's GCC beside ours as soon as apt unpacks the g++ package again"
+ },
+ {
+  "id": "vulkan.host-build-names-survive-sudo",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "--preserve-env=PATH,CC,CXX,",
+  "replace": "--preserve-env=PATH,",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "sudo drops every name its list does not keep, so ./vulkansdk would fall back to the compilers CMake finds"
+ },
+ {
   "id": "vulkan.sdk-source-prune-wired",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
   "find": "    _vulkan_prune_sdk_sources \"${target_dir}\"",
@@ -157,7 +173,7 @@
   "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
   "replace": "-DHLSL_INCLUDE_TESTS=OFF",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
-  "why": "Without it DXC's vendored SPIRV-Tools builds with -Werror, which no run has shown to pass (record 39)."
+  "why": "Without it the cross build compiles DXC's vendored SPIRV-Tools with -Werror, which no run has shown to pass (record 39)."
  },
  {
   "id": "vulkan.dxc-nonsdk-prune-wired",

@@ -369,7 +369,7 @@ t_assert_contains "${_out}" "-DLLVM_TABLEGEN=SDK/source/DirectXShaderCompiler/bu
 t_assert_contains "${_out}" "-DCLANG_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/clang-tblgen" \
   "an LLVM 3.7 fork: both generators must EXECUTE on the build host"
 t_assert_contains "${_out}" "-DSPIRV_WERROR=OFF" \
-  "DXC vendors its own SPIRV-Tools and has not been built with -Werror yet (record 39)"
+  "DXC vendors its own SPIRV-Tools, whose cross build has not run with -Werror yet (record 39)"
 
 t_case "dxc without host tblgens says so instead of passing an empty path"
 _target_sources DirectXShaderCompiler
@@ -570,6 +570,27 @@ t_assert_contains "${_run_src}" "_vulkan_pkgconfig_use_host" \
   "the host build must not inherit the cross search path"
 t_assert_contains "${_run_src}" "_vulkan_pkgconfig_restore" \
   "and the cross value has to come back for the target build that follows"
+
+t_case "./vulkansdk gets the gcc and g++ on PATH by name, also through sudo, and the cross pair comes back"
+_host="$(mktemp -d)"
+mkdir "${_host}/bin"
+for _c in gcc g++ ../vulkansdk; do t_write_exec_stub "${_host}/bin/${_c}"; done
+echo 'echo "during=$CC $CXX"' >> "${_host}/vulkansdk"
+for _sudo in "" _strict_sudo; do
+  _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" CC=cross-gcc CXX=cross-g++ bash -c '
+    set -euo pipefail
+    tee() { cat >/dev/null; }; _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
+    _strict_sudo() {
+      if [ "$1" = tee ]; then "$@"; return; fi
+      local names n kept=(); IFS=, read -r -a names <<< "${1#--preserve-env=}"; shift
+      for n in "${names[@]}"; do kept+=("${n}=${!n-}"); done
+      env -i "${kept[@]}" "$@"
+    }
+    '"${_run_src}"'
+    _vulkan_run_vulkansdk glslang; echo "after=${CC} ${CXX}"' 2>&1)"
+  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++
+after=cross-gcc cross-g++" "${_seen}" "SUDO='${_sudo}'"
+done
 
 t_case "the swap actually replaces the path, and the restore puts it back"
 _swapped="$(bash -c '
