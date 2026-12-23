@@ -2324,9 +2324,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (i) **Seen in `:latest-rocm`, 2026-11-12** (OxidANT's AMD candidate lane, the first consumer build on the
       plugin-only image). Run 43303579930 stopped at the wheel proof (`expected one wheel matching every native
       library; found 0`): the image strips the CPU core, so `stage-ort-wheel-licenses.py --require-unstripped`
-      holds for the NVIDIA prefix only; OxidANT 6c1e85d asks for exact bytes on NVIDIA alone. If
-      `verify-ort-appimage-payload.sh` asks for exact bytes too, an AMD AppImage fails there next (seen 2026-11-26 in
-      AccelerANTgine's AMD candidate; fixed the same day: `ort_wheel_proof_args` compares AMD after the image's strip).
+      holds for the NVIDIA prefix only. Since 2026-11-26 `ort_wheel_proof_args` compares AMD after the image's strip.
       Run 43314831939 then built and tested and stopped at the bundle census: `UNRESOLVED /lib/libmigraphx-ep.so --
       no libonnxruntime.so.1 on its ld.so search path`. The image's module has no run path, and
       `ort_assert_plugin_module` forbids a package to patch one in. Owner, 2026-11-12: the census takes the
@@ -2335,13 +2333,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       ([contract](docs/consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)). The Python
       half (`python-app-bundle.sh` passed no path, its module sat in `capi`, which no launcher path named, and
       its closure stopped first) is fixed in source 2026-11-27 under the first (j). With the option the census passed on the real package
-      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993). That run then stopped where (i)
-      expected: `verify-ort-appimage-payload.sh` passes `--require-unstripped` for `amd` too, and the core an AMD
-      AppImage carries is the wheel's library stripped (`found 0`); the tarball and the DEB had passed without the
-      flag. Fix: exact bytes for `nvidia` only, with a stripped-core case in `test-ort-appimage-payload.sh`. That
-      suite runs its AMD leg on x86-64 alone, so the change and its recipe need an x86-64 host; the hub's push hook
-      on arm64 cannot prove them. Until then OxidANT's and AccelerANTgine's AMD AppImage checks stop there, and
-      OmniAccelerANT proves the extracted AppImage with its own check.
+      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993).
       (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
       OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
       `:latest`).
@@ -2764,9 +2756,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 - [ ] **CON368 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
       replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
-      `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. The five products still call
-      some of them. Done when all five have moved their pin and their calls, and the functions, their tests and their
-      recipes are gone.
+      `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. `Assert-PackagePayload`
+      replaces `Assert-PackageOrtProviderSet` and `Get-PackageOrtProviderNames`. The five products still call some of
+      them. Done when all five have moved their pin and their calls, and the functions, their tests and their recipes
+      are gone.
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
       (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there

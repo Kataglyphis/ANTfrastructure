@@ -9,6 +9,12 @@ _ort_package_inside() {
   return 1
 }
 
+# ort_core_name NAME: true for an ORT core's file name, with or without its version.
+ort_core_name() {
+  if [[ "$1" =~ ^libonnxruntime\.so(\.[0-9]+)*$ ]]; then return 0; fi
+  return 1
+}
+
 _ort_package_check_library() {
   local root="$1" file="$2" name resolved
   _ort_package_inside "$root" "$file" 'ORT library escapes package' || return 1
@@ -18,7 +24,7 @@ _ort_package_check_library() {
     libonnxruntime_providers_*)
       [ ! -L "$file" ] || { printf 'ORT provider is a symlink: %s\n' "$name" >&2; return 1; } ;;
     libonnxruntime.so*)
-      [[ "${resolved##*/}" =~ ^libonnxruntime\.so(\.[0-9]+)*$ ]] || {
+      ort_core_name "${resolved##*/}" || {
         printf 'ORT core aliases another component: %s\n' "$name" >&2; return 1;
       } ;;
   esac

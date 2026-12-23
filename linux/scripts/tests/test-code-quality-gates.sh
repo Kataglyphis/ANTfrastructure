@@ -2,79 +2,22 @@
 # code-quality.sh's whole gates and scan-build-cxx.sh over stub tools: what each grades, refuses and leaves behind; no real analyzer runs.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/analysis-tools-fixture.sh"
 LIB_DIR="$(cd "${TESTS_DIR}/../lib" && pwd)"
-
-w="$(t_mktemp -d)"
+w="${ANALYSIS_FIXTURE}"
 t_private_tmpdir
-mkdir -p "${w}/bin"
-# stub <tool>: an executable from stdin that logs its call to $STUB_LOG first.
-stub() {
-  { printf '#!/usr/bin/env bash\necho "%s $*" >> "${STUB_LOG}"\n' "$1"; cat; } > "${w}/bin/$1"
-  chmod +x "${w}/bin/$1"
-}
-stub clang-format <<'SH'
-[[ "$1" == --version ]] && { echo "clang-format version 23.1.3 (stub)"; exit 0; }
-case "$*" in *drifted*) exit 1 ;; esac
-SH
-stub cmake-format <<'SH'
-exit "${STUB_CMAKE_DRIFT:-0}"
-SH
-stub clang-tidy <<'SH'
-echo "warning: suspicious division [bugprone-integer-division]"
-echo "1 warning generated." >&2
-exit "${STUB_TIDY_STATUS:-0}"
-SH
-stub clang++ <<'SH'
-echo /stub/resource
-SH
-stub iwyu_tool <<'SH'
-for unit in "$@"; do case "${unit}" in *.cpp) echo "(${unit} has correct #includes/fwd-decls)" ;; esac; done
-[[ -z "${STUB_IWYU_ERROR:-}" ]] || echo "x.cpp:1:1: error: PCH file uses a newer PCH format"
-SH
-stub cmake <<'SH'
-[[ "$1" != --preset || ! -e "$4" ]] || { echo "stale scan tree $4" >&2; exit 1; }
-SH
-stub scan-build <<'SH'
-out='' bugs=0
-while [[ "$1" == -* ]]; do
-  case "$1" in
-    -o) out="$2"; shift ;;
-    --exclude) shift ;;
-    --status-bugs) bugs=1 ;;
-  esac
-  shift
-done
-CC=/stub/ccc-analyzer CXX=/stub/c++-analyzer "$@" || exit
-[[ -n "${out}" ]] || exit 0
-mkdir -p "${out}/run"
-for ((i = 0; i < ${STUB_SCAN_UNITS:-2}; i++)); do : > "${out}/run/report-${i}.plist"; done
-[[ -z "${STUB_SCAN_FAILURES:-}" ]] || mkdir -p "${out}/run/failures"
-[[ -z "${STUB_SCAN_BUG:-}" || "${bugs}" == 0 ]] || exit 1
-SH
 
 tree() {
-  rm -rf -- "${w}/tree"
-  mkdir -p "${w}/tree/Src" "${w}/tree/Test" "${w}/tree/build" "${w}/tree/scan"
-  printf 'int engine() { return 1; }\n' > "${w}/tree/Src/engine.cpp"
+  analysis_tree Src/engine.cpp Test/test.hpp CMakeLists.txt scan/CMakeCache.txt
   printf 'module;\nmodule kataglyphis.engine;\n' > "${w}/tree/Src/unit.cpp"
-  printf 'int test();\n' > "${w}/tree/Test/test.hpp"
-  printf 'project(p)\n' > "${w}/tree/CMakeLists.txt"
-  printf '[{"command": "-I/workspace/Src"}]\n' > "${w}/tree/build/compile_commands.json"
-  : > "${w}/tree/scan/CMakeCache.txt"
 }
-# gate <function> [args]: one gate in a strict shell in the tree; its output in ${w}/out, its calls in ${w}/calls.
-gate() {
-  : > "${w}/calls"
-  (cd "${w}/tree" && env PATH="${w}/bin:${PATH}" STUB_LOG="${w}/calls" LLVM_RELEASE=23.1.3 \
-    CODE_QUALITY_CLANG_FORMAT_CANDIDATES="${w}/bin/clang-format" \
-    bash -c 'set -euo pipefail; source "$1"; shift; "$@"' _ "${LIB_DIR}/code-quality.sh" "$@") > "${w}/out" 2>&1
-}
+# gate <function> [args]: one gate in a strict shell in the tree.
+gate() { analysis_run bash -c 'set -euo pipefail; source "$1"; shift; "$@"' _ "${LIB_DIR}/code-quality.sh" "$@"; }
 tree
 
 t_case "clang-format: clean roots pass, a drifted file fails with the command that rewrites it"
 t_assert_ok gate code_quality_gate_clang_format Src Test
-t_assert_contains "$(cat "${w}/calls")" "Test/test.hpp"
+t_assert_eq "Src/engine.cpp Src/unit.cpp Test/test.hpp" "$(analysis_files clang-format)"
 : > "${w}/tree/Test/drifted.cpp"
 t_assert_fails gate code_quality_gate_clang_format Src Test
 t_assert_contains "$(cat "${w}/out")" "1 file(s) deviate from .clang-format; rewrite them with ${w}/bin/clang-format -i."
@@ -94,6 +37,7 @@ t_assert_contains "$(cat "${w}/out")" "No CMake file under Src"
 
 t_case "clang-tidy: every unit by its absolute path, the findings in the log and on stdout"
 t_assert_ok gate code_quality_gate_clang_tidy build logs/tidy.txt Src Test
+t_assert_eq "Src/engine.cpp Src/unit.cpp" "$(analysis_files clang-tidy)"
 t_assert_contains "$(cat "${w}/calls")" "${w}/tree/Src/engine.cpp"
 t_assert_contains "$(cat "${w}/tree/logs/tidy.txt")" "bugprone-integer-division"
 t_assert_contains "$(cat "${w}/tree/logs/tidy.txt")" "1 warning generated."
@@ -107,10 +51,11 @@ t_assert_fails gate code_quality_gate_clang_tidy Src logs/tidy.txt Src
 t_assert_fails gate code_quality_gate_clang_tidy build logs/tidy.txt Test
 t_assert_contains "$(cat "${w}/out")" "No C++ unit under Test"
 
-t_case "IWYU: the plain unit by its absolute path, never the module unit; an unread unit fails"
-t_assert_ok gate code_quality_gate_iwyu build logs/iwyu.txt Src Test
+t_case "IWYU: the plain unit by its absolute path, never the module unit; a suggestion passes, an unread unit fails"
+STUB_IWYU_SUGGESTS=Src/engine.cpp t_assert_ok gate code_quality_gate_iwyu build logs/iwyu.txt Src Test
+t_assert_eq "Src/engine.cpp" "$(analysis_files iwyu_tool)"
+t_assert_contains "$(cat "${w}/out")" "IWYU: 1 file(s) with include suggestions from 1 of 1 unit(s) read"
 t_assert_contains "$(cat "${w}/calls")" "${w}/tree/Src/engine.cpp"
-t_assert_no_grep "${w}/calls" "unit.cpp"
 t_assert_contains "$(cat "${w}/tree/logs/iwyu.txt")" "has correct #includes"
 STUB_IWYU_ERROR=1 t_assert_fails gate code_quality_gate_iwyu build logs/iwyu.txt Src
 t_assert_eq "" "$(ls -A "${TMPDIR}")" "the remapped compile DB must not stay behind"

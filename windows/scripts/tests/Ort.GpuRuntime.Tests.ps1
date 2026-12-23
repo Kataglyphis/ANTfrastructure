@@ -5,32 +5,7 @@
 foreach ($name in 'WindowsOrtPayload.Common', 'WindowsOrtLicense.Common', 'WindowsOrtGpu.Common') {
     Import-Module (Join-Path (Get-RepoRoot) "windows/scripts/modules/$name.psm1") -DisableNameChecking -ErrorAction Stop
 }
-
-$script:WheelName = 'onnxruntime_gpu-1.2.3-cp315-cp315-win_amd64.whl'
-
-# A chain install and the wheel built from its DLLs, with the optional DLLs the image has unless -Without names them.
-function New-GpuRuntimeCase {
-    param([Parameter(Mandatory)][string]$Dir, [string[]]$Without = @())
-    $case = [pscustomobject]@{ Chain = "$Dir/onnx"; Wheels = "$Dir/wheels"; Bundle = "$Dir/bundle" }
-    $member = [ordered]@{}
-    foreach ($name in 'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'onnxruntime_providers_cuda.dll', 'DirectML.dll', 'onnxruntime_providers_dnnl.dll') {
-        if ($name -in $Without) { continue }
-        Set-GpuRuntimeDll -Case $case -Name $name
-        $member["onnxruntime/capi/$name"] = "$($case.Chain)/bin/$name"
-    }
-    Set-GpuRuntimeDll -Case $case -Name 'dnnl.dll'
-    Write-TestFileTree -Root $case.Chain -Files @{ 'licenses/onednn/LICENSE' = 'Apache License 2.0'; 'licenses/onednn/THIRD-PARTY-PROGRAMS' = 'Xbyak' }
-    $text = "$Dir/text.txt"
-    [IO.File]::WriteAllText($text, 'original wheel text')
-    foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') { $member["onnxruntime/$name"] = $text }
-    New-TestZipFile -Path "$($case.Wheels)/$script:WheelName" -Member $member -FileValues
-    return $case
-}
-
-function Set-GpuRuntimeDll {
-    param([Parameter(Mandatory)][object]$Case, [Parameter(Mandatory)][string]$Name, [string]$Tag = 'built', [uint16]$Machine = 0x8664, [string]$Folder = 'bin')
-    New-TestPeFile -Path "$($Case.Chain)/$Folder/$Name" -Machine $Machine -Tag "$Name $Tag"
-}
+Import-Module (Join-Path $PSScriptRoot 'WindowsOrtGpu.Fixture.psm1') -ErrorAction Stop
 
 function Invoke-GpuRuntimeCase {
     param([Parameter(Mandatory)][scriptblock]$Body, [string[]]$Without = @())

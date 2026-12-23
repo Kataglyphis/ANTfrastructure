@@ -1,27 +1,24 @@
+# doc_doxygen runs Doxygen on the caller's Doxyfile.in, which includes Doxyfile.base.in's shared settings as Doxyfile.base.
 function(enable_doxygen)
-
-  # first we can indicate the documentation build as an option and set it to ON by default
   option(BUILD_DOC "Build documentation" ON)
 
-  # check if Doxygen is installed
   if(BUILD_DOC AND NOT WIN32)
     find_package(Doxygen)
     if(DOXYGEN_FOUND)
-      # set input and output files
-      set(DOXYGEN_IN ${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile.in)
-      set(DOXYGEN_OUT ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile) # request to configure the file
-      configure_file(${DOXYGEN_IN} ${DOXYGEN_OUT} @ONLY)
-      message("Doxygen build started"
-      )# note the option ALL which allows to build the docs together with the application
+      # Doxygen looks an @INCLUDE up in its working directory.
+      configure_file(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Doxyfile.base.in ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile.base
+                     @ONLY)
+      configure_file(${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile.in ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile @ONLY)
+      # Not part of ALL: only a docs lane reads the output, and every other build would pay for its graphs.
       add_custom_target(
-        doc_doxygen ALL
-        COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYGEN_OUT}
+        doc_doxygen
+        COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         COMMENT "Generating API documentation with Doxygen"
         VERBATIM)
-    else(DOXYGEN_FOUND)
-      message("Doxygen need to be installed to generate the doxygen documentation")
-    endif(DOXYGEN_FOUND)
+      message(STATUS "Doxygen: the target doc_doxygen writes the API documentation")
+    else()
+      message(STATUS "Doxygen not found: this tree has no doc_doxygen target")
+    endif()
   endif()
-
 endfunction()

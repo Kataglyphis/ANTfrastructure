@@ -78,5 +78,13 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-gpu-profile-env.sh",
   "why": "a tarball opened after an AppImage must not start that image again"
+ },
+ {
+  "id": "packaging.gpu-packages-exists",
+  "target": "linux/scripts/lib/gpu-profile-env.sh",
+  "find": "  [[ -f \"$1\" ]] || { printf '%s: no such package\\n' \"$1\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
+  "why": "a pattern without a match must fail by name, not when it is opened"
  }
 ]

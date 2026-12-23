@@ -86,6 +86,62 @@
   a test its files and folders. BeschleunigerBallett and AccelerANTgine had two readers, six setters and eight
   temp-file classes between them. Assets `environment-native` and `temp-files-native`.
 
+## 2026-12-23 — Finished Linux packages are checked for hardening and started as a Flatpak
+
+- `verify-elf-hardening.sh --in PACKAGE... -- SPEC...` grades programs inside finished `.deb`, `.tar.gz` and `.AppImage`
+  files. AccelerANTgine had a script of its own for this, and BeschleunigerBallett unpacked only its `.deb` in the workflow.
+- New `verify-flatpak-install.sh BUNDLE APP_ID START...` installs a finished Flatpak, starts its programs in an empty
+  folder and removes it. BeschleunigerBallett and OmniAccelerANT each had their own copy, and AccelerANTgine's Flatpak was
+  never started.
+
+## 2026-12-23 — One command checks the finished Linux GPU packages
+
+- `verify-gpu-packages.sh` checks a tarball, a DEB and an AppImage in one call: the image's ONNX Runtime files and texts,
+  the locked model, the programs and the DEB's identity. The caller only says where its files lie. AccelerANTgine, OxidANT
+  and OmniAccelerANT each had a script for this, with 610 lines of tests between them.
+- `gpu-package-fixture.sh` builds stand-in packages in a repository's own layout, so its suite tests that layout alone.
+- `verify-ort-appimage-payload.sh` is gone: the new command also takes a single AppImage. AccelerANTgine's CMake hook
+  must move to it together with its next hub pin.
+
+## 2026-12-23 — The C++ repositories share their Doxygen settings
+
+- `cmake/Doxyfile.base.in` holds the settings AccelerANTgine and BeschleunigerBallett have in common. A project's
+  `Doxyfile.in` includes it and names only what is its own. Both had a copy of Doxygen's whole template, 5,774 lines
+  together, of which about 20 settings each differed from the default. A complete `Doxyfile.in` still works.
+- `doc_doxygen` is no longer part of `ALL`. Every debug build ran Doxygen, and only the docs jobs read the result.
+- Doxygen writes no LaTeX any more. On both projects the XML and the graphs stay the same, and a run takes a third less time.
+
+## 2026-12-23 — One set of stand-in analysis tools for the C++ repositories' tests
+
+- `linux/scripts/tests/analysis-tools-fixture.sh` has stand-ins for clang-format, cmake-format, clang-tidy, IWYU and
+  scan-build, and a small tree to run them in. The hub and AccelerANTgine each wrote their own. BeschleunigerBallett had
+  no test for its analysis script, whose scan-build step graded nothing until 2026-12-22.
+
+## 2026-12-23 — One stand-in GPU image for the Windows suites
+
+- `WindowsOrtGpu.Fixture.psm1` builds an ONNX Runtime install and its wheel from stand-in DLLs. The suites of the hub,
+  AccelerANTgine and OmniAccelerANT each built their own, and the two products graded the hub's proof a second time.
+
+## 2026-12-23 — The mutation shards share their work evenly again
+
+- `mutation_shards.py --from-log` reads the folder of recipe fragments. Since the manifest is a folder, the documented
+  refresh of the cost table stopped with an error, and 199 of 1,418 test commands had no recorded cost.
+- The table is refreshed from 75 job logs. By their costs the slowest shard had 27 % more work than the average; two
+  shards took 28 of their 30 minutes.
+
+## 2026-12-23 — A PGO training on Windows finds its DLLs
+
+- `Build-Windows.ps1 -PgoTrain` puts the build's `bin\` first on the path of each training run, and of the benchmark
+  step. AccelerANTgine's first nightly training stopped with `0xC0000135`: its benchmark lies beside `bin\`, which holds
+  the engine, ONNX Runtime and GStreamer.
+
+## 2026-12-23 — One check for the files of a finished Windows GPU package
+
+- `Assert-PackagePayload -Path <package> -File @{ path = source }` wants every given file unchanged in a ZIP, MSIX or
+  MSI, and no other ONNX Runtime DLL in any folder of it. Four products made the same three calls for each format, and
+  OmniAccelerANT's installers were checked for their provider DLLs only.
+- `Assert-PackageOrtFamily` finds all DLLs of an MSI in one query.
+
 ## 2026-12-23 — One runner for the script suites of every repository
 
 - `run-tests.sh --root <repo>` runs a consumer's script suites like the hub's own: side by side, each with its own temp

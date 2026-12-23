@@ -325,7 +325,7 @@ matches and missing, empty or duplicate texts fail. Optional `-ProviderDll` and
 `-DirectMlDll` arguments also match the selected provider and DirectML bytes
 against that same wheel; other shipped dependencies need separate proof.
 The shared Windows Python app packager applies the same check when its runtime
-contains ONNX Runtime: it compares the installed texts to the matched wheel and
+contains ONNX Runtime. It compares the installed texts to the matched wheel and
 checks their real runtime paths in ZIP, MSI and MSIX. Apps without that runtime
 do not require an ORT wheel.
 
@@ -401,19 +401,13 @@ includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
 store or `STRIP` for the target architecture's strip tool. Already staged texts
 must still match exactly on repeated runs.
 
-`linux/scripts/06-packaging/verify-ort-appimage-payload.sh` extracts the finished
-native GPU AppImage's ONNX Runtime files and original texts, then matches them to
-one wheel. NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
-core, so the core must match the wheel's after `strip --strip-all`. It checks the selected NVIDIA or AMD
-provider, rejects unsupported architectures and scans the whole payload for host
-GPU SDK libraries. The proof itself is `ort_package_verify_gpu_tree` in
-`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers call on
-their tarball and DEB trees. Run it after AppImage generation:
+`linux/scripts/06-packaging/verify-gpu-packages.sh` matches the ONNX Runtime files and original texts of finished
+GPU packages to one wheel ([Check a whole candidate](linux-gpu-package-checks.md#check-a-whole-candidate)).
+NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
+core, so the core must match the wheel's after `strip --strip-all`. The command also proves AMD's plugin with its
+texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation:
 the generator can alter ELF files after an install-tree check has passed. It does
 not prove GPU execution or account for other dependencies.
-Some NVIDIA bundles ship only the bare `libonnxruntime.so` that ort dlopens. They pass
-`--nvidia-core libonnxruntime.so` first. The versioned soname stays the default. No other name is
-accepted. `--plugin-notices DIR` (relative, like the other directories) also proves the texts of AMD's plugin.
 
 ### A plugin EP's own texts
 

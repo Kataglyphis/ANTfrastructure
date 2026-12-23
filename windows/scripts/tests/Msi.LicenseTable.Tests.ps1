@@ -99,13 +99,8 @@ Describe 'MSI license tables on a real database' {
 
         It 'compares texts that share one name, each by its installed path' {
             Invoke-InTestDir -Files ([ordered]@{ 'app/LICENSE' = 'project terms'; 'app/licenses/one@1.0/LICENSE' = 'first crate'; 'app/licenses/two@2.0/LICENSE' = 'second crate' }) { param($dir)
-                $app = Join-Path $dir 'app'; $msi = Join-Path $dir 'texts.msi'; $folders = [ordered]@{ APPDIR = 'TARGETDIR', 'Demo'; licenses = 'APPDIR', 'licenses' }
-                $items = @(@{ Id = 'f0'; Name = 'LICENSE'; Dir = 'APPDIR'; Source = Join-Path $app 'LICENSE' })
-                foreach ($crate in 'one@1.0', 'two@2.0') {
-                    $id = $crate.Substring(0, 3); $folders[$id] = 'licenses', $crate
-                    $items += @{ Id = "f$id"; Name = 'LICENSE'; Dir = $id; Source = Join-Path $app "licenses/$crate/LICENSE" }
-                }
-                New-TestMsi -Path $msi -Item $items -Directory $folders -Cabinet (New-TestMsiCabinet -Directory (Join-Path $dir 'cab') -Item $items)
+                $app = Join-Path $dir 'app'; $msi = Join-Path $dir 'texts.msi'
+                New-TestMsiFromFolder -Root $app -Path $msi
                 $texts = @{ LICENSE = Join-Path $app 'LICENSE'; licenses = Join-Path $app 'licenses' }
                 Assert-Match '3 declared license text' (Assert-PackageLicenses -Path $msi -Text $texts -MsiRoot APPDIR)
                 Assert-Throws { Assert-PackageLicenses -Path $msi -Text $texts } -MessagePattern "'LICENSE' matched 3 rows"

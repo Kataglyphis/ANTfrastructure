@@ -758,9 +758,8 @@ The ONNX, Torchvision, Python bundle and shared call-assertion callers retain th
 cases under Linux and Windows. Its Dockerfile destination mapping recognises either
 trailing separator after host path conversion. It shares the wheel-store tree with
 the native sync suite through `WindowsUv.ChainFixtures.psm1`; all native sync cases
-remain discovered. The inherited-twin mutation and directory-mapping mutation run
-the complete portable suite through `Invoke-HarnessSuite.ps1`. These tests inspect
-paths and stub interpreter replies; they do not prove real uv, Python or inference.
+remain discovered. These tests inspect paths and stub interpreter replies; they do not
+prove real uv, Python or inference.
 
 `WindowsTorchRocm.RefusalFixture.psm1` shares the original refusal assertion with
 native installer cases and the portable `Torch.Rocm.Refusal.Tests.ps1` control.
@@ -799,9 +798,8 @@ compares parsed source offsets; it proves source order, not runtime execution.
 variable, optional condition marker and required copy command.
 `Invoke-TestSourceCopyLoop` parses the selected text before creating source and
 stage trees, then executes it with caller-named path variables and caller-supplied
-fixture files. Ballett and OxidANT keep their distinct source lists and assertions;
-`Harness.SourceCopy.Tests.ps1` covers missing, duplicate and malformed loops plus
-a removed-copy mutant. It does not compile or run the staged binaries.
+fixture files. `Harness.SourceCopy.Tests.ps1` covers missing, duplicate and malformed
+loops plus a removed-copy mutant. It does not run the staged binaries.
 
 `WindowsStageDirectory.Fixture.psm1` applies those AST helpers to consumer staging
 scripts. A caller passes its stage script, reset command, literal `-Path` argument
@@ -809,11 +807,15 @@ and reset callback. It uses `Assert-TestAstCommand` to require the literal
 `<reset> -Path <argument> -Empty` call before the first copy,
 removes stale files, and requires a failed directory allocation to propagate.
 `WindowsStageDirectory.Fixture.Tests.ps1` breaks each of those guarantees to prove
-the checks fail. It does not build or run the staged application payload.
+the checks fail.
 
 `WindowsMsiDatabase.Fixture.psm1` writes real MSI packages for package checks, on
 Windows only: `New-TestMsiCabinet`, `New-TestMsi`, `Set-TestMsiCabinet` and
 `Invoke-TestMsiStatement`. `MsiDatabaseFixture.Tests.ps1` reads its output back.
+
+`WindowsOrtGpu.Fixture.psm1` builds an image's ONNX Runtime install and its wheel from
+stand-in DLLs, on any system. `New-GpuRuntimeCase` returns both folders, and
+`Set-GpuRuntimeDll` changes one DLL, so a consumer's suite tests only its own choices.
 
 Four test fixtures serve the source-build and host suites:
 

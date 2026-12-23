@@ -1,0 +1,19 @@
+# Doxygen settings the C++ repositories share; a tag no file names keeps Doxygen's default.
+PROJECT_NAME        = "@PROJECT_NAME@"
+PROJECT_NUMBER      = "@PROJECT_VERSION@"
+OUTPUT_DIRECTORY    = build
+RECURSIVE           = YES
+EXTRACT_ALL         = YES
+EXTRACT_PRIVATE     = YES
+
+# Breathe and Exhale read the XML, the docs site shows the graphs of the HTML output, and nothing reads LaTeX.
+GENERATE_XML        = YES
+GENERATE_LATEX      = NO
+
+HAVE_DOT            = YES
+DOT_IMAGE_FORMAT    = svg
+DOT_GRAPH_MAX_NODES = 2000
+MAX_DOT_GRAPH_DEPTH = 5
+UML_LOOK            = YES
+CALL_GRAPH          = YES
+CALLER_GRAPH        = YES

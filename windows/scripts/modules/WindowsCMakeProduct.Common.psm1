@@ -830,10 +830,11 @@ function Invoke-CmakeProductPgoTrain([pscustomobject]$Product, [pscustomobject]$
     Write-BuildLog -Context $context -Message "PGO: $count profiles from $($train.Count) runs merged into $($Product.PgoProfile)"
 }
 
-# From the configuration's build dir, where a binary's relative inputs and outputs live.
+# From the configuration's build dir, where a binary's relative inputs and outputs live; its bin\ holds the DLLs the build staged.
 function Invoke-CmakeProductBuildBinary([pscustomobject]$Product, [pscustomobject]$Row, [string]$Exe, [string[]]$Parameters, [hashtable]$Environment = @{}) {
+    $run = @{ PATH = "$(Join-Path $Row.BuildPath 'bin');$env:PATH" } + $Environment
     Push-Location -LiteralPath $Row.BuildPath
-    try { Invoke-WithProcessEnvironment -Environment $Environment -ScriptBlock { $null = Invoke-BuildExternal -Context $Product.Context -File $Exe -Parameters $Parameters } }
+    try { Invoke-WithProcessEnvironment -Environment $run -ScriptBlock { $null = Invoke-BuildExternal -Context $Product.Context -File $Exe -Parameters $Parameters } }
     finally { Pop-Location }
 }
 

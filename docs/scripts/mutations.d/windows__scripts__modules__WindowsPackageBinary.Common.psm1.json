@@ -70,5 +70,37 @@
   "replace": "Get-PackageOrtProviderNames, Assert-PackageOrtFamily",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.ProviderSet.Tests.ps1",
   "why": "Consumers call the assertion by name across the module boundary, so the module must export it."
+ },
+ {
+  "id": "windows-lane.package-payload-family",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "    Assert-PackageOrtFamily -Path $Path -Directory \"$Prefix$($folder[0])\".TrimEnd('/') -Name @($family -replace '^.*/', '') @root\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "A finished GPU package must hold no ONNX Runtime DLL beyond the proven ones."
+ },
+ {
+  "id": "windows-lane.package-payload-bytes",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "    Assert-PackageBinary -Path $Path -Member $member -SourcePath @($File.Values)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "A file of a finished GPU package that differs from its proven source must fail."
+ },
+ {
+  "id": "windows-lane.package-payload-one-folder",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "if ($folder.Count -ne 1) {",
+  "replace": "if ($folder.Count -eq 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "ONNX Runtime DLLs listed in two folders would leave one of the folders unchecked."
+ },
+ {
+  "id": "windows-lane.package-payload-msi-lookup",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "Get-MsiInstalledFileId -Path $Path -RelativePath $installed @root }",
+  "replace": "$installed }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "An MSI's files are found by their installed path below its root folder, never by the path itself."
  }
 ]
