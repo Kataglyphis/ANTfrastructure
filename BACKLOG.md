@@ -2385,6 +2385,13 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
       `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above. Develop-red #592 (ORT Web parity) clears when `:latest` is republished with the schema 3 receipt.
 
+- [ ] **CON364 — LiteRT's cpuinfo writes past its L2 list too** [S, ★]. Found 2026-12-22: `tflite/tools/cmake/modules/cpuinfo.cmake`
+      fetches cpuinfo 783a616b, which has the bug of [patch 141](docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows).
+      An arm64 app that opens a CPU interpreter from `LITERT_ROOT_ANDROID` on the x86_64 emulator should die; no consumer
+      does that today. `l2_cache_count.patch` applies to that revision unchanged, and the source then passes four mock
+      cases. Give that module a patch step under `linux/scripts/patches/litert/`, applied by `litert/build-litert.sh` and
+      `litert/android/build-android.sh`. Done when both configure runs fetch the patched source and a suite proves it.
+
 - [ ] **CON307 — GenAI's run path is relative** [S, ★★]. Seen 2026-11-27 in `:latest` `abb3030d` (arm64):
       `/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so` has `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`.
       The leading slash is missing and the list ends in an empty entry, so the loader searches the working directory
@@ -2412,6 +2419,17 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       only plugins (amd64: the OpenVINO plugin's `/opt/openvino/runtime/lib/intel64:`), and the WebGPU receipt and
       stamps hold. (2) Drop the OpenVINO plugin's empty entry at its build in `38-build-openvino-plugin-ep.sh`, so the
       pass has nothing left to change.
+
+- [ ] **CON365 — the Android add-on ships build scripts that cannot start** [S, ★]. Found 2026-12-22:
+      `Dockerfile.android-addon` copies the GStreamer, LiteRT, ONNX Runtime and OpenCV scripts, but not
+      `03-media/android-build-preamble.sh`, which each of them sources first, nor `linux/scripts/patches`. Copy both,
+      or stop shipping the scripts. Read from the sources; `:latest-android` is not published yet.
+- [ ] **CON366 — `/opt/android/litert` is no SDK** [M, ★]. Found 2026-12-22 in the cross image: `ninja install` puts four
+      command-line tools there and no library or header, so an app cannot link LiteRT through `LITERT_ROOT_ANDROID`. The
+      smoke test asks only for the directory. Done when the tree holds what an app links, or the name goes.
+- [ ] **CON367 — cpuinfo ends two `/proc/cpuinfo` texts one byte too late** [S, ★]. Found 2026-12-22: ONNX Runtime's pinned
+      cpuinfo writes past its buffer for a `Hardware` value of 64 or a `Revision` of 9 characters. The fix is
+      `pytorch/cpuinfo#414`, still open. No board of ours has such a value; take it with the next cpuinfo patch or pin.
 
 ## Open — Linux arm64 and riscv64
 

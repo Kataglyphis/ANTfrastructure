@@ -34,6 +34,12 @@ android_apply_patch \
   "$(pwd)" \
   "ONNX Runtime Android Gradle AGP 8 compat"
 
+# Without it the library kills an arm64 app on x86 Android while it loads (docs/upstream-patches-onnxruntime.md entry 141).
+android_apply_patch \
+  "onnxruntime/005-cpuinfo-l2-count.patch" \
+  "$(pwd)" \
+  "ONNX Runtime cpuinfo L2 count"
+
 : "${ANDROID_HOME:?ANDROID_HOME must be set}"
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 
