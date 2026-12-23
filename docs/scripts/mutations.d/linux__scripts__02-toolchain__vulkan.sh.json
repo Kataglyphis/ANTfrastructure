@@ -16,6 +16,22 @@
   "why": "without the swap the host build keeps the cross search path it is sudo --preserve-env'd with, which is exactly the configuration that failed; the compilers were already saved and restored here and pkg-config was the one that was not"
  },
  {
+  "id": "vulkan.host-build-names-its-compilers",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  CC=\"$(command -v gcc)\" CXX=\"$(command -v g++)\"\n  export CC CXX\n",
+  "replace": "  unset CC CXX\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "with CC and CXX unset CMake takes /usr/bin/cc and its neighbour /usr/bin/c++, which is the distro's GCC beside ours as soon as apt unpacks the g++ package again"
+ },
+ {
+  "id": "vulkan.host-build-names-survive-sudo",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "--preserve-env=PATH,CC,CXX,",
+  "replace": "--preserve-env=PATH,",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "sudo drops every name its list does not keep, so ./vulkansdk would fall back to the compilers CMake finds"
+ },
+ {
   "id": "vulkan.sdk-source-prune-wired",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
   "find": "    _vulkan_prune_sdk_sources \"${target_dir}\"",
@@ -66,8 +82,8 @@
  {
   "id": "vulkan.spirv-tools-executables-built",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
-  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF \\",
-  "replace": "        -DSPIRV_SKIP_EXECUTABLES=ON \\",
+  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF; then",
+  "replace": "        -DSPIRV_SKIP_EXECUTABLES=ON; then",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
   "why": "the spirv-* executables are what make the foreign-arch prefix a usable SDK rather than link fodder for TVM; skipping them ships libs with no tools, which is the state HT5's prune would then make permanent"
  },
@@ -78,6 +94,14 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
   "why": "without it find_library never looks in /usr/lib/<triplet>, so the TARGET's X11, XCB, ZSTD and OpenGL read as 'NOT found' with the dev packages installed -- the 2026-09-05 gfxreconstruct failure"
+ },
+ {
+  "id": "vulkan.spirv-tools-keeps-werror",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF; then",
+  "replace": "        -DSPIRV_SKIP_EXECUTABLES=OFF -DSPIRV_WERROR=OFF; then",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "SPIRV-Tools#6807 silences the GCC 16 warning the flag was for; back in the argv it would hide the next real one, and an assertion that stops before the end of the line cannot see it"
  },
  {
   "id": "vulkan.required-component-is-fatal",
@@ -144,12 +168,12 @@
   "why": "upstream find_package(Qt6 QUIET) skips the whole configurator with a message() and exits 0, so the row counts as BUILT and the SDK ships without vkconfig -- a vacuous success no downstream check can see"
  },
  {
-  "id": "vulkan.dxc-vendored-spirv-tools-no-werror",
+  "id": "vulkan.dxc-keeps-spirv-tools-werror",
   "target": "linux/scripts/02-toolchain/vulkan.sh",
-  "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
-  "replace": "-DHLSL_INCLUDE_TESTS=OFF",
+  "find": "-DHLSL_INCLUDE_TESTS=OFF\n\"",
+  "replace": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF\n\"",
   "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
-  "why": "MEASURED 2026-09-09: without it the riscv64 cross-build dies at external/SPIRV-Tools/source/util/timer.h on GCC 16 -Warray-bounds promoted by -Werror, and the lane silently ships 23/24 -- the standalone SPIRV-Tools builder in the same file already carries the flag for the identical warning"
+  "why": "DXC's own SPIRV-Tools copy has SPIRV-Tools#6807 too, so the flag would only hide the next real warning."
  },
  {
   "id": "vulkan.dxc-nonsdk-prune-wired",

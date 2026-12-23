@@ -530,10 +530,10 @@ old shape and a case that catches it:
   helper is not defined the trap returns 1, and under `set -e` a chain that
   finished green exits 1.
 * `patch_gstreamer_sources` (`03-media/…/patch-gstreamer-sources.sh`) ended on
-  the last of its `[ -f … ] && bash apply_patch …` lines. Both call sites invoke
+  the last of its `[ -f … ] && bash apply_patch …` lines. Its call site invokes
   it bare under `set -euo pipefail`, so a tree without `subprojects/gst-libav`
-  would abort the GStreamer build. Only the last guarded apply (006) is converted
-  to an `if`. The six `[ -f … ] && …` lines before it are not the function's
+  would abort the GStreamer build. Only the last two guarded applies are converted
+  to an `if`. The four `[ -f … ] && …` lines before it are not the function's
   status. The gate now guards the end of the list against another patch
   being appended.
 

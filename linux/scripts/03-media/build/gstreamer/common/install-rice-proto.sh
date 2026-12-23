@@ -77,10 +77,7 @@ if [ "${BUILD_MODE:-native}" = "cross" ]; then
   cargo_target_pipeline "${rust_target}" _rice_target_resolver_available _rice_target_prepare_publish
 
   # openssl-sys's probe: the cross gcc skips /usr/include/<triplet> (opensslconf.h), and openssl.pc has empty Cflags.
-  target_triplet=""
-  if command -v cross_target_triplet >/dev/null 2>&1; then
-    target_triplet="$(cross_target_triplet 2>/dev/null || true)"
-  fi
+  target_triplet="$(cross_target_triplet 2>/dev/null || true)"
   if [ -n "${rust_target}" ] && [ -n "${target_triplet}" ] && [ -d "/usr/lib/${target_triplet}" ]; then
     rice_rust_env="${rice_rust_env:-$(printf '%s' "${rust_target}" | tr 'a-z-' 'A-Z_')}"
     rice_rust_lower="${rice_rust_lower:-$(printf '%s' "${rust_target}" | tr '-' '_')}"

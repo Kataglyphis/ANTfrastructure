@@ -723,24 +723,18 @@
   "group": "windows-ffmpeg",
   "lane": "windows",
   "repo": "FFmpeg/FFmpeg",
-  "change": "`compat/windows/makedef` replaced",
+  "change": "`config.mak` gives `makedef` `llvm-ar`, `llvm-nm` and an empty-list check",
   "paths": [
-   "windows/scripts/patches/ffmpeg/makedef",
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::patches\\ffmpeg\\makedef"
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::SLIB_CREATE_DEF_CMD"
   ],
-  "class": "required",
-  "importance": "a DLL exports nothing, links fail later",
+  "class": "policy",
+  "importance": "else MSVC's `lib.exe` and `dumpbin.exe` run, unchecked",
   "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "url:https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591",
-     "upstream": "merged"
-    }
-   ]
+   "state": "wont-file",
+   "refs": []
   },
-  "retired_by": "FFMPEG_VERSION n9.1, pinned: test without it",
-  "next": "drop ours after a test build",
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-media.md#wm35"
   ]

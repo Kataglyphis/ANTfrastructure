@@ -23,6 +23,27 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — Five more workarounds go after a test run each
+
+- **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are
+  gone. They came in for GCC 16's warning in SPIRV-Tools' `timer.h`, silenced since SDK 1.4.363.0; all 21 components
+  build without them on x86-64. `CC` and `CXX` now name our GCC for `./vulkansdk`. The wrappers had done that by
+  accident: CMake alone takes the distro's `c++` once apt unpacks `g++` again.
+- **DXC** (the rest of 39): its cross build no longer passes `-DSPIRV_WERROR=OFF`. The SPIRV-Tools copy in DXC
+  builds with `-Werror` for arm64 and riscv64, and fails again without SPIRV-Tools#6807. `LLVM_ENABLE_WERROR=OFF`
+  repeated DXC's default and goes too.
+- **libcamera** (59, 60): the native `-Wno-error=array-bounds` and the cross `-Dwerror=false` are gone. Both hid a
+  false warning in `std::shared_ptr` that GCC 16.2.0 no longer gives (GCC PR 122197). v0.8.0 builds without a warning
+  for amd64, arm64 and riscv64. Its own `werror=true` also makes a linker warning fatal. A floor with a recipe holds
+  `GCC_VERSION` at 16.2.0 or later.
+- **gst-plugins-rs** (8, 9): Meson's cross file now lists rustc with its `--target`, which is where upstream's
+  `cargo_wrapper.py` looks. `meson-rust-wrapper.sh`, the patches 003 and 004 and the second patch run after
+  `meson setup` are gone. The webp, dav1d, sodium and json plugins build for arm64, and for riscv64 with Meson 1.11.2.
+- The cross-triplet lookups in `ffmpeg-probe-framework.sh` and `install-rice-proto.sh` are one line each: with
+  libcamera's compiler probe gone, the duplicate-code gate counted them as a copied block.
+- No chain build has run with these changes. The next one rebuilds from the toolchain stage, whose steps mount
+  `cross-meson.sh`.
+
 ## 2026-12-22 — riscv64 builds GStreamer with meson 1.11.2 again
 
 - From 1.12 on, meson also configures the forced glib fallback for the build machine. With 1.13.0 and the full
@@ -626,6 +647,25 @@
 
 - `Compact-WslDisk.ps1` compacted the VHDX but its final `wsl --manage --set-sparse true` failed with `WSL_E_DISTRO_NOT_FOUND`: the caller's `$name` resolved case-insensitively to `Invoke-NativeStep`'s `$Name` label. It now uses `$distroName`.
 - The fake-`wsl.exe` regression failed before the fix with `--manage wsl --manage --set-sparse true --set-sparse true` and passes now. `Host.WslDiskCompact` passes 15/15 and `Bootstrap.Ps51Compat` 15/15; mutation `host.wsl-compact-manage-uses-distro-name` bites.
+
+## 2026-12-22 — Four workarounds go after a test run each, because the pinned versions carry the fix
+
+- **SPIRV-Tools** (record 39): the cross build no longer passes `-DSPIRV_WERROR=OFF`. SPIRV-Tools#6807 silences the
+  GCC 16 warning; arm64 and riscv64 build with `-Werror`, and fail again without that fix. The DXC row keeps the
+  flag: DXC has not been built with `-Werror`.
+- **LiteRT** (77): the C API build gets no `tensorflow/lite` link and no `TF_SOURCE_DIR`. On amd64 the library is
+  byte-identical with and without them.
+- **dartdoc** (WH16): `Invoke-FlutterApiDocs` runs `dart doc --validate-links` and no longer fetches the newest
+  dartdoc on every run. The old crash needs CRLF sources, as in the Windows SDK zip. On a CRLF copy the bundled
+  dartdoc writes all of OmniAccelerANT's pages. The page text differs slightly from dartdoc 10.0.0's.
+  It lacks dartdoc#4294, so a doc comment that names the bare prefix of a prefixed `@docImport` stops it.
+  On Windows the function documents a small CRLF package with Dart 3.14.2.
+- **FFmpeg on Windows** (WM35): our copy of `makedef` is gone, with its suite and five recipes. Upstream's script
+  reads response files. One edit of `config.mak` names `llvm-ar` and `llvm-nm` for it and fails a DLL whose export
+  list is empty. All seven export lists are byte-identical with both scripts, on x64 and arm64.
+- Each removal rests on a pin, so four floors with recipes hold them: `VULKAN_VERSION` 1.4.363.0, `LITERT_VERSION`
+  v2.4.0, `FLUTTER_VERSION` 3.50.0 and `FFMPEG_VERSION` n9.0.
+- No chain build has run with these changes, and neither Windows part has run in a Windows image.
 
 ## 2026-12-21 — Consumer inventory drops the retired requirements classes
 

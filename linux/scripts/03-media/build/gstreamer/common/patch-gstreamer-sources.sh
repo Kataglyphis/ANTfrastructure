@@ -24,16 +24,6 @@ patch_gstreamer_sources() {
     bash "${_apply_patch}" "${_patch_dir}/002-lame-probe-tighten.patch" "${repo_root}" \
       "LAME probe tightening"
 
-  # 003: cargo_wrapper.py CROSS_RUST_TARGET forwarding
-  [ -f "${repo_root}/subprojects/gst-plugins-rs/cargo_wrapper.py" ] && \
-    bash "${_apply_patch}" "${_patch_dir}/003-cargo-wrapper-cross-rust-target.patch" "${repo_root}" \
-      "cargo_wrapper.py CROSS_RUST_TARGET forwarding"
-
-  # 004: gst-plugins-rs meson.build CARGO_BUILD_TARGET extra_env
-  [ -f "${repo_root}/subprojects/gst-plugins-rs/meson.build" ] && \
-    bash "${_apply_patch}" "${_patch_dir}/004-meson-build-cargo-build-target.patch" "${repo_root}" \
-      "gst-plugins-rs meson.build CARGO_BUILD_TARGET"
-
   # 005a: OpenCV 5 — gstsegmentation geometry.hpp include
   [ -f "${repo_root}/subprojects/gst-plugins-bad/ext/opencv/gstsegmentation.cpp" ] && \
     bash "${_apply_patch}" "${_patch_dir}/005a-opencv5-segmentation-geometry-include.patch" "${repo_root}" \

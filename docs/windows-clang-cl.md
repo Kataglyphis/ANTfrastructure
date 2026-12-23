@@ -18,6 +18,7 @@ A build system that is not told otherwise picks MSVC's tool, so each one is told
 | meson Rust (`gst-ptp-helper`) | the `link.exe` of a bare `cl` | `rust_ld = 'lld-link'` in every machine file | `SourceBuild.SharedOperations.Tests.ps1` |
 | meson archiver (GStreamer, dav1d, x264) | `lib.exe` | `AR=llvm-lib` | `SourceBuild.ClangToolchainRouting.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` |
 | setuptools (PyAV, torchvision) | `cl.exe`, `link.exe`, `lib.exe` from `PATH` | shims from `New-LlvmLinkerShim` first on `PATH` | `Build.GstreamerSccacheShim.Tests.ps1` |
+| FFmpeg export lists (upstream's `makedef`) | `lib.exe`, `dumpbin.exe` | `AR=llvm-ar NM=llvm-nm` on `config.mak`'s `SLIB_CREATE_DEF_CMD`; a `grep` there fails the DLL whose list is empty | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
 | FFmpeg import libraries `makedef` left out | `lib.exe /def` | `llvm-lib /def`, with a `LIBRARY` line, since llvm-lib has no `/name` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
 | vcpkg (zlib, both triplets) | `cl.exe`, `link.exe`, `lib.exe`, `rc.exe` | overlay triplets of the stock names from `Install-Vcpkg.ps1` | `Build.VcpkgClangTriplet.Tests.ps1` |
 | scikit-build-core (tvm-ffi, a fresh TVM wheel tree) | `cl.exe`, which Ninja finds first | `CC`/`CXX=clang-cl`; CMake then takes lld-link and llvm-lib | `SourceBuild.TvmFfiVersion.Tests.ps1` |

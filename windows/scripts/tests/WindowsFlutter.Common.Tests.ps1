@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Exercises patch policy and copy argv through a fake transport; real junctions and robocopy I/O remain container coverage.
+# Exercises patch policy, copy argv and the docs argv through fakes; real junctions, robocopy I/O and dartdoc remain container coverage.
 
 $flutterModulePath = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsFlutter.Common.psm1'
 $flutterSource = [IO.File]::ReadAllText($flutterModulePath)
@@ -153,6 +153,23 @@ Describe 'Flutter artifact sync lifecycle' {
                 Assert-Equal 0 $state.Codes.Count
             }
         }
+    }
+}
+
+Describe 'Flutter API docs' {
+    It "runs only the SDK's dart doc, in the workspace, and throws its exit code" {
+        $prelude = 'function dart { $State.Calls.Add("$((Get-Location).Path)|$args"); $global:LASTEXITCODE = $State.ExitCode }'
+        Invoke-WithFunctionModule -Text $flutterSource -FunctionName Invoke-FlutterApiDocs -Prelude $prelude `
+            -FixtureState (New-TestCallState @{ ExitCode = 0 }) -Body { param($state)
+                Invoke-InTestDir { param($dir)
+                    $before = (Get-Location).Path
+                    Invoke-MutFlutterApiDocs -WorkspacePath $dir -OutputPath 'site/api'
+                    Assert-Equal "$dir|doc --validate-links --output site/api" ($state.Calls -join ';')
+                    $state.ExitCode = 255
+                    Assert-Throws { Invoke-MutFlutterApiDocs -WorkspacePath $dir } -MessagePattern '^dart doc failed \(255\)$'
+                    Assert-Equal $before (Get-Location).Path
+                }
+            }
     }
 }
 

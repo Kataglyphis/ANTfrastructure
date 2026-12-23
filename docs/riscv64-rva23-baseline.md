@@ -60,7 +60,7 @@ never as a `CFLAGS` export. `-march` alone reaches neither OpenCV nor ORT nor Ru
 has its own switch. Do not "restore compatibility" by reverting it: an rv64gc-only board cannot run
 this image anyway, and changing it invalidates the warm riscv64 compiler cache.
 
-Four consumers need more than `-march`, because they gate their vector paths on
+Three consumers need more than `-march`, because they gate their vector paths on
 their own switches:
 
 | consumer | what it needs | where |
@@ -68,7 +68,6 @@ their own switches:
 | OpenCV | `CPU_BASELINE=RVV`, `WITH_HAL_RVV=ON` | `03-media/build/opencv/build-opencv.sh` |
 | ONNX Runtime | `onnxruntime_USE_RVV=ON` | `03-media/build/onnxruntime/build/lib/common.sh` |
 | Rust | `RUSTFLAGS -C target-feature=+v,+zvl128b` (no `gcv` triple exists) | `01-core/cross-env.sh` |
-| gst-plugins-rs | its `cargo_wrapper.py` **overwrote** `RUSTFLAGS`; patched to merge | `patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch` |
 
 The cross-built web-lane tools (`wasm-pack`, `flutter_rust_bridge_codegen`, since
 2026-09-23) take the Rust row's flags from `setup_linux_cross_env`.

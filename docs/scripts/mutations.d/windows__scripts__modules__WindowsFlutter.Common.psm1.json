@@ -14,5 +14,13 @@
   "replace": "        $null = @(Sync-FlutterArtifactTree",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsFlutter.Common.Tests.ps1",
   "why": "a failed Rust artifact copy must fail the delivery too, not only the build tree's"
+ },
+ {
+  "id": "flutter.api-docs-exit-kept",
+  "target": "windows/scripts/modules/WindowsFlutter.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"dart doc failed ($LASTEXITCODE)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsFlutter.Common.Tests.ps1",
+  "why": "a dartdoc that crashed half-way leaves a partial site while the docs step reports success; does not prove the pages"
  }
 ]

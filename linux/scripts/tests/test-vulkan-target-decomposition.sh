@@ -151,11 +151,15 @@ t_assert_contains "${_out}" \
   "CMAKE -S SDK/source/Vulkan-Loader -B TMP/vulkan-loader-aarch64 ${_XTOOL} -DCMAKE_INSTALL_PREFIX=SDK/aarch64 -DVULKAN_HEADERS_INSTALL_DIR=SDK/x86_64 -DBUILD_TESTS=OFF -DBUILD_WSI_XCB_SUPPORT=ON -DBUILD_WSI_XLIB_SUPPORT=ON -DBUILD_WSI_XLIB_XRANDR_SUPPORT=ON -DBUILD_WSI_WAYLAND_SUPPORT=ON -DBUILD_WSI_DIRECTFB_SUPPORT=OFF" \
   "loader flags changed: X11/XCB/Wayland WSI must stay ON (CON41)"
 t_assert_contains "${_out}" \
-  "CMAKE -S SDK/source/SPIRV-Tools -B TMP/spirv-tools-aarch64 ${_XTOOL} -DCMAKE_INSTALL_PREFIX=SDK/aarch64 -DSPIRV-Headers_SOURCE_DIR=SDK/source/SPIRV-Headers -DSPIRV_SKIP_TESTS=ON -DSPIRV_SKIP_EXECUTABLES=OFF -DSPIRV_WERROR=OFF" \
-  "SPIRV-Tools flags changed (SPIRV_WERROR=OFF guards GCC 16 -Warray-bounds)"
+  "CMAKE -S SDK/source/SPIRV-Tools -B TMP/spirv-tools-aarch64 ${_XTOOL} -DCMAKE_INSTALL_PREFIX=SDK/aarch64 -DSPIRV-Headers_SOURCE_DIR=SDK/source/SPIRV-Headers -DSPIRV_SKIP_TESTS=ON -DSPIRV_SKIP_EXECUTABLES=OFF"$'\n' \
+  "SPIRV-Tools flags changed (upstream's -Werror stays on since SPIRV-Tools#6807)"
 t_assert_contains "${_out}" \
   "CMAKE -S SDK/source/glslang -B TMP/glslang-aarch64 ${_XTOOL} -DCMAKE_INSTALL_PREFIX=SDK/aarch64 -DENABLE_OPT=OFF -DGLSLANG_TESTS=OFF -DBUILD_TESTING=OFF -DENABLE_GLSLANG_BINARIES=ON -DENABLE_SPVREMAPPER=OFF" \
   "glslang flags changed"
+
+t_case "VULKAN_VERSION ships a SPIRV-Tools that GCC 16 builds with -Werror (SPIRV-Tools#6807, 1.4.363.0)"
+_vulkan_pin="$(sed -n 's/^VULKAN_VERSION=//p' "${TESTS_DIR}/../01-core/versions.env")"
+t_assert_eq "1.4.363.0" "$(printf '%s\n' 1.4.363.0 "$_vulkan_pin" | sort -V | head -n 1)" "VULKAN_VERSION=$_vulkan_pin predates SPIRV-Tools#6807: its timer.h fails -Werror=array-bounds"
 
 t_case "step order: the four TVM needs, then the rest of the SDK, then the verdict"
 t_assert_eq "vulkan-loader-aarch64 spirv-tools-aarch64 glslang-shared-aarch64 glslang-aarch64 spirv-headers-aarch64" \
@@ -364,8 +368,8 @@ t_assert_contains "${_out}" "-CSDK/source/DirectXShaderCompiler/cmake/caches/Pre
 t_assert_contains "${_out}" "-DLLVM_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/llvm-tblgen"
 t_assert_contains "${_out}" "-DCLANG_TABLEGEN=SDK/source/DirectXShaderCompiler/build/bin/clang-tblgen" \
   "an LLVM 3.7 fork: both generators must EXECUTE on the build host"
-t_assert_contains "${_out}" "-DSPIRV_WERROR=OFF" \
-  "DXC vendors its OWN external/SPIRV-Tools, so it needs the same flag the standalone copy already carries: GCC 16 -Warray-bounds false-positives on timer.h, and 23/24 on riscv64 is what that cost"
+t_assert_eq "0" "$(printf '%s' "${_out}" | grep -c SPIRV_WERROR || true)" \
+  "DXC's own SPIRV-Tools copy keeps -Werror since SPIRV-Tools#6807"
 
 t_case "dxc without host tblgens says so instead of passing an empty path"
 _target_sources DirectXShaderCompiler
@@ -566,6 +570,27 @@ t_assert_contains "${_run_src}" "_vulkan_pkgconfig_use_host" \
   "the host build must not inherit the cross search path"
 t_assert_contains "${_run_src}" "_vulkan_pkgconfig_restore" \
   "and the cross value has to come back for the target build that follows"
+
+t_case "./vulkansdk gets the gcc and g++ on PATH by name, also through sudo, and the cross pair comes back"
+_host="$(mktemp -d)"
+mkdir "${_host}/bin"
+for _c in gcc g++ ../vulkansdk; do t_write_exec_stub "${_host}/bin/${_c}"; done
+echo 'echo "during=$CC $CXX"' >> "${_host}/vulkansdk"
+for _sudo in "" _strict_sudo; do
+  _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" bash -c '
+    set -euo pipefail; CC=cross-gcc CXX=cross-g++
+    tee() { cat >/dev/null; }; _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
+    _strict_sudo() {
+      if [ "$1" = tee ]; then "$@"; return; fi
+      local names n kept=(); IFS=, read -r -a names <<< "${1#--preserve-env=}"; shift
+      for n in "${names[@]}"; do kept+=("${n}=${!n-}"); done
+      env -i "${kept[@]}" "$@"
+    }
+    '"${_run_src}"'
+    _vulkan_run_vulkansdk glslang; echo "after=${CC} ${CXX}"' 2>&1)"
+  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++
+after=cross-gcc cross-g++" "${_seen}" "SUDO='${_sudo}'"
+done
 
 t_case "the swap actually replaces the path, and the restore puts it back"
 _swapped="$(bash -c '

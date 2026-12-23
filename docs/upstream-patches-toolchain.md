@@ -28,8 +28,6 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [35](#30-to-36-sccache) | mozilla/sccache | `-B` compiler resolution avoided by a probe | `linux/scripts/02-toolchain/probe-sccache.sh` | workaround | sccache fails on a compiler it cannot identify | filed; [mozilla/sccache#1102](https://github.com/mozilla/sccache/issues/1102) open | SCCACHE_SOURCE_REV once #1102 is fixed | keep the probe |
 | [36](#30-to-36-sccache) | mozilla/sccache | cache-key suffix for module interface units | `linux/scripts/01-core/sccache-module-buster.sh` | workaround | a stale module object could be served; never reproduced | wont-file; cause unproven | n/a: nothing to report upstream | keep |
 | [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | google/XNNPACK | pthreadpool and XNNPACK `FORCE` their own ccache launcher | `linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin` | workaround | fetched ORT, LiteRT and torch trees skip our compiler cache | filed; [google/pthreadpool#105](https://github.com/google/pthreadpool/issues/105) open, [google/XNNPACK#12491](https://github.com/google/XNNPACK/issues/12491) open | n/a: the trees come at ORT, LiteRT and torch pins | address feedback on #105 and #12491 |
-| [38](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | compiler shims append `-Wno-error` | `linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir` | workaround | GCC 16 warnings fail `-Werror` SDK components | not-filed; SDK 1.4.363.1 on x86-64 with GCC 16.2.0: all 21 components build without them | n/a: the warnings are uncaptured | remove the shims and let a chain build confirm |
-| [39](#38-to-43-vulkan-sdk-components) | KhronosGroup/SPIRV-Tools | `-DSPIRV_WERROR=OFF` | `linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF` | workaround | GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror` | fixed-upstream; [KhronosGroup/SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/issues/6807) merged; in SDK 1.4.363.0, at or below our pin | VULKAN_VERSION 1.4.363.0, already reached | remove -DSPIRV_WERROR=OFF |
 | [40](#38-to-43-vulkan-sdk-components) | shader-slang/slang-rhi | empty `SLANG_RHI_DAWN_URL` with WGPU off | `linux/scripts/02-toolchain/vulkan.sh::SLANG_RHI_DAWN_URL` | workaround | riscv64 stops at `Unsupported processor architecture` | filed; [shader-slang/slang-rhi#1052](https://github.com/shader-slang/slang-rhi/issues/1052) open | VULKAN_VERSION once its slang-rhi guards the Dawn block | address review feedback |
 | [41](#38-to-43-vulkan-sdk-components) | SaschaWillems/VulkanCapsViewer | `VULKAN_LOADER_INSTALL_DIR` passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR` | workaround | the viewer links the host's `/lib/libvulkan.so` | filed; [SaschaWillems/VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/issues/292) open | VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)` | address review feedback |
 | [42](#38-to-43-vulkan-sdk-components) | shader-slang/slang | extra `copy-gfx-slang-modules` target | `linux/scripts/02-toolchain/vulkan.sh::copy-gfx-slang-modules` | workaround | the SDK ships without the `.slang` modules | fixed-upstream; [shader-slang/slang#15206](https://github.com/shader-slang/slang/issues/15206) merged; in v2026.24.1, not in SDK 1.4.370.0 | VULKAN_VERSION at the first SDK with slang v2026.24.1 | drop the target at that SDK |
@@ -149,12 +147,10 @@ the parent already chose survives
 
 `02-toolchain/vulkan.sh` builds the SDK with LunarG's `./vulkansdk` and carries these changes:
 
-- 38. Compiler shims append `-Wno-error` to every call. On x86-64 with GCC 16.2.0 all 21 components of
-  SDK 1.4.363.1 build without them; a chain build has to confirm the removal.
-- 39. `-DSPIRV_WERROR=OFF`: GCC 16 reported `-Warray-bounds` in SPIRV-Tools' `source/util/timer.h`.
-  SPIRV-Tools silences it by pragma since
-  [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807), in SDK 1.4.363.0, so the
-  flag can go after a `-Werror` run. The DXC row's `LLVM_ENABLE_WERROR=OFF` repeats DXC's default and can go.
+- 38 and 39. Retired: the compiler shims that appended `-Wno-error`, and `-DSPIRV_WERROR=OFF`. Both came
+  in for GCC 16's `-Warray-bounds` in SPIRV-Tools' `source/util/timer.h`, silenced since
+  [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807). SDK 1.4.363.1 has it in
+  SPIRV-Tools and in DXC's own copy, and on x86-64 all its components build without the two.
 - 40. slang-rhi runs its Dawn URL block even when WGPU is off and stops at
   `Unsupported processor architecture` on riscv64. We pass `-DSLANG_RHI_DAWN_URL=`.
   [slang-rhi#1052](https://github.com/shader-slang/slang-rhi/pull/1052) guards the block with the WGPU switch
