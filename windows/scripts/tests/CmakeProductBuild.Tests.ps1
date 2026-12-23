@@ -114,6 +114,34 @@ function script:Invoke-CmakeProductLiftedCase {
     }
 }
 
+# Runs a case: with a Pattern it must throw a message that matches, and without one it must not throw.
+function script:Assert-CmakeProductRun {
+    param([scriptblock]$Run, [string]$Pattern)
+    if ($Pattern) { Assert-Throws $Run -MessagePattern $Pattern } else { & $Run }
+}
+
+# An input the packager looks for: a file, a directory in its place, or nothing.
+function script:New-CmakeProductInput {
+    param([string]$Path, [ValidateSet('file', 'dir', 'none')][string]$Kind)
+    if ($Kind -eq 'none') { return }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path)
+    if ($Kind -eq 'dir') { $null = New-Item -ItemType Directory -Path $Path } else { [IO.File]::WriteAllText($Path, 'fixture') }
+}
+
+# A product whose debug build holds the case's profiles, with the case's floor in its Coverage section.
+function script:New-CmakeProductCoverageFixture {
+    param([string]$Dir, $State)
+    $raw = Join-Path $Dir 'build' 'coverage-profiles'
+    $null = New-Item -ItemType Directory -Force -Path $raw
+    foreach ($name in $State.Profiles) { [IO.File]::WriteAllText((Join-Path $raw $name), 'raw') }
+    $coverage = @{ Objects = @('core_test.exe', 'debug_test.exe'); IgnoreRegex = 'third_party' }
+    if ($null -ne $State.Floor) { $coverage['MinLinePercent'] = $State.Floor }
+    return [pscustomobject]@{
+        Workspace = $Dir; Context = $null; LogDir = 'logs'; LlvmBinPath = ''
+        Rows = @{ debug = [pscustomobject]@{ BuildPath = (Join-Path $Dir 'build') } }; Settings = @{ Coverage = $coverage }
+    }
+}
+
 # A lifted step's binary lookup, where State.Missing names the binaries the build lacks, and its log as calls.
 function script:Get-CmakeProductResolveStub {
     return @'
@@ -391,10 +419,10 @@ Describe 'Get-CmakeProductConfigureArgs' {
             Assert-Equal '-DROW=1 -DHOOK=1 -DKATAGLYPHIS_PGO=GENERATE -DTRAIN=1' (& $line @{ PgoTrain = $true } 'release' '-DHOOK=1')
             Assert-Equal '-DROW=1 -DKATAGLYPHIS_PGO=OFF' (& $line @{} 'release') 'OFF, so a reused tree drops a cached mode'
             Assert-Equal '' (& $line @{} 'debug') 'no mode off Pgo.Row'
-            $profile = (New-CmakeProductFixture -Dir $dir -Config $config).PgoProfile
-            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $profile)
-            [IO.File]::WriteAllText($profile, 'profdata')
-            Assert-Equal "-DROW=1 -DKATAGLYPHIS_PGO=USE -DKATAGLYPHIS_PGO_PROFILE=$($profile.Replace('\', '/'))" (& $line @{} 'release')
+            $trained = (New-CmakeProductFixture -Dir $dir -Config $config).PgoProfile
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $trained)
+            [IO.File]::WriteAllText($trained, 'profdata')
+            Assert-Equal "-DROW=1 -DKATAGLYPHIS_PGO=USE -DKATAGLYPHIS_PGO_PROFILE=$($trained.Replace('\', '/'))" (& $line @{} 'release')
             Assert-Equal '' (& $line @{} 'profile') 'the profile is Pgo.Row''s alone'
             $crossArgs = & $line @{ TargetArch = 'arm64' } 'release'
             Assert-True ($crossArgs -match '-DKATAGLYPHIS_PGO=OFF' -and $crossArgs -notmatch 'PGO_PROFILE') 'a host profile does not fit the target'
@@ -569,32 +597,23 @@ function Invoke-CmakeProductHook { param($Point, $Arguments) $State.Calls.Add("$
 function Write-BuildLog { }
 '@
         $cases = @(
-            @{ MakeAppx = ''; Template = 'file'; Logo = 'file'; Pattern = 'makeappx\.exe not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'none'; Logo = 'file'; Pattern = 'MSIX manifest template not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'dir'; Logo = 'file'; Pattern = 'MSIX manifest template not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'none'; Pattern = 'MSIX project logo not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'dir'; Pattern = 'MSIX project logo not found' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = ''; Hooks = @{}; Check = 'licenses product.msix bundle text|' }
-            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Pattern = ''; Hooks = @{ MsixStage = 'New-Stage' }; Check = '' }
+            @{ MakeAppx = ''; Template = 'file'; Logo = 'file'; Hooks = @{}; Pattern = 'makeappx\.exe not found'; Expected = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'none'; Logo = 'file'; Hooks = @{}; Pattern = 'MSIX manifest template not found'; Expected = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'dir'; Logo = 'file'; Hooks = @{}; Pattern = 'MSIX manifest template not found'; Expected = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'none'; Hooks = @{}; Pattern = 'MSIX project logo not found'; Expected = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'dir'; Hooks = @{}; Pattern = 'MSIX project logo not found'; Expected = '' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Hooks = @{}; Pattern = ''; Expected = 'stage|package product.msix signed=True|licenses product.msix bundle text|MsixVerify product.msix' }
+            @{ MakeAppx = 'makeappx.exe'; Template = 'file'; Logo = 'file'; Hooks = @{ MsixStage = 'New-Stage' }; Pattern = ''; Expected = 'stage|package product.msix signed=True|MsixVerify product.msix' }
         )
         Invoke-CmakeProductLiftedCase -FunctionName 'Invoke-CmakeProductMsix' -Prelude $prelude -Case $cases -Body { param($state, $dir)
-            foreach ($entry in @(@{ Path = 'AppxManifest.xml.in'; Kind = $state.Template }, @{ Path = 'logo.png'; Kind = $state.Logo })) {
-                $path = Join-Path $dir 'msix' $entry.Path
-                if ($entry.Kind -eq 'dir') { $null = New-Item -ItemType Directory -Force -Path $path }
-                if ($entry.Kind -eq 'file') { $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path); [IO.File]::WriteAllText($path, 'fixture') }
-            }
+            New-CmakeProductInput -Path (Join-Path $dir 'msix' 'AppxManifest.xml.in') -Kind $state.Template
+            New-CmakeProductInput -Path (Join-Path $dir 'msix' 'logo.png') -Kind $state.Logo
             $product = [pscustomobject]@{
-                Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist'); Hooks = @{}
+                Workspace = $dir; Context = $null; DistDir = (Join-Path $dir 'dist'); Hooks = $state.Hooks
                 Settings = @{ Msix = @{ ManifestTemplate = 'msix/AppxManifest.xml.in'; Logo = 'msix/logo.png' } }
             }
-            if ($state.Pattern) {
-                Assert-Throws { Invoke-MutCmakeProductMsix -Product $product -Step $null } -MessagePattern $state.Pattern
-                Assert-Equal '' ($state.Calls -join '|') "nothing staged or packed when $($state.Pattern)"
-                return
-            }
-            $product.Hooks = $state.Hooks
-            Invoke-MutCmakeProductMsix -Product $product -Step $null
-            Assert-Equal "stage|package product.msix signed=True|$($state.Check)MsixVerify product.msix" ($state.Calls -join '|') 'staged, packed and signed, its texts compared unless a hook staged it, then handed to MsixVerify'
+            Assert-CmakeProductRun { Invoke-MutCmakeProductMsix -Product $product -Step $null } $state.Pattern
+            Assert-Equal $state.Expected ($state.Calls -join '|') 'nothing without its inputs; else staged, packed and signed, its texts compared unless a hook staged it, then handed to MsixVerify'
         }
     }
 }
@@ -611,31 +630,26 @@ function llvm-cov { $State.Calls.Add("export $($args -join ' ')"); 'SF:Src/a.cpp
             'Src/a.cpp      10      3   70.00%      4      1   75.00%      16      6   62.50%      8      4   50.00%'
             'TOTAL          10      3   70.00%      4      1   75.00%      16      6   62.50%      8      4   50.00%'
         )
-        $cases = @(
+        $incomplete = @(
             @{ Profiles = @(); Missing = @(); Report = $report; Floor = $null; Pattern = '^No test wrote a profile under .*coverage-profiles; does Coverage\.ConfigureArgs instrument debug\?$' }
             @{ Profiles = @('1-a.profraw'); Missing = @('debug_test.exe'); Report = $report; Floor = $null; Pattern = '^Coverage\.Objects not in .*build: debug_test\.exe$' }
+        )
+        $complete = @(
             @{ Profiles = @('1-a.profraw', '2-b.profraw'); Missing = @(); Report = $report; Floor = 70; Pattern = '^Line cover 62\.5% is under Coverage\.MinLinePercent 70%$' }
             @{ Profiles = @('1-a.profraw', '2-b.profraw'); Missing = @(); Report = $report; Floor = 60; Pattern = '' }
         )
         $lifted = 'Invoke-CmakeProductCoverage', 'Get-CmakeProductCoverageProfileDir', 'Merge-CmakeProductProfraw', 'Resolve-CmakeProductLlvmTool', 'Get-CmakeProductCoverageLinePercent'
-        Invoke-CmakeProductLiftedCase -FunctionName $lifted -Prelude $prelude -Case $cases -Body { param($state, $dir)
+        $step = [pscustomobject]@{ Row = 'debug' }
+        Invoke-CmakeProductLiftedCase -FunctionName $lifted -Prelude $prelude -Case $incomplete -Body { param($state, $dir)
+            $product = New-CmakeProductCoverageFixture -Dir $dir -State $state
+            Assert-Throws { Invoke-MutCmakeProductCoverage -Product $product -Step $step } -MessagePattern $state.Pattern
+            Assert-Equal '' ($state.Calls -join '|') 'nothing merged before the inputs are complete'
+        }
+        Invoke-CmakeProductLiftedCase -FunctionName $lifted -Prelude $prelude -Case $complete -Body { param($state, $dir)
+            $product = New-CmakeProductCoverageFixture -Dir $dir -State $state
+            Assert-CmakeProductRun { Invoke-MutCmakeProductCoverage -Product $product -Step $step } $state.Pattern
             $build = Join-Path $dir 'build'
             $raw = Join-Path $build 'coverage-profiles'
-            $null = New-Item -ItemType Directory -Force -Path $raw
-            foreach ($name in $state.Profiles) { [IO.File]::WriteAllText((Join-Path $raw $name), 'raw') }
-            $coverage = @{ Objects = @('core_test.exe', 'debug_test.exe'); IgnoreRegex = 'third_party' }
-            if ($null -ne $state.Floor) { $coverage['MinLinePercent'] = $state.Floor }
-            $product = [pscustomobject]@{
-                Workspace = $dir; Context = $null; LogDir = 'logs'; LlvmBinPath = ''
-                Rows = @{ debug = [pscustomobject]@{ BuildPath = $build } }; Settings = @{ Coverage = $coverage }
-            }
-            $run = { Invoke-MutCmakeProductCoverage -Product $product -Step ([pscustomobject]@{ Row = 'debug' }) }
-            if ($state.Pattern -and $state.Profiles.Count -lt 2) {
-                Assert-Throws $run -MessagePattern $state.Pattern
-                Assert-Equal '' ($state.Calls -join '|') 'nothing merged before the inputs are complete'
-                return
-            }
-            if ($state.Pattern) { Assert-Throws $run -MessagePattern $state.Pattern } else { & $run }
             $out = Join-Path $dir 'logs' 'coverage'
             $profdata = Join-Path $out 'coverage.profdata'
             $objects = "$(Join-Path $build 'core_test.exe') -object $(Join-Path $build 'debug_test.exe') -instr-profile=$profdata -ignore-filename-regex=third_party"
@@ -662,20 +676,15 @@ function llvm-cov { $State.Calls.Add("export $($args -join ' ')"); 'SF:Src/a.cpp
 function Invoke-CtestDiscoveredTests { param($Context, $BuildRoot, $Configuration, $RuntimeFlavor) $State.Calls.Add("$env:LLVM_PROFILE_FILE|$(@(Get-ChildItem -LiteralPath (Join-Path $BuildRoot 'coverage-profiles') -ErrorAction SilentlyContinue).Count)") }
 function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invoke-WithEnv $Environment $ScriptBlock }
 '@
-        foreach ($covered in $true, $false) {
-            Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Invoke-CmakeProductTests', 'Get-CmakeProductCoverageProfileDir', 'Initialize-CmakeProductProfileDir' `
-                -Prelude $prelude -FixtureState (New-TestCallState) -Body { param($state)
-                Invoke-InTestDir { param($dir)
-                    $build = Join-Path $dir 'build'
-                    $null = New-Item -ItemType Directory -Force -Path (Join-Path $build 'coverage-profiles')
-                    [IO.File]::WriteAllText((Join-Path $build 'coverage-profiles' 'stale.profraw'), 'old run')
-                    $product = [pscustomobject]@{ Context = $null; Options = @{ Coverage = $covered }; Settings = @{ Tests = @{ Row = 'debug' } }
-                        Rows = @{ debug = [pscustomobject]@{ BuildPath = $build; Configuration = 'Debug' } } }
-                    Invoke-WithEnv @{ LLVM_PROFILE_FILE = $null } { Invoke-MutCmakeProductTests -Product $product -Step ([pscustomobject]@{ Row = 'debug' }) }
-                    $expected = if ($covered) { "$(Join-Path $build 'coverage-profiles' '%p-%m.profraw')|0" } else { '|1' }
-                    Assert-Equal $expected ($state.Calls -join ';') 'a stale profile from an earlier run never reaches the merge'
-                }
-            }
+        $cases = @(@{ Covered = $true; Expected = 'build/coverage-profiles/%p-%m.profraw|0' }, @{ Covered = $false; Expected = '|1' })
+        $lifted = 'Invoke-CmakeProductTests', 'Get-CmakeProductCoverageProfileDir', 'Initialize-CmakeProductProfileDir'
+        Invoke-CmakeProductLiftedCase -FunctionName $lifted -Prelude $prelude -Case $cases -Body { param($state, $dir)
+            $build = Join-Path $dir 'build'
+            New-CmakeProductInput -Path (Join-Path $build 'coverage-profiles' 'stale.profraw') -Kind 'file'
+            $product = [pscustomobject]@{ Context = $null; Options = @{ Coverage = $state.Covered }; Settings = @{ Tests = @{ Row = 'debug' } }
+                Rows = @{ debug = [pscustomobject]@{ BuildPath = $build; Configuration = 'Debug' } } }
+            Invoke-WithEnv @{ LLVM_PROFILE_FILE = $null } { Invoke-MutCmakeProductTests -Product $product -Step ([pscustomobject]@{ Row = 'debug' }) }
+            Assert-Equal $state.Expected ($state.Calls -join ';').Replace($build, 'build').Replace('\', '/') 'a stale profile from an earlier run never reaches the merge'
         }
     }
 }
@@ -703,8 +712,8 @@ function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invok
             $raw = Join-Path $dir 'build' 'pgo-profiles'
             $null = New-Item -ItemType Directory -Force -Path $raw
             [IO.File]::WriteAllText((Join-Path $raw 'stale.profraw'), 'old run')
-            $profile = Join-Path $dir 'pgo' 'product.profdata'
-            $product = [pscustomobject]@{ Context = $null; LlvmBinPath = ''; PgoProfile = $profile; Settings = (Add-CmakeProductPgo @{})
+            $trained = Join-Path $dir 'pgo' 'product.profdata'
+            $product = [pscustomobject]@{ Context = $null; LlvmBinPath = ''; PgoProfile = $trained; Settings = (Add-CmakeProductPgo @{})
                 Rows = @{ release = [pscustomobject]@{ BuildPath = (Join-Path $dir 'build') } } }
             $train = { Invoke-WithEnv @{ LLVM_PROFILE_FILE = $null } { Invoke-MutCmakeProductPgoTrain -Product $product -Step ([pscustomobject]@{ Row = 'release' }) } }
             if ($state.Pattern) {
@@ -717,8 +726,8 @@ function Invoke-WithProcessEnvironment { param($Environment, $ScriptBlock) Invok
             Assert-Equal "bench.exe --min|build|$env" $state.Calls[0] 'from the build directory, one profile per process'
             Assert-Equal "core_test.exe |build|$env" $state.Calls[1]
             Assert-Equal (Join-Path $dir 'build' 'bin') $state.Path 'the DLLs the build staged come first'
-            Assert-Equal "llvm-profdata merge $(Join-Path $raw '1.profraw') $(Join-Path $raw '2.profraw') -o $profile" ($state.Calls[2] -replace '\|[^|]*\|[^|]*$', '') 'the stale profile is gone'
-            Assert-Equal "log PGO: 2 profiles from 2 runs merged into $profile" $state.Calls[3]
+            Assert-Equal "llvm-profdata merge $(Join-Path $raw '1.profraw') $(Join-Path $raw '2.profraw') -o $trained" ($state.Calls[2] -replace '\|[^|]*\|[^|]*$', '') 'the stale profile is gone'
+            Assert-Equal "log PGO: 2 profiles from 2 runs merged into $trained" $state.Calls[3]
         }
     }
 
@@ -748,21 +757,21 @@ function Write-BuildLogWarning { param($Context, $Message) $State.Calls.Add("war
         Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsCMakeProduct.Common.psm1' -FunctionName 'Write-CmakeProductPgoMode', 'Get-CmakeProductPgoMode' `
             -Prelude $prelude -FixtureState (New-TestCallState) -Body { param($state)
             Invoke-InTestDir { param($dir)
-                $profile = Join-Path $dir 'product.profdata'
-                $base = @{ Context = $null; PgoProfile = $profile; IsCross = $false; Options = @{}; Settings = (Add-CmakeProductPgo @{}) }
+                $trained = Join-Path $dir 'product.profdata'
+                $base = @{ Context = $null; PgoProfile = $trained; IsCross = $false; Options = @{}; Settings = (Add-CmakeProductPgo @{}) }
                 $release = [pscustomobject]@{ Name = 'release' }
                 Write-MutCmakeProductPgoMode -Product ([pscustomobject]$base) -Row $release
                 Write-MutCmakeProductPgoMode -Product ([pscustomobject]$base) -Row ([pscustomobject]@{ Name = 'debug' })
-                [IO.File]::WriteAllText($profile, 'profdata')
+                [IO.File]::WriteAllText($trained, 'profdata')
                 Write-MutCmakeProductPgoMode -Product ([pscustomobject]$base) -Row $release
                 $base['IsCross'] = $true
                 Write-MutCmakeProductPgoMode -Product ([pscustomobject]$base) -Row $release
                 $base['Options'] = @{ PgoTrain = $true }
                 Write-MutCmakeProductPgoMode -Product ([pscustomobject]$base) -Row $release
                 $expected = @(
-                    "warn PGO: release builds without PGO: no profile at $profile", "log PGO: release reads $profile",
+                    "warn PGO: release builds without PGO: no profile at $trained", "log PGO: release reads $trained",
                     'warn PGO: release builds without PGO: a cross build reads no profile trained on the host',
-                    "log PGO: release is instrumented; the training merges into $profile"
+                    "log PGO: release is instrumented; the training merges into $trained"
                 )
                 Assert-Equal ($expected -join "`n") ($state.Calls -join "`n") 'nothing for a configuration PGO does not touch'
             }

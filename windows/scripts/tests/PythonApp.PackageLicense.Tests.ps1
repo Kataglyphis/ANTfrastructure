@@ -22,8 +22,8 @@ Describe 'Python application package license checks' {
                     'runtime/msvcp140.dll' = 'MZ'; 'licenses/msvc-runtime/Redist.txt' = 'redist list'; 'runtime/Lib/site-packages/cv2/bin/avcodec-63.dll' = 'MZ'
                 })
             # The names the packager's function reads from its script.
-            $licensePath = Join-Path $bundle 'LICENSE'; $ortLicenses = Join-Path $bundle $ort
-            $msvcRedist = Join-Path $bundle 'licenses/msvc-runtime/Redist.txt'
+            $script:licensePath = Join-Path $bundle 'LICENSE'; $script:ortLicenses = Join-Path $bundle $ort
+            $script:msvcRedist = Join-Path $bundle 'licenses/msvc-runtime/Redist.txt'
             $ffmpegOffer = @{ Root = $image.Root; Owner = 'ffmpeg'; Bundle = $bundle; Indicator = 'avcodec-*.dll' }
             $null = Copy-NativeSourceOffer @ffmpegOffer
             . (Get-ScriptFunctionDefinition -ScriptPath $script:packager -FunctionName 'Assert-PythonAppPackageTexts')
