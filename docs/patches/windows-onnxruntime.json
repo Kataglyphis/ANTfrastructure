@@ -407,9 +407,9 @@
      "upstream": "merged"
     }
    ],
-   "note": "in onnx 1.23.0; ORT main pins 1.23.2"
+   "note": "in onnx 1.23.0; ORT 1.32.0 pins 1.23.2"
   },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release pinning onnx 1.23",
+  "retired_by": "ONNXRUNTIME_VERSION v1.32.0 or later",
   "next": "drop after the ORT bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo17"

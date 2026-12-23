@@ -89,7 +89,7 @@
      "upstream": "merged"
     }
    ],
-   "note": "not in our pin"
+   "note": "in sccache 0.22.0"
   },
   "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
   "next": "drop at the re-pin",
@@ -116,7 +116,7 @@
      "upstream": "merged"
     }
    ],
-   "note": "not in our pin"
+   "note": "in sccache 0.22.0"
   },
   "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
   "next": "drop at the re-pin",
@@ -391,9 +391,9 @@
      "upstream": "merged"
     }
    ],
-   "note": "unreleased"
+   "note": "in slang 2026.24.2"
   },
-  "retired_by": "SLANG_VERSION at the first release with `[vk::invariant]`",
+  "retired_by": "SLANG_VERSION 2026.24.2 or later",
   "next": "drop the pass once consumers use the attribute",
   "evidence": [
    "docs/upstream-patches-toolchain.md#44-slang-invariant-on-position"

@@ -278,7 +278,7 @@
     }
    ]
   },
-  "retired_by": "LITERT_LM_VERSION once its WORKSPACE names Highway 1.4.0",
+  "retired_by": "LITERT_LM_VERSION 0.21.0 or later",
   "next": "drop at that LiteRT-LM bump",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
@@ -706,7 +706,7 @@
      "upstream": "merged"
     }
    ],
-   "note": "LiteRT-LM's import fixed on main"
+   "note": "LiteRT-LM's import fixed in v0.21.0"
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
   "next": "drop at the LiteRT-LM bump",

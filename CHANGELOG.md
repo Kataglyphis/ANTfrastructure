@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-23 — IREE fetches its ROCm device bitcode itself
+
+- The Windows rocm lane no longer points IREE at TheRock's `ocml.bc` and `ockl.bc` (WN20). IREE v3.14.0 downloads
+  AMD's package and checks its SHA256. Its download step ran on a Windows host: fetched once, reused by the second
+  configure. No rocm image was built yet; the `iree-compile rocm gate` checks that at the next one.
+- `BACKLOG.md` lists which local patches go at which version bump.
+
 ## 2026-12-23 — A running CUDA build can use the idle cores
 
 - ONNX Runtime's CUDA step ran two jobs on 32 cores: 5 files in nine minutes. `lend-make-jobs.sh` adds jobs to the

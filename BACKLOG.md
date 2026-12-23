@@ -3471,6 +3471,34 @@ Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on ma
 
 - [ ] **Share the compiler-cache closure instead of one mount list per RUN** [owner]. The flutter, toolchain and android stages bind the same resolver files in every RUN that compiles. The three rows in `docs/scripts/code-dupes.allow` (18, 142 and 43 → 49) are the owner-approved exceptions for it. A shared place re-keys every compiling layer, so it waits for a planned rebuild boundary and for riscv64 to build again.
 
+## Local patches that go at a version bump (2026-12-23)
+
+Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin; this
+list groups them, so one bump removes all of its patches. Build without them before deleting.
+
+The release exists, so the bump is ours to make:
+
+- [ ] **sccache 0.22.0**: 30, 31 [S, ★★]. `0003` stays and needs a re-diff on 0.22.0, until mozilla/sccache#3308 and #3309 are released.
+- [ ] **LiteRT-LM 0.21.0**: WL12, WL29 [S, ★]. Its WORKSPACE names Highway 1.4.0.
+- [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
+- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
+
+Waiting for upstream:
+
+- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, WM1, WM2, WM5, WM6, WM7.
+- [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534).
+- [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
+- [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
+- [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.
+- [b] **dartdoc 10.1.0**: 48.
+- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it.
+- [b] **DeepStream with DeepStream#117**: 92. 9.2.0 lacks it.
+- [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
+- [b] **ROCm after 10.2**: 112.
+- [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
+- [b] **onnxruntime-genai after 0.20.0**: WO27.
+
 ## Optional and later
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
