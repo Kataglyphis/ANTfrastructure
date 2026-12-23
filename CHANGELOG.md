@@ -44,6 +44,16 @@
 - `CROSS_ANDROID_IMAGE` is on by default. Slim, gates and ESP keep their knobs until their first published run.
 - A failed add-on fails the run; `:latest` stays promoted and the lanes are dispatched.
 
+## 2026-12-23 — riscv64's `:latest` ships Flutter
+
+- `:latest` is the index `sha256:235032a18e1d` of the chain of 2026-12-22, built from commit ed28b11f4. For the first
+  time riscv64 has Flutter and both Flet clients, like amd64 and arm64. The six consumers of the acceptance plan
+  passed on it.
+- The runtime smoke now asserts `flutter` and `flet-client` on every arch. An image without them no longer ships.
+- The app smoke's floors rise to the counts of these images: arm64 14 → 15, riscv64 13 → 14.
+- The chain stopped during the second consumer because `C:` was nearly full. The local copies of the three Android
+  stage images, which the runtime lane does not read, took 100 GB. The acceptance ran again over the same candidate.
+
 ## 2026-12-23 — Five more workarounds go after a test run each
 
 - **Vulkan SDK** (record 38): the compiler wrappers that appended `-Wno-error` to every call of the host build are

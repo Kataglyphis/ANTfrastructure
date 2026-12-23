@@ -12,6 +12,12 @@ t_case "a full count passes"
 _ratchet_says "=== 15/15 ok, 0 failure(s) ===" "PASS app wheel smoke passed" \
   "at the floor must pass"
 
+t_case "one lost component is below every arch's floor"
+for _row in amd64:15 arm64:15 riscv64:14; do
+  _ratchet_says "=== $((${_row#*:} - 1))/15 ok, 0 failure(s), 1 warning(s) ===" "degraded on ${_row%:*}" "${_row}" "${_row%:*}"
+  _ratchet_says "=== ${_row#*:}/15 ok, 0 failure(s) ===" "PASS app wheel smoke passed on-target (${_row%:*}," "${_row}" "${_row%:*}"
+done
+
 t_case "the wheel smoke hands the tiny GenAI model in: its generator crosses as the environment, the smoke names the written directory"
 _out="$(_gate check_app_wheel_smoke "" "=== 15/15 ok, 0 failure(s) ===" 0)"
 t_assert_contains "${_out}" 'GENAI_TINY_MODEL_PY=#!/usr/bin/env python3' "the generator source is the environment value"
