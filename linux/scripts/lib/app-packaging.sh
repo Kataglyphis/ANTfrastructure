@@ -43,6 +43,13 @@ app_packaging_assert_artifact() {
   echo "Created: ${artifact} ($(du -h "$artifact" 2>/dev/null | cut -f1))"
 }
 
+# _app_packaging_report FILE PREFIX: tells the packager's caller what to check, the file and the bundle's folder inside it.
+_app_packaging_report() {
+  app_packaging_assert_artifact "$1" || return $?
+  # shellcheck disable=SC2034 # library output
+  APP_PACKAGING_ARTIFACT="$1" APP_PACKAGING_PREFIX="$2"
+}
+
 # appimagetool comes from ANTfrastructure (pinned version + SHA256) — AGENTS.md § 2.
 app_packaging_ensure_appimagetool_via_antfrastructure() {
   if command -v appimagetool >/dev/null 2>&1; then return 0; fi
@@ -187,7 +194,7 @@ app_packaging_package_bundle_outputs_tar() {
     echo "Error: tar failed for out/${tar_name}" >&2
     return 1
   fi
-  app_packaging_assert_artifact "out/${tar_name}"
+  _app_packaging_report "out/${tar_name}" "${app_name}-bundle"
   cp -f "out/${tar_name}" "${tar_name}"
 }
 
@@ -389,6 +396,7 @@ _app_packaging_package_bundle() {
   shift
   local matrix_arch="${1:?matrix_arch is required (x64|arm64)}" app_name="${2:?app_name is required}"
   local bundle_dir version package_name binary_name app_id icon_file icon_name out_dir artifact
+  local -A bundle_parents=([deb]=opt [appimage]=usr/lib [flatpak]=files/lib)
   app_packaging_resolve_bundle_facts "$matrix_arch" "$app_name"
   icon_name="$package_name"
   # A conditional call would disable errexit throughout the format callback.
@@ -400,7 +408,7 @@ _app_packaging_package_bundle() {
   esac
   local render_rc=$?
   [ "$render_rc" -eq 0 ] || return "$render_rc"
-  app_packaging_assert_artifact "$artifact"
+  _app_packaging_report "$artifact" "${bundle_parents[$format]}/$package_name"
 }
 
 app_packaging_package_linux_bundle_deb() {

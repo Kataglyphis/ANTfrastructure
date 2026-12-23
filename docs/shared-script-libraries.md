@@ -671,8 +671,7 @@ Linux TAR selects its source through `app_packaging_detect_bundle_dir`, honoring
 `APP_PACKAGING_BUNDLE_DIR` and its default Flutter path. It refuses a missing selected tree
 or failed resolution instead of falling back to raw build output. The generic TAR writer
 retains its legacy `out/` and project-root copies; Android APK TAR still selects its own
-build output. Real TAR fixture tests cover selected bytes, notices and paths with spaces,
-but do not establish native execution or complete licence coverage.
+build output.
 
 Every packager in the file obeys three rules. Staging trees are container-native,
 never inside the mounted workspace: a bind-mounted host drive refuses chmod/fchmod
@@ -680,6 +679,9 @@ for the container uid, so dpkg-deb, appimagetool and flatpak-builder fail there,
 and only finished artifacts are copied into `out/`. flatpak-builder's exit code is
 reported but never the verdict; `ostree --repo=<repo> refs` decides whether the app
 is committed. And nothing prints `Created:` without `app_packaging_assert_artifact`.
+The four bundle packagers then set `APP_PACKAGING_ARTIFACT` (the file) and
+`APP_PACKAGING_PREFIX` (the bundle's folder in it) for the caller's
+[package checks](third-party-licenses.md#checking-delivered-package-licences).
 Bundle DEBs use `dpkg-deb --root-owner-group` so payload ownership is root even when the
 staging tree is owned by the unprivileged build user; an unsupported dpkg fails the build.
 Two entry
@@ -1119,7 +1121,7 @@ process writes them. Measured on 6002 synthetic 23 KB pages and 32 cores: 2.20 s
 `DARTDOC_BUILD_IMAGES_DIR`, guide source or theme sheet fails the build instead
 of being skipped: a docs site quietly missing its theme and half its pages is
 worse than a build that stops and says so. The same rule governs the CI
-ownership fix — the container writes `doc/` as root over a bind mount, and a
+ownership fix. The container writes `doc/` as root over a bind mount, and a
 `chown` that fails leaves a tree the host user cannot rebuild.
 
 ### The API generator

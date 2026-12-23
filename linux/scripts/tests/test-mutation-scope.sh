@@ -77,6 +77,14 @@ t_assert_contains "${_out}" "unknown path linux/scripts/tests/fixtures/case/data
 t_assert_contains "${_out}" "unknown path windows/scripts/tests/Other.Tests.ps1: a recipe reads this Pester suite" "read by a suite passed to -Only"
 t_assert_contains "${_out}" "unknown path deploy/compose.yaml: a recipe reads this compose file"
 
+t_case "a fixture that only a helper beside the suite names is read too"
+_put plain-test.sh 'source "${TESTS_DIR}/plain-fixture.sh"'
+_put plain-fixture.sh 'grep -q v1 fixtures/case/helper.json'
+git -C "${_r}" add -A
+git -C "${_r}" commit -qm helper
+_change linux/scripts/tests/fixtures/case/helper.json 'v1'
+t_assert_contains "$(_scope)" "unknown path linux/scripts/tests/fixtures/case/helper.json: a recipe reads this test fixture"
+
 t_case "a path no entry names fails open to the whole manifest, and says which"
 _change config/settings.toml 'x'
 _out="$(_scope)"
