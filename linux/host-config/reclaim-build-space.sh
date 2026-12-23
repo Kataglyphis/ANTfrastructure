@@ -9,6 +9,8 @@ source "${HERE}/../scripts/01-core/disk-guard.sh"
 source "${HERE}/../scripts/01-core/runtime-push.sh"
 # shellcheck source=reclaim-work-clones.sh
 source "${HERE}/reclaim-work-clones.sh"
+# shellcheck source=reclaim-leftovers.sh
+source "${HERE}/reclaim-leftovers.sh"
 # shellcheck source=reclaim-windows-space.sh
 source "${HERE}/reclaim-windows-space.sh"
 
@@ -31,6 +33,7 @@ AGE_STEPS=(reclaim_stale_build_trees)
 usage() {
   printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
   printf '         [--work-clones] [--clone-root=DIR]... [--clone-age-days=N] [--clone-fetch-timeout=SECONDS]\n' >&2
+  printf '         [--leftovers] [--leftover-age-hours=N] [--acceptance-root=DIR]...\n' >&2
   printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-scratch-root=DIR]... [--windows-log-dir=DIR]\n' >&2
   exit 2
 }
@@ -47,7 +50,7 @@ parse_args() {
       --build-volume=?*) BUILD_VOLUMES+=("${arg#*=}") ;;
       --always) ALWAYS=1 ;;
       --dry-run) DRY=1 ;;
-      *) clone_parse_arg "${arg}" || windows_parse_arg "${arg}" || usage ;;
+      *) clone_parse_arg "${arg}" || leftover_parse_arg "${arg}" || windows_parse_arg "${arg}" || usage ;;
     esac
   done
   args_valid || usage
@@ -59,6 +62,7 @@ args_valid() {
     _disk_guard_positive_integer "${value}" || return 1
   done
   clone_args_valid || return 1
+  leftover_args_valid || return 1
   windows_args_valid
 }
 
@@ -271,6 +275,7 @@ main() {
   before="$(free_gb)"
   say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
   [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
+  [ "${LEFTOVERS}" = 0 ] || AGE_STEPS+=(reclaim_leftovers)
   for step in "${AGE_STEPS[@]}"; do
     say "step ${step#reclaim_} (age-based: runs at any free space)"
     "${step}"

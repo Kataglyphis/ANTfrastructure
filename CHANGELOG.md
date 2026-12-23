@@ -44,6 +44,13 @@
 - `CROSS_ANDROID_IMAGE` is on by default. Slim, gates and ESP keep their knobs until their first published run.
 - A failed add-on fails the run; `:latest` stays promoted and the lanes are dispatched.
 
+## 2026-12-23 — The reclaim script removes the leftovers of test runs
+
+- `reclaim-build-space.sh --leftovers` removes containers that stopped more than a day ago, and the checkouts
+  of finished image acceptances. An agent could reclaim the build cache, but had to hand the owner delete
+  commands for these. Services, volumes, receipts and logs stay.
+- `docs/automatic-reclaim.md` says how an agent runs it, and which settings entry a new host needs.
+
 ## 2026-12-23 — The riscv64 GCC's std module map names a file that exists
 
 - `swap-native-gcc.sh` linked `libstdc++.modules.json` into GCC's libsubdir. CMake counts the map's source paths from

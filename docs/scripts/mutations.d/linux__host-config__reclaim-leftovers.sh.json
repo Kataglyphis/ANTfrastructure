@@ -1,0 +1,58 @@
+[
+ {
+  "id": "host.reclaim-leftovers-keep-live",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "exited|created) ;;",
+  "replace": "exited|created|running) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a running container is somebody's work"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-services",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "*com.docker.compose.project*|*restart.policy*)",
+  "replace": "*no-such-label*)",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a stopped service is started again by its owner"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-fresh-container",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "  if [ $(( $(date +%s) - since )) -lt",
+  "replace": "  if [ 0 = 1 ] && [ $(( $(date +%s) - since )) -lt",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a container that ended today may still be read"
+ },
+ {
+  "id": "host.reclaim-leftovers-never-started-by-birth",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "  case \"${finished}\" in ''|0001-*) finished=\"${created}\" ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a container that never started has no end time"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-fresh-checkout",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "if [ -n \"${fresh}\" ]; then say",
+  "replace": "if [ 0 = 1 ]; then say",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "an acceptance in flight writes its checkouts"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-mounted",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": " || clone_mounted \"${dir}\" \"${MOUNTS}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a running container works in the mounted checkout"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-receipt",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "\"${base}\"/*/consumers",
+  "replace": "\"${base}\"/*",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "the receipt and the logs prove the run"
+ }
+]
