@@ -73,6 +73,14 @@
   "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
  },
  {
+  "id": "script-tests.run-tests-stops-background-maintenance",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "  printf '[maintenance]\\n\\tauto = false\\n' > \"${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a lock file that git's background maintenance made and removed failed a suite that was walking its clone"
+ },
+ {
   "id": "script-tests.selector-failure-runs-every-suite",
   "target": "linux/scripts/tests/run-tests.sh",
   "find": "  [ \"${#PICKED[@]}\" -eq 0 ] || [ -n \"${PICKED[$(basename \"${suite}\")]:-}\" ] || continue",

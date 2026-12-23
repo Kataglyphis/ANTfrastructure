@@ -129,6 +129,8 @@ trap _t_tmp_cleanup EXIT
 # Subjects run `git config --global --add safe.directory`, which must never reach the host's ~/.gitconfig.
 if [ -z "${GIT_CONFIG_GLOBAL:-}" ]; then
   GIT_CONFIG_GLOBAL="$(t_mktemp)" && export GIT_CONFIG_GLOBAL
+  # The maintenance a commit starts in the background still writes .git while the fixture is read or removed.
+  printf '[maintenance]\n\tauto = false\n' > "${GIT_CONFIG_GLOBAL}"
 fi
 
 _t_fail() {

@@ -67,6 +67,8 @@
 - The reusable `lint-gates.yml` has the switch `script-suites`. It runs `scripts/linux/pre-push-checks.sh --lane` after
   the gates, the file the push hook runs. Before, two repositories had a job of their own for this, one listed its
   suites by hand and missed one, and one ran them only before a push.
+- Git starts no background maintenance in a suite's repositories any more. Its lock file came and went while
+  `test-reclaim-work-clones.sh` walked a clone, and failed that suite on a busy runner.
 
 ## 2026-12-22 — One licence check for every finished Windows package
 

@@ -19,23 +19,25 @@ _as_host bash -c 'git config --global --add safe.directory /probe' >/dev/null 2>
 t_assert_eq "/probe" "$(git config --file "${FAKE_HOME}/.gitconfig" --get-all safe.directory)"
 cp "${_work}/gitconfig.before" "${FAKE_HOME}/.gitconfig"
 
-t_case "a suite sourcing the harness writes its global config to a private file"
+t_case "a suite sourcing the harness writes its global config to a private file, and git starts no background maintenance"
 cat > "${_work}/test-fixture.sh" <<EOF
 source "${TESTS_DIR}/test-harness.sh"
 t_case leak
 t_assert_ok git config --global --add safe.directory /fixture/ws
 t_assert_eq /fixture/ws "\$(git config --global --get-all safe.directory)"
+t_assert_eq false "\$(git config --get maintenance.auto)"
 t_summary
 EOF
 _out="$(_as_host bash "${_work}/test-fixture.sh" 2>&1)"
-t_assert_contains "${_out}" "2 assertion(s) passed"
+t_assert_contains "${_out}" "3 assertion(s) passed"
 _home_untouched
 
-t_case "run-tests.sh hands a suite that skips the harness its own global config"
+t_case "run-tests.sh hands a suite that skips the harness its own global config, without background maintenance"
 mkdir -p "${_work}/rt/scripts/tests"
 cp "${TESTS_DIR}/run-tests.sh" "${_work}/rt/scripts/tests/"
 cp "${TESTS_DIR}/../lib-ordered-jobs.sh" "${_work}/rt/scripts/"
 printf '%s\n' 'git config --global --add safe.directory /fixture/plain || exit 1' \
+  '[ "$(git config --get maintenance.auto)" = false ] || exit 1' \
   'printf "  1 assertion(s) passed\n"' > "${_work}/rt/scripts/tests/test-plain.sh"
 _out="$(_as_host env TMPDIR="${_work}" RUN_TESTS_JOBS=1 bash "${_work}/rt/scripts/tests/run-tests.sh" 2>&1)"
 t_assert_contains "${_out}" "All linux script test suites passed (1 suites, 1 assertions)"

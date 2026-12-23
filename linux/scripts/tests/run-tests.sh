@@ -95,7 +95,8 @@ for suite in "${SUITES_HERE[@]}"; do
   _run=(bash)
   # shellcheck disable=SC2206 # PREFLIGHT_PYTHON may be a command line
   [ "${suite}" = "${suite%.py}" ] || _run=(${PREFLIGHT_PYTHON:-python3} -I)
-  # A suite that skips the harness still runs subjects that write `git config --global`.
+  # A suite that skips the harness still runs subjects that write `git config --global`, and commits that start git's maintenance.
+  printf '[maintenance]\n\tauto = false\n' > "${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig"
   oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" "${_run[@]}" "${suite}"
   SUITE_NAMES+=("$(basename "${suite}")")
 done

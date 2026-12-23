@@ -2,6 +2,8 @@
 # Sourced by run-tests.sh --root: which tracked script suites of a repository run here. docs/test-tiers.md#a-consumers-script-suites
 [ -n "${_SUITE_INVENTORY_LOADED:-}" ] && return 0
 _SUITE_INVENTORY_LOADED=1
+# shellcheck source=log-bootstrap.sh
+source "$(dirname "${BASH_SOURCE[0]}")/log-bootstrap.sh"
 
 # <file> <marker>: what `# <marker>: ...` says in the file's first 15 lines, or nothing.
 _suite_marker() {
