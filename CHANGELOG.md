@@ -27,6 +27,8 @@
 
 - `verify_package_license.py` hands 7-Zip its members in a list file. OxidANT's setup carries 863 licence texts, and
   their paths exceeded Windows' command line (`WinError 206`), so its Windows lane failed after a complete build.
+- `test-sccache-host-server.sh` waits until its refused server's port is closed. Under load the port was still open when
+  the script looked, so the script tried the bucket again and the preflight failed.
 
 ## 2026-12-23 — IREE fetches its ROCm device bitcode itself
 
