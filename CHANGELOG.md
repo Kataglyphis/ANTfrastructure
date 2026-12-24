@@ -23,6 +23,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — App packages say what they are and where their update is
+
+- `app-packaging.sh` writes AppStream data, `Homepage`, `Recommends`, `Installed-Size`, a copyright and a changelog, the
+  flatpak's runtime address and the AppImage's update information with its `.zsync` file. Each one is a setting, and an
+  unset one changes nothing ([app-package-metadata.md](docs/app-package-metadata.md)).
+- `appimagetool` no longer gets `NO_APPSTREAM=1`, which it never read; its option is `--no-appstream`.
+
+## 2026-12-24 — A release page can say which file to download
+
+- `publish-github-release.sh` and `release-publish.yml` put a template above the CHANGELOG text: `.github/release-notes.md`,
+  or the file `notes-template` names, with `{version}` filled in. A repository without one sees no change.
+- A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
+- `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
+
 ## 2026-12-24 — No build waits for an upload any more
 
 - `family-run.sh --split-arches` builds one arch at a time for a disk that cannot hold them all. Each arch

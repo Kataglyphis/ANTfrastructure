@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION_UTIL="${SCRIPT_DIR}/../02-toolchain/rust/version_util.sh"
 
 usage() {
-  printf 'usage: publish-github-release.sh --version-file FILE --changelog FILE --name NAME (--check | --assets DIR | --source-only)\n' >&2
+  printf 'usage: publish-github-release.sh --version-file FILE --changelog FILE --name NAME [--notes-template FILE] (--check | [--notes-only] (--assets DIR | --source-only))\n' >&2
   exit 2
 }
 
@@ -23,6 +23,18 @@ changelog_section() {
     }
     found { print }
   ' "$2"
+}
+
+# check_links <tag> <text> <dir>: every download link into this release names a file it carries.
+check_links() {
+  local file
+  while IFS= read -r file; do
+    if [ -z "$file" ] || [ "$file" = SHA256SUMS ]; then continue; fi
+    [ -n "$3" ] && [ -f "$3/$file" ] || {
+      printf 'the notes template links %s, which the release would lack\n' "$file" >&2
+      exit 1
+    }
+  done <<< "$(grep -oE "/releases/download/$1/[^][:space:])\"'>]+" <<< "$2" | sed 's|.*/||' | sort -u)"
 }
 
 # Every merge into main is a release, so a version is released once; any other gh error is not "not released".
@@ -58,12 +70,14 @@ publish() {
   rm -f "$notes_file"
 }
 
-version_file="" changelog="" name="" assets="" source_only=0 check=0
+version_file="" changelog="" name="" template="" assets="" source_only=0 check=0 notes_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --version-file) version_file="${2:-}"; shift 2 ;;
     --changelog) changelog="${2:-}"; shift 2 ;;
     --name) name="${2:-}"; shift 2 ;;
+    --notes-template) template="${2:-}"; shift 2 ;;
+    --notes-only) notes_only=1; shift ;;
     --assets) assets="${2:-}"; shift 2 ;;
     --source-only) source_only=1; shift ;;
     --check) check=1; shift ;;
@@ -73,21 +87,41 @@ done
 [ -n "$version_file" ] && [ -n "$changelog" ] && [ -n "$name" ] || usage
 # Files or none is said, never guessed: a release that lost its packages must not pass as a source-only one.
 [ "$check" = 1 ] || { [ -n "$assets" ] && [ "$source_only" = 0 ]; } || { [ -z "$assets" ] && [ "$source_only" = 1 ]; } || usage
+[ "$check$notes_only" != 11 ] || usage
 
 version="$(bash "$VERSION_UTIL" --file-version "$version_file" 2>/dev/null)" || {
   printf '%s states no version\n' "$version_file" >&2
   exit 1
 }
 tag="v${version}"
-notes="$(changelog_section "$version" "$changelog")"
-if [ -z "$(printf '%s' "$notes" | tr -d '[:space:]')" ]; then
+section="$(changelog_section "$version" "$changelog")"
+if [ -z "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
   printf '%s has no section for %s\n' "$changelog" "$version" >&2
+  # A dry run may come before the version's section; its notes then show the gap.
+  [ "$notes_only" = 1 ] || exit 1
+  section="(${changelog} has no section for ${version} yet)"
+fi
+# By convention, so a repository gets its template without an option; a path that is given must exist.
+if [ -z "$template" ] && [ -f .github/release-notes.md ]; then template=.github/release-notes.md; fi
+if [ -n "$template" ] && [ ! -f "$template" ]; then
+  printf 'no release notes template %s\n' "$template" >&2
   exit 1
 fi
+opening=""
+if [ -n "$template" ]; then
+  opening="$(cat -- "$template")"
+  opening="${opening//'{version}'/$version}"
+fi
+notes="${opening:+${opening}$'\n\n'}${section}"
 # GitHub refuses a release body over 125000 characters, and only at the very end of a release run.
 if [ "${#notes}" -gt 125000 ]; then
-  printf "%s's section for %s has %d characters, over GitHub's 125000: shorten it\n" "$changelog" "$version" "${#notes}" >&2
+  printf "the notes from %s for %s have %d characters, over GitHub's 125000: shorten them\n" "$changelog" "$version" "${#notes}" >&2
   exit 1
+fi
+[ "$check" = 1 ] || check_links "$tag" "$opening" "$assets"
+if [ "$notes_only" = 1 ]; then
+  printf '%s\n' "$notes"
+  exit 0
 fi
 refuse_released "$tag" "$version_file"
 if [ "$check" = 1 ]; then
