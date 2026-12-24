@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — Windows compiles Slang with the Linux image's release
+
+- `WindowsSlang.Common` fetches the `SLANG_VERSION` release for Windows, checks `SLANG_WINDOWS_X86_64_SHA256` and keeps it
+  in the temporary folder. It took the Vulkan SDK's `slangc` before. The Linux image moved to 2026.23.1 on 2026-12-23,
+  its WGSL is worded differently, and BeschleunigerBallett's Windows lane failed its text comparison (run 51454032512).
+- `$env:SLANGC` names another one. No image has to be rebuilt.
+- `clone-into-short-path` clones without a checkout, then takes the ref. It checked out the default branch first, so a
+  branch that changes only `.gitattributes` kept that branch's line ends (OxidANT #168, run 51451623685).
+
 ## 2026-12-24 — The installer check reads any number of licence texts
 
 - `verify_package_license.py` hands 7-Zip its members in a list file. OxidANT's setup carries 863 licence texts, and

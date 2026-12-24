@@ -9,6 +9,9 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# No -Force: see docs/windows-build-invariants.md § Import-Module -Force only at entry-script top level.
+if (-not (Get-Module -Name 'WindowsScripts.Shared')) { Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1') }
+
 # --- Combined-WGSL emit guard: see docs/slang-shader-compilation.md § The combined-emit outcomes ---
 
 # In an IO struct (any @builtin/@location member) every member needs one; returns the offenders, empty when valid.
@@ -62,15 +65,39 @@ function Test-SlangcVersionAtLeast {
     return $haveVersion -ge $wantVersion
 }
 
-# VULKAN_SDK\Bin (the SDK ships slangc), then PATH; $null when neither has it.
-function Resolve-Slangc {
-    if ($env:VULKAN_SDK) {
-        $candidate = Join-Path $env:VULKAN_SDK 'Bin\slangc.exe'
-        if (Test-Path $candidate) { return $candidate }
+# The Linux image's slangc release for Windows, kept per version and hash: the WGSL is compared as text, and each release words it anew.
+function Install-PinnedSlang {
+    param([string]$CacheRoot = [IO.Path]::GetTempPath())
+    $version = Get-ANTfrastructurePin -Name 'SLANG_VERSION'
+    $sha256 = Get-ANTfrastructurePin -Name 'SLANG_WINDOWS_X86_64_SHA256'
+    $installDir = Join-Path $CacheRoot "slang-$version-$($sha256.Substring(0, 12))"
+    $slangc = Join-Path $installDir 'bin' 'slangc.exe'
+    if (Test-Path -LiteralPath $slangc -PathType Leaf) { return $slangc }
+
+    $asset = "slang-$version-windows-x86_64.zip"
+    $staging = Join-Path $CacheRoot "slang-$([guid]::NewGuid().ToString('N'))"
+    $archive = "$staging.zip"
+    try {
+        Invoke-DownloadWithRetry -Url "https://github.com/shader-slang/slang/releases/download/v$version/$asset" `
+            -DestinationPath $archive -Description "$asset (SLANG_WINDOWS_X86_64_SHA256)" -ExpectSignature PK -ExpectedSha256 $sha256
+        Expand-Archive -LiteralPath $archive -DestinationPath $staging
+        if (-not (Test-Path -LiteralPath (Join-Path $staging 'bin' 'slangc.exe') -PathType Leaf)) { throw "$asset holds no bin\slangc.exe" }
+        # A folder left without slangc is a broken install; the move makes a new one appear whole.
+        if (Test-Path -LiteralPath $installDir) { Remove-Item -LiteralPath $installDir -Recurse -Force }
+        Move-Item -LiteralPath $staging -Destination $installDir
+    } finally {
+        Remove-Item -LiteralPath $archive, $staging -Recurse -Force -ErrorAction SilentlyContinue
     }
-    $cmd = Get-Command slangc.exe -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    return $null
+    return $slangc
+}
+
+# $env:SLANGC, else the pinned release; never the Vulkan SDK's slangc, whose version follows the SDK's.
+function Resolve-Slangc {
+    if ($env:SLANGC) {
+        if (-not (Test-Path -LiteralPath $env:SLANGC -PathType Leaf)) { throw "SLANGC names no file: $env:SLANGC" }
+        return $env:SLANGC
+    }
+    return Install-PinnedSlang
 }
 
 # Every subdirectory on -I, so `import aces` finds common/aces.slang wherever the importer lives.
@@ -327,11 +354,14 @@ function Add-SpirvInvariantPosition {
     return $added
 }
 
-# spirv-val beside the resolved slangc, then PATH; $null when neither has it.
+# spirv-val beside the resolved slangc, then the Vulkan SDK's, then PATH; $null when none has it.
 function Resolve-SpirvVal {
     param([Parameter(Mandatory)][string]$Slangc)
-    $beside = Join-Path (Split-Path $Slangc -Parent) 'spirv-val.exe'
-    if (Test-Path -LiteralPath $beside -PathType Leaf) { return $beside }
+    $directories = @(Split-Path $Slangc -Parent) + @(if ($env:VULKAN_SDK) { Join-Path $env:VULKAN_SDK 'Bin' })
+    foreach ($directory in $directories) {
+        $candidate = Join-Path $directory 'spirv-val.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
     $cmd = Get-Command spirv-val.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     return $null
@@ -563,11 +593,6 @@ function Invoke-SlangShaderCompile {
     }
 
     $slangc = Resolve-Slangc
-    if (-not $slangc) {
-        # Contract (bash twin): exit 2; a warning here once let CI pass green with no shaders.
-        Write-Error 'slangc.exe not found in VULKAN_SDK or PATH. Install the Vulkan SDK (ships slangc) or add slangc to PATH.'
-        return
-    }
     Write-Host "[INFO] Using slangc: $slangc"
 
     foreach ($root in $AdditionalSourceRoots) {
@@ -618,5 +643,5 @@ function Invoke-SlangShaderCompile {
     }
 }
 
-Export-ModuleMember -Function Test-WgslVaryingsAreLocated, Test-SlangcVersionAtLeast, Resolve-Slangc, Add-SpirvInvariantPosition,
+Export-ModuleMember -Function Test-WgslVaryingsAreLocated, Test-SlangcVersionAtLeast, Install-PinnedSlang, Resolve-Slangc, Add-SpirvInvariantPosition,
     Get-SlangIncludeArgument, Get-SlangShaderManifest, Copy-SlangPinnedWgslSnapshot, Assert-SlangWgslOutputsMatch, Resolve-SlangSourcePath, Invoke-SlangShaderCompile

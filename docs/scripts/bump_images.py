@@ -323,6 +323,7 @@ def slang_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("shader-slang/slang", f"v{v}", [
         ("SLANG_LINUX_X86_64_SHA256", f"slang-{v}-linux-x86_64.tar.gz"),
         ("SLANG_LINUX_AARCH64_SHA256", f"slang-{v}-linux-aarch64.tar.gz"),
+        ("SLANG_WINDOWS_X86_64_SHA256", f"slang-{v}-windows-x86_64.zip"),
     ])
 
 
