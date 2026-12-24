@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — No build waits for an upload any more
+
+- `family-run.sh --split-arches` builds one arch at a time for a disk that cannot hold them all. Each arch
+  uploads beside the next build and then frees its wrapper; one index follows the last arch.
+- Before, the nvidia arches were started by hand one after the other. The amd64 chain then sat idle for over an hour
+  while it uploaded 20.6 GB at 5 MB/s, and arm64 could not start.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.

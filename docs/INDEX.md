@@ -74,6 +74,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 |---|---|
 | Building in the Linux image, presets, rootless lanes, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
+| Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
 | The autopilot pinned to one commit; why `:latest` never moves backwards | [`chain-autopilot-pin.md`](chain-autopilot-pin.md) |
 | Cross-build verification and failure classes; GCC sanitizers | [`cross-build-verification.md`](cross-build-verification.md) |
 | CUDA, ROCm, SBSA, DeepStream, TensorRT, Intel GPU, Hailo and Jetson | [`linux-accelerator-images.md`](linux-accelerator-images.md) |
