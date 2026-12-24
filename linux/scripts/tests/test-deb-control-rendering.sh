@@ -10,12 +10,14 @@ t_source_functions "${LIB}" _app_packaging_bundle_deb || exit 1
 t_source_functions "${PY_PACKAGE}" package_deb || exit 1
 t_source_functions "${PY_PACKAGE}" deb_depends || exit 1
 t_source_functions "${PY_PACKAGE}" verify_package || exit 1
+t_source_functions "${TESTS_DIR}/../lib/app-packaging-metadata.sh" app_packaging_stage_deb_metadata app_packaging_stage_metainfo _app_packaging_stage_deb_docs || exit 1
 if grep -q '^app_packaging_write_deb_control()' "${LIB}"; then
   t_source_functions "${LIB}" app_packaging_write_deb_control || exit 1
 fi
 WORK="$(mktemp -d '/tmp/ant-deb fixture.XXXXXXXX')"
 trap 'rm -rf "${WORK}"' EXIT
-t_emit_optional_functions package_deb verify_package _app_packaging_bundle_deb app_packaging_write_deb_control > "${WORK}/worker"
+t_emit_optional_functions package_deb verify_package _app_packaging_bundle_deb app_packaging_write_deb_control \
+  app_packaging_stage_deb_metadata app_packaging_stage_metainfo _app_packaging_stage_deb_docs > "${WORK}/worker"
 cat >> "${WORK}/worker" <<'WORKER'
 set -euo pipefail
 WORK="$1"; caller="$2"; profile="$3"; builder_status="$4"; license_status="${5:-0}"

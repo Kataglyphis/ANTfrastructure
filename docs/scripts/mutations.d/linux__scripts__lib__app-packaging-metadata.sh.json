@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.metainfo-is-validated",
+  "target": "linux/scripts/lib/app-packaging-metadata.sh",
+  "find": "  appstreamcli validate --no-net \"$dest\" >&2 ||",
+  "replace": "  true \"$dest\" >&2 ||",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "a software centre drops an invalid AppStream file without a word, so the packager has to refuse it"
+ },
+ {
+  "id": "packaging.metainfo-needs-a-version-entry",
+  "target": "linux/scripts/lib/app-packaging-metadata.sh",
+  "find": "  [[ \"$text\" == *'@VERSION@'* ]] ||",
+  "replace": "  true ||",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "a template with a typed version shows that version in every later release"
+ },
+ {
+  "id": "packaging.metainfo-missing-validator-is-fatal",
+  "target": "linux/scripts/lib/app-packaging-metadata.sh",
+  "find": "  command -v appstreamcli >/dev/null 2>&1 ||",
+  "replace": "  true ||",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "a machine without appstreamcli must say what to install, not write a file nobody checked"
+ },
+ {
+  "id": "packaging.deb-installed-size-leaves-out-the-control-files",
+  "target": "linux/scripts/lib/app-packaging-metadata.sh",
+  "find": "--exclude=DEBIAN \"$root\"",
+  "replace": "\"$root\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "DEBIAN/ is not installed, so counting it overstates the size apt shows"
+ },
+ {
+  "id": "packaging.appimage-missing-zsync-is-fatal",
+  "target": "linux/scripts/lib/app-packaging-metadata.sh",
+  "find": "then cp \"$zsync_dir/$(basename \"$file\").zsync\" \"$file.zsync\" || rc=$?; fi",
+  "replace": "then cp \"$zsync_dir/$(basename \"$file\").zsync\" \"$file.zsync\" || true; fi",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "an AppImage with update information and no .zsync beside it promises an update that no tool can fetch"
+ }
+]

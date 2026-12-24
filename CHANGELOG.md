@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — App packages say what they are and where their update is
+
+- `app-packaging.sh` writes AppStream data, `Homepage`, `Recommends`, `Installed-Size`, a copyright and a changelog, the
+  flatpak's runtime address and the AppImage's update information with its `.zsync` file. Each one is a setting, and an
+  unset one changes nothing ([app-package-metadata.md](docs/app-package-metadata.md)).
+- `appimagetool` no longer gets `NO_APPSTREAM=1`, which it never read; its option is `--no-appstream`.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
