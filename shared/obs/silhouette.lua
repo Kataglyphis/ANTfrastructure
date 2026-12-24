@@ -252,12 +252,32 @@ if has_ffi then
 		bool obs_source_muted(const void *source);
 		uint32_t obs_source_get_output_flags(const void *source);
 		void obs_source_get_audio_mix(const void *source, kg_audio_mix *audio);
+		uint32_t obs_get_version(void);
+		void *obs_get_audio(void);
+		bool audio_output_connect(void *audio, size_t mix, const void *conversion, void *callback, void *param);
+		void audio_output_disconnect(void *audio, size_t mix, void *callback, void *param);
 	]])
 	local loaded, library = pcall(ffi.load, "obs")
 	if loaded then core = library end
 end
 local FRAMES, HAS_AUDIO = 1024, 2
 local mix = has_ffi and ffi.new("kg_audio_mix") or nil
+
+-- OBS mixes a track only while something takes it, so without a recording the filter takes track 1 itself.
+local listener = nil
+local function listen(on)
+	if core == nil or on == (listener ~= nil) then return end
+	-- The audio thread must not enter Lua, so the callback is a C function that ignores its arguments.
+	local callback = ffi.cast("void *", core.obs_get_version)
+	if on then
+		local audio = core.obs_get_audio()
+		if audio ~= nil and core.audio_output_connect(audio, 0, nil, callback, nil) then listener = audio end
+	else
+		core.audio_output_disconnect(listener, 0, callback, nil)
+		listener = nil
+	end
+end
+function script_unload() listen(false) end
 
 local function loudness(name)
 	if core == nil or name == "" then return 0 end
@@ -302,6 +322,7 @@ end
 info.video_tick = function(d, seconds)
 	d.due = true
 	d.clock = (d.clock + seconds) % 3600
+	if d.voice_gain > 0 then listen(true) end
 	local level = d.voice_gain > 0 and loudness(d.microphone) or 0
 	d.level = d.level + (level - d.level) * (level > d.level and 0.55 or 0.14)
 	walk(d, seconds)
