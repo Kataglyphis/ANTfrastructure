@@ -37,6 +37,7 @@ Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
 - Branch from `develop`; open pull requests against it. CI has three tiers: a PR or push runs
   cheap gates and one build, nightly runs the heavy lanes, `main` releases
   ([the rule](docs/branch-and-release-strategy.md#the-rule)). Only the owner fast-forwards `main`.
+- Delete [merged branches](docs/repository-family.md#merged-branches); ask before deleting others.
 - Write commit messages as `type(scope): what changed`, with `feat`, `fix`, `docs`, `refactor`,
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
