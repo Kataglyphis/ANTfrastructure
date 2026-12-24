@@ -54,7 +54,9 @@ smooths it over time and shows the webcam only inside it. The line is one contou
 - The bright spot on the line is the sun. It crosses from left to right between 6 and 18 o'clock by the
   computer's clock. In the other twelve hours it is the moon.
 - The bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
-- The line glows where the shape changes.
+- The line glows where the shape changes. Line and bars also glow when you speak: the filter reads the
+  source *Microphone*.
+- A small desert ant walks over your shoulders and rests at the sun. The next one comes 90 seconds later.
 - Keep the source name *Webcam*, or change it in the filter too.
 - Until the shape is ready the filter draws nothing, so the room never shows.
 - The line's colours are the mint and the sun of [`brand.css`](../web/css/brand.css), copied by hand.
