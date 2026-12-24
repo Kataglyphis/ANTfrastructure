@@ -23,6 +23,9 @@ uniform texture2d ant_place;
 uniform float2 ant_ray;
 uniform float4 ant;
 uniform float clock;
+uniform float drift;
+uniform float dust;
+uniform texture2d cut;
 uniform float room;
 uniform float film;
 sampler_state lin { Filter = Linear; AddressU = Clamp; AddressV = Clamp; };
@@ -51,6 +54,16 @@ float3 sky_dir(float2 q)
 	float r = length(q);
 	return float3(q * (r > 0.0001 ? sin(r * 1.5708) / r : 1.5708), cos(r * 1.5708));
 }
+// The space around you drifts slowly; every period divides the hour after which the clock starts again.
+float2 drifting(float2 uv)
+{
+	float2 p = uv * float2(1920.0, 1080.0);
+	float t = clock * 6.28319;
+	float2 o = float2(sin(p.y * 0.0085 + t / 12.0) + 0.6 * sin(p.x * 0.0060 - t / 18.0 + 1.7),
+	                  sin(p.x * 0.0075 - t / 15.0 + 0.6) + 0.6 * sin(p.y * 0.0065 + t / 20.0 + 3.1));
+	return uv + o * drift * 24.0 / float2(1920.0, 1080.0);
+}
+float shape_at(float2 uv) { return shape.SampleLevel(lin, drifting(uv), 0).a; }
 // The formula of sky-compass.js: a bar along the e-vector, as long as the light is polarised there.
 float sky_bar(float2 p, float cell)
 {
@@ -67,7 +80,7 @@ float sky_bar(float2 p, float cell)
 	float2 o = p - c;
 	float half_length = 0.42 * cell * (1.0 - k * k) / (1.0 + k * k);
 	float gap = length(float2(max(abs(dot(o, e)) - half_length, 0.0), dot(o, float2(-e.y, e.x))));
-	float g = shape.Sample(lin, c / float2(1920.0, 1080.0)).a;
+	float g = shape_at(c / float2(1920.0, 1080.0));
 	return saturate(2.4 - gap) * smoothstep(0.003, 0.02, g) * (1.0 - smoothstep(0.04, 0.062, g));
 }
 // Where the ant stands (xy, camera pixels) and which way is up for it (zw): the line's outermost point along ant_ray.
@@ -78,7 +91,7 @@ float4 PSAnt(VD v) : TARGET
 	for (int i = 0; i < 24; i++) {
 		for (int j = 0; j < 8; j++) {
 			float2 uv = (float2(float(i), float(j)) + 0.5) / float2(24.0, 8.0);
-			float w = shape.SampleLevel(lin, uv, 0).a;
+			float w = shape_at(uv);
 			sum += w; at += w * uv.x;
 		}
 	}
@@ -86,18 +99,18 @@ float4 PSAnt(VD v) : TARGET
 	float inside = 0.0; float outside = 1300.0;
 	for (int k = 0; k < 90; k++) {
 		float r = 1300.0 * (1.0 - float(k) / 90.0);
-		if (shape.SampleLevel(lin, (from + ant_ray * r) / size, 0).a > 0.075) { inside = r; break; }
+		if (shape_at((from + ant_ray * r) / size) > 0.075) { inside = r; break; }
 		outside = r;
 	}
 	if (inside < 1.0) return float4(-999.0, -999.0, 0.0, -1.0);
 	for (int m = 0; m < 9; m++) {
 		float mid = 0.5 * (inside + outside);
-		if (shape.SampleLevel(lin, (from + ant_ray * mid) / size, 0).a > 0.075) inside = mid; else outside = mid;
+		if (shape_at((from + ant_ray * mid) / size) > 0.075) inside = mid; else outside = mid;
 	}
 	float2 pos = from + ant_ray * inside;
 	float2 d = float2(30.0, 0.0);
-	float2 n = float2(shape.SampleLevel(lin, (pos - d.xy) / size, 0).a - shape.SampleLevel(lin, (pos + d.xy) / size, 0).a,
-	                  shape.SampleLevel(lin, (pos - d.yx) / size, 0).a - shape.SampleLevel(lin, (pos + d.yx) / size, 0).a);
+	float2 n = float2(shape_at((pos - d.xy) / size) - shape_at((pos + d.xy) / size),
+	                  shape_at((pos - d.yx) / size) - shape_at((pos + d.yx) / size));
 	return float4(pos, n / max(length(n), 0.00001));
 }
 float limb(float2 p, float2 a, float2 b)
@@ -135,6 +148,8 @@ float3 grade(float3 c, float g, float2 uv)
 	float person = smoothstep(0.22, 0.58, g);
 	float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
 	c = lerp(c, grey * float3(0.74, 0.90, 0.84), room * (1.0 - person));
+	float cloud = sin(uv.x * 7.0 + clock * 6.28319 / 15.0) * sin(uv.y * 5.0 - clock * 6.28319 / 20.0);
+	c *= 1.0 + 0.16 * drift * cloud * (1.0 - person);
 	c = lerp(c, c * float3(1.035, 1.0, 0.95), film * person);
 	c = lerp(c, c - 0.30 * max(c - 0.62, 0.0) + 0.012, film);
 	float2 cell = floor(uv * float2(1920.0, 1080.0) / 2.4);
@@ -143,19 +158,35 @@ float3 grade(float3 c, float g, float2 uv)
 	c = saturate(c + grain * 0.05 * film * (1.0 - 0.6 * grey));
 	return to_out(c);
 }
+float2 dice(float2 p)
+{
+	return frac(sin(float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)))) * 43758.5453);
+}
+// One layer of specks: a grid that floats by, with at most one soft dot in each cell.
+float specks(float2 p, float cell, float size, float2 wind)
+{
+	p += wind * clock;
+	float2 id = floor(p / cell);
+	float2 a = dice(id); float2 b = dice(id + 57.0);
+	float2 at = (id + 0.25 + 0.5 * a + 0.1 * sin(clock * (0.25 + 0.3 * b) + 6.28 * a)) * cell;
+	float r = size * (0.6 + 0.8 * b.x);
+	float2 o = p - at;
+	float shine = 0.55 + 0.45 * sin(clock * (0.3 + 0.5 * b.y) + 6.28 * b.x);
+	return step(b.y, 0.55) * shine * exp(-dot(o, o) / (r * r));
+}
 float4 PSDraw(VD v) : TARGET
 {
-	float g = shape.Sample(lin, v.uv).a;
+	float g = shape_at(v.uv);
 	float2 px = float2(1.0 / 480.0, 1.0 / 270.0);
-	float2 n = float2(shape.Sample(lin, v.uv + float2(px.x, 0)).a - shape.Sample(lin, v.uv - float2(px.x, 0)).a,
-	                  shape.Sample(lin, v.uv + float2(0, px.y)).a - shape.Sample(lin, v.uv - float2(0, px.y)).a);
+	float2 n = float2(shape_at(v.uv + float2(px.x, 0)) - shape_at(v.uv - float2(px.x, 0)),
+	                  shape_at(v.uv + float2(0, px.y)) - shape_at(v.uv - float2(0, px.y)));
 	float slope = max(length(n) / 8.0, 0.00002);   // change per camera pixel (2 texels of 4 pixels)
 	float edge = smoothstep(0.0, 0.03, v.uv.x) * smoothstep(0.0, 0.03, 1.0 - v.uv.x) * smoothstep(0.0, 0.05, v.uv.y);
 	float a = smoothstep(0.06, 0.32, g);
 	a = pow(a, is_linear > 0.5 ? 1.6 : 1.0) * edge;
 	float away = abs(g - 0.075) / slope;
 	float l = saturate(2.4 + 0.4 * voice - away) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y);
-	float moved = saturate(abs(g - prev.Sample(lin, v.uv).a) * 80.0) * motion;
+	float moved = saturate(abs(shape.Sample(lin, v.uv).a - prev.Sample(lin, v.uv).a) * 80.0) * motion;
 	l *= saturate(line_alpha * (1.0 + 1.2 * moved + 0.4 * voice));
 	l = max(l, 0.08 * voice * exp(-away * away / 260.0) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y));
 	float2 outward = -n / max(length(n), 0.00001);
@@ -167,7 +198,17 @@ float4 PSDraw(VD v) : TARGET
 	float walker = ant.w > 0.0 ? ant_shape(v.uv * float2(1920.0, 1080.0)) * edge * smoothstep(0.0, 0.08, 1.0 - v.uv.y) : 0.0;
 	lc = lerp(lc, to_out(float3(0.961, 0.647, 0.141)), walker);
 	l = max(l, walker);
-	float3 c = grade(image.Sample(lin, v.uv).rgb, g, v.uv) * a;
+	float3 c = grade(image.Sample(lin, v.uv).rgb, g, v.uv);
+	float2 at = v.uv * float2(1920.0, 1080.0);
+	float mote = specks(at, 95.0, 3.6, float2(5.0, 7.0)) + 0.6 * specks(at + 40.0, 62.0, 2.4, float2(-3.0, 4.0));
+	// The cut-out misses fine hair, so the dust keeps a margin around it.
+	float near = cut.Sample(lin, v.uv).a;
+	for (int i = 0; i < 12; i++) {
+		float turn = float(i) * 0.5236;
+		near = max(near, cut.Sample(lin, v.uv + float2(cos(turn) / 1920.0, sin(turn) / 1080.0) * 30.0).a);
+	}
+	mote *= saturate(1.0 - 3.0 * near) * (1.0 - smoothstep(0.35, 0.55, g));
+	c = lerp(c, to_out(float3(1.0, 0.96, 0.86)), saturate(mote * dust)) * a;
 	return float4(c * (1.0 - l) + lc * l, a * (1.0 - l) + l);
 }
 technique Blur { pass { vertex_shader = VS(v); pixel_shader = PSBlur(v); } }
@@ -188,6 +229,8 @@ local function read(d, s)
 	d.line = obs.obs_data_get_double(s, "line")
 	d.sky = obs.obs_data_get_double(s, "sky")
 	d.motion = obs.obs_data_get_double(s, "motion")
+	d.drift = obs.obs_data_get_double(s, "drift")
+	d.dust = obs.obs_data_get_double(s, "dust")
 	d.room = obs.obs_data_get_double(s, "room")
 	d.film = obs.obs_data_get_double(s, "film")
 	d.hour = obs.obs_data_get_double(s, "hour")
@@ -204,6 +247,8 @@ info.get_defaults = function(s)
 	obs.obs_data_set_default_double(s, "line", 0.45)
 	obs.obs_data_set_default_double(s, "sky", 0.1)
 	obs.obs_data_set_default_double(s, "motion", 1)
+	obs.obs_data_set_default_double(s, "drift", 0.5)
+	obs.obs_data_set_default_double(s, "dust", 0.5)
 	obs.obs_data_set_default_double(s, "room", 0.5)
 	obs.obs_data_set_default_double(s, "film", 0.5)
 	obs.obs_data_set_default_double(s, "hour", -1)
@@ -221,6 +266,8 @@ info.get_properties = function()
 	obs.obs_properties_add_float_slider(p, "line", "Line (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "sky", "Polarised sky (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "motion", "Glow when you move", 0, 1, 0.01)
+	obs.obs_properties_add_float_slider(p, "drift", "Slow drift of the space around you (0 turns it off)", 0, 1, 0.01)
+	obs.obs_properties_add_float_slider(p, "dust", "Drifting dust (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "room", "Mint tint of the room (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "film", "Film look (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "hour", "Hour of the sun (-1 follows the clock)", -1, 24, 0.1)
@@ -237,7 +284,7 @@ info.create = function(settings, source)
 	obs.obs_enter_graphics()
 	d.effect = obs.gs_effect_create(EFFECT, "kataglyphis_silhouette", nil)
 	if d.effect ~= nil then
-		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock", "room", "film" }) do
+		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock", "drift", "dust", "cut", "room", "film" }) do
 			d.p[n] = obs.gs_effect_get_param_by_name(d.effect, n)
 		end
 		d.cam = obs.gs_texrender_create(obs.GS_RGBA, obs.GS_ZS_NONE)
@@ -418,6 +465,8 @@ local function refresh(d, target, w, h)
 			obs.vec2_set(d.v2, -math.cos(d.ray), -math.sin(d.ray)); obs.gs_effect_set_vec2(d.p.ant_ray, d.v2)
 			local shape = obs.gs_texrender_get_texture(d.now)
 			if shape ~= nil then
+				obs.gs_effect_set_float(d.p.clock, d.clock)
+				obs.gs_effect_set_float(d.p.drift, d.drift)
 				into(d.ant, 1, 1, 1, 1, function()
 					obs.gs_effect_set_texture(d.p.shape, shape)
 					while obs.gs_effect_loop(d.effect, "Ant") do obs.gs_draw_sprite(shape, 0, 1, 1) end
@@ -452,6 +501,10 @@ info.video_render = function(d, effect)
 		obs.gs_effect_set_float(d.p.line_alpha, d.line * (d.rest + (1 - d.rest) * d.awake))
 		obs.gs_effect_set_float(d.p.sky, d.sky)
 		obs.gs_effect_set_float(d.p.motion, d.motion)
+		local cut = obs.gs_texrender_get_texture(d.cut)
+		obs.gs_effect_set_texture(d.p.cut, cut or shape)
+		obs.gs_effect_set_float(d.p.dust, cut ~= nil and d.dust or 0)
+		obs.gs_effect_set_float(d.p.drift, d.drift)
 		obs.gs_effect_set_float(d.p.room, d.room)
 		obs.gs_effect_set_float(d.p.film, d.film)
 		sky_light(d)

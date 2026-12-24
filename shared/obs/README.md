@@ -56,6 +56,8 @@ smooths it over time and shows the webcam only inside it. The line is one contou
 - The bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
 - The line glows where the shape changes. It dims after two silent seconds and comes back when you speak:
   the filter reads the source *Microphone*.
+- The space around you drifts slowly, in waves of 12 to 20 seconds. Line and ant move with it.
+- A few specks of dust float through that space. They keep a margin around the cut-out, which misses fine hair.
 - The room fades to a greyed mint, and you get softer highlights, a little warmth and a fine grain.
 - A small desert ant walks over your shoulders and rests at the sun. The next one comes 90 seconds later.
 - Keep the source name *Webcam*, or change it in the filter too.
