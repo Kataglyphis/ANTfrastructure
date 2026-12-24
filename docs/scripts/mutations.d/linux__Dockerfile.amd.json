@@ -146,10 +146,10 @@
  {
   "id": "gpu-runtime.amd-records-debs",
   "target": "linux/Dockerfile.amd",
-  "find": "    python3 -I /tmp/gpu_vendor_debs.py amd\n",
-  "replace": "    true\n",
+  "find": "setup-rocm-repo.sh python3 -I /tmp/gpu_vendor_debs.py amd\n",
+  "replace": "setup-rocm-repo.sh; \\\n    python3 -I /tmp/gpu_vendor_debs.py amd\n",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
-  "why": "the ROCm RUN removes its sources, so only it can name each AMD .deb"
+  "why": "the script removes its sources, so a record after it finds no AMD .deb and fails the stage"
  },
  {
   "id": "lib.mgx-image-no-ccache-mount",

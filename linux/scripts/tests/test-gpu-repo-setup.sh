@@ -68,6 +68,13 @@ sed "s|$GPU_CASE||g" "$GPU_CASE/rocm.sources" > "$GPU_CASE/normalized.sources"
 t_assert_rc 0 cmp "${_T_SCRIPTS}/tests/fixtures/gpu-repos/rocm-asan.sources" "$GPU_CASE/normalized.sources"
 t_assert_contains "$(cat "$GPU_CASE/trace")" '<amdrocm-asan10.0>'
 gpu_repo_record asan "$GPU_STATUS" "$(gpu_repo_bytes "$GPU_CASE/stdout")" "$(gpu_repo_bytes "$GPU_CASE/stderr")" "$(gpu_repo_bytes "$GPU_CASE/trace")" "$(gpu_repo_bytes "$GPU_CASE/rocm.sources")"
+t_case "ROCm runs the caller's command while its sources exist, and removes them afterwards"
+GPU_CALLER_COMMAND=gpu_repo_saw_sources gpu_repo_run rocm env amd64 amd64 0 false 10.0
+t_assert_eq 0 "$GPU_STATUS"
+t_assert_contains "$(cat "$GPU_CASE/trace")" 'recorded beside the sources' 'without them apt names no AMD .deb hash'
+t_assert_eq absent "$([ -e "$GPU_CASE/etc/apt/sources.list.d/rocm.sources" ] && echo present || echo absent)"
+GPU_CALLER_COMMAND=false gpu_repo_run rocm env amd64 amd64 0 false 10.0
+t_assert_eq 1 "$GPU_STATUS" 'a failed hash record stops the stage'
 t_case 'ROCm rejects a second release before deleting its repository files'
 gpu_repo_run rocm env amd64 amd64 0 false 9.9
 t_assert_eq 1 "$GPU_STATUS"
