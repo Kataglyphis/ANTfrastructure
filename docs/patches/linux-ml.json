@@ -527,5 +527,36 @@
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
+ },
+ {
+  "id": "142",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ROCm/rocm-systems",
+  "change": "torch parses `<format>` before the HIP header",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::torch_format_before_hip"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16 stops on torch's SymmetricMemory.cpp, because HIP blanks `__noinline__`",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ROCm/rocm-systems#9897",
+     "upstream": "open"
+    },
+    {
+     "ref": "ROCm/rocm-systems#12596",
+     "upstream": "open"
+    }
+   ],
+   "note": "by other authors"
+  },
+  "retired_by": "ROCM_VERSION at the first release with #12596",
+  "next": "follow #12596",
+  "evidence": [
+   "docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__"
+  ]
  }
 ]

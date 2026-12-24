@@ -94,5 +94,29 @@
   "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
+ },
+ {
+  "id": "wheels.torch-rocm-format-before-hip",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        torch_format_before_hip || err \"torch ${PYTORCH_REF}: CUDASymmetricMemoryTypes.hpp no longer includes hip_runtime_api.h once\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "without the early <format> GCC 16 stops on SymmetricMemory.cpp, 50 minutes into the ROCm torch"
+ },
+ {
+  "id": "wheels.torch-rocm-moved-hip-include",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ \"$(grep -cxF '#include <hip/hip_runtime_api.h>' \"${header}\")\" = 1 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "a torch bump that moves the include must stop at once, not in the compile it silently no longer fixes"
+ },
+ {
+  "id": "wheels.torch-chain-build-keeps-going",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        export SKBUILD_BUILD_TOOL_ARGS=-k0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "ninja would stop at the first broken file, and each further one costs another run"
  }
 ]

@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — The ROCm torch compiles with GCC 16
+
+- The first ROCm media build with torch 2.15 and GCC 16.2 stopped on `SymmetricMemory.cpp`, 50 minutes in. AMD's HIP
+  header blanks `__noinline__`, and libstdc++'s `<format>` does not parse after that. The build now includes `<format>`
+  first ([row 142](docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__)).
+- The amd64 chain torch builds with `ninja -k0`: one red run names every broken file, and the compiler cache keeps the rest.
+
 ## 2026-12-24 — The ROCm stage records its .deb hashes before the repos go
 
 - The first ROCm build since the record exists failed with `no .deb hash for 264 amd package(s)`, 14 minutes in.
