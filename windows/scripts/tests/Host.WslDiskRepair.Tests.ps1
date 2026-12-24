@@ -22,6 +22,31 @@ Describe 'Repair-WslDisk builds one fixed defrag command' {
     }
 }
 
+Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-VhdxListPercent', 'Get-VhdxVerdict', 'Compress-VhdxList'))
+    $script:ListLimit = 0x40000; $script:ListWarnPercent = 75
+
+    It 'reads the first hex number, whatever the language of the label' {
+        function fsutil.exe { $global:LASTEXITCODE = 0; 'Optimierung : Keine', 'Attributliste : 262144 (0x40000)', 'Verwendet : 5659584 (0x565bc0)' }
+        Assert-Equal 100 (Get-VhdxListPercent -Path 'C:\a.vhdx')
+        function fsutil.exe { $global:LASTEXITCODE = 0; 'Attribute list size : 164448 (0x28260)' }
+        Assert-Equal 63 (Get-VhdxListPercent -Path 'C:\a.vhdx')
+    }
+
+    It 'fails on output it cannot read' {
+        function fsutil.exe { $global:LASTEXITCODE = 0; 'no number' }
+        Assert-Throws { Get-VhdxListPercent -Path 'C:\a.vhdx' } -MessagePattern 'cannot read the piece list'
+        function fsutil.exe { $global:LASTEXITCODE = 1; 'x (0x10)' }
+        Assert-Throws { Get-VhdxListPercent -Path 'C:\a.vhdx' } -MessagePattern 'cannot read the piece list'
+        Assert-Throws { Compress-VhdxList -Path 'C:\a.vhdx' } -MessagePattern 'cannot compact the piece list'
+    }
+
+    It 'asks for a repair from three quarters on' {
+        Assert-Equal 'ok' (Get-VhdxVerdict -ListPercent 74)
+        Assert-Equal 'repair' (Get-VhdxVerdict -ListPercent 75)
+    }
+}
+
 Describe 'Repair-WslDisk never stops a busy WSL' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
     $busyCases = @(
@@ -37,27 +62,33 @@ Describe 'Repair-WslDisk never stops a busy WSL' {
         }
     }
 
-    It 'refuses before the shutdown, and shuts down before the defrag starts' {
-        $script:steps = @(); $script:busy = $true; $script:PieceLimit = 10; $script:pieces = 5
+    It 'refuses before the shutdown, then compacts before the defrag starts' {
+        $script:steps = @(); $script:busy = $true; $script:active = $false; $script:percent = 60; $script:ListWarnPercent = 75
         $task = [pscustomobject]@{} | Add-Member -MemberType ScriptMethod -Name Run -Value { param($x) $script:steps += 'defrag' } -PassThru
         function Get-DefragTask { param($Path) $task }
         function Test-WslBusy { $script:busy }
-        function Show-VhdxPieces { param($Label, $Path) $script:pieces }
-        function Wait-DefragTask { param($Task, $Deadline) }
+        function Test-DelegatedMaintenanceTaskActive { param($Task) $script:active }
+        function Show-VhdxList { param($Label, $Path) }
+        function Get-VhdxListPercent { param($Path) $script:percent }
+        function Compress-VhdxList { param($Path) $script:steps += 'compact' }
+        function Wait-DefragTask { param($Task, $Path, $Deadline) }
         function Start-Sleep { param($Seconds) }
         function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
-        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -TimeoutMinutes 1 } -MessagePattern 'Nothing was stopped'
+        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 } -MessagePattern 'Nothing was stopped'
         Assert-Equal 0 $script:steps.Count
         $script:busy = $false
-        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -TimeoutMinutes 1
-        Assert-Equal 'wsl --shutdown|defrag' ($script:steps -join '|')
-        $script:pieces = 10
-        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -TimeoutMinutes 1 } -MessagePattern 'Still 10 pieces'
+        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1
+        Assert-Equal 'wsl --shutdown|compact|defrag|compact' ($script:steps -join '|')
+        $script:steps = @(); $script:active = $true
+        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1
+        Assert-Equal 'wsl --shutdown|compact|compact' ($script:steps -join '|')
+        $script:percent = 80
+        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 } -MessagePattern 'still too full'
     }
 }
 
 Describe 'Repair-WslDisk reads the installed task and its result' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-DefragArgument', 'Get-DefragTask', 'Wait-DefragTask'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-DefragArgument', 'Get-DefragTask', 'Get-VhdxVerdict', 'Wait-DefragTask'))
     $script:TaskFolder = '\x'; $script:TaskName = 'y'
     function Connect-DelegatedMaintenanceScheduler { }
     function Test-DelegatedMaintenanceTaskActive { param($Task) $Task.Active }
@@ -77,9 +108,23 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
         Assert-True ($null -ne (Get-DefragTask -Path 'C:\b.vhdx'))
     }
 
-    It 'fails on a red defrag and on the deadline' {
-        Wait-DefragTask -Task ([pscustomobject]@{ Active = $false; LastTaskResult = 0 }) -Deadline (Get-Date).AddMinutes(1)
-        Assert-Throws { Wait-DefragTask -Task ([pscustomobject]@{ Active = $false; LastTaskResult = 5 }) -Deadline (Get-Date).AddMinutes(1) } -MessagePattern 'failed with 0x00000005'
-        Assert-Throws { Wait-DefragTask -Task ([pscustomobject]@{ Active = $true; LastTaskResult = 0 }) -Deadline (Get-Date).AddMinutes(-1) } -MessagePattern 'still runs after the timeout'
+    It 'fails on a red defrag' {
+        Wait-DefragTask -Task ([pscustomobject]@{ Active = $false; LastTaskResult = 0 }) -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(1)
+        Assert-Throws { Wait-DefragTask -Task ([pscustomobject]@{ Active = $false; LastTaskResult = 5 }) -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(1) } -MessagePattern 'failed with 0x00000005'
+    }
+
+    It 'compacts a list that fills up, and stops the defrag at the end of the budget' {
+        $script:ListWarnPercent = 75; $script:percent = 80; $script:compactions = 0; $script:stops = 0
+        function Get-VhdxListPercent { param($Path) $script:percent }
+        function Compress-VhdxList { param($Path) $script:compactions++; $script:percent = 60 }
+        function Start-Sleep { param($Seconds) $script:naps++; if ($script:naps -ge 3) { $script:deadlineTask.Active = $false } }
+        $script:naps = 0
+        $script:deadlineTask = [pscustomobject]@{ Active = $true; LastTaskResult = 0 } | Add-Member -MemberType ScriptMethod -Name Stop -Value { param($x) $script:stops++ } -PassThru
+        Wait-DefragTask -Task $script:deadlineTask -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(1)
+        Assert-Equal 1 $script:compactions
+        Assert-Equal 0 $script:stops
+        $script:deadlineTask.Active = $true
+        Wait-DefragTask -Task $script:deadlineTask -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(-1)
+        Assert-Equal 1 $script:stops
     }
 }

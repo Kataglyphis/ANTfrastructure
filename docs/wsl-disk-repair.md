@@ -1,20 +1,50 @@
-# The WSL disk file is in too many pieces
+# Repairing the WSL disk file
 
-**Symptom.** Writes in the distro fail while C: still has room. The guest's kernel log shows
-`I/O error, dev sdd` and `potential data loss`. A build may report `invalid character '\x00'` for a
-file it just wrote. Windows logs event 161 for `ext4.vhdx` in `Microsoft-Windows-Ntfs/Operational`.
+`windows/scripts/host/Repair-WslDisk.ps1` reports and repairs the `ext4.vhdx` of the default distro.
+Without a switch it changes nothing.
 
-**Cause.** NTFS keeps a list of a file's pieces, and that list has a size limit. A sparse vhdx gets
-new pieces with every build and every reclaim. One host hit the limit at about 1.27 million.
+## Writes fail while C: has room
 
-**Fix.** Install the repair once from an elevated PowerShell 7. It registers a SYSTEM task that can
-only run `defrag` on this one file. After that no step needs elevation:
+**Symptom.** The guest's kernel log shows `I/O error, dev sdd` and `potential data loss`. A build may
+report `invalid character '\x00'` for a file it just wrote. Windows logs event 161 for `ext4.vhdx` in
+`Microsoft-Windows-Ntfs/Operational`.
+
+**Cause.** NTFS keeps a list of a file's pieces, and that list holds 256 KB at most. A sparse vhdx gets
+new pieces with every build and every reclaim. The list fills up before the pieces run out, because its
+records are only partly used. A full list also stops `defrag`, which then runs on without moving anything.
+
+**Fix.** Compact the list. That takes seconds, needs no elevation and moves no data:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1            # how full the list is, and the verdict
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Compact
+```
+
+If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
+can only run `defrag` on this one file:
 
 ```powershell
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Install   # once, elevated
-pwsh -File windows\scripts\host\Repair-WslDisk.ps1            # pieces and verdict, changes nothing
-pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Apply     # stops WSL, defragments, counts again
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Apply     # stops WSL, defragments for -BudgetMinutes
 ```
 
-`-Apply` refuses while a build or an image transfer runs in WSL. Keep WSL closed until it ends.
+`-Apply` refuses while a build or an image transfer runs in WSL. It compacts the list as it goes.
 Do not clear the sparse flag instead: that writes into every hole and needs new pieces itself.
+
+## WSL does not start: ERROR_FILE_CORRUPT
+
+**Symptom.** `Wsl/Service/CreateInstance/MountDisk/HCS/ERROR_FILE_CORRUPT`, often after failed writes.
+
+**Cause.** Two entries of the vhdx block table name the same place in the file, and at least one of
+them belongs to a block the guest had freed. Windows refuses such a table, although no data is lost.
+
+**Fix.** Stop WSL, then clear the freed entries. The old table is saved first:
+
+```powershell
+wsl --shutdown
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -FixTable -BackupPath D:\vhdx-table.bin
+```
+
+The script never changes an entry of a block with data. It refuses when two such blocks share a place,
+or when the vhdx was not closed cleanly. To undo it, write the saved bytes back to the start of the file.
+Afterwards run `sudo fstrim -v /` in the distro.

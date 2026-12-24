@@ -38,5 +38,29 @@
   "replace": "if ($false) {",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "a failed defrag must not read as a repair"
+ },
+ {
+  "id": "host.wsl-repair-compacts-while-moving",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Compress-VhdxList -Path $Path }",
+  "replace": "if ($false) { Compress-VhdxList -Path $Path }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "the defrag fills the list again and then stands still without an error"
+ },
+ {
+  "id": "host.wsl-repair-list-limit",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if ($ListPercent -ge $script:ListWarnPercent) {",
+  "replace": "if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "a full piece list must not read as ok"
+ },
+ {
+  "id": "host.wsl-repair-budget-stops",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "            $Task.Stop(0)\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "the budget must end the defrag, or WSL starts beside it"
  }
 ]

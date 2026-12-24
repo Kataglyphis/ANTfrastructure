@@ -1,30 +1,36 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Reports and defragments a WSL distro's ext4.vhdx: see docs/wsl-disk-repair.md
+# Reports and repairs the piece list NTFS keeps for a WSL distro's ext4.vhdx: see docs/wsl-disk-repair.md
 
 [CmdletBinding(DefaultParameterSetName = 'Report')]
 param(
     # Registers the SYSTEM task once, from an elevated shell; -Apply then needs no elevation.
     [Parameter(ParameterSetName = 'Install', Mandatory)][switch]$Install,
-    # Stops WSL, runs the installed task and reports the pieces before and after.
+    # Compacts the piece list only: seconds, no elevation, no data moved.
+    [Parameter(ParameterSetName = 'Compact', Mandatory)][switch]$Compact,
+    # Clears stale offsets that stop Windows from attaching the disk; WSL must be stopped. The old table is saved first.
+    [Parameter(ParameterSetName = 'Table', Mandatory)][switch]$FixTable,
+    [Parameter(ParameterSetName = 'Table', Mandatory)][string]$BackupPath,
+    # Compacts, stops WSL and defragments for at most -BudgetMinutes.
     [Parameter(ParameterSetName = 'Apply', Mandatory)][switch]$Apply,
     # The default distro's vhdx; an elevated shell of another account must be told.
     [string]$VhdxPath = '',
     [Parameter(ParameterSetName = 'Install')][string]$ReaderSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
-    [Parameter(ParameterSetName = 'Apply')][ValidateRange(1, 1440)][int]$TimeoutMinutes = 480
+    [Parameter(ParameterSetName = 'Apply')][ValidateRange(1, 1440)][int]$BudgetMinutes = 120
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $moduleRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules'
-foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
+foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsVhdxTable.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
 
 $script:TaskFolder = '\ANTfrastructureWslDisk'
 $script:TaskName = 'DefragWslDisk'
-# NTFS refused writes to a file of about 1.27 million pieces; half of that leaves room for one more build.
-$script:PieceLimit = 600000
+# NTFS refuses writes once a file's attribute list needs more than this; the number of pieces has no fixed limit.
+$script:ListLimit = 0x40000
+$script:ListWarnPercent = 75
 
 function Get-WslDefaultVhdx {
     $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
@@ -50,18 +56,31 @@ function Get-VhdxPieceCount {
     return @($lines -match 'VCN').Count
 }
 
+function Get-VhdxListPercent {
+    param([string]$Path)
+    $lines = @(& fsutil.exe file queryOptimizeMetadata $Path 2>&1)
+    # The labels are translated; the list size is the first hex number in every language.
+    if ($LASTEXITCODE -ne 0 -or ($lines -join "`n") -notmatch '\(0x([0-9a-f]+)\)') { throw "fsutil cannot read the piece list of ${Path}: $($lines -join ' ')" }
+    return [int][math]::Ceiling(100 * [Convert]::ToInt64($matches[1], 16) / $script:ListLimit)
+}
+
 function Get-VhdxVerdict {
-    param([int]$Pieces, [int]$Limit)
-    if ($Pieces -ge $Limit) { return 'repair' }
+    param([int]$ListPercent)
+    if ($ListPercent -ge $script:ListWarnPercent) { return 'repair' }
     return 'ok'
 }
 
-function Show-VhdxPieces {
+function Show-VhdxList {
     param([string]$Label, [string]$Path)
-    $pieces = Get-VhdxPieceCount -Path $Path
-    Write-Host ("[{0}] {1:N0} pieces, {2:N1} GB on disk, verdict {3}" -f $Label, $pieces, ((Get-FileAllocatedBytes -Path $Path) / 1GB),
-        (Get-VhdxVerdict -Pieces $pieces -Limit $script:PieceLimit))
-    return $pieces
+    $percent = Get-VhdxListPercent -Path $Path
+    Write-Host ("{0:HH:mm} [{1}] list {2} % full, {3:N0} pieces, {4:N1} GB on disk, verdict {5}" -f (Get-Date), $Label, $percent,
+        (Get-VhdxPieceCount -Path $Path), ((Get-FileAllocatedBytes -Path $Path) / 1GB), (Get-VhdxVerdict -ListPercent $percent))
+}
+
+function Compress-VhdxList {
+    param([string]$Path)
+    $lines = @(& fsutil.exe file optimizeMetadata $Path 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')" }
 }
 
 function Test-WslBusy {
@@ -105,26 +124,36 @@ function Get-DefragTask {
 }
 
 function Wait-DefragTask {
-    param($Task, [datetime]$Deadline, [int]$PollSeconds = 5)
+    param($Task, [string]$Path, [datetime]$Deadline, [int]$PollSeconds = 20)
     while (Test-DelegatedMaintenanceTaskActive $Task) {
-        if ((Get-Date) -ge $Deadline) { throw 'The defrag still runs after the timeout; keep WSL closed and look again later.' }
+        # Every move splits list records again, and a full list stops the defrag without an error.
+        if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Compress-VhdxList -Path $Path }
+        if ((Get-Date) -ge $Deadline) {
+            $Task.Stop(0)
+            Write-Host 'The time budget is used up: defrag stopped, every piece it joined stays joined.'
+            return
+        }
         Start-Sleep -Seconds $PollSeconds
     }
     if ($Task.LastTaskResult -ne 0) { throw ('defrag failed with 0x{0:X8}; its entry is in the Application event log.' -f $Task.LastTaskResult) }
 }
 
 function Invoke-WslDiskRepair {
-    param([string]$Path, [int]$TimeoutMinutes)
+    param([string]$Path, [int]$BudgetMinutes)
     $task = Get-DefragTask -Path $Path
     if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
-    $before = Show-VhdxPieces -Label 'before' -Path $Path
+    Show-VhdxList -Label 'before' -Path $Path
     & wsl.exe --shutdown
     if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
-    $null = $task.Run($null)
-    Start-Sleep -Seconds 3
-    Wait-DefragTask -Task $task -Deadline (Get-Date).AddMinutes($TimeoutMinutes)
-    $after = Show-VhdxPieces -Label 'after' -Path $Path
-    if ((Get-VhdxVerdict -Pieces $after -Limit $script:PieceLimit) -ne 'ok') { throw "Still $after pieces after the defrag (before: $before)." }
+    Compress-VhdxList -Path $Path
+    if (-not (Test-DelegatedMaintenanceTaskActive $task)) {
+        $null = $task.Run($null)
+        Start-Sleep -Seconds 3
+    }
+    Wait-DefragTask -Task $task -Path $Path -Deadline (Get-Date).AddMinutes($BudgetMinutes)
+    Compress-VhdxList -Path $Path
+    Show-VhdxList -Label 'after' -Path $Path
+    if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { throw 'The piece list is still too full after the defrag.' }
 }
 
 if (-not $VhdxPath) { $VhdxPath = Get-WslDefaultVhdx }
@@ -132,6 +161,15 @@ Assert-VhdxPath -Path $VhdxPath
 if (-not (Test-Path -LiteralPath $VhdxPath)) { throw "Not found: $VhdxPath" }
 switch ($PSCmdlet.ParameterSetName) {
     'Install' { Install-DefragTask -Path $VhdxPath -ReaderSid $ReaderSid }
-    'Apply' { Invoke-WslDiskRepair -Path $VhdxPath -TimeoutMinutes $TimeoutMinutes }
-    default { $null = Show-VhdxPieces -Label 'now' -Path $VhdxPath }
+    'Apply' { Invoke-WslDiskRepair -Path $VhdxPath -BudgetMinutes $BudgetMinutes }
+    'Table' {
+        if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
+        Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."
+    }
+    'Compact' {
+        Show-VhdxList -Label 'before' -Path $VhdxPath
+        Compress-VhdxList -Path $VhdxPath
+        Show-VhdxList -Label 'after' -Path $VhdxPath
+    }
+    default { Show-VhdxList -Label 'now' -Path $VhdxPath }
 }
