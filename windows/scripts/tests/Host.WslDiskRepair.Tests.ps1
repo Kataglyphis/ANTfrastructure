@@ -47,6 +47,28 @@ Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
     }
 }
 
+Describe 'Repair-WslDisk watches the list beside a build' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Watch-VhdxList', 'Get-VhdxVerdict'))
+    $script:ListWarnPercent = 75
+    function Get-VhdxListPercent { param($Path) $script:percent }
+    function Compress-VhdxList { param($Path) $script:compactions++; $script:percent = 60 }
+    function Show-VhdxList { param($Label, $Path) }
+
+    It 'compacts each time the list fills up, and only then' {
+        $script:compactions = 0; $script:percent = 60; $script:looks = 0
+        $grow = { $script:looks++; if ($script:looks -in 2, 4) { $script:percent = 80 } }
+        Watch-VhdxList -Path 'C:\a.vhdx' -Busy { $script:looks -lt 6 } -Sleep $grow -IdleLooks 1
+        Assert-Equal 2 $script:compactions
+    }
+
+    It 'outlasts the pause between two stages' {
+        $script:percent = 60; $script:looks = 0
+        $busy = { $script:looks++; $script:looks -notin 2, 3, 5, 6, 7 }
+        Watch-VhdxList -Path 'C:\a.vhdx' -Busy $busy -Sleep { if ($script:looks -gt 20) { throw 'endless' } } -IdleLooks 3
+        Assert-Equal 7 $script:looks
+    }
+}
+
 Describe 'Repair-WslDisk never stops a busy WSL' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
     $busyCases = @(

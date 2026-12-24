@@ -20,6 +20,13 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1            # how full the lis
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Compact
 ```
 
+One long image build can fill the list from 72 % to 97 %. Run the watch beside every build. It
+compacts from 75 % on and ends by itself once nothing has run in WSL for some minutes:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Watch
+```
+
 If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
 can only run `defrag` on this one file:
 

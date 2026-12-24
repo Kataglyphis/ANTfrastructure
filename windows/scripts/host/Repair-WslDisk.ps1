@@ -9,6 +9,8 @@ param(
     [Parameter(ParameterSetName = 'Install', Mandatory)][switch]$Install,
     # Compacts the piece list only: seconds, no elevation, no data moved.
     [Parameter(ParameterSetName = 'Compact', Mandatory)][switch]$Compact,
+    # Compacts whenever the list fills up, beside a build, until WSL has been idle for a while.
+    [Parameter(ParameterSetName = 'Watch', Mandatory)][switch]$Watch,
     # Clears stale offsets that stop Windows from attaching the disk; WSL must be stopped. The old table is saved first.
     [Parameter(ParameterSetName = 'Table', Mandatory)][switch]$FixTable,
     [Parameter(ParameterSetName = 'Table', Mandatory)][string]$BackupPath,
@@ -81,6 +83,20 @@ function Compress-VhdxList {
     param([string]$Path)
     $lines = @(& fsutil.exe file optimizeMetadata $Path 2>&1)
     if ($LASTEXITCODE -ne 0) { throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')" }
+}
+
+function Watch-VhdxList {
+    param([string]$Path, [scriptblock]$Busy = { Test-WslBusy }, [scriptblock]$Sleep = { Start-Sleep -Seconds 45 }, [int]$IdleLooks = 10)
+    $idle = 0
+    # A chain pauses between its stages, so one idle look does not end the watch.
+    while ($idle -lt $IdleLooks) {
+        if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') {
+            Compress-VhdxList -Path $Path
+            Show-VhdxList -Label 'compacted' -Path $Path
+        }
+        if (& $Busy) { $idle = 0 } else { $idle++ }
+        & $Sleep
+    }
 }
 
 function Test-WslBusy {
@@ -164,6 +180,7 @@ switch ($PSCmdlet.ParameterSetName) {
         if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
         Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."
     }
+    'Watch' { Watch-VhdxList -Path $VhdxPath }
     'Compact' {
         Show-VhdxList -Label 'before' -Path $VhdxPath
         Compress-VhdxList -Path $VhdxPath
