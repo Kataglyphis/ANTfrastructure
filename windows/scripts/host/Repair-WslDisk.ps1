@@ -124,7 +124,7 @@ function Get-DefragTask {
 }
 
 function Wait-DefragTask {
-    param($Task, [string]$Path, [datetime]$Deadline, [int]$PollSeconds = 20)
+    param($Task, [string]$Path, [datetime]$Deadline, [scriptblock]$Sleep = { Start-Sleep -Seconds 20 })
     while (Test-DelegatedMaintenanceTaskActive $Task) {
         # Every move splits list records again, and a full list stops the defrag without an error.
         if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Compress-VhdxList -Path $Path }
@@ -133,13 +133,13 @@ function Wait-DefragTask {
             Write-Host 'The time budget is used up: defrag stopped, every piece it joined stays joined.'
             return
         }
-        Start-Sleep -Seconds $PollSeconds
+        & $Sleep
     }
     if ($Task.LastTaskResult -ne 0) { throw ('defrag failed with 0x{0:X8}; its entry is in the Application event log.' -f $Task.LastTaskResult) }
 }
 
 function Invoke-WslDiskRepair {
-    param([string]$Path, [int]$BudgetMinutes)
+    param([string]$Path, [int]$BudgetMinutes, [scriptblock]$Settle = { Start-Sleep -Seconds 3 })
     $task = Get-DefragTask -Path $Path
     if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
     Show-VhdxList -Label 'before' -Path $Path
@@ -148,7 +148,7 @@ function Invoke-WslDiskRepair {
     Compress-VhdxList -Path $Path
     if (-not (Test-DelegatedMaintenanceTaskActive $task)) {
         $null = $task.Run($null)
-        Start-Sleep -Seconds 3
+        & $Settle
     }
     Wait-DefragTask -Task $task -Path $Path -Deadline (Get-Date).AddMinutes($BudgetMinutes)
     Compress-VhdxList -Path $Path

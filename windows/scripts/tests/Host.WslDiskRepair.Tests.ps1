@@ -72,18 +72,17 @@ Describe 'Repair-WslDisk never stops a busy WSL' {
         function Get-VhdxListPercent { param($Path) $script:percent }
         function Compress-VhdxList { param($Path) $script:steps += 'compact' }
         function Wait-DefragTask { param($Task, $Path, $Deadline) }
-        function Start-Sleep { param($Seconds) }
         function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
-        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 } -MessagePattern 'Nothing was stopped'
+        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 -Settle { } } -MessagePattern 'Nothing was stopped'
         Assert-Equal 0 $script:steps.Count
         $script:busy = $false
-        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1
+        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 -Settle { }
         Assert-Equal 'wsl --shutdown|compact|defrag|compact' ($script:steps -join '|')
         $script:steps = @(); $script:active = $true
-        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1
+        Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 -Settle { }
         Assert-Equal 'wsl --shutdown|compact|compact' ($script:steps -join '|')
         $script:percent = 80
-        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 } -MessagePattern 'still too full'
+        Assert-Throws { Invoke-WslDiskRepair -Path 'C:\a.vhdx' -BudgetMinutes 1 -Settle { } } -MessagePattern 'still too full'
     }
 }
 
@@ -117,10 +116,10 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
         $script:ListWarnPercent = 75; $script:percent = 80; $script:compactions = 0; $script:stops = 0
         function Get-VhdxListPercent { param($Path) $script:percent }
         function Compress-VhdxList { param($Path) $script:compactions++; $script:percent = 60 }
-        function Start-Sleep { param($Seconds) $script:naps++; if ($script:naps -ge 3) { $script:deadlineTask.Active = $false } }
+        $nap = { $script:naps++; if ($script:naps -ge 3) { $script:deadlineTask.Active = $false } }
         $script:naps = 0
         $script:deadlineTask = [pscustomobject]@{ Active = $true; LastTaskResult = 0 } | Add-Member -MemberType ScriptMethod -Name Stop -Value { param($x) $script:stops++ } -PassThru
-        Wait-DefragTask -Task $script:deadlineTask -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(1)
+        Wait-DefragTask -Task $script:deadlineTask -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(1) -Sleep $nap
         Assert-Equal 1 $script:compactions
         Assert-Equal 0 $script:stops
         $script:deadlineTask.Active = $true
