@@ -91,6 +91,7 @@
   6 seconds and brought it from 100 % to 63 %; `Repair-WslDisk.ps1` does that and compacts while it defragments.
 - WSL then failed with `ERROR_FILE_CORRUPT`: two freed blocks named the same place in the file. A replica with the
   same table failed the same way and attached after the repair. `-FixTable` clears such entries, never one with data.
+- One image export filled the list from 72 % to 97 % in half an hour. `-Watch` now compacts beside a build.
 - Page: `docs/wsl-disk-repair.md`.
 
 ## 2026-12-24 — The android stage survives a libc6 update that reaches ports first
