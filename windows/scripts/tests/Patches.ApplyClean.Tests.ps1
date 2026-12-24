@@ -11,7 +11,7 @@ $source = 'windows/scripts/tests/Test-PatchesApplyClean.ps1'
 . (Get-ScriptFunctionDefinition -ScriptPath $source -FunctionName Get-PatchRefs, Get-UnpinnedPatchRef, Get-PatchRepoMap, Get-PatchTargetPaths, Get-PatchCheckout, Get-OrtPatchCheckout, Get-PatchClone, Get-PatchApplyStatus, Get-StaticPatchResult, Resolve-GnuPatchExe, Test-UpstreamGone, Get-PatchDriftExitCode)
 
 $script:pauses = [System.Collections.Generic.List[int]]::new()
-function Start-Sleep { param([int]$Seconds) $script:pauses.Add($Seconds) }
+Set-Item -Path Function:Start-Sleep -Value { param([int]$Seconds) $script:pauses.Add($Seconds) }
 
 function Invoke-OrtPatchFixtureClone {
     param($Fixture)
