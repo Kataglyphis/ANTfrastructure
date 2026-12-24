@@ -58,6 +58,15 @@
   configure. No rocm image was built yet; the `iree-compile rocm gate` checks that at the next one.
 - `BACKLOG.md` lists which local patches go at which version bump.
 
+## 2026-12-24 — A WSL disk that refuses writes or does not start is repaired by a script
+
+- A build lost data at 01:57: NTFS had no room left in the piece list of `ext4.vhdx` (256 KB, about 1.27 million
+  pieces). Eight hours of `defrag` stood still at 956,622 pieces for the same reason. Compacting the list took
+  6 seconds and brought it from 100 % to 63 %; `Repair-WslDisk.ps1` does that and compacts while it defragments.
+- WSL then failed with `ERROR_FILE_CORRUPT`: two freed blocks named the same place in the file. A replica with the
+  same table failed the same way and attached after the repair. `-FixTable` clears such entries, never one with data.
+- Page: `docs/wsl-disk-repair.md`.
+
 ## 2026-12-24 — The android stage survives a libc6 update that reaches ports first
 
 - Both arches of the nvidia android stage failed on `libc6:i386`: ports had 2.43-2ubuntu2.9, the archive still 2.8.

@@ -101,6 +101,7 @@ function Get-DelegatedMaintenanceFolder { param($Service, $Path) $Service.GetFol
             "function Get-DelegatedMaintenanceSddl { param(`$ReaderSid, [switch]`$Task, [switch]`$OneShot) if (`$OneShot) { 'one-shot-sddl' } else { 'sddl' } }"
             (Get-DelegationTaskStubPrelude -RecordAssertion)
             'function Set-DelegatedMaintenanceTasksEnabled { param($Tasks, $Enabled) }'
+            (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1' -FunctionName 'Register-DelegatedMaintenanceTask').ToString()
         ) -join "`n"
         Invoke-TestFunctionMutations -ScriptPath $installScript -FunctionName 'Register-InstallTask' -Prelude $prelude -IncludeControl -Body {
             $folder = [pscustomobject]@{}
