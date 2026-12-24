@@ -23,6 +23,28 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — A dropped connection no longer turns a nightly red
+
+- `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
+- The Windows patch check waits 30 and 60 seconds before it repeats a refused clone. GitHub had answered
+  `v2.15.0` of PyTorch with 429 three times in a row.
+
+## 2026-12-24 — Windows compiles Slang with the Linux image's release
+
+- `WindowsSlang.Common` fetches the `SLANG_VERSION` release for Windows, checks `SLANG_WINDOWS_X86_64_SHA256` and keeps it
+  in the temporary folder. It took the Vulkan SDK's `slangc` before. The Linux image moved to 2026.23.1 on 2026-12-23,
+  its WGSL is worded differently, and BeschleunigerBallett's Windows lane failed its text comparison (run 51454032512).
+- `$env:SLANGC` names another one. No image has to be rebuilt.
+- `clone-into-short-path` clones without a checkout, then takes the ref. It checked out the default branch first, so a
+  branch that changes only `.gitattributes` kept that branch's line ends (OxidANT #168, run 51451623685).
+
+## 2026-12-24 — The installer check reads any number of licence texts
+
+- `verify_package_license.py` hands 7-Zip its members in a list file. OxidANT's setup carries 863 licence texts, and
+  their paths exceeded Windows' command line (`WinError 206`), so its Windows lane failed after a complete build.
+- `test-sccache-host-server.sh` waits until its refused server's port is closed. Under load the port was still open when
+  the script looked, so the script tried the bucket again and the preflight failed.
+
 ## 2026-12-23 — IREE fetches its ROCm device bitcode itself
 
 - The Windows rocm lane no longer points IREE at TheRock's `ocml.bc` and `ockl.bc` (WN20). IREE v3.14.0 downloads

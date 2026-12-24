@@ -22,7 +22,13 @@ case "$1" in
   --start-server)
     if [ "${SCCACHE_MULTILEVEL_CHAIN:-}" = disk,s3 ]; then
       # A refused server is gone, so its port closes; a taken port stays open under the other server.
-      [ ! -e "${STUB_DIR}/refuse-s3" ] || { echo "start s3 refused" >> "${STUB_DIR}/calls.log"; kill "$(cat "${STUB_DIR}/listener")"; exit 2; }
+      if [ -e "${STUB_DIR}/refuse-s3" ]; then
+        echo "start s3 refused" >> "${STUB_DIR}/calls.log"
+        kill "$(cat "${STUB_DIR}/listener")"
+        # The signal returns before the port closes, and the subject looks at the port next.
+        for _ in {1..100}; do timeout 1 bash -c ': >"/dev/tcp/127.0.0.1/$1"' _ "${SCCACHE_SERVER_PORT}" 2>/dev/null || break; sleep 0.02; done
+        exit 2
+      fi
       if [ -e "${STUB_DIR}/port-taken" ]; then rm "${STUB_DIR}/port-taken"; echo "start s3 port taken" >> "${STUB_DIR}/calls.log"; exit 2; fi
       echo s3 > "${state}"
     else

@@ -160,6 +160,8 @@ function Get-PatchCheckout {
     $refArgs = @(if ($Spec.Ref -match '^[0-9a-f]{40}$') { "--revision=$($Spec.Ref)" } else { '--branch', $Spec.Ref })
     # Three tries: a refused clone is often transient, and the warning keeps git's last line.
     for ($attempt = 1; $attempt -le 3; $attempt++) {
+        # GitHub answers 429 for a while, so a try right after the refusal meets the same answer.
+        if ($attempt -gt 1) { Start-Sleep -Seconds (30 * ($attempt - 1)) }
         if (Test-Path -LiteralPath $Clone) { Remove-Item -LiteralPath $Clone -Recurse -Force }
         $output = @(& git clone --config core.autocrlf=false --depth 1 @refArgs --filter=blob:none --sparse $Spec.Url $Clone 2>&1)
         if ($LASTEXITCODE -eq 0) { return [pscustomobject]@{ Path = $Clone; Error = '' } }
