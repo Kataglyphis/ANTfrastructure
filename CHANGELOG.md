@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — The ROCm stage records its .deb hashes before the repos go
+
+- The first ROCm build since the record exists failed with `no .deb hash for 264 amd package(s)`, 14 minutes in.
+  `setup-rocm-repo.sh` had removed AMD's apt sources before `gpu_vendor_debs.py` ran, and apt forgets an index with its
+  sources. The script now runs the recorder as its command, before it removes them.
+- `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
+
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
 - `SQLITE3_WASM_VERSION` and its checksum follow the `sqlite3` Dart package. A consumer moves its lock to 3.9.4 in the

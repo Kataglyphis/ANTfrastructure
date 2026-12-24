@@ -76,6 +76,7 @@ rm() {
   /bin/rm "$@"
 }
 ln() { gpu_repo_call ln "$@"; /bin/ln "$@"; }
+gpu_repo_saw_sources() { [ -s "$GPU_SANDBOX/etc/apt/sources.list.d/rocm.sources" ] && printf 'recorded beside the sources\n' >> "$GPU_TRACE"; }
 ldconfig() { gpu_repo_call ldconfig "$@"; if [ "${1:-}" = -p ]; then printf 'libmigraphx_c.so.1 => fixture\n'; fi; }
 dpkg-query() { gpu_repo_call dpkg-query "$@"; printf 'installed amdrocm-core-dev%s\n' "${GPU_INSTALLED_RELEASE}"; }
 update-alternatives() { gpu_repo_call alternatives "$@"; }
@@ -91,7 +92,7 @@ gpu_repo_run() {
   export GPU_STATUS=0
   env BASH_ENV="$GPU_CASE/tools.sh" GPU_TRACE="$GPU_CASE/trace" GPU_SANDBOX="$GPU_CASE" GPU_ARCH="$arch" GPU_UNAME="$([ "$arch" = arm64 ] && echo aarch64 || echo x86_64)" GPU_FETCH_RC="$fetch_rc" GPU_INSTALLED_RELEASE="$release" \
     UBUNTU_VERSION=26.04 TARGET_ARCH="$target" CUDA_KEYRING_DEB_SHA256_X86_64="$x86" CUDA_KEYRING_DEB_SHA256_SBSA="$arm" ROCM_GPG_KEY_SHA256="$rocm" ROCM_VERSION=10.0 MIGRAPHX_VERSION=2.15 ENABLE_ROCM_ASAN="$asan" \
-    bash "$GPU_CASE/core/driver.sh" > "$GPU_CASE/stdout" 2> "$GPU_CASE/stderr" || GPU_STATUS=$?
+    bash "$GPU_CASE/core/driver.sh" ${GPU_CALLER_COMMAND:-} > "$GPU_CASE/stdout" 2> "$GPU_CASE/stderr" || GPU_STATUS=$?
 }
 
 gpu_repo_record() {

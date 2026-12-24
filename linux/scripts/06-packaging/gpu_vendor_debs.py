@@ -40,16 +40,18 @@ def vendor_packages(vendor: str, listing: str) -> list[dict[str, str]]:
     return sorted(rows, key=lambda row: row["package"])
 
 
-def index_sha256(key: Key, show: Callable[[str], str]) -> str:
+def index_paragraphs(text: str) -> list[dict[str, str]]:
+    """The fields of each paragraph `apt-cache show` printed."""
+    return [dict(line.split(": ", 1) for line in paragraph.splitlines() if ": " in line and not line.startswith(" "))
+            for paragraph in text.split("\n\n")]
+
+
+def index_sha256(key: Key, paragraphs: list[dict[str, str]]) -> str:
     """The SHA256 field of the index paragraph for exactly this version; repositories that disagree fail."""
-    package, version, arch = key
-    found = set()
-    for paragraph in show(f"{package}:{arch}={version}").split("\n\n"):
-        fields = dict(line.split(": ", 1) for line in paragraph.splitlines() if ": " in line and not line.startswith(" "))
-        if fields.get("Package") == package and fields.get("Version") == version and "SHA256" in fields:
-            found.add(fields["SHA256"].strip())
+    found = {fields["SHA256"].strip() for fields in paragraphs
+             if (fields.get("Package"), fields.get("Version"), fields.get("Architecture")) == key and "SHA256" in fields}
     if len(found) > 1:
-        raise DebError(f"{package} {version}: the apt indexes list {len(found)} different .deb hashes")
+        raise DebError(f"{key[0]} {key[1]}: the apt indexes list {len(found)} different .deb hashes")
     return found.pop() if found else ""
 
 
@@ -60,13 +62,17 @@ def file_sha256(deb: Path) -> tuple[Key, str]:
         return (fields[0], fields[1], fields[2]), hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def rows(vendor: str, listing: str, show: Callable[[str], str], debs: list[Path]) -> list[str]:
+def rows(vendor: str, listing: str, show: Callable[[list[str]], str], debs: list[Path]) -> list[str]:
     """One record row per installed vendor package; one the index and the staged files both miss fails."""
     staged = dict(file_sha256(deb) for deb in debs)
+    keys: list[Key] = [(row["package"], row["version"], row["architecture"]) for row in vendor_packages(vendor, listing)]
+    if not keys:
+        raise DebError(f"no installed {vendor} package: nothing to record")
+    # One call for all: apt loads its whole index on every start.
+    paragraphs = index_paragraphs(show([f"{package}:{arch}={version}" for package, version, arch in keys]))
     out, missing = [], []
-    for row in vendor_packages(vendor, listing):
-        key = (row["package"], row["version"], row["architecture"])
-        sha, evidence = index_sha256(key, show), "apt-index"
+    for key in keys:
+        sha, evidence = index_sha256(key, paragraphs), "apt-index"
         if not sha and key in staged:
             sha, evidence = staged[key], "staged-file"
         if not SHA256.fullmatch(sha):
@@ -75,8 +81,6 @@ def rows(vendor: str, listing: str, show: Callable[[str], str], debs: list[Path]
         out.append("\t".join((*key, sha, evidence)))
     if missing:
         raise DebError(f"no .deb hash for {len(missing)} {vendor} package(s): {', '.join(missing)}")
-    if not out:
-        raise DebError(f"no installed {vendor} package: nothing to record")
     return out
 
 
@@ -105,8 +109,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     try:
         listing = subprocess.run(["dpkg-query", "-W", "-f", FIELDS], check=True, capture_output=True, text=True).stdout
-        def show(spec: str) -> str:
-            return subprocess.run(["apt-cache", "show", spec], check=True, capture_output=True, text=True).stdout
+        def show(specs: list[str]) -> str:
+            return subprocess.run(["apt-cache", "show", *specs], check=True, capture_output=True, text=True).stdout
         lines = rows(args.vendor, listing, show, [deb for deb in args.deb if deb.is_file()])
         out = args.dest / str(RECORD).lstrip("/") / f"{args.vendor}.tsv"
         out.parent.mkdir(parents=True, exist_ok=True)
