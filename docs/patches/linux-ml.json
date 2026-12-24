@@ -533,12 +533,12 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "ROCm/rocm-systems",
-  "change": "torch parses `<format>` before the HIP header",
+  "change": "the ROCm torch builds without HIP's blank `__noinline__`",
   "paths": [
-   "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::torch_format_before_hip"
+   "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline"
   ],
   "class": "workaround",
-  "importance": "GCC 16 stops on torch's SymmetricMemory.cpp, because HIP blanks `__noinline__`",
+  "importance": "GCC 16's `<format>` fails in 42 files of torch",
   "status": {
    "state": "filed",
    "refs": [

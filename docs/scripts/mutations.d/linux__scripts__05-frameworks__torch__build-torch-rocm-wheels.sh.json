@@ -96,20 +96,20 @@
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
  },
  {
-  "id": "wheels.torch-rocm-format-before-hip",
+  "id": "wheels.torch-rocm-header-noinline",
   "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
-  "find": "        torch_format_before_hip || err \"torch ${PYTORCH_REF}: CUDASymmetricMemoryTypes.hpp no longer includes hip_runtime_api.h once\"\n",
+  "find": "        rocm_header_keeps_noinline || err \"ROCm ${ROCM_VERSION}: host_defines.h no longer blanks __noinline__ on one line; drop patch row 142 if AMD fixed it\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
-  "why": "without the early <format> GCC 16 stops on SymmetricMemory.cpp, 50 minutes into the ROCm torch"
+  "why": "with AMD's blank __noinline__ GCC 16 fails on 42 files of the ROCm torch"
  },
  {
-  "id": "wheels.torch-rocm-moved-hip-include",
+  "id": "wheels.torch-rocm-header-line-gone",
   "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
-  "find": "    [ \"$(grep -cxF '#include <hip/hip_runtime_api.h>' \"${header}\")\" = 1 ] || return 1\n",
+  "find": "    [ \"$(grep -cx '#define __noinline__' \"${header}\")\" = 1 ] || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
-  "why": "a torch bump that moves the include must stop at once, not in the compile it silently no longer fixes"
+  "why": "a ROCm bump that fixes or rewrites the line must stop at once, so the edit never outlives its reason"
  },
  {
   "id": "wheels.torch-chain-build-keeps-going",

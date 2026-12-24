@@ -115,10 +115,11 @@ _rocm_build_venv() {
 }
 
 # AMD's header blanks __noinline__ for GCC, and libstdc++'s <format> does not parse after it: docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__
-torch_format_before_hip() {
-    local header="${src_dir}/torch/csrc/distributed/c10d/symm_mem/CUDASymmetricMemoryTypes.hpp"
-    [ "$(grep -cxF '#include <hip/hip_runtime_api.h>' "${header}")" = 1 ] || return 1
-    sed -i 's|^#include <hip/hip_runtime_api\.h>$|#include <format>\n&|' "${header}"
+rocm_header_keeps_noinline() {
+    local header="${ROCM_PATH}/include/hip/amd_detail/host_defines.h"
+    [ "$(grep -cx '#define __noinline__' "${header}")" = 1 ] || return 1
+    # One line for one line: the compiler cache keys of every other file stay.
+    sed -i 's|^#define __noinline__$|// __noinline__ stays an attribute name|' "${header}"
 }
 
 build_torch() {
@@ -127,7 +128,7 @@ build_torch() {
     torch_fetch_source torch "${src_dir}" || err "cannot fetch the pinned torch ${PYTORCH_REF} source"
     # The HIP sources exist only after hipify; setup.py does not run it.
     if [ "${flavor}" = rocm ]; then
-        torch_format_before_hip || err "torch ${PYTORCH_REF}: CUDASymmetricMemoryTypes.hpp no longer includes hip_runtime_api.h once"
+        rocm_header_keeps_noinline || err "ROCm ${ROCM_VERSION}: host_defines.h no longer blanks __noinline__ on one line; drop patch row 142 if AMD fixed it"
         (cd "${src_dir}" && "${BUILD_PYTHON}" tools/amd_build/build_amd.py >/dev/null) || err "hipify of torch ${PYTORCH_REF} failed"
     fi
     _torch_cmake_args cmake_args

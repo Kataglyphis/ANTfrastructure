@@ -25,9 +25,9 @@
 
 ## 2026-12-24 — The ROCm torch compiles with GCC 16
 
-- The first ROCm media build with torch 2.15 and GCC 16.2 stopped on `SymmetricMemory.cpp`, 50 minutes in. AMD's HIP
-  header blanks `__noinline__`, and libstdc++'s `<format>` does not parse after that. The build now includes `<format>`
-  first ([row 142](docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__)).
+- The first ROCm media build with torch 2.15 and GCC 16.2 stopped after 50 minutes. AMD's HIP header blanks
+  `__noinline__`, and libstdc++'s `<format>` does not parse after that, in 42 files of torch. The torch stage now turns
+  that line of the header into a comment ([row 142](docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__)).
 - The amd64 chain torch builds with `ninja -k0`: one red run names every broken file, and the compiler cache keeps the rest.
 
 ## 2026-12-24 — The ROCm stage records its .deb hashes before the repos go

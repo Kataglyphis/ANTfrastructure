@@ -37,7 +37,7 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the free-threaded wheel is tagged abi3 and will not load | filed; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) open | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI | address review feedback |
 | [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | filed; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) open; another author's PR | IREE_VERSION at a release adding libbacktrace first | drop the second configure once it merges |
 | [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | wont-file; the cause is ours | n/a: our fix is -DPython_SOABI | pass -DPython_SOABI instead |
-| [142](#142-pytorch-amds-header-blanks-__noinline__) | ROCm/rocm-systems | torch parses `<format>` before the HIP header | `linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::torch_format_before_hip` | workaround | GCC 16 stops on torch's SymmetricMemory.cpp, because HIP blanks `__noinline__` | filed; [ROCm/rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) open, [ROCm/rocm-systems#12596](https://github.com/ROCm/rocm-systems/issues/12596) open; by other authors | ROCM_VERSION at the first release with #12596 | follow #12596 |
+| [142](#142-pytorch-amds-header-blanks-__noinline__) | ROCm/rocm-systems | the ROCm torch builds without HIP's blank `__noinline__` | `linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline` | workaround | GCC 16's `<format>` fails in 42 files of torch | filed; [ROCm/rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) open, [ROCm/rocm-systems#12596](https://github.com/ROCm/rocm-systems/issues/12596) open; by other authors | ROCM_VERSION at the first release with #12596 | follow #12596 |
 
 <!-- generated:patch-register.linux-ml:end -->
 
@@ -183,9 +183,9 @@ sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
 HIP's `host_defines.h` defines `__noinline__` as nothing for every compiler but HIP clang. GCC 16's
 `<format>` contains `[[__gnu__::__noinline__]]`, so C++20 code that includes a HIP header before
 `<chrono>` or `<format>` fails with `expected an identifier for the attribute name`. torch 2.15 does so in
-`SymmetricMemory.cpp`. `torch_format_before_hip` puts `#include <format>` above the HIP include in
-`CUDASymmetricMemoryTypes.hpp`, and stops the build when that include has moved.
+42 files. `rocm_header_keeps_noinline` turns the line into a comment, in torch's build stage only, and
+stops the build when a ROCm bump no longer has the line.
 
-Code built in the rocm image needs the same order. `<stacktrace>` (C++23) has the same line.
+The image ships AMD's header as it is. Code built there includes `<format>` first, and `<stacktrace>` too in C++23.
 [rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) reports it, and
-[rocm-systems#12596](https://github.com/ROCm/rocm-systems/pull/12596) fixes it in the header.
+[rocm-systems#12596](https://github.com/ROCm/rocm-systems/pull/12596) drops the line from the header.
