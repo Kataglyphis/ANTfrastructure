@@ -131,6 +131,32 @@ The family is what `develop_red.py` watches: the owner's public repositories on 
 without forks and archived ones. The `Nightly verdict` rule is not set here
 ([The `main` ruleset](branch-and-release-strategy.md#the-main-ruleset)).
 
+## Merged branches
+
+The owner lets an agent delete merged branches without asking. Clean up the repository you worked in
+when your pull request is merged or your task is done, on GitHub and in the local clone. Name the
+deleted branches in your summary. Leave forks, archived repositories and mirrors of upstream projects
+alone.
+
+Run `git fetch` first. Delete a branch only when all of these hold:
+
+- Its tip is in the default branch. Or its pull request was merged there, squashed or not, and the
+  branch has not moved since.
+- No open pull request uses it as head or base.
+- It is not `develop`, `main`, `master`, `gh-pages` or `release*`, and GitHub does not protect it.
+- No worktree has it checked out.
+
+```bash
+git push --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch"  # refused if it moved
+git branch -D "$branch"
+```
+
+Ask the owner about every other branch, and say what it holds. That covers unmerged commits, a pull
+request closed without a merge, and any doubt. Never remove a worktree or uncommitted work.
+
+GitHub's *Automatically delete head branches* is on, so most merged branches are gone already. Leave
+it on. `repo_settings.py` does not check it.
+
 ## Contributing
 
 Issues and pull requests are welcome in every repository. Fork it, branch in your fork, and open

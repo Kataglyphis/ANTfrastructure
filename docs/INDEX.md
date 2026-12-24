@@ -31,7 +31,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Rules for agents, the family rules, the canonical commands | [`../AGENTS.md`](../AGENTS.md) |
-| The repositories, their layout, shared GitHub settings, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
+| The repositories, their layout, shared GitHub settings, merged branches, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
 | Writing a page, a rule, a failure entry or a README; the word budgets | [`writing-docs.md`](writing-docs.md) |
 | Family terms: admission, census, chain, closure, floor, lane, proof, ratchet, receipt | [`glossary.md`](glossary.md) |
 | Owner decisions with their dates and reasons | [`decisions.md`](decisions.md) |

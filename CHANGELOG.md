@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — Agents delete merged branches without asking
+
+- `AGENTS.md` has the rule for every family repository, and `docs/repository-family.md` § Merged branches the
+  conditions. An agent still asks about every branch with unmerged work.
+- *Automatically delete head branches* is on in every active family repository.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
