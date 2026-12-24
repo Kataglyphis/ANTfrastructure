@@ -22,6 +22,12 @@ on:
         description: The file whose "## <version>" section becomes the release notes.
         type: string
         default: CHANGELOG.md
+      notes-template:
+        description: >-
+          A Markdown file that opens the release notes, above the CHANGELOG section, with {version} filled in;
+          empty takes .github/release-notes.md when the repository has one.
+        type: string
+        default: ''
       artifacts:
         description: download-artifact pattern for the uploads to collect; empty takes every upload of the run.
         type: string
@@ -82,10 +88,12 @@ jobs:
           RELEASE_NAME: ${{ inputs.name }}
           VERSION_FILE: ${{ inputs.version-file }}
           CHANGELOG: ${{ inputs.changelog }}
+          NOTES_TEMPLATE: ${{ inputs.notes-template }}
         run: |
           [ "${STAGE}" = check ] || { echo "::error::stage is check or publish, not '${STAGE}'"; exit 1; }
           if ! bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
-              --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" --check; then
+              --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" \
+              --notes-template "${NOTES_TEMPLATE}" --check; then
             [ "${DRY_RUN}" = true ] || exit 1
             echo "::warning::a release from this commit would stop at the version check"
           fi
@@ -150,6 +158,23 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           ls -la release
 
+      - name: Dry run, the notes the release would show
+        if: inputs.dry-run
+        env:
+          RELEASE_NAME: ${{ inputs.name }}
+          VERSION_FILE: ${{ inputs.version-file }}
+          CHANGELOG: ${{ inputs.changelog }}
+          NOTES_TEMPLATE: ${{ inputs.notes-template }}
+          SOURCE_ONLY: ${{ inputs.source-only }}
+        run: |
+          set -euo pipefail
+          files=(--assets release)
+          if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi
+          bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
+            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" \
+            --notes-template "${NOTES_TEMPLATE}" --notes-only "${files[@]}" > "${RUNNER_TEMP}/release-notes.md"
+          { echo "### Dry run: the release would say"; cat "${RUNNER_TEMP}/release-notes.md"; } >> "$GITHUB_STEP_SUMMARY"
+
       # Every push to main is a release; anywhere else only a dry run is.
       - name: Tag v<version> and publish
         if: ${{ !inputs.dry-run }}
@@ -159,10 +184,12 @@ jobs:
           RELEASE_NAME: ${{ inputs.name }}
           VERSION_FILE: ${{ inputs.version-file }}
           CHANGELOG: ${{ inputs.changelog }}
+          NOTES_TEMPLATE: ${{ inputs.notes-template }}
           SOURCE_ONLY: ${{ inputs.source-only }}
         run: |
           [ "${GITHUB_REF}" = refs/heads/main ] || { echo "::error::a release is published from main only; dispatch a dry run elsewhere"; exit 1; }
           files=(--assets release)
           if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi
           bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
-            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" "${files[@]}"
+            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" \
+            --notes-template "${NOTES_TEMPLATE}" "${files[@]}"

@@ -30,6 +30,13 @@
   unset one changes nothing ([app-package-metadata.md](docs/app-package-metadata.md)).
 - `appimagetool` no longer gets `NO_APPSTREAM=1`, which it never read; its option is `--no-appstream`.
 
+## 2026-12-24 — A release page can say which file to download
+
+- `publish-github-release.sh` and `release-publish.yml` put a template above the CHANGELOG text: `.github/release-notes.md`,
+  or the file `notes-template` names, with `{version}` filled in. A repository without one sees no change.
+- A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
+- `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.

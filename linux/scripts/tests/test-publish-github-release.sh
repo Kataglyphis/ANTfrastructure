@@ -110,6 +110,43 @@ cp "${work}/rust/CHANGELOG.md" "${work}/rust/CHANGELOG.keep"
 refused "over GitHub's 125000" rust --version-file Cargo.toml --changelog CHANGELOG.md --name OxidANT --check
 mv "${work}/rust/CHANGELOG.keep" "${work}/rust/CHANGELOG.md"
 
+t_case "a notes template opens the notes, its {version} filled in, above the section"
+printf 'Get [the app]({base}/v{version}/app_{version}_arm64.deb) and [the sums]({base}/v{version}/SHA256SUMS).\n' > "${work}/template.md"
+sed -i 's|{base}|https://github.com/o/app/releases/download|g' "${work}/template.md"
+rm -f "${work}/gh-args"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-template "${work}/template.md" --assets "${work}/pkgs"
+t_assert_eq "Get [the app](https://github.com/o/app/releases/download/v2.1.0/app_2.1.0_arm64.deb) and [the sums](https://github.com/o/app/releases/download/v2.1.0/SHA256SUMS).||Visit statistics." \
+  "$(sed '/^$/N;/^\n$/D' "${work}/gh-notes" | tr '\n' '|' | sed 's/|*$//')"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-template "${work}/template.md" --check
+
+t_case ".github/release-notes.md is the template of a repository that has one and names none"
+mkdir -p "${work}/flutter/.github"
+printf 'Files of {version}\n' > "${work}/flutter/.github/release-notes.md"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-template "" --assets "${work}/pkgs"
+t_assert_eq "Files of 2.1.0" "$(head -n 1 "${work}/gh-notes")"
+rm -r "${work}/flutter/.github"
+
+t_case "a template that is named and absent, or links a file the release lacks"
+refused "no release notes template gone.md" flutter "${flutter_args[@]}" --notes-template gone.md --check
+printf '[x](https://github.com/o/app/releases/download/v{version}/app-{version}-x64.msix)\n' > "${work}/broken.md"
+refused "links app-2.1.0-x64.msix, which the release would lack" flutter "${flutter_args[@]}" --notes-template "${work}/broken.md" --assets "${work}/pkgs"
+refused "links app-2.1.0-x64.msix, which the release would lack" flutter "${flutter_args[@]}" --notes-template "${work}/broken.md" --source-only
+
+t_case "--notes-only prints the notes and publishes nothing, for a released version and without a section too"
+touch "${work}/released-v2.1.0"
+rm -f "${work}/gh-args"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-template "${work}/template.md" --notes-only --assets "${work}/pkgs"
+t_assert_contains "$(cat "${work}/log")" "/v2.1.0/app_2.1.0_arm64.deb"
+t_assert_contains "$(cat "${work}/log")" "Visit statistics."
+rm -f "${work}/released-v2.1.0"
+sed -i 's/^version: .*/version: 2.2.0+4/' "${work}/flutter/pubspec.yaml"
+t_assert_ok run flutter "${flutter_args[@]}" --notes-only --assets "${work}/pkgs"
+t_assert_contains "$(cat "${work}/log")" "has no section for 2.2.0 yet"
+sed -i 's/^version: .*/version: 2.1.0+3/' "${work}/flutter/pubspec.yaml"
+t_assert_fails test -e "${work}/gh-args"
+run flutter "${flutter_args[@]}" --notes-only --check
+t_assert_eq "2" "$?"
+
 t_case "missing arguments are a usage error"
 run flutter --version-file pubspec.yaml --name App --check
 t_assert_eq "2" "$?"
