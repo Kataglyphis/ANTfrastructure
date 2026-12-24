@@ -2454,13 +2454,20 @@ uses today. All numbers are from the owner's board:
       redistributed, with its `docs/deps/deps.json` entry; otherwise document the install on the board.
 - [ ] **CON372 — decide whether llama.cpp with SpacemiT's code belongs in the riscv64 image** [M, ★★].
       ObservANT's agent runs on it, built by OmniAccelerANT's `k3-llama.sh`. Qwen3 4B writes about 1.7 times as fast on
-      the A100 cores. Owner decision: a pinned build in the image, or the consumer's script as today.
+      the A100 cores. Owner decision: a pinned build in the image, or the consumer's script as today. Either way, wait for
+      ggml-org/llama.cpp#35658 (wrong answers in the A100 attention code) and #32194 (faster with longer texts). Both were
+      open on 2026-12-24.
 - [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
       Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
       run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
 - [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
+
+- [ ] **CON375 — the K3's video encoder in the riscv64 image** [M, ★★].
+      ObservANT encodes each viewer's video in software, half an X100 core each. SpacemiT's kernel offers the chip's video
+      unit as the V4L2 device `mvx`. First check on a K3 whether the image's GStreamer lists an H.264 encoder for it; if not,
+      find the missing plugin. Done when `webrtcsink` uses it on a K3 and OmniAccelerANT's `viewer.sh` shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
