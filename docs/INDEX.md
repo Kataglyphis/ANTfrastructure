@@ -74,6 +74,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 |---|---|
 | Building in the Linux image, presets, rootless lanes, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
+| Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
 | The autopilot pinned to one commit; why `:latest` never moves backwards | [`chain-autopilot-pin.md`](chain-autopilot-pin.md) |
 | Cross-build verification and failure classes; GCC sanitizers | [`cross-build-verification.md`](cross-build-verification.md) |
 | CUDA, ROCm, SBSA, DeepStream, TensorRT, Intel GPU, Hailo and Jetson | [`linux-accelerator-images.md`](linux-accelerator-images.md) |
@@ -98,6 +99,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The reclaim script's work-clone, leftovers and Windows-drive steps, and an agent's permission to run it | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
+| WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
 
 ### Windows image
@@ -157,6 +159,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Python CI lanes, the `uv` traps, the Windows build driver, artifact retention | [`python-ci.md`](python-ci.md) |
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
+| An app package's description, licence, version history and update address | [`app-package-metadata.md`](app-package-metadata.md) |
 | A Flatpak of that Python app, `flatpak_id` and its sandbox grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
