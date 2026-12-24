@@ -37,7 +37,7 @@ LINK_ROOTS = Path(__file__).with_name("doc-link-roots.allow")
 # Pages no header may name, frozen or not: an open backlog entry is archived the day it closes.
 UNFREEZABLE_PAGES = ("refactoring-backlog.md",)
 CODE_SKIP_SUFFIXES = (".md", ".patch", ".diff")
-CODE_SKIP_PARTS = {"_build", ".venv", "__pycache__", ".pytest_cache", "node_modules"}
+CODE_SKIP_PARTS = {"_build", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache", "node_modules"}
 # Output trees skipped even where git cannot answer (the mutation gate's mirror has no .git); test-doc-links.sh pins the list.
 UNTRACKED_OUTPUT = (
     # Gitignored but still on disk, the shape this floor exists for.
