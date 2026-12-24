@@ -102,5 +102,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "a unit gets only what is named, so the switch would be lost without a word"
+ },
+ {
+  "id": "lib.family-run-split-one-index",
+  "target": "linux/scripts/family-run.sh",
+  "find": "if ! fr_ships_index \"${v}\"; then fr_drop_pushed \"${image}\" \"${arches}\"; return 0; fi",
+  "replace": "if false; then fr_drop_pushed \"${image}\" \"${arches}\"; return 0; fi",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "an index per arch would replace the published one with a single-arch image"
+ },
+ {
+  "id": "lib.family-run-split-waits-siblings",
+  "target": "linux/scripts/family-run.sh",
+  "find": "fr_wait_siblings \"${v}\" || return 5",
+  "replace": "true || return 5",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "an index written before every arch is uploaded names an old or missing wrapper"
+ },
+ {
+  "id": "lib.family-run-split-frees-disk",
+  "target": "linux/scripts/family-run.sh",
+  "find": "then fr_drop_pushed \"${image}\" \"${arches}\"; return 0; fi",
+  "replace": "then return 0; fi",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a shipped wrapper left on a small disk keeps the next build from fitting"
+ },
+ {
+  "id": "lib.family-run-split-shares-run-id",
+  "target": "linux/scripts/family-run.sh",
+  "find": "\"$(basename \"${FR_STATE}\")\" \"$(fr_variant \"$1\")\"; }",
+  "replace": "\"$(basename \"${FR_STATE}\")\" \"$1\"; }",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the index refuses wrappers whose run ids differ"
  }
 ]

@@ -37,6 +37,13 @@
 - A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
 - `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
 
+## 2026-12-24 — No build waits for an upload any more
+
+- `family-run.sh --split-arches` builds one arch at a time for a disk that cannot hold them all. Each arch
+  uploads beside the next build and then frees its wrapper; one index follows the last arch.
+- Before, the nvidia arches were started by hand one after the other. The amd64 chain then sat idle for over an hour
+  while it uploaded 20.6 GB at 5 MB/s, and arm64 could not start.
+
 ## 2026-12-24 — The live check runs after every publish
 
 - `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
@@ -71,6 +78,15 @@
   AMD's package and checks its SHA256. Its download step ran on a Windows host: fetched once, reused by the second
   configure. No rocm image was built yet; the `iree-compile rocm gate` checks that at the next one.
 - `BACKLOG.md` lists which local patches go at which version bump.
+
+## 2026-12-24 — A WSL disk that refuses writes or does not start is repaired by a script
+
+- A build lost data at 01:57: NTFS had no room left in the piece list of `ext4.vhdx` (256 KB, about 1.27 million
+  pieces). Eight hours of `defrag` stood still at 956,622 pieces for the same reason. Compacting the list took
+  6 seconds and brought it from 100 % to 63 %; `Repair-WslDisk.ps1` does that and compacts while it defragments.
+- WSL then failed with `ERROR_FILE_CORRUPT`: two freed blocks named the same place in the file. A replica with the
+  same table failed the same way and attached after the repair. `-FixTable` clears such entries, never one with data.
+- Page: `docs/wsl-disk-repair.md`.
 
 ## 2026-12-24 — The android stage survives a libc6 update that reaches ports first
 
