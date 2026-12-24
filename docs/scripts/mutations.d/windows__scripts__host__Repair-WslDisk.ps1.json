@@ -42,8 +42,8 @@
  {
   "id": "host.wsl-repair-compacts-while-moving",
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
-  "find": "if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Compress-VhdxList -Path $Path }",
-  "replace": "if ($false) { Compress-VhdxList -Path $Path }",
+  "find": "        $null = Compress-FullVhdxList -Path $Path\n",
+  "replace": "",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "the defrag fills the list again and then stands still without an error"
  },
@@ -62,5 +62,21 @@
   "replace": "",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "the budget must end the defrag, or WSL starts beside it"
+ },
+ {
+  "id": "host.wsl-watch-compacts",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "{ Show-VhdxList -Label 'compacted' -Path $Path }",
+  "replace": "{ break }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "a watch that stops after its first compaction leaves the rest of the build unguarded"
+ },
+ {
+  "id": "host.wsl-watch-outlasts-pause",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (& $Busy) { $idle = 0 }",
+  "replace": "if (& $Busy) { }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "the pauses of a long chain would add up and end the watch in the middle of it"
  }
 ]

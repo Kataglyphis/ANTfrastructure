@@ -20,6 +20,13 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1            # how full the lis
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Compact
 ```
 
+One long image build can fill the list from 72 % to 97 %. Run the watch beside every build. It
+compacts from 75 % on and ends by itself once nothing has run in WSL for some minutes:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Watch
+```
+
 If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
 can only run `defrag` on this one file:
 
@@ -30,6 +37,11 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Apply     # stops WSL, defra
 
 `-Apply` refuses while a build or an image transfer runs in WSL. It compacts the list as it goes.
 Do not clear the sparse flag instead: that writes into every hole and needs new pieces itself.
+
+Compacting has a floor: with 1.3 million pieces the list stays at 85 % right after it. Defragment then,
+before the next image build. A nearly full C: makes it worse, because new data lands in small gaps.
+Deleting an image needs room in the list as well: one delete took it from 91 % to 100 %.
+Do not pause a build to gain time. BuildKit cancels a build whose client stays silent for minutes.
 
 ## WSL does not start: ERROR_FILE_CORRUPT
 
