@@ -58,7 +58,7 @@ Three facts fall out of that table.
 digest of v4.4.0; seven carry the mutable tag `v4.4.0`, which resolved to that
 same commit `110f9186c050f71550953127052e77650219c287` when the API was asked on
 2026-09-09; two carry `v4.3.6`, which is a different commit (`a51268f6`). So
-**nine of the eleven have no digest**, and the tag under seven of them can be
+nine of the eleven have no digest, and the tag under seven of them can be
 moved without producing a diff anywhere in this family.
 
 None of those nine is outside a promise it never made: all seven repositories
@@ -96,11 +96,10 @@ and `server-dir`, repairs access to the tree and then *proves* it. Anything
 wrong here fails the job: a misconfiguration is not a flaky upload, and there is
 no switch that changes that.
 
-**2. The upload**, `SamKirkland/FTP-Deploy-Action` pinned by digest — one
-`uses:` line for the whole family. It carries `continue-on-error: true`
-unconditionally, and that is not tolerance: it exists so the step below can turn
-a raw non-zero exit into an annotation that names the cause. The upload step
-decides nothing on its own.
+**2. The upload**, `SamKirkland/FTP-Deploy-Action` pinned by digest, for the
+family. After a failure it runs once more, a minute later: a dropped connection
+passes then, a wrong password fails again. Its `continue-on-error: true` is not
+tolerance. It lets the step below name the cause.
 
 **3. Re-raise a failed publish.** Reads the upload's outcome: `success` passes;
 `failure` and `cancelled` exit 1 with an error annotation; and any *other*
@@ -163,7 +162,7 @@ There is no `best-effort` input, no `continue-on-error` a caller can reach, and
 no annotation level below `::error::`. The verdict step is named "Re-raise a
 failed publish", and every path through it that is not `success` exits 1.
 
-That is a policy call, not an oversight, and the reasoning is short. The action
+That is a decision, not an oversight. The action
 cannot tell a dropped control socket from an expired password, because the
 upload exits the same way for both. A tolerated failure therefore does not
 tolerate flakiness — it tolerates *any* reason the publish stopped working, and
@@ -173,8 +172,8 @@ weather; it is a site nobody has read the annotation for.
 
 | | outcome |
 |---|---|
-| Upload succeeded | step passes |
-| Upload failed or was cancelled | `::error::`, job fails |
+| Upload succeeded, at once or on the second try | step passes |
+| Upload failed twice or was cancelled | `::error::`, job fails |
 | Upload outcome unreadable | `::error::`, job fails, named as this action's own defect |
 | Bad input (`protocol`, `port`, `dry-run`, `log-level`, `timeout`) | job fails, before connecting |
 | `local-dir` missing, empty, multi-line, unreadable, unwritable, or nothing but slashes | job fails, before connecting |
