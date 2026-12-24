@@ -36,6 +36,12 @@
   `android-sdk.sh` now names `libc-gconv-modules-extra:i386` in the same install. Proven on both media images while
   the drift lasted.
 
+## 2026-12-24 — An OBS setup whose blurred background follows you
+
+- `shared/obs/` holds a profile, the scenes and a filter that shows the room only as a blurred area around the person,
+  with a fine mint line. A sun or moon on it follows the clock. `Install-ObsSetup.ps1` finds the webcam and the microphone and leaves other scenes alone.
+- The installed template recorded a moving test picture in OBS 33.0.3 with an RTX 2080, with no lost frames reported.
+
 ## 2026-12-23 — A running CUDA build can use the idle cores
 
 - ONNX Runtime's CUDA step ran two jobs on 32 cores: 5 files in nine minutes. `lend-make-jobs.sh` adds jobs to the
