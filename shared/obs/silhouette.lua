@@ -23,6 +23,8 @@ uniform texture2d ant_place;
 uniform float2 ant_ray;
 uniform float4 ant;
 uniform float clock;
+uniform texture2d cut;
+uniform float heat;
 sampler_state lin { Filter = Linear; AddressU = Clamp; AddressV = Clamp; };
 struct VD { float4 pos : POSITION; float2 uv : TEXCOORD0; };
 VD VS(VD v) { VD o; o.pos = mul(float4(v.pos.xyz, 1.0), ViewProj); o.uv = v.uv; return o; }
@@ -66,7 +68,7 @@ float sky_bar(float2 p, float cell)
 	float half_length = 0.42 * cell * (1.0 - k * k) / (1.0 + k * k);
 	float gap = length(float2(max(abs(dot(o, e)) - half_length, 0.0), dot(o, float2(-e.y, e.x))));
 	float g = shape.Sample(lin, c / float2(1920.0, 1080.0)).a;
-	return saturate(3.2 - gap) * smoothstep(0.003, 0.02, g) * (1.0 - smoothstep(0.04, 0.062, g));
+	return saturate(2.4 - gap) * smoothstep(0.003, 0.02, g) * (1.0 - smoothstep(0.04, 0.062, g));
 }
 // Where the ant stands (xy, camera pixels) and which way is up for it (zw): the line's outermost point along ant_ray.
 float4 PSAnt(VD v) : TARGET
@@ -126,6 +128,13 @@ float ant_shape(float2 p)
 	}
 	return saturate(0.5 - min(body, thin - 0.9) * ant.x * 0.6) * ant.w;
 }
+// Hot air over sand: two waves that rise and drift, about -1 to 1.
+float2 hot_air(float2 p)
+{
+	float a = sin(p.y * 0.070 + clock * 5.2 + 1.6 * sin(p.x * 0.016 + clock * 0.9));
+	float b = sin(p.y * 0.131 + clock * 8.3 - p.x * 0.024 + 1.3 * sin(p.x * 0.023 - clock * 1.3));
+	return float2(0.62 * a + 0.38 * b, 0.35 * a * b);
+}
 float4 PSDraw(VD v) : TARGET
 {
 	float g = shape.Sample(lin, v.uv).a;
@@ -134,7 +143,16 @@ float4 PSDraw(VD v) : TARGET
 	                  shape.Sample(lin, v.uv + float2(0, px.y)).a - shape.Sample(lin, v.uv - float2(0, px.y)).a);
 	float slope = max(length(n) / 8.0, 0.00002);   // change per camera pixel (2 texels of 4 pixels)
 	float edge = smoothstep(0.0, 0.03, v.uv.x) * smoothstep(0.0, 0.03, 1.0 - v.uv.x) * smoothstep(0.0, 0.05, v.uv.y);
-	float a = smoothstep(0.06, 0.32, g);
+	float2 air = hot_air(v.uv * float2(1920.0, 1080.0));
+	float2 bend = air * heat * float2(1.0 / 1920.0, 1.0 / 1080.0);
+	// The person stays calm: the heat starts a little away from the cut-out.
+	float near = cut.Sample(lin, v.uv).a;
+	for (int i = 0; i < 8; i++) {
+		float turn = float(i) * 0.7854;
+		near = max(near, cut.Sample(lin, v.uv + float2(cos(turn) / 1920.0, sin(turn) / 1080.0) * 22.0).a);
+	}
+	float hot = saturate(1.0 - 2.0 * near) * (1.0 - smoothstep(0.35, 0.6, g));
+	float a = smoothstep(0.06, 0.32, shape.Sample(lin, v.uv + bend * 20.0 * hot).a);
 	a = pow(a, is_linear > 0.5 ? 1.6 : 1.0) * edge;
 	float away = abs(g - 0.075) / slope;
 	float l = saturate(2.4 + 1.5 * voice - away) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y);
@@ -145,12 +163,12 @@ float4 PSDraw(VD v) : TARGET
 	float lit = pow(saturate(dot(outward, normalize(sun))), 12.0);
 	float3 lc = to_out(lerp(float3(0.416, 0.941, 0.678), sun_colour, lit));
 	l = saturate(l * (1.0 + lit));
-	float bar = sky_bar(v.uv * float2(1920.0, 1080.0), 42.0) * sky * (1.0 + 2.0 * voice) * edge * smoothstep(0.0, 0.25, 1.0 - v.uv.y);
+	float bar = sky_bar(v.uv * float2(1920.0, 1080.0), 42.0) * sky * (1.0 + 0.6 * voice) * edge * smoothstep(0.0, 0.25, 1.0 - v.uv.y);
 	l = max(l, bar);
 	float walker = ant.w > 0.0 ? ant_shape(v.uv * float2(1920.0, 1080.0)) * edge * smoothstep(0.0, 0.08, 1.0 - v.uv.y) : 0.0;
 	lc = lerp(lc, to_out(float3(0.961, 0.647, 0.141)), walker);
 	l = max(l, walker);
-	float3 c = image.Sample(lin, v.uv).rgb * a;
+	float3 c = image.Sample(lin, v.uv + bend * 10.0 * hot).rgb * a * (1.0 + 0.22 * heat * hot * air.x);
 	return float4(c * (1.0 - l) + lc * l, a * (1.0 - l) + l);
 }
 technique Blur { pass { vertex_shader = VS(v); pixel_shader = PSBlur(v); } }
@@ -171,6 +189,7 @@ local function read(d, s)
 	d.line = obs.obs_data_get_double(s, "line")
 	d.sky = obs.obs_data_get_double(s, "sky")
 	d.motion = obs.obs_data_get_double(s, "motion")
+	d.heat = obs.obs_data_get_double(s, "heat")
 	d.hour = obs.obs_data_get_double(s, "hour")
 	d.microphone = obs.obs_data_get_string(s, "microphone")
 	d.voice_gain = obs.obs_data_get_double(s, "voice")
@@ -182,8 +201,9 @@ info.get_defaults = function(s)
 	obs.obs_data_set_default_double(s, "radius", 95)
 	obs.obs_data_set_default_double(s, "smoothing", 0.7)
 	obs.obs_data_set_default_double(s, "line", 0.45)
-	obs.obs_data_set_default_double(s, "sky", 0.22)
+	obs.obs_data_set_default_double(s, "sky", 0.1)
 	obs.obs_data_set_default_double(s, "motion", 1)
+	obs.obs_data_set_default_double(s, "heat", 0.5)
 	obs.obs_data_set_default_double(s, "hour", -1)
 	obs.obs_data_set_default_string(s, "microphone", "Microphone")
 	obs.obs_data_set_default_double(s, "voice", 0.7)
@@ -198,6 +218,7 @@ info.get_properties = function()
 	obs.obs_properties_add_float_slider(p, "line", "Line (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "sky", "Polarised sky (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "motion", "Glow when you move", 0, 1, 0.01)
+	obs.obs_properties_add_float_slider(p, "heat", "Desert heat (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "hour", "Hour of the sun (-1 follows the clock)", -1, 24, 0.1)
 	obs.obs_properties_add_text(p, "microphone", "Microphone source", obs.OBS_TEXT_DEFAULT)
 	obs.obs_properties_add_float_slider(p, "voice", "Glow when you speak (0 turns it off)", 0, 1, 0.01)
@@ -211,7 +232,7 @@ info.create = function(settings, source)
 	obs.obs_enter_graphics()
 	d.effect = obs.gs_effect_create(EFFECT, "kataglyphis_silhouette", nil)
 	if d.effect ~= nil then
-		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock" }) do
+		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock", "cut", "heat" }) do
 			d.p[n] = obs.gs_effect_get_param_by_name(d.effect, n)
 		end
 		d.cam = obs.gs_texrender_create(obs.GS_RGBA, obs.GS_ZS_NONE)
@@ -421,6 +442,9 @@ info.video_render = function(d, effect)
 		obs.gs_effect_set_float(d.p.line_alpha, d.line)
 		obs.gs_effect_set_float(d.p.sky, d.sky)
 		obs.gs_effect_set_float(d.p.motion, d.motion)
+		local cut = obs.gs_texrender_get_texture(d.cut)
+		obs.gs_effect_set_texture(d.p.cut, cut or shape)
+		obs.gs_effect_set_float(d.p.heat, cut ~= nil and d.heat or 0)
 		sky_light(d)
 		obs.gs_effect_set_float(d.p.voice, d.level * d.voice_gain)
 		obs.gs_effect_set_float(d.p.clock, d.clock)
