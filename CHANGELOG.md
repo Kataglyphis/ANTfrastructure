@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — The web apps' shared sheets wear the kataglyphis-theme
+
+- `shared/web/css/brand.css` follows DocumANTation: the shared button is square, as on the slides. The cookie notice is
+  square too. `test-shared-web-css.sh` keeps both that way. An app takes them with
+  `sync-shared-config.sh --repo-root <app> --write`.
+- The hub's own docs site gets the square look with the new DocumANTation pin.
+
 ## 2026-12-24 — The live check runs after every publish
 
 - `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
