@@ -22,5 +22,21 @@
   "replace": "    || true\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "a failed install would surface later as an unexplained torch load error in the proof"
+ },
+ {
+  "id": "packaging.rocm-twin-openblas",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "if compgen -G '/opt/wheels*/torch-*+rocm*.whl' >/dev/null; then target_packages+=(libopenblas0); fi\n",
+  "replace": "if compgen -G '/opt/wheels*/none' >/dev/null; then :; fi\n",
+  "test": "bash linux/scripts/tests/test-media-final-deps.sh",
+  "why": "media final's free-threaded proof loads the +rocm torch twin with no libopenblas.so.0"
+ },
+ {
+  "id": "packaging.media-final-never-names-libc6",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "sed -E '/^[[:space:]]*(libc6)?[[:space:]]*$/d'",
+  "replace": "sed '/^[[:space:]]*$/d'",
+  "test": "bash linux/scripts/tests/test-media-final-deps.sh",
+  "why": "a libc6 newer than the base image's fails the batch install, and the one-by-one retry costs six minutes"
  }
 ]

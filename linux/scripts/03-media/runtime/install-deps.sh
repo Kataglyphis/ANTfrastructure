@@ -72,10 +72,13 @@ ffmpeg_manifest="${FFMPEG_PREFIX:-/opt/ffmpeg}/runtime-apt-packages.txt"
 if ! cross_build_is_active; then
     target_packages+=(libavif16 libhdf5-310 libwebpdemux2)
     if [ -s "${ffmpeg_manifest}" ]; then
-        mapfile -t ffmpeg_runtime_packages < <(sed '/^[[:space:]]*$/d' "${ffmpeg_manifest}")
+        # Naming libc6 asks for its upgrade, which the foreign libc6 blocks, and then every package installs one by one.
+        mapfile -t ffmpeg_runtime_packages < <(sed -E '/^[[:space:]]*(libc6)?[[:space:]]*$/d' "${ffmpeg_manifest}")
         target_packages+=("${ffmpeg_runtime_packages[@]}")
     fi
 fi
+# The free-threaded proof loads the +rocm twin, which links Debian's default OpenBLAS; the wrapper has it through libopenblas-dev.
+if compgen -G '/opt/wheels*/torch-*+rocm*.whl' >/dev/null; then target_packages+=(libopenblas0); fi
 # Host packages on purpose: the image is a host-runnable cross-dev container, and :<target> installs conflict.
 DEBIAN_FRONTEND=noninteractive install_host_packages "${target_packages[@]}" || true
 # The free-threaded proof loads the chain's +openblas torch twin here, before packaging adds its runtime.
