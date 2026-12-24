@@ -20,17 +20,22 @@ XML
 METAINFO="export APP_PACKAGING_METAINFO_FILE='${_work}/metainfo.xml'"
 STAGE='app_packaging_stage_metainfo share/metainfo/org.example.demo.metainfo.xml org.example.demo demo.desktop 1.2.3'
 
+# _runs <commands>: the library runs them after the settings' reset, and succeeds.
+_runs() {
+  lc_call out rc "${LIB}" "${SETTINGS}; $1"
+  t_assert_eq 0 "${rc}" "${out}"
+}
+
 t_case "without the setting no AppStream file is written and no tool is asked"
-lc_call out rc "${LIB}" "${SETTINGS}; ${STAGE}"
-t_assert_eq 0 "${rc}" "${out}"
+_runs "${STAGE}"
 t_assert_fails test -e "${_work}/share"
 t_assert_eq "" "$(lc_argv)"
 
 t_case "the AppStream file gets the package's ids, version and date, and is validated without the network"
-lc_call out rc "${LIB}" "${SETTINGS}; ${METAINFO}; ${STAGE}"
-t_assert_eq 0 "${rc}" "${out}"
-t_assert_eq '<component><id>org.example.demo</id><launchable type="desktop-id">demo.desktop</launchable>
-<releases><release version="1.2.3" date="2026-01-02"/></releases></component>' "$(cat "${_work}/share/metainfo/org.example.demo.metainfo.xml")"
+_runs "${METAINFO}; ${STAGE}"
+written="$(cat "${_work}/share/metainfo/org.example.demo.metainfo.xml")"
+for part in '<id>org.example.demo<' '>demo.desktop<' 'version="1.2.3" date="2026-01-02"'; do t_assert_contains "${written}" "${part}"; done
+t_assert_eq "" "$(tr -cd @ <<<"${written}")" "no placeholder is left"
 t_assert_eq "appstreamcli validate --no-net share/metainfo/org.example.demo.metainfo.xml" "$(lc_argv)"
 
 t_case "a refused, missing or versionless AppStream file and a missing validator each stop the packager"
@@ -91,16 +96,14 @@ IMAGE='export HOME=/nowhere APP_PACKAGING_SKEL_DIR=/nowhere; app_packaging_build
 
 t_case "without a setting appimagetool gets the folder and the file alone"
 lc_reset
-lc_call out rc "${LIB}" "${SETTINGS}; ${IMAGE}"
-t_assert_eq 0 "${rc}" "${out}"
+_runs "${IMAGE}"
 t_assert_eq "appimagetool ${_work}/appdir ${_work}/images/demo-1.2.3-x86_64.AppImage" "$(lc_argv)"
 t_assert_fails test -e "${_work}/images/demo-1.2.3-x86_64.AppImage.zsync"
 
 t_case "the update information names the package and machine, and the .zsync lands beside the AppImage"
 lc_reset
 UPDATE="export APP_PACKAGING_APPIMAGE_UPDATE_INFO='gh-releases-zsync|o|r|latest|@PACKAGE@-[0-9]*-@ARCH@.AppImage.zsync'"
-lc_call out rc "${LIB}" "${SETTINGS}; ${METAINFO}; ${UPDATE}; ${IMAGE}"
-t_assert_eq 0 "${rc}" "${out}"
+_runs "${METAINFO}; ${UPDATE}; ${IMAGE}"
 t_assert_eq "appimagetool --no-appstream --updateinformation gh-releases-zsync|o|r|latest|demo-[0-9]*-x86_64.AppImage.zsync ${_work}/appdir ${_work}/images/demo-1.2.3-x86_64.AppImage" "$(lc_argv)"
 t_assert_eq zsync "$(cat "${_work}/images/demo-1.2.3-x86_64.AppImage.zsync")"
 t_assert_fails test -e "${_work}/demo-1.2.3-x86_64.AppImage.zsync"

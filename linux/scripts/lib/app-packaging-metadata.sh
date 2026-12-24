@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What apt and a software centre show about a package; every setting is optional. docs/app-package-metadata.md
+# What apt and a software centre show about a package; every setting is optional. docs/app-package-metadata.md § The settings
 # shellcheck source=linux/scripts/lib/log-bootstrap.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log-bootstrap.sh" || return $?
 
