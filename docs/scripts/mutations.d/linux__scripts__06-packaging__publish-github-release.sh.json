@@ -6,5 +6,29 @@
   "replace": "true",
   "test": "bash linux/scripts/tests/test-publish-github-release.sh",
   "why": "a release that lost its packages would pass as a source-only one"
+ },
+ {
+  "id": "release.publish-template-links-exist",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "[ -n \"$3\" ] && [ -f \"$3/$file\" ] || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "the release page would offer a download that answers 404"
+ },
+ {
+  "id": "release.publish-template-named-must-exist",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "if [ -n \"$template\" ] && [ ! -f \"$template\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a misspelt template would publish notes without the table of files"
+ },
+ {
+  "id": "release.publish-notes-only-publishes-nothing",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "  printf '%s\\n' \"$notes\"\n  exit 0\n",
+  "replace": "  printf '%s\\n' \"$notes\"\n",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a dry run's preview would tag and publish"
  }
 ]

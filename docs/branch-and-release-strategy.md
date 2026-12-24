@@ -214,15 +214,17 @@ the release title, then `--check` or `--assets <dir>`. It refuses a version that
 already, a version without a section, notes over GitHub's 125000 characters, a GitHub that does
 not answer and an empty directory (`test-publish-github-release.sh`).
 
+`--notes-template`, or else the repository's `.github/release-notes.md`, is Markdown that opens the notes, with
+`{version}` filled in. A link in it to `…/releases/download/v{version}/<file>` must name a file of the release.
+`--notes-only` prints the finished notes and publishes nothing.
+
 ### Before a repository's first release
 
-The five consumers that followed OmniAccelerANT on 2026-10-16 met three traps:
+Three traps:
 
-1. **The version file can lag the CHANGELOG.** WebDavClient's `VERSION.txt` said 0.0.1 while its
-   CHANGELOG already recorded 0.9.0, so its first release would have gone backwards: pick a version
-   above every one the CHANGELOG names, and keep the version in one file (its docs read it).
-2. **A version may be released already** under an older scheme (OrchestrANT's v0.0.30, a pushed
-   tag): `--check` refuses it, so raise it first.
+1. **The version file can lag the CHANGELOG.** Pick a version above every one the CHANGELOG names, or the
+   first release goes backwards, and keep the version in one file (its docs read it).
+2. **A version may be released already** under an older scheme: `--check` refuses it, so raise it first.
 3. **The `[Unreleased]` entries become the version's section** (`## [<version>] - <date>`, a new
    empty `[Unreleased]` above it); `--check` then says `v<version> is not released yet and has its
    CHANGELOG section`.
@@ -245,8 +247,8 @@ Uploads whose names contain `candidate`, `unverified` or `inventory-only` are al
 regardless of letter case, even when a broad include, rename or zip rule matches them. User-supplied
 `--skip` globs remain case-sensitive. This reserves those names for draft
 outputs and keeps them out of release downloads; it does not establish that another upload has
-passed GPU verification. A future GPU release lane must promote the exact verified package bytes
-to a separately named upload after its required checks succeed, and the release must expect them.
+passed GPU verification. A GPU release lane promotes the exact verified package
+bytes to an upload of another name after its required checks, and the release must expect them.
 
 | Option | Does |
 | --- | --- |
@@ -256,7 +258,7 @@ to a separately named upload after its required checks succeed, and the release 
 | `--only-from PATH_GLOB=UPLOAD_GLOB` | a file every lane builds alike ships from these uploads only |
 | `--rename PATH_GLOB=NAME` | collect such a file as `NAME` |
 | `--flatpak-arch-from-suffix` | `--rename '*.flatpak={stem}-{machine}.flatpak'`: the packagers name a flatpak without its arch |
-| `--zip UPLOAD_GLOB[/DIR]=NAME` | the upload's folder, or its `DIR`, as one zip; a matching upload without `DIR` fails |
+| `--zip UPLOAD_GLOB[/DIR]=[ROOT/]NAME` | the upload's folder, or its `DIR`, as one zip, inside one folder `ROOT` when given; a matching upload without `DIR` fails |
 | `--unpack UPLOAD_GLOB` | collect from the contents of the upload's tarballs |
 | `--expect NAME` | the release must carry `NAME` |
 | `--strict` | an upload neither skipped nor collected from fails |
@@ -278,7 +280,12 @@ the one-name rule is unchanged.
 
 ## Supplementing a release
 
-`shared/python/attach_release_assets.py` attaches a flat set of already-verified files to an existing published release. Pass `--repo`, `--tag`, the full expected `--revision` commit and `--assets` directory; authenticate `gh` with `contents: write`. The helper resolves annotated tags, requires the tag to name that exact commit, reads all existing asset pages and fails on a name collision. It never uses `--clobber`. `--check-only` checks the release and tag before expensive work; repeat `--expected-name` to check prospective names then too. `--dry-run` lists files without contacting GitHub or proving that a release exists. The caller must bind and verify every asset before calling it. A failed upload can leave a subset attached, and a retry then stops on those existing names rather than replacing them.
+`shared/python/attach_release_assets.py` attaches a flat set of verified files to a published release. Pass `--repo`,
+`--tag`, the full expected `--revision` commit and the `--assets` directory, and give `gh` `contents: write`. The tag,
+annotated or not, must name that commit, and a name the release already has fails: nothing is replaced. `--check-only`
+checks release and tag before expensive work, with `--expected-name` for each prospective name. `--dry-run` lists files
+without contacting GitHub, so it proves no release. Bind and verify every asset first. A failed upload can leave some files
+attached; a retry stops on their names.
 
 ## The reusable release workflow
 
@@ -287,7 +294,8 @@ the one-name rule is unchanged.
 `needs:` all of them. The publish stage downloads the run's uploads (`artifacts`, a download-artifact
 pattern, empty for all), collects them with the options in `collect`, and tags `v<version>` through
 `publish-github-release.sh`, from `main` only. With `dry-run` it checks and collects, lists the files
-in the run summary and tags nothing. The scripts come from the hub's `develop`, like the workflow.
+and the notes in the run summary and tags nothing. `notes-template` names another template than
+`.github/release-notes.md`. The scripts come from the hub's `develop`, like the workflow.
 
 ```yaml
 jobs:
