@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds :latest, then nvidia, then rocm; each variant uploads beside the next build: docs/linux-cross-builds.md#the-family-run
+# Builds :latest, then nvidia, then rocm; each variant uploads beside the next build: docs/family-run.md#how-it-works
 set -euo pipefail
 
 FR_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +18,8 @@ FR_CHAIN_LATEST="${FR_SCRIPTS}/chain-latest.sh"
 FR_CHAIN="${FR_SCRIPTS}/build-cross-chain.sh"
 FR_MANIFEST="${FR_SCRIPTS}/build-runtime-manifest.sh"
 FR_POLL=30
-FR_MODE=start FR_FROM=latest FR_PUSH=1 FR_DRY=0 FR_VARIANT=""
+FR_SIBLING_WAIT_MAX=21600
+FR_MODE=start FR_FROM=latest FR_PUSH=1 FR_DRY=0 FR_SPLIT=0 FR_VARIANT=""
 FR_STATE="${CHAIN_FAMILY_STATE:-}"
 FR_FAILED=""
 FR_UP_VARIANTS=()
@@ -27,7 +28,7 @@ declare -A FR_UP_SEEN=()
 
 fr_usage() {
   cat <<'EOF'
-Usage: family-run.sh [--from-variant latest|nvidia|rocm] [--no-push] [--dry-run]
+Usage: family-run.sh [--from-variant latest|nvidia|rocm] [--split-arches] [--no-push] [--dry-run]
 
 Builds :latest, then nvidia, then rocm, one build at a time, as the user unit CHAIN_FAMILY_UNIT
 in the chain worktree (chain-latest.env). Each green variant uploads beside the next build.
@@ -36,9 +37,12 @@ in the chain worktree (chain-latest.env). Each green variant uploads beside the 
   --no-push        Build every variant locally and upload nothing; a variant then builds on the
                    registry's shared sdk, so it needs CROSS_NO_PUSH_FORCE=1
   --from-variant V Resume at V after a failure; the chain re-checks the shared ancestry
+  --split-arches   Build one arch at a time, for a disk that cannot hold a variant's arches at once;
+                   each arch uploads beside the next build, the index follows the last one
   --run            Internal: the unit's body
   --upload V --state DIR
                    Internal, and the retry of a failed upload: push V's gated wrappers, then its index
+                   (V is <variant>.<arch> in a --split-arches run)
 EOF
 }
 
@@ -54,14 +58,20 @@ fr_parse() {
         esac
         shift 2 ;;
       --no-push) FR_PUSH=0; shift ;;
+      --split-arches) FR_SPLIT=1; shift ;;
       --dry-run) FR_DRY=1; shift ;;
       --run) FR_MODE=run; shift ;;
       -h|--help) fr_usage; exit 0 ;;
       *) fr_usage >&2; exit 2 ;;
     esac
   done
-  fr_index "${FR_FROM}" >/dev/null || { fr_usage >&2; exit 2; }
-  [ "${FR_MODE}" != upload ] || fr_index "${FR_VARIANT}" >/dev/null || { fr_usage >&2; exit 2; }
+  fr_names_known || { fr_usage >&2; exit 2; }
+}
+
+fr_names_known() {
+  fr_index "${FR_FROM}" >/dev/null || return 1
+  [ "${FR_MODE}" = upload ] || return 0
+  fr_index "$(fr_variant "${FR_VARIANT}")" >/dev/null || return 1
 }
 
 fr_index() {
@@ -72,9 +82,12 @@ fr_index() {
   return 1
 }
 
+# A build unit is <variant>, or <variant>.<arch> in a --split-arches run.
+fr_variant() { printf '%s' "${1%%.*}"; }
+
 fr_selected() { printf '%s\n' "${FR_ORDER[@]:$(fr_index "${FR_FROM}")}"; }
 
-fr_cross_variant() { [ "$1" = latest ] || printf '%s' "$1"; }
+fr_cross_variant() { [ "${1%%.*}" = latest ] || fr_variant "$1"; }
 
 # <variant> <command...>: the command in that variant's environment, as its chain sees it.
 fr_env() {
@@ -91,17 +104,31 @@ fr_ask() {
 }
 
 fr_arches() {
+  if [ "$1" != "${1#*.}" ]; then printf '%s' "${1#*.}"; return 0; fi
   if [ "$1" = latest ]; then printf '%s' "${CHAIN_ARCHES}"; else fr_ask "$1" cross_variant_default_arches; fi
 }
 
 fr_from_stage() {
-  if [ "$1" = latest ]; then printf '%s' "${CHAIN_FROM_STAGE}"; else printf 'gpu'; fi
+  if [ "$(fr_variant "$1")" = latest ]; then printf '%s' "${CHAIN_FROM_STAGE}"; else printf 'gpu'; fi
+}
+
+# <variant>: its build units, in build order.
+fr_units_of() {
+  local arches arch
+  if [ "${FR_SPLIT}" = 0 ]; then printf '%s\n' "$1"; return 0; fi
+  arches="$(fr_arches "$1")" || return 1
+  for arch in $(arch_list_to_words "${arches}"); do printf '%s.%s\n' "$1" "${arch}"; done
+}
+
+fr_units() {
+  local v
+  for v in $(fr_selected); do fr_units_of "${v}" || return 1; done
 }
 
 fr_push_flag() { if [ "${FR_PUSH}" = 1 ]; then printf -- '--push'; else printf -- '--no-push'; fi; }
 
 # The chain's archive regex keeps a YYYYmmdd-HHMMSS-<word> run id, so the stamp leads.
-fr_run_id() { printf '%s-%s' "$(basename "${FR_STATE}")" "$1"; }
+fr_run_id() { printf '%s-%s' "$(basename "${FR_STATE}")" "$(fr_variant "$1")"; }
 
 fr_validate() {
   # The driver sets the variant per build; an inherited one would build the wrong member.
@@ -119,16 +146,29 @@ fr_validate() {
 fr_print_plan() {
   local v image
   echo "family-run plan ($(fr_push_flag); one build at a time)"
-  for v in $(fr_selected); do
+  for v in $(fr_units); do
     image="$(fr_ask "${v}" cross_final_image_tag)"
     echo "  ${v}: ${image}, arches $(fr_arches "${v}"), from-stage $(fr_from_stage "${v}")"
     echo "    build:  CROSS_VARIANT=$(fr_cross_variant "${v}") CHAIN_PUSH=$(fr_push_flag) CROSS_RUNTIME_DEFER_PUBLISH=${FR_PUSH} bash linux/scripts/chain-latest.sh --run"
     [ "${FR_PUSH}" = 1 ] || continue
-    echo "    upload: beside the next build, the wrappers ${image}-<arch>, then the index ${image}"
+    if fr_ships_index "${v}"; then
+      echo "    upload: beside the next build, the wrappers ${image}-<arch>, then the index ${image}"
+    else
+      echo "    upload: beside the next build, the wrapper ${image}-$(fr_arches "${v}"); the index waits for the last arch"
+    fi
   done
   echo "  disk:   a build starts beside a pending upload only when build-cross-chain.sh --disk-check passes; else it waits"
   echo "  memory: the index step runs consumer builds, so it never runs beside a build"
   echo "  logs:   logs/family-run/<stamp>/{build,upload}-<variant>.log, history.log, verdict"
+}
+
+# <unit>: 0 when its upload also writes the index; in a split run only the variant's last arch does.
+fr_ships_index() {
+  local arches
+  [ "$1" != "${1#*.}" ] || return 0
+  arches="$(fr_arches "$(fr_variant "$1")")" || return 1
+  [ "${arches##*,}" = "${1#*.}" ] || return 1
+  return 0
 }
 
 fr_note() {
@@ -205,7 +245,7 @@ fr_wait_index_queue() {
     waiting=""
     for f in "${FR_STATE}"/index-wait.*; do
       [ -e "${f}" ] || continue
-      v="${f##*.}"
+      v="${f##*/index-wait.}"
       [ -e "${FR_STATE}/upload-${v}.rc" ] || waiting="${v}"
     done
     [ -n "${waiting}" ] || return 0
@@ -242,15 +282,16 @@ fr_verdict() {
 }
 
 fr_cmd_run() {
-  local v rc
+  local v rc units
   fr_validate
   cd "${FR_REPO}"
   [ -n "${FR_STATE}" ] || FR_STATE="${FR_REPO}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "${FR_STATE}"
   trap 'fr_on_signal TERM' TERM
   trap 'fr_on_signal INT' INT
-  fr_note start - "variants $(fr_selected | tr '\n' ' ')$(fr_push_flag)"
-  for v in $(fr_selected); do
+  units="$(fr_units)" || { fr_fail "the arches did not resolve"; fr_verdict; return; }
+  fr_note start - "builds $(printf '%s' "${units}" | tr '\n' ' ') $(fr_push_flag)"
+  for v in ${units}; do
     fr_arches "${v}" > "${FR_STATE}/${v}.arches" || { fr_fail "the arches of ${v} did not resolve"; break; }
     fr_before_build "${v}"
     if [ -n "${FR_FAILED}" ]; then
@@ -287,22 +328,56 @@ fr_pin_digests() {
   [ ! -s "${pins}.tmp" ] || mv -f "${pins}.tmp" "${pins}"
 }
 
+# <unit>: the variant's other arches must be in the registry before its index names them.
+fr_wait_siblings() {
+  local v="$1" arch sib end
+  end=$(( SECONDS + FR_SIBLING_WAIT_MAX ))
+  for arch in $(arch_list_to_words "$(fr_arches "$(fr_variant "${v}")")"); do
+    sib="$(fr_variant "${v}").${arch}"
+    [ "${sib}" != "${v}" ] || continue
+    while [ ! -e "${FR_STATE}/pushed.${sib}" ]; do
+      # Re-read: the marker and the verdict may both land between the two looks.
+      if [ -e "${FR_STATE}/upload-${sib}.rc" ] && [ ! -e "${FR_STATE}/pushed.${sib}" ]; then
+        warn "[family] no index: the upload of ${sib} failed"; return 1
+      fi
+      [ "${SECONDS}" -lt "${end}" ] || { warn "[family] no index: ${sib} was never uploaded"; return 1; }
+      sleep "${FR_POLL}"
+    done
+  done
+}
+
+# <image> <arch>: a split run exists for a small disk, so a pushed wrapper makes room for the next build.
+fr_drop_pushed() {
+  local tag
+  for tag in "$1-$2" "$1-$2-tmp-reduced-platform" "$(RUNTIME_IMAGE_PREFIX="$1" runtime_package_tag "$2")"; do
+    remove_local_image_if_exists "${NERDCTL_BIN:-nerdctl}" "${tag}" || warn "[family] ${tag} would not remove; it stays local"
+  done
+}
+
 fr_cmd_upload() {
-  local v="${FR_VARIANT}" image arch rc=0
+  local v="${FR_VARIANT}" image arch arches rc=0
   [ -s "${FR_STATE}/${v}.arches" ] || err "--upload ${v} needs the family run's --state DIR"
   [ "$(cross_variant)" = "$(fr_cross_variant "${v}")" ] || err "--upload ${v} needs CROSS_VARIANT=$(fr_cross_variant "${v}")"
   image="$(cross_final_image_tag)"
   # The index's coherence gate reads the run id the chain stamped on each wrapper.
   : "${CROSS_RUN_ID:=$(fr_run_id "${v}")}"
   export CROSS_RUN_ID
+  arches="$(cat "${FR_STATE}/${v}.arches")"
+  if [ -e "${FR_STATE}/pushed.${v}" ] && ! fr_ships_index "${v}"; then log "[family] ${v} is already uploaded"; return 0; fi
   fr_pin_digests "${v}" "${image}" || return 3
-  for arch in $(arch_list_to_words "$(cat "${FR_STATE}/${v}.arches")"); do
+  for arch in $(arch_list_to_words "${arches}"); do
     runtime_image_env_gate "${image}-${arch}" "${arch}" || { warn "[family] image-env gate refused ${image}-${arch}"; return 4; }
     runtime_push_tag "${image}-${arch}" || { warn "[family] push of ${image}-${arch} failed"; return 1; }
   done
+  : > "${FR_STATE}/pushed.${v}"
+  if ! fr_ships_index "${v}"; then fr_drop_pushed "${image}" "${arches}"; return 0; fi
+  if [ "${v}" != "$(fr_variant "${v}")" ]; then
+    fr_wait_siblings "${v}" || return 5
+    arches="$(fr_arches "$(fr_variant "${v}")")" || return 5
+  fi
   : > "${FR_STATE}/index-wait.${v}"
   flock "${FR_STATE}/heavy.lock" bash "${FR_MANIFEST}" --image "${image}" \
-    --target-arches "$(cat "${FR_STATE}/${v}.arches")" --manifest-only --push < /dev/null || rc=$?
+    --target-arches "${arches}" --manifest-only --push < /dev/null || rc=$?
   rm -f "${FR_STATE}/index-wait.${v}"
   return "${rc}"
 }
@@ -311,6 +386,7 @@ fr_cmd_start() {
   local tree state
   local -a args=(--run --from-variant "${FR_FROM}")
   [ "${FR_PUSH}" = 1 ] || args+=(--no-push)
+  [ "${FR_SPLIT}" = 0 ] || args+=(--split-arches)
   fr_validate
   fr_print_plan
   tree="$(bash "${FR_CHAIN_LATEST}" --prepare | tail -n 1)" || exit $?
