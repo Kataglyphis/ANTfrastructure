@@ -49,6 +49,13 @@
 - A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
 - `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
 
+## 2026-12-24 — The web apps' shared sheets wear the kataglyphis-theme
+
+- `shared/web/css/brand.css` follows DocumANTation: the shared button is square, as on the slides. The cookie notice is
+  square too. `test-shared-web-css.sh` keeps both that way. An app takes them with
+  `sync-shared-config.sh --repo-root <app> --write`.
+- The hub's own docs site gets the square look with the new DocumANTation pin.
+
 ## 2026-12-24 — No build waits for an upload any more
 
 - `family-run.sh --split-arches` builds one arch at a time for a disk that cannot hold them all. Each arch
