@@ -714,20 +714,8 @@ chains, pin one commit: [the pinned run](chain-autopilot-pin.md).
 
 ## The family run
 
-`family-run.sh` builds `:latest`, `nvidia`, then `rocm`, one build at a time, in the user unit
-`family-run` on the `chain-latest.sh` worktree. Each green variant uploads while the next builds, as
-`Invoke-BkVariantChain.ps1` does on Windows. `--dry-run` prints the plan, `--from-variant` resumes,
-`--no-push` uploads nothing (a variant then needs `CROSS_NO_PUSH_FORCE=1`).
-
-- A build runs `--push` with `CROSS_RUNTIME_DEFER_PUBLISH=1`: stages push, wrappers pass every gate
-  and stay local. The upload pins their digests, runs the image-env gate, pushes them, then runs
-  `build-runtime-manifest.sh --manifest-only --push`.
-- No guard removes a pending upload's wrappers, so the next build overlaps it only when
-  `build-cross-chain.sh --disk-check` passes; otherwise it waits.
-- The index step runs consumer builds, so it shares a lock with the builds.
-- A red build stops the family; running uploads finish. The verdict waits for every upload.
-- State: `logs/family-run/<stamp>/`. Retry an upload with
-  `CROSS_VARIANT=<v> family-run.sh --upload <v> --state <dir>`.
+`family-run.sh` builds `:latest`, `nvidia`, then `rocm`, one build at a time. Each upload runs beside
+the next build. How it works, and `--split-arches` for a small disk: [family-run.md](family-run.md).
 
 ## Cross packaging to multi-arch manifest
 
@@ -870,7 +858,8 @@ The app wheelhouse (`05-frameworks/torch/build-app-wheelhouse.sh`) is built on t
 ### The wrapper push runs beside the next build
 
 A wrapper push needs no CPU, and at 5 MiB/s a ~20 GB wrapper takes ~1.2 h. So it runs beside the
-next arch's build.
+next arch's build. That needs both arches in one run. For one arch at a time use
+[`--split-arches`](family-run.md#a-disk-too-small-for-all-arches).
 
 - **Background pusher** (`lib-runtime-push.sh`, default `RUNTIME_ASYNC_PUSH=1`). The wrapper build
   queues its tag and returns, so the next arch's `base` starts at once. One pusher uploads the queue
@@ -879,8 +868,8 @@ next arch's build.
   earlier still lets the wrappers it built finish uploading; an interrupt stops the pusher.
   `RUNTIME_ASYNC_PUSH=0` pushes inline. Intermediate pushes (`--push-all`) stay inline,
   since the next build pulls them.
-- **What it does not change.** The arches still *build* one after another, but every wrapper stays
-  local until the gates, so the disk gate sums the arches ([`build-cache-tiers.md` § 3.2](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches)). With the push out of the way, the lane's floor
+- **What it does not change.** The arches still *build* one after another. But every wrapper stays
+  local until the gates. So the disk gate sums the arches ([`build-cache-tiers.md` § 3.2](build-cache-tiers.md#the-lane-entry-gate-sums-the-arches)). With the push out of the way, the lane's floor
   is the first build plus the summed upload. Parallel builds only help where builds outlast the
   uploads (CON126).
 
