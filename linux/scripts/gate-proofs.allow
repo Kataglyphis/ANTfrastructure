@@ -40,6 +40,7 @@ mutation-family:fuzztest-run
 mutation-family:genai-guidance
 mutation-family:sdist-compiler
 mutation-family:variant-chain
+mutation-family:vhdx-table
 mutation-family:provenance
 mutation-family:cross-build
 mutation-family:version-forwarding

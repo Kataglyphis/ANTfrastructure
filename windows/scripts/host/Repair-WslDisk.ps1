@@ -24,7 +24,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $moduleRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules'
-foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsVhdxTable.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
+foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsStevedoreDelegation.Task', 'WindowsVhdxTable.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
 
 $script:TaskFolder = '\ANTfrastructureWslDisk'
 $script:TaskName = 'DefragWslDisk'
@@ -99,18 +99,16 @@ function Install-DefragTask {
     $sddl = Get-DelegatedMaintenanceSddl $ReaderSid -Task
     $folder = Get-DelegatedMaintenanceFolder $service $script:TaskFolder
     if ($null -eq $folder) { $folder = $service.GetFolder('\').CreateFolder($script:TaskFolder.TrimStart('\'), $sddl) }
-    $definition = $service.NewTask(0)
-    $definition.Principal.UserId = 'SYSTEM'
-    $definition.Principal.LogonType = 5
-    $definition.Principal.RunLevel = 1
-    $definition.Settings.MultipleInstances = 2
+    $definition = New-DelegatedMaintenanceTask $service ([Environment]::SystemDirectory)
+    # -Apply ends the defrag at its time budget, which the maintenance worker's task forbids.
+    $definition.Settings.AllowHardTerminate = $true
     $definition.Settings.ExecutionTimeLimit = 'PT24H'
-    $definition.Settings.DisallowStartIfOnBatteries = $false
-    $action = $definition.Actions.Create(0)
+    $definition.Settings.Enabled = $true
+    $definition.Settings.Hidden = $false
+    $action = $definition.Actions.Item(1)
     $action.Path = Join-Path ([Environment]::SystemDirectory) 'defrag.exe'
     $action.Arguments = Get-DefragArgument -Path $Path
-    $task = $folder.RegisterTaskDefinition($script:TaskName, $definition, 6, 'SYSTEM', $null, 5, $sddl)
-    $task.SetSecurityDescriptor($sddl, 16)
+    $task = Register-DelegatedMaintenanceTask $folder $script:TaskName $definition $sddl -Flags 6
     Write-Host "Installed $($task.Path): $($action.Path) $($action.Arguments)"
 }
 

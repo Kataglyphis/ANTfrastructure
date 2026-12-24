@@ -45,7 +45,7 @@ Describe 'WindowsVhdxTable clears only offsets of blocks without data' {
         Assert-Equal "$(0x300000 + 16 + 2)" ($changed -join ',')
         Assert-Equal 3 ([BitConverter]::ToUInt64($after, 0x300000 + 16))
         Assert-Equal 0 @(Get-VhdxBlockTableFault -Path $path).Count
-        Assert-Equal ([Convert]::ToHexString($before, 0, 0x310000)) ([Convert]::ToHexString([IO.File]::ReadAllBytes($backup)))
+        Assert-True ([Linq.Enumerable]::SequenceEqual([byte[]]$before[0..0x30FFFF], [IO.File]::ReadAllBytes($backup))) 'the backup holds the untouched head'
     }
 
     It 'clears both when neither block has data' {

@@ -17,6 +17,11 @@ function Read-VhdxByte {
     return , $buffer
 }
 
+function Test-VhdxSignature {
+    param([byte[]]$Bytes, [string]$Signature)
+    return [Text.Encoding]::ASCII.GetString($Bytes, 0, $Signature.Length) -ceq $Signature
+}
+
 function Write-VhdxEntry {
     # Unbuffered, a whole page at a time: a cached write to a sparse file makes NTFS reserve room for every hole in it.
     param([string]$Path, [long]$Offset, [uint64]$Value)
@@ -39,15 +44,15 @@ function Write-VhdxEntry {
 
 function Get-VhdxLayout {
     param([IO.FileStream]$Stream)
-    if ([Text.Encoding]::ASCII.GetString((Read-VhdxByte $Stream 0 8)) -cne 'vhdxfile') { throw 'Not a VHDX file.' }
+    if (-not (Test-VhdxSignature (Read-VhdxByte $Stream 0 8) 'vhdxfile')) { throw 'Not a VHDX file.' }
     $active = @(0x10000, 0x20000 | ForEach-Object { , (Read-VhdxByte $Stream $_ 4096) } |
-            Where-Object { [Text.Encoding]::ASCII.GetString($_, 0, 4) -ceq 'head' } |
+            Where-Object { Test-VhdxSignature $_ 'head' } |
             Sort-Object { [BitConverter]::ToUInt64($_, 8) } -Descending)
     if ($active.Count -eq 0) { throw 'No readable VHDX header.' }
     # A pending log would be replayed over the table on the next open.
     if ([guid]::new([byte[]]$active[0][48..63]) -ne [guid]::Empty) { throw 'The VHDX was not closed cleanly: its log is pending.' }
     $table = Read-VhdxByte $Stream 0x30000 65536
-    if ([Text.Encoding]::ASCII.GetString($table, 0, 4) -cne 'regi') { throw 'No readable VHDX region table.' }
+    if (-not (Test-VhdxSignature $table 'regi')) { throw 'No readable VHDX region table.' }
     $layout = @{}
     for ($i = 0; $i -lt [BitConverter]::ToUInt32($table, 8); $i++) {
         $at = 16 + 32 * $i
@@ -82,29 +87,33 @@ function Get-VhdxStaleEntry {
     }
 }
 
-function Repair-VhdxBlockTable {
-    # Clears the offset of every stale entry, keeps its state, and saves everything before the first data block.
-    param([string]$Path, [string]$BackupPath)
-    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'None')
+function Read-VhdxState {
+    # The stale entries, where the table starts, and with -WithHead every byte before the first data block.
+    param([string]$Path, [IO.FileShare]$Share, [switch]$WithHead)
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', $Share)
     try {
         $layout = Get-VhdxLayout $stream
         $stale = @(Get-VhdxStaleEntry (Read-VhdxByte $stream $layout.BatOffset $layout.BatLength))
-        if ($stale.Count -eq 0) { return $stale }
-        if (Test-Path -LiteralPath $BackupPath) { throw "The backup exists already: $BackupPath" }
-        [IO.File]::WriteAllBytes($BackupPath, (Read-VhdxByte $stream 0 ([int]$layout.MetadataEnd)))
+        $head = if ($WithHead) { Read-VhdxByte $stream 0 ([int]$layout.MetadataEnd) }
     } finally { $stream.Dispose() }
-    foreach ($entry in $stale) { Write-VhdxEntry -Path $Path -Offset ($layout.BatOffset + 8L * $entry.Index) -Value $entry.State }
+    return [pscustomobject]@{ Stale = $stale; BatOffset = $layout.BatOffset; Head = $head }
+}
+
+function Repair-VhdxBlockTable {
+    # Clears the offset of every stale entry, keeps its state, and saves everything before the first data block.
+    param([string]$Path, [string]$BackupPath)
+    $state = Read-VhdxState -Path $Path -Share None -WithHead
+    if ($state.Stale.Count -eq 0) { return $state.Stale }
+    if (Test-Path -LiteralPath $BackupPath) { throw "The backup exists already: $BackupPath" }
+    [IO.File]::WriteAllBytes($BackupPath, $state.Head)
+    foreach ($entry in $state.Stale) { Write-VhdxEntry -Path $Path -Offset ($state.BatOffset + 8L * $entry.Index) -Value $entry.State }
     if (@(Get-VhdxBlockTableFault -Path $Path).Count -ne 0) { throw 'The block table still holds stale entries.' }
-    return $stale
+    return $state.Stale
 }
 
 function Get-VhdxBlockTableFault {
     param([string]$Path)
-    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
-    try {
-        $layout = Get-VhdxLayout $stream
-        return @(Get-VhdxStaleEntry (Read-VhdxByte $stream $layout.BatOffset $layout.BatLength))
-    } finally { $stream.Dispose() }
+    return (Read-VhdxState -Path $Path -Share ReadWrite).Stale
 }
 
 Export-ModuleMember -Function Get-VhdxLayout, Get-VhdxStaleEntry, Repair-VhdxBlockTable, Get-VhdxBlockTableFault
