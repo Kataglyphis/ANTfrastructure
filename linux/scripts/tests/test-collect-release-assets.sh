@@ -591,7 +591,7 @@ t_assert_contains "${publish}" "publish-github-release.sh"
 t_assert_contains "${publish}" '[ "${GITHUB_REF}" = refs/heads/main ] ||'
 t_assert_contains "${publish}" "collect-release-assets.sh"
 t_assert_contains "${publish}" 'lone=(--lone-upload "${ARTIFACTS}")'
-t_assert_contains "${publish}" 'if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi'
+t_assert_eq 2 "$(grep -cF 'if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi' <<<"${publish}")" "the preview and the release both go without files"
 t_assert_eq 2 "$(grep -c 'if: ${{ !inputs.source-only }}' <<<"${publish}")" "a source-only release downloads and collects nothing"
 t_assert_contains "${check}" '--notes-template "${NOTES_TEMPLATE}" --check'
 t_assert_contains "${publish}" '--notes-template "${NOTES_TEMPLATE}" "${files[@]}"'
