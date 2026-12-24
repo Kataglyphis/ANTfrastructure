@@ -527,5 +527,36 @@
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
+ },
+ {
+  "id": "142",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ROCm/rocm-systems",
+  "change": "the ROCm torch builds without HIP's blank `__noinline__`",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16's `<format>` fails in 42 files of torch",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ROCm/rocm-systems#9897",
+     "upstream": "open"
+    },
+    {
+     "ref": "ROCm/rocm-systems#12596",
+     "upstream": "open"
+    }
+   ],
+   "note": "by other authors"
+  },
+  "retired_by": "ROCM_VERSION at the first release with #12596",
+  "next": "follow #12596",
+  "evidence": [
+   "docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__"
+  ]
  }
 ]

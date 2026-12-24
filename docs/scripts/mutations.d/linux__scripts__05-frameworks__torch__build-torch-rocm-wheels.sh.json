@@ -94,5 +94,29 @@
   "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
+ },
+ {
+  "id": "wheels.torch-rocm-header-noinline",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        rocm_header_keeps_noinline || err \"ROCm ${ROCM_VERSION}: host_defines.h no longer blanks __noinline__ on one line; drop patch row 142 if AMD fixed it\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "with AMD's blank __noinline__ GCC 16 fails on 42 files of the ROCm torch"
+ },
+ {
+  "id": "wheels.torch-rocm-header-line-gone",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ \"$(grep -cx '#define __noinline__' \"${header}\")\" = 1 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "a ROCm bump that fixes or rewrites the line must stop at once, so the edit never outlives its reason"
+ },
+ {
+  "id": "wheels.torch-chain-build-keeps-going",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        export SKBUILD_BUILD_TOOL_ARGS=-k0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "ninja would stop at the first broken file, and each further one costs another run"
  }
 ]
