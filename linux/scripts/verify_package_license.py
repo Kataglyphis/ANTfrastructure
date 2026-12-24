@@ -153,6 +153,15 @@ def sevenzip_member_names(path: Path, *, compound: bool = False) -> list[str]:
     return [safe_name(name) for name, _ in sevenzip_member_records(path, compound=compound)]
 
 
+def sevenzip_extract(path: Path, names: list[str], output: Path, *, nsis: bool = False) -> None:
+    """Extract exactly these members, named in a list file: hundreds of paths exceed Windows' command line."""
+    with tempfile.TemporaryDirectory(prefix="package-names-") as temporary:
+        listing = Path(temporary) / "names.txt"
+        listing.write_text("".join(f"{name}\n" for name in names), encoding="utf-8", newline="\n")
+        subprocess.run(["7z", "x", *(["-tNsis"] if nsis else []), "-y", "-spd", f"-o{output}", f"-i@{listing}", "--", str(path)],
+                       check=True, capture_output=True)
+
+
 def sevenzip_selected_entries(path: Path, names: list[str], rules: list[tuple[str, bytes]]) -> Iterator[tuple[str, bytes]]:
     """Read matching cabinet or SquashFS members without extracting their paths."""
     for name in names:
@@ -221,8 +230,7 @@ def msi_cabinet_entries(path: Path, cabinet: str, staged: Path,
     if not names:
         return
     with tempfile.TemporaryDirectory(prefix="package-msi-members-") as temporary:
-        subprocess.run(["7z", "x", "-y", "-spd", f"-o{temporary}", "--", str(staged), *names],
-                       check=True, capture_output=True)
+        sevenzip_extract(staged, names, Path(temporary))
         if {entry.name for entry in Path(temporary).iterdir()} != set(names):
             raise ValueError("MSI cabinet extraction returned unexpected members")
         for name in names:
@@ -261,8 +269,7 @@ def nsis_extracted(path: Path, selected: list[tuple[str, str]]) -> Generator[Pat
     with tempfile.TemporaryDirectory(prefix="package-nsis-") as temporary:
         root = Path(temporary)
         if selected:
-            subprocess.run(["7z", "x", "-tNsis", "-y", "-spd", f"-o{root}", "--", str(path), *(raw for raw, _ in selected)],
-                           check=True, capture_output=True)
+            sevenzip_extract(path, [raw for raw, _ in selected], root, nsis=True)
         found = {entry.relative_to(root).as_posix() for entry in root.rglob("*") if not entry.is_dir()}
         if found != {name for _, name in selected}:
             raise ValueError("NSIS setup extraction returned unexpected members")

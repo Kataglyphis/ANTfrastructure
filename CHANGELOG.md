@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — The installer check reads any number of licence texts
+
+- `verify_package_license.py` hands 7-Zip its members in a list file. OxidANT's setup carries 863 licence texts, and
+  their paths exceeded Windows' command line (`WinError 206`), so its Windows lane failed after a complete build.
+
 ## 2026-12-23 — IREE fetches its ROCm device bitcode itself
 
 - The Windows rocm lane no longer points IREE at TheRock's `ocml.bc` and `ockl.bc` (WN20). IREE v3.14.0 downloads
