@@ -37,6 +37,12 @@
 - A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
 - `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
 
+## 2026-12-24 — The live check runs after every publish
+
+- `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
+  whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
+  four times without a check.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
