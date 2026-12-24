@@ -30,6 +30,12 @@
 - Before, the nvidia arches were started by hand one after the other. The amd64 chain then sat idle for over an hour
   while it uploaded 20.6 GB at 5 MB/s, and arm64 could not start.
 
+## 2026-12-24 — The live check runs after every publish
+
+- `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
+  whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
+  four times without a check.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.

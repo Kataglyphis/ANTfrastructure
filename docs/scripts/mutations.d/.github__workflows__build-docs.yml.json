@@ -74,8 +74,8 @@
  {
   "id": "docs-site.live-only-when-asked",
   "target": ".github/workflows/build-docs.yml",
-  "find": "    if: inputs.live-url != '' && inputs.isolated-apps != ''\n",
-  "replace": "    if: inputs.isolated-apps != ''\n",
+  "find": "needs.publish.result == 'success' && inputs.live-url != '' && inputs.isolated-apps != ''\"\n",
+  "replace": "needs.publish.result == 'success' && inputs.isolated-apps != ''\"\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "without a live-url the check has no address, and the job would fail every site that has apps"
  },
