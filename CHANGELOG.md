@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+
+- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
+  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
