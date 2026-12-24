@@ -39,7 +39,7 @@
 ## 2026-12-24 — An OBS setup whose blurred background follows you
 
 - `shared/obs/` holds a profile, the scenes and a filter that shows the room only as a blurred area around the person,
-  with floating dust that swirls when you speak. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
+  which follows every move. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
   finds the webcam and the microphone and leaves other scenes alone.
 - The installed template recorded a moving test picture in OBS 33.0.3 with an RTX 2080, with no lost frames reported.
 
