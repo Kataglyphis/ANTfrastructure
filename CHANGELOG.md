@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-24 — A dropped connection no longer turns a nightly red
+
+- `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
+- The Windows patch check waits 30 and 60 seconds before it repeats a refused clone. GitHub had answered
+  `v2.15.0` of PyTorch with 429 three times in a row.
+
 ## 2026-12-23 — IREE fetches its ROCm device bitcode itself
 
 - The Windows rocm lane no longer points IREE at TheRock's `ocml.bc` and `ockl.bc` (WN20). IREE v3.14.0 downloads
