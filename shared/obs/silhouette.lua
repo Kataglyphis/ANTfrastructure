@@ -254,7 +254,7 @@ info.get_defaults = function(s)
 	obs.obs_data_set_default_double(s, "radius", 95)
 	obs.obs_data_set_default_double(s, "smoothing", 0.7)
 	obs.obs_data_set_default_double(s, "line", 0)
-	obs.obs_data_set_default_double(s, "sky", 0.1)
+	obs.obs_data_set_default_double(s, "sky", 0)
 	obs.obs_data_set_default_double(s, "motion", 1)
 	obs.obs_data_set_default_double(s, "drift", 0.5)
 	obs.obs_data_set_default_double(s, "dust", 0.5)
@@ -375,7 +375,7 @@ local function loudness(name)
 	end
 	core.obs_source_release(source)
 	local db = 10 * math.log10(sum / (FRAMES / 2) + 1e-12)
-	return math.max(0, math.min(1, (db + 45) / 27))
+	return math.max(0, math.min(1, (db + 30) / 16))
 end
 
 -- The sun crosses from left to right between 6 and 18 o'clock, the moon in the other twelve hours.
@@ -408,7 +408,7 @@ info.video_tick = function(d, seconds)
 	if hears then listen(true) end
 	local level = hears and loudness(d.microphone) or 0
 	d.level = d.level + (level - d.level) * (level > d.level and 0.55 or 0.14)
-	local push = math.min(1, d.level * 1.7)      -- normal speech reaches about 0.6 of the level
+	local push = math.min(1, d.level * 1.3)      -- normal speech reaches about 0.7 of the level
 	d.stir = d.stir + (push - d.stir) * (1 - math.exp(-seconds / (push > d.stir and 0.2 or 1.3)))
 	-- The line rests after two silent seconds; without a microphone to hear it stays full.
 	d.quiet = d.level > 0.3 and 0 or d.quiet + seconds

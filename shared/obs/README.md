@@ -6,8 +6,7 @@ SPDX-License-Identifier: MIT
 # The OBS setup
 
 Records you in the bottom right corner of a 1080p picture. The room is visible only as a blurred area
-around you. That area follows you when you move, and the dust in it swirls when you speak. Outside it, faint
-bars show the polarised sky a desert ant steers by.
+around you. That area follows you when you move, and the dust in it swirls when you speak.
 
 ## Install
 
@@ -38,10 +37,10 @@ without an NVIDIA card. `-Force` replaces an installed copy and keeps the old on
 
 ## Adjust it
 
-- **Area, dust and sky:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
+- **Area and dust:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
   turns it off.
 - **Blur:** *Webcam* > *Filters* > *Blur background*.
-- **Voice:** speak 5 to 10 cm from the microphone. Loud speech should peak near -10 dB. If not, change
+- **Voice:** speak 5 to 10 cm from the microphone. Speech should reach about -16 LUFS. If not, change
   *Gain*, which is 15 dB for a quiet dynamic microphone.
 - **Your screen behind you:** add a display capture to *Main*, below *Webcam silhouette*.
 
@@ -53,7 +52,7 @@ smooths it over time and shows the webcam only inside it. The optional line is o
 
 - *Line* is off. Set it to 0.45 for a fine mint line. The bright spot on it is the sun. It crosses from left to right between 6 and 18 o'clock by the
   computer's clock. In the other twelve hours it is the moon.
-- The bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
+- *Polarised sky* is off. Its bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
 - The line glows where the shape changes. It dims after two silent seconds and comes back when you speak.
 - The space around you drifts slowly, in waves of 12 to 20 seconds. Line and ant move with it.
 - The dust swirls and glows with your voice: the filter reads the level of the source *Microphone*.

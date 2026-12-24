@@ -39,16 +39,27 @@
         }
       },
       {
+        "name": "Equaliser",
+        "id": "basic_eq_filter",
+        "versioned_id": "basic_eq_filter",
+        "enabled": true,
+        "settings": {
+          "low": -2.0,
+          "mid": 3.0,
+          "high": 4.0
+        }
+      },
+      {
         "name": "Compressor",
         "id": "compressor_filter",
         "versioned_id": "compressor_filter",
         "enabled": true,
         "settings": {
           "ratio": 3.0,
-          "threshold": -18.0,
+          "threshold": -28.0,
           "attack_time": 6,
-          "release_time": 60,
-          "output_gain": 0.0
+          "release_time": 120,
+          "output_gain": 12.0
         }
       },
       {
