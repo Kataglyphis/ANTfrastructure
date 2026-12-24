@@ -2020,9 +2020,9 @@ the ROCm one:
   torch's OpenMP pool. `openblas_select_openmp` (`platform.sh`) sets the alternative and fails
   when `libopenblas.so.0` still resolves elsewhere. The build stage runs it.
 - The torch is not auditwheel-repaired, so it needs the distro's `libopenblas0-openmp` at run time.
-  `openblas_torch_runtime_install` (`platform.sh`) installs it and selects it. It does this only
-  when one of the wheel stores it is given holds a `+openblas` torch. Two places call it:
-  media final, before the free-threaded proof loads the twin, and `setup-torch-venv.sh`.
+  `openblas_torch_runtime_install` (`platform.sh`) installs and selects it beside a `+openblas` torch,
+  in media final before the free-threaded proof and in `setup-torch-venv.sh`. For a `+rocm` twin
+  media final adds `libopenblas0`, Debian's default build.
 - The wrapper keeps the `pytorch-cpu` extra and holds its torch out with
   `--no-install-package`, as on rocm.
 

@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The ROCm media stage proves its free-threaded torch
+
+- Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
+  image's `+openblas` torch only. `install-deps.sh` now adds `libopenblas0` when a `+rocm` wheel is there.
+- It no longer names `libc6` from FFmpeg's package list. With an Ubuntu update out, that name failed the batch install, and
+  the one-by-one retry took 351 seconds.
+
 ## 2026-12-24 — The ROCm torch compiles with GCC 16
 
 - The first ROCm media build with torch 2.15 and GCC 16.2 stopped after 50 minutes. AMD's HIP header blanks
