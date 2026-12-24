@@ -28,14 +28,13 @@ elif [ "$operation" = e ]; then
 elif [ "$operation" = x ]; then
   output=''
   while [ "$#" -gt 0 ]; do
-    case "$1" in -o*) output="${1#-o}" ;; --) shift; break ;; esac
+    case "$1" in -o*) output="${1#-o}" ;; -i@*) listing="${1#-i@}" ;; --) break ;; esac
     shift
   done
-  shift
   [ -z "${FAKE_COUNT_FILE:-}" ] || printf 'x\n' >> "$FAKE_COUNT_FILE"
-  for member in "$@"; do
+  while IFS= read -r member; do
     case "$member" in f9179|f9180) cp "$FAKE_LICENSE" "$output/$member" ;; *) exit 1 ;; esac
-  done
+  done < "$listing"
 else
   exit 1
 fi

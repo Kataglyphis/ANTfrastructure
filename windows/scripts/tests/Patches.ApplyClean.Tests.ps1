@@ -10,6 +10,9 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsOrt.SourceFixture.psm1') -ErrorAc
 $source = 'windows/scripts/tests/Test-PatchesApplyClean.ps1'
 . (Get-ScriptFunctionDefinition -ScriptPath $source -FunctionName Get-PatchRefs, Get-UnpinnedPatchRef, Get-PatchRepoMap, Get-PatchTargetPaths, Get-PatchCheckout, Get-OrtPatchCheckout, Get-PatchClone, Get-PatchApplyStatus, Get-StaticPatchResult, Resolve-GnuPatchExe, Test-UpstreamGone, Get-PatchDriftExitCode)
 
+$script:pauses = [System.Collections.Generic.List[int]]::new()
+Set-Item -Path Function:Start-Sleep -Value { param([int]$Seconds) $script:pauses.Add($Seconds) }
+
 function Invoke-OrtPatchFixtureClone {
     param($Fixture)
     Get-PatchClone -RepoKey onnxruntime -Spec $Fixture.Spec -Clones $Fixture.Cache -WorkDir $Fixture.Work
@@ -153,11 +156,13 @@ Describe 'Patch drift gate accounting' {
     }
 
     It 'retries a clone that fails twice, then keeps the attempt that succeeds' {
+        $script:pauses.Clear()
         Invoke-InTestDir { param($root)
             Invoke-WithPatchGit -Code 0 -Implementation { param($state) $state.Code = $(if ($state.Calls.Count -le 2) { 128 } else { 0 }) } -Body { param($state)
                 $checkout = Get-PatchCheckoutAt $root
                 Assert-Equal '' $checkout.Error 'the third attempt succeeds'
                 Assert-Equal 3 $state.Calls.Count 'two retries after the first failure'
+                Assert-Equal '30 60' ($script:pauses -join ' ') 'each retry waits longer than the one before'
             }
         }
     }

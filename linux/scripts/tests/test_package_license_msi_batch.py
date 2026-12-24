@@ -47,7 +47,7 @@ class MsiBatchTests(unittest.TestCase):
         if operation == "x":
             index = args.index("--")
             cabinet = Path(args[index + 1]).read_text()
-            names = args[index + 2:]
+            names = Path(next(arg[3:] for arg in args if arg.startswith("-i@"))).read_text(encoding="utf-8").splitlines()
             output = Path(next(arg[2:] for arg in args if arg.startswith("-o")))
             self.extractions.append((cabinet, names))
             for name in names:
