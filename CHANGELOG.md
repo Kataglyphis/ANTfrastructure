@@ -23,12 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-24 — The web apps' shared sheets wear the kataglyphis-theme
+## 2026-12-24 — The ROCm stage records its .deb hashes before the repos go
 
-- `shared/web/css/brand.css` follows DocumANTation: the shared button is square, as on the slides. The cookie notice is
-  square too. `test-shared-web-css.sh` keeps both that way. An app takes them with
-  `sync-shared-config.sh --repo-root <app> --write`.
-- The hub's own docs site gets the square look with the new DocumANTation pin.
+- The first ROCm build since the record exists failed with `no .deb hash for 264 amd package(s)`, 14 minutes in.
+  `setup-rocm-repo.sh` had removed AMD's apt sources before `gpu_vendor_debs.py` ran, and apt forgets an index with its
+  sources. The script now runs the recorder as its command, before it removes them.
+- `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
 
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
@@ -48,6 +48,13 @@
   or the file `notes-template` names, with `{version}` filled in. A repository without one sees no change.
 - A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
 - `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
+
+## 2026-12-24 — The web apps' shared sheets wear the kataglyphis-theme
+
+- `shared/web/css/brand.css` follows DocumANTation: the shared button is square, as on the slides. The cookie notice is
+  square too. `test-shared-web-css.sh` keeps both that way. An app takes them with
+  `sync-shared-config.sh --repo-root <app> --write`.
+- The hub's own docs site gets the square look with the new DocumANTation pin.
 
 ## 2026-12-24 — No build waits for an upload any more
 
