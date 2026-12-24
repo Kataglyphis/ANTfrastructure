@@ -85,15 +85,19 @@ function Compress-VhdxList {
     if ($LASTEXITCODE -ne 0) { throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')" }
 }
 
+function Compress-FullVhdxList {
+    param([string]$Path)
+    if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -eq 'ok') { return $false }
+    Compress-VhdxList -Path $Path
+    return $true
+}
+
 function Watch-VhdxList {
     param([string]$Path, [scriptblock]$Busy = { Test-WslBusy }, [scriptblock]$Sleep = { Start-Sleep -Seconds 45 }, [int]$IdleLooks = 10)
     $idle = 0
     # A chain pauses between its stages, so one idle look does not end the watch.
     while ($idle -lt $IdleLooks) {
-        if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') {
-            Compress-VhdxList -Path $Path
-            Show-VhdxList -Label 'compacted' -Path $Path
-        }
+        if (Compress-FullVhdxList -Path $Path) { Show-VhdxList -Label 'compacted' -Path $Path }
         if (& $Busy) { $idle = 0 } else { $idle++ }
         & $Sleep
     }
@@ -141,7 +145,7 @@ function Wait-DefragTask {
     param($Task, [string]$Path, [datetime]$Deadline, [scriptblock]$Sleep = { Start-Sleep -Seconds 20 })
     while (Test-DelegatedMaintenanceTaskActive $Task) {
         # Every move splits list records again, and a full list stops the defrag without an error.
-        if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Compress-VhdxList -Path $Path }
+        $null = Compress-FullVhdxList -Path $Path
         if ((Get-Date) -ge $Deadline) {
             $Task.Stop(0)
             Write-Host 'The time budget is used up: defrag stopped, every piece it joined stays joined.'

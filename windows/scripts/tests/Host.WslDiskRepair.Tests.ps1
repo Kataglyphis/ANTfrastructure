@@ -48,7 +48,7 @@ Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
 }
 
 Describe 'Repair-WslDisk watches the list beside a build' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Watch-VhdxList', 'Get-VhdxVerdict'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Watch-VhdxList', 'Compress-FullVhdxList', 'Get-VhdxVerdict'))
     $script:ListWarnPercent = 75
     function Get-VhdxListPercent { param($Path) $script:percent }
     function Compress-VhdxList { param($Path) $script:compactions++; $script:percent = 60 }
@@ -109,7 +109,7 @@ Describe 'Repair-WslDisk never stops a busy WSL' {
 }
 
 Describe 'Repair-WslDisk reads the installed task and its result' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-DefragArgument', 'Get-DefragTask', 'Get-VhdxVerdict', 'Wait-DefragTask'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-DefragArgument', 'Get-DefragTask', 'Get-VhdxVerdict', 'Compress-FullVhdxList', 'Wait-DefragTask'))
     $script:TaskFolder = '\x'; $script:TaskName = 'y'
     function Connect-DelegatedMaintenanceScheduler { }
     function Test-DelegatedMaintenanceTaskActive { param($Task) $Task.Active }
