@@ -6,8 +6,8 @@ SPDX-License-Identifier: MIT
 # The OBS setup
 
 Records you in the bottom right corner of a 1080p picture. The room is visible only as a blurred area
-around you. That area and a fine mint line follow you when you move. Around the line, faint bars show
-the polarised sky a desert ant steers by.
+around you. That area follows you when you move, and the dust in it swirls when you speak. Outside it, faint
+bars show the polarised sky a desert ant steers by.
 
 ## Install
 
@@ -38,7 +38,7 @@ without an NVIDIA card. `-Force` replaces an installed copy and keeps the old on
 
 ## Adjust it
 
-- **Area, line and sky:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
+- **Area, dust and sky:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
   turns it off.
 - **Blur:** *Webcam* > *Filters* > *Blur background*.
 - **Voice:** speak 5 to 10 cm from the microphone. Loud speech should peak near -10 dB. If not, change
@@ -49,17 +49,17 @@ without an NVIDIA card. `-Force` replaces an installed copy and keeps the old on
 
 The scene *Webcam silhouette* holds the webcam, whose own filter blurs the room. A second background
 filter on that scene cuts the person out. `silhouette.lua` blurs the cut-out's alpha into a soft shape,
-smooths it over time and shows the webcam only inside it. The line is one contour of the same shape.
+smooths it over time and shows the webcam only inside it. The optional line is one contour of the same shape.
 
-- The bright spot on the line is the sun. It crosses from left to right between 6 and 18 o'clock by the
+- *Line* is off. Set it to 0.45 for a fine mint line. The bright spot on it is the sun. It crosses from left to right between 6 and 18 o'clock by the
   computer's clock. In the other twelve hours it is the moon.
 - The bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
-- The line glows where the shape changes. It dims after two silent seconds and comes back when you speak:
-  the filter reads the source *Microphone*.
+- The line glows where the shape changes. It dims after two silent seconds and comes back when you speak.
 - The space around you drifts slowly, in waves of 12 to 20 seconds. Line and ant move with it.
+- The dust swirls and glows with your voice: the filter reads the level of the source *Microphone*.
 - A few specks of dust float through that space. They keep a margin around the cut-out, which misses fine hair.
 - The room fades to a greyed mint, and you get softer highlights, a little warmth and a fine grain.
-- A small desert ant walks over your shoulders and rests at the sun. The next one comes 90 seconds later.
+- A small desert ant walks along the edge over your shoulders and rests at the sun. The next one comes 90 seconds later.
 - Keep the source name *Webcam*, or change it in the filter too.
 - Until the shape is ready the filter draws nothing, so the room never shows.
 - The line's colours are the mint and the sun of [`brand.css`](../web/css/brand.css), copied by hand.

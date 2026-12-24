@@ -173,7 +173,7 @@
             "camera": "Webcam",
             "radius": 95.0,
             "smoothing": 0.7,
-            "line": 0.45
+            "line": 0
           }
         }
       ]

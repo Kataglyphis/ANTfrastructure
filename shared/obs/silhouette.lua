@@ -25,6 +25,7 @@ uniform float4 ant;
 uniform float clock;
 uniform float drift;
 uniform float dust;
+uniform float stir;
 uniform texture2d cut;
 uniform float room;
 uniform float film;
@@ -83,7 +84,7 @@ float sky_bar(float2 p, float cell)
 	float g = shape_at(c / float2(1920.0, 1080.0));
 	return saturate(2.4 - gap) * smoothstep(0.003, 0.02, g) * (1.0 - smoothstep(0.04, 0.062, g));
 }
-// Where the ant stands (xy, camera pixels) and which way is up for it (zw): the line's outermost point along ant_ray.
+// Where the ant stands (xy, camera pixels) and which way is up for it (zw): the blur's outermost visible point along ant_ray.
 float4 PSAnt(VD v) : TARGET
 {
 	float2 size = float2(1920.0, 1080.0);
@@ -99,13 +100,13 @@ float4 PSAnt(VD v) : TARGET
 	float inside = 0.0; float outside = 1300.0;
 	for (int k = 0; k < 90; k++) {
 		float r = 1300.0 * (1.0 - float(k) / 90.0);
-		if (shape_at((from + ant_ray * r) / size) > 0.075) { inside = r; break; }
+		if (shape_at((from + ant_ray * r) / size) > 0.13) { inside = r; break; }
 		outside = r;
 	}
 	if (inside < 1.0) return float4(-999.0, -999.0, 0.0, -1.0);
 	for (int m = 0; m < 9; m++) {
 		float mid = 0.5 * (inside + outside);
-		if (shape_at((from + ant_ray * mid) / size) > 0.075) inside = mid; else outside = mid;
+		if (shape_at((from + ant_ray * mid) / size) > 0.13) inside = mid; else outside = mid;
 	}
 	float2 pos = from + ant_ray * inside;
 	float2 d = float2(30.0, 0.0);
@@ -158,6 +159,13 @@ float3 grade(float3 c, float g, float2 uv)
 	c = saturate(c + grain * 0.05 * film * (1.0 - 0.6 * grey));
 	return to_out(c);
 }
+// Turbulence from the voice: slow eddies of two sizes, in camera pixels.
+float2 eddies(float2 p)
+{
+	float2 big = float2(sin(p.y * 0.021 + clock * 1.1) , sin(p.x * 0.019 - clock * 0.9 + 2.0));
+	float2 small = float2(sin(p.y * 0.047 - clock * 1.9 + 3.0 * big.y), sin(p.x * 0.043 + clock * 1.7 + 3.0 * big.x));
+	return big * 0.65 + small * 0.35;
+}
 float2 dice(float2 p)
 {
 	return frac(sin(float2(dot(p, float2(127.1, 311.7)), dot(p, float2(269.5, 183.3)))) * 43758.5453);
@@ -172,7 +180,7 @@ float specks(float2 p, float cell, float size, float2 wind)
 	float r = size * (0.6 + 0.8 * b.x);
 	float2 o = p - at;
 	float shine = 0.55 + 0.45 * sin(clock * (0.3 + 0.5 * b.y) + 6.28 * b.x);
-	return step(b.y, 0.55) * shine * exp(-dot(o, o) / (r * r));
+	return step(b.y, 0.55) * shine * (exp(-dot(o, o) / (r * r)) + 0.40 * stir * exp(-dot(o, o) / (r * r * 12.0)));
 }
 float4 PSDraw(VD v) : TARGET
 {
@@ -188,7 +196,7 @@ float4 PSDraw(VD v) : TARGET
 	float l = saturate(2.4 + 0.4 * voice - away) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y);
 	float moved = saturate(abs(shape.Sample(lin, v.uv).a - prev.Sample(lin, v.uv).a) * 80.0) * motion;
 	l *= saturate(line_alpha * (1.0 + 1.2 * moved + 0.4 * voice));
-	l = max(l, 0.08 * voice * exp(-away * away / 260.0) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y));
+	l = max(l, step(0.001, line_alpha) * 0.08 * voice * exp(-away * away / 260.0) * edge * smoothstep(0.0, 0.3, 1.0 - v.uv.y));
 	float2 outward = -n / max(length(n), 0.00001);
 	float lit = pow(saturate(dot(outward, normalize(sun))), 12.0);
 	float3 lc = to_out(lerp(float3(0.416, 0.941, 0.678), sun_colour, lit));
@@ -200,7 +208,8 @@ float4 PSDraw(VD v) : TARGET
 	l = max(l, walker);
 	float3 c = grade(image.Sample(lin, v.uv).rgb, g, v.uv);
 	float2 at = v.uv * float2(1920.0, 1080.0);
-	float mote = specks(at, 95.0, 3.6, float2(5.0, 7.0)) + 0.6 * specks(at + 40.0, 62.0, 2.4, float2(-3.0, 4.0));
+	at += eddies(at) * stir * 42.0;
+	float mote = specks(at, 95.0, 5.0, float2(5.0, 7.0)) + 0.6 * specks(at + 40.0, 62.0, 3.4, float2(-3.0, 4.0));
 	// The cut-out misses fine hair, so the dust keeps a margin around it.
 	float near = cut.Sample(lin, v.uv).a;
 	for (int i = 0; i < 12; i++) {
@@ -208,7 +217,7 @@ float4 PSDraw(VD v) : TARGET
 		near = max(near, cut.Sample(lin, v.uv + float2(cos(turn) / 1920.0, sin(turn) / 1080.0) * 30.0).a);
 	}
 	mote *= saturate(1.0 - 3.0 * near) * (1.0 - smoothstep(0.35, 0.55, g));
-	c = lerp(c, to_out(float3(1.0, 0.96, 0.86)), saturate(mote * dust)) * a;
+	c = lerp(c, to_out(float3(1.0, 0.96, 0.86)), saturate(mote * dust * (1.0 + 2.2 * stir))) * a;
 	return float4(c * (1.0 - l) + lc * l, a * (1.0 - l) + l);
 }
 technique Blur { pass { vertex_shader = VS(v); pixel_shader = PSBlur(v); } }
@@ -244,7 +253,7 @@ info.get_defaults = function(s)
 	obs.obs_data_set_default_string(s, "camera", "Webcam")
 	obs.obs_data_set_default_double(s, "radius", 95)
 	obs.obs_data_set_default_double(s, "smoothing", 0.7)
-	obs.obs_data_set_default_double(s, "line", 0.45)
+	obs.obs_data_set_default_double(s, "line", 0)
 	obs.obs_data_set_default_double(s, "sky", 0.1)
 	obs.obs_data_set_default_double(s, "motion", 1)
 	obs.obs_data_set_default_double(s, "drift", 0.5)
@@ -272,19 +281,19 @@ info.get_properties = function()
 	obs.obs_properties_add_float_slider(p, "film", "Film look (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "hour", "Hour of the sun (-1 follows the clock)", -1, 24, 0.1)
 	obs.obs_properties_add_text(p, "microphone", "Microphone source", obs.OBS_TEXT_DEFAULT)
-	obs.obs_properties_add_float_slider(p, "voice", "Glow when you speak (0 turns it off)", 0, 1, 0.01)
+	obs.obs_properties_add_float_slider(p, "voice", "Glow and swirl when you speak (0 turns it off)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "rest", "Line while you are silent (1 = always full)", 0, 1, 0.01)
 	obs.obs_properties_add_float_slider(p, "ant_size", "Size of the ant (0 turns it off)", 0, 3, 0.1)
 	obs.obs_properties_add_float_slider(p, "ant_every", "Seconds between two ants", 20, 900, 5)
 	return p
 end
 info.create = function(settings, source)
-	local d = { source = source, fresh = true, p = {}, clock = 0, level = 0, awake = 1, quiet = 0, steps = 0, walk = -6 }
+	local d = { source = source, fresh = true, p = {}, clock = 0, level = 0, awake = 1, quiet = 0, stir = 0, steps = 0, walk = -6 }
 	read(d, settings)
 	obs.obs_enter_graphics()
 	d.effect = obs.gs_effect_create(EFFECT, "kataglyphis_silhouette", nil)
 	if d.effect ~= nil then
-		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock", "drift", "dust", "cut", "room", "film" }) do
+		for _, n in ipairs({ "image", "prev", "shape", "dir", "sigma", "keep", "line_alpha", "is_linear", "sky", "motion", "sun", "sun_colour", "voice", "ant_place", "ant_ray", "ant", "clock", "drift", "dust", "stir", "cut", "room", "film" }) do
 			d.p[n] = obs.gs_effect_get_param_by_name(d.effect, n)
 		end
 		d.cam = obs.gs_texrender_create(obs.GS_RGBA, obs.GS_ZS_NONE)
@@ -399,6 +408,8 @@ info.video_tick = function(d, seconds)
 	if hears then listen(true) end
 	local level = hears and loudness(d.microphone) or 0
 	d.level = d.level + (level - d.level) * (level > d.level and 0.55 or 0.14)
+	local push = math.min(1, d.level * 1.7)      -- normal speech reaches about 0.6 of the level
+	d.stir = d.stir + (push - d.stir) * (1 - math.exp(-seconds / (push > d.stir and 0.2 or 1.3)))
 	-- The line rests after two silent seconds; without a microphone to hear it stays full.
 	d.quiet = d.level > 0.3 and 0 or d.quiet + seconds
 	local full = d.quiet < 2 or listener == nil
@@ -509,6 +520,7 @@ info.video_render = function(d, effect)
 		obs.gs_effect_set_float(d.p.film, d.film)
 		sky_light(d)
 		obs.gs_effect_set_float(d.p.voice, d.level * d.voice_gain)
+		obs.gs_effect_set_float(d.p.stir, d.stir * d.voice_gain)
 		obs.gs_effect_set_float(d.p.clock, d.clock)
 		local place = d.ray ~= nil and obs.gs_texrender_get_texture(d.ant) or nil
 		if place ~= nil then obs.gs_effect_set_texture(d.p.ant_place, place) end
@@ -524,4 +536,4 @@ info.video_render = function(d, effect)
 end
 
 obs.obs_register_source(info)
-function script_description() return "Filter: a blurred area and a fine line that follow the person." end
+function script_description() return "Filter: a blurred area with floating dust that follows the person." end
