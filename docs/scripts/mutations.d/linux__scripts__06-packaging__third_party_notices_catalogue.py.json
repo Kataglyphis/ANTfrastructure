@@ -142,5 +142,21 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a component written as a plain word would end in a traceback"
+ },
+ {
+  "id": "packaging.licenses-source-per-platform",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        return exact or known.get(\"source\", \"\")\n",
+  "replace": "        return known.get(\"source\", \"\")\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the list would name a project's repository, not the source of the version that ships"
+ },
+ {
+  "id": "packaging.licenses-exact-source",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if SOURCE_LICENSE.search(known[\"spdx\"]) and not names_version(",
+  "replace": "        if False and not names_version(",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package would ship with the address of the project or of another version"
  }
 ]

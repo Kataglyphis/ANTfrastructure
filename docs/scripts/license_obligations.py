@@ -61,6 +61,7 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "Zlib": (KEEP_NOTICE, INCLUDE_TEXT),
     "ZPL-2.1": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-1-Clause": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-Source-Code": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-2-Clause-Views": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-3-Clause-Open-MPI": (KEEP_NOTICE, INCLUDE_TEXT),
     "HPND": (KEEP_NOTICE, INCLUDE_TEXT),
@@ -88,6 +89,8 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "blessing": (),
     # Takuya Ooura's Bessel function: use, copy and modify for any purpose and without fee.
     "LicenseRef-Ooura-Bessel": (),
+    # Gary S. Brown's CRC-32 table: use as desired without restriction.
+    "LicenseRef-Brown-crc32": (),
     "0BSD": (),
     "BSL-1.0": (KEEP_NOTICE, INCLUDE_TEXT),
     "PSF-2.0": (KEEP_NOTICE, INCLUDE_TEXT),

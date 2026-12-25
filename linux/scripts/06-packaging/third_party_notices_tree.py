@@ -30,6 +30,7 @@ from third_party_notices_catalogue import (
     packaged_name,
 )
 from third_party_notices_core import (
+    SOURCE_LICENSE,
     NoticeError,
     native_kind,
     parse_pairs,
@@ -42,6 +43,9 @@ PE_SUFFIXES = (".dll", ".exe", ".pyd")
 COMMON_LICENSE = re.compile(
     r"/usr/share/common-licenses/([A-Za-z0-9](?:[A-Za-z0-9.+_-]*[A-Za-z0-9+])?)"
 )
+
+
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 
 
 @dataclass
@@ -57,6 +61,12 @@ class Component:
     notice: str = ""
     files: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
+
+
+def crate_source(package: dict[str, Any]) -> str:
+    """Where the source of exactly this crate lies; a git source names its repository and commit itself."""
+    name, version, source = package["name"], package["version"], package.get("source") or ""
+    return f"https://static.crates.io/crates/{name}/{name}-{version}.crate" if source == CRATES_IO else source
 
 
 def is_elf(path: Path) -> bool:
@@ -173,6 +183,11 @@ class Stager:
                 entry.get("source", ""),
                 entry.get("notice", ""),
             )
+            named = entry.get("source_version", component.version)
+            if named != component.version:
+                raise NoticeError(
+                    f"{ident}: the license catalogue has the source of {named}, but the package has {component.version}"
+                )
             texts = platform_texts(entry, self.platform)
             if not texts and not component.notice:
                 raise NoticeError(f"{ident}: needs license texts or a notice")
@@ -301,22 +316,31 @@ class Stager:
         ident = f"deb-{package}"
         if ident not in self.components:
             result = subprocess.run(
-                [self.args.dpkg_query, "-W", "-f=${Version}", package],
+                [
+                    self.args.dpkg_query,
+                    "-W",
+                    "-f=${Version} ${source:Package} ${source:Version}",
+                    package,
+                ],
                 check=False,
                 capture_output=True,
                 text=True,
             )
-            if result.returncode != 0 or not result.stdout.strip():
+            version, *source = result.stdout.split() or [""]
+            if result.returncode != 0 or not version:
                 raise NoticeError(f"{package}: dpkg-query has no version")
             copyright_file = self.args.doc_root / package / "copyright"
             data = read_text(copyright_file, package)
             component = Component(
                 ident,
                 package,
-                result.stdout.strip(),
+                version,
                 "see copyright",
                 f"https://packages.ubuntu.com/search?keywords={package}",
-                f"the distribution's {package} source package",
+                # The stand-in of a repository's older test answers with the version alone.
+                f"https://launchpad.net/ubuntu/+source/{'/'.join(source)}"
+                if len(source) == 2
+                else f"the distribution's {package} source package",
             )
             target = self.dest / "third-party" / ident / "copyright"
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -413,7 +437,7 @@ class Stager:
                     package["version"],
                     package.get("license") or "see license files",
                     package.get("repository") or "",
-                    package.get("source") or "",
+                    crate_source(package),
                 )
                 component.files.append(
                     "(in the Cargo dependency graph of this project's Rust static library)"
@@ -429,6 +453,19 @@ class Stager:
                         f"{ident}: Cargo collector returned no license text"
                     )
                 self.components[ident] = component
+
+    def check_sources(self) -> None:
+        """A recipient of GNU, Mozilla or like code must learn where its source lies."""
+        silent = [
+            f"{item.ident} ({item.spdx})"
+            for item in self.components.values()
+            if SOURCE_LICENSE.search(item.spdx) and not item.source
+        ]
+        if silent:
+            raise NoticeError(
+                "components whose license asks for a source address, but the inventory gives none: "
+                + ", ".join(silent)
+            )
 
     def write(self) -> Path:
         """Write the human list and the machine inventory."""
@@ -521,6 +558,7 @@ class Stager:
             )
         self.add_linked()
         self.add_cargo()
+        self.check_sources()
         self.copy_common_licenses()
         return self.write()
 

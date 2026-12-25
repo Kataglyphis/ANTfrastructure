@@ -70,5 +70,21 @@
   "replace": "\"spdx\": \"CDLA-Permissive-2.0\", \"texts\": [\"gst-plugins-rs/ring/LICENSE\"]",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "Mozilla's root certificates would ship without the agreement that must go with them"
+ },
+ {
+  "id": "packaging.licenses-source-of-another-version",
+  "target": "shared/licenses/native-components.json",
+  "find": "\"windows\": \"https://download.gnome.org/sources/glib/2.86/glib-2.86.3.tar.xz\"",
+  "replace": "\"windows\": \"https://download.gnome.org/sources/glib/2.86/glib-2.86.2.tar.xz\"",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "after a move of the version the packages would point to the old source"
+ },
+ {
+  "id": "packaging.licenses-pin-without-reading",
+  "target": "shared/licenses/native-components.json",
+  "find": "\"FFMPEG_VERSION\": \"n9.1\"",
+  "replace": "\"FFMPEG_VERSION\": \"n9.2\"",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a pin could move while the license files of the new version stay unread"
  }
 ]
