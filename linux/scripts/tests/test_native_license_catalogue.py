@@ -240,12 +240,19 @@ class Shipped(unittest.TestCase):
             if pin == "UBUNTU_VERSION":
                 continue
             said = re.compile(rf"(?<![\d.]){re.escape(value.removesuffix('-meson').lstrip('nv'))}(?!\.?\d)")
-            own = lambda proof: bool(said.search(" ".join((proof["version"], proof["url"], proof.get("archive_sha256", "")))))
-            keys = lambda ident, proof: {(ident, repository.match(proof["url"])[0], platform) for platform in proof["platforms"]}
-            sources = {key for ident, proof in self.evidence() if own(proof) for key in keys(ident, proof)}
+            sources: set[tuple[str, str, str]] = set()
+            others: dict[str, set[tuple[str, str, str]]] = {}
+            for ident, proof in self.evidence():
+                found = repository.match(proof["url"])
+                self.assertIsNotNone(found, proof["url"])
+                keys = {(ident, found[0] if found else "", platform) for platform in proof["platforms"]}
+                if said.search(" ".join((proof["version"], proof["url"], proof.get("archive_sha256", "")))):
+                    sources |= keys
+                else:
+                    others.setdefault(proof["url"], set()).update(keys)
             with self.subTest(pin):
                 self.assertTrue(sources, "no file was read at this version")
-                self.assertEqual([proof["url"] for ident, proof in self.evidence() if keys(ident, proof) & sources and not own(proof)], [])
+                self.assertEqual([url for url, keys in others.items() if keys & sources], [])
 
     def test_the_fallback_fonts_are_the_ones_that_a_web_build_fetches(self) -> None:
         lock = (ROOT / FONTS).read_text(encoding="utf-8")
@@ -412,8 +419,9 @@ class Synthetic(unittest.TestCase):
             self.write_catalogue(self.data)
             with self.subTest(exact):
                 code, messages, _ = self.stage(*self.ROWS)
-                self.assertEqual((code, messages), (1, "FAIL: third-party notices: zlib: the license catalogue names no source of the version "
-                                                       f"on windows: {exact or 'no address'}\n"))
+                said = ("FAIL: third-party notices: zlib: the license catalogue names no source of the version "
+                        f"on windows: {exact or 'no address'}\n")
+                self.assertEqual((code, messages), (1, said))
         zlib["sources"] = {"windows": "https://example.org/zlib-1.3.tar.gz"}
         self.write_catalogue(self.data)
         self.assertEqual(self.stage(*self.ROWS)[0], 0)
