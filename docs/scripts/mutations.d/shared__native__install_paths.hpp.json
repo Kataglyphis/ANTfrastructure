@@ -102,5 +102,13 @@
   "replace": "    return detail::module_file(nullptr);",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
   "why": "The handle found for the address must be the one whose file is named."
+ },
+ {
+  "id": "lib.install-paths-no-throwing-call",
+  "target": "shared/native/install_paths.hpp",
+  "find": "std::filesystem::is_directory(path, error) && !error",
+  "replace": "std::filesystem::is_directory(path)",
+  "test": "bash linux/scripts/tests/test-native-headers.sh",
+  "why": "Without exceptions the one-argument overload aborts the program on any OS error but not-found."
  }
 ]

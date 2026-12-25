@@ -26,6 +26,15 @@ cmake_fixture_output() {
   return "${rc}"
 }
 
+# cmake_fixture_siblings <cmake body> <directory body>: the body, then two directories, a and b, that each run the other with SIBLING set to its own name.
+cmake_fixture_siblings() {
+  cmake_fixture_output "$1
+foreach(SIBLING a b)
+  file(WRITE \"\${CMAKE_CURRENT_SOURCE_DIR}/\${SIBLING}/CMakeLists.txt\" [=[$2]=])
+  add_subdirectory(\${SIBLING})
+endforeach()"
+}
+
 # cmake_fixture_joined <text>: the text on one line, since CMake wraps its error blocks at its own width.
 cmake_fixture_joined() {
   printf '%s\n' "$1" | tr '\n' ' ' | tr -s ' '

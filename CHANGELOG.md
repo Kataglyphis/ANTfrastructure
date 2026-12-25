@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — C++ consumers read the shared headers from the submodule
+
+- `cmake/NativeHeaders.cmake` gives the target `kataglyphis_native_headers`. A program that links it includes the headers
+  of `shared/native` by bare name and needs no copies ([using them](shared/native/README.md#using-them)).
+- The hub now grades these headers itself. Its first `quality-report.toml` binds them to the rule against throwing
+  filesystem calls, and `test-native-headers.sh` builds them without exceptions.
+
 ## 2026-12-25 — The shared C++ headers find a library's folder and read UTF-8 paths
 
 - `install_paths::module_directory` gives the folder of the library that holds an address, and `module_path` its file.

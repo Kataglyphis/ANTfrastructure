@@ -155,8 +155,8 @@ allow file both ways, the hub mode and the `run-lint-gates.sh` wiring.
 
 A `kind = "pattern"` row of `quality-report.toml` is counted and reported; with `max` it also
 binds. `linux/scripts/verify_pattern_limits.py --root <repo>` fails when such a row matches more
-often than its `max`, and prints every match as `file:line: text`. An AGENTS.md rule that is one
-pattern ("no `std::cout` in `Src/`") holds by gate this way, not by habit.
+often than its `max`, and prints every match as `file:line: text`. So an AGENTS.md rule that is one
+pattern holds by gate.
 
 ```toml
 [[metric]]
@@ -185,7 +185,7 @@ A C++ tree built without exceptions aborts in a throwing `std::filesystem` overl
 not-found (CON295). A 300-byte path component gives ENAMETOOLONG even as root. The rule catches the one-argument
 throwing overloads, the iterator declaration (`recursive_directory_iterator it(root)`) and a bare
 `current_path()`. The getter `current_path(ec)` passes. AccelerANTgine and BeschleunigerBallett bind their
-`Src/` with it.
+`Src/` with it, and the hub its [C++ headers](../shared/native/README.md#tests).
 
 ```toml
 [[metric]]

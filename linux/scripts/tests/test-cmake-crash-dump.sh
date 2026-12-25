@@ -46,16 +46,12 @@ t_assert_contains "${_out}" "'app' gets no crash reporter" "MinGW must not pass 
 t_assert_contains "${_out}" "SOURCES=[_s-NOTFOUND]" "nothing is compiled that its compiler cannot build"
 
 t_case "a sibling directory whose include the guard skipped still gets the handler"
-_out="$(cmake_fixture_output "set(WIN32 TRUE)
-set(MSVC TRUE)
-foreach(_d a b)
-  file(WRITE \"\${CMAKE_CURRENT_SOURCE_DIR}/\${_d}/CMakeLists.txt\" \"include(\\\"${HUB_CMAKE}/CrashDump.cmake\\\")
-add_executable(app_\${_d})
-kataglyphis_add_crash_dump(app_\${_d})
-get_target_property(_s app_\${_d} SOURCES)
-message(STATUS \\\"SOURCES_\${_d}=[\\\${_s}]\\\")\")
-  add_subdirectory(\${_d})
-endforeach()" | sed -n 's/^-- \(SOURCES_.*\)$/\1/p')"
+_out="$(cmake_fixture_siblings 'set(WIN32 TRUE)
+set(MSVC TRUE)' "include(\"${HUB_CMAKE}/CrashDump.cmake\")
+add_executable(app_\${SIBLING})
+kataglyphis_add_crash_dump(app_\${SIBLING})
+get_target_property(_s app_\${SIBLING} SOURCES)
+message(STATUS \"SOURCES_\${SIBLING}=[\${_s}]\")" | sed -n 's/^-- \(SOURCES_.*\)$/\1/p')"
 t_assert_contains "${_out}" "SOURCES_a=[${SOURCE}]" "the first directory to include the module gets the handler"
 t_assert_contains "${_out}" "SOURCES_b=[${SOURCE}]" "BeschleunigerBallett's Debug compileTestSuite lost the handler this way"
 
