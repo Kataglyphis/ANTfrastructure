@@ -108,8 +108,10 @@ beside its eight X100 cores, and llama.cpp moves its worker threads there by its
 - clang compiles it: binutils 2.46, which the chain's GCC uses, has none of SpacemiT's instructions.
 - The build fails when llama.cpp's configure step did not find the A100 cores' instructions (`IME2`).
 - The programs need a K3. On other riscv64 processors they stop with an illegal instruction.
-- SpacemiT's scratch memory makes them faster. llama.cpp loads `libspine_tcm.so` for it when `LD_LIBRARY_PATH`
-  leads there; the library is SpacemiT's, and the image does not carry it.
+- SpacemiT's scratch memory makes them faster. llama.cpp loads `libspine_tcm.so` for it. The image does not carry this
+  library, because its package names no licence. On the board, `sudo apt install spacemit-tcm` brings it from the package
+  source that SpacemiT's system already has. A program in a container also needs the folder with the library mounted and
+  in its `LD_LIBRARY_PATH`.
 
 Speeds, models and settings: OmniAccelerANT's
 [K3 benchmarks](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md).
