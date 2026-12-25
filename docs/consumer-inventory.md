@@ -102,7 +102,9 @@ token structure can hide equivalent behavior.
 
 The same run inspects each consumer's tracked CI workflows. A detected call to
 `lint-gates.yml` must pass literal `ratchets: true`; a direct `run-lint-gates.sh`
-call must pass `--ratchets`. Disabled or nonfatal calls fail the inventory. The
+call must pass `--ratchets`. `ratchets = true` in the consumer's
+[`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) counts as both,
+for a direct call only without flags of its own. Disabled or nonfatal calls fail the inventory. The
 report lists consumers with no detected call as advisory. Deleting every lint
 call or hiding one behind a wrapper is outside this check; review the advisory
 rows before treating the family as fully covered. To check one local consumer

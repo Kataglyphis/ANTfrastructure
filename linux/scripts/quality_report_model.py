@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 
 SCHEMA_VERSION = 1
@@ -60,6 +61,21 @@ def missing(name: str, unit: str, better: str, klass: str, source: str, reason: 
 def failed(name: str, unit: str, better: str, klass: str, source: str, reason: str) -> Metric:
     """A metric whose collector or input broke; it makes the verdict incomplete."""
     return Metric(name, None, unit, better, klass, source, status=FAILED, reason=reason)
+
+
+def load_config(root: str) -> tuple[dict[str, object], list[str]]:
+    """quality-report.toml, or empty declarations when the repo has none; malformed is a problem."""
+    path = os.path.join(root, "quality-report.toml")
+    if not os.path.isfile(path):
+        return {}, []
+    try:
+        with open(path, "rb") as fh:
+            config = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return {}, [f"quality-report.toml is malformed: {exc}"]
+    if config.get("schema_version", 1) != 1:
+        return {}, ["quality-report.toml schema_version must be 1"]
+    return config, []
 
 
 def git(root: str, *args: str) -> str:

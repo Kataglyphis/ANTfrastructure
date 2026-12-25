@@ -1539,17 +1539,15 @@ root, minus the excluded top-level directories. Its third argument decides what 
 
 The python gate can allow it because it passes **explicit absolute paths**: with no
 paths there is no argument list to fall back from, so there is nothing to run and
-nothing to mis-grade. That distinction is not cosmetic — ANThology is a pure Dart
-package and OxidANT a Rust crate, neither has a single `.py`, and refusing an empty
-Python scope made both lanes exit 1 on every push for a reason nothing in either tree
-could change. A permanently red lane is a tolerated failure by construction.
+nothing to mis-grade. The difference counts: a pure Dart package has no `.py`, and
+refusing an empty Python scope kept its lane red on every push for a reason nothing in
+its tree could change.
 
 ### `run-lint-gates.sh` — the gates over a consumer tree, plus the opt-in ratchets
 
 ```bash
 bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"
-bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --exclude vendor
-bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets --code-dupes-report
+bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --exclude vendor --ratchets
 ```
 
 shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
@@ -1558,17 +1556,14 @@ the shared-config drift check, the consumer pin-forwarding check, the
 [README badges](readme-and-docs-gates.md#readme-badges-readme-badges), the
 [consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes), the
 [doc prose](readme-and-docs-gates.md#doc-prose-doc-prose), the [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits) and mutation
-staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
-— two of them as `run:` blocks inside a workflow, so the gate blocking their
-deploy could not be reproduced locally at all.
+staleness, in one command, every gate running even after one fails.
 
-What the copies carried and this keeps: the `git ls-files` scope (a `**/*.sh`
-glob does not recurse without `globstar`, so it graded the directories somebody
-remembered), the empty-list guards (`lint-shell.sh` with zero file arguments
-falls back to **ANTfrastructure's own** tree and exits 0), and the gitleaks
-self-test — a clean-tree positive control plus a planted-PAT canary matched **by
-path**, which is what tells "the gate ran and found nothing" from "the gate never
-started" and proves the scan root was honoured.
+Every scope comes from `git ls-files`, since a `**/*.sh` glob does not recurse without
+`globstar`. An empty list fails, since `lint-shell.sh` with zero file arguments falls back to
+**ANTfrastructure's own** tree and exits 0. The gitleaks self-test scans a clean tree and a
+planted token, matched **by path**: that tells "found nothing" from "never started".
+
+The flags come from the repository's own [table](#the-lint-gates-table), or from the command line.
 
 `--exclude <dir>` (default `third_party`) drops a vendored top-level directory
 from every scope while KEEPING the tracked plain files directly inside it: those
@@ -1583,10 +1578,6 @@ fresh CI checkout agree. Deleted files, symbolic links, gitlinks and nested
 repositories are not scanned. A tree with no file to scan fails the gate.
 The copy goes under `TMPDIR`, since `mktemp -d` makes it. Where `/tmp` is RAM, large
 tracked assets fill memory. Point `TMPDIR` at a disk there.
-
-The pin *preconditions* the copies carried ("does the pinned `lint-secrets.sh`
-understand a scan root yet?") are gone by construction: this script ships in the
-same commit as the gates it calls.
 
 **Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
 [`crlf-guard`](gate-reports.md#crlf-guard-the-worked-example): no tracked shell script
@@ -1626,8 +1617,7 @@ checkout and `CI` is not set: it names the config line of
 
 **`--agents-drift`** (opt-in) adds
 [`verify_agents_drift.py`](readme-and-docs-gates.md#agents-drift-agents-drift) over the consumer:
-only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it, so only the
-four AI consumers turn it on.
+only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it.
 
 **`--ratchets`** (opt-in, 2026-09-14) adds the eight measurement gates that take
 `--root` — `verify_code_size`, `verify_code_complexity`, `verify_dead_functions`,
@@ -1639,8 +1629,8 @@ describes: the freeze files are read from `<consumer-root>/<gate>.allow`
 `dead-functions.allow`, `comment-size.allow`, `masked-assignments.allow`,
 `trailing-conditional.allow`, `shellcheck-warnings.allow`; `verify_stdout_returns`
 has none). It is opt-in because a tree with no freeze files is red on its first
-run — that first report is what seeds them. Seed, commit, then keep the flag on
-in the wrapper and the workflow.
+run — that first report is what seeds them. Seed, commit, then turn it on in
+[the table](#the-lint-gates-table).
 
 `--code-dupes-report` writes an advisory duplication measurement to ignored
 `logs/code-quality/code-dupes.txt`; the reusable workflow enables and uploads it by
@@ -1648,17 +1638,13 @@ default. `--code-dupes` is a separate fatal gate once copied blocks are removed.
 Neither switch changes the eight `--ratchets` gates or authorizes a new freeze
 budget. `--allow-empty-shell` is an explicit option for repositories with no
 tracked shell files; the default still refuses an empty shell scope.
-The workflow's `workflow-conventions` input (default empty) sets
-`WORKFLOW_CONVENTIONS_GATE` for the run, so a consumer measured clean of a
-convention such as `sha-pin` arms it without changing any other caller's verdict
+The table's `workflow-conventions` arms conventions such as `sha-pin` for a consumer
+measured clean of them, and changes no other caller's verdict
 ([the conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint)).
 
-The step also runs **`docs/scripts/verify_doc_links.py --root`** (2026-09-15),
-which is the ninth gate and the odd one out: it has no freeze file, so there is
-nothing to seed and it is safe the very first time the flag goes on. It grades
-every tracked Markdown page in the consumer — which is what puts a consumer's
-own `README.md` into the cross-reference graph at all — and it runs even when
-the tree carries no shell, because a Dart or Python repo still has pages.
+The step also runs **`docs/scripts/verify_doc_links.py --root`** over every tracked
+Markdown page of the consumer. It has no freeze file, so there is nothing to seed, and
+it runs even when the tree carries no shell.
 **`verify_doc_dupes.py --against-hub --root`** (2026-10-19) runs beside it: a consumer
 page that restates a hub page fails, once the consumer seeds `doc-dupes-hub.allow`
 ([how it decides](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
@@ -1677,6 +1663,33 @@ The Python gates run under `PREFLIGHT_PYTHON` when it is set (the same contract
 `preflight.sh` and `lint-workflows.sh` document) and probe the interpreter first:
 on a Windows host plain `python3` is the Microsoft Store stub, and the probe
 names the fix instead of letting a gate die inside its Python step.
+
+### The `[lint-gates]` table
+
+A repository writes its flags once, in its `quality-report.toml`:
+
+```toml
+[lint-gates]
+ratchets = true
+agents-drift = true
+workflow-conventions = ["sha-pin"]
+```
+
+A call without flags reads them there. So the [git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference),
+the reusable `lint-gates.yml` and a call by hand run the same gates.
+
+- The flags `ratchets`, `agents-drift`, `code-dupes` and `allow-empty-shell` take true or false.
+- `exclude` lists top-level directories and replaces the default, `["third_party"]`.
+- `workflow-conventions` lists the names for `WORKFLOW_CONVENTIONS_GATE`. A value set outside wins,
+  and `0` turns them off.
+
+An unknown key, a wrong value or a misspelled name like `[lint_gates]` stops the run with exit
+code 2. One of these flags on the command line replaces the whole table, and the run says so. `--staged`,
+`--index` and `--code-dupes-report` do not.
+
+`lint-gates.yml` fails when its caller passes one of these inputs beside a table, or when the
+pinned hub is too old to read it. `submodules`, `hub-checkout`, `script-suites`, `code-dupes-report`
+and `runner` stay inputs.
 
 ### The staged checks (`--staged`)
 

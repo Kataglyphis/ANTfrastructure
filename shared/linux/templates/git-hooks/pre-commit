@@ -13,7 +13,7 @@ case "${_index}" in '' | /* | [A-Za-z]:[/\\]*) ;; *) _index="${_root}/${_index}"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 cd "${_root}"
 
-# The repo's own wrapper carries its flags; the bare aggregator knows none of them.
+# A wrapper may name its own flags; the bare aggregator reads them from quality-report.toml's [lint-gates].
 _container=scripts/linux/run-in-container.sh
 if [ -f scripts/linux/run-lint-gates.sh ]; then
   _gates=(scripts/linux/run-lint-gates.sh --staged)

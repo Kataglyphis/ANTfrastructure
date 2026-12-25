@@ -204,8 +204,9 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 | `backlog-lai` | an open `LAI-` ID of the pinned hub's [`language-ai.md`](language-ai.md) missing from `BACKLOG.md`, for the repo its letter maps to (A AccelerANTgine, O OxidANT, P OrchestrANT, F OmniAccelerANT, from the `origin` remote's name) |
 | `parity-*` | a consumer's parity manifest or support matrix page that breaks [the parity rules](#parity-manifest-parity) |
 
-- **Where it runs.** In the four AI consumers through `run-lint-gates.sh --agents-drift` and
-  `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
+- **Where it runs.** In a consumer whose
+  [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) has
+  `agents-drift = true`, off for every other. Here as the preflight slug
   `agents-drift`, which only runs `duplicate-line` over the hub's `AGENTS.md`.
 - **Moving a list out of `AGENTS.md`.** A consumer may keep the lists of sections 1 and 5 on a docs page:
 
@@ -264,7 +265,7 @@ count; pairs inside either tree are the plain mode's, which also pairs two parag
 markup, not prose, so the badge row every family README opens with matches nothing; so is
 everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 
-- **Where it runs.** In every consumer, through `run-lint-gates.sh --ratchets`. Never in the hub,
+- **Where it runs.** In every consumer, with the ratchets of `run-lint-gates.sh`. Never in the hub,
   which is the reference: `--against-hub` without a consumer `--root` exits 2.
 - **Off until seeded.** Without `<root>/doc-dupes-hub.allow` it says so, reads nothing and exits 0,
   so a hub git cannot list (the mutation mirror) never fails it; `--report` lists what it would

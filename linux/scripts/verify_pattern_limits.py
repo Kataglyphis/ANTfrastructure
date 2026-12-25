@@ -12,7 +12,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_scope
-from quality_report import load_config
+from quality_report_model import load_config
 from quality_report_text import pattern_hits
 from quality_report_tree import Context
 

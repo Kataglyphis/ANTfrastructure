@@ -347,9 +347,10 @@ to happen.
 
 **`sha-pin` has no census.** It reports and passes wherever it is not armed, with
 no CENSUS row needed, so a consumer that never pinned its actions keeps its verdict.
-The hub's preflight arms it, and the reusable `lint-gates.yml` arms it for a caller
-that passes `workflow-conventions: sha-pin`; ANTfrastructure, AccelerANTgine,
-OxidANT, OrchestrANT and OmniAccelerANT are measured clean and armed. It grades
+The hub's preflight arms it, and `lint-gates.yml` arms it for a repository that lists it in
+`workflow-conventions` ([where](shared-script-libraries.md#the-lint-gates-table));
+ANTfrastructure, AccelerANTgine, OxidANT, OrchestrANT and OmniAccelerANT are measured clean and
+armed. It grades
 step and job-level `uses:` in workflows and in `.github/actions/*/action.yml`. It
 does not check what a pinned commit contains, nor actions or images a `run:` block
 fetches. Suite: `linux/scripts/tests/test-workflow-sha-pin.sh`.

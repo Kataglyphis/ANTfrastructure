@@ -427,7 +427,7 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
 - `[[output]]` rows (`kind` benchmark, golden or latency, `path`, optional `artifact`): recorded
   in `declared` for other readers.
 - `[[artifact]]` rows: `name`, `kind`, `path` glob, optional `artifact` name
-  glob and `workflow` file. The kinds are these. `junit` gives
+  glob and `workflow` file. `junit` gives
   `tests_passed.<name>` and `tests_skipped.<name>`. `coverage` takes `format`
   `cobertura`, `lcov` or `json` (coverage.py, llvm-cov or gcovr summary), and
   gives `line_coverage.<name>` and `branch_coverage.<name>`. `mutation` gives
@@ -441,12 +441,13 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
   `include` and `exclude` globs, set-valued) or `kind = "ruff"` (the locked Ruff over `paths`
   with `config` overrides). A pattern row with `max` is also a gate:
   [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits).
+- `[lint-gates]`: [the flags of `run-lint-gates.sh`](shared-script-libraries.md#the-lint-gates-table).
 
 An artifact source is read from the checkout first. Otherwise, unless `--offline`, the GitHub CLI
 downloads the newest matching artifact of a run at the same SHA. No file, no run or no login
 gives `not-collected`, never 0 and never held. A download the artifact store refuses is tried
 three times, 5 s apart (`quality_report_github.download`); one that still fails leaves the
-verdict `incomplete`, as before. An API lookup is not tried again.
+verdict `incomplete`. An API lookup is not tried again.
 
 **Output and exit status.** Exactly one
 `quality-report: verdict=<ok|regressed|incomplete> regressed=<n> improved=<n> metrics=<n>` line,

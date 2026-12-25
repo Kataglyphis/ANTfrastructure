@@ -34,6 +34,10 @@
   hand.
 - The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push
   then stops a running check on `develop`. OxidANT and jotrockenmitlocken must correct theirs before their next hub pin.
+- `run-lint-gates.sh` without flags reads them from the `[lint-gates]` table of `quality-report.toml`, so the git hooks,
+  CI and a call by hand run the same gates. Four repositories without a wrapper can now give their push hook the checks
+  that CI runs. A misspelled key stops the run, and a call with flags works as before
+  ([the table](docs/shared-script-libraries.md#the-lint-gates-table)).
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

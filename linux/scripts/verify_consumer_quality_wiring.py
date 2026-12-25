@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import gate_scope
+import lint_gates_table
 from verify_workflow_conventions import ParseError, line_of, load_yaml, value
 
 HUB_ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +18,8 @@ SCRIPT = "run-lint-gates.sh"
 BLOCK_RUN = re.compile(r"^\s*(?:-\s+)?run:\s*([|>])[-+0-9]*\s*(?:#.*)?$")
 SPLIT_COMMAND = re.compile(r"&&|\|\||;")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z_0-9]*=")
+# One of these on a direct call replaces the consumer's [lint-gates] table.
+TABLE_FLAGS = frozenset({"--exclude", *(f"--{name}" for name in lint_gates_table.SWITCHES)})
 
 
 def _run_text(path: Path, step: dict) -> str:
@@ -78,21 +81,30 @@ def _nonfatal(node: dict) -> bool:
     return value(node, "continue-on-error") == "true"
 
 
-def _grade_reusable(rel: str, name: str, job: dict, at: int,
+def _table_ratchets(root: Path, failures: list[str]) -> bool:
+    """Whether the consumer's [lint-gates] table turns the ratchets on for a call without flags."""
+    try:
+        return "--ratchets" in lint_gates_table.entries(str(root))
+    except gate_scope.ScopeError as exc:
+        failures.append(str(exc))
+        return False
+
+
+def _grade_reusable(rel: str, name: str, job: dict, at: int, table: bool,
                     witnesses: list[str], failures: list[str]) -> None:
     uses = value(job, "uses", "")
     if not isinstance(uses, str) or not uses.startswith(REUSABLE):
         return
     where = f"{rel}:{line_of(job, 'uses', at)} job {name}"
-    ratchets = value(value(job, "with", {}), "ratchets")
+    ratchets = value(value(job, "with", {}), "ratchets", "true" if table else None)
     if ratchets != "true" or _inactive(job) or _nonfatal(job):
-        failures.append(
-            f"{where}: reusable lint call needs ratchets: true and a fatal, enabled job")
+        failures.append(f"{where}: reusable lint call needs ratchets: true, as its input or in the "
+                        "[lint-gates] table, and a fatal, enabled job")
     else:
         witnesses.append(f"{where}: reusable lint with ratchets: true")
 
 
-def _grade_steps(path: Path, rel: str, name: str, job: dict,
+def _grade_steps(path: Path, rel: str, name: str, job: dict, table: bool,
                  witnesses: list[str], failures: list[str]) -> None:
     steps = value(job, "steps", [])
     if not isinstance(steps, list):
@@ -102,15 +114,16 @@ def _grade_steps(path: Path, rel: str, name: str, job: dict,
             continue
         for argv in _direct_calls(_run_text(path, step)):
             where = f"{rel}:{line_of(step, 'run')} job {name}"
-            if "--ratchets" not in argv or _inactive(job) or _inactive(step) or \
+            ratchets = "--ratchets" in argv or (table and TABLE_FLAGS.isdisjoint(argv))
+            if not ratchets or _inactive(job) or _inactive(step) or \
                     _nonfatal(job) or _nonfatal(step):
-                failures.append(
-                    f"{where}: direct lint call needs --ratchets and a fatal, enabled step")
+                failures.append(f"{where}: direct lint call needs --ratchets, or no flag and the "
+                                "[lint-gates] table, and a fatal, enabled step")
             else:
-                witnesses.append(f"{where}: direct lint with --ratchets")
+                witnesses.append(f"{where}: direct lint with the ratchets")
 
 
-def _grade_workflow(path: Path, rel: str, doc: dict,
+def _grade_workflow(path: Path, rel: str, doc: dict, table: bool,
                     witnesses: list[str], failures: list[str]) -> None:
     jobs = value(doc, "jobs", {})
     if not isinstance(jobs, dict):
@@ -118,8 +131,8 @@ def _grade_workflow(path: Path, rel: str, doc: dict,
     for name, (job, at) in jobs.items():
         if not isinstance(job, dict):
             continue
-        _grade_reusable(rel, name, job, at, witnesses, failures)
-        _grade_steps(path, rel, name, job, witnesses, failures)
+        _grade_reusable(rel, name, job, at, table, witnesses, failures)
+        _grade_steps(path, rel, name, job, table, witnesses, failures)
 
 
 def _mentions_quality(path: Path) -> bool:
@@ -134,6 +147,7 @@ def _mentions_quality(path: Path) -> bool:
 def inspect(root: Path, tracked: list[str]) -> tuple[list[str], list[str]]:
     """Return (working call witnesses, failures) for a declared consumer."""
     witnesses, failures = [], []
+    table = _table_ratchets(root, failures)
     workflows = sorted(rel for rel in tracked if rel.startswith(".github/workflows/")
                        and rel.count("/") == 2 and rel.endswith((".yml", ".yaml")))
     for rel in workflows:
@@ -147,7 +161,7 @@ def inspect(root: Path, tracked: list[str]) -> tuple[list[str], list[str]]:
             if _mentions_quality(path):
                 failures.append(f"{rel}: cannot parse tracked workflow with a lint call ({exc})")
             continue
-        _grade_workflow(path, rel, doc, witnesses, failures)
+        _grade_workflow(path, rel, doc, table, witnesses, failures)
     return witnesses, failures
 
 

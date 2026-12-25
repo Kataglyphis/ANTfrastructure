@@ -904,13 +904,14 @@ there too, and the repo's bootstrap checks out the submodule or stops with its
 `git submodule update` hint. A clone that moves sets the line again.
 
 That directory holds a `pre-commit` and a `pre-push`. Each calls the repo's own
-`scripts/linux/run-lint-gates.sh` when the repo has one, so the flags that wrapper passes
-(`--ratchets`, `--agents-drift`, `--exclude`) apply, and the bare
-`run-lint-gates.sh <root>` only when it has none. The wrapper must pass its arguments on (`"$@"`).
+`scripts/linux/run-lint-gates.sh` when the repo has one, and else the bare
+`run-lint-gates.sh <root>`. Both read the flags from the repo's
+[`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table).
+A wrapper names no flag of its own and must pass its arguments on (`"$@"`).
 
 | Hook | Runs | Measured 2026-11-12 and 2026-11-13 on a Raspberry Pi 5 |
 |---|---|---|
-| `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only when the wrapper passes `--ratchets`) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
+| `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only with the ratchets on) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
 | `pre-push` | `<wrapper>`, the full gates, then `scripts/linux/pre-push-checks.sh` when the repo has that file | 127 to 188 s in the clone of OxidANT and 47 to 84 s in the one of OrchestrANT, beside other builds |
 
 **Both hooks run their gates in the CI image** when the repo has `scripts/linux/run-in-container.sh`.
@@ -965,7 +966,7 @@ clone has that framework's hooks or these, not both.
 Both files are tracked executable. Git skips a hook that is not, and says only
 `hint: The '…/pre-commit' hook was ignored because it's not set as executable.`
 
-The hooks are **not** a `shared-assets.manifest` row: a copied hook is a fork nobody re-syncs, and
+The hooks are not a `shared-assets.manifest` row: a copied hook is a fork nobody re-syncs, and
 a stale hook is invisible because it keeps passing. The hub's own versioned hooks under
 `linux/host-config/git-hooks/` are a different pair: they `cd` into the hub layout, gate this
 repository's internals, and stay hub-only.
@@ -987,18 +988,18 @@ that does not call one its tree needs:
    drift check, the consumer pin-forwarding check, the README length and badges, and the stale-recipe
    check of item 7, the linters from pinned and SHA-verified binaries:
    [`shared-script-libraries.md`](shared-script-libraries.md) § run-lint-gates.sh.
-   Keep a ~5-line `scripts/linux/run-lint-gates.sh` wrapper so the dev-box command and the CI step
-   are the same string, and call the reusable lane from CI:
+   Call the reusable lane from CI:
    `jobs: lint: uses: Kataglyphis/ANTfrastructure/.github/workflows/lint-gates.yml@develop`
-   (inputs: `exclude`, `submodules`, `hub-checkout` for a consumer without a submodule,
-   `allow-empty-shell` for a repo with no tracked shell). Add
-   `--ratchets` (the lane's `ratchets: true`) once the eight `<gate>.allow` freeze files are seeded
-   and committed; that switches on the measurement gates (code size, complexity, dead functions,
+   (inputs: `submodules`, `hub-checkout` for a consumer without a submodule, `script-suites`).
+   The flags stand once, in the
+   [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) of `quality-report.toml`,
+   which the lane, the git hooks and a call by hand read. Set `ratchets = true` there once the
+   eight `<gate>.allow` freeze files are seeded and committed; that switches on the measurement gates (code size, complexity, dead functions,
    comment size, stdout returns, masked declarations, trailing conditionals, shellcheck warnings)
    over the consumer's own shell. The same step grades the consumer's pages against the hub's
    (`doc-dupes --against-hub`), off until `doc-dupes-hub.allow` is committed.
    The lane uploads a duplication report from ignored `logs/code-quality/` by default;
-   `code-dupes: true` makes the same scanner fatal once findings are removed.
+   `code-dupes = true` makes the same scanner fatal once findings are removed.
 3. **The pin suite.** `Submodule.Pins.Tests.ps1` asserts every submodule sits at its recorded,
    remotely reachable commit; consumers call
    `uses: Kataglyphis/ANTfrastructure/.github/workflows/submodule-pins.yml@develop`
@@ -1064,7 +1065,7 @@ Still hub-only: the hub's own git hooks; consumers get the pair of § 8
 - [ ] A C++ consumer's presets inherit the hub's bases, and the presets suite runs (§ 9)
 - [ ] No consumer copy of anything that exists upstream (check before writing) — the manifest drift gate and the lint aggregator of § 9 are the mechanism
 - [ ] `.antfrastructure-shared.manifest` declared; `sync-shared-config.sh --check` green
-- [ ] `run-lint-gates.sh` wired as a wrapper and as the reusable `lint-gates.yml` lane; ratchets on with freeze files committed
+- [ ] The `lint-gates.yml` lane called, its flags in the `[lint-gates]` table; ratchets on with freeze files committed
 - [ ] `code-quality-report.yml` wired; `/logs/` ignored; `python-static.yml` and `python-refactor.yml` wired when Python is tracked
 - [ ] PowerShell quality and mutation workflows wired when those languages and recipes are present
 - [ ] `submodule-pins.yml` lane called (any repo with a submodule; `hub-checkout: true` if the hub is separate)
