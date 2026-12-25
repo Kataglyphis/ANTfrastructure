@@ -38,6 +38,11 @@
 - New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
 - OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
 
+## 2026-12-25 — `Add-SshHostKey.ps1` lets this machine into another host
+
+- One password, then every later login from this machine works by key, on Windows and Linux hosts. Used once, on a Windows 11 host
+  with a Microsoft account; the Linux half has not run yet.
+
 ## 2026-12-25 — A hung WSLService restarts without a restart of Windows
 
 - Dozens of `wsl.exe` calls from the unit suites piled up while WSL was down for a disk repair, and `WSLService` stopped
