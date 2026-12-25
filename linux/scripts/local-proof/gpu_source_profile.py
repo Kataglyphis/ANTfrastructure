@@ -28,9 +28,9 @@ REPAIR_CHANGES = {HIP, 'linux/scripts/local-proof/launch-normal-gpu.py',
 BACKEND_REPAIR_HASHES = {
     'linux/scripts/local-proof/proof_profiles.py': 'd1887350ebff052ff8cae43be5d8dced431424279739f3ee643bfcaf6c4e6b5d',
     'linux/scripts/03-media/build/migraphx/stage-backend-install.py': 'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012',
-    'linux/scripts/06-packaging/media-payloads.sh': '70950e1c7457e20216d38efcf4dd52f3fe95a9aafcd221d310917c53d4dd6c0a',
+    'linux/scripts/06-packaging/media-payloads.sh': '84729c349dd16f62c4b01d0c2e311e9be252570008a3160fa29fee9bef008b54',
     'linux/Dockerfile.amd': '330f1a8dd22db8f8f3e611978392e82b8ba8fda6b8de2ca00cb264aa4fa81963',
-    'linux/Dockerfile.package': 'e6c2781aecc757dc7887f45cfbb654ba26c7cf09470b5a218b1d539795b2ff6e',
+    'linux/Dockerfile.package': '2fe7924d5256dfc37efee8439167720482b6be57f64521b1252cacf46efe694b',
 }
 RUNTIME_REPAIR_HASHES = {
     **BACKEND_REPAIR_HASHES,

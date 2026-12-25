@@ -32,6 +32,8 @@
   `spacemit-ep-deps.txt` loses its address, so the build cannot download one that nobody checked.
 - `libspert.so.1` is SpacemiT's finished file without published source; the owner agreed to ship it. The image adds the
   licence text of the mimalloc inside it.
+- `gpu_source_profile.py` takes the new hashes of `Dockerfile.package` and `media-payloads.sh`. They gained a variable
+  that is empty on amd64 and arm64, and the row of the plugin's folder, which is empty there too.
 
 ## 2026-12-25 — The mutation gate's shards are even again
 
