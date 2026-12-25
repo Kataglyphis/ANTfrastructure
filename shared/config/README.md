@@ -100,7 +100,7 @@ the repo root, like every consumer's), so refresh it with the same `-Write`
 run. `linux/scripts/preflight.sh` (slug `shared-config`) goes red when it drifts
 from — or goes missing against — the canonical file here. It declares what it
 takes the same way every consumer does, in the root
-`.antfrastructure-shared.manifest`; there is no `-Ignore` call left anywhere.
+`.antfrastructure-shared.manifest`.
 
 ## MISSING is not DRIFTED
 
@@ -339,21 +339,24 @@ The bash half runs in CI, since no hub Linux image ships pwsh.
 `test-shared-config-sync.sh` pins it to the verdicts, exit codes and modes the two
 share. Only OmniAccelerANT's `linux-x64.yml` runs the PowerShell half too.
 
-`ort-plugin-registration-native` copies the single native header into a consumer's
-compile include tree. Keep it exact and use the API table/environment that own the
-sessions; the lifecycle and error contract is in
+## The C++ headers
+
+[Linking them](../native/README.md#using-them) avoids copies.
+
+`ort-plugin-registration-native` includes `install-paths-native` and `utf8-path-native`, so keep all
+three in one folder. Use the API table/environment that own the sessions; lifecycle and errors are in
 [the consumer image contract](../../docs/consumer-image-contract.md#amds-plugin-migraphx-ep).
 
 `install-paths-native` tells a C++ program where its files are. It finds the program's own
 folder and the install root beside it. The consumer names the marker folder, such as `Resources`.
 That root comes before the working directory. It also gives the per-user cache and log folders:
-`%LOCALAPPDATA%` on Windows, XDG elsewhere. A relative XDG value counts as unset. The consumer
-passes its app name. `test-install-paths.sh` checks it as C++17 with fatal warnings.
+`%LOCALAPPDATA%` on Windows, XDG elsewhere. A relative XDG value counts as unset. The consumer passes
+its app name. `module_directory` gives the folder of the library that holds an address.
 
 `utf8-path-native` turns a path into UTF-8 text or bytes, for a log line, GLib or a Rust bridge.
 On Windows `path::string()` gives the ANSI code page instead, and without exceptions MSVC aborts on
-a name that code page cannot hold. `narrow_path` gives that ANSI name only when it exists, for an
-API that takes `char` only. `test-utf8-path.sh` checks it as C++17 and C++23.
+a name that page cannot hold. `path_from_utf8` is the way back and never throws. `narrow_path`
+gives the ANSI name only when it exists, for an API that takes `char` only.
 
 `usable-cpus-native` counts the CPUs a thread rule may use, as `shared/contracts/usable-cpus.json`
 defines them. It reads the affinity mask and, on Linux, every cgroup v2 quota up to the root.

@@ -34,6 +34,40 @@
 - The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
 - CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
 
+## 2026-12-25 — C++ consumers read the shared headers from the submodule
+
+- `cmake/NativeHeaders.cmake` gives the target `kataglyphis_native_headers`. A program that links it includes the headers
+  of `shared/native` by bare name and needs no copies ([using them](shared/native/README.md#using-them)).
+- The hub now grades these headers itself. Its first `quality-report.toml` binds them to the rule against throwing
+  filesystem calls, and `test-native-headers.sh` builds them without exceptions.
+
+## 2026-12-25 — The shared C++ headers find a library's folder and read UTF-8 paths
+
+- `install_paths::module_directory` gives the folder of the library that holds an address, and `module_path` its file.
+- `utf8_paths::path_from_utf8` turns UTF-8 text into a path and never throws. On Windows `std::filesystem::path` reads
+  such text as the ANSI code page.
+- `ort_plugin_eps.hpp` uses both headers instead of its own code. A copy of it now needs `install_paths.hpp` and
+  `utf8_path.hpp` beside it. Its error texts are UTF-8, so a root outside the ANSI code page no longer aborts the program.
+
+## 2026-12-25 — The shared C++ headers are tested on Windows too
+
+- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with `clang-cl` and fatal warnings and
+  runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
+  ([tests](shared/native/README.md#tests)).
+- The drivers now cover the ANSI code page, the CPU mask and a file name too long to ask for.
+
+## 2026-12-25 — The lists of reserved Windows file names are complete
+
+- `file_read.hpp` now refuses `conin$`, `conout$` and a port numbered with a superscript 1, 2 or 3 as well. Windows
+  opens each as a device, and a read of one never ends.
+- `gpu_artifact_receipt.py` no longer accepts a package named `COM0` or `LPT0`.
+
+## 2026-12-25 — One copy of the rule against throwing filesystem calls
+
+- A pattern row of `quality-report.toml` takes `use = "cxx-throwing-filesystem"` in place of the long regex. The hub
+  keeps the rule and its tests ([named rules](docs/shell-and-container-gates.md#pattern-limits-pattern-limits)).
+- A row with both keys, with neither, or with an unknown rule fails, so a typo cannot pass a tree.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

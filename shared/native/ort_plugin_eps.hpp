@@ -2,7 +2,9 @@
 #ifndef ANT_INFRASTRUCTURE_ORT_PLUGIN_EPS_HPP
 #define ANT_INFRASTRUCTURE_ORT_PLUGIN_EPS_HPP
 
-#include <cstdlib>
+#include "install_paths.hpp"
+#include "utf8_path.hpp"
+
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -13,15 +15,6 @@
 #include <system_error>
 #include <utility>
 #include <vector>
-
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
 
 struct OrtEnv;
 struct OrtEpDevice;
@@ -42,25 +35,6 @@ inline constexpr PluginLibrary migraphx{ "MIGraphX", "ORT_AMDGPU_EP_ROOT", "libm
 
 namespace detail {
 
-    inline auto environment_path(std::string_view name) -> std::filesystem::path
-    {
-#ifdef _WIN32
-        // clang-cl -Werror rejects the deprecated _wgetenv; the Win32 call reads the same block.
-        const std::wstring variable(name.begin(), name.end());
-        const DWORD size = ::GetEnvironmentVariableW(variable.c_str(), nullptr, 0);
-        if (size == 0) { return {}; }
-        std::wstring value(size, L'\0');
-        const DWORD written = ::GetEnvironmentVariableW(variable.c_str(), value.data(), size);
-        if (written == 0 || written >= size) { return {}; }
-        value.resize(written);
-        return std::filesystem::path{ value };
-#else
-        const std::string variable(name);
-        const auto *value = std::getenv(variable.c_str());
-        return value == nullptr ? std::filesystem::path{} : std::filesystem::path{ value };
-#endif
-    }
-
     inline auto canonical_module(const std::filesystem::path &candidate, bool advertised, std::string &error)
       -> std::optional<std::filesystem::path>
     {
@@ -73,11 +47,11 @@ namespace detail {
                 && entry.type() != std::filesystem::file_type::symlink) {
                 return std::nullopt;
             }
-            error = "Cannot resolve plugin module " + candidate.string() + ": " + status.message();
+            error = "Cannot resolve plugin module " + utf8_paths::utf8_text(candidate) + ": " + status.message();
             return std::nullopt;
         }
         if (!std::filesystem::is_regular_file(resolved, status) || status) {
-            error = "Plugin module is not a regular file: " + resolved.string();
+            error = "Plugin module is not a regular file: " + utf8_paths::utf8_text(resolved);
             return std::nullopt;
         }
         return resolved;
@@ -90,28 +64,28 @@ inline auto plugin_library_path(const PluginLibrary &plugin,
   std::string &error) -> std::optional<std::filesystem::path>
 {
     error.clear();
-    const auto root = detail::environment_path(plugin.root_variable);
+    const auto root = install_paths::environment_path(plugin.root_variable).value_or(std::filesystem::path{});
     const bool advertised = !root.empty();
 #ifdef _WIN32
-    const auto filename = std::filesystem::path(plugin.windows_filename);
+    const auto filename = utf8_paths::path_from_utf8(plugin.windows_filename);
 #else
-    const auto filename = std::filesystem::path(plugin.linux_filename);
+    const auto filename = utf8_paths::path_from_utf8(plugin.linux_filename);
 #endif
     if (!advertised) {
         if (bundled_directory.empty()) { return std::nullopt; }
         if (!bundled_directory.is_absolute()) {
-            error = "Bundled ORT directory must be absolute: " + bundled_directory.string();
+            error = "Bundled ORT directory must be absolute: " + utf8_paths::utf8_text(bundled_directory);
             return std::nullopt;
         }
         return detail::canonical_module(bundled_directory / filename, false, error);
     }
     if (!root.is_absolute()) {
-        error = std::string(plugin.root_variable) + " must be an absolute directory: " + root.string();
+        error = std::string(plugin.root_variable) + " must be an absolute directory: " + utf8_paths::utf8_text(root);
         return std::nullopt;
     }
     std::error_code status;
     if (!std::filesystem::is_directory(root, status) || status) {
-        error = std::string(plugin.root_variable) + " is not a directory: " + root.string();
+        error = std::string(plugin.root_variable) + " is not a directory: " + utf8_paths::utf8_text(root);
         return std::nullopt;
     }
 #ifdef _WIN32
@@ -130,32 +104,13 @@ inline auto owning_library_directory(const void *address, std::string &error) ->
         error = "The owning ONNX Runtime API address is missing";
         return std::nullopt;
     }
-    std::filesystem::path library;
-#ifdef _WIN32
-    HMODULE module = nullptr;
-    if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-          reinterpret_cast<LPCWSTR>(address),
-          &module)) {
+    const auto library = install_paths::module_path(address);
+    if (!library) {
         error = "Cannot locate the owning ONNX Runtime module";
         return std::nullopt;
     }
-    std::vector<wchar_t> filename(32768);
-    const auto length = ::GetModuleFileNameW(module, filename.data(), static_cast<DWORD>(filename.size()));
-    if (length == 0 || length >= filename.size()) {
-        error = "Cannot read the owning ONNX Runtime module path";
-        return std::nullopt;
-    }
-    library = std::wstring(filename.data(), length);
-#else
-    Dl_info information{};
-    if (::dladdr(address, &information) == 0 || information.dli_fname == nullptr) {
-        error = "Cannot locate the owning ONNX Runtime module";
-        return std::nullopt;
-    }
-    library = information.dli_fname;
-#endif
     std::error_code status;
-    const auto resolved = std::filesystem::canonical(library, status);
+    const auto resolved = std::filesystem::canonical(*library, status);
     if (status) {
         error = "Cannot resolve the owning ONNX Runtime module: " + status.message();
         return std::nullopt;
@@ -265,7 +220,8 @@ template<typename Api> class PluginRegistry
         const auto previous = registered_.find(name);
         if (previous != registered_.end()) {
             if (previous->second == *path) { return true; }
-            error = name + " is already registered from " + previous->second.string() + ", refusing " + path->string();
+            error = name + " is already registered from " + utf8_paths::utf8_text(previous->second) + ", refusing "
+                    + utf8_paths::utf8_text(*path);
             return false;
         }
         if (reuse_existing) {

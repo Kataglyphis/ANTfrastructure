@@ -1,0 +1,12 @@
+# The hub's own quality-report declarations; verify_pattern_limits.py binds the rows with max.
+schema_version = 1
+
+# Consumers compile these headers without exceptions, where a throwing overload aborts; the excluded one throws by design.
+[[metric]]
+name = "throwing_filesystem_calls"
+kind = "pattern"
+use = "cxx-throwing-filesystem"
+unit = "lines"
+include = ["shared/native/*.hpp"]
+exclude = ["shared/native/ort_tensor_io.hpp"]
+max = 0

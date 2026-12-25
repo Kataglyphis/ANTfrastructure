@@ -201,6 +201,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |
 | CMake modules and sanitizers | [`../cmake/README.md`](../cmake/README.md) |
+| The shared C++ headers: linking them, their tests | [`../shared/native/README.md`](../shared/native/README.md) |
 | The Flutter web shell | [`../shared/web/README.md`](../shared/web/README.md) |
 | PowerShell modules, resolved through `Resolve-BuildModule.ps1` | `windows/scripts/modules/` |
 | Bash libraries and Python CI drivers | `linux/scripts/lib/`, `linux/scripts/01-core/`, `linux/scripts/02-toolchain/python/` |

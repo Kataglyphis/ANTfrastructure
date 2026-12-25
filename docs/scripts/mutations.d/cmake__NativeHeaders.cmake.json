@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.native-headers-are-system",
+  "target": "cmake/NativeHeaders.cmake",
+  "find": " SYSTEM INTERFACE ",
+  "replace": " INTERFACE ",
+  "test": "bash linux/scripts/tests/test-native-headers.sh",
+  "why": "A consumer's -Werror and clang-tidy would grade the hub's headers."
+ },
+ {
+  "id": "lib.native-headers-once-per-build",
+  "target": "cmake/NativeHeaders.cmake",
+  "find": "include_guard(GLOBAL)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-headers.sh",
+  "why": "A second directory that includes the module would define the target again, which stops the configure."
+ },
+ {
+  "id": "lib.native-headers-folder",
+  "target": "cmake/NativeHeaders.cmake",
+  "find": "/../shared/native\"",
+  "replace": "/../shared\"",
+  "test": "bash linux/scripts/tests/test-native-headers.sh",
+  "why": "Consumers include the headers by bare name, so the folder itself must be on the path."
+ }
+]
