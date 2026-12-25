@@ -30,11 +30,17 @@ class Variant(NamedTuple):
 
 
 def variants(contract: Path = CONTRACT) -> dict[str, Variant]:
-    """Return every variant by its name."""
+    """Return every variant by its name, or raise for a table that this reader does not understand whole."""
     data = json.loads(contract.read_text(encoding="utf-8"))
-    if data["schema_version"] != 1:
+    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
         raise ValueError(f"unknown schema of {contract}")
-    return {row.name: row for row in (Variant(**entry) for entry in data["variants"])}
+    rows = [Variant(**entry) for entry in data["variants"]]
+    if not rows or not all(isinstance(fact, str) and fact for row in rows for fact in row):
+        raise ValueError(f"{contract} has no rows, or a fact that is no text")
+    known = {row.name: row for row in rows}
+    if len(known) != len(rows):
+        raise ValueError(f"{contract} names a variant twice")
+    return known
 
 
 def variant(name: str) -> Variant:

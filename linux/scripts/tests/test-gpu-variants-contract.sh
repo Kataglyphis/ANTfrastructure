@@ -3,7 +3,7 @@
 set -u
 # shellcheck source=linux/scripts/tests/test-harness.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-harness.sh"
-# test-deps: shared/contracts/gpu-variants.json shared/config/image-consumer-lanes.json shared/python/gpu_artifact_receipt.py
+# test-deps: shared/contracts/gpu-variants*.json shared/config/image-consumer-lanes.json shared/python/gpu_artifact_receipt.py
 root="${_T_SCRIPTS}/../.."
 
 t_case 'the contract, the receipts and the published tags name the same variants'

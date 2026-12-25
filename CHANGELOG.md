@@ -179,7 +179,8 @@
 ## 2026-12-25 — One table of the GPU variants
 
 - `shared/contracts/gpu-variants.json` holds platform, architecture, vendor, image tag and provider of each GPU variant.
-  Python, Bash and PowerShell each have a small reader ([how](docs/gpu-hand-receipts.md#the-gpu-variants)).
+  Python, Bash and PowerShell each have a small reader ([how](docs/gpu-hand-receipts.md#the-gpu-variants)). All of them
+  refuse the same broken tables.
 - `verify-gpu-packages.sh` reads it instead of its own table. A variant that no image builds still exits 2, with a
   message that lists the known ones.
 

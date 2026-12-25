@@ -46,18 +46,24 @@ class GpuVariantsTest(unittest.TestCase):
             self.assertEqual(self.command(name, "image_tag").stdout, tag + "\n")
             self.assertEqual(self.command(name, "provider").stdout, provider + "\n")
 
-    def test_unknown_names_and_schemas_fail(self) -> None:
+    def test_unknown_names_fail(self) -> None:
         # No image builds AMD packages for arm64.
         for name in ("linux-amd-arm64", "windows-nvidia-arm64", "nvidia-x64", ""):
             refused = self.command(name, "provider")
             self.assertEqual(refused.returncode, 1, name)
             self.assertIn("no GPU variant", refused.stderr)
         self.assertEqual(self.command("linux-amd-x64", "runner").returncode, 2)
+
+    def test_a_table_that_no_reader_understands_whole_is_refused(self) -> None:
+        cases = json.loads((ROOT / "shared/contracts/gpu-variants-refused.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as scratch:
-            newer = Path(scratch) / "variants.json"
-            newer.write_text('{"schema_version": 2, "variants": []}', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unknown schema"):
-                gpu_variants.variants(newer)
+            table = Path(scratch) / "variants.json"
+            table.write_text(json.dumps(cases["accepted"]), encoding="utf-8")
+            self.assertEqual(list(gpu_variants.variants(table)), ["windows-amd-x64", "linux-nvidia-x64"])
+            for fault, refused in cases["refused"].items():
+                table.write_text(json.dumps(refused), encoding="utf-8")
+                with self.subTest(fault), self.assertRaises((KeyError, TypeError, ValueError)):
+                    gpu_variants.variants(table)
 
     @staticmethod
     def command(*args: str) -> subprocess.CompletedProcess[str]:

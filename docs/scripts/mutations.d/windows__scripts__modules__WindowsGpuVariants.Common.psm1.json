@@ -14,5 +14,29 @@
   "replace": " })",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
   "why": "the architecture is part of the variant"
+ },
+ {
+  "id": "packaging.gpu-variants-powershell-schema",
+  "target": "windows/scripts/modules/WindowsGpuVariants.Common.psm1",
+  "find": "if ($table.schema_version -isnot [long] -or $table.schema_version -ne 1) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
+  "why": "a reader of version 1 must not guess what a later version means"
+ },
+ {
+  "id": "packaging.gpu-variants-powershell-facts",
+  "target": "windows/scripts/modules/WindowsGpuVariants.Common.psm1",
+  "find": "if ((($facts.Name | Sort-Object) -join ' ') -cne $script:Facts) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
+  "why": "the Python reader refuses a row with other facts"
+ },
+ {
+  "id": "packaging.gpu-variants-powershell-double-row",
+  "target": "windows/scripts/modules/WindowsGpuVariants.Common.psm1",
+  "find": "if ($table.variants | Group-Object platform, vendor, arch -CaseSensitive | Where-Object Count -gt 1) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
+  "why": "a table with a double row must stop every reader, also one that asks for another variant"
  }
 ]
