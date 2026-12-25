@@ -799,7 +799,7 @@ and twice with a bug the local copy did not have.
 | --- | --- | --- | --- |
 | `docker.exe` discovery (Stevedore) | `Resolve-DockerExe` | [`WindowsContainerBuild.Reuse.psm1`](../windows/scripts/modules/WindowsContainerBuild.Reuse.psm1) | a hand-rolled candidate list |
 | `nerdctl` discovery for a Linux host (never Stevedore's) | `Resolve-NerdctlExe` (`-AllowMissing` for a guard) | same file | `Get-Command nerdctl` per script |
-| A bash command in a Linux container from Windows (`-Engine wslc`): named volumes chowned by the run's image, `-Env`, `-ExtraMount`; `-Privileged` and `-Device` on a nerdctl engine only | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`linux-containers-on-windows.md`](linux-containers-on-windows.md#which-tool-drives-which-engine) | a hand-built `nerdctl run` with its own volume chown |
+| A command in a Linux container from PowerShell (`-Engine wslc`): chowned named volumes, `-Env`, `-ExtraMount`, `-Replace`, a rootless engine's user; `-Privileged` and `-Device` on a nerdctl engine only | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`linux-containers-on-windows.md`](linux-containers-on-windows.md#the-powershell-runner) | a hand-built `nerdctl run` with its own volume chown |
 | `--isolation process` and friends | `Get-ContainerIsolationArgs` | same file | inline flags |
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |

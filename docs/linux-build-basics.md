@@ -184,12 +184,12 @@ signalling server behind port 8443:
 Rootless nerdctl maps the host user to the container's root, so the image's uid 1001 lands on a
 subuid that may not write a bind-mounted checkout: `Cannot open file, path =
 '.dart_tool/package_config.json' (OS Error: Permission denied, errno = 13)`. Pass `--user 0:0`
-when `nerdctl info` reports `name=rootless` on a Linux host; every file the lane writes is then the
+when `nerdctl info` reports `name=rootless`; every file the lane writes is then the
 host user's. As root, GNU tar also restores an archive's owners, and one beyond the engine's 65,536
 subuids fails the extraction (Flutter's `gradle-wrapper.tgz` carries uid 397546: `Cannot change
 ownership to uid 397546, gid 5000: Invalid argument`), so `TAR_OPTIONS=--no-same-owner` goes with
-the user. CI and wslc need neither. `run-in-ci-image.sh` passes both only for a root image.
-Otherwise it runs the image's user on a copy
+the user. CI and wslc need neither. `Invoke-InLinuxContainerBuild` passes both.
+`run-in-ci-image.sh` does so only for a root image, and otherwise runs the image's user on a copy
 ([how](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 
 ## Optional Ubuntu Apt Mirror Workaround

@@ -104,43 +104,98 @@ function Get-LinuxRunPlatformArgs {
   @()
 }
 
+function Test-RootlessLinuxEngine {
+  # Only on a Linux host is a rootless engine's root the host user; the engine's VM on Windows maps nobody the host knows.
+  param([Parameter(Mandatory)][string]$Exe, [bool]$LinuxHost = $IsLinux)
+  $LinuxHost -and "$(& $Exe info --format '{{.SecurityOptions}}' 2>$null)" -match 'name=rootless'
+}
+
+function Get-LinuxRunOptionArgs {
+  # The option before each value; an empty value drops out.
+  param([Parameter(Mandatory)][string]$Option, [AllowEmptyCollection()][AllowEmptyString()][string[]]$Value)
+  foreach ($item in $Value) { if ($item) { $Option; $item } }
+}
+
+function Initialize-LinuxRunVolume {
+  # Creates the named volumes and hands each to -Owner once: a walk over a warm build tree would delay every start.
+  param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Image, [Parameter(Mandatory)][string]$Owner,
+    [string[]]$NamedVolumes, [string[]]$PlatformArgs)
+  $user, $group = $Owner -split ':', 2
+  $owned = @('-maxdepth', '0', '-user', $user) + @(Get-LinuxRunOptionArgs '-group' $group)
+  foreach ($spec in $NamedVolumes) {
+    $volume = $spec.Split(':')[0]
+    & $Exe volume create $volume 2>$null | Out-Null
+    # Root writes any volume.
+    if ($Owner -match '^(0|root)(:|$)') { continue }
+    $find = @('run', '--rm', '--user', 'root', '--mount', "type=volume,source=$volume,target=/v") + $PlatformArgs + @('--entrypoint', 'find', $Image, '/v')
+    if (@(& $Exe @find @owned) -contains '/v') { continue }
+    # -depth takes the volume's root last, so a change that was cut off starts again.
+    & $Exe @find -depth -exec chown -h $Owner '{}' '+' | Out-Null
+  }
+}
+
+function Invoke-ReplacedContainerRun {
+  # Runs the engine between two removals of the container: an interrupted client leaves it up, and its name taken.
+  param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string[]]$RunArgs, [switch]$Keep)
+  & $Exe rm --force $Name 2>&1 | Out-Null
+  $code = $null
+  # Read here too: Ctrl+Break stops the debugger at the next line, and q there would skip the rest of a finally block.
+  try { & $Exe @RunArgs; $code = $LASTEXITCODE }
+  finally {
+    # The caller reads the run's exit code, not the removal's.
+    if ($null -eq $code) { $code = $LASTEXITCODE }
+    if (-not $Keep) { & $Exe rm --force $Name 2>&1 | Out-Null }
+    $global:LASTEXITCODE = $code
+  }
+}
+
 function Invoke-InLinuxContainerBuild {
   <#
     .SYNOPSIS
-      Runs a bash command inside a Linux container with the repo bind-mounted.
+      Runs a command inside a Linux container with the repo bind-mounted, and leaves its exit code in $LASTEXITCODE.
     .PARAMETER RepoRoot
       Host path bind-mounted at -WorkDir.
     .PARAMETER Image
-      Fully qualified image reference to run; it also chowns -NamedVolumes, so no stock image is pulled.
+      Fully qualified image reference to run; its find and chown also prepare -NamedVolumes, so no stock image is pulled.
     .PARAMETER Command
       Bash command run with `set -e` prepended, so a failing line fails the step.
+    .PARAMETER ArgumentList
+      Instead of -Command: the program and its arguments, passed on as they stand, without a shell.
     .PARAMETER Engine
       docker (default), nerdctl (Resolve-NerdctlExe) or wslc, a Windows host's engine; an explicit -DockerExe still wins.
     .PARAMETER Platform
       Overrides linux/amd64; wslc runs only the host's arch, see docs/linux-containers-on-windows.md.
     .PARAMETER Name / -KeepContainer
       Name the container and keep it after exit, so a failed run can be inspected.
+    .PARAMETER Replace
+      Removes a container that already has -Name, and this one after an interrupt too, unless -KeepContainer.
+    .PARAMETER User
+      The run's user. Default: the image's, or 0:0 on a rootless Linux engine, see docs/linux-containers-on-windows.md.
     .PARAMETER NamedVolumes
-      'volume-name:/mount/path' entries, chowned to uid 1001; long --mount form, as Windows nerdctl binds `-v name:/path`.
+      'volume-name:/mount/path' entries, given to the run's user once; long --mount form, as Windows nerdctl binds `-v name:/path`.
     .PARAMETER EnvFile
       Passed through as --env-file.
     .PARAMETER Env
-      'NAME=value' entries, each passed as -e.
+      'NAME=value' entries, each passed as -e after the runner's own KATAGLYPHIS_IN_CONTAINER=1, so a caller's value wins.
     .PARAMETER ExtraMount
       Whole --mount specs, e.g. 'type=bind,source=C:\key,target=/run/secrets/key,readonly'.
     .PARAMETER Device
       Host devices passed as --device, e.g. /dev/kvm.
   #>
+  [CmdletBinding(DefaultParameterSetName = 'Command')]
   param(
     [Parameter(Mandatory)] [string]$RepoRoot,
     [Parameter(Mandatory)] [string]$Image,
-    [Parameter(Mandatory)] [string]$Command,
+    [Parameter(Mandatory, ParameterSetName = 'Command')] [string]$Command,
+    [Parameter(Mandatory, ParameterSetName = 'ArgumentList')] [AllowEmptyString()] [string[]]$ArgumentList,
     [string]$WorkDir = '/workspace',
     [string]$DockerExe = 'docker',
     [ValidateSet('docker', 'nerdctl', 'wslc')] [string]$Engine = 'docker',
     [string]$Platform = 'linux/amd64',
     [string]$Name = '',
     [switch]$KeepContainer,
+    [switch]$Replace,
+    [string]$User = '',
     [string[]]$NamedVolumes = @(),
     [string]$EnvFile = '',
     [string[]]$Env = @(),
@@ -149,35 +204,38 @@ function Invoke-InLinuxContainerBuild {
     [switch]$Privileged
   )
 
+  if ($Replace -and -not $Name) { throw '-Replace needs the -Name of the container to replace' }
   $exe = if ($PSBoundParameters.ContainsKey('DockerExe')) { $DockerExe } elseif ($Engine -eq 'nerdctl') { Resolve-NerdctlExe } elseif ($Engine -eq 'wslc') { 'wslc' } else { 'docker' }
   $platformArgs = @(Get-LinuxRunPlatformArgs -Exe $exe -Platform $Platform -Privileged:$Privileged -Device $Device)
-
-  foreach ($spec in $NamedVolumes) {
-    $volume = $spec.Split(':')[0]
-    # Both steps are safe to repeat, so no exists-check to get wrong.
-    & $exe volume create $volume 2>$null | Out-Null
-    & $exe run --rm --user root --mount "type=volume,source=$volume,target=/v" @platformArgs `
-      --entrypoint chown $Image -R 1001:1001 /v | Out-Null
+  # The consumers' entry scripts refuse a run without this marker.
+  $defaults = @('KATAGLYPHIS_IN_CONTAINER=1')
+  if (-not $User -and (Test-RootlessLinuxEngine -Exe $exe)) {
+    $User = '0:0'
+    # As root, tar restores an archive's owners, and one beyond the engine's subuid range fails the extraction.
+    $defaults += 'TAR_OPTIONS=--no-same-owner'
   }
+  $volumeOwner = if ($User) { $User } else { '1001:1001' }
+  Initialize-LinuxRunVolume -Exe $exe -Image $Image -Owner $volumeOwner -NamedVolumes $NamedVolumes -PlatformArgs $platformArgs
 
-  $runArgs = @('run')
-  if (-not $KeepContainer) { $runArgs += '--rm' }
-  if ($Name) { $runArgs += @('--name', $Name) }
-  if ($Privileged) { $runArgs += '--privileged' }
-  foreach ($dev in $Device) { $runArgs += @('--device', $dev) }
-  $runArgs += $platformArgs
-  if ($EnvFile) { $runArgs += @('--env-file', $EnvFile) }
-  foreach ($pair in $Env) { $runArgs += @('-e', $pair) }
-  $runArgs += @('-v', "${RepoRoot}:${WorkDir}", '-w', $WorkDir)
-  foreach ($spec in $NamedVolumes) {
-    $parts = $spec.Split(':')
-    $runArgs += @('--mount', "type=volume,source=$($parts[0]),target=$($parts[1])")
-  }
-  foreach ($spec in $ExtraMount) { $runArgs += @('--mount', $spec) }
+  $runArgs = @(
+    'run'
+    if (-not $KeepContainer) { '--rm' }
+    Get-LinuxRunOptionArgs '--name' $Name
+    Get-LinuxRunOptionArgs '--user' $User
+    if ($Privileged) { '--privileged' }
+    Get-LinuxRunOptionArgs '--device' $Device
+    $platformArgs
+    Get-LinuxRunOptionArgs '--env-file' $EnvFile
+    Get-LinuxRunOptionArgs '-e' ($defaults + $Env)
+    '-v', "${RepoRoot}:${WorkDir}", '-w', $WorkDir
+    Get-LinuxRunOptionArgs '--mount' ($NamedVolumes -replace '^([^:]*):([^:]*).*$', 'type=volume,source=$1,target=$2')
+    Get-LinuxRunOptionArgs '--mount' $ExtraMount
+    $Image
+  )
   # A caller's here-string carries its file's CRLF, and bash reads `set -e<CR>` as an invalid option.
-  $runArgs += @($Image, 'bash', '-c', "set -e`n$($Command -replace "`r`n", "`n")")
+  $runArgs += if ($PSCmdlet.ParameterSetName -eq 'ArgumentList') { $ArgumentList } else { @('bash', '-c', "set -e`n$($Command -replace "`r`n", "`n")") }
 
-  & $exe @runArgs
+  if ($Replace) { Invoke-ReplacedContainerRun -Exe $exe -Name $Name -RunArgs $runArgs -Keep:$KeepContainer } else { & $exe @runArgs }
 }
 
 function Write-SweepSummary {
