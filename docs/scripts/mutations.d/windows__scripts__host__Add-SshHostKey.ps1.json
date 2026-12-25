@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.ssh-key-plain-line-only",
+  "target": "windows/scripts/host/Add-SshHostKey.ps1",
+  "find": "if ($line -notmatch '",
+  "replace": "if ($false -and $line -notmatch '",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SshHostKey.Tests.ps1 -ResultFile logs/code-quality/ssh-host-key-mutation.json",
+  "why": "a quote in the key line would end the string of the remote command"
+ },
+ {
+  "id": "host.ssh-key-admin-acl",
+  "target": "windows/scripts/host/Add-SshHostKey.ps1",
+  "find": "/inheritance:r /grant",
+  "replace": "/grant",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SshHostKey.Tests.ps1 -ResultFile logs/code-quality/ssh-host-key-mutation.json",
+  "why": "sshd ignores the administrators key file while other accounts may write it"
+ }
+]
