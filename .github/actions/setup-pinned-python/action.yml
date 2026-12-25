@@ -1,0 +1,39 @@
+name: 'Set up the pinned Python'
+description: >-
+  Installs the Python minor that versions.env pins, so no workflow types a version.
+
+inputs:
+  versions-env:
+    description: >-
+      A versions.env to read instead, relative to the workspace. Empty, the default,
+      takes the hub's at the ref this action was called at. A job whose checkout holds
+      the hub as a submodule passes
+      third_party/ANTfrastructure/linux/scripts/01-core/versions.env, so it follows
+      the pin it is tested with.
+    required: false
+    default: ''
+
+outputs:
+  version:
+    description: 'The installed major.minor.'
+    value: ${{ steps.pins.outputs.version }}
+  uv-version:
+    description: 'UV_VERSION of the same file, for a setup-uv step.'
+    value: ${{ steps.pins.outputs.uv-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pins
+      id: pins
+      # Not bash: on a self-hosted Windows runner that can be WSL's, which cannot open the action's path.
+      shell: pwsh
+      env:
+        VERSIONS_ENV: ${{ inputs.versions-env }}
+      run: |
+        & (Join-Path $env:GITHUB_ACTION_PATH 'Write-PinnedVersion.ps1') -VersionsEnv $env:VERSIONS_ENV -OutputFile $env:GITHUB_OUTPUT
+
+    - name: Install the pinned Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ steps.pins.outputs.version }}
