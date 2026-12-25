@@ -1,5 +1,13 @@
 [
  {
+  "id": "packaging.gpu-receipt-is-no-proof",
+  "target": "shared/python/gpu_artifact_receipt.py",
+  "find": "set(data[\"identity\"]) != set(keys):",
+  "replace": "not set(keys) >= set(data[\"identity\"]):",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a proof from before the upload names no artifact, so it must not pass for a receipt"
+ },
+ {
   "id": "packaging.gpu-receipt-file-hash",
   "target": "shared/python/gpu_artifact_receipt.py",
   "find": "if data[\"files\"] != hashes:",

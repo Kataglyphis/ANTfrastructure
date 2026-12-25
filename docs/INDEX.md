@@ -55,7 +55,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| Proving a GPU package on your own machine: the variants | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| Proving a GPU package on your own machine: the variants, the proof before the upload | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
 | Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |

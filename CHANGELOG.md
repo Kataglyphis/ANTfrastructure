@@ -143,6 +143,12 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — A proof of GPU packages before their upload
+
+- New `gpu_producer_proof.py`: a build records its packages, checks them, and proves that it uploads the same bytes
+  ([steps](docs/gpu-hand-receipts.md#prove-the-bytes-before-the-upload)). It works before an artifact id exists. The
+  receipt checks refuse such a proof.
+
 ## 2026-12-25 — One table of the GPU variants
 
 - `shared/contracts/gpu-variants.json` holds platform, architecture, vendor, image tag and provider of each GPU variant.

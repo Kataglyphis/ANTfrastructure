@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.gpu-proof-same-bytes",
+  "target": "shared/python/gpu_producer_proof.py",
+  "find": "    if data[\"files\"] != hashes:\n",
+  "replace": "    if set(data[\"files\"]) != set(hashes):\n",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a package that a check rewrote is not the one that was checked"
+ },
+ {
+  "id": "packaging.gpu-proof-this-run",
+  "target": "shared/python/gpu_producer_proof.py",
+  "find": "    if data[\"identity\"] != identity(check):\n",
+  "replace": "    if data[\"identity\"][\"check\"] != check:\n",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a proof of another commit, attempt or GPU says nothing about these packages"
+ },
+ {
+  "id": "packaging.gpu-proof-sealed",
+  "target": "shared/python/gpu_producer_proof.py",
+  "find": "    if data[\"identity\"] != identity(check):\n",
+  "replace": "    if {**data[\"identity\"], \"check\": check} != identity(check):\n",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a captured proof comes from before the checks"
+ },
+ {
+  "id": "packaging.gpu-proof-size",
+  "target": "shared/python/gpu_producer_proof.py",
+  "find": " or proof.stat().st_size > MAX_BYTES:",
+  "replace": ":",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a proof is a few names and hashes; anything larger is not ours"
+ }
+]

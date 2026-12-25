@@ -25,3 +25,20 @@ that name.
 
 A row says what an image can build. It promises no release: each repository names the variants it ships. Windows
 packages for AMD run on DirectML there, and a repository may choose DirectML for NVIDIA too.
+
+## Prove the bytes before the upload
+
+A build that checks its own Linux packages can prove that it uploads the very bytes it checked. There is no artifact
+id yet, so this proof is not a receipt, and no receipt check accepts it. Run three steps of
+`shared/python/gpu_producer_proof.py`, inside the image or outside:
+
+```bash
+proof=third_party/ANTfrastructure/shared/python/gpu_producer_proof.py
+python3 -I "$proof" capture build before.json                      # right after the packages are made
+bash scripts/linux/verify-gpu-packages.sh build "$GPU_VENDOR" "$GPU_ARCH"
+python3 -I "$proof" seal build proof.json --before before.json     # the checks changed nothing
+python3 -I "$proof" verify build proof.json                        # still the same, just before the upload
+```
+
+The directory needs one DEB, one tarball and one AppImage, and may hold other build output. The proof belongs to one
+commit, run attempt and variant, read from `GITHUB_*`, `GPU_VENDOR` and `GPU_ARCH`. It is never overwritten.
