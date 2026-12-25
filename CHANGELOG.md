@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Every notice names the source of the shipped version
+
+- The notices of an installed tree gave a project's repository, or only its homepage, for a GNU or Mozilla library. The
+  catalogue's new `sources` holds, for each platform, the address of the version that ships and of the family's patches.
+- The tree reader fails for such a component without an address, and for a version whose address the catalogue lacks. It
+  names a Debian library's source package on Launchpad, and a crate's own archive in place of the registry's index.
+
 ## 2026-12-25 — The tiny GenAI model runs on DirectML
 
 - `tiny-genai-model.py --shared-buffer` writes a model whose past and present cache share one buffer. DirectML refuses

@@ -73,7 +73,8 @@ The images' register, `docs/deps/deps.json`, takes its licenses from here too. A
 | Key | Meaning |
 |---|---|
 | `id`, `name`, `spdx`, `url` | The key, the listed name, the license expression and the project's page |
-| `source` | Where the source lies, when that is not `url` |
+| `source` | Where the project's source lies, when that is not `url` |
+| `sources` | By platform, where the source of the shipped version lies, with the family's patches. Each component under a GNU or Mozilla license needs it |
 | `copyright` | The holders that the texts name, without mail addresses |
 | `parts` | Which part has which license, when the expression joins several, and the stored `texts` with the part's notice |
 | `holds` | The components that are linked into this one's files, with the platforms and the file patterns |
@@ -127,7 +128,7 @@ its package. Look for the path in the family's repositories before you move or r
 `tool-pins.env`, `linux/scripts/tests/test-native-license-catalogue.sh` fails and names it. Then:
 
 1. For each evidence entry of that version, download the same file at the new version and compare its `sha256`.
-2. If it is unchanged, update `version` and `url`.
+2. If it is unchanged, update `version` and `url`. Update the address in `sources` too, and open it.
 3. If it changed, read the difference. Store the new text, update its hash in `texts`, and correct `spdx`, `parts` and
    `copyright` where they changed.
 4. For GStreamer, do the same for each library whose wrap file moved, and for the Rust crates that the plugins' new

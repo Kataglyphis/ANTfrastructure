@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING, Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(ROOT / "linux/scripts/06-packaging"), str(ROOT / "linux/scripts")]
+sys.path[:0] = [str(ROOT / "linux/scripts/06-packaging"), str(ROOT / "linux/scripts"), str(ROOT / "docs/scripts")]
+import license_obligations
 import third_party_notices_tree as tree
 import verify_native_licenses
 from third_party_notices_catalogue import (
@@ -27,7 +28,7 @@ from third_party_notices_catalogue import (
     main,
     packaged_name,
 )
-from third_party_notices_core import NoticeError, read_env_file
+from third_party_notices_core import SOURCE_LICENSE, NoticeError, read_env_file
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -135,6 +136,26 @@ class Shipped(unittest.TestCase):
                 if ident == row["id"] or (ident in {user["id"] for user in users} and "linux" in proof["platforms"]):
                     with self.subTest(row["id"], source_of=ident):
                         self.assertRegex(row["notice"], rf"https://\S*{re.escape(proof['version'])}")
+
+    def test_a_gnu_or_mozilla_component_says_where_the_shipped_version_s_source_is(self) -> None:
+        commit = re.compile(r"[0-9a-f]{40}")
+        for row in self.data["components"]:
+            read = {platform for proof in row.get("evidence", []) for platform in proof["platforms"]}
+            if SOURCE_LICENSE.search(row["spdx"]):
+                self.assertEqual(set(row.get("sources", {})), read, row["id"])
+            for platform, address in row.get("sources", {}).items():
+                with self.subTest(row["id"], platform=platform):
+                    shipped = self.catalogue.evidence(row["id"], [platform])
+                    version = shipped[0]["version"].removeprefix("n")
+                    commits = {found for proof in shipped for found in commit.findall(proof["url"])}
+                    self.assertTrue(address.startswith("https://"))
+                    self.assertTrue(version in address or version.replace(".", "-") in address or commits & set(commit.findall(address)), address)
+                    for folder in re.findall(r"ANTfrastructure/tree/develop/(\S+)", address):
+                        self.assertTrue(list((ROOT / folder).glob("*.patch")), folder)
+
+    def test_the_licenses_that_ask_for_source_are_those_of_the_obligations(self) -> None:
+        asked = {spdx for spdx in license_obligations.OBLIGATIONS if SOURCE_LICENSE.search(spdx)}
+        self.assertEqual(asked, license_obligations.SOURCE_REQUIRED - {"LicenseRef-Distro-Bundle"})
 
     def test_the_parts_name_exactly_the_licenses_of_the_expression(self) -> None:
         for row in self.data["components"]:
@@ -358,6 +379,17 @@ class Synthetic(unittest.TestCase):
             self.assertIn("  Version: v2\n  License: MIT\n", listed)
             self.assertIn(" Upstream's. Ours.\n  File: bin/onnxruntime.dll\n  License text: ort.txt\n\n", listed)
         self.assertEqual(Catalogue(self.file).complete({"id": "zlib", "version": "9"}, "windows")["version"], "9")
+
+    def test_the_list_gives_the_source_of_the_shipped_version_and_refuses_that_of_another(self) -> None:
+        self.data["components"][0]["sources"] = {"windows": "https://example.org/zlib-1.3.tar.gz"}
+        self.write_catalogue(self.data)
+        zlib, *others = self.ROWS
+        code, messages, notices = self.stage(zlib, *others)
+        self.assertEqual(code, 0, messages)
+        self.assertIn("  Source: https://example.org/zlib-1.3.tar.gz\n", (notices / "THIRD-PARTY-NOTICES.txt").read_text())
+        self.assertEqual(Catalogue(self.file).source("zlib", "linux"), "https://example.org/zlib")
+        self.assertEqual(self.stage({**zlib, "version": "9"}, *others)[:2], (
+            1, "FAIL: third-party notices: zlib: the license catalogue has the source of 1.3, but the package has 9\n"))
 
     def test_a_row_with_texts_of_its_own_names_the_catalogue_s_that_it_still_needs(self) -> None:
         row = {"id": "ort", "binaries": ["onnxruntime.dll"], "texts": [{"root": "install", "path": "ort.txt"}, {"root": "catalogue", "path": "ort/LICENSE"}]}

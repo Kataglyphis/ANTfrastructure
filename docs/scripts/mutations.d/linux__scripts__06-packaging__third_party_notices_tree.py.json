@@ -126,5 +126,37 @@
   "replace": "if root_name == \"catalogue\" and len(self.components) < 0:",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a row with texts of its own could not add one that only the catalogue holds"
+ },
+ {
+  "id": "packaging.notices-source-address",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "        if silent:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a package with a GNU or Mozilla library could ship without a word on where its source lies"
+ },
+ {
+  "id": "packaging.notices-source-version",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if named != component.version:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the list would send the recipient to the source of another version"
+ },
+ {
+  "id": "packaging.notices-crate-source",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                    crate_source(package),\n",
+  "replace": "                    package.get(\"source\") or \"\",\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a crate under MPL-2.0 would name the registry's index instead of its own source"
+ },
+ {
+  "id": "packaging.notices-deb-source",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "+source/{source_package}/{source_version}",
+  "replace": "+source/{package}/{version}",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a library's binary package has another name than its source package, so the address would be dead"
  }
 ]

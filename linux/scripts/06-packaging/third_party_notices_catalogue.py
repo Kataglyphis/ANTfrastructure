@@ -155,6 +155,11 @@ class Catalogue:
         parts = "; ".join(f"{part['spdx']} ({part['what']})" for part in known.get("parts", []))
         return " ".join(filter(None, (parts and f"Parts: {parts}.", known.get("notice"))))
 
+    def source(self, ident: str, platform: str) -> str:
+        """Where the source of the version that ships on this platform lies, or of the project if no version is named."""
+        known = self.component(ident)
+        return known.get("sources", {}).get(platform) or known.get("source", "")
+
     def complete(self, row: dict[str, Any], platform: str) -> dict[str, Any]:
         """A tree-reader row with the catalogue's answers; a version or texts of its own win, notices add up."""
         ident = row["id"]
@@ -162,6 +167,9 @@ class Catalogue:
         evidence = self.evidence(ident, [platform])
         full = {key: known[key] for key in ANSWERS if key in known} | row
         full["notice"] = " ".join(filter(None, (self.notice(ident), row.get("notice"))))
+        full["source"] = self.source(ident, platform)
+        if platform in known.get("sources", {}):
+            full["source_version"] = evidence[0]["version"]
         if evidence and not {"version", "version_var"} & set(row):
             full["version"] = evidence[0]["version"]
         own = row.get("texts")
