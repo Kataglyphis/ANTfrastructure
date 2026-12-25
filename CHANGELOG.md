@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — the profile's front page keeps its own shape
+
+- `readme-structure.census` holds rows for Kataglyphis: three paragraphs before the first section and six sections of its
+  own. It is the account's front page and no project README. The owner decided it.
+
 ## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
 
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
