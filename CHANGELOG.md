@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The shared C++ headers are tested on Windows too
+
+- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with `clang-cl` and fatal warnings and
+  runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
+  ([tests](shared/native/README.md#tests)).
+- The drivers now cover the ANSI code page, the CPU mask and a file name too long to ask for.
+
 ## 2026-12-25 — The lists of reserved Windows file names are complete
 
 - `file_read.hpp` now refuses `conin$`, `conout$` and a port numbered with a superscript 1, 2 or 3 as well. Windows

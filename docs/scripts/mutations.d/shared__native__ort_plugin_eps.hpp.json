@@ -214,5 +214,13 @@
   "replace": "            const auto *existing = select_device(plugin.name, 0, error, true);",
   "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
   "why": "A genuinely absent external device requires registration before final selection."
+ },
+ {
+  "id": "lib.ort-plugin-native-windows-root",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "    const auto candidate = root / filename;\n",
+  "replace": "    const auto candidate = root / \"bin\" / filename;\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "On Windows the plugin lies in the advertised folder itself."
  }
 ]

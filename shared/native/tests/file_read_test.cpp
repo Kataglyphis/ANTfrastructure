@@ -89,7 +89,8 @@ auto missing() -> int
     const auto path = scratch / "absent.txt";
     return expect(!reader::read_text(path).has_value(), "no text from a missing file")
            + expect(!reader::read_bytes(path).has_value(), "no bytes from a missing file")
-           + expect(!reader::file_exists(path), "a missing file does not exist");
+           + expect(!reader::file_exists(path), "a missing file does not exist")
+           + expect(!reader::file_exists(scratch / std::string(300, 'a')), "a name too long to ask for does not exist");
 }
 
 auto directory() -> int
@@ -101,8 +102,13 @@ auto directory() -> int
 
 auto device() -> int
 {
-    return expect(!reader::read_text("/dev/zero").has_value(), "a character device is refused, not read forever")
-           + expect(!reader::read_bytes("/dev/zero").has_value(), "the byte reader refuses it too");
+#if defined(_WIN32)
+    const fs::path endless = "NUL";
+#else
+    const fs::path endless = "/dev/zero";
+#endif
+    return expect(!reader::read_text(endless).has_value(), "a character device is refused, not read forever")
+           + expect(!reader::read_bytes(endless).has_value(), "the byte reader refuses it too");
 }
 
 auto exact() -> int

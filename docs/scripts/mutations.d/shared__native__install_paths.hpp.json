@@ -70,5 +70,13 @@
   "replace": "if (part == \"..\") { continue; }",
   "test": "bash linux/scripts/tests/test-install-paths.sh",
   "why": "A resource fragment with .. must not leave the install tree."
+ },
+ {
+  "id": "lib.install-paths-windows-unset",
+  "target": "shared/native/install_paths.hpp",
+  "find": "        if (::GetLastError() == ERROR_ENVVAR_NOT_FOUND) { return std::nullopt; }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "An unset variable would read as an empty path, and a caller's default would not apply."
  }
 ]

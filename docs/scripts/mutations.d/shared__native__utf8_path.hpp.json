@@ -30,5 +30,13 @@
   "replace": "#else\n    return std::nullopt;",
   "test": "bash linux/scripts/tests/test-utf8-path.sh",
   "why": "On a UTF-8 platform every path has a narrow name; none would make every open fail."
+ },
+ {
+  "id": "lib.utf8-path-windows-stand-in",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "WC_ERR_INVALID_CHARS : WC_NO_BEST_FIT_CHARS",
+  "replace": "WC_ERR_INVALID_CHARS : 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "A stand-in letter for one the code page lacks names another file, which would be opened instead."
  }
 ]

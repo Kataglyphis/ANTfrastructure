@@ -3,6 +3,7 @@
 #include "install_paths.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -75,22 +76,22 @@ auto order() -> int
 auto user_dirs() -> int
 {
     using Kind = paths::UserDirectoryKind;
+    // Below the scratch tree: a path that starts with a slash is not absolute on Windows.
     paths::UserDirectoryEnvironment environment;
-    environment.local_app_data = fs::path("/appdata");
-    environment.home = fs::path("/home/u");
+    environment.local_app_data = scratch / "appdata";
+    environment.home = scratch / "home";
     environment.xdg_cache_home = fs::path("relative");
-    environment.xdg_state_home = fs::path("/state");
-    const paths::UserDirectoryEnvironment home_only{ {}, {}, {}, fs::path("/home/u") };
-    return expect(paths::per_user_directory(Kind::Cache, environment, true, "App") == fs::path("/appdata/App/cache"),
+    environment.xdg_state_home = scratch / "state";
+    const paths::UserDirectoryEnvironment home_only{ {}, {}, {}, scratch / "home" };
+    return expect(paths::per_user_directory(Kind::Cache, environment, true, "App") == scratch / "appdata/App/cache",
              "Windows cache")
-           + expect(paths::per_user_directory(Kind::Logs, environment, true, "App") == fs::path("/appdata/App/logs"),
+           + expect(paths::per_user_directory(Kind::Logs, environment, true, "App") == scratch / "appdata/App/logs",
              "Windows logs")
-           + expect(paths::per_user_directory(Kind::Cache, environment, false, "App") == fs::path("/home/u/.cache/App"),
+           + expect(paths::per_user_directory(Kind::Cache, environment, false, "App") == scratch / "home/.cache/App",
              "a relative XDG_CACHE_HOME means ~/.cache")
-           + expect(paths::per_user_directory(Kind::Logs, environment, false, "App") == fs::path("/state/App"),
+           + expect(paths::per_user_directory(Kind::Logs, environment, false, "App") == scratch / "state/App",
              "XDG_STATE_HOME")
-           + expect(
-             paths::per_user_directory(Kind::Logs, home_only, false, "App") == fs::path("/home/u/.local/state/App"),
+           + expect(paths::per_user_directory(Kind::Logs, home_only, false, "App") == scratch / "home/.local/state/App",
              "~/.local/state")
            + expect(
              !paths::per_user_directory(Kind::Cache, paths::UserDirectoryEnvironment{}, false, "App").has_value(),
@@ -99,11 +100,22 @@ auto user_dirs() -> int
              !paths::per_user_directory(Kind::Cache, environment, false, "").has_value(), "no app name, no directory");
 }
 
+// Set here, because a Windows shell may drop a variable whose value is empty.
+void set_empty_variable()
+{
+#if defined(_WIN32)
+    ::SetEnvironmentVariableW(L"ANT_INSTALL_PATHS_EMPTY_VARIABLE", L"");
+#else
+    ::setenv("ANT_INSTALL_PATHS_EMPTY_VARIABLE", "", 1);
+#endif
+}
+
 auto self() -> int
 {
+    set_empty_variable();
     const auto executable = paths::executable_path();
     const auto directory = paths::executable_directory();
-    return expect(executable.has_value() && executable->filename() == "install-paths-driver", "the program's own file")
+    return expect(executable.has_value() && executable->stem() == "install-paths-driver", "the program's own file")
            + expect(directory.has_value() && executable.has_value() && *directory == executable->parent_path(),
              "its folder is the file's parent")
            + expect(paths::environment_path("ANT_INSTALL_PATHS_UNSET_VARIABLE") == std::nullopt, "unset is nothing")
