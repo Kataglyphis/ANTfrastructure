@@ -1,0 +1,34 @@
+[
+ {
+  "id": "shared-assets.ruff-base-every-rule",
+  "target": "shared/config/ruff-base.toml",
+  "find": "select = [\"ALL\"]\n",
+  "replace": "select = [\"E\"]\n",
+  "test": "bash linux/scripts/tests/test-ruff-base.sh",
+  "why": "the family's packages run every rule; a shorter list here would switch rules off in each of them at the next pin"
+ },
+ {
+  "id": "shared-assets.ruff-base-exceptions",
+  "target": "shared/config/ruff-base.toml",
+  "find": "    \"PLR2004\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ruff-base.sh",
+  "why": "an exception dropped here turns the lint of every consumer red at its next pin"
+ },
+ {
+  "id": "shared-assets.ruff-base-package-files",
+  "target": "shared/config/ruff-base.toml",
+  "find": "\"__init__.py\" = [\"F401\", \"D104\"]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ruff-base.sh",
+  "why": "a package file re-exports names and needs no docstring in every consumer"
+ },
+ {
+  "id": "shared-assets.ruff-base-no-dropped-setting",
+  "target": "shared/config/ruff-base.toml",
+  "find": "line-length = 88\n",
+  "replace": "line-length = 88\ntarget-version = \"py313\"\n",
+  "test": "bash linux/scripts/tests/test-ruff-base.sh",
+  "why": "Ruff takes the consumer's requires-python before this value, so it would look set and do nothing"
+ }
+]

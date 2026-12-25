@@ -9,7 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 MEDIA = Path(sys.argv.pop(1)).resolve()
 
 
@@ -24,19 +25,7 @@ class Receipt(TypedDict):
 def body(file: Path, domain: str) -> str:
     if domain == "tf":
         return (
-            subprocess.run(
-                [
-                    "bash",
-                    "-c",
-                    'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" ensure_tensorflow_c_sdk',
-                    "_",
-                    str(ROOT),
-                    str(file),
-                ],
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout
+            bash_function(file, "ensure_tensorflow_c_sdk")
             + "\nensure_tensorflow_c_sdk\n"
         )
     s = file.read_text()
@@ -45,21 +34,8 @@ def body(file: Path, domain: str) -> str:
     return s[a:b] + "\n"
 
 
-@lru_cache
 def helper_source() -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" media_regular_files_present',
-            "_",
-            str(ROOT),
-            str(MEDIA / "core/common.sh"),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    return bash_function(MEDIA / "core/common.sh", "media_regular_files_present")
 
 
 def receipt(file: Path, domain: str, mask: int, kind: str, conditional: bool) -> Receipt:

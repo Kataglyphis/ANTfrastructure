@@ -12,24 +12,68 @@ agent or contributor follows in every repository are in
 
 ## The repositories
 
-| Repository | What it is | Who vendors or fetches it |
-| --- | --- | --- |
-| [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT) | Flutter app for AI inference on Windows, Linux, Android and the web, and ObservANT, the installable camera that spots cats | nobody: it is the top of the tree |
-| [OxidANT](https://github.com/Kataglyphis/OxidANT) | The Rust core: the workspace crates, ObservANT's producer, the flutter_rust_bridge API | submodule of OmniAccelerANT and BeschleunigerBallett |
-| [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine) | The C++ inference core and its Python bindings | submodule of OmniAccelerANT |
-| [ANThology](https://github.com/Kataglyphis/ANThology) | The shared Flutter/Dart UI package | submodule of OmniAccelerANT and jotrockenmitlocken |
-| [BeschleunigerBallett](https://github.com/Kataglyphis/BeschleunigerBallett) | C++23 Vulkan renderer and acceleration playground | nobody |
-| [OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | Python AI prototyping package, the LLM benchmark lab and its viewer | its app environment is baked into the build images |
-| [ANTfrastructure](https://github.com/Kataglyphis/ANTfrastructure) | The build images, the CI actions and reusable workflows, the quality gates, and this page | submodule of the code repos, including ANThology; DocumANTation uses a separate checkout to avoid a cycle |
-| [DocumANTation](https://github.com/Kataglyphis/DocumANTation) | Markdown to a LaTeX book or Beamer slides, and the theme every docs site uses | submodule of ANTfrastructure |
-| [ModelANT](https://github.com/Kataglyphis/ModelANT) | ML models under permissive, Llama or Gemma licences with their obligations on record, one release each | fetched by SHA-256: OxidANT, OmniAccelerANT and OrchestrANT through a lock, AccelerANTgine through `sha256sum -c` |
-| [AssetANT](https://github.com/Kataglyphis/AssetANT) | 3D scenes and textures, one archive per release | fetched by SHA-256 lock: BeschleunigerBallett |
-| [WebDavClient](https://github.com/Kataglyphis/WebDavClient) | Python client that downloads files and folders from WebDAV storage, in CI for example | nobody |
-| [jotrockenmitlocken](https://github.com/Kataglyphis/jotrockenmitlocken) | The owner's website and blog, a Flutter web app | its build is what the hub's `:webserver` image serves |
-| [Kataglyphis](https://github.com/Kataglyphis/Kataglyphis) | The GitHub profile page | nobody |
+| Repository | What it is |
+| --- | --- |
+| [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT) | Flutter app for AI inference on Windows, Linux, Android and the web, and ObservANT, the installable camera that spots cats |
+| [OxidANT](https://github.com/Kataglyphis/OxidANT) | The Rust core: the workspace crates, ObservANT's producer, the flutter_rust_bridge API |
+| [AccelerANTgine](https://github.com/Kataglyphis/AccelerANTgine) | The C++ inference core and its Python bindings |
+| [ANThology](https://github.com/Kataglyphis/ANThology) | The shared Flutter/Dart UI package |
+| [BeschleunigerBallett](https://github.com/Kataglyphis/BeschleunigerBallett) | C++23 Vulkan renderer and acceleration playground |
+| [OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | Python AI prototyping package, the LLM benchmark lab and its viewer |
+| [ANTfrastructure](https://github.com/Kataglyphis/ANTfrastructure) | The build images, the CI actions and reusable workflows, the quality gates, and this page |
+| [DocumANTation](https://github.com/Kataglyphis/DocumANTation) | Markdown to a LaTeX book or Beamer slides, and the theme every docs site uses |
+| [ModelANT](https://github.com/Kataglyphis/ModelANT) | ML models under permissive, Llama or Gemma licences with their obligations on record, one release each |
+| [AssetANT](https://github.com/Kataglyphis/AssetANT) | 3D scenes and textures, one archive per release |
+| [WebDavClient](https://github.com/Kataglyphis/WebDavClient) | Python client that downloads files and folders from WebDAV storage, in CI for example |
+| [jotrockenmitlocken](https://github.com/Kataglyphis/jotrockenmitlocken) | The owner's website and blog, a Flutter web app |
+| [Kataglyphis](https://github.com/Kataglyphis/Kataglyphis) | The GitHub profile page, and the profile data that both Flutter apps show |
 
 The archived repositories on the same account are read-only and follow none of this. Models and
 scenes live outside the code on purpose: [`data-repositories.md`](data-repositories.md).
+
+### Who uses whom
+
+`docs/scripts/family_uses.py` writes this table from the `.gitmodules` and `*.lock` files of the
+repositories above. Do not edit it by hand.
+
+<!-- generated:family-uses:start -->
+
+| Repository | Submodule of | Release files fetched by |
+| --- | --- | --- |
+| OmniAccelerANT | none | none |
+| OxidANT | BeschleunigerBallett, OmniAccelerANT, OrchestrANT | none |
+| AccelerANTgine | none | none |
+| ANThology | jotrockenmitlocken, OmniAccelerANT | none |
+| BeschleunigerBallett | none | none |
+| OrchestrANT | none | none |
+| ANTfrastructure | AccelerANTgine, ANThology, AssetANT, BeschleunigerBallett, jotrockenmitlocken, Kataglyphis, ModelANT, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient | none |
+| DocumANTation | ANTfrastructure | none |
+| ModelANT | AccelerANTgine, OxidANT | AccelerANTgine, ANTfrastructure, OmniAccelerANT, OrchestrANT, OxidANT |
+| AssetANT | none | BeschleunigerBallett, OxidANT |
+| WebDavClient | none | none |
+| jotrockenmitlocken | none | none |
+| Kataglyphis | jotrockenmitlocken, OmniAccelerANT | none |
+
+<!-- generated:family-uses:end -->
+
+These uses stand in neither file:
+
+- The torch images hold OrchestrANT's app environment.
+- The hub installs WebDavClient at `WEBDAVCLIENT_REF`. The content sync of jotrockenmitlocken runs
+  `webdav-download.sh` for it. The Windows build of BeschleunigerBallett gets its certificate through
+  `WindowsWebDav.Common.psm1`.
+- The hub's `:webserver` image serves the build of jotrockenmitlocken.
+- GitHub shows the sponsor button of [`.github`](https://github.com/Kataglyphis/.github) in every repository that has
+  no `FUNDING.yml` of its own.
+- DocumANTation mounts neither the hub nor Kataglyphis, because that would be a cycle. Its CI checks the
+  hub out beside it. Its `style/profile.json` is a copy of the profile in Kataglyphis.
+
+The weekly [consumer inventory](consumer-inventory.md#the-table-of-who-uses-whom) fails when the table is
+out of date. To write it again, bring the checkouts to `develop` and run:
+
+```bash
+python3 docs/scripts/family_uses.py --local-root .. --write
+```
 
 ## How a repository is laid out
 
@@ -39,16 +83,16 @@ scenes live outside the code on purpose: [`data-repositories.md`](data-repositor
 | `docs/` | The guides. The docs site on each repository's homepage is built from them |
 | `AGENTS.md` | Rules and commands for coding agents and new contributors, at most 1500 words, from the [`AGENTS.md` template](../shared/templates/README.md) |
 | `BACKLOG.md` | Known work that is not done yet, in the format the agentic loop reads; "No open work." when the queue is empty, never a missing file ([template](../shared/templates/BACKLOG.md.template)) |
-| `quality-report.toml` | The docs build list and the optional `[agents]` pages the `agents-drift` gate reads, and the lane outputs `quality-report.sh` collects |
+| `quality-report.toml` | The [flags of the lint gates](shared-script-libraries.md#the-lint-gates-table), the docs build list and the optional `[agents]` pages the `agents-drift` gate reads, and the lane outputs `quality-report.sh` collects |
 | `CHANGELOG.md` | What changed, newest first; a repository with a release keeps one, since the release notes come from it ([naming rules](adopting-in-a-new-project.md#the-rest-of-the-naming-rules-in-one-place)) |
 | `LICENSE` | MIT almost everywhere, see [Licence](#licence) |
 
-Every repository but the profile page has all of them, data repositories included. Its `AGENTS.md`
-keeps the template's six numbered sections, and its lint lane runs `agents-drift`. The gate fails a
+Every repository but the profile page has all of them, data repositories included. Each `AGENTS.md`
+keeps the template's six numbered sections, and the lint lane runs `agents-drift`. The gate fails a
 missing or reordered section, and a workflow or package that neither the file nor its `[agents]`
 page names ([§ Agents drift](readme-and-docs-gates.md#agents-drift-agents-drift)). The README's
 documentation table links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md`. The profile page has a
-README and a short `AGENTS.md` only.
+README and a short `AGENTS.md`, but no backlog, changelog, licence file or `quality-report.toml`.
 
 ## The README rule
 
@@ -237,6 +281,6 @@ Rules for reusing hub code and measuring reuse across the family. Each item is o
 
 - Keep scripts used repeatedly for development, verification or host maintenance in the owning repository. Parameterize machine-specific values and document their use instead of regenerating the scripts for each task. Keep one-off evidence and scratch probes separate.
 - For Bash and PowerShell, review `verify_hub_reuse.py --root <consumer> --hub <hub> --report-only` as well. An advisory CI report does not authorize another local copy.
-- The weekly consumer inventory also measures cross-repository Bash/PowerShell overlap among active owned nonfork repos. Review its ignored `logs/reports/consumer-reuse.md` before adding a shared helper. Overlap remains advisory, while missing checkouts or inventory coverage fail.
+- The weekly consumer inventory also measures cross-repository overlap among active owned nonfork repos, in [these languages](consumer-inventory.md#the-languages-it-reads). Review its ignored `logs/reports/consumer-reuse.md` before adding a shared helper. Overlap remains advisory, while missing checkouts or inventory coverage fail.
 - The reusable report job fails for an owned nonfork consumer whose pinned Hub lacks that scanner. Keep the direct submodule current so reuse stays measured.
 - On Windows, its copied-bootstrap drift proof runs through PowerShell first.

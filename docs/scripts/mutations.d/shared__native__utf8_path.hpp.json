@@ -30,5 +30,37 @@
   "replace": "#else\n    return std::nullopt;",
   "test": "bash linux/scripts/tests/test-utf8-path.sh",
   "why": "On a UTF-8 platform every path has a narrow name; none would make every open fail."
+ },
+ {
+  "id": "lib.utf8-path-windows-stand-in",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "WC_ERR_INVALID_CHARS : WC_NO_BEST_FIT_CHARS",
+  "replace": "WC_ERR_INVALID_CHARS : 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "A stand-in letter for one the code page lacks names another file, which would be opened instead."
+ },
+ {
+  "id": "lib.utf8-path-from-utf8",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "inline auto path_from_utf8(std::string_view text) -> std::filesystem::path\n{\n",
+  "replace": "inline auto path_from_utf8(std::string_view text) -> std::filesystem::path\n{\n    text = text.substr(0, text.find('\\xC3'));\n",
+  "test": "bash linux/scripts/tests/test-utf8-path.sh",
+  "why": "A path from UTF-8 text must name the file the text names, letters outside ASCII included."
+ },
+ {
+  "id": "lib.utf8-path-windows-reads-utf8",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "    ::MultiByteToWideChar(CP_UTF8, 0, text.data(), length, wide.data(), wide_length);",
+  "replace": "    ::MultiByteToWideChar(CP_ACP, 0, text.data(), length, wide.data(), wide_length);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "Read as the ANSI code page, UTF-8 text names another file on every Western Windows."
+ },
+ {
+  "id": "lib.utf8-path-windows-stray-byte",
+  "target": "shared/native/utf8_path.hpp",
+  "find": "::MultiByteToWideChar(CP_UTF8, 0, text.data(), length, nullptr, 0);",
+  "replace": "::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, nullptr, 0);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "One byte that is no UTF-8 would empty the whole path, and the error would name no file."
  }
 ]

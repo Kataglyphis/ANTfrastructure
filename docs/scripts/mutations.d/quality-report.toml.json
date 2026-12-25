@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.native-headers-rule-covers-new-ones",
+  "target": "quality-report.toml",
+  "find": "include = [\"shared/native/*.hpp\"]",
+  "replace": "include = [\"shared/native/file_read.hpp\"]",
+  "test": "bash linux/scripts/tests/test-native-headers.sh",
+  "why": "A new header is bound without anybody naming it."
+ }
+]

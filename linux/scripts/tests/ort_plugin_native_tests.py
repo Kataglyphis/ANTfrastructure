@@ -134,7 +134,8 @@ class NativeMutationControls(NativeFixtureTests):
     def build_mutant(self, row: dict[str, str]) -> Path:
         directory = self.root / row["id"]
         directory.mkdir()
-        for name in ("shared/native/ort_plugin_eps.hpp", "shared/native/tests/ort_plugin_eps_test.cpp"):
+        for name in ("shared/native/ort_plugin_eps.hpp", "shared/native/install_paths.hpp",
+                     "shared/native/utf8_path.hpp", "shared/native/tests/ort_plugin_eps_test.cpp"):
             (directory / Path(name).name).write_bytes((ROOT / name).read_bytes())
         target = directory / Path(row["target"]).name
         text = target.read_text()

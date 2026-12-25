@@ -146,6 +146,31 @@ _section_label() {
   t_assert_contains "$(_row "${d}" Release)" "release.yml?branch=develop&amp;"
 }
 
+_section_hub_labels() {
+  local d out file name label rows=""
+  t_case "a workflow the hub prescribes has its label without a row"
+  d="$(_repo)"
+  while IFS='|' read -r file name label; do
+    _wf "${d}" "${file}" "${name}"
+    t_assert_contains "$(_gen "${d}" < /dev/null)" "alt=\"${label}\" src=\"https://img.shields.io/github/actions/workflow/status/o/r/${file}?"
+    rows="${rows:+${rows}, }\"${file}\": {\"label\": \"${label}\"}"
+  done <<'WORKFLOWS'
+code-quality-report.yml|Linux x64 · code quality measurements|Code quality
+powershell-quality.yml|Windows x64 · PowerShell quality|PowerShell
+python-refactor.yml|Python · refactor preview|Refactor preview
+python-static.yml|Linux x64 · Python static analysis|Python static
+renovate-entrypoint.yml|Renovate entrypoint|Renovate
+retry-disk-refusal.yml|CI · retry a runner disk refusal|Disk retry
+WORKFLOWS
+
+  t_case "an equal row changes nothing, and another label in a row still wins"
+  out="$(_gen "${d}")"
+  _json "${d}" "{\"workflows\": {${rows}}}"
+  t_assert_eq "${out}" "$(_gen "${d}")" "a repository keeps its table while its rows are still there"
+  _json "${d}" '{"workflows": {"python-static.yml": {"label": "Ruff and ty"}}}'
+  t_assert_contains "$(_row "${d}" Quality)" 'alt="Ruff and ty"'
+}
+
 # A refused override exits 2; the message $3 is checked when the case names one.
 _refused() {
   _json "$1" "$2"
@@ -327,6 +352,6 @@ _section_gate() {
   t_assert_rc 0 "${PY}" "${GATE}" --root "${d}"
 }
 
-t_sections _section_group _section_label _section_override _section_extra _section_endpoints _section_order _section_check \
+t_sections _section_group _section_label _section_hub_labels _section_override _section_extra _section_endpoints _section_order _section_check \
   _section_markers _section_gate -- "$@"
 t_summary

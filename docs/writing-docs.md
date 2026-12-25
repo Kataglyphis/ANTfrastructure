@@ -223,7 +223,7 @@ The rows below show the shape for a CMake repo; write the repo's own commands.
 |---|---|---|
 | Build | `cmake --build build -j2` | CI image |
 | Test | `ctest --test-dir build -j2` | CI image |
-| Lint gates | `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh . --ratchets` | host |
+| Lint gates | `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh .` | host |
 | Docs | `<the repo's docs build>` | <host or CI image> |
 ```
 

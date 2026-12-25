@@ -65,14 +65,14 @@ benchmark set and arch), `format`, `result`, and `metrics`, a JSON object of met
 `direction` and optional `"gate": true`. A gated metric that doubles fails once 3 earlier results
 exist; a missing result fails. The result is stored as artifact `bench-history-<key>` for 90
 days. In a private repository the calling job needs `actions: read`.
-[`code-quality-tooling.md` § Benchmark history](../../docs/code-quality-tooling.md#benchmark-history).
+[`cpp-and-python-tooling.md` § Benchmark history](../../docs/cpp-and-python-tooling.md#benchmark-history).
 
 ### `frontend-perf-report`
 After a Flutter app's `flutter drive --profile` performance test, this hands the timings to
 `bench-history` above as `flutter-frame`, keyed by `key` (one per app and arch), and only the
 average and 90th-percentile build times gate. `timings` defaults to `logs/perf/frontend.json`; a
 legacy `out/perf/frontend.json` is moved there first when only it exists.
-[`code-quality-tooling.md` § Frontend frame timings](../../docs/code-quality-tooling.md#frontend-frame-timings).
+[`cpp-and-python-tooling.md` § Frontend frame timings](../../docs/cpp-and-python-tooling.md#frontend-frame-timings).
 
 ### `install-deps`
 Prepares a Linux runner's toolchain PATH: cargo/rustup (installs a stable
@@ -214,18 +214,24 @@ The `submodules` modes match `actions/checkout`: `true` updates direct entries,
 
 ### `run-pester-suite`
 Installs a PINNED Pester and runs a suite through `Invoke-PesterSuite.ps1`, printing
-each failed test's path, message and stack: the test name alone costs a round trip
-to learn what was compared. Pinning matters because Pester 3.x and 5.x are different
+each failed test's path, message and stack. Pinning matters because Pester 3.x and 5.x are different
 dialects: a 3.4 suite (`Should Be 0`) does not parse under Pester 5 or 6. Below 5.0.0
 it calls `Invoke-Pester -PassThru -Quiet`; from 5.0.0 on it runs a Pester
 configuration with `Run.Exit` off, and a file that fails discovery or its top-level
 `BeforeAll` fails the step with that error. A run whose `TotalCount` is 0 FAILS: a
 path that matches no suite (missing, renamed, or never checked out) would otherwise
 exit 0 with `FailedCount` 0, green having run nothing. So does a run in which no test
-passed. Inputs: `path` (required), `version` (default `3.4.0`); both reach the script
-through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExit.Tests.ps1`
+passed. Inputs: `path` (required), `version` (default: the hub's `PESTER_VERSION`); both reach the
+script through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExit.Tests.ps1`
 (stubbed) and `Ci.PesterAction.Tests.ps1` (genuine Pester).
 
+### `setup-pinned-python`
+Installs the Python minor that `versions.env` pins. By default it reads the hub's file at the called
+ref. A job with a hub submodule passes
+`versions-env: third_party/ANTfrastructure/linux/scripts/01-core/versions.env`, so a new Python
+comes with the pin bump that tests it. `architecture: x64` gives a Windows arm64 runner x64 Python.
+Outputs: `version` (major.minor) and `uv-version` for `setup-uv`. A missing file or pin fails.
+Cases: `linux/scripts/tests/test-setup-pinned-python.sh`.
 
 ### `requested-lanes`
 Which of a repository's on-request lanes a push asks for, for a workflow such as
@@ -515,19 +521,18 @@ inputs.
 
 ## Testing these actions
 
-`.github/workflows/actions-selftest.yml` is the only thing standing between an
-edit here and the 84 consumer call sites (counted 2026-09-14) that resolve these
-actions at `@develop` - which the submodule pin does not freeze. It `uses:` all
-seventeen directories here, and it fires on any change under `.github/actions/`.
-Read its header before trusting a green run; the short version:
+`.github/workflows/actions-selftest.yml` is all that stands between an edit here
+and the consumers, which call these actions at `@develop`: the submodule pin does
+not freeze them. It `uses:` most of the directories here and fires on any change
+under `.github/actions/`. What a green run proves:
 
 **`deploy-over-ftp` is covered statically, and at runtime only on request.** Its
 self-test step names every input, so actionlint checks the call site on every
 run, and it runs only when the workflow is dispatched with `ftp-dry-run: true` -
 then in the library's dry-run mode against the docs server, which connects and
 diffs but uploads nothing. The real upload is exercised by the hub's own
-`build-docs.yml`, whose publish job every docs site goes through since 2026-10-19
-(the hub's `docs.yml` and `python-ci-linux.yml` among its callers).
+`build-docs.yml`, whose publish job every docs site goes through (the hub's
+`docs.yml` and `python-ci-linux.yml` among its callers).
 
 **Statically, on every run and locally.** actionlint reads the metadata of a
 locally-`uses:`d action and checks the call site: an input name the action does
@@ -535,11 +540,9 @@ not declare, a *required* input left out, and a `steps.<id>.outputs.<name>` the
 action does not declare are all errors. The self-test therefore passes **every
 declared input** of every action and **reads every declared output**, so
 renaming or deleting either fails `linux/scripts/lint-workflows.sh` (preflight
-slug `workflow-lint`) here rather than in a consumer. Verified by mutation:
-renaming `measure-data-root` in `prepare-windows-container-host`, and `free-gb`
-in `set-docker-data-root`'s outputs, each turn `WORKFLOW LINT OK` into a named
-failure. `if:` does not matter - actionlint grades a step it will never run, so
-the dispatch-gated jobs still carry their contract on every push.
+slug `workflow-lint`) here rather than in a consumer. `if:` does not matter -
+actionlint grades a step it will never run, so the dispatch-gated jobs still carry
+their contract on every push.
 
 **Can actionlint lint `action.yml` itself?** No - not at the pinned 1.7.12.
 Handed an action file as an argument it parses it as a *workflow* and reports
@@ -560,8 +563,7 @@ workflow header for why).
 ## Adding a new reusable action
 Create `.github/actions/<name>/action.yml` here, keep it self-contained (no
 hard-coded consumer paths unless input-gated), and reference it cross-repo as
-above. Two more steps, neither of which any gate enforces today - both were
-skipped for `deploy-over-ftp` and had to be caught by hand:
+above. No gate enforces two more steps:
 
 1. **Add a `### <name>` section above.** `AGENTS.md` names this file as the full
    list of the actions consumers call, so a directory with no section here is
@@ -569,6 +571,6 @@ skipped for `deploy-over-ftp` and had to be caught by hand:
    index-coverage check does the equivalent job for `docs/*.md` and does not
    reach `.github/`.
 2. **Add it to `.github/workflows/actions-selftest.yml`**, passing every declared
-   input and reading every declared output. That call site is what makes
-   actionlint hold the action's contract on every push; without it, a renamed
-   input is found by a consumer.
+   input and reading every declared output. That call site makes actionlint hold
+   the action's contract on every push; without it, a renamed input is found by a
+   consumer.

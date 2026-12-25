@@ -10,10 +10,18 @@
  {
   "id": "hub-reuse.shared-drift-is-fatal",
   "target": "docs/scripts/verify_hub_reuse.py",
-  "find": "        if result.returncode:\n            details = (result.stdout + result.stderr).strip()",
-  "replace": "        if False:\n            details = (result.stdout + result.stderr).strip()",
+  "find": "    if drifted:\n        raise HubReuseError(",
+  "replace": "    if False:\n        raise HubReuseError(",
   "test": "bash linux/scripts/tests/test-hub-reuse.sh",
   "why": "a declared copied bootstrap that drifts from the hub must fail even when findings are only reported"
+ },
+ {
+  "id": "hub-reuse.missing-copy-is-fatal",
+  "target": "docs/scripts/verify_hub_reuse.py",
+  "find": "        if missing or (result.returncode and not drifted):",
+  "replace": "        if result.returncode and not drifted and not missing:",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "the family scan forgives a copy that waits for the next pin, never a declared copy that is gone"
  },
  {
   "id": "hub-reuse.windows-native-drift-check",

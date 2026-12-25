@@ -11,7 +11,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 SUBJECT = Path(sys.argv.pop(1)).resolve()
 VALUES = [
     None,
@@ -49,19 +50,7 @@ def snippets(file: Path) -> tuple[str, str, str]:
     j = s[a:b]
     h = ""
     if "_clang_jobs_are_numeric() {" in s:
-        h = subprocess.run(
-            [
-                "bash",
-                "-c",
-                'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" _clang_jobs_are_numeric',
-                "_",
-                str(ROOT),
-                str(file),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
+        h = bash_function(file, "_clang_jobs_are_numeric")
     return h, p, j
 
 

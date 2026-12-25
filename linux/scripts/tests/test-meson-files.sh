@@ -71,9 +71,11 @@ flags=(); _rc=0; append_meson_native_flags flags 2>/dev/null || _rc=$?
 t_assert_eq 1 "${_rc}" "without the resolver the Meson files fail instead of compiling uncached (mutation)"
 _opt_out_resolver
 compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { printf '/opt/scripts/core/sccache-launcher.sh'; }
-flags=(); CC=cc CXX=c++ TMPDIR="${WORK}" append_meson_native_flags flags
+mkdir -p "${WORK}/bin"
+for _tool in cc c++ ar strip; do printf '#!/bin/sh\n' > "${WORK}/bin/${_tool}"; chmod +x "${WORK}/bin/${_tool}"; done
+flags=(); PATH="${WORK}/bin:${PATH}" CC=cc CXX=c++ TMPDIR="${WORK}" append_meson_native_flags flags
 t_assert_eq "--native-file ${WORK}/meson-native-cache.ini" "${flags[*]:-}" "GStreamer and libcamera call this in native mode too"
-t_assert_contains "$(cat "${WORK}/meson-native-cache.ini")" "c = ['/opt/scripts/core/sccache-launcher.sh', '$(command -v cc)']" "the resolved compiler behind the launcher"
+t_assert_contains "$(cat "${WORK}/meson-native-cache.ini")" "c = ['/opt/scripts/core/sccache-launcher.sh', '${WORK}/bin/cc']" "the resolved compiler behind the launcher"
 _opt_out_resolver
 cross_build_enabled() { return 0; }
 

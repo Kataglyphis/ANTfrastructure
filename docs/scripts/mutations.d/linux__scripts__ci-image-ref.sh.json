@@ -42,8 +42,8 @@
  {
   "id": "ci-image-ref.unknown-argument-is-a-usage-error",
   "target": "linux/scripts/ci-image-ref.sh",
-  "find": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows, --windows-arm64, --addon or --list-addons)\\n' \"$1\" >&2\n      return 2",
-  "replace": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows, --windows-arm64, --addon or --list-addons)\\n' \"$1\" >&2\n      return 0",
+  "find": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows, --windows-arm64, --addon, --list-addons or --repository)\\n' \"$1\" >&2\n      return 2",
+  "replace": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows, --windows-arm64, --addon, --list-addons or --repository)\\n' \"$1\" >&2\n      return 0",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "a typo'd platform flag must be a usage error, not a silent success: returning 0 prints no reference at all and the caller runs docker with an empty image argument"
  },
@@ -62,5 +62,21 @@
   "replace": "  printf '%s:%s\\n' \"${prefix}\" \"${addon}\"",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "the add-on ref must be the tag addon_image_tag publishes (:latest-<addon>); any other spelling pulls an image that does not exist"
+ },
+ {
+  "id": "ci-image-ref.repository-has-no-tag",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "    --repository)\n      ci_image_repository\n",
+  "replace": "    --repository)\n      ci_image_ref linux\n",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "a lane adds its own tag to --repository; with a tag already on it, docker gets repo:latest:latest-rocm"
+ },
+ {
+  "id": "ci-image-ref.repository-is-never-empty",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "  prefix=\"$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX \"${file}\")\" || return 1\n",
+  "replace": "  prefix=\"$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX \"${file}\")\" || true\n",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "a versions.env without the prefix must stop the lane, not hand it an empty repository"
  }
 ]

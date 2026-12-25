@@ -286,11 +286,10 @@ nobody:
 | `sha-pin`: every third-party `uses:` at a 40-hex commit SHA | the `# vX.Y.Z` comments beside the pins | a tag can be moved to code nobody reviewed; local `./` actions and `Kataglyphis/ANTfrastructure/...@develop` are exempt, and a `docker://` image needs an `@sha256:` digest |
 | `run-filter`: each `workflow_run.workflows` entry, read as GitHub's filter pattern, matches a workflow name in the tree | nowhere; the names were copied as plain text | every consumer's `retry-disk-refusal.yml` wrote `build + test`, where `+` repeats the space, so the retry never ran; armed from the start like the runner ban (2026-11-23) |
 | `push-scope`: `on: push` names branches or tags | [the tiers](ci-build-triggers.md#the-tiers) | no census |
-| `concurrency`: a push or pull request workflow has a group, top-level or on every job | the same | other triggers exempt |
+| `concurrency`: a push or pull request workflow has a group, top-level or on every job; a `submodule-pins.yml` caller never cancels on `develop` | the same | other triggers exempt |
 
-The counts are not written here. They live once, as the CENSUS
-rows of `linux/scripts/workflow-conventions.allow`. There they are the gate's
-own output, and a gate grades them.
+The counts live once, as the CENSUS rows of
+`linux/scripts/workflow-conventions.allow`, where the gate checks them.
 
 The hub reusable Python CI uploads now require a nonempty combined path set
 and keep `always()` so failed tests can publish logs. On Windows, logs can make
@@ -348,9 +347,10 @@ to happen.
 
 **`sha-pin` has no census.** It reports and passes wherever it is not armed, with
 no CENSUS row needed, so a consumer that never pinned its actions keeps its verdict.
-The hub's preflight arms it, and the reusable `lint-gates.yml` arms it for a caller
-that passes `workflow-conventions: sha-pin`; ANTfrastructure, AccelerANTgine,
-OxidANT, OrchestrANT and OmniAccelerANT are measured clean and armed. It grades
+The hub's preflight arms it, and `lint-gates.yml` arms it for a repository that lists it in
+`workflow-conventions` ([where](shared-script-libraries.md#the-lint-gates-table));
+ANTfrastructure, AccelerANTgine, OxidANT, OrchestrANT and OmniAccelerANT are measured clean and
+armed. It grades
 step and job-level `uses:` in workflows and in `.github/actions/*/action.yml`. It
 does not check what a pinned commit contains, nor actions or images a `run:` block
 fetches. Suite: `linux/scripts/tests/test-workflow-sha-pin.sh`.
@@ -360,7 +360,8 @@ nor stale while repository B is being linted. So a deviation that repository A
 deleted is only reported the next time A's own lane runs. The same is true of
 its census row. `timeout-minutes` is not asked of a job that `uses:` a reusable
 workflow. GitHub rejects the key there, and the only "fix" would be an invalid
-workflow. `push-scope` and `concurrency` judge neither the filter nor the group.
+workflow. `push-scope` and `concurrency` judge neither the filter nor the group, nor a
+`cancel-in-progress` expression.
 
 **The parser, and what it refuses.** The YAML is read by a hand-written subset
 parser, for `verify_ci_image_refs.py`'s reason: the gate runs on the stdlib

@@ -10,6 +10,8 @@
 # --ratchets reads freeze files at <consumer-root>/<gate>.allow; seed them from the first run.
 
 # --staged runs only the checks of what the index holds, for a commit hook. See docs/shared-script-libraries.md#the-staged-checks---staged
+
+# Without flags, the ones in <consumer-root>/quality-report.toml count. See docs/shared-script-libraries.md#the-lint-gates-table
 set -uo pipefail
 
 _LINT_GATES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,6 +56,28 @@ _lint_gates_switch() {
   esac
 }
 
+# One flag the table could hold replaces it whole, so a call with flags runs exactly what it names.
+_lint_gates_table() {
+  local config="${_LINT_GATES_ROOT}/quality-report.toml" entries entry
+  # Without a table no Python is needed, as a commit hook on a bare host relies on.
+  grep -qsiE '^[^[:alnum:]#]*lint[-_.]?gate' "${config}" || return 0
+  if [ "${#_LINT_GATES_EXCLUDE[@]}" -gt 0 ] || [ "${_LINT_GATES_RATCHETS}${_LINT_GATES_AGENTS_DRIFT}${_LINT_GATES_CODE_DUPES}${_LINT_GATES_ALLOW_EMPTY_SHELL}" != 0000 ]; then
+    printf 'quality-report.toml [lint-gates] is not read: this call names its own flags\n'
+    return 0
+  fi
+  entries="$(_lint_gates_hub linux/scripts/lint_gates_table.py && _lint_gates_interpreter \
+    && _lint_gates_hub_python --root "${_LINT_GATES_ROOT}")" || _lint_gates_die "cannot apply [lint-gates] of ${config}"
+  [ -n "${entries}" ] || return 0
+  while IFS= read -r entry; do
+    case "${entry}" in
+      exclude=*) _LINT_GATES_EXCLUDE+=("${entry#*=}") ;;
+      workflow-conventions=*) export WORKFLOW_CONVENTIONS_GATE="${WORKFLOW_CONVENTIONS_GATE:-${entry#*=}}" ;;
+      *) _lint_gates_switch "${entry}" || _lint_gates_die "lint_gates_table.py names a flag this script lacks: ${entry}" ;;
+    esac
+  done <<< "${entries}"
+  printf 'quality-report.toml [lint-gates]: %s\n' "${entries//$'\n'/ }"
+}
+
 _lint_gates_parse_args() {
   [ "$#" -ge 1 ] || _lint_gates_die "the consumer repo root is required (got no arguments)"
   _LINT_GATES_ROOT="$(cd "$1" 2>/dev/null && pwd)" \
@@ -78,6 +102,7 @@ _lint_gates_parse_args() {
         ;;
     esac
   done
+  _lint_gates_table
   [ "${#_LINT_GATES_EXCLUDE[@]}" -gt 0 ] || _LINT_GATES_EXCLUDE=(third_party)
   git -C "${_LINT_GATES_ROOT}" rev-parse --git-dir >/dev/null 2>&1 \
     || _lint_gates_die "${_LINT_GATES_ROOT} is not a git checkout; every scope here comes from git ls-files"

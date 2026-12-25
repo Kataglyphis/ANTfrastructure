@@ -1,0 +1,42 @@
+[
+ {
+  "id": "consumer-inventory.reuse-reads-every-language",
+  "target": "docs/scripts/fleet_languages.py",
+  "find": "    Language(\"CMake\", (\"CMakeLists.txt\", \"*.cmake\"), cmake_units),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a language that falls out of the list leaves the report without a word"
+ },
+ {
+  "id": "consumer-inventory.reuse-cmake-functions",
+  "target": "docs/scripts/fleet_languages.py",
+  "find": "    spans = {masked.count(",
+  "replace": "    spans = {} and {masked.count(",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a CMake function with a blank line in it is one unit, not two"
+ },
+ {
+  "id": "consumer-inventory.reuse-synced-copy-stays-out",
+  "target": "docs/scripts/fleet_languages.py",
+  "find": "hub_reuse.tracked_files(root, synced, ",
+  "replace": "hub_reuse.tracked_files(root, set(), ",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a declared shared copy is wanted, so reporting it hides the real leads"
+ },
+ {
+  "id": "consumer-inventory.reuse-generated-line",
+  "target": "docs/scripts/fleet_languages.py",
+  "find": "        return GENERATED.search(handle.read(HEAD_CHARS)) is not None",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a file that a generator wrote repeats itself in every repository"
+ },
+ {
+  "id": "consumer-inventory.reuse-flutter-runner",
+  "target": "docs/scripts/fleet_languages.py",
+  "find": "    if FLUTTER_RUNNER.search(path.as_posix()):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "flutter create writes the same runner into every app and no app can share it"
+ }
+]

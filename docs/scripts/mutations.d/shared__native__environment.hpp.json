@@ -38,5 +38,13 @@
   "replace": "    ~ScopedVariable() = default;",
   "test": "bash linux/scripts/tests/test-environment-native.sh",
   "why": "One test's setting would leak into every later one."
+ },
+ {
+  "id": "lib.environment-windows-whole-value",
+  "target": "shared/native/environment.hpp",
+  "find": "    value.resize(size - 1);\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "getenv_s counts the terminating NUL, which would stay at the end of every value."
  }
 ]

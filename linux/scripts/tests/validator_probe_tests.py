@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 SUBJECT = Path(sys.argv.pop(1)).resolve()
 FUNCTIONS = [
     "validate_fail",
@@ -117,13 +118,7 @@ VERSION_CASES = {
 def functions(file: Path) -> str:
     text = file.read_text()
     names = [n for n in FUNCTIONS if n + "() {" in text]
-    command = 'source "$1/linux/scripts/tests/test-harness.sh"; shift; file="$1"; shift; for fn in "$@"; do t_fn_src "$file" "$fn" || exit; done'
-    return subprocess.run(
-        ["bash", "-c", command, "_", str(ROOT), str(file), *names],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    return "".join(bash_function(file, name) for name in names)
 
 
 def one(

@@ -46,5 +46,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-usable-cpus-native.sh",
   "why": "A level without cpu.max keeps its place, so the list stays own first, root last."
+ },
+ {
+  "id": "lib.usable-cpus-native-windows-mask",
+  "target": "shared/native/usable_cpus.hpp",
+  "find": "        for (; process_mask != 0; process_mask &= process_mask - 1) { ++count; }",
+  "replace": "        for (; system_mask != 0; system_mask &= system_mask - 1) { ++count; }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "A process held to some CPUs would start a thread for every CPU of the machine."
  }
 ]

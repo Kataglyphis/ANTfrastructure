@@ -410,7 +410,7 @@ endif()\n")
 endfunction()
 
 function(kataglyphis_install_linux_closure)
-  # Embedded (AccelerANTgine in OmniAccelerANT's plugin), it would rewrite the parent's install tree, ORT included.
+  # In a subproject it would rewrite the parent's install tree, ORT included.
   if(NOT
      CMAKE_SYSTEM_NAME
      STREQUAL

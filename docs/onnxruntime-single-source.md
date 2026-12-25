@@ -549,12 +549,12 @@ guards read a provider name that ends `_plugin` as a consumer; the first in-imag
   without unrelated SDK DLLs. An invalid or missing one fails first.
   CUDA and GPU execution need proof on a host.
 - `Copy-ChainGenAiBeside -OnnxRoot <root> -OnnxGenAiRoot <genai> -Destination <dir>`
-  copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
-  after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
+  copies the chain's `onnxruntime-genai.dll` there. It runs
+  after `Copy-ChainOrtBeside`, which removes it, and refuses a
   destination without `onnxruntime.dll`. `Get-OrtPayloadFinding` admits the copy when
   `ONNX_GENAI_ROOT` names the same install. `-Provider cuda` adds `onnxruntime-genai-cuda.dll`
   and `-Provider dml` adds the `D3D12Core.dll` GenAI loads from its own directory. A GenAI
-  without the one asked for throws. On Linux, `ort-package-proof.sh` skips
+  without the one asked for throws. DirectML also runs without it, on Windows' Direct3D 12. On Linux, `ort-package-proof.sh` skips
   `libonnxruntime-genai-*.so`, the GPU flavour, as it skips GenAI's own library.
 - `Assert-ChainOrtGpuRuntime -Provider cuda|directml -OnnxRoot <root>` proves an image's
   GPU runtime before a long build. Each DLL `Copy-ChainOrtBeside` stages must be in the chain,
@@ -594,12 +594,12 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 - `quota` is the smallest cgroup v2 `cpu.max` quota, divided by its period, on the path from the
   process's own cgroup up to the root. The kernel enforces every quota on that path, so a limited
   parent limits an unlimited child.
-- A quota of `max` or a missing `cpu.max` sets no limit.
+- A quota of `max`, a missing `cpu.max` and a broken text set no limit.
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`genai-model-threads.py` in the hub (`usable_cpus`), `shared/native/usable_cpus.hpp` for C++
-(`test-usable-cpus-native.sh`), and the consumers below at their next pin.
+`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`),
+and the consumers below at their next pin.
 
 | Consumer | Where | Since |
 | --- | --- | --- |

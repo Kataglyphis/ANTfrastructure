@@ -2442,16 +2442,17 @@ uses today. All numbers are from the owner's board:
 - [ ] **CON370 — SpacemiT's ONNX Runtime plugin in the riscv64 image, off by default** [L, ★★★].
       [`spacemit-com/spacemit-ep`](https://github.com/spacemit-com/spacemit-ep) (MIT) is a plugin EP for ONNX Runtime
       1.31.1 and later. A hand build of 2.1.0-a4 takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to
-      43 ms with CON371, at the same accuracy. The riscv64 `:latest`'s own ONNX
+      43 ms with the board's `libspine_tcm.so`, at the same accuracy. The riscv64 `:latest`'s own ONNX
       Runtime (`67c2bed89012`) gives the same time and the same boxes as SpacemiT's package. Steps:
       1. A build script beside `38-build-openvino-plugin-ep.sh`, riscv64 only, source and toolchain pinned by commit and
          sha256, with a census row and a smoke check that the plugin registers. No device is needed for that check.
       2. A `spacemit` device in OxidANT, so ObservANT can choose it. It stays off until CON373 passes.
+      What a build needs, read from its source at 2.1.0-a5:
+      - SpacemiT's own GCC (`spacemit-com/toolchain` v1.2.4). Its kernels use `smt.vfwmadot`, which our clang and binutils
+        do not know. `-DONNXRUNTIME_INSTALL_DIR` points it at the chain's ONNX Runtime; without it the build downloads one.
+      - `libspert.so.1` 0.7.6. SpacemiT publishes this library as a finished file under MIT, without its source. It holds
+        mimalloc without mimalloc's notice, so the image would add that text. Shipping it is the owner's decision.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
-- [ ] **CON371 — the A100 cores' scratch memory (`libspine_tcm.so`)** [S, ★★].
-      SpacemiT's package `spacemit-tcm` lets the plugin and llama.cpp use the fast memory inside the A100 cores: the
-      detector goes from 59 to 43 ms, and Qwen3 4B reads 19 % faster. Read its licence first: ship it only if it may be
-      redistributed, with its `docs/deps/deps.json` entry; otherwise document the install on the board.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
       publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
@@ -3409,7 +3410,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Split from CON310. In the hub since 2026-12-07: `Copy-ChainGenAiBeside -Provider cuda` adds
       `onnxruntime-genai-cuda.dll`, `-Provider dml` adds `D3D12Core.dll`, and each throws when the chain GenAI lacks
       it. `ort-package-proof.sh` no longer grades `libonnxruntime-genai-cuda.so` as an ORT library
-      ([the staging helpers](docs/onnxruntime-single-source.md)). Done when OmniAccelerANT's GPU candidates stage them
+      ([the staging helpers](docs/onnxruntime-single-source.md)). Measured 2026-12-25 on an RTX 2080: OmniAccelerANT's
+      NVIDIA package decodes on `cuda` once it carries the CUDA library and OxidANT registers the CUDA plugin (OxidANT
+      #199). Its DirectML package decodes on `dml` as it is: without `D3D12Core.dll` GenAI takes Windows' own Direct3D 12,
+      and only the test model had to change (`tiny-genai-model.py --shared-buffer`). So a package needs no `D3D12Core.dll`.
+      Done when OmniAccelerANT's NVIDIA candidates stage the CUDA library
       and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU. Linux AMD has no GenAI route: OxidANT's
       `genai::Provider` is `cpu`, `cuda` or `dml` (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
