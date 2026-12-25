@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Why four C++ dependencies stay submodules
+
+- FuzzTest, Google Benchmark, spdlog and nlohmann/json do not move into `FamilyDependencies.cmake`. Renovate follows
+  release tags only there, and parts of both C++ builds read the folders before CMake could fetch them:
+  [`docs/dependency-updates.md`](docs/dependency-updates.md#four-c-dependencies-stay-submodules).
+
 ## 2026-12-25 — One Gradle script puts an app on the image's Android SDK
 
 - New `shared/native/android/image-sdk.gradle`: it gives every Android module of an app the compile SDK, build tools, NDK
