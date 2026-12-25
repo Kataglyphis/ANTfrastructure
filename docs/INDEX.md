@@ -103,6 +103,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |
+| No `wsl` call returns: `Restart-WslService.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md#no-wsl-call-returns) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
 
 ### Windows image
