@@ -12,6 +12,8 @@ TREE="${WORK}/tree with spaces"
 mkdir -p "${TREE}/tools"
 cat > "${TREE}/tools/probe.py" <<'PY'
 import os, sys
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(newline="\n")
 print("arg=" + sys.argv[1] + ";env=" + os.environ["FIXTURE_MARKER"], flush=True)
 print("diagnostic", file=sys.stderr, flush=True)
 sys.exit(int(sys.argv[2]))
