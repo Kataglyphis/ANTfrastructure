@@ -87,7 +87,7 @@ the encoder that CPack's MSIs use. The MSI installs it beside the program, and n
 ```
 
 - `exe` is inside the program's file, `menu` beside the shortcut, and `feature` inside the main feature.
-- The file may read facts of its own, such as `PageUrl` here.
+- The file may read facts of its own, such as `PageUrl` here. One that it compares with `yes` takes only `yes` or `no`.
 - `Icon='Product.ico'` gives a shortcut of yours the product's icon. The frame has that icon only when you pass `IconFile`,
   and WiX stops with `WIX0094` when it is missing.
 - An element from another WiX extension needs that extension in `-Extensions`, beside `WixToolset.UI.wixext`.
@@ -139,8 +139,8 @@ Then build both MSIs from the same small folder and compare their `Upgrade`, `Fe
 The `msi-frame` job of `windows-x64.yml` runs `windows/scripts/tests/Test-MsiFrame.ps1 -Install`. It builds a small
 product of each kind: an app with extras, a tool with an older MSI's names, and a Python app. For each one it checks:
 
-- The MSI's tables have the rows they should: what identifies the product, its features, the shortcuts, the links in
-  Apps & features, the `PATH` entry and the clean-up.
+- The MSI's tables have the rows they should: what identifies the product, its files and features, the shortcuts, the
+  links in Apps & features, the `PATH` entry and the clean-up. The files lie in a cabinet inside the MSI.
 - The MSI replaces an older build and another build of its own version.
 - An older build is refused.
 - The removal leaves no file, shortcut, registry key or firewall rule, and the machine's `PATH` is as it was.
