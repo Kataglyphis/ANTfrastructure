@@ -2288,7 +2288,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
-      builds its registration so that CUDA is one more row.
+      builds its registration so that CUDA is one more row. OxidANT registers it since its #191. The shared C++ and
+      Rust helpers name it since 2026-12-25, which AccelerANTgine's C++ needs for its own move.
       (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
       `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
       until one does.

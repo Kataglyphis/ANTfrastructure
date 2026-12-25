@@ -5,6 +5,9 @@
 #include "install_paths.hpp"
 #include "utf8_path.hpp"
 
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -26,12 +29,29 @@ namespace antfrastructure::ort_plugins {
 struct PluginLibrary
 {
     std::string_view name;
+    // Empty for a plugin that lies only beside ONNX Runtime.
     std::string_view root_variable;
     std::string_view linux_filename;
     std::string_view windows_filename;
 };
 
 inline constexpr PluginLibrary migraphx{ "MIGraphX", "ORT_AMDGPU_EP_ROOT", "libmigraphx-ep.so", "migraphx-ep.dll" };
+inline constexpr PluginLibrary cuda{ "CUDAExecutionProvider",
+    {},
+    "libonnxruntime_providers_cuda.so",
+    "onnxruntime_providers_cuda.dll" };
+// What ONNX Runtime writes when another library took the name; other errors hold the last two words too.
+inline constexpr std::string_view already_registered_error{ "EP library is already registered" };
+// What ONNX Runtime writes when the card has no CUDA kernel; the plugin leaves out the error's name.
+inline constexpr std::array<std::string_view, 2> cuda_no_kernel_errors{ "no kernel image is available",
+    "cudaErrorNoKernelImageForDevice" };
+
+inline auto lacks_cuda_kernel(std::string_view run_error) -> bool
+{
+    return std::any_of(cuda_no_kernel_errors.begin(), cuda_no_kernel_errors.end(), [&](std::string_view text) {
+        return run_error.find(text) != std::string_view::npos;
+    });
+}
 
 namespace detail {
 
@@ -161,6 +181,7 @@ template<typename Api> class PluginRegistry
             return false;
         }
         if (options == nullptr || api_.GetEpDevices == nullptr || api_.EpDevice_EpName == nullptr
+            || api_.EpDevice_EpMetadata == nullptr || api_.GetKeyValue == nullptr
             || api_.SessionOptionsAppendExecutionProvider_V2 == nullptr) {
             error = "The owning ONNX Runtime cannot attach plugin devices";
             return false;
@@ -230,12 +251,25 @@ template<typename Api> class PluginRegistry
             if (existing != nullptr) { return true; }
         }
         if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {
-            return false;
+            // Registered by another library that lists no device: the caller's selection then says so.
+            return reuse_existing && error.find(already_registered_error) != std::string::npos;
         }
         registered_.emplace(name, *path);
         return true;
     }
 
+    // CUDA's plugin lists the cards in the system's order; an index means the number CUDA itself gives the card.
+    auto device_number(const OrtEpDevice *device, int place) const -> int
+    {
+        const auto *metadata = api_.EpDevice_EpMetadata(device);
+        const auto *number = metadata == nullptr ? nullptr : api_.GetKeyValue(metadata, "cuda_device_id");
+        if (number != nullptr) {
+            static_cast<void>(std::from_chars(number, number + std::string_view(number).size(), place));
+        }
+        return place;
+    }
+
+    // Without require_match any device of the name will do, and none is no error.
     auto select_device(std::string_view name, int index, std::string &error, bool require_match = true) const
       -> const OrtEpDevice *
     {
@@ -255,7 +289,9 @@ template<typename Api> class PluginRegistry
                 error = "ONNX Runtime returned an invalid plugin device";
                 return nullptr;
             }
-            if (name == ep_name && matching++ == index) { selected = device; }
+            if (name != ep_name) { continue; }
+            const bool requested = device_number(device, matching++) == index;
+            if (requested || !require_match) { selected = device; }
         }
         if (selected == nullptr && require_match) {
             error = std::string(name) + " device index " + std::to_string(index) + " is unavailable; found "

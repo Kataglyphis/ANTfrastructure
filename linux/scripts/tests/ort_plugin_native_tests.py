@@ -86,6 +86,22 @@ class NativePluginTests(NativeFixtureTests):
         assert_native_policy(self, result)
         print(result.stdout, end="")
 
+    def test_every_named_plugin_has_its_contract_row(self) -> None:
+        header = (ROOT / "shared/native/ort_plugin_eps.hpp").read_text(encoding="utf-8")
+        contract = json.loads((ROOT / "shared/contracts/ort-plugins.json").read_text(encoding="utf-8"))
+        registered_error = contract["already_registered_error"]
+        contract = contract["plugins"]
+        rows = ["\t".join(row[key] or "" for key in ("name", "root_variable", "linux", "windows")) for row in contract]
+        result = run_fixture(self.executable, self.root / "rows", "--rows")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        *named, errors, registered = result.stdout.splitlines()
+        self.assertEqual(registered.split("\t"), ["already_registered_error", registered_error])
+        cuda = next(row for row in contract if "no_kernel_errors" in row)
+        self.assertEqual(errors.split("\t"), ["no_kernel_errors", *cuda["no_kernel_errors"]])
+        self.assertEqual(len(named), header.count("inline constexpr PluginLibrary "))
+        for row in named:
+            self.assertIn(row, rows)
+
     def test_assertion_control_fails(self) -> None:
         """A deliberately false assertion must be observable independently of production code."""
         result = run_fixture(self.executable, self.root / "control", "--fail-control")
@@ -146,7 +162,7 @@ class NativeMutationControls(NativeFixtureTests):
         return executable
 
     def test_new_mutants_fail_semantically(self) -> None:
-        self.assertGreaterEqual(len(self.cases), 9)
+        self.assertGreaterEqual(len(self.cases), 10)
         executed = 0
         for row in self.cases:
             with self.subTest(mutation=row["id"]):

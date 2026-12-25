@@ -41,6 +41,20 @@
 - `Repair-WslDisk.ps1 -Rewrite` stopped at once when a running PowerShell called it: its progress check was a closure
   and could not see the script's own functions.
 
+## 2026-12-25 — The shared plugin helpers name CUDA's and SpacemiT's plugins
+
+- A C++ program registers ONNX Runtime's CUDA plugin with `ort_plugins::cuda`, a Rust one with `CUDA`, and SpacemiT's
+  with `SPACEMIT`. The names stood in OxidANT only. Python names neither: the wheel registers CUDA itself.
+- `shared/contracts/ort-plugins.json` holds each plugin's name, root variable and file, and each helper's test compares
+  its rows with it ([how it works](docs/consumer-image-contract.md#the-cuda-plugin-ep)).
+- A plugin without a root variable is found beside ONNX Runtime, and no message names an empty variable.
+- The C++ registry takes the card that CUDA counts as N for index N. The plugin lists the cards in the system's order.
+- `lacks_cuda_kernel` in all three helpers tells a card without a CUDA kernel. The plugin's error no longer holds the
+  name `cudaErrorNoKernelImageForDevice` that the consumers looked for; the contract file holds both texts
+  ([the rule](docs/linux-accelerator-images.md#a-card-without-a-cuda-kernel)).
+- All three helpers report no device when another library registered the plugin and it lists none. They said "already
+  registered".
+
 ## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
 
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.

@@ -5,7 +5,8 @@
 mod policy;
 
 use policy::{
-    plugin_library_path, PluginDevice, PluginLibrary, PluginRegistry, RuntimeBinding, MIGRAPHX,
+    lacks_cuda_kernel, plugin_library_path, PluginDevice, PluginLibrary, PluginRegistry,
+    RuntimeBinding, ALREADY_REGISTERED_ERROR, CUDA, CUDA_NO_KERNEL_ERRORS, MIGRAPHX, SPACEMIT,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -17,6 +18,8 @@ struct State {
     registrations: AtomicUsize,
     enumerations: AtomicUsize,
     fail_registration: AtomicBool,
+    fail_allocator: AtomicBool,
+    foreign_registration: AtomicBool,
     panic_registration: AtomicBool,
     fail_enumeration: AtomicBool,
     fail_append: AtomicBool,
@@ -44,6 +47,12 @@ impl RuntimeBinding for Binding {
             !state.panic_registration.load(Ordering::SeqCst),
             "injected registration panic"
         );
+        if state.foreign_registration.load(Ordering::SeqCst) {
+            return Err(format!("EP library is already registered under {name}"));
+        }
+        if state.fail_allocator.load(Ordering::SeqCst) {
+            return Err("OrtEpFactory returned an allocator that is already registered.".into());
+        }
         if state.fail_registration.load(Ordering::SeqCst) {
             return Err("registration failed 37".into());
         }
@@ -188,6 +197,60 @@ fn relative_bundle_is_refused() {
     assert!(plugin_library_path(&MIGRAPHX, Path::new("relative"), None)
         .unwrap_err()
         .contains("absolute"));
+}
+#[test]
+fn a_plugin_without_a_root_variable_lies_beside_the_core() {
+    let f = Fixture::new();
+    let root = Some(std::ffi::OsStr::new("relative"));
+    assert_eq!(plugin_library_path(&CUDA, &f.root, root).unwrap(), None);
+    let module = f.root.join(CUDA.filename);
+    std::fs::write(&module, b"synthetic plugin").unwrap();
+    assert_eq!(
+        plugin_library_path(&CUDA, &f.root, root).unwrap(),
+        Some(module.canonicalize().unwrap())
+    );
+}
+/// The suite writes the contract as one tab-separated line a plugin: name, root variable, Linux and Windows file.
+#[test]
+fn every_named_plugin_has_its_contract_row() {
+    let root = PathBuf::from(std::env::var_os("ORT_PLUGIN_TEST_ROOT").unwrap());
+    let contract = std::fs::read_to_string(root.join("plugins.tsv")).unwrap();
+    let source = include_str!("../ort_plugin_eps.rs");
+    let named = [MIGRAPHX, CUDA, SPACEMIT];
+    assert_eq!(
+        source.matches(": PluginLibrary = PluginLibrary {").count(),
+        named.len()
+    );
+    for plugin in named {
+        let row: Vec<&str> = contract
+            .lines()
+            .map(|line| line.split('\t').collect::<Vec<_>>())
+            .find(|row| row[0] == plugin.name)
+            .unwrap_or_else(|| panic!("{} has no row", plugin.name));
+        let on_windows = cfg!(windows) && !row[3].is_empty();
+        assert_eq!(plugin.root_variable, row[1]);
+        assert_eq!(plugin.filename, if on_windows { row[3] } else { row[2] });
+        let in_lib = !row[1].is_empty() && !on_windows;
+        assert_eq!(plugin.root_subdirectory, if in_lib { "lib" } else { "" });
+        // The other platform's name is not in this build, so its text must be in the source.
+        assert!(row[2..].iter().all(|file| source.contains(file)), "{row:?}");
+    }
+}
+#[test]
+fn a_missing_kernel_is_told_by_the_contracts_texts() {
+    let root = PathBuf::from(std::env::var_os("ORT_PLUGIN_TEST_ROOT").unwrap());
+    let contract = std::fs::read_to_string(root.join("errors.tsv")).unwrap();
+    let texts: Vec<&str> = contract.lines().next().unwrap().split('\t').collect();
+    assert_eq!(texts, CUDA_NO_KERNEL_ERRORS);
+    assert!(lacks_cuda_kernel(
+        "Non-zero status code returned while running Relu node. Name:'' Status Message: CUDA error: no kernel image is available for execution on the device"
+    ));
+    assert!(lacks_cuda_kernel(
+        "CUDA error cudaErrorNoKernelImageForDevice"
+    ));
+    assert!(!lacks_cuda_kernel(
+        "CUDA error: device kernel image is invalid"
+    ));
 }
 #[test]
 fn empty_advertisement_uses_bundle() {
@@ -439,6 +502,44 @@ fn reuse_without_a_listed_device_registers_once_and_owns_it() {
         );
     }
     assert_eq!(f.state.registrations.load(Ordering::SeqCst), 1);
+}
+#[test]
+fn another_librarys_registration_without_a_device_is_a_missing_device() {
+    let f = Fixture::new();
+    f.state.foreign_registration.store(true, Ordering::SeqCst);
+    f.state.devices.lock().unwrap().clear();
+    let bundle = f.module("bundle");
+    for calls in 1..=2 {
+        let error = f
+            .registry
+            .append_provider_reusing_external(&mut (), &MIGRAPHX, 0, &bundle, None, &[])
+            .unwrap_err();
+        assert!(error.contains("found 0"), "{error}");
+        // Asking again shows that the registration was not taken for the registry's own.
+        assert_eq!(f.state.registrations.load(Ordering::SeqCst), calls);
+    }
+    let error = f.append(&bundle).unwrap_err();
+    assert!(error.contains("already registered"), "{error}");
+}
+#[test]
+fn another_registration_error_keeps_its_reason_under_reuse() {
+    let f = Fixture::new();
+    f.state.fail_allocator.store(true, Ordering::SeqCst);
+    f.state.devices.lock().unwrap().clear();
+    let error = f
+        .registry
+        .append_provider_reusing_external(&mut (), &MIGRAPHX, 0, &f.module("bundle"), None, &[])
+        .unwrap_err();
+    assert_eq!(
+        error,
+        "OrtEpFactory returned an allocator that is already registered."
+    );
+}
+#[test]
+fn the_text_for_a_taken_name_is_the_contracts() {
+    let root = PathBuf::from(std::env::var_os("ORT_PLUGIN_TEST_ROOT").unwrap());
+    let contract = std::fs::read_to_string(root.join("errors.tsv")).unwrap();
+    assert_eq!(contract.lines().nth(1), Some(ALREADY_REGISTERED_ERROR));
 }
 #[test]
 fn reuse_preserves_an_enumeration_error_and_registers_nothing() {

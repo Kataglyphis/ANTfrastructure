@@ -14,16 +14,22 @@ namespace plugins = antfrastructure::ort_plugins;
 
 struct OrtStatus
 { std::string message; };
+struct OrtKeyValuePairs
+{
+    std::map<std::string, std::string> values;
+};
 struct OrtEpDevice
 {
     const char *name;
     int ordinal;
+    const OrtKeyValuePairs *metadata{ nullptr };
 };
 struct OrtEnv
 {
     std::atomic<int> calls{ 0 };
     mutable std::atomic<int> enumerations{ 0 };
     bool fail_registration{ false };
+    const char *registration_error{ "native registration failed" };
     bool fail_enumeration{ false };
     bool null_list{ false };
     std::mutex records_mutex;
@@ -57,7 +63,7 @@ auto register_library(OrtEnv *env, const char *name, const fs::path::value_type 
     const std::lock_guard<std::mutex> lock(env->records_mutex);
     env->name = name;
     env->library = path;
-    return env->fail_registration ? new OrtStatus{ "native registration failed" } : nullptr;
+    return env->fail_registration ? new OrtStatus{ env->registration_error } : nullptr;
 }
 
 auto get_devices(const OrtEnv *env, const OrtEpDevice *const **devices, std::size_t *count) -> OrtStatus *
@@ -92,6 +98,13 @@ struct Api
       *RegisterExecutionProviderLibrary)(OrtEnv *, const char *, const fs::path::value_type *) = register_library;
     OrtStatus *(*GetEpDevices)(const OrtEnv *, const OrtEpDevice *const **, std::size_t *) = get_devices;
     const char *(*EpDevice_EpName)(const OrtEpDevice *) = [](const OrtEpDevice *device) { return device->name; };
+    const OrtKeyValuePairs *(*EpDevice_EpMetadata)(
+      const OrtEpDevice *) = [](const OrtEpDevice *device) { return device->metadata; };
+    const char *(
+      *GetKeyValue)(const OrtKeyValuePairs *, const char *) = [](const OrtKeyValuePairs *pairs, const char *key) {
+        const auto pair = pairs->values.find(key);
+        return pair == pairs->values.end() ? nullptr : pair->second.c_str();
+    };
     OrtStatus *(*SessionOptionsAppendExecutionProvider_V2)(OrtSessionOptions *,
       OrtEnv *,
       const OrtEpDevice *const *,
@@ -115,12 +128,12 @@ void set_root(const fs::path &value)
 #endif
 }
 
-auto filename() -> fs::path
+auto filename(const plugins::PluginLibrary &plugin = plugins::migraphx) -> fs::path
 {
 #ifdef _WIN32
-    return fs::path(plugins::migraphx.windows_filename);
+    return fs::path(plugin.windows_filename);
 #else
-    return fs::path(plugins::migraphx.linux_filename);
+    return fs::path(plugin.linux_filename);
 #endif
 }
 
@@ -179,6 +192,25 @@ void path_policy(const fs::path &root)
     fs::create_symlink(root / "absent target", root / filename());
     check(!plugins::plugin_library_path(plugins::migraphx, root, error), "broken bundled link refused");
     check(!error.empty(), "broken link is not optional absence");
+}
+
+// CUDA's plugin has no root variable: another plugin's root neither moves it nor appears in a message.
+void beside_the_core(const fs::path &root)
+{
+    Api api;
+    OrtEnv env;
+    plugins::PluginRegistry<Api> registry(api, &env);
+    std::string error;
+    const auto bundle = root / "cuda bundle";
+    fs::create_directory(bundle);
+    set_root(root / "absent image");
+    check(!registry.register_library(plugins::cuda, bundle, error), "a module beside no core is absent");
+    check(error == "CUDAExecutionProvider plugin is unavailable", "an absent module names the plugin only");
+    write_module(bundle / filename(plugins::cuda));
+    check(registry.register_library(plugins::cuda, bundle, error), "the module beside the core registers");
+    check(env.name == "CUDAExecutionProvider" && env.library == fs::canonical(bundle / filename(plugins::cuda)),
+      "CUDA keeps its provider name and lies beside the core");
+    set_root({});
 }
 
 void registrations(const fs::path &bundle)
@@ -255,6 +287,33 @@ void device_policy(const fs::path &bundle)
     check(!registry.append_provider(&options, plugins::migraphx, 0, bundle, {}, error), "null device refused");
 }
 
+// The system lists its second card first; the metadata says which one CUDA counts as 0.
+void cuda_card_numbers(const fs::path &bundle)
+{
+    Api api;
+    const OrtKeyValuePairs zero{ { { "cuda_device_id", "0" } } }, one{ { { "cuda_device_id", "1" } } },
+      unreadable{ { { "cuda_device_id", "none" } } };
+    OrtEpDevice listed_first{ "CUDAExecutionProvider", 7, &one }, listed_second{ "CUDAExecutionProvider", 9, &zero };
+    OrtEnv env;
+    env.devices = { &listed_first, &listed_second };
+    plugins::PluginRegistry<Api> registry(api, &env);
+    OrtSessionOptions options;
+    std::string error;
+    const auto card = [&](int index) -> const OrtEpDevice * {
+        options.device = nullptr;
+        return registry.append_provider(&options, plugins::cuda, index, bundle, {}, error, true) ? options.device
+                                                                                                 : nullptr;
+    };
+    check(card(0) == &listed_second && card(1) == &listed_first, "an index is the number CUDA gives the card");
+    env.devices = { &listed_first };
+    check(card(0) == nullptr && error.find("found 1") != std::string::npos, "another card is no substitute");
+    check(card(1) == &listed_first && env.calls == 0, "any listed device shows the module is registered");
+    listed_first.metadata = nullptr;
+    listed_second.metadata = &unreadable;
+    env.devices = { &listed_first, &listed_second };
+    check(card(0) == &listed_first && card(1) == &listed_second, "without a number the place in the list counts");
+}
+
 void unavailable_api(const fs::path &bundle)
 {
     Api api;
@@ -262,7 +321,7 @@ void unavailable_api(const fs::path &bundle)
     std::string error;
     plugins::PluginRegistry<Api> null_env(api, nullptr);
     check(!null_env.register_library(plugins::migraphx, bundle, error), "null environment refused");
-    for (int scenario = 0; scenario < 6; ++scenario) {
+    for (int scenario = 0; scenario < 8; ++scenario) {
         Api unavailable;
         if (scenario == 0) { unavailable.RegisterExecutionProviderLibrary = nullptr; }
         if (scenario == 1) { unavailable.GetErrorMessage = nullptr; }
@@ -270,6 +329,8 @@ void unavailable_api(const fs::path &bundle)
         if (scenario == 3) { unavailable.GetEpDevices = nullptr; }
         if (scenario == 4) { unavailable.EpDevice_EpName = nullptr; }
         if (scenario == 5) { unavailable.SessionOptionsAppendExecutionProvider_V2 = nullptr; }
+        if (scenario == 6) { unavailable.EpDevice_EpMetadata = nullptr; }
+        if (scenario == 7) { unavailable.GetKeyValue = nullptr; }
         plugins::PluginRegistry<Api> missing(unavailable, &env);
         OrtSessionOptions options;
         check(
@@ -400,6 +461,40 @@ void existing_device_paths(const fs::path &root, const fs::path &bundle)
     check(!absent.append() && absent.error.find("found 0") != std::string::npos,
       "absent external devices still require registration and real enumeration");
     check(absent.environment.calls == 1, "absence is not an external registration");
+    ExistingDevice foreign(bundle);
+    foreign.environment.devices.clear();
+    foreign.environment.registration_error = "EP library is already registered under MIGraphX";
+    check(!foreign.append() && foreign.error.find("found 0") != std::string::npos,
+      "another library's registration without a device is a missing device");
+    check(foreign.registry.registered_libraries().empty(), "another library's registration is never owned");
+    check(!foreign.registry.append_provider(&foreign.options, plugins::migraphx, 0, bundle, {}, foreign.error)
+            && foreign.error.find("already registered") != std::string::npos,
+      "without reuse a second registration stays an error");
+    foreign.environment.registration_error = "OrtEpFactory returned an allocator that is already registered.";
+    check(!foreign.append() && foreign.error == foreign.environment.registration_error,
+      "another registration error keeps its reason under reuse");
+}
+
+void missing_kernel_texts()
+{
+    check(plugins::lacks_cuda_kernel("Non-zero status code returned while running Relu node. Name:'' Status Message: "
+                                     "CUDA error: no kernel image is available for execution on the device"),
+      "the plugin's text for a missing kernel");
+    check(plugins::lacks_cuda_kernel("CUDA error cudaErrorNoKernelImageForDevice"), "the error's name alone");
+    check(!plugins::lacks_cuda_kernel("CUDA error: device kernel image is invalid"), "a damaged kernel is not missing");
+    check(!plugins::lacks_cuda_kernel(""), "no error is no missing kernel");
+}
+
+// One tab-separated line a plugin and one for each kind of error, for the driver that compares them with the contract.
+void print_rows()
+{
+    for (const auto &plugin : { plugins::migraphx, plugins::cuda }) {
+        std::cout << plugin.name << '\t' << plugin.root_variable << '\t' << plugin.linux_filename << '\t'
+                  << plugin.windows_filename << '\n';
+    }
+    std::cout << "no_kernel_errors";
+    for (const auto text : plugins::cuda_no_kernel_errors) { std::cout << '\t' << text; }
+    std::cout << "\nalready_registered_error\t" << plugins::already_registered_error << '\n';
 }
 
 void concurrent_registration(const fs::path &bundle)
@@ -427,11 +522,18 @@ int main(int argc, char **argv)
     try {
         check(argc >= 2, "fixture directory supplied");
         if (argc >= 3 && std::string(argv[2]) == "--fail-control") { check(false, "negative control"); }
+        if (argc >= 3 && std::string(argv[2]) == "--rows") {
+            print_rows();
+            return 0;
+        }
         const auto root = fs::path(argv[1]);
         path_policy(root);
+        beside_the_core(root);
+        missing_kernel_texts();
         const auto bundle = root / "bundle with spaces";
         registrations(bundle);
         device_policy(bundle);
+        cuda_card_numbers(root / "cuda bundle");
         unavailable_api(bundle);
         concurrent_registration(bundle);
         owning_core_fallback(fs::path(argv[0]));
