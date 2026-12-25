@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A package's launcher can set and unset variables
+
+- `bundle-loader.sh --default-env NAME=VALUE` sets a variable that the user has not set, and `--unset-env NAME` removes
+  one. `kataglyphis_install_linux_closure` takes `UNSET_ENV <names>`. OxidANT and AccelerANTgine can drop the scripts
+  that rewrite the finished launcher for this. Without the options a launcher is unchanged
+  ([the options](docs/linux-package-launchers.md#the-launchers-environment)).
+
 ## 2026-12-25 — One list of glibc's libraries
 
 - `elf-closure.sh`, `bundle-loader.sh` and `patchelf-keep-glibc.sh` read the names from `glibc-sonames.txt`. Each had its

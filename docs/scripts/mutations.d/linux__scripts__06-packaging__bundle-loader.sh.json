@@ -152,12 +152,76 @@
   "why": "a rerun must not silently keep a launcher written for another library path"
  },
  {
+  "id": "packaging.loader-default-env-yields",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "export ${name}=\\\"\\${${name}:-${pair#*=}}\\\"",
+  "replace": "export ${name}=\\\"${pair#*=}\\\"",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the user could no longer choose another inference device than the package's default"
+ },
+ {
+  "id": "packaging.loader-unset-env",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "then ENV_SETUP+=$'\\n'\"unset ${UNSET_ENV[*]}\"; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the host's GStreamer settings would reach a program that ships its own plugins"
+ },
+ {
+  "id": "packaging.loader-default-env-literal",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "=[A-Za-z0-9_./:,+@%=-]+$ ]]",
+  "replace": "=.+$ ]]",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "a value with $( or a backtick would run as code on every start of the package"
+ },
+ {
+  "id": "packaging.loader-unset-env-name",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "--unset-env) [[ \"${2:-}\" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]",
+  "replace": "--unset-env) [[ -n \"${2:-}\" ]]",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "anything but a variable name would become code in the launcher"
+ },
+ {
+  "id": "packaging.loader-env-one-meaning",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "  [[ \" ${UNSET_ENV[*]} \" != *\" ${name} \"* ]] || err \"${name} cannot be both unset and given a default\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "a variable in both lists would always get the default, so the user's value would be lost without a word"
+ },
+ {
   "id": "packaging.loader-carries-every-name",
   "target": "linux/scripts/06-packaging/bundle-loader.sh",
   "find": "  for soname in \"${GLIBC_SONAMES[@]}\"; do\n",
   "replace": "  for soname in \"${GLIBC_SONAMES[@]}\"; do\n    [ \"${soname}\" != libnsl.so.1 ] || continue\n",
   "test": "bash linux/scripts/tests/test-bundle-loader.sh",
   "why": "a library in the package that names libnsl.so.1 would take the host's, whose private symbols belong to another glibc"
+ },
+ {
+  "id": "packaging.loader-own-variable-unset",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[[ \" ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} \" != ",
+  "replace": "[[ \" ${DEFAULT_ENV[*]%%=*} \" != ",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the launcher would lose its own folder and look for /lib/app"
+ },
+ {
+  "id": "packaging.loader-own-variable-default",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[[ \" ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} \" != ",
+  "replace": "[[ \" ${UNSET_ENV[*]} \" != ",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "a default for the launcher's own folder never holds, because the launcher sets it first"
+ },
+ {
+  "id": "packaging.loader-env-rerun",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ \"${ENV_SETUP#$'\\n'}\" = \"${environment}\" ] || err \"${rel} has different environment lines; restage the executable\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "a second run with other options would report success and leave the old launcher"
  },
  {
   "id": "packaging.loader-list-unreadable",

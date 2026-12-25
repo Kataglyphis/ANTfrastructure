@@ -6,7 +6,8 @@ SPDX-License-Identifier: MIT
 # Linux package launchers
 
 Part of [Linux packages that run outside the image](linux-build-basics.md#linux-packages-that-run-outside-the-image).
-That page explains the ELF closure walker and why glibc travels. This one owns the list of glibc's libraries.
+That page explains the ELF closure walker and why glibc travels. This one owns the list of glibc's libraries and what a
+launcher does to the program's environment.
 
 ## One list of glibc's libraries
 
@@ -46,3 +47,23 @@ new library fails there until someone has decided on it.
 
 `--glibc-system` is for a package that takes glibc from the system but carries the GL dispatch libraries. The default
 leaves both to the host, and `--no-default-system` leaves neither.
+
+## The launcher's environment
+
+`bundle-loader.sh` can write two kinds of lines into the launcher. Both hold on the host's glibc and on the bundled one,
+and each option is repeatable.
+
+- `--default-env NAME=VALUE` sets a variable that the user has not set. An empty value counts as not set. The value may
+  hold letters, digits and `_ . / : , + @ % = -` only, because it becomes part of a script.
+- `--unset-env NAME` removes a variable, so that a setting made for the host never reaches the program. From CMake it is
+  `kataglyphis_install_linux_closure(LOADER UNSET_ENV <names>)`, for every program in `TARGETS`. `IMMUTABLE_HELPERS`
+  keep the whole environment.
+
+A name in both lists is refused, and so is `here`, the launcher's own variable. A second run that asks for other lines than
+the launcher has fails too: stage the program again instead. Without these options a launcher has no such line.
+
+A Python app bundle does not take these options. Its Debian dependency scan accepts only the launcher lines it knows, and
+its own entry scripts set the environment ([python-app-bundles.md](python-app-bundles.md)).
+
+`tests/test-bundle-loader.sh` runs such launchers on both paths with a stand-in loader.
+`tests/test-linux-closure-install.sh` does the same with a real glibc.

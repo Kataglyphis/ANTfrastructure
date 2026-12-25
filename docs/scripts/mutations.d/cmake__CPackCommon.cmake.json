@@ -238,5 +238,21 @@
   "replace": "|vccorlib140)\\\\.dll$\")",
   "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
   "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
+ },
+ {
+  "id": "packaging.linux-closure-unset-env",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "      string(APPEND _loader_flags \" --unset-env \\\"${_name}\\\"\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "UNSET_ENV would be accepted and do nothing"
+ },
+ {
+  "id": "packaging.linux-closure-unset-env-needs-loader",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(ARG_UNSET_ENV AND NOT ARG_LOADER)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "without a launcher nothing can unset the variables, and the package would still take the host's"
  }
 ]

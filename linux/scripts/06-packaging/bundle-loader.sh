@@ -16,18 +16,25 @@ EXTERNAL_LIBRARY_PATH=false
 PRESERVE_BYTES=false
 GCC_UNWINDER=false
 LIBRARY_PATH=""
+DEFAULT_ENV=()
+UNSET_ENV=()
 while :; do
   case "${1:-}" in
     --beside) BESIDE=true; shift ;;
     --external-library-path) EXTERNAL_LIBRARY_PATH=true; shift ;;
     --preserve-bytes) PRESERVE_BYTES=true; shift ;;
     --gcc-unwinder) GCC_UNWINDER=true; shift ;;
+    # Both become launcher code, so a value holds only characters that Bash takes literally.
+    --default-env) [[ "${2:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./:,+@%=-]+$ ]] || err "--default-env needs NAME=VALUE without spaces or shell characters, not '${2:-}'"
+      DEFAULT_ENV+=("$2"); shift 2 ;;
+    --unset-env) [[ "${2:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || err "--unset-env needs a variable name, not '${2:-}'"
+      UNSET_ENV+=("$2"); shift 2 ;;
     --library-path) LIBRARY_PATH="${2:?--library-path needs DIR[:DIR...], relative to the bundle}"; shift 2 ;;
     *) break ;;
   esac
 done
 if [ $# -lt 3 ]; then
-  printf 'usage: %s [--beside] [--external-library-path] [--preserve-bytes] [--gcc-unwinder] [--library-path DIR[:DIR...]] BUNDLE LIB-DIR EXECUTABLE...\n' "$0" >&2
+  printf 'usage: %s [--beside] [--external-library-path] [--preserve-bytes] [--gcc-unwinder] [--library-path DIR[:DIR...]] [--default-env NAME=VALUE]... [--unset-env NAME]... BUNDLE LIB-DIR EXECUTABLE...\n' "$0" >&2
   exit 2
 fi
 BUNDLE="$(realpath -m "$1")"
@@ -48,6 +55,16 @@ fi
 
 # The closure leaves all of glibc to the system, so it comes from here.
 glibc_sonames GLIBC_SONAMES || err "the names of glibc's libraries cannot be read"
+
+# The launcher's environment lines: a default yields to the user's value, an unset variable never reaches the program.
+ENV_SETUP=""
+[[ " ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} " != *' here '* ]] || err "here is the launcher's own variable: it cannot be unset or given a default"
+if [ "${#UNSET_ENV[@]}" -gt 0 ]; then ENV_SETUP+=$'\n'"unset ${UNSET_ENV[*]}"; fi
+for pair in "${DEFAULT_ENV[@]}"; do
+  name="${pair%%=*}"
+  [[ " ${UNSET_ENV[*]} " != *" ${name} "* ]] || err "${name} cannot be both unset and given a default"
+  ENV_SETUP+=$'\n'"export ${name}=\"\${${name}:-${pair#*=}}\""
+done
 
 interpreter() { readelf -l "$1" | sed -n 's/.*Requesting program interpreter: \(.*\)]$/\1/p'; }
 glibc_version() { "$1" --version 2>/dev/null | sed -n '1s/.*release version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p'; }
@@ -92,6 +109,8 @@ for rel in "${EXES[@]}"; do
     unwinder=false
     grep -q '^# The bundled libgcc_s unwinder is preloaded\.$' "${exe}" && unwinder=true
     [ "${GCC_UNWINDER}" = "${unwinder}" ] || err "${rel} has a different unwinder policy; restage the executable"
+    environment="$(sed -nE '/^(unset [A-Za-z_]|export ([A-Za-z_][A-Za-z0-9_]*)="\$\{\2:-)/p' "${exe}")"
+    [ "${ENV_SETUP#$'\n'}" = "${environment}" ] || err "${rel} has different environment lines; restage the executable"
     info "  ${rel}: already a launcher"
     continue
   fi
@@ -163,7 +182,7 @@ EXTERNAL
   cat > "${exe}" <<LAUNCHER
 #!/bin/bash
 # Starts ${name} with the host's glibc when it is ${major}.${minor} or newer, else with the bundled loader and glibc.${byte_policy}
-here="\$(cd -- "\$(dirname -- "\$(readlink -f -- "\$0")")" && pwd)"${external_setup}
+here="\$(cd -- "\$(dirname -- "\$(readlink -f -- "\$0")")" && pwd)"${ENV_SETUP}${external_setup}
 # Not read < <(...): that child would outlive the exec below as a stray child of the program (Python's forkserver warns).
 host_glibc="\$("${interp}" --version 2>/dev/null | sed -n '1s/.*release version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')"
 read -r host_major host_minor <<< "\$host_glibc"

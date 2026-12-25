@@ -492,8 +492,8 @@ SDK libraries while putting the bundle's private library directory first. It sup
 normal layout or `--beside`, on both host and bundled glibc paths. CMake callers opt in with
 `kataglyphis_install_linux_closure(LOADER EXTERNAL_LIBRARY_PATH ...)`. An existing launcher made
 without the option must be restaged. Specify the vendor libraries separately as host dependencies.
-An empty path element never adds the current directory to the loader search. The staging and closure
-suites exercise these behaviors, but do not establish GPU compatibility or runtime redistribution.
+An empty path element never adds the current directory. The staging and closure suites exercise
+this, but prove neither GPU compatibility nor redistribution.
 
 `bundle-loader.sh --library-path DIR[:DIR...]` puts bundle directories on both glibc paths of the
 launcher. The bundled loader gets them after `<lib>` in its `--library-path`. The host-glibc `exec`
@@ -503,6 +503,7 @@ the closure and the bundle proof are told is the one the launcher writes. A reru
 `bundle-loader.sh --gcc-unwinder` preloads the bundle's `libgcc_s.so.1` so GCC's unwinder owns
 `_Unwind_*` ahead of a Flutter engine's own; an AMD bundle needs it
 ([the failure](linux-cross-failures.md#a-flutter-app-on-rocm-aborts-with-filesystem_error)).
+Two more options [set or unset variables](linux-package-launchers.md#the-launchers-environment).
 
 `LOADER` turns `dpkg-shlibdeps` off, because that reads the bundled glibc as the system's and pins
 `libc6 (<< 2.44)`. So `DEBIAN_DEPENDS` names what the system still brings. `LOADER` also hands CPack's

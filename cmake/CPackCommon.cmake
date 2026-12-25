@@ -422,7 +422,7 @@ function(kataglyphis_install_linux_closure)
     ARG
     "LOADER;EXTERNAL_LIBRARY_PATH;NO_DEFAULT_SYSTEM;PRESERVE_ORT_IN_APPIMAGE"
     "PRIVATE_DIR"
-    "TARGETS;SEARCH;SYSTEM;PROTECT;IMMUTABLE_HELPERS"
+    "TARGETS;SEARCH;SYSTEM;PROTECT;IMMUTABLE_HELPERS;UNSET_ENV"
     ${ARGN})
   if(NOT ARG_PRIVATE_DIR OR NOT ARG_TARGETS)
     message(FATAL_ERROR "kataglyphis_install_linux_closure: PRIVATE_DIR and TARGETS are required")
@@ -432,6 +432,9 @@ function(kataglyphis_install_linux_closure)
   endif()
   if(ARG_IMMUTABLE_HELPERS AND NOT ARG_LOADER)
     message(FATAL_ERROR "kataglyphis_install_linux_closure: IMMUTABLE_HELPERS requires LOADER")
+  endif()
+  if(ARG_UNSET_ENV AND NOT ARG_LOADER)
+    message(FATAL_ERROR "kataglyphis_install_linux_closure: UNSET_ENV requires LOADER")
   endif()
   if(ARG_PRESERVE_ORT_IN_APPIMAGE AND NOT ARG_EXTERNAL_LIBRARY_PATH)
     message(FATAL_ERROR "kataglyphis_install_linux_closure: PRESERVE_ORT_IN_APPIMAGE requires EXTERNAL_LIBRARY_PATH")
@@ -520,10 +523,13 @@ function(kataglyphis_install_linux_closure)
   # LOADER first: the closure then sees each executable where it will run, beside the loader.
   set(_loader_step "")
   if(ARG_LOADER)
-    set(_external_loader_flag "")
+    set(_loader_flags "")
     if(ARG_EXTERNAL_LIBRARY_PATH)
-      set(_external_loader_flag "--external-library-path")
+      set(_loader_flags "--external-library-path")
     endif()
+    foreach(_name IN LISTS ARG_UNSET_ENV)
+      string(APPEND _loader_flags " --unset-env \"${_name}\"")
+    endforeach()
     # The AppImage generator would patch the bundled loader, which then segfaults (measured 2026-10-17).
     if(ARG_PRESERVE_ORT_IN_APPIMAGE OR ARG_IMMUTABLE_HELPERS)
       set(_keep_ort_wrapper "${PROJECT_BINARY_DIR}/tools/patchelf-keep-glibc-and-ort.sh")
@@ -559,7 +565,7 @@ function(kataglyphis_install_linux_closure)
         PARENT_SCOPE)
     if(_loader_args OR NOT ARG_IMMUTABLE_HELPERS)
       set(_loader_step
-          "execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" ${_external_loader_flag} \"\${_kg_root}\"
+          "execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" ${_loader_flags} \"\${_kg_root}\"
   \"\${_kg_root}/${_libdir}/${ARG_PRIVATE_DIR}\"${_loader_args} COMMAND_ERROR_IS_FATAL ANY)
 ")
     endif()

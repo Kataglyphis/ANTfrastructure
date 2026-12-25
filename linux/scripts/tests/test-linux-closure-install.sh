@@ -113,6 +113,15 @@ t_assert_eq "closure-ok 42" "$(env -i KATAGLYPHIS_BUNDLED_GLIBC=1 LD_BIND_NOW=1 
   "second launcher also runs through the bundled loader"
 mv "${_work}/moved" "${_work}/stage"
 
+t_case "UNSET_ENV: every launcher of the package drops the host's variables, and only those"
+_project 'LOADER UNSET_ENV GST_PLUGIN_PATH LD_BIND_NOW PROTECT "lib/fixture/libvendor*"'
+t_assert_ok _install
+for _name in app demo; do
+  t_assert_eq "unset GST_PLUGIN_PATH LD_BIND_NOW" "$(grep '^unset ' "${_work}/stage/bin/${_name}")" "bin/${_name}"
+  t_assert_eq "closure-ok 42" "$(env -i GST_PLUGIN_PATH=/host "${_work}/stage/bin/${_name}" 2>&1)" "bin/${_name} runs on the host loader"
+  t_assert_eq "closure-ok 42" "$(env -i KATAGLYPHIS_BUNDLED_GLIBC=1 "${_work}/stage/bin/${_name}" 2>&1)" "bin/${_name} runs through the bundled loader"
+done
+
 t_case "--beside: data/ beside /proc/self/exe is found on both paths, argv[0] stays, no child is left behind; a rerun changes nothing"
 _loader="${CMAKE_MODULES}/../linux/scripts/06-packaging/bundle-loader.sh"
 # <dir> <exe> [loader options]: stages a --beside launcher twice, since a rerun must change nothing.
