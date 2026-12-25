@@ -34,6 +34,14 @@
 - The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
 - CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
 
+## 2026-12-25 — webrtcsink encodes on a SpacemiT K3's video unit
+
+- Three patches for GStreamer's `video4linux2` plugin. It registers a device that both decodes and encodes, and its
+  encoders offer `constrained-baseline`, which browsers ask for. The third is upstream's own fix.
+- On a K3 a viewer costs 0.3 of a core instead of 0.9, and four viewers at once get 30 pictures per second each
+  ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+- Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

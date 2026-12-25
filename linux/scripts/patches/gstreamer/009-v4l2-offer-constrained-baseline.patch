@@ -1,0 +1,64 @@
+diff --git a/subprojects/gst-plugins-good/sys/v4l2/gstv4l2videoenc.c b/subprojects/gst-plugins-good/sys/v4l2/gstv4l2videoenc.c
+index 5ab70fb..9e98a98 100644
+--- a/subprojects/gst-plugins-good/sys/v4l2/gstv4l2videoenc.c
++++ b/subprojects/gst-plugins-good/sys/v4l2/gstv4l2videoenc.c
+@@ -523,6 +523,16 @@ negotiate_profile_and_level (GstCapsFeatures * features, GstStructure * s,
+         continue;
+ 
+       if (v4l2object->ioctl (v4l2object->video_fd, VIDIOC_S_CTRL, &control) < 0) {
++        /* See gst_v4l2_add_constrained_baseline() */
++        if (g_str_equal (profile, "constrained-baseline")) {
++          control.value = codec->profile_from_string ("baseline");
++          if (v4l2object->ioctl (v4l2object->video_fd, VIDIOC_S_CTRL,
++                  &control) >= 0) {
++            ctx->profile = "constrained-baseline";
++            ctx->self->v4l2_profile = control.value;
++            break;
++          }
++        }
+         GST_WARNING_OBJECT (ctx->self, "Failed to set %s profile: '%s'",
+             klass->codec_name, g_strerror (errno));
+         break;
+@@ -1324,6 +1334,34 @@ gst_v4l2_is_video_enc (GstCaps * sink_caps, GstCaps * src_caps,
+   return ret;
+ }
+ 
++/* Some drivers, such as Arm's Linlon (mvx), call their profile "baseline"
++ * although the stream uses none of the tools that the constrained profile
++ * leaves out. Browsers ask for the constrained profile by name. */
++static void
++gst_v4l2_add_constrained_baseline (GValue * profiles)
++{
++  gboolean baseline = FALSE;
++  guint i;
++
++  for (i = 0; i < gst_value_list_get_size (profiles); i++) {
++    const gchar *profile =
++        g_value_get_string (gst_value_list_get_value (profiles, i));
++
++    if (!g_strcmp0 (profile, "constrained-baseline"))
++      return;
++    if (!g_strcmp0 (profile, "baseline"))
++      baseline = TRUE;
++  }
++
++  if (baseline) {
++    GValue value = G_VALUE_INIT;
++
++    g_value_init (&value, G_TYPE_STRING);
++    g_value_set_static_string (&value, "constrained-baseline");
++    gst_value_list_append_and_take_value (profiles, &value);
++  }
++}
++
+ void
+ gst_v4l2_video_enc_register (GstPlugin * plugin, GType type,
+     const char *codec_name, const gchar * basename,
+@@ -1349,6 +1387,7 @@ gst_v4l2_video_enc_register (GstPlugin * plugin, GType type,
+     }
+ 
+     if (gst_v4l2_codec_probe_profiles (codec, video_fd, &value)) {
++      gst_v4l2_add_constrained_baseline (&value);
+       gst_caps_set_value (filtered_caps, "profile", &value);
+       g_value_unset (&value);
+     }

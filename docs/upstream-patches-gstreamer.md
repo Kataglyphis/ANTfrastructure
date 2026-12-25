@@ -25,6 +25,9 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [11](#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 cascade elements removed | `linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch` | workaround | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; upstream keeps the elements | GSTREAMER_VERSION 1.29.3 or later | drop after the bump; three elements return |
 | [12](#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream) | gstreamer/gstreamer | gst-libav defines codec IDs FFmpeg 8 removed | `linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch` | required | gst-libav fails to compile against FFmpeg 8 | fixed-upstream; [gstreamer/gstreamer!12217](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12217) merged; in 1.28.6, not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | gstreamer/gstreamer | SSIM validate plugin init returns TRUE outside gst-validate | `linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch` | required | every plain GStreamer process blacklists the plugin | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
+| [146](#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3) | gstreamer/gstreamer | v4l2 registers a device that both decodes and encodes | `linux/scripts/patches/gstreamer/008-v4l2-register-combined-codec-devices.patch` | workaround | a SpacemiT K3's video unit does not appear; each viewer costs 0.9 of a core instead of 0.3 | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
+| [147](#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3) | gstreamer/gstreamer | v4l2 encoders offer `constrained-baseline` | `linux/scripts/patches/gstreamer/009-v4l2-offer-constrained-baseline.patch` | required | with 146, `webrtcsink` picks the K3's encoder and cannot start it | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
+| [148](#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3) | gstreamer/gstreamer | the v4l2 probe leaves the caller's caps alone | `linux/scripts/patches/gstreamer/010-v4l2-tag-the-candidate-caps.patch` | workaround | each start of an encoder prints seven `GStreamer-CRITICAL` lines | fixed-upstream; [gstreamer/gstreamer!12529](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12529) merged; not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [52](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | TFLite linked into the cross compiler's library dirs | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::_gst_tflite_symlink_for_meson` | workaround | the tflite plugin is not built in a cross build | not-filed | GSTREAMER_VERSION once the probe tries `dependency()` | one MR with the Windows path probe |
 | [53](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | riscv64 builds GIR targets first | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets` | workaround | the riscv64 build misses generated headers | not-filed; cause unproven | n/a: no defect captured | capture a riscv64 log without the prebuild |
 | [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 prebuild stops: `glib-2.0` names two targets | not-filed; reproduced with 1.12.1, 1.13.0, 1.13.1 and master | n/a: no upstream fix yet | the owner reports it, as meson takes no AI-written text |
@@ -112,6 +115,31 @@ every core registry blacklist libgstvalidatessim.so. Return TRUE without
 registering anything, as the gapplication plugin does; gst-validate's own
 registry still loads and initializes it.
 ```
+
+## 146 to 148. GStreamer: the video unit of a SpacemiT K3
+
+`linux/scripts/patches/gstreamer/008-v4l2-register-combined-codec-devices.patch`,
+`009-v4l2-offer-constrained-baseline.patch` and `010-v4l2-tag-the-candidate-caps.patch`.
+
+The K3's kernel offers its video unit, Arm's Linlon (`mvx`), as one V4L2 device for decoding and encoding.
+Both queues list raw and coded formats. The `video4linux2` plugin knows a decoder, an encoder and a
+converter, and a device that is all of them matched none.
+
+- **146** splits each queue's formats into raw and coded ones. It then registers a decoder and the encoders.
+- **147** adds the name `constrained-baseline`. The driver says `baseline`, but its stream starts with
+  `42e01f`: constrained, one slice group, no redundant pictures. Browsers ask for the constrained name.
+- **148** is upstream's own fix, [!12529](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12529).
+
+Measured on a K3 on 2026-12-25, `webrtcsink` with a 720p test picture at 30 pictures per second and 2 Mbit/s:
+
+| Encoder | No viewer | One viewer | Four viewers |
+| --- | --- | --- | --- |
+| `openh264enc` | 7 % of a core | 97 % | |
+| `v4l2h264enc` | 7 % of a core | 39 % | 199 % |
+
+Every viewer got all 30 pictures. A test picture with 0.5, 2 and 6 Mbit/s asked came out at 0.52, 2.0 and
+6.1 Mbit/s. A program needs access to `/dev/video8`, so its user belongs to the group `video`. Without
+access the encoder does not appear, and `webrtcsink` encodes in software.
 
 ## 15. cerbero: dropping the `m4` build-tool dependency (local only)
 
