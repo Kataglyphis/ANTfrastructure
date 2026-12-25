@@ -202,7 +202,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "wait for a maintainer",
+  "next": "wait for the reply to our GCC 16 reasons",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -250,7 +250,7 @@
    "note": "PRs are for collaborators only; the fix branch is on our fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release using pkg-config there",
-  "next": "wait for a maintainer",
+  "next": "wait for NVIDIA's own PR; the fix is in their internal review",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]

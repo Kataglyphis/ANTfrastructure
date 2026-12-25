@@ -47,10 +47,11 @@
      "ref": "opencv/opencv#25052",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the requested changes and benchmarks are posted; one approval"
   },
   "retired_by": "OPENCV_VERSION at the first release whose probes accept clang-cl",
-  "next": "address review feedback",
+  "next": "wait for the second review",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn2"
   ]
@@ -141,7 +142,7 @@
    ]
   },
   "retired_by": "OPENCV_VERSION at the first release with #31852",
-  "next": "the owner marks #31852 ready",
+  "next": "wait for the reply to our build details; the owner keeps #31852 a draft",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn6"
   ]
@@ -529,7 +530,8 @@
      "ref": "iree-org/iree#25537",
      "upstream": "merged"
     }
-   ]
+   ],
+   "note": "in the 3.16.0 pre-releases, not in v3.15.0"
   },
   "retired_by": "IREE_VERSION at the first release with #25537",
   "next": "drop after the bump",
@@ -555,7 +557,8 @@
      "ref": "iree-org/iree#25534",
      "upstream": "merged"
     }
-   ]
+   ],
+   "note": "in the 3.16.0 pre-releases, not in v3.15.0"
   },
   "retired_by": "IREE_VERSION at the first release that adds `.exe`",
   "next": "drop after the bump",
