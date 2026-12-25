@@ -9,15 +9,29 @@ typedef DartProbe = int Function();
 int invoke(DynamicLibrary library, String name) =>
     library.lookupFunction<NativeProbe, DartProbe>(name)();
 
+const minAttempts = 64;
+const raceLimit = Duration(seconds: 15);
+
 Map<String, int?> runChecks(
   DynamicLibrary library,
   bool expectLoss,
+  bool needsRace,
   Map<int, int> results,
 ) {
   final probe = library.lookupFunction<NativeProbe, DartProbe>(
     expectLoss ? 'ant_probe_original_child' : 'ant_probe_native_child',
   );
-  for (var index = 0; index < 64; index++) {
+  // Whether Dart's reaper wins is chance: a fixed count of children fails whenever it never does.
+  bool raced() => expectLoss
+      ? (results[10] ?? 0) > 0
+      : invoke(library, 'ant_probe_foreign_reaps') > 0;
+  final waited = Stopwatch()..start();
+  for (
+    var index = 0;
+    index < minAttempts ||
+        (needsRace && !raced() && waited.elapsed < raceLimit);
+    index++
+  ) {
     final result = probe();
     results[result] = (results[result] ?? 0) + 1;
   }
@@ -50,7 +64,7 @@ Future<void> main(List<String> args) async {
   late Map<String, int?> controls;
   var childSignalled = true;
   try {
-    controls = runChecks(library, expectLoss, results);
+    controls = runChecks(library, expectLoss, !idleReaper, results);
   } finally {
     duration.stop();
     if (child != null) {
@@ -60,13 +74,14 @@ Future<void> main(List<String> args) async {
   }
   final lost = results[10] ?? 0;
   final success = results[0] ?? 0;
+  final attempts = results.values.fold(0, (sum, count) => sum + count);
   final accepted =
       childSignalled &&
       controls['module'] == 0 &&
       duration.elapsed < const Duration(seconds: 30) &&
       (expectLoss
           ? lost > 0
-          : success == 64 &&
+          : success == attempts &&
                 controls['status'] == 0 &&
                 controls['hip'] == 0 &&
                 (idleReaper || controls['reaps']! > 0));
@@ -82,7 +97,7 @@ Future<void> main(List<String> args) async {
       'hip_fixture_leak_device':
           Platform.environment['ANT_TEST_HIP_LEAK_DEVICE'],
       'supervisor_statuses_reaped_externally': controls['reaps'],
-      'attempts': 64,
+      'attempts': attempts,
       'successful_children': success,
       'lost_status_echild': lost,
       'results': results.map((key, value) => MapEntry('$key', value)),

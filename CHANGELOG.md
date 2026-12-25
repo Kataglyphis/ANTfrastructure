@@ -277,6 +277,11 @@
 - It no longer names `libc6` from FFmpeg's package list. With an Ubuntu update out, that name failed the batch install, and
   the one-by-one retry took 351 seconds.
 
+## 2026-12-25 — The Dart reaper test waits for its race
+
+- `test-ort-plugin-rust.sh` turned red at random. Its probe needs Dart to take a child's status once, and gave that
+  chance 64 children. It now starts more, for up to 15 seconds, until that happened. Every child must still succeed.
+
 ## 2026-12-24 — The ROCm torch compiles with GCC 16
 
 - The first ROCm media build with torch 2.15 and GCC 16.2 stopped after 50 minutes. AMD's HIP header blanks
