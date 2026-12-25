@@ -56,6 +56,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
 | Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
 | Proving in CMake that ONNX Runtime and GenAI are the chain's; AMD's plugin module | [`chain-onnxruntime-in-cmake.md`](chain-onnxruntime-in-cmake.md) |

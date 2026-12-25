@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- What Test-MsiFrame.ps1's stand-in adds to the hub's MSI, one part per slot; see docs/msi-packages.md. -->
+<Include xmlns='http://wixtoolset.org/schemas/v4/wxs'
+         xmlns:fw='http://wixtoolset.org/schemas/v4/wxs/firewall'>
+    <?if $(var.Slot) = exe?>
+    <fw:FirewallException Id='FirewallPrivate' Name='$(var.ProductName) (private networks)' Profile='private' Scope='localSubnet' IgnoreFailure='yes'/>
+    <?elseif $(var.Slot) = menu?>
+    <Shortcut Id='StartMenuPage' Name='$(var.ProductName) page' Description='Opens the page in the browser'
+        Target='[WindowsFolder]explorer.exe' Arguments='$(var.PageUrl)' Icon='Product.ico'/>
+    <?elseif $(var.Slot) = feature?>
+    <Feature Id='StartAtLogonFeature' Title='Start at logon' Description='Starts $(var.ProductName) at every logon.' AllowAbsent='yes'>
+        <Component Id='StartAtLogon' Directory='StartupFolder'>
+            <Shortcut Id='StartupApp' Name='$(var.ProductName)' Target='[!exe0]' WorkingDirectory='APPLICATIONFOLDER' Show='minimized' Icon='Product.ico'/>
+            <RegistryValue Root='HKLM' Key='Software\$(var.Manufacturer)\$(var.ProductName)' Name='StartAtLogon' Type='integer' Value='1' KeyPath='yes'/>
+        </Component>
+    </Feature>
+    <?endif?>
+</Include>

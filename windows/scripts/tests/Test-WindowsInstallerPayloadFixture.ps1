@@ -26,7 +26,7 @@ function Assert-FixtureSize([string]$Msi, [string]$Additional) {
 
 function Invoke-FixtureRoundtrip([string]$Directory) {
     $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
-    Import-Module (Join-Path $repo 'windows/scripts/modules/WindowsPythonApp.Common.psm1') -DisableNameChecking
+    foreach ($name in 'WindowsBuild.Common', 'WindowsPythonApp.Common') { Import-Module (Join-Path $repo "windows/scripts/modules/$name.psm1") -DisableNameChecking }
     $bundle = Join-Path $Directory 'bundle'
     New-Item -ItemType Directory -Path $bundle | Out-Null
     Set-Content -LiteralPath (Join-Path $bundle 'gpu-fixture.txt') -Value 'gpu-fixture' -NoNewline -Encoding ascii
@@ -35,10 +35,8 @@ function Invoke-FixtureRoundtrip([string]$Directory) {
     $stream = [IO.File]::Create((Join-Path $Directory 'fixture.ico'))
     try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose() }
     $app = @{ name = 'GPU fixture'; publisher = 'Fixture'; scripts = @('gpu-fixture'); msi_upgrade_code = '{A2A70CD0-7E6B-4662-8174-324A5A961192}' }
-    $wxs = New-PythonAppWxs -Bundle $bundle -App $app -Version '1.0.0' -IconPath (Join-Path $Directory 'fixture.ico') -Destination (Join-Path $Directory 'fixture.wxs')
-    $msi = Join-Path $Directory 'payload.msi'
-    & wix build -arch x64 -o $msi $wxs
-    if ($LASTEXITCODE -ne 0) { throw 'Could not build the text-only MSI fixture.' }
+    $paths = @{ Bundle = $bundle; IconPath = "$Directory/fixture.ico"; FragmentPath = "$Directory/fixture.wxs"; OutFile = "$Directory/payload.msi" }
+    $msi = New-PythonAppMsi @paths -App $app -Version '1.0.0' -Context (New-BuildContext -Workspace $Directory -LogDir "$Directory/logs")
     Invoke-WithEnv -Vars @{ GPU_TEST_MSI = $msi } -Body {
         & python -I (Join-Path $repo 'shared/python/tests/test_windows_installer_payload_real.py')
         if ($LASTEXITCODE -ne 0) { throw 'The real MSI extraction fixture failed.' }

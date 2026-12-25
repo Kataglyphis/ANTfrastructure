@@ -227,6 +227,21 @@
   the words for its `code`: `HTTP 503: ` no longer stands there twice.
 - The shared contracts hold 16 more cases: six streams, four whole answers and six think splits.
 
+## 2026-12-25 — One WiX source builds the family's MSIs
+
+- `Invoke-MsiPackage` builds from `windows/scripts/wix/product.wxs` unless `-WxsFile` names another source. A project
+  passes its product's facts and, for what only it has, an extras file ([msi-packages.md](docs/msi-packages.md)).
+- A Python app's MSI comes from it too: `New-PythonAppMsi` takes the place of `New-PythonAppWxs`. A build now replaces an
+  installed one of the same version; before, both stayed installed. The upgrade code, folder, registry keys and `PATH`
+  entry are unchanged.
+- `-LicenseFile` takes `LICENSE` itself and turns it into the MSI's `License.rtf`, with the encoder CPack's MSIs use.
+- `WindowsAppFolder.Common` packs a finished app folder as an MSI and a signed MSIX. OmniAccelerANT's module did this for
+  one manufacturer.
+- `Install-Wix.ps1` installs the pinned WiX on a runner, and `Assert-MsiInstall -PreviousMsi` checks that an MSI replaces
+  another build. The new `msi-frame` job of `windows-x64.yml` uses both.
+- `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
+  the new one must replace. Only OmniAccelerANT tested that so far.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
