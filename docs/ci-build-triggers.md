@@ -45,7 +45,8 @@ The file names are one per platform and arch
   before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
   [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
-  request workflow without a group (`concurrency`).
+  request workflow without a group (`concurrency`). The same check fails a caller of
+  `submodule-pins.yml` that sets `cancel-in-progress: true`.
 
 ## The consumer lanes
 

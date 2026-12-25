@@ -32,6 +32,8 @@
   consumer's submodule. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
 - The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
   hand.
+- The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push
+  then stops a running check on `develop`. OxidANT and jotrockenmitlocken must correct theirs before their next hub pin.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
