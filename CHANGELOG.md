@@ -143,6 +143,15 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
+
+- `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's
+  plugin and its texts are there ([how](docs/linux-gpu-package-checks.md#check-the-image-first)).
+- `check-packaged-ort.sh` checks a package on a host without a GPU. The package must load its own ONNX Runtime, refuse the
+  GPU by name and go on with the CPU ([how](docs/linux-gpu-package-checks.md#check-which-onnx-runtime-loads)).
+- The commands of the `clean-host-package-check` action find the hub at `$ANTFRASTRUCTURE_DIR`. A clean-host job can call
+  both without a submodule.
+
 ## 2026-12-25 — A proof of GPU packages before their upload
 
 - New `gpu_producer_proof.py`: a build records its packages, checks them, and proves that it uploads the same bytes

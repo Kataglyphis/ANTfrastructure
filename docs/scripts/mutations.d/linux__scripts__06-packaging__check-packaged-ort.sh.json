@@ -1,0 +1,58 @@
+[
+ {
+  "id": "packaging.packaged-ort-record",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "--trace-prefix \"${work}/trace/$1\" \"${origin[@]}\" ||",
+  "replace": "--trace-prefix \"${work}/trace/$1\" \"${origin[@]}\" || true ||",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "an inference that used the host's ONNX Runtime says nothing about the package"
+ },
+ {
+  "id": "packaging.packaged-ort-host-libraries",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "gpu_package_env -u LD_LIBRARY_PATH ",
+  "replace": "gpu_package_env ",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "the host's library path would hand its own ONNX Runtime to the package"
+ },
+ {
+  "id": "packaging.packaged-ort-module-origin",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "do in_package \"${path}\" ||",
+  "replace": "do true ||",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "a refusal at the host's module does not show that the package has a working one"
+ },
+ {
+  "id": "packaging.packaged-ort-plugin",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "grep -oE \"failed to register: /[^",
+  "replace": "grep -oE \"/[^",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "a provider that ONNX Runtime loads by itself fails with the same library, and on a real GPU too"
+ },
+ {
+  "id": "packaging.packaged-ort-shipped-library",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "[[ -z \"$(find \"${shipped}\" -name \"${BASH_REMATCH[1]}\" -print -quit)\" ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "a library that the package has and does not find is a broken package, not a host without a GPU"
+ },
+ {
+  "id": "packaging.packaged-ort-default-device",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "[[ \"${by_default}\" -eq 0 ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "a GPU package that silently starts on the CPU would hide its missing runtime"
+ },
+ {
+  "id": "packaging.packaged-ort-auto",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "  runs auto \"$@\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "without a GPU the package must still work with the CPU"
+ }
+]

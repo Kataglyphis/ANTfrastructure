@@ -393,15 +393,16 @@ Not in the self-test, which would pull the riscv64 child on every action change:
 ### `clean-host-package-check`
 Installs the Linux packages a lane built on the bare runner and starts them: inside the image
 every library they link is present, so only a host without them shows a missing one. Run it in
-a job on `ubuntu-26.04` / `ubuntu-26.04-arm`, the image's own base, that `needs:` the lane.
+a job on `ubuntu-26.04` / `ubuntu-26.04-arm`, the image's base, that `needs:` the lane.
 Inputs: `artifact` (downloaded), `deb` + `deb-command` (installed with apt, so its `Depends` are
 resolved as on a user's machine; every installed ELF must pass `ldd`), `tarball` +
 `tarball-command` (unpacked anywhere, run in its top directory), `appimage` + `appimage-command`
-(the path in `$APPIMAGE`, run through `APPIMAGE_EXTRACT_AND_RUN`), `apt-packages` (what a user would have, such as
+(the path in `$APPIMAGE`, run through `APPIMAGE_EXTRACT_AND_RUN`), `apt-packages` (such as
 `mesa-vulkan-drivers`), `subdir` (where the packages sit inside the artifact: `packages` for a Python
 lane's `dist/`), `host-libraries` (globs of sonames left to the host on purpose, such as `libcamera.so.*`)
 and `scan-elves` (`false` leaves the proof to the commands, for a Python app bundle whose unpatched chain
-ORT resolves through `preload.list`). Every command runs with `LD_BIND_NOW=1`. Background:
+ORT resolves through `preload.list`). Every command runs with `LD_BIND_NOW=1` and finds this hub at
+`$ANTFRASTRUCTURE_DIR`. Background:
 [`linux-build-basics.md`](../../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image).
 
 ### `run-in-linux-container`

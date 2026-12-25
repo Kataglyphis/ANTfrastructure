@@ -9,6 +9,18 @@ A GPU candidate comes as a tarball, a DEB and an AppImage. The hub owns the step
 for them: check the whole candidate, run its programs, and name the upload for the next job. The repository
 keeps its layout, its programs and its model.
 
+## Check the image first
+
+An image with the wrong runtime would show only after a long build. Run this in the image before you build:
+
+```bash
+bash third_party/ANTfrastructure/linux/scripts/06-packaging/check-gpu-image-runtime.sh cuda   # or migraphx
+```
+
+- The provider's ONNX Runtime must have its headers and match [one chain wheel](#prove-the-onnx-runtime-files).
+- For `migraphx` the image must also have AMD's plugin module and its texts.
+- A second argument names a library directory other than the image's own.
+
 ## Check a whole candidate
 
 Run one command inside the image that built the packages. The options say where your files lie:
@@ -98,6 +110,31 @@ gpu_package_env "${GPU_PACKAGE_ENV[@]}" KATAGLYPHIS_ORT_DEVICE=cuda "$GPU_PACKAG
   Your own settings, and options of `env`, go in front of the command.
 
 Then compare the results of all runs: [detector parity](gpu-artifact-receipts.md#detector-parity).
+
+## Check which ONNX Runtime loads
+
+A package must run without the family's image and without a GPU. Install or unpack it on such a host, then run:
+
+```bash
+bash "$ANTFRASTRUCTURE_DIR/linux/scripts/06-packaging/check-packaged-ort.sh" \
+  --gpu migraphx --lib /opt/app/lib -- app self-check
+```
+
+The command after `--` runs one inference on the CPU. The dynamic loader records what it loads, and every ONNX Runtime
+[in that record](consumer-image-contract.md#onnx-runtime-loader-evidence) must be the package's. With `--gpu` two runs
+follow. The first asks for the GPU by name. It must fail at the package's own GPU module, because a library of the host
+is missing. The program must say so as `failed to register: <path of the module>: <reason>`. A provider that ONNX
+Runtime loads by itself has no such path, and it would fail on a real GPU too. The second run asks for `auto` and must
+go on with the CPU.
+
+- `KATAGLYPHIS_ORT_DEVICE` names the device. A program with an option for it gets `{device}`, as in `--device {device}`.
+- `--gpu-by-default` is for a package that chooses its GPU when nobody names a device. Such a start must fail too.
+- An AppImage is checked where it unpacks itself:
+  `--appimage "$APPIMAGE" --lib usr/lib/app/lib -- "$APPIMAGE" self-check`.
+- No setting of the host reaches the program. Give your own in the command: `-- env APP_BACKEND=ort app self-check`.
+
+The `clean-host-package-check` action sets `ANTFRASTRUCTURE_DIR` for its commands, so its job needs no submodule. The
+files there are the action's own, from `develop`.
 
 ## Name the upload for the next job
 
