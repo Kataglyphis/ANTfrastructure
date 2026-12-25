@@ -111,6 +111,74 @@ Describe 'Copy-PeImportClosure' {
     }
 }
 
+Describe 'Copy-MsvcRuntime' {
+    # Runs -Test with an arm64 app whose plugin alone imports msvcp140.dll, and with a redistributable that holds both targets.
+    function Invoke-WithMsvcRuntimeFixture([scriptblock]$Test) {
+        Invoke-InTestDir { param($dir)
+            $redist = "$dir\redist\arm64"
+            $crt = "$redist\Microsoft.VC145.CRT"
+            $imports = @{ "$dir\app\app.exe" = 'VCRUNTIME140.dll', 'KERNEL32.dll', 'glib-2.0-0.dll'; "$crt\msvcp140.dll" = 'concrt140.dll' }
+            foreach ($name in 'concrt140', 'vcruntime140', 'vccorlib140') { $imports["$crt\$name.dll"] = 'KERNEL32.dll' }
+            foreach ($file in $imports.Keys) { New-OrtTestPe -Path $file -Import $imports[$file] -Machine $script:Arm64 }
+            New-OrtTestPe -Path "$dir\app\lib\plugin.dll" -DelayImport 'msvcp140.dll' -Machine $script:Arm64
+            New-OrtTestPe -Path "$dir\redist\x64\Microsoft.VC145.CRT\vcruntime140.dll" -Import 'KERNEL32.dll'
+            Invoke-WithEnv @{ VCToolsRedistDir = "$dir\redist" } { & $Test "$dir\app" $redist }
+        }
+    }
+
+    It 'copies what the tree''s binaries import from the target''s redistributable, transitively, and nothing else (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app)
+            Assert-Equal 3 @(Copy-MsvcRuntime -Root $app -Arch arm64).Count 'it returns the copies'
+            $beside = Get-ChildItem -LiteralPath $app -File -Name | Sort-Object
+            Assert-Equal 'app.exe concrt140.dll msvcp140.dll vcruntime140.dll' ($beside -join ' ') 'beside the program, without vccorlib140.dll, which nothing imports'
+        }
+    }
+
+    It 'takes the redistributable that it is given before the variable''s (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app, $redist)
+            $env:VCToolsRedistDir = 'C:\no-such-redist'
+            Assert-Equal 3 @(Copy-MsvcRuntime -Root $app -Arch arm64 -RedistDirectory "$redist\Microsoft.VC145.CRT").Count
+        }
+    }
+
+    It 'searches Visual Studio without the variable, and takes the newest toolset''s (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app, $redist)
+            $env:VCToolsRedistDir = $null
+            $vs = "$app\..\vs"
+            $toolsets = "$vs\2026\BuildTools\VC\Redist\MSVC"
+            # 14.44 is listed first and 14.9 sorts last as text; neither older one holds a DLL.
+            foreach ($toolset in '14.44.1', '14.52.1', '14.9.1') { $null = New-Item -ItemType Directory -Force -Path "$toolsets\$toolset\arm64\Microsoft.VC145.CRT" }
+            Copy-Item -Path "$redist\Microsoft.VC145.CRT\*.dll" -Destination "$toolsets\14.52.1\arm64\Microsoft.VC145.CRT"
+            Assert-Equal 3 @(Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot $vs).Count
+            Assert-Throws { Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot "$app\none" } -MessagePattern 'No arm64 VC\+\+ redist CRT directory below .*none; .*Copy-MsvcRuntime: -RedistDirectory'
+        }
+    }
+
+    It 'refuses a VCToolsRedistDir without the target''s runtime, whatever else is installed (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app, $redist)
+            $vs = "$app\..\vs"
+            $null = New-Item -ItemType Directory -Force -Path "$vs\VC\Redist\MSVC\14.52.1"
+            Copy-Item -LiteralPath $redist -Destination "$vs\VC\Redist\MSVC\14.52.1" -Recurse
+            foreach ($folder in 'C:\no-such-redist', $app) {
+                $env:VCToolsRedistDir = $folder
+                Assert-Throws { Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot $vs } -MessagePattern "^VCToolsRedistDir='$([regex]::Escape($folder))' holds no arm64 .* -RedistDirectory"
+            }
+            $env:VCToolsRedistDir = $null
+            Assert-Equal 3 @(Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot $vs).Count 'the installed one would have done'
+        }
+    }
+
+    It 'names an imported runtime DLL that is nowhere to be found, but not one the tree carries itself (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app, $redist)
+            New-OrtTestPe -Path "$app\lib\wheel.pyd" -Import 'msvcp140-1a2b.dll', 'vcomp140.dll' -Machine $script:Arm64
+            New-OrtTestPe -Path "$app\lib\wheel.libs\msvcp140-1a2b.dll" -Machine $script:Arm64
+            Assert-Throws { Copy-MsvcRuntime -Root $app -Arch arm64 } -MessagePattern 'app imports vcomp140\.dll, which is not in .*arm64.Microsoft\.VC145\.CRT\.$'
+            New-OrtTestPe -Path "$redist\Microsoft.VC145.OpenMP\vcomp140.dll" -Machine $script:Arm64
+            Assert-Equal 4 @(Copy-MsvcRuntime -Root $app -Arch arm64).Count 'the OpenMP folder beside the CRT is searched too'
+        }
+    }
+}
+
 Describe 'New-PortableBundle' {
     It 'installs, adds the imported DLLs, and copies the .msi, .zip and their NSIS .exe but no test binary' {
         Invoke-InTestDir { param($dir)

@@ -630,8 +630,7 @@ function Copy-PythonAppRuntimeClosure {
         [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64'
     )
 
-    $native = @(Get-ChildItem -LiteralPath $Runtime -Recurse -File -Include '*.pyd', '*.dll', '*.exe' | ForEach-Object { $_.FullName })
-    return Copy-PeImportClosure -Path $native -SearchDirectory $SearchDirectory -Destination $Runtime -Arch $Arch
+    return Copy-MsvcRuntime -Root $Runtime -RedistDirectory $SearchDirectory -Arch $Arch
 }
 
 function Invoke-PythonAppSelfTest {

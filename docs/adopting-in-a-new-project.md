@@ -786,15 +786,14 @@ rest" and was wrong about OxidANT and AccelerANTgine, both kebab. That exception
 directory rename it buys no structural consistency, and renaming every script would churn history
 for a purely lexical preference. Match the repo you are in.
 
-`set -euo pipefail` applies to **entry points**, not to sourced libraries: a file-scope `set -e`
+`set -euo pipefail` applies to entry points, not to sourced libraries: a file-scope `set -e`
 in a library leaks into whoever sources it. The hub's own libraries follow the same rule
 (`AGENTS.md` § Scripts and shared code).
 
 ### Reach for these before writing a helper
 
 Every row was first written locally in a consumer and later found here, usually in a better form
-and twice with a bug the local copy did not have. The list moved here from OxidANT's `AGENTS.md`
-on 2026-10-05 (CON55), so each consumer links one list instead of keeping its own.
+and twice with a bug the local copy did not have.
 
 | Need | Use | Defined in | Not |
 | --- | --- | --- | --- |
@@ -809,6 +808,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | A throwaway code-signing certificate, no store touched | `New-TestSigningCertificate` | [`WindowsMsix.Signing.psm1`](../windows/scripts/modules/WindowsMsix.Signing.psm1) | `New-SelfSignedCertificate` into `Cert:\CurrentUser\My` and an `Export-PfxCertificate` |
 | The `TESTS: passed=<n> failed=<n> skipped=<n>` verdict of staged tests, graded | `Invoke-StagedTests.ps1 -AssertVerdict`, `Assert-StagedTestVerdict` | [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | a `Select-String` of the line and three `throw`s per script |
 | A CMake product's `dist\windows-<arch>\{bundle,packages}`: install tree, DLL closure, installers | `New-PortableBundle` (`-RequireCompleteInstall`) | [`WindowsCrossBundle.Common.psm1`](../windows/scripts/modules/WindowsCrossBundle.Common.psm1), [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | an install, `Copy-PeImportClosure` and installer copy per build script |
+| GStreamer plugins, scanner and VC++ runtime in a Windows package | `Copy-GStreamerPlugin`, `Copy-MsvcRuntime` | [`windows-package-runtime.md`](windows-package-runtime.md) | a copy loop |
 | The version to stamp a package with: `VERSION.txt`, or `-VersionFile` (a `Cargo.toml`, `pubspec.yaml`, `pyproject.toml` or `CMakeLists.txt`, read as `version_util.sh --file-version` does); `-Required` throws instead of the `0.0.1.0` fallback | `Get-PackageVersion` | same file | reading a version file inline, with a different fallback per step |
 | SDK tools (makeappx, signtool) | `Resolve-WindowsSdkToolPath` | same file | `Get-ChildItem -Recurse` over the Kits tree |
 | Manifest tokens, XML escaping, placeholder PNGs | `Expand-XmlTemplateTokens`, `ConvertTo-XmlSafeText`, `New-TransparentPng` | same file | `-replace`, or a local redefinition |

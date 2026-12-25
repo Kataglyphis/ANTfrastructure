@@ -56,6 +56,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
 | Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
 | ORT run paths: final at build time, the packaging pass; a C++ program that crashes after DNNL | [`ort-run-paths.md`](ort-run-paths.md) |

@@ -23,11 +23,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — GStreamer plugins and the VC++ runtime for Windows packages
+
+- `Copy-GStreamerPlugin` copies plugins by name and stops when one is missing. `Get-GStreamerPluginFile` and
+  `Get-GStreamerPluginScanner` return the paths. AccelerANTgine, OxidANT and OmniAccelerANT each have their own loop for this
+  ([the functions](docs/windows-package-runtime.md)).
+- They look beside `GSTREAMER_BIN`. `GSTREAMER_PLUGIN_DIR` still works.
+- `Copy-MsvcRuntime` copies the VC++ runtime DLLs that a package imports from Visual Studio's redistributable, and throws for
+  one that is not there. `Copy-PythonAppRuntimeClosure` uses it, so a Python app fails there already and no longer at the
+  import walk.
+
 ## 2026-12-25 — One script puts GStreamer into a Linux package
 
 - `gstreamer-bundle.sh` gets three steps: `scanner`, `nss` and `env`. They copy `gst-plugin-scanner`, copy the NSS modules that
   WebRTC's encryption opens at run time, and print the launcher lines. A missing file fails the build. AccelerANTgine and
   OmniAccelerANT have their own copies of these steps, which skip a missing NSS module without a word
+- `Get-MsvcRedistSearchPath` takes the newest installed toolset. With two of them it took the first one listed, the older.
   ([the steps](docs/linux-package-launchers.md#gstreamer-in-a-bundle)).
 - `env` also unsets the `_1_0` names, which GStreamer reads first. A host that sets `GST_PLUGIN_PATH_1_0` no longer replaces the
   package's plugins.
