@@ -6,5 +6,29 @@
   "replace": "& {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
   "why": "the free-threaded build would fall back to the VS compiler"
+ },
+ {
+  "id": "python-ci.checkout-wheel-from-sdist",
+  "target": "windows/scripts/python/Invoke-CiPackaging.ps1",
+  "find": "-BuildArguments ($buildArgs + $binarySourceArgs)",
+  "replace": "-BuildArguments $buildArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonCiPackaging.Tests.ps1 -ResultFile logs/code-quality/binary-wheel-source-mutation.json",
+  "why": "the GIL wheel would lose the native part its sdist does not carry"
+ },
+ {
+  "id": "python-ci.checkout-free-threaded-wheel-from-sdist",
+  "target": "windows/scripts/python/Invoke-CiPackaging.ps1",
+  "find": "'--out-dir', $out) + $binarySourceArgs)",
+  "replace": "'--out-dir', $out))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonCiPackaging.Tests.ps1 -ResultFile logs/code-quality/binary-wheel-source-mutation.json",
+  "why": "the free-threaded wheel would lose the native part its sdist does not carry"
+ },
+ {
+  "id": "python-ci.sdist-wheel-from-checkout",
+  "target": "windows/scripts/python/Invoke-CiPackaging.ps1",
+  "find": "if ($BinaryWheelSource -eq 'checkout') {",
+  "replace": "if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonCiPackaging.Tests.ps1 -ResultFile logs/code-quality/binary-wheel-source-mutation.json",
+  "why": "every consumer's binary wheel would change its source"
  }
 ]
