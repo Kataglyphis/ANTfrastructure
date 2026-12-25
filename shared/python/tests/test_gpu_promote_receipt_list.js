@@ -44,8 +44,12 @@ async function filed(runs, artifacts) {
     return runs;
   };
   const env = {RECEIPT_WORKFLOW: 'gpu-receipt.yml', HAND_RECEIPT: wanted, RUNNER_TEMP: temp};
-  await list({rest: {actions}, paginate}, {repo, runId: 4711}, {env}, require, core);
-  return JSON.parse(fs.readFileSync(path.join(temp, 'hand-runs.json'), 'utf8'));
+  try {
+    await list({rest: {actions}, paginate}, {repo, runId: 4711}, {env}, require, core);
+    return JSON.parse(fs.readFileSync(path.join(temp, 'hand-runs.json'), 'utf8'));
+  } finally {
+    fs.rmSync(temp, {recursive: true, force: true});
+  }
 }
 
 (async () => {

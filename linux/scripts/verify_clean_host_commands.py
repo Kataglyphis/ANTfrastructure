@@ -128,7 +128,8 @@ class Host:
     def __init__(self, folder: Path, root: Path, command: Command) -> None:
         self.command = command
         self.folder, self.log = folder, folder / "log"
-        packages, tools = folder / "packages", folder / "bin"
+        packages, tools, temp = folder / "packages", folder / "bin", folder / "tmp"
+        temp.mkdir()
         trees = {"ANTFRASTRUCTURE_DIR": (HUB, folder / "hub"), "GITHUB_WORKSPACE": (root, folder / "workspace")}
         for tree, name in SCRIPT.findall(command.text):
             real, fake = trees[tree]
@@ -155,6 +156,8 @@ class Host:
             "PATH": os.pathsep.join([str(tools), os.environ["PATH"]]),
             # Relative, because GNU tar takes the colon of a Windows path for a remote host.
             "PACKAGES_DIR": packages.name,
+            # The job's host goes away with what the script unpacks; this folder does the same.
+            "TMPDIR": temp.as_posix(),
             "SCAN_ELVES": "false",
             f"{command.package.upper()}_GLOB": FORMATS[command.package],
             f"{command.package.upper()}_COMMAND": command.text,
