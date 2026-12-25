@@ -28,6 +28,12 @@
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
 - `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
 
+## 2026-12-25 — Rust build trees go after 6 hours while the Windows drive is short
+
+- Renderer builds wrote over 200 GB of cargo targets into one build volume in a night and filled C:. The reclaim removed a tree only after 3 days.
+- Below 100 GB free on the Windows drive, `reclaim-build-space.sh` now takes a cargo target after 6 idle hours. Trees with pictures or logs near the top, mounted volumes and other builds stay.
+- `reclaim-rust-trees.timer` checks hourly. `apply-host-config.sh` installs it; enable it once per host.
+
 ## 2026-12-25 — The shared C++ headers are linked, never copied
 
 - AccelerANTgine and BeschleunigerBallett read the headers of `shared/native/` from the submodule now, through the one
