@@ -280,15 +280,17 @@ class Tree(unittest.TestCase):
         stager.root = self.base
         stager.dest = self.base / "licenses"
         stager.args = types.SimpleNamespace(dpkg_query="dpkg-query", doc_root=self.base / "doc")
-        for package in ("libass9", "nosource"):
+        for package in ("libass9", "old", "none"):
             (self.base / "doc" / package).mkdir(parents=True)
             (self.base / "doc" / package / "copyright").write_text("ISC\n")
-        answers = {"libass9": "1:0.17.4-2 libass 1:0.17.4-2", "nosource": "1.0"}
+        answers = {"libass9": "1:0.17.4-2 libass 1:0.17.4-2", "old": "1.0", "none": ""}
         run = lambda command, **_: types.SimpleNamespace(returncode=0, stdout=answers[command[-1]])
         with unittest.mock.patch.object(tree.subprocess, "run", run):
             listed = stager.deb_component("libass9")
-            with self.assertRaisesRegex(tree.NoticeError, "^nosource: dpkg-query has no version or no source package$"):
-                stager.deb_component("nosource")
+            old = stager.deb_component("old")
+            with self.assertRaisesRegex(tree.NoticeError, "^none: dpkg-query has no version$"):
+                stager.deb_component("none")
+        self.assertEqual((old.version, old.source), ("1.0", "the distribution's old source package"))
         self.assertEqual((listed.version, listed.source), ("1:0.17.4-2", "https://launchpad.net/ubuntu/+source/libass/1:0.17.4-2"))
 
     def test_linux_tree_finds_elf_by_magic_and_skips_links_and_scripts(self) -> None:

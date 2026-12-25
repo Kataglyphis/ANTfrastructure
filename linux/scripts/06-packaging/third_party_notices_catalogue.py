@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 # A reader that runs under python3 -I has its directory nowhere on sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from third_party_notices_core import NoticeError, read_text
+from third_party_notices_core import SOURCE_LICENSE, NoticeError, read_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -34,6 +35,17 @@ NEEDED = {
     "evidence": ("platforms", "version"),
     "holds": ("id", "platforms", "binaries"),
 }
+
+
+def names_version(address: str, evidence: Iterable[dict[str, Any]]) -> bool:
+    """Whether an address names the version of the files that were read, or the commit that they lie at."""
+    dotted = lambda text: re.sub(r"(?<=\d)-(?=\d)", ".", text)
+    for row in evidence:
+        version = row["version"].removeprefix("n").removeprefix("v")
+        commits = re.findall(r"[0-9a-f]{40}", row.get("url", ""))
+        if re.search(rf"(?<![\d.]){re.escape(dotted(version))}(?:\.0)?(?!\.?\d)", dotted(address)) or any(commit in address for commit in commits):
+            return True
+    return False
 
 
 def is_catalogue_row(row: dict[str, Any]) -> bool:
@@ -156,9 +168,12 @@ class Catalogue:
         return " ".join(filter(None, (parts and f"Parts: {parts}.", known.get("notice"))))
 
     def source(self, ident: str, platform: str) -> str:
-        """Where the source of the version that ships on this platform lies, or of the project if no version is named."""
+        """Where the source lies; for a GNU or Mozilla license, that of the shipped version or a refusal."""
         known = self.component(ident)
-        return known.get("sources", {}).get(platform) or known.get("source", "")
+        exact = known.get("sources", {}).get(platform, "")
+        if SOURCE_LICENSE.search(known["spdx"]) and not names_version(exact, self.evidence(ident, [platform])[:1]):
+            raise NoticeError(f"{ident}: the license catalogue names no source of the version on {platform}: {exact or 'no address'}")
+        return exact or known.get("source", "")
 
     def complete(self, row: dict[str, Any], platform: str) -> dict[str, Any]:
         """A tree-reader row with the catalogue's answers; a version or texts of its own win, notices add up."""

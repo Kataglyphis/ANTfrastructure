@@ -216,6 +216,7 @@
     "libmicrodns/poll.c.txt": "16b176a4c50e6c4981878d08e0d7d446608cf204277ec598536bf331238eeb90",
     "libnice/COPYING": "e5504e5ffe894870ea1a652df957a120ead9c3f9a5e9d314ca41ba06f2d72024",
     "libnice/pseudotcp.c.txt": "013f1be74ba898861fa2da0632980cd29755a7a7617cee4f0d290c4dce854ef8",
+    "libnice/stuncrc32.c.txt": "9643cd07ef71a5c5dc26f8ed0c7ecc0426625d122333aad27d6a3f2a032188c5",
     "libogg/COPYING": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814",
     "libpisp/BSD-2-Clause.txt": "8e68f95d973a272ea3da17d6542ba3991cc012f55ff1263af1e5b24d849c11a2",
     "libpisp/nlohmann-json-LICENSE.MIT": "46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603",
@@ -376,6 +377,7 @@
     "openjpeg/LICENSE": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6",
     "openssl/LICENSE.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
     "openssl/jitterentropy/LICENSE": "088d208b9d22530691f1e9406a85dd7f6f5a42e3cf23d3d6df6582408e3840f7",
+    "openssl/seed.c.txt": "e8a4487a1feabcbbf7bb7199122cb4534b9917bf61e970c53bbc11c3ae7d8e0a",
     "openvino/TernOCL/LICENSE.txt": "c4da0f9df67a8cc33bdc3180ad9291aab6e405337327823663f8b33d2d828adc",
     "openvino/onednn_third-party-programs.txt": "f1b16991dfe8488f3f5f07cccba575c31c91175a9f2c8d9e1569665f86e0b2f6",
     "openvino/onnx/NOTICE": "4d680fb1f48f07f134c9f7a8d715303b8f5160b5757bc9eec4cac783703ea592",
@@ -618,8 +620,8 @@
       ],
       "notice": "Microsoft's redistributable DirectML runtime, not open source.",
       "evidence": [
-        {"platforms": ["windows"], "version": "1.15.4", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg", "member": "LICENSE.txt", "sha256": "a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d", "texts": ["directml/LICENSE.txt"]},
-        {"platforms": ["windows"], "version": "1.15.4", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg", "member": "ThirdPartyNotices.txt", "sha256": "2c95795c13ff48a58b6ed916f37901c23d964b5d9d601af422f17ad2172e7950", "texts": ["directml/ThirdPartyNotices.txt"]}
+        {"platforms": ["windows"], "version": "1.15.4", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg", "archive_sha256": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9", "member": "LICENSE.txt", "sha256": "a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d", "texts": ["directml/LICENSE.txt"]},
+        {"platforms": ["windows"], "version": "1.15.4", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg", "archive_sha256": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9", "member": "ThirdPartyNotices.txt", "sha256": "2c95795c13ff48a58b6ed916f37901c23d964b5d9d601af422f17ad2172e7950", "texts": ["directml/ThirdPartyNotices.txt"]}
       ]
     },
     {
@@ -1224,9 +1226,9 @@
       "name": "libcamera",
       "spdx": "LGPL-2.1-or-later",
       "url": "https://libcamera.org/",
-      "source": "https://git.libcamera.org/libcamera/libcamera.git",
+      "source": "https://gitlab.freedesktop.org/camera/libcamera",
       "sources": {
-        "linux": "https://git.libcamera.org/libcamera/libcamera.git/tag/?h=v0.8.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/libcamera"
+        "linux": "https://gitlab.freedesktop.org/camera/libcamera/-/tree/v0.8.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/libcamera"
       },
       "copyright": [
         "2018, Google Inc.",
@@ -1457,7 +1459,7 @@
     {
       "id": "libnice",
       "name": "libnice",
-      "spdx": "(LGPL-2.1-only OR MPL-1.1) AND BSD-3-Clause",
+      "spdx": "(LGPL-2.1-only OR MPL-1.1) AND BSD-3-Clause AND LicenseRef-Brown-crc32",
       "url": "https://libnice.freedesktop.org/",
       "source": "https://gitlab.freedesktop.org/libnice/libnice",
       "sources": {
@@ -1467,11 +1469,13 @@
       "copyright": [
         "2006-2010, 2013 Collabora Ltd.",
         "2006-2010 Nokia Corporation",
-        "2004-2005 Google Inc."
+        "2004-2005 Google Inc.",
+        "1986 Gary S. Brown"
       ],
       "parts": [
         {"what": "the library", "spdx": "LGPL-2.1-only OR MPL-1.1"},
-        {"what": "the pseudo-TCP code, from libjingle", "spdx": "BSD-3-Clause", "texts": ["libnice/pseudotcp.c.txt"]}
+        {"what": "the pseudo-TCP code, from libjingle", "spdx": "BSD-3-Clause", "texts": ["libnice/pseudotcp.c.txt"]},
+        {"what": "the CRC-32 code of the STUN messages, from FreeBSD", "spdx": "LicenseRef-Brown-crc32", "texts": ["libnice/stuncrc32.c.txt"]}
       ],
       "open": "COPYING carries the tag LGPL-2.1-or-later OR MPL-1.1, but its text and the file headers name LGPL version 2.1 alone. The narrower answer stands until upstream settles it.",
       "evidence": [
@@ -1479,7 +1483,8 @@
         {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://gitlab.freedesktop.org/libnice/libnice/-/raw/0.1.23/COPYING.LGPL", "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861", "texts": ["standard/LGPL-2.1.txt"]},
         {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://gitlab.freedesktop.org/libnice/libnice/-/raw/0.1.23/COPYING.MPL", "sha256": "3b3c75ae6c663c4f93987647eb5463d33dc1602a1aded3ac479773f2c3928e3a", "texts": ["standard/MPL-1.1.txt"]},
         {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://libnice.freedesktop.org/releases/libnice-0.1.23.tar.gz", "member": "libnice-0.1.23/agent/agent.c", "sha256": "a012b0dd6ebf2608d6a6bf090e679c48be9e6d0b62af2674b7d261ab837c4a05", "states": "LGPL version 2.1, without a later version, or MPL 1.1"},
-        {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://libnice.freedesktop.org/releases/libnice-0.1.23.tar.gz", "member": "libnice-0.1.23/agent/pseudotcp.c", "sha256": "d0eb851f16bf546096f8edcc9fce3b3d32cdb4f035d3d35662d615dd28920dee", "lines": "38-64", "texts": ["libnice/pseudotcp.c.txt"]}
+        {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://libnice.freedesktop.org/releases/libnice-0.1.23.tar.gz", "member": "libnice-0.1.23/agent/pseudotcp.c", "sha256": "d0eb851f16bf546096f8edcc9fce3b3d32cdb4f035d3d35662d615dd28920dee", "lines": "38-64", "texts": ["libnice/pseudotcp.c.txt"]},
+        {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://gitlab.freedesktop.org/libnice/libnice/-/raw/0.1.23/stun/stuncrc32.c", "sha256": "1b593f617b6875b151d000f069e01c72174ef3b94fdd19cc9ef497b1107ffda5", "lines": "42-48", "texts": ["libnice/stuncrc32.c.txt"]}
       ]
     },
     {
@@ -1959,9 +1964,9 @@
       "spdx": "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception",
       "url": "https://github.com/microsoft/onnxruntime",
       "sources": {
-        "linux": "https://github.com/microsoft/onnxruntime/tree/v1.31.1",
-        "windows": "https://github.com/microsoft/onnxruntime/tree/v1.31.1",
-        "android": "https://github.com/microsoft/onnxruntime/tree/v1.31.1"
+        "linux": "https://github.com/microsoft/onnxruntime/tree/v1.31.1, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime",
+        "windows": "https://github.com/microsoft/onnxruntime/tree/v1.31.1, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/windows/scripts/patches/onnxruntime",
+        "android": "https://github.com/microsoft/onnxruntime/tree/v1.31.1, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime"
       },
       "copyright": [
         "Microsoft Corporation",
@@ -2037,7 +2042,7 @@
       "spdx": "MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)",
       "url": "https://github.com/microsoft/onnxruntime-genai",
       "sources": {
-        "linux": "https://github.com/microsoft/onnxruntime-genai/tree/d01b2441a72d4e3223415b9b08474c6e65fbc028",
+        "linux": "https://github.com/microsoft/onnxruntime-genai/tree/d01b2441a72d4e3223415b9b08474c6e65fbc028, with the riscv64 patch in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime-genai",
         "windows": "https://github.com/microsoft/onnxruntime-genai/tree/d01b2441a72d4e3223415b9b08474c6e65fbc028",
         "android": "https://github.com/microsoft/onnxruntime-genai/tree/d01b2441a72d4e3223415b9b08474c6e65fbc028"
       },
@@ -2252,17 +2257,19 @@
     {
       "id": "openssl",
       "name": "OpenSSL",
-      "spdx": "Apache-2.0 AND BSD-3-Clause",
+      "spdx": "Apache-2.0 AND BSD-3-Clause AND BSD-Source-Code",
       "url": "https://www.openssl.org/",
       "source": "https://github.com/openssl/openssl",
       "copyright": [
         "1998-2026 The OpenSSL Project Authors",
         "1995-1998 Eric A. Young, Tim J. Hudson",
-        "2017-2025 Stephan Mueller"
+        "2017-2025 Stephan Mueller",
+        "2007 KISA (Korea Information Security Agency)"
       ],
       "parts": [
         {"what": "the libraries", "spdx": "Apache-2.0", "texts": ["openssl/LICENSE.txt"]},
-        {"what": "the jitterentropy library, which Ubuntu links into libcrypto", "spdx": "BSD-3-Clause", "texts": ["openssl/jitterentropy/LICENSE"]}
+        {"what": "the jitterentropy library, which Ubuntu links into libcrypto", "spdx": "BSD-3-Clause", "texts": ["openssl/jitterentropy/LICENSE"]},
+        {"what": "the SEED cipher", "spdx": "BSD-Source-Code", "texts": ["openssl/seed.c.txt"]}
       ],
       "evidence": [
         {"platforms": ["linux"], "version": "3.5.5-1ubuntu3.8", "url": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.5/LICENSE.txt", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "texts": ["openssl/LICENSE.txt"]},
@@ -2270,6 +2277,9 @@
         {"platforms": ["windows-python"], "version": "3.5.9", "url": "https://raw.githubusercontent.com/python/cpython-source-deps/openssl-3.5.9/LICENSE.txt", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "texts": ["openssl/LICENSE.txt"]},
         {"platforms": ["windows"], "version": "4.1.1", "url": "https://raw.githubusercontent.com/openssl/openssl/openssl-4.1.1/README.md", "sha256": "d83a5c8eecdec0523bdb598e16c94620a959e84bbf88a5e31e570793f403f9c1", "states": "copyright"},
         {"platforms": ["linux"], "version": "3.5.10", "url": "https://raw.githubusercontent.com/astral-sh/python-build-standalone/20261201/LICENSE.openssl-3.txt", "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a", "states": "the license of the copy in the standalone Python"},
+        {"platforms": ["linux"], "version": "3.5.5-1ubuntu3.8", "url": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.5/crypto/seed/seed.c", "sha256": "8c9570c84df2db7e996113359fe61643cbded637822b85f7be06a8914b525568", "lines": "10-34", "texts": ["openssl/seed.c.txt"]},
+        {"platforms": ["windows"], "version": "4.1.1", "url": "https://raw.githubusercontent.com/openssl/openssl/openssl-4.1.1/crypto/seed/seed.c", "sha256": "8c9570c84df2db7e996113359fe61643cbded637822b85f7be06a8914b525568", "lines": "10-34", "texts": ["openssl/seed.c.txt"]},
+        {"platforms": ["windows-python"], "version": "3.5.9", "url": "https://raw.githubusercontent.com/python/cpython-source-deps/openssl-3.5.9/crypto/seed/seed.c", "sha256": "8c9570c84df2db7e996113359fe61643cbded637822b85f7be06a8914b525568", "lines": "10-34", "texts": ["openssl/seed.c.txt"]},
         {"platforms": ["linux"], "version": "3.6.3", "url": "https://raw.githubusercontent.com/smuellerDD/jitterentropy-library/v3.6.3/LICENSE", "sha256": "088d208b9d22530691f1e9406a85dd7f6f5a42e3cf23d3d6df6582408e3840f7", "texts": ["openssl/jitterentropy/LICENSE"]}
       ]
     },

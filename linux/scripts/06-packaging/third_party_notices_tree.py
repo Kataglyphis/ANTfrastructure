@@ -326,12 +326,9 @@ class Stager:
                 capture_output=True,
                 text=True,
             )
-            fields = result.stdout.split()
-            if result.returncode != 0 or len(fields) != 3:
-                raise NoticeError(
-                    f"{package}: dpkg-query has no version or no source package"
-                )
-            version, source_package, source_version = fields
+            version, *source = result.stdout.split() or [""]
+            if result.returncode != 0 or not version:
+                raise NoticeError(f"{package}: dpkg-query has no version")
             copyright_file = self.args.doc_root / package / "copyright"
             data = read_text(copyright_file, package)
             component = Component(
@@ -340,7 +337,10 @@ class Stager:
                 version,
                 "see copyright",
                 f"https://packages.ubuntu.com/search?keywords={package}",
-                f"https://launchpad.net/ubuntu/+source/{source_package}/{source_version}",
+                # The stand-in of a repository's older test answers with the version alone.
+                f"https://launchpad.net/ubuntu/+source/{'/'.join(source)}"
+                if len(source) == 2
+                else f"the distribution's {package} source package",
             )
             target = self.dest / "third-party" / ident / "copyright"
             target.parent.mkdir(parents=True, exist_ok=True)

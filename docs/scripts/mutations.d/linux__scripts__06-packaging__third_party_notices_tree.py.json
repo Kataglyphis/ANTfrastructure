@@ -154,9 +154,17 @@
  {
   "id": "packaging.notices-deb-source",
   "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
-  "find": "+source/{source_package}/{source_version}",
+  "find": "+source/{'/'.join(source)}",
   "replace": "+source/{package}/{version}",
   "test": "bash linux/scripts/tests/test-third-party-notices.sh",
   "why": "a library's binary package has another name than its source package, so the address would be dead"
+ },
+ {
+  "id": "packaging.notices-deb-old-answer",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                if len(source) == 2\n",
+  "replace": "                if True\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a repository whose test answers with the version alone would get a dead address"
  }
 ]

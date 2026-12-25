@@ -74,7 +74,7 @@ The images' register, `docs/deps/deps.json`, takes its licenses from here too. A
 |---|---|
 | `id`, `name`, `spdx`, `url` | The key, the listed name, the license expression and the project's page |
 | `source` | Where the project's source lies, when that is not `url` |
-| `sources` | By platform, where the source of the shipped version lies, with the family's patches. Each component under a GNU or Mozilla license needs it |
+| `sources` | By platform, where the source of the shipped version lies, with the family's patches. Under a GNU or Mozilla license the readers refuse a component without it, and an address of another version |
 | `copyright` | The holders that the texts name, without mail addresses |
 | `parts` | Which part has which license, when the expression joins several, and the stored `texts` with the part's notice |
 | `holds` | The components that are linked into this one's files, with the platforms and the file patterns |
@@ -83,12 +83,15 @@ The images' register, `docs/deps/deps.json`, takes its licenses from here too. A
 | `evidence` | One entry per upstream file that was read |
 
 An evidence entry names its `platforms`, the `version`, the file's `url` (with `member` inside an archive) and its
-`sha256`. It then lists the stored `texts` that the file stands for, or what the file `states`. A notice that stands
+`sha256`. `archive_sha256` is that of the whole archive, where a pin holds it. It then lists the stored `texts` that the file stands for, or what the file `states`. A notice that stands
 only in a source file is stored as those `lines` of it.
 
-An entry describes the whole component and names every part of it. A package may hold fewer of them. One without
+An entry describes the whole component as the family's packages ship it. A package may hold fewer parts. One without
 GStreamer's rtsp plugin still gets that plugin's notice, and an arm64 build of FFmpeg is listed with the codecs that only
-the x64 builds contain. That breaks no license, so the readers do not look into the files.
+the x64 builds contain. The readers do not look into the files.
+
+GStreamer's entry covers the released packages, not all plugins of the images. It does not name parts of goom, dvbsubenc,
+the festival client, librfb and decklink, which no package has. Read their files before a package takes one of them.
 
 | Platform | Which build |
 |---|---|
@@ -128,12 +131,14 @@ its package. Look for the path in the family's repositories before you move or r
 `tool-pins.env`, `linux/scripts/tests/test-native-license-catalogue.sh` fails and names it. Then:
 
 1. For each evidence entry of that version, download the same file at the new version and compare its `sha256`.
-2. If it is unchanged, update `version` and `url`. Update the address in `sources` too, and open it.
+2. If it is unchanged, update `version` and `url`. Update the address in `sources` too, and open it. Look at the page:
+   status 200 can also be a sign-in page.
 3. If it changed, read the difference. Store the new text, update its hash in `texts`, and correct `spdx`, `parts` and
    `copyright` where they changed.
 4. For GStreamer, do the same for each library whose wrap file moved, and for the Rust crates that the plugins' new
    `Cargo.lock` names. Their entry lists the license files of the crates that the Apache License does not cover.
-5. Update the value in `pins`, and run the suite again.
+5. Update the value in `pins`, and run the suite again. It fails while a file from the pin's repository is still listed
+   at another version.
 
 The fallback fonts follow `fallback-fonts.lock` instead of a pin. When it moves, read the name table of one file of each
 font and the font project's license. Then correct the entry here and the text that ANThology ships.

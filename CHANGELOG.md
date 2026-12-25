@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Stricter source addresses in the license catalogue
+
+- A package now also stops when the catalogue has only a project's general address for a GNU or Mozilla library, or the
+  address of another version. Before, only the hub's own suite saw that.
+- A repository whose test answers for `dpkg-query` with the version alone keeps working after a move of its hub pin.
+- libcamera's address led to a sign-in page. ONNX Runtime's and GenAI's addresses name the family's patches.
+- A pin can no longer move in the catalogue while the files read at the old version stay.
+- New notices: the SEED cipher in OpenSSL and the CRC-32 code in libnice.
+
 ## 2026-12-25 — Every notice names the source of the shipped version
 
 - The notices of an installed tree gave a project's repository, or only its homepage, for a GNU or Mozilla library. The
