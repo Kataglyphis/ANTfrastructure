@@ -29,7 +29,7 @@
 - `readme_badge_table.py` knows the badge labels of six workflows that the hub prescribes, such as Renovate and Disk
   retry. A repository can drop its rows for them; a row it still has works as before.
 - `setup-pinned-python` is a new action. It installs the Python minor that `versions.env` pins, from the hub or from a
-  consumer's submodule. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
+  consumer's submodule, for the runner's architecture or a named one. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
 - The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
   hand.
 - The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push

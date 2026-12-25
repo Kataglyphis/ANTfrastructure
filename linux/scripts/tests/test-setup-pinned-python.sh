@@ -14,6 +14,8 @@ t_assert_eq ".github/actions/setup-pinned-python/action.yml" "$(cd "${ROOT}" && 
 
 t_case "setup-python installs what the read step wrote"
 t_assert_eq 1 "$(grep -c '^        python-version: \${{ steps.pins.outputs.version }}$' "${ACTION}/action.yml")"
+t_assert_eq 1 "$(grep -c '^        architecture: \${{ inputs.architecture }}$' "${ACTION}/action.yml")" \
+  "an arm64 job that asks for an x64 Python would get the runner's"
 
 # _read <versions-env input>: the action's own read step, run from a workspace as the runner runs it.
 _read() {

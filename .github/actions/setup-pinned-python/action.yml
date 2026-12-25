@@ -12,6 +12,10 @@ inputs:
       the pin it is tested with.
     required: false
     default: ''
+  architecture:
+    description: 'The Python to install on a runner that runs several, such as x64 on Windows arm64. Empty, the default, takes the runner''s own.'
+    required: false
+    default: ''
 
 outputs:
   version:
@@ -37,3 +41,4 @@ runs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: ${{ steps.pins.outputs.version }}
+        architecture: ${{ inputs.architecture }}

@@ -226,11 +226,12 @@ script through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExi
 (stubbed) and `Ci.PesterAction.Tests.ps1` (genuine Pester).
 
 ### `setup-pinned-python`
-Installs the Python minor that `versions.env` pins, so no workflow types a version. By default it
-reads the hub's file at the called ref. A job that uses its hub submodule passes
+Installs the Python minor that `versions.env` pins. By default it reads the hub's file at the called
+ref. A job with a hub submodule passes
 `versions-env: third_party/ANTfrastructure/linux/scripts/01-core/versions.env`, so a new Python
-comes with the pin bump that tests it. Outputs: `version` (major.minor) and `uv-version`, for a
-`setup-uv` step. A missing file or pin fails. Cases: `linux/scripts/tests/test-setup-pinned-python.sh`.
+comes with the pin bump that tests it. `architecture: x64` gives a Windows arm64 runner x64 Python.
+Outputs: `version` (major.minor) and `uv-version` for `setup-uv`. A missing file or pin fails.
+Cases: `linux/scripts/tests/test-setup-pinned-python.sh`.
 
 ### `requested-lanes`
 Which of a repository's on-request lanes a push asks for, for a workflow such as
