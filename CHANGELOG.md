@@ -32,6 +32,8 @@
   contract has two more cases.
 - `shared/python/dxgi_adapters.py` reads the Windows graphics cards and chooses one of the vendors the caller allows, by
   the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
+- `shared/config/ruff-base.toml` holds the Ruff settings that OrchestrANT and WebDavClient both carry. A consumer's
+  `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

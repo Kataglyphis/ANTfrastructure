@@ -6,24 +6,12 @@ SPDX-License-Identifier: MIT
 # Shared tool configuration
 
 Canonical `.clang-format`, `.clang-tidy`, `.cmake-format.yaml`, `gcovr.cfg` and
-`.pre-commit-config.yaml` for Kataglyphis C++ projects — plus, since 2026-09-08,
-the two bootstrap templates in `shared/windows/templates/` and
-`shared/linux/templates/`, which are copied for the same reason and had gone
-unwatched for it. `shared-assets.manifest` next to this file is the list; a
-consumer declares which of those rows it takes. This repo already owned
-the *runners*
-(`linux/scripts/lib/code-quality.sh`, `coverage.sh`, `linux/host-config/git-hooks/pre-commit`);
-these are the configs those runners read, adopted here 2026-08-07 after they had
-been copied per-project and started to drift (`.clang-format` and
-`.pre-commit-config.yaml` were still byte-identical in two repos, `.clang-tidy`
-had diverged by 36 lines and `gcovr.cfg` by 4).
-
-`.cmake-format.yaml` was left out of that 2026-08-07 adoption and only joined on
-2026-09-05. It was the one config the mechanism could not see: still
-byte-identical in ANTfrastructure, BeschleunigerBallett and AccelerANTgine (all
-three at blob `81211b60`), but held there by luck rather than by the check —
-exactly the position `.clang-tidy` and `gcovr.cfg` had been in before they
-diverged by 36 and 4 lines.
+`.pre-commit-config.yaml` for Kataglyphis C++ projects, the bootstrap templates in
+`shared/windows/templates/` and `shared/linux/templates/`, and a few files that are
+read in place. `shared-assets.manifest` next to this file lists the copied ones; a
+consumer declares which of those rows it takes. The runners of the C++ configs are
+`linux/scripts/lib/code-quality.sh`, `coverage.sh` and
+`linux/host-config/git-hooks/pre-commit`.
 
 ## Why these are COPIED into consumers, not referenced
 
@@ -34,12 +22,11 @@ by walking up the directory tree from the file being processed**. A config
 sitting in `third_party/ANTfrastructure/shared/config/` is never found:
 it is below the source tree, not above it.
 
-`analysis_options.yaml`, the Dart analyzer config in this directory, is the one
-file here that IS referenced: the analyzer follows an explicit
+Two configs here ARE referenced, so they have no row in `shared-assets.manifest`.
+`analysis_options.yaml` configures the Dart analyzer, which follows an explicit
 `include: third_party/ANTfrastructure/shared/config/analysis_options.yaml` and
 merges `analyzer.exclude` as a union, so a consumer adds its own excludes without
-copying. It therefore has no row in `shared-assets.manifest`. OmniAccelerANT and
-jotrockenmitlocken include it; its header says why.
+copying. The other is [the Ruff base](#the-ruff-base).
 
 `readme-community.json` is read in place too. It is the Community row of every README badge table
 that `linux/scripts/readme_badge_table.py` writes
@@ -60,7 +47,7 @@ against the search root, and `WindowsFormatting.Common.psm1` builds it as
 of 120, no `additional_commands` — reformatting every `CMakeLists.txt` it
 touches without one error message.
 
-So the copy stays, and drift is made **impossible instead of unnoticed**:
+So those copies stay, and a gate finds every drift:
 
 ```pwsh
 pwsh -File third_party/ANTfrastructure/shared/config/Sync-SharedConfig.ps1 -RepoRoot . -Check
@@ -75,6 +62,29 @@ bash third_party/ANTfrastructure/shared/config/sync-shared-config.sh --repo-root
 `-Check` exits non-zero on any difference and is meant to run as a test in the
 consumer; `-Write` copies the canonical files over the local ones. Exit 2 is
 reserved for "this gate or its input is broken" so it never reads as drift.
+
+## The Ruff base
+
+`ruff-base.toml` holds the Ruff settings of the family's Python packages. A consumer's
+`pyproject.toml` extends it and adds its own:
+
+```toml
+[tool.ruff]
+extend = "third_party/ANTfrastructure/shared/config/ruff-base.toml"
+target-version = "py313"
+
+[tool.ruff.lint.extend-per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004"]
+```
+
+Three settings work only in the consumer's own file:
+
+- `target-version`: without it Ruff takes the consumer's `requires-python`, never the base's value.
+- A pattern with a folder: Ruff starts it at the folder of the file that holds it.
+- A second list. `ignore` and `extend-per-file-ignores` add to the base. An own `select` or
+  `per-file-ignores` replaces the base's list, so repeat the rows you still want.
+
+`test-ruff-base.sh` runs this example with the pinned Ruff.
 
 ## Changing a config
 
