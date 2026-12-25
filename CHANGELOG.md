@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A hung WSLService restarts without a restart of Windows
+
+- Dozens of `wsl.exe` calls from the unit suites piled up while WSL was down for a disk repair, and `WSLService` stopped
+  answering. New `Restart-WslService.ps1`: a SYSTEM task that can only end and start this one service, and only when it hangs.
+- `wsl-disk-repair.md` says why the piece list fills up so fast: `discard` hands freed blocks back to Windows, so 31 GB
+  of unpacked layers took the list from 81 % to 97 %.
+
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
 - A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
