@@ -2452,11 +2452,10 @@ uses today. All numbers are from the owner's board:
       SpacemiT's package `spacemit-tcm` lets the plugin and llama.cpp use the fast memory inside the A100 cores: the
       detector goes from 59 to 43 ms, and Qwen3 4B reads 19 % faster. Read its licence first: ship it only if it may be
       redistributed, with its `docs/deps/deps.json` entry; otherwise document the install on the board.
-- [ ] **CON372 — decide whether llama.cpp with SpacemiT's code belongs in the riscv64 image** [M, ★★].
-      ObservANT's agent runs on it, built by OmniAccelerANT's `k3-llama.sh`. Qwen3 4B writes about 1.7 times as fast on
-      the A100 cores. Owner decision: a pinned build in the image, or the consumer's script as today. Either way, wait for
-      ggml-org/llama.cpp#35658 (wrong answers in the A100 attention code) and #32194 (faster with longer texts). Both were
-      open on 2026-12-24.
+- [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
+      The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
+      publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
+      taking the image's programs instead of building its own.
 - [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
       Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
       run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
@@ -2466,8 +2465,16 @@ uses today. All numbers are from the owner's board:
 
 - [ ] **CON375 — the K3's video encoder in the riscv64 image** [M, ★★].
       ObservANT encodes each viewer's video in software, half an X100 core each. SpacemiT's kernel offers the chip's video
-      unit as the V4L2 device `mvx`. First check on a K3 whether the image's GStreamer lists an H.264 encoder for it; if not,
-      find the missing plugin. Done when `webrtcsink` uses it on a K3 and OmniAccelerANT's `viewer.sh` shows the lower cost.
+      unit as the V4L2 device `mvx`. Measured on a K3 on 2026-12-25, 720p at 30 pictures per second: `openh264enc` takes
+      0.74 of a core, the video unit 0.01.
+      - GStreamer's `v4l2h264enc` does not appear. `mvx` is one device for encoding and decoding, and lists compressed
+        formats on both sides; the `video4linux2` plugin registers a device only when one side is raw.
+      - `spacemith264enc`, in SpacemiT's Ubuntu build of plugins-bad, works. It has no bitrate setting and wrote 7.5 Mbit/s,
+        so `webrtcsink` could not adapt it to a slow network.
+      - The driver itself has the bitrate and a forced key frame (`V4L2_CID_MPEG_VIDEO_BITRATE`, `..._FORCE_KEY_FRAME`).
+      Next: patch the image's `video4linux2` plugin so that it registers an encoder for such a device, and offer the patch to
+      GStreamer. The service's user needs the group `video`. Done when `webrtcsink` uses it on a K3 and OmniAccelerANT's
+      `viewer.sh` shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 

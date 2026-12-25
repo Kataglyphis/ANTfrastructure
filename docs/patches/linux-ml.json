@@ -13,7 +13,12 @@
   "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "google-ai-edge/LiteRT#13436", "upstream": "open"}],
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13436",
+     "upstream": "open"
+    }
+   ],
    "note": "CMake pip builds are unsupported upstream"
   },
   "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
@@ -360,7 +365,12 @@
   "importance": "the build would fetch vendor SDKs without a hash",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "google-ai-edge/LiteRT#13437", "upstream": "open"}]
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13437",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
   "next": "PR once the issue is answered",
@@ -557,6 +567,82 @@
   "next": "follow #12596",
   "evidence": [
    "docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__"
+  ]
+ },
+ {
+  "id": "143",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ggml-org/llama.cpp",
+  "change": "faster attention with longer texts on the A100 cores",
+  "paths": [
+   "linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch"
+  ],
+  "class": "workaround",
+  "importance": "reading a question after 2048 tokens is about 30 % slower with Qwen3 4B",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ggml-org/llama.cpp#32194",
+     "upstream": "open"
+    }
+   ],
+   "note": "by another author"
+  },
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194",
+  "next": "wait for #32194",
+  "evidence": [
+   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
+  ]
+ },
+ {
+  "id": "144",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ggml-org/llama.cpp",
+  "change": "every row's maximum set in the A100 attention",
+  "paths": [
+   "linux/scripts/patches/llama-cpp/002-spacemit-attention-row-maxima.patch"
+  ],
+  "class": "required",
+  "importance": "wrong answers from the A100 attention code",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ggml-org/llama.cpp#35658",
+     "upstream": "open"
+    }
+   ],
+   "note": "by another author"
+  },
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #35658",
+  "next": "wait for #35658",
+  "evidence": [
+   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
+  ]
+ },
+ {
+  "id": "145",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ggml-org/llama.cpp",
+  "change": "`vfwmadot` written as its word",
+  "paths": [
+   "linux/scripts/patches/llama-cpp/003-spacemit-vfwmadot-word.patch"
+  ],
+  "class": "required",
+  "importance": "clang 23.1.7 rejects the instruction patch 143 uses",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "only #32194's code needs it"
+  },
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT without vfwmadot, or a clang that knows it",
+  "next": "report it on #32194",
+  "evidence": [
+   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
   ]
  }
 ]

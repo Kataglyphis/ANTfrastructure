@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.llama-cpp-riscv64-only",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "!= riscv64 ]",
+  "replace": "= none ]",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "other architectures get an empty prefix"
+ },
+ {
+  "id": "lib.llama-cpp-full-commit",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "'^[0-9a-f]{40}$'",
+  "replace": "'^[0-9a-z]+$'",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "a branch name would move the build"
+ },
+ {
+  "id": "lib.llama-cpp-stale-patch",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "\"llama.cpp: ${patch%.patch}\" || return 1",
+  "replace": "\"llama.cpp: ${patch%.patch}\" || true",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "a patch that no longer applies must stop the build"
+ },
+ {
+  "id": "lib.llama-cpp-ime2",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "IME_SPEC:.*IME2",
+  "replace": "IME_SPEC:",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "without IME2 the A100 cores are several times slower, silently"
+ },
+ {
+  "id": "lib.llama-cpp-extension-flag",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "+xsmtvdotii\"",
+  "replace": "+v\"",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "clang refuses the instructions without the extension"
+ },
+ {
+  "id": "lib.llama-cpp-notices",
+  "target": "linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh",
+  "find": "\"${LLAMA_CPP_PREFIX}/licenses/LICENSE-${name##*/}\"",
+  "replace": "\"${LLAMA_CPP_PREFIX}/licenses/LICENSE\"",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "one bundled licence would overwrite the other"
+ }
+]

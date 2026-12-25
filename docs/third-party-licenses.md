@@ -6,7 +6,7 @@ components. This page lists the major ones, their versions and their licenses.
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
 `org.opencontainers.image.licenses="MIT"` label on the published images. Each
-upstream component below keeps its own terms.
+component below keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
@@ -21,9 +21,8 @@ Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
 The selected sources must be nonempty regular files matching the same
-members of that invocation's source archive. Missing, rewritten or linked inputs,
-invalid output paths and raw extraction, hashing, installation or metadata failures
-abort before cleanup can report success. Existing ordinary notice files may be
+members of that invocation's source archive. A missing, rewritten or linked input,
+an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
 
 `source.sha512` names the original tarball and its measured SHA512;
@@ -35,7 +34,7 @@ separately where required.
 This stages two original texts, not the complete GCC, static/header or native
 dependency licence closure. Consumers must still associate the selected runtimes,
 carry the texts into their packages and verify the actual finished payloads.
-Synthetic fixture and mutation checks do not prove an actual GCC build or image.
+Fixture and mutation checks do not prove an actual GCC build.
 
 ## GStreamer original source texts
 
@@ -43,7 +42,7 @@ The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
 monorepo checkout. `monorepo/` contains the release's root `LICENSE`, six selected
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance. The texts
-have different exact byte values; a generic LGPL copy does not replace them.
+differ; a generic LGPL copy does not replace them.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
 records the native standalone source. Each retains the three root Rust license
@@ -53,9 +52,8 @@ comes from its workspace manifest; the GStreamer release tag is a separate value
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
 actual checkout, matching release tag and unchanged original notice bytes. Missing,
-empty, linked, rewritten or oversized inputs, reused or linked outputs, and failed
-staging abort the setup, including conditional callers. Preserve both companions
-when copying setup, together with `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
+empty, linked, rewritten or oversized inputs and reused or linked outputs abort the
+setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Reviewed original context files remain
@@ -66,7 +64,7 @@ reviewing the new commits and exact original files before updating that policy.
 The record does not verify a signature, include untracked or complete corresponding
 sources, map every installed binary, or collect all wrapped/native/Cargo licences.
 Use the existing Cargo collector for the actual selected dependency graph and
-verify original texts in finished packages separately. Synthetic source controls
+verify finished packages separately. Synthetic source controls
 do not establish a rebuilt image, complete licence closure or GPU acceptance.
 
 ## Transport image source originals into a consumer
@@ -565,6 +563,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | VVdeC (VVC/H.266 decoder) | v3.3.0 | [github.com/fraunhoferhhi/vvdec](https://github.com/fraunhoferhhi/vvdec) | BSD-3-Clause-Clear |
 | ArmNN (arm64) | v26.12 | [github.com/ARM-software/armnn](https://github.com/ARM-software/armnn) | MIT |
 | Arm Compute Library (arm64) | v53.3.3 | [github.com/ARM-software/ComputeLibrary](https://github.com/ARM-software/ComputeLibrary) | MIT |
+| llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64) | e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; texts in /opt/llama-cpp/licenses |
 | libcamera | v0.8.0 | [libcamera.org](https://libcamera.org/) | LGPLv2.1+ |
 | Abseil | 20260817.0 | [github.com/abseil/abseil-cpp](https://github.com/abseil/abseil-cpp) | Apache 2.0 |
 | FreeType | 2.15.0 | [freetype.org](https://freetype.org/) | GPLv2 / FTL |

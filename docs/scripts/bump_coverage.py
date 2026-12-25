@@ -47,6 +47,7 @@ STANDALONE: dict[str, str] = {
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
+    "LLAMA_CPP_SPACEMIT_COMMIT": "upstream's master, moved with the three patches on top of it",
     "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
 }
 

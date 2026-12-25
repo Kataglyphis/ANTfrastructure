@@ -63,6 +63,7 @@ its own license terms.
 | VVdeC (VVC/H.266 decoder) | v3.3.0 | [github.com/fraunhoferhhi/vvdec](https://github.com/fraunhoferhhi/vvdec) | BSD-3-Clause-Clear |
 | ArmNN (arm64) | v26.12 | [github.com/ARM-software/armnn](https://github.com/ARM-software/armnn) | MIT |
 | Arm Compute Library (arm64) | v53.3.3 | [github.com/ARM-software/ComputeLibrary](https://github.com/ARM-software/ComputeLibrary) | MIT |
+| llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64) | e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; texts in /opt/llama-cpp/licenses |
 | libcamera | v0.8.0 | [libcamera.org](https://libcamera.org/) | LGPLv2.1+ |
 | Abseil | 20260817.0 | [github.com/abseil/abseil-cpp](https://github.com/abseil/abseil-cpp) | Apache 2.0 |
 | FreeType | 2.15.0 | [freetype.org](https://freetype.org/) | GPLv2 / FTL |

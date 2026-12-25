@@ -23,6 +23,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
+
+- New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100
+  cores of a SpacemiT K3. Empty on the other architectures. [How it works](docs/riscv64-rva23-baseline.md#llamacpp-on-the-k3s-ai-cores).
+- Three patches: the open upstream pull requests ggml-org/llama.cpp#32194 and #35658, and `vfwmadot` as its 32-bit
+  word, because clang 23.1.7 does not know it.
+- `gpu_source_profile.py` takes the new hash of `Dockerfile.package`. The file gained one `COPY`, which brings an empty
+  folder on amd64 and arm64.
+- The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
+- CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
