@@ -3126,10 +3126,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
          `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
-      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
-         `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
-         NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the
-         uninstaller removes), then the CMake repos.
+      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (its installer module is in the hub
+         as `WindowsAppFolder.Common`, and `Install-Wix.ps1` installs the pinned WiX on a runner; left: the pinned
+         NSIS there, and ObservANT's hooks, which add a local-subnet firewall rule and an all-users Startup shortcut
+         that the uninstaller removes), then the CMake repos.
       Open for the owner: nothing. The owner answered all five questions on 2026-11-24 (see Decided):
       - ~~whether the x64 setup refuses to run on ARM64 or only warns~~: it refuses.
       - ~~whether test-signed setups go into a Release~~: yes, at once, against the recommendation.

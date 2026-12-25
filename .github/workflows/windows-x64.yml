@@ -129,3 +129,24 @@ jobs:
       - name: Patches apply cleanly at the pinned versions
         shell: pwsh
         run: pwsh -NoProfile -File windows/scripts/tests/Test-PatchesApplyClean.ps1
+
+  # On the runner itself: it installs what the MSI frame builds; docs/msi-packages.md#what-the-lane-proves
+  msi-frame:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # WiX 7 is a net8.0 dotnet tool that rolls forward to any newer .NET.
+      - name: .NET for WiX
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install the pinned WiX
+        shell: pwsh
+        run: ./windows/scripts/host/Install-Wix.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'wix')
+
+      - name: Build, install, upgrade and remove one MSI of each kind
+        shell: pwsh
+        run: ./windows/scripts/tests/Test-MsiFrame.ps1 -Install

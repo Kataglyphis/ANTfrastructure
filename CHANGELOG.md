@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One WiX source builds the family's MSIs
+
+- `Invoke-MsiPackage` builds from `windows/scripts/wix/product.wxs` unless `-WxsFile` names another source. A project
+  passes its product's facts and, for what only it has, an extras file ([msi-packages.md](docs/msi-packages.md)).
+- A Python app's MSI comes from it too: `New-PythonAppMsi` takes the place of `New-PythonAppWxs`. A build now replaces an
+  installed one of the same version; before, both stayed installed. The upgrade code, folder, registry keys and `PATH`
+  entry are unchanged.
+- `-LicenseFile` takes `LICENSE` itself and turns it into the MSI's `License.rtf`, with the encoder CPack's MSIs use.
+- `WindowsAppFolder.Common` packs a finished app folder as an MSI and a signed MSIX. OmniAccelerANT's module did this for
+  one manufacturer.
+- `Install-Wix.ps1` installs the pinned WiX on a runner, and `Assert-MsiInstall -PreviousMsi` checks that an MSI replaces
+  another build. The new `msi-frame` job of `windows-x64.yml` uses both.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

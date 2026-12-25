@@ -42,7 +42,7 @@ Describe 'Python application package license checks' {
     It 'checks each format once it is built, also with -SkipTest' {
         foreach ($case in @(
                 @{ Function = 'Invoke-ZipPackage'; Build = 'tar.exe'; Check = 'Assert-PythonAppPackageTexts -Path $zip -Prefix "$stem/"' }
-                @{ Function = 'Invoke-MsiAppPackage'; Build = '$wix build'; Check = 'Assert-PythonAppPackageTexts -Path $msi' }
+                @{ Function = 'Invoke-MsiAppPackage'; Build = 'New-PythonAppMsi'; Check = 'Assert-PythonAppPackageTexts -Path $msi' }
                 @{ Function = 'Invoke-MsixAppPackage'; Build = "'makeappx.exe'"; Check = 'Assert-PythonAppPackageTexts -Path $msix' })) {
             $body = (Get-ScriptFunctionDefinition -ScriptPath $script:packager -FunctionName $case.Function).ToString()
             $built = $body.IndexOf($case.Build); $checked = $body.IndexOf($case.Check); $tested = $body.IndexOf('if (-not $test)')

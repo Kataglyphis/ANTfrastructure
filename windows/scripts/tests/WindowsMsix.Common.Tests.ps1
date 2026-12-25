@@ -306,11 +306,30 @@ Describe 'WindowsMsix.Common' {
 
       # $With replaces or adds to the shared arguments; -BeforeWix also proves the tool never ran.
       function Assert-MsiPackageThrows([string]$Pattern, [string]$OutName, [hashtable]$With, [switch]$BeforeWix) {
-        $arguments = $script:msiArgs.Clone()
-        foreach ($key in $With.Keys) { $arguments[$key] = $With[$key] }
+        $arguments = Join-MsiArgument $With
         $script:wixCall = $null
         Assert-Throws -MessagePattern $Pattern -Body { Invoke-MsiPackage @arguments -OutFile (Join-Path $script:tmp "msi-out\$OutName") }
         if ($BeforeWix) { $script:wixCall | Should -BeNullOrEmpty }
+      }
+
+      function Join-MsiArgument([hashtable]$With) {
+        $arguments = $script:msiArgs.Clone()
+        foreach ($key in $With.Keys) { $arguments[$key] = $With[$key] }
+        return $arguments
+      }
+
+      # What wix is given for one build with $With.
+      function Get-WixArgument([hashtable]$With = @{}) {
+        $arguments = Join-MsiArgument $With
+        Invoke-MsiPackage @arguments -OutFile (Join-Path $script:tmp 'msi-out\build.msi') | Out-Null
+        return $script:wixCall.Argv
+      }
+
+      # The fragment that one build writes for its payload and hands to wix last.
+      function Get-PayloadFragment([object[]]$Files, [hashtable]$Facts = @{}) {
+        $frag = Join-Path $script:tmp 'msi-frag\payload.wxs'
+        (Get-WixArgument @{ PayloadFiles = $Files; FragmentPath = $frag; WixVariables = $Facts })[-1] | Should -Be $frag
+        return Get-Content -LiteralPath $frag -Raw
       }
     }
 
@@ -341,14 +360,10 @@ Describe 'WindowsMsix.Common' {
     }
 
     It 'writes one component per payload file, a Subdirectory only where one is given' {
-      $frag = Join-Path $script:tmp 'msi-frag\payload.wxs'
-      $files = @(
+      $xml = Get-PayloadFragment @(
         [pscustomobject]@{ Source = 'C:\p\a&b.dll'; Subdirectory = '' }
         [pscustomobject]@{ Source = 'C:\p\lib\c.dll'; Subdirectory = 'lib' }
       )
-      Invoke-MsiPackage @script:msiArgs -OutFile (Join-Path $script:tmp 'msi-out\p.msi') -PayloadFiles $files -FragmentPath $frag | Out-Null
-      $script:wixCall.Argv[-1] | Should -Be $frag
-      $xml = Get-Content -LiteralPath $frag -Raw
       $xml | Should -BeLike "*Id='payload0' Bitness='always64'><File Id='payloadFile0' Source='C:\p\a&amp;b.dll'*"
       $xml | Should -BeLike "*Id='payload1' Bitness='always64' Subdirectory='lib'>*"
     }
@@ -363,6 +378,123 @@ Describe 'WindowsMsix.Common' {
 
     It 'refuses a payload list without a fragment path' {
       Assert-MsiPackageThrows '-FragmentPath' 'y.msi' @{ PayloadFiles = @([pscustomobject]@{ Source = 'a'; Subdirectory = '' }) }
+    }
+
+    It 'builds from the hub''s own frame unless the project names a source' {
+      $argv = Get-WixArgument @{ WxsFile = ''; WixVariables = @{ UpgradeCode = 'u' } }
+      (Resolve-Path -LiteralPath @($argv -like '*.wxs')).Path | Should -Be (Join-Path (Split-Path $PSScriptRoot -Parent) 'wix\product.wxs')
+      $argv -join ' ' | Should -BeLike '* -pdbtype none *'
+      Get-WixArgument | Should -Not -Contain '-pdbtype' -Because 'a project with its own source keeps what it had'
+    }
+
+    It 'replaces an installed build for all users, also one of its own version, but no newer one' {
+      $package = ([xml](Get-RepoText 'windows/scripts/wix/product.wxs')).Wix.Package
+      "$($package.UpgradeCode) $($package.Scope) $($package.MajorUpgrade.AllowSameVersionUpgrades)" | Should -Be '$(var.UpgradeCode) perMachine yes'
+      $package.MajorUpgrade.HasAttribute('AllowDowngrades') | Should -BeFalse
+    }
+
+    It 'reads the facts that docs/msi-packages.md lists, with the defaults it names' {
+      $frame = Get-RepoText 'windows/scripts/wix/product.wxs'
+      $own = 'Version', 'ExeSource', 'LicenseRtf', 'ProductName', 'Manufacturer', 'PayloadFiles', 'Slot', 'IgnoreLanguage'
+      $facts = [regex]::Matches($frame, '(?<=\$\(var\.|<\?ifn?def )\w+') | ForEach-Object Value | Where-Object { $_ -cnotin $own } | Sort-Object -Unique
+      $listed = foreach ($row in [regex]::Matches((Get-RepoText 'docs/msi-packages.md'), '(?m)^\| (`\w+`(?:, `\w+`)*) \| ([^|]*)\| [^|]*\|')) {
+        $names, $defaults = $row.Groups[1, 2] | ForEach-Object { , @([regex]::Matches($_.Value, '(?<=`)\w+(?=`)') | ForEach-Object Value) }
+        $names
+        if ($defaults.Count -ne $names.Count) { continue }
+        foreach ($i in 0..($names.Count - 1)) { $frame | Should -BeLike "*<[?]define $($names[$i]) = $($defaults[$i])[?]>*" }
+      }
+      ($listed | Sort-Object -Unique) -join ' ' | Should -Be ($facts -join ' ')
+    }
+
+    It 'refuses a fact that neither the frame nor the product''s extras read' {
+      $extras = Join-Path $script:msiIn 'extras.wxi'
+      Set-Content -LiteralPath $extras -Value '<Include><?ifdef PageName?>$(var.PageUrl)<?endif?></Include>'
+      $pages = @{ PageName = 'n'; PageUrl = 'u' }
+      Assert-MsiPackageThrows 'takes no variable shortcutArguments;' 'case.msi' @{ WxsFile = ''; WixVariables = @{ shortcutArguments = 'gui' } } -BeforeWix
+      Assert-MsiPackageThrows 'takes no variable PageName, PageUrl;' 'none.msi' @{ WxsFile = ''; WixVariables = $pages } -BeforeWix
+      Get-WixArgument @{ WixVariables = $pages } | Should -Contain 'PageUrl=u' -Because 'a project''s own source may read any name'
+      $argv = Get-WixArgument @{ WxsFile = ''; WixVariables = $pages + @{ Extras = $extras; ShortcutArguments = 'gui' } }
+      foreach ($d in "Extras=$extras", 'PageUrl=u', 'ShortcutArguments=gui') { $argv | Should -Contain $d }
+    }
+
+    It 'refuses a name the frame sets itself, and any word but yes and no where it asks for one of them' {
+      Assert-MsiPackageThrows 'takes no variable IgnoreLanguage, Slot;' 'own.msi' @{ WxsFile = ''; WixVariables = @{ IgnoreLanguage = 'no'; Slot = 'exe' } } -BeforeWix
+      foreach ($word in 'Yes', $true, 1, '') {
+        Assert-MsiPackageThrows 'takes only yes or no for Dialogs, PathEntry$' 'word.msi' @{ WxsFile = ''; WixVariables = @{ Dialogs = $word; PathEntry = $word } } -BeforeWix
+      }
+      $argv = Get-WixArgument @{ WxsFile = ''; WixVariables = @{ Dialogs = 'no'; PathEntry = 'yes' } }
+      $argv | Should -Contain 'Dialogs=no'
+      $argv | Should -Contain 'PathEntry=yes'
+    }
+
+    It 'refuses a file that Windows Installer could not create below Program Files' {
+      $root = 'C:\Program Files\App & Co\lib\'
+      foreach ($length in 259, 260) {
+        $name = ('n' * ($length - $root.Length - 4)) + '.dll'
+        $payload = @([pscustomobject]@{ Source = 'C:\p\a.dll'; Subdirectory = '' }, [pscustomobject]@{ Source = "C:\p\$name"; Subdirectory = 'lib' })
+        $with = @{ WxsFile = ''; PayloadFiles = $payload; FragmentPath = (Join-Path $script:tmp 'msi-frag\long.wxs'); InvokerScriptBlock = { throw 'wix ran' } }
+        Assert-MsiPackageThrows $(if ($length -eq 259) { 'wix ran' } else { 'is 260 characters; MSI stops at 259' }) 'long.msi' $with
+      }
+    }
+
+    It 'installs the payload into the folder the product names' {
+      $file = [pscustomobject]@{ Source = 'C:\p\a.dll'; Subdirectory = '' }
+      Get-PayloadFragment $file | Should -BeLike "*<ComponentGroup Id='PayloadFiles' Directory='APPLICATIONFOLDER'>*"
+      Get-PayloadFragment $file @{ FolderId = 'INSTALLFOLDER' } | Should -BeLike "*<ComponentGroup Id='PayloadFiles' Directory='INSTALLFOLDER'>*"
+    }
+
+    It 'turns a plain LICENSE into RTF for the build alone, and takes an .rtf as it is' {
+      Mock -ModuleName WindowsMsix.Common -CommandName New-LicenseRtf { Set-Content -LiteralPath $Destination -Value "rtf of $(Split-Path $LicenseFile -Leaf)"; $Destination }
+      $plain = Join-Path $script:msiIn 'LICENSE'
+      Set-Content -LiteralPath $plain -Value 'MIT License'
+      $state = @{ Rtf = ''; Text = '' }
+      foreach ($fails in $false, $true) {
+        $readRtf = {
+          param($exe, $argv)
+          $state.Rtf = @($argv -like 'LicenseRtf=*')[0].Substring(11)
+          $state.Text = Get-Content -LiteralPath $state.Rtf
+          if ($fails) { throw 'wix failed' }
+          Set-Content -LiteralPath $argv[[array]::IndexOf($argv, '-out') + 1] -Value 'msi'
+        }.GetNewClosure()
+        try { $null = Get-WixArgument @{ LicenseFile = $plain; InvokerScriptBlock = $readRtf } } catch { $_.Exception.Message | Should -Be 'wix failed' }
+        $state.Text | Should -Be 'rtf of LICENSE'
+        Split-Path $state.Rtf -Parent | Should -Not -Exist
+      }
+      Get-WixArgument | Should -Contain "LicenseRtf=$($script:msiArgs.LicenseFile)"
+      (Get-WixArgument @{ LicenseFile = '' }) -join ' ' | Should -Not -BeLike '*LicenseRtf*'
+      Should -Invoke -CommandName New-LicenseRtf -ModuleName WindowsMsix.Common -Exactly -Times 2 -Scope It
+    }
+  }
+
+  Context 'Get-WixPayloadFile' {
+    It 'lists every file with its folder, except the exe however its path is written' {
+      $root = Join-Path $script:tmp 'payload files'
+      Write-TestFileTree -Root $root -Files @{ 'App.exe' = ''; 'LICENSE' = ''; 'lib/plugins/App.exe' = ''; 'lib/a.dll' = '' }
+      Push-Location -LiteralPath $script:tmp
+      try { $files = @(Get-WixPayloadFile -Root 'payload files' -ExeSource '.\payload files\app.exe') } finally { Pop-Location }
+      ($files | Sort-Object Source | ForEach-Object { "$($_.Subdirectory)>$([IO.Path]::GetRelativePath($root, $_.Source))" }) -join ' ' |
+        Should -Be 'lib>lib\a.dll lib\plugins>lib\plugins\App.exe >LICENSE'
+      Assert-Throws -MessagePattern 'no\.exe' -Body { Get-WixPayloadFile -Root $root -ExeSource (Join-Path $root 'no.exe') }
+    }
+  }
+
+  Context 'New-LicenseRtf' {
+    It 'writes the licence as RTF with CMake, umlauts included, and stops on an empty one' {
+      $licence = Join-Path $script:tmp 'LICENSE of Jörg'
+      [IO.File]::WriteAllText($licence, "MIT License`n`nCopyright (c) 2026 Jörg {Example}`n")
+      $rtf = Join-Path $script:tmp 'License.rtf'
+      New-LicenseRtf -LicenseFile $licence -Destination $rtf | Should -Be $rtf
+      $text = [IO.File]::ReadAllText($rtf)
+      $text | Should -BeLike '{\rtf1*MIT License\par*Copyright (c) 2026 J\u246`?rg \{Example\}*'
+      [IO.File]::WriteAllText($licence, " `n")
+      Assert-Throws -MessagePattern 'could not write .*LICENSE of J.*rg as RTF' -Body { New-LicenseRtf -LicenseFile $licence -Destination $rtf 2>$null }
+    }
+
+    It 'also looks for CMake where a runner keeps the one it hides from PATH' {
+      Mock -ModuleName WindowsMsix.Common -CommandName Get-PreferredToolPath { throw "$CommandName, or $CandidatePaths" }
+      Invoke-WithEnv @{ ProgramFiles = 'C:\Programs' } {
+        Assert-Throws -MessagePattern '^cmake, or C:\\Programs\\CMake\\bin\\cmake\.exe$' -Body { New-LicenseRtf -LicenseFile 'LICENSE' -Destination 'License.rtf' }
+      }
     }
   }
 

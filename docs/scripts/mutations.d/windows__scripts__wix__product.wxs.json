@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.msi-same-version-replaces",
+  "target": "windows/scripts/wix/product.wxs",
+  "find": "AllowSameVersionUpgrades='yes' ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-same-version-replaces.json",
+  "why": "a second build of one version would install beside the first"
+ }
+]

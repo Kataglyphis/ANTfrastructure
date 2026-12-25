@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 docs/adopting-in-a-new-project.md | avg-sentence | 17.8
-docs/adopting-in-a-new-project.md | long-share | 10.9
+docs/adopting-in-a-new-project.md | long-share | 10.7
 docs/adopting-in-a-new-project.md | ids-per-k | 2.7
-docs/adopting-in-a-new-project.md | bold-per-k | 10.1
-docs/adopting-in-a-new-project.md | words | 8988
+docs/adopting-in-a-new-project.md | bold-per-k | 10.0
+docs/adopting-in-a-new-project.md | words | 8986

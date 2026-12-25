@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.app-folder-licence-texts",
+  "target": "windows/scripts/modules/WindowsAppFolder.Common.psm1",
+  "find": "    if ($text.Count -eq 0) { throw \"$AppDir carries no licence text, so no package of it would\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-licence-texts.json",
+  "why": "a folder that lost its licence texts would pass a check that then looks for none"
+ },
+ {
+  "id": "windows-lane.app-folder-wix-extensions",
+  "target": "windows/scripts/modules/WindowsAppFolder.Common.psm1",
+  "find": "-Extensions $Extensions ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-wix-extensions.json",
+  "why": "a product whose extras need another WiX extension would not build"
+ },
+ {
+  "id": "windows-lane.app-folder-licence-root",
+  "target": "windows/scripts/modules/WindowsAppFolder.Common.psm1",
+  "find": "    if ($WixVariables['FolderId']) { $Plan.MsiRoot = $WixVariables['FolderId'] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-licence-root.json",
+  "why": "the licence check would look for a folder that an MSI with an older product's names does not have"
+ },
+ {
+  "id": "windows-lane.app-folder-runtime-notice",
+  "target": "windows/scripts/modules/WindowsAppFolder.Common.psm1",
+  "find": "    Assert-PackageMsvcRuntimeNotice -Path $Path -RedistText (Join-Path $Plan.AppDir 'licenses/msvc-runtime/Redist.txt')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-runtime-notice.json",
+  "why": "a package with the Visual C++ runtime would ship without its terms"
+ }
+]

@@ -18,6 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsScripts.Shared.psm1') -Force -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsBuild.Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsMsix.Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsMsix.Signing.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
@@ -106,12 +107,9 @@ function Invoke-ZipPackage {
 
 function Invoke-MsiAppPackage {
     $icon = ConvertTo-PythonAppIcon -PngPath (Get-AppIconPng "the MSI's shortcut") -Destination (Join-Path $WorkDir 'app.ico')
-    $wxs = New-PythonAppWxs -Bundle $Bundle -App $app -Version $version -IconPath $icon -Destination (Join-Path $WorkDir "$($app['id']).wxs")
-    $msi = Join-Path $OutDir "$stem.msi"
-    $wix = Resolve-WixExe -OverridePath ''
-    if (-not $wix) { throw 'wix.exe not found under $env:WIX or on PATH; the Windows image installs it' }
-    & $wix build -arch $packageArch -pdbtype none -o $msi $wxs
-    if ($LASTEXITCODE -ne 0) { throw "wix build failed (exit $LASTEXITCODE)" }
+    $context = New-BuildContext -Workspace $RepoRoot -LogDir (Join-Path $WorkDir 'logs')
+    $msi = New-PythonAppMsi -Context $context -Bundle $Bundle -App $app -Version $version -Arch $packageArch -IconPath $icon `
+        -FragmentPath (Join-Path $WorkDir 'msi-payload-files.wxs') -OutFile (Join-Path $OutDir "$stem.msi")
     Assert-PythonAppPackageTexts -Path $msi
     Write-Created $msi
     if (-not $test) { return }
