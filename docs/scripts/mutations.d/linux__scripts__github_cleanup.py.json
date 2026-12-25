@@ -1,0 +1,90 @@
+[
+ {
+  "id": "host.github-cleanup-report-writes-nothing",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "        if self.rules.apply:\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "a run without --apply would delete"
+ },
+ {
+  "id": "host.github-cleanup-reserve",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "            if self.client.remaining() <= self.rules.reserve:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "the cleanup would use up the hourly allowance every other tool shares"
+ },
+ {
+  "id": "host.github-cleanup-newest-run-stays",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "            if run[\"id\"] != newest[workflow]:",
+  "replace": "            if True:",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "a workflow that rarely runs would lose its only record"
+ },
+ {
+  "id": "host.github-cleanup-release-runs-stay",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "    return run.get(\"event\") == \"release\" or run[\"head_branch\"] in names or run[\"head_sha\"] in commits",
+  "replace": "    return False",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "the runs that built a release would go"
+ },
+ {
+  "id": "host.github-cleanup-newest-artifact-stays",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "    kept = {row[\"id\"] for row in newest.values()} |",
+  "replace": "    kept =",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "develop would lose its newest package"
+ },
+ {
+  "id": "host.github-cleanup-newest-by-date",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "row), key=lambda a: str(a[\"created_at\"]))",
+  "replace": "row), key=lambda a: a[\"id\"])",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "GitHub's order is only roughly by date, so an older artifact would stay in place of the newest"
+ },
+ {
+  "id": "host.github-cleanup-branch-with-own-work-stays",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "        if compared[\"ahead_by\"]:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "unmerged work would be deleted"
+ },
+ {
+  "id": "host.github-cleanup-fresh-branch-stays",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "        if repo.rules.before(tip, BRANCH_REST):",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "a branch somebody just cut would vanish under them"
+ },
+ {
+  "id": "host.github-cleanup-live-cache-stays",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "        if not live:",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "develop would lose its compile cache"
+ },
+ {
+  "id": "host.github-cleanup-forks-stay",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "if not row[\"fork\"] and not row[\"archived\"] and row[\"name\"] not in UPSTREAM_COPIES]",
+  "replace": "]",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "copies of other projects would be cleaned by this owner's rules"
+ },
+ {
+  "id": "host.github-cleanup-refusal-is-red",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "                    self.failed += 1\n                    print(f\"{self.name}: DELETE",
+  "replace": "                    print(f\"{self.name}: DELETE",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "a login without the right to delete would look like a finished cleanup"
+ }
+]

@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Old runs, artifacts, caches and merged branches go every day
+
+- Nothing cleaned the repositories themselves: tens of thousands of finished runs and artifacts had piled up. `github_cleanup.py`
+  deletes them in every active repository; the owner set 30 days for runs and 14 for artifacts.
+- `Install-GithubCleanup.ps1` registers the daily task. What stays: [github-cleanup.md](docs/github-cleanup.md).
+
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
 - A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB

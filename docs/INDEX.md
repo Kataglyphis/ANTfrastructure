@@ -185,6 +185,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | How the Renovate driver edits a value, and when it refuses | [`dependency-rewrite-driver.md`](dependency-rewrite-driver.md) |
 | Pins, `versions.env`, `tool-pins.env`, lockfiles, version bumps | [`dependency-pins-and-lockfiles.md`](dependency-pins-and-lockfiles.md) |
 | The repository fleet, the source of truth, CMake dependencies | [`dependency-fleet-and-sources.md`](dependency-fleet-and-sources.md) |
+| The daily GitHub cleanup: runs, artifacts, caches, branches | [`github-cleanup.md`](github-cleanup.md) |
 | The scheduled Renovate report | [`renovate-scheduled-report.md`](renovate-scheduled-report.md) |
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
 | The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |
