@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A hub change to a shared file no longer fails the family scan
+
+- The [fleet reuse report](docs/consumer-inventory.md#fleet-reuse-report) compared each repository's shared copies with
+  the newest hub. So every hub change to such a file failed it until the last repository had moved its pin. It names the
+  waiting copies now and passes. A declared copy that is gone still fails.
+- `consumers.json` declares the new [`.github`](https://github.com/Kataglyphis/.github) repository, which holds the
+  sponsor button for the whole account.
+
 ## 2026-12-25 — A CUDA package may carry GenAI's CUDA library
 
 - `stage_ort_wheel_licenses` stopped at `libonnxruntime-genai-cuda.so`, because no ONNX Runtime wheel holds it. It is

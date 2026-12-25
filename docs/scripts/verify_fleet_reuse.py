@@ -136,7 +136,11 @@ def _section(overlap: Overlap, limit: int) -> list[str]:
 
 
 def render(names: dict[str, bool], roots: dict[str, Path], hub: Path, limit: int) -> str:
-    synced = {name: set() if roots[name] == hub else hub_reuse._shared_check(roots[name], hub) for name in names}
+    synced: dict[str, set[str]] = {}
+    lagging: dict[str, set[str]] = {}
+    for name in names:
+        same, lagging[name], _ = (set(), set(), "") if roots[name] == hub else hub_reuse.declared_copies(roots[name], hub)
+        synced[name] = same | lagging[name]
     overlaps = list(_overlaps(names, roots, synced, hub))
     output = ["# Owned fleet code reuse", "",
               f"Active owned nonfork repositories scanned: {len(names)}", "",
@@ -150,6 +154,10 @@ def render(names: dict[str, bool], roots: dict[str, Path], hub: Path, limit: int
                "| --- | ---: |" + " ---: |" * len(overlaps)]
     output += [f"| {name} | {len(synced[name])} | " + " | ".join(str(o.files.get(name, "-")) for o in overlaps) + " |"
                for name in names]
+    if any(lagging.values()):
+        # No error: a hub change reaches a repository with its next pin, and its own gate checks the copy against that pin.
+        output += ["", "Synchronized copies that differ from this hub and wait for the next pin:", ""]
+        output += [f"- {name}: " + ", ".join(f"`{path}`" for path in sorted(paths)) for name, paths in lagging.items() if paths]
     for overlap in overlaps:
         output += _section(overlap, limit)
     return "\n".join(output) + "\n"

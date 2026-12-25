@@ -73,7 +73,8 @@ then measures the code overlap across those repositories using the
 checkouts already obtained by the inventory. It uploads
 `logs/reports/consumer-reuse.md` as a separate artifact. The script reuses the
 existing token and function readers, omits generated/vendor trees, and excludes
-declared shared copies only after the shared-config drift checker passes. A
+declared shared copies. A copy that differs from this hub waits for its repository's
+next pin, so the report names it. A declared copy that is gone fails the run. A
 consumer such as DocumANTation needs no Hub submodule to be measured. The list
 must contain the Hub and every active owned nonfork repo must have a declared
 checkout; missing entries and broken inputs fail. Findings remain advisory.
@@ -91,7 +92,8 @@ text counts as one token. So a copy under a new name and with new messages is st
 
 Three kinds of files stay out:
 
-- A copy that `.antfrastructure-shared.manifest` declares. It is wanted, and the drift check keeps it equal.
+- A copy that `.antfrastructure-shared.manifest` declares. It is wanted, and its repository's own gate keeps it
+  equal to the hub it pins.
 - A file whose head says "do not edit". A generator wrote it.
 - The runner files that `flutter create` writes for Windows and Linux. Every app gets the same ones, and
   Flutter offers no way to share them.

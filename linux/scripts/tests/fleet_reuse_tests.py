@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from hub_reuse_tests import BASH_BODY, PS_BODY, _git, _write
+from hub_reuse_tests import BASH_BODY, PS_BODY, _declared_copy, _git, _write
 
 ROOT = Path(__file__).resolve().parents[3]
 SCAN = ROOT / "docs/scripts/verify_fleet_reuse.py"
@@ -183,6 +183,24 @@ class FleetReuseTests(unittest.TestCase):
         self.assertIn("reuse report must be under ignored", result.stderr)
         self.assertFalse(self.report.exists())
 
+    def test_a_copy_that_waits_for_the_next_pin_is_named_and_no_failure(self) -> None:
+        copied = _declared_copy(self.roots["ANTfrastructure"], self.roots["alpha"])
+        copied.write_text(BASH_BODY, encoding="utf-8")
+        for name in ("ANTfrastructure", "alpha"):
+            _git(self.roots[name], "add", "-A")
+        result = self.scan()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        report = self.report.read_text(encoding="utf-8")
+        self.assertIn("- alpha: `scripts/lib/renovate-git-mode.sh`\n", report)
+        self.assertIn("| alpha | 1 |", report)
+        self.assertNotIn("alpha/scripts/lib/renovate-git-mode.sh", report)
+
+    def test_a_declared_copy_that_is_gone_fails(self) -> None:
+        _declared_copy(self.roots["ANTfrastructure"], self.roots["alpha"]).unlink()
+        result = self.scan()
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertIn("MISSING", result.stderr)
+
     def test_inventory_reuses_its_checkouts_for_the_report(self) -> None:
         specs = [{"name": name, "clone_url": "unused", "ref": "main",
                   "self": name == "ANTfrastructure"} for name in self.roots]
@@ -232,7 +250,8 @@ class FleetLanguageTests(unittest.TestCase):
             _git(root, "add", "-A")
         names = {name: name == self.private for name in self.roots}
         hub = self.roots["ANTfrastructure"]
-        with mock.patch.object(fleet.hub_reuse, "_shared_check", side_effect=lambda root, _hub: self.synced.get(root.name, set())):
+        with mock.patch.object(fleet.hub_reuse, "declared_copies",
+                               side_effect=lambda root, _hub: (self.synced.get(root.name, set()), set(), "")):
             return fleet.render(names, self.roots, hub, 100)
 
     def row(self, title: str, report: str) -> list[str]:
