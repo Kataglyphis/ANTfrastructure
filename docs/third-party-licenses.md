@@ -389,21 +389,20 @@ selection and the check of both texts in any finished package. Its relative layo
 includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
 `verify-package-licenses.sh`, `appimage-verification.sh`, `../01-core/platform.sh` and
 `../verify_package_license.py`. Set `ORT_CHAIN_WHEEL_DIR` for a different wheel
-store or `STRIP` for the target architecture's strip tool. Already staged texts
+store or `STRIP` for the target architecture's strip tool. Staged texts
 must still match exactly on repeated runs.
 
 `linux/scripts/06-packaging/verify-gpu-packages.sh` matches the ONNX Runtime files and original texts of finished
 GPU packages to one wheel ([Check a whole candidate](linux-gpu-package-checks.md#check-a-whole-candidate)).
 NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
 core, so the core must match the wheel's after `strip --strip-all`. The command also proves AMD's plugin with its
-texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation:
-the generator can alter ELF files after an install-tree check has passed. It does
-not prove GPU execution or account for other dependencies.
+texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation,
+which can alter ELF files. It proves neither GPU execution nor other dependencies.
 
 ### A plugin EP's own texts
 
-No wheel carries a plugin EP, so its notices come from its image root. Each root sits under
-`/usr/local/lib` (`onnxruntime-ep-amdgpu`, `onnxruntime-ep-qnn`, `onnxruntime-ep-tensorrt`) and holds the
+No wheel carries a plugin EP, so its notices come from its image root,
+`/usr/local/lib/onnxruntime-ep-*`, which holds the
 module in `lib/`. Beside it, `licenses/` holds the texts of the plugin and of everything its build linked.
 `provenance.txt` names the source it was built from. The media stage refuses a root without the last two.
 `ort-runtime-bundle.sh` copies both into a package and proves the copy:
@@ -416,17 +415,15 @@ verify_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$extracted/opt/app/licenses/on
 
 - The stage writes `DIR/licenses/` and `DIR/provenance.txt`, the root's own layout, and then runs
   the verify. Name `DIR` after the root, as above.
-- It refuses before writing when the root has no licence text or a link under `licenses/`. A missing,
-  empty or linked `provenance.txt` refuses too. It never reuses an existing `DIR`. A failed `mkdir` or
-  copy keeps its own status.
-- The verify takes a staged bundle or an extracted package. `DIR` holds those two entries and nothing
-  else, with no link. Every text is the root's byte for byte.
+- It refuses before writing when the root has no licence text or a link under `licenses/`, or a missing,
+  empty or linked `provenance.txt`. It never reuses an existing `DIR`.
+- The verify takes a staged bundle or an extracted package. `DIR` holds only those two entries and no
+  link. Every text is the root's, byte for byte.
 - `ort_amdgpu_ep_root` is `ORT_AMDGPU_EP_ROOT`, or the image's prefix when that is unset or empty.
 
-A native AMD package uses the AMD pair above instead. It reads the same layout and adds the module
+A native AMD package uses the AMD pair above instead. It adds the module
 and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runtime-providers-and-host-sdk-paths)
-says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
-links; the texts are what its build recorded.
+says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. The texts are what the module's build recorded.
 
 ### GPU runtime provenance
 
@@ -551,6 +548,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 6403f3cefe22c78313df90eca6b01fde54afa1ed | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |
 | OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64) | 2026.5.0 | [github.com/openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Apache 2.0; its third-party texts ship in /opt/openvino/licenses |
 | ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64) | 1.9.0 | [github.com/onnxruntime/onnxruntime-ep-openvino](https://github.com/onnxruntime/onnxruntime-ep-openvino) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-openvino/licenses |
+| SpacemiT's ONNX Runtime plugin EP (/usr/local/lib/onnxruntime-ep-spacemit; riscv64) | 0d2b4f00c76037bc94d0fe1eb2eefaf14f5cb3ed | [github.com/spacemit-com/spacemit-ep](https://github.com/spacemit-com/spacemit-ep) | MIT, Apache 2.0, BSL 1.0; texts beside it |
+| SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64) | — | [github.com/spacemit-com/spine-runtime](https://github.com/spacemit-com/spine-runtime) | MIT, with mimalloc |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64) | 1.39.1 | [github.com/intel/linux-npu-driver](https://github.com/intel/linux-npu-driver) | MIT (driver); Apache 2.0 (compiler) |
 | ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |

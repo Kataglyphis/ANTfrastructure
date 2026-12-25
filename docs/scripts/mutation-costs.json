@@ -3615,6 +3615,10 @@
   "baseline": 0.74,
   "per_entry": 0.75
  },
+ "bash linux/scripts/tests/test-spacemit-plugin-ep.sh": {
+  "baseline": 0.5,
+  "per_entry": 0.5
+ },
  "bash linux/scripts/tests/test-stage-cargo-licenses.sh": {
   "baseline": 3.25,
   "per_entry": 3.21

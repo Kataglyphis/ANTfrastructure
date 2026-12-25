@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, the plugin EPs (CUDA, TensorRT, MIGraphX, QNN, OpenVINO) that load them, and the vendor provenance record. docs/linux-accelerator-images.md#the-gpu-runtime-gate
+# The GPU variants' runtime contract without a GPU: ROCm's roots and toolchain, TensorRT's runtime, the plugin EPs (CUDA, TensorRT, MIGraphX, QNN, OpenVINO, SpacemiT) that load them, and the vendor provenance record. docs/linux-accelerator-images.md#the-gpu-runtime-gate
 
 # Sourced by smoke-runtime-image.sh; sets no shell options.
 
@@ -27,6 +27,8 @@ ep_probe QNNEP "${qnnep}" && echo "GPUR QNNEP_BACKENDS $(find "${qnnep%/*}" -max
 printf 'GPUR OVEP_ROOT %s\n' "${ORT_OPENVINO_EP_ROOT-<unset>}"
 ovep="${ORT_OPENVINO_EP_ROOT:-/usr/local/lib/onnxruntime-ep-openvino}/lib/libonnxruntime_providers_openvino_plugin.so"
 ep_probe OVEP "${ovep}" && echo "GPUR OVEP_RUNTIME $(ldd "${ovep}" 2>/dev/null | awk '$1 ~ /^libopenvino\.so/ {print $3}')"
+printf 'GPUR SMTEP_ROOT %s\n' "${ORT_SPACEMIT_EP_ROOT-<unset>}"
+ep_probe SMTEP "${ORT_SPACEMIT_EP_ROOT:-/usr/local/lib/onnxruntime-ep-spacemit}/lib/libonnxruntime_ep_spacemit.so"
 case ":${PATH}:" in *:/opt/rocm/bin:*) echo "GPUR PATHROCM yes" ;; *) echo "GPUR PATHROCM no" ;; esac
 if [ -d /opt/rocm ]; then echo "GPUR ROCMDIR $(readlink -f /opt/rocm)"; else echo "GPUR ROCMDIR <absent>"; fi
 # Whatever hipconfig and hipcc PATH finds first must be /opt/rocm's: the image ships one ROCm.
@@ -234,6 +236,13 @@ accel_openvino_plugin_verdict() {
   esac
 }
 
+# <probe>: riscv64 ships SpacemiT's plugin EP where ORT_SPACEMIT_EP_ROOT says, with its core and runtime found beside it; every other arch neither advertises nor ships it.
+accel_spacemit_plugin_verdict() {
+  _plugin_ep_on_machine "$1" SMTEP riscv64 riscv64 ORT_SPACEMIT_EP_ROOT "SpacemiT EP" || return 0
+  _plugin_ep_verdict "$1" SMTEP /usr/local/lib/onnxruntime-ep-spacemit libonnxruntime_ep_spacemit.so ORT_SPACEMIT_EP_ROOT "SpacemiT EP" || return 0
+  _plugin_ep_closure_verdict "$1" SMTEP libonnxruntime_ep_spacemit.so
+}
+
 # <probe> <TENSORRT_VERSION>: TensorRT's runtime in the default lib dir, nothing else of its SDK, and the EP that loads it.
 gpu_tensorrt_verdict() {
   local probe="$1" want="$2" m="${2%%.*}" mm pp got r f
@@ -302,6 +311,7 @@ gpu_runtime_verdict() {
   gpu_rocm_verdict "$1"
   accel_qnn_plugin_verdict "$1"
   accel_openvino_plugin_verdict "$1"
+  accel_spacemit_plugin_verdict "$1"
   gpu_cuda_plugin_verdict "$1"
   gpu_tensorrt_verdict "$1" "$2"
   gpu_tensorrt_sdk_verdict "$1"

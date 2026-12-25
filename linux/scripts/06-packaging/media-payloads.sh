@@ -8,6 +8,7 @@ media_optional_payloads() {
 /usr/local/lib/onnxruntime-ep-qnn|observe
 /usr/local/lib/onnxruntime-ep-tensorrt|observe
 /usr/local/lib/onnxruntime-ep-openvino|observe
+/usr/local/lib/onnxruntime-ep-spacemit|observe
 /usr/local/include/tflite|observe
 /usr/local/include/absl|copy
 /usr/local/include/tensorflow|observe

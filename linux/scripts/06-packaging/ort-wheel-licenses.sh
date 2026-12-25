@@ -2,9 +2,9 @@
 # Stages and verifies the wheel notices of bundled native ORT, not other dependencies.
 _ORT_WHEEL_LICENSE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ort_library_without_wheel NAME: GenAI's (its GPU flavours too) and extensions' own libraries share ORT's prefix but ship in no ORT wheel.
+# ort_library_without_wheel NAME: GenAI's (its GPU flavours too), extensions' and a plugin EP's own libraries share ORT's prefix but ship in no ORT wheel.
 ort_library_without_wheel() {
-  case "$1" in libonnxruntime-genai.so* | libonnxruntime-genai-*.so* | libonnxruntime[-_]extensions.so*) return 0 ;; esac
+  case "$1" in libonnxruntime-genai.so* | libonnxruntime-genai-*.so* | libonnxruntime[-_]extensions.so* | libonnxruntime_ep_*.so*) return 0 ;; esac
   return 1
 }
 
