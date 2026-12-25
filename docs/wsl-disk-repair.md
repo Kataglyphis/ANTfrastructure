@@ -66,6 +66,7 @@ in one piece. A few regions hold most of the records, so the script starts with 
 - **After a crash, run `-Rewrite` again.** It goes on from the copy beside the disk. Until then the file is
   called `ext4.vhdx.rewriting`, so WSL cannot start on a half written disk. Never rename it by hand.
 - **It needs room on the drive** for one region and 5 GB more.
+- **The list may rise for a while** when the free room on the drive is scattered itself. Let it go on.
 - **Other ways do not shorten the list.** `-Apply` joins pieces, but the list keeps its length. So does
   removing images, because their files lie between others.
 

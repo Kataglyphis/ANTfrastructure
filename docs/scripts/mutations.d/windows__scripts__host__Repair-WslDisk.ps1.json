@@ -114,8 +114,8 @@
  {
   "id": "host.wsl-rewrite-busy-refused",
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
-  "find": "    if (-not (Test-Path -LiteralPath $held)) {\n        if (Test-WslBusy) {",
-  "replace": "    if (-not (Test-Path -LiteralPath $held)) {\n        if ($false) {",
+  "find": "        Stop-IdleWsl\n",
+  "replace": "        & wsl.exe --shutdown\n",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "a rewrite must never stop a running build"
  }

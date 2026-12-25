@@ -77,7 +77,7 @@ Describe 'Repair-WslDisk watches the list beside a build' {
 }
 
 Describe 'Repair-WslDisk never stops a busy WSL' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Stop-IdleWsl', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
     $busyCases = @(
         @{ Name = 'a match is busy'; Running = "U`0b`0"; Rc = 0; Busy = $true },
         @{ Name = 'no match is idle'; Running = 'Ubuntu'; Rc = 1; Busy = $false },
@@ -158,7 +158,7 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
 }
 
 Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
     $script:rewriteDisk = Join-Path ([IO.Path]::GetTempPath()) "rewrite-$PID.vhdx"
     function Reset-RewriteDisk {
         foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }

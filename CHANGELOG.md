@@ -156,7 +156,9 @@
   stopped. An hour of `-Apply` took the file from 1,030,941 to 896,709 pieces, and the list stayed at 100 %.
 - `Repair-WslDisk.ps1 -Rewrite` copies, frees and writes back one region at a time, the most scattered first. In a
   rehearsal on a file of 60,000 pieces the list fell from 710 records to 38. The rewrite was killed four times in the
-  middle of writing, went on from its copy, and every byte was the same. The real disk has not been rewritten yet.
+  middle of writing, went on from its copy, and every byte was the same.
+- On the real disk the list fell from 100 % to 73 % in 90 minutes. The file system had no errors, and 111 stored image
+  parts matched their checksums. It rose for a while in between, so the free room on the drive matters.
 - `-Apply` no longer gives up when an older compaction hangs.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch

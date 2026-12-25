@@ -155,13 +155,17 @@ function Wait-DefragTask {
     if ($Task.LastTaskResult -ne 0) { throw ('defrag failed with 0x{0:X8}; its entry is in the Application event log.' -f $Task.LastTaskResult) }
 }
 
+function Stop-IdleWsl {
+    if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
+    & wsl.exe --shutdown
+    if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
+}
+
 function Invoke-WslDiskRepair {
     param([string]$Path, [int]$BudgetMinutes, [scriptblock]$Settle = { Start-Sleep -Seconds 3 })
     $task = Get-DefragTask -Path $Path
-    if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
     Show-VhdxList -Label 'before' -Path $Path
-    & wsl.exe --shutdown
-    if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
+    Stop-IdleWsl
     Compress-VhdxList -Path $Path
     if (-not (Test-DelegatedMaintenanceTaskActive $task)) {
         $null = $task.Run($null)
@@ -189,9 +193,7 @@ function Invoke-WslDiskRewrite {
     param([string]$Path, [int]$TargetPercent, [int]$BudgetMinutes)
     $held = "$Path.rewriting"
     if (-not (Test-Path -LiteralPath $held)) {
-        if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
-        & wsl.exe --shutdown
-        if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
+        Stop-IdleWsl
         Move-ReleasedFile -From $Path -To $held
     }
     $enough = {
