@@ -14,7 +14,7 @@ PY="${PREFLIGHT_PYTHON:-python3}"
 _tree() {
   local d; d="$(mktemp -d "${_work}/tree.XXXXXX")"
   mkdir -p "${d}/docs/scripts" "${d}/docs/deps" "${d}/linux/scripts/01-core" "${d}/shared/licenses"
-  cp "${REPO}/shared/licenses/native-components.json" "${d}/shared/licenses/"
+  cp -R "${REPO}/shared/licenses/native-components.json" "${REPO}/shared/licenses/texts" "${d}/shared/licenses/"
   cp "${REPO}/docs/scripts/generate_sbom.py" "${REPO}/docs/scripts/deps_table.py" \
      "${REPO}/docs/scripts/license_obligations.py" "${REPO}/docs/scripts/strict_json.py" "${d}/docs/scripts/"
   cp "${REPO}/docs/deps/deps.json" "${d}/docs/deps/"
@@ -56,6 +56,14 @@ sed -i 's/"spdx": "LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND
 t_assert_eq "1" "$(t_rc _sbom "${fix}" --check)" "a corrected license must reach the published inventory"
 sed -i 's/"component": "gstreamer",/"component": "gstreamer", "spdx": "MIT",/' "${fix}/docs/deps/deps.json"
 t_assert_contains "$(t_out _sbom "${fix}" --check)" "give a component of shared/licenses/native-components.json or an spdx, not both"
+
+t_case "a license id outside SPDX's list comes with its text"
+fix="$(_tree)"
+_sbom "${fix}" --write >/dev/null
+t_assert_contains "$(cat "$(_out_file "${fix}")")" '"extractedText": "/*  Copyright(C) 1996 Takuya OOURA' "a part's own notice stands beside its id"
+sed -i 's/AND LicenseRef-Ooura-Bessel"/AND LicenseRef-Distro-Bundle AND LicenseRef-Ooura-Bessel"/; s/"spdx": "LicenseRef-Ooura-Bessel"/"spdx": "MIT"/' \
+  "${fix}/shared/licenses/native-components.json"
+t_assert_contains "$(t_out _sbom "${fix}" --check)" "no text for LicenseRef-Ooura-Bessel" "an id that no part explains is refused"
 
 t_case "a versions.env bump moves the SBOM, and --check notices"
 # A gate that only compared the file against itself would never see this.

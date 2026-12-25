@@ -45,8 +45,8 @@ text of the exact build.
 **A Python app** names its inventory in a `catalogue` row of `app.json`
 ([the app's file](python-app-bundles.md#the-consumers-side-packagingappjson)). Each row then needs `platforms`.
 **Another reader** imports `Catalogue` from `linux/scripts/06-packaging/third_party_notices_catalogue.py`: `component()`
-gives the answers, `texts()` the files of a platform and `read()` a checked text. Outside Python, this copies the texts
-of an inventory, JSON or TOML, into `<dest>/<id>/`:
+gives the answers, `notice()` the parts and the notice, `texts()` the files of a platform and `read()` a checked text.
+Outside Python, this copies the texts of an inventory, JSON or TOML, into `<dest>/<id>/`:
 
 ```bash
 python3 -I third_party/ANTfrastructure/linux/scripts/06-packaging/third_party_notices_catalogue.py \
@@ -75,14 +75,15 @@ The images' register, `docs/deps/deps.json`, takes its licenses from here too. A
 | `id`, `name`, `spdx`, `url` | The key, the listed name, the license expression and the project's page |
 | `source` | Where the source lies, when that is not `url` |
 | `copyright` | The holders that the texts name, without mail addresses |
-| `parts` | Which part has which license, when the expression joins several |
+| `parts` | Which part has which license, when the expression joins several, and the stored `texts` with the part's notice |
 | `holds` | The components that are linked into this one's files, with the platforms and the file patterns |
 | `notice` | What a package must say besides the texts |
 | `open` | A question that upstream's files do not settle |
 | `evidence` | One entry per upstream file that was read |
 
 An evidence entry names its `platforms`, the `version`, the file's `url` (with `member` inside an archive) and its
-`sha256`. It then lists the stored `texts` that the file stands for, or what the file `states`.
+`sha256`. It then lists the stored `texts` that the file stands for, or what the file `states`. A notice that stands
+only in a source file is stored as those `lines` of it.
 
 An entry describes the whole component and names every part of it. A package may hold fewer of them. One without
 GStreamer's rtsp plugin still gets that plugin's notice, and an arm64 build of FFmpeg is listed with the codecs that only
@@ -101,14 +102,19 @@ different texts, each has a folder. `texts/standard/` holds the common licenses 
 upstream copy that differs only in its title, the FSF's address, the LGPL's old name, the sample names or a remark
 after the terms; `sha256` is then still that of upstream's file.
 
+A consumer may name a text by its path, for example to compare the `copyright` file of an Ubuntu library with the one in
+its package. Look for the path in the family's repositories before you move or remove a text.
+
 ## How an answer is settled
 
 1. Find the exact version that ships: `versions.env`, `tool-pins.env`, Ubuntu's package, GStreamer's wrap file or the
    SDK's manifest.
 2. Read that version's license files and the headers of the files that are built. They decide, not the project's web
    page, a package index or another inventory.
-3. Name each part under another license in `parts`, and join the expressions with `AND`. Leave out code that is not
-   built, and say so in the part or the notice.
+3. Name each part under another license in `parts`, and join the expressions with `AND`. Store the part's own notice
+   and name it in the part's `texts`. A GNU or Mozilla license needs the license's text instead.
+   Leave out code that is not built and headers that only declare. If some platforms do not build a part, name in its
+   description those that do. The suite asks for the notice on each platform that builds the part.
 4. Look in the build scripts for libraries that are linked statically. Each needs its own entry, and a row in the
    `holds` of the component that contains it.
 5. If upstream contradicts itself, take the narrower answer and describe the question in `open`.
@@ -124,7 +130,8 @@ after the terms; `sha256` is then still that of upstream's file.
 2. If it is unchanged, update `version` and `url`.
 3. If it changed, read the difference. Store the new text, update its hash in `texts`, and correct `spdx`, `parts` and
    `copyright` where they changed.
-4. For GStreamer, do the same for each library whose wrap file moved.
+4. For GStreamer, do the same for each library whose wrap file moved, and for the Rust crates that the plugins' new
+   `Cargo.lock` names. Their entry lists the license files of the crates that the Apache License does not cover.
 5. Update the value in `pins`, and run the suite again.
 
 The fallback fonts follow `fallback-fonts.lock` instead of a pin. When it moves, read the name table of one file of each

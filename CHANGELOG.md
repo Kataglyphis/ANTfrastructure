@@ -62,12 +62,18 @@
   inventory now needs only an `id` and its files ([native-license-catalogue.md](docs/native-license-catalogue.md)).
 - A Python app copies those texts into its bundle with one `catalogue` row in `app.json`, on Linux and on Windows.
 - A library that is linked into another one is listed too: dav1d, libvpl, x264 and x265 in FFmpeg's libraries, and libvpx
-  in GStreamer's vpx plugin. A package that ships those files gets their licenses and texts without a row.
+  in GStreamer's vpx plugin, and OpenSSL, SQLite and others in the Python that uv installs. A package that ships those
+  files gets their licenses and texts without a row.
 - `test-native-license-catalogue.sh` fails when a pinned version moves whose license files were read, and names it. The
   same holds for the fallback fonts of `fallback-fonts.lock`.
 - `verify_native_licenses.py` checks a repository's inventories. It names an answer or a text that the catalogue has too.
-- `deps.json` takes 21 licenses from the catalogue. GStreamer now lists its LGPL 2.1, BSD and MIT parts, oneDNN its BSD
-  and Boost parts, and AMD's MIGraphX plugin the code linked into it, on the license pages and in the SBOM.
+- `deps.json` takes 21 licenses from the catalogue. GStreamer now lists its LGPL 2.0 and 2.1, BSD, MIT, ISC and Apache 2.0
+  parts, oneDNN its BSD and Boost parts, and FFmpeg, OpenCV, ONNX Runtime, GenAI, OpenVINO, the Rust plugins and AMD's
+  MIGraphX plugin the code linked into them, on the license pages and in the SBOM. `generate_sbom.py` declares a license
+  id outside SPDX's list with the text that the catalogue stores.
+- A package's list says which part of a library has which license. Thirty-two libraries also carry a notice that stands
+  only in a source file, such as the libjingle code in libnice. The suite fails for a part outside the GNU and Mozilla
+  licenses whose notice is not stored for each platform that builds it.
 - An inventory that has only full rows keeps working unchanged.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch

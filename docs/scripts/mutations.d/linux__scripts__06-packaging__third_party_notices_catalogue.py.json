@@ -64,6 +64,14 @@
   "why": "an inventory read under the wrong key would copy no text, and pass"
  },
  {
+  "id": "packaging.licenses-parts",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "(parts and f\"Parts: {parts}.\", known.get(\"notice\"))",
+  "replace": "(known.get(\"notice\"),)",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a list would show six licenses for a library and not say which part has which"
+ },
+ {
   "id": "packaging.licenses-row-unknown-id",
   "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
   "find": "            if not row.get(\"name\"):\n",

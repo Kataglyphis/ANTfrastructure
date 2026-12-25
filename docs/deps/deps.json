@@ -112,8 +112,14 @@
               "name": "ONNX Runtime",
               "var": "ONNXRUNTIME_VERSION",
               "url": "https://github.com/microsoft/onnxruntime",
-              "license": "MIT",
-              "component": "onnxruntime"
+              "license": "MIT; parts Apache 2.0, BSD, MPL-2.0",
+              "component": "onnxruntime",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/microsoft/onnxruntime",
+                "ref_var": "ONNXRUNTIME_VERSION",
+                "note": "cmake/deps.txt pins Eigen (MPL-2.0)."
+              }
             },
             {
               "name": "oneDNN (libdnnl.so.3 beside the DNNL EP; amd64)",
@@ -133,8 +139,14 @@
               "name": "ONNX Runtime GenAI",
               "var": "ONNXRUNTIME_GENAI_VERSION",
               "url": "https://github.com/microsoft/onnxruntime-genai",
-              "license": "MIT",
-              "component": "onnxruntime-genai"
+              "license": "MIT; parts MPL-2.0, IJG, libpng",
+              "component": "onnxruntime-genai",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/microsoft/onnxruntime-genai",
+                "ref_var": "ONNXRUNTIME_GENAI_VERSION",
+                "note": "UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt."
+              }
             },
             {
               "name": "LiteRT (TensorFlow Lite)",
@@ -196,21 +208,21 @@
               "name": "ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant)",
               "var": "ORT_AMDGPU_EP_COMMIT",
               "url": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",
-              "license": "MIT, Apache 2.0, BSD-3-Clause and BSL-1.0; the texts ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses",
+              "license": "MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in /usr/local/lib/onnxruntime-ep-amdgpu/licenses",
               "component": "onnxruntime-ep-amdgpu"
             },
             {
               "name": "OpenCV",
               "var": "OPENCV_VERSION",
               "url": "https://opencv.org/",
-              "license": "Apache 2.0",
+              "license": "Apache 2.0; parts BSD, MIT, Intel IPP and others",
               "component": "opencv"
             },
             {
               "name": "GStreamer",
               "var": "GSTREAMER_VERSION",
               "url": "https://gstreamer.freedesktop.org/",
-              "license": "LGPLv2+ with LGPLv2.1, BSD and MIT parts",
+              "license": "LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0",
               "component": "gstreamer",
               "source": {
                 "kind": "upstream-tag",
@@ -222,7 +234,7 @@
               "name": "GStreamer Rust plugins (gst-plugins-rs)",
               "var": "GSTREAMER_VERSION",
               "url": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs",
-              "license": "MPL-2.0",
+              "license": "MPL-2.0; crates MIT, Apache 2.0 and others",
               "component": "gst-plugins-rs",
               "source": {
                 "kind": "upstream-tag",
@@ -241,7 +253,7 @@
               "name": "FFmpeg",
               "var": "FFMPEG_VERSION",
               "url": "https://ffmpeg.org/",
-              "license": "GPLv3+ (built with --enable-gpl --enable-version3)",
+              "license": "GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD",
               "component": "ffmpeg",
               "source": {
                 "kind": "upstream-tag",
@@ -1342,7 +1354,7 @@
               "name": "GStreamer",
               "var": "GSTREAMER_VERSION",
               "url": "https://gstreamer.freedesktop.org/",
-              "license": "LGPLv2+ with LGPLv2.1, BSD and MIT parts",
+              "license": "LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0",
               "component": "gstreamer",
               "source": {
                 "kind": "upstream-tag",
@@ -1363,7 +1375,7 @@
               "name": "libvpx (GStreamer meson port)",
               "var": "LIBVPX_VERSION",
               "url": "https://www.webmproject.org/code/",
-              "license": "BSD-3-Clause",
+              "license": "BSD-3-Clause, ISC",
               "component": "libvpx",
               "source": {
                 "kind": "upstream-tag",
@@ -1381,21 +1393,21 @@
               "source": {
                 "kind": "wrap-files",
                 "url": "https://gitlab.freedesktop.org/gstreamer/gstreamer/-/tree/main/subprojects",
-                "ref": "pinned by the GStreamer release's wrap files",
-                "note": "x264 is GPL, so its presence is what makes this subproject set copyleft."
+                "ref": "the release's wrap files",
+                "note": "x264 is GPL and makes this set copyleft."
               }
             },
             {
               "name": "GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp)",
               "var": "GSTREAMER_VERSION",
               "url": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs",
-              "license": "MPL-2.0",
+              "license": "MPL-2.0; crates MIT, Apache 2.0 and others",
               "component": "gst-plugins-rs",
               "source": {
                 "kind": "upstream-tag",
                 "url": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs",
                 "ref_var": "GSTREAMER_VERSION",
-                "note": "Built unmodified from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked)."
+                "note": "Built from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked) and the three patches of windows/scripts/patches/gst-plugins-rs."
               }
             },
             {
@@ -1404,14 +1416,20 @@
               "version_fixed": "pinned by gst-plugins-rs's Cargo.lock at the GStreamer tag",
               "url": "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs",
               "license": "MIT / Apache 2.0 / ISC / BSD / Unicode-3.0 / CDLA-Permissive-2.0 (per crate, 337 crates on 2026-10-05)",
-              "spdx": "MIT AND Apache-2.0 AND ISC AND BSD-3-Clause AND BSD-2-Clause AND Unicode-3.0 AND CDLA-Permissive-2.0"
+              "spdx": "MIT AND Apache-2.0 AND ISC AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-Views AND Unicode-3.0 AND Unicode-DFS-2016 AND CDLA-Permissive-2.0"
             },
             {
               "name": "ONNX Runtime",
               "var": "ONNXRUNTIME_VERSION",
               "url": "https://github.com/microsoft/onnxruntime",
-              "license": "MIT",
-              "component": "onnxruntime"
+              "license": "MIT; parts Apache 2.0, BSD, MPL-2.0",
+              "component": "onnxruntime",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/microsoft/onnxruntime",
+                "ref_var": "ONNXRUNTIME_VERSION",
+                "note": "cmake/deps.txt pins Eigen (MPL-2.0)."
+              }
             },
             {
               "name": "XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64)",
@@ -1438,21 +1456,27 @@
               "name": "ONNX Runtime GenAI",
               "var": "ONNXRUNTIME_GENAI_VERSION",
               "url": "https://github.com/microsoft/onnxruntime-genai",
-              "license": "MIT",
-              "component": "onnxruntime-genai"
+              "license": "MIT; parts MPL-2.0, IJG, libpng",
+              "component": "onnxruntime-genai",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/microsoft/onnxruntime-genai",
+                "ref_var": "ONNXRUNTIME_GENAI_VERSION",
+                "note": "UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt."
+              }
             },
             {
               "name": "OpenCV",
               "var": "OPENCV_VERSION",
               "url": "https://opencv.org/",
-              "license": "Apache 2.0",
+              "license": "Apache 2.0; parts BSD, MIT, Intel IPP and others",
               "component": "opencv"
             },
             {
               "name": "FFmpeg",
               "var": "FFMPEG_VERSION",
               "url": "https://ffmpeg.org/",
-              "license": "GPLv3+ (built with --enable-gpl --enable-version3)",
+              "license": "GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD",
               "component": "ffmpeg",
               "source": {
                 "kind": "upstream-tag",
@@ -1649,7 +1673,7 @@
               "name": "ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\\runtime\\lib\\onnxruntime-ep-amdgpu)",
               "var": "ORT_AMDGPU_EP_COMMIT",
               "url": "https://github.com/onnxruntime/onnxruntime-ep-amdgpu",
-              "license": "MIT, Apache 2.0, BSD-3-Clause and BSL-1.0; the texts ship in C:\\runtime\\lib\\onnxruntime-ep-amdgpu\\licenses",
+              "license": "MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in C:\\runtime\\lib\\onnxruntime-ep-amdgpu\\licenses",
               "component": "onnxruntime-ep-amdgpu"
             },
             {

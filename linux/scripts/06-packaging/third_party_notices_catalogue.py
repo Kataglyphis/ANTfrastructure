@@ -149,13 +149,19 @@ class Catalogue:
             raise NoticeError(f"{path}: the text does not match its sha256 in the license catalogue")
         return data
 
+    def notice(self, ident: str) -> str:
+        """What a package says besides the texts: which part has which license, then the component's notice."""
+        known = self.component(ident)
+        parts = "; ".join(f"{part['spdx']} ({part['what']})" for part in known.get("parts", []))
+        return " ".join(filter(None, (parts and f"Parts: {parts}.", known.get("notice"))))
+
     def complete(self, row: dict[str, Any], platform: str) -> dict[str, Any]:
         """A tree-reader row with the catalogue's answers; a version or texts of its own win, notices add up."""
         ident = row["id"]
         known = self.component(ident)
         evidence = self.evidence(ident, [platform])
         full = {key: known[key] for key in ANSWERS if key in known} | row
-        full["notice"] = " ".join(filter(None, (known.get("notice"), row.get("notice"))))
+        full["notice"] = " ".join(filter(None, (self.notice(ident), row.get("notice"))))
         if evidence and not {"version", "version_var"} & set(row):
             full["version"] = evidence[0]["version"]
         own = row.get("texts")

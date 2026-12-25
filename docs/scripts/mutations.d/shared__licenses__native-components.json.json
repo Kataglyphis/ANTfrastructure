@@ -1,5 +1,37 @@
 [
  {
+  "id": "packaging.licenses-part-without-text",
+  "target": "shared/licenses/native-components.json",
+  "find": "{\"what\": \"the sctp plugin and the gstsctp library\", \"spdx\": \"BSD-2-Clause\", \"texts\": [\"gstreamer/gstsctpdec.c.txt\"]}",
+  "replace": "{\"what\": \"the sctp plugin and the gstsctp library\", \"spdx\": \"BSD-2-Clause\"}",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a part's own copyright notice would be missing in every package, and nobody would see it"
+ },
+ {
+  "id": "packaging.licenses-part-other-license",
+  "target": "shared/licenses/native-components.json",
+  "find": "{\"what\": \"the sctp plugin and the gstsctp library\", \"spdx\": \"BSD-2-Clause\", \"texts\": [\"gstreamer/gstsctpdec.c.txt\"]}",
+  "replace": "{\"what\": \"the sctp plugin and the gstsctp library\", \"spdx\": \"BSD-2-Clause\", \"texts\": [\"gstreamer/COPYING.MIT\"]}",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a part would name a text with the terms of another license"
+ },
+ {
+  "id": "packaging.licenses-part-on-each-platform",
+  "target": "shared/licenses/native-components.json",
+  "find": "{\"platforms\": [\"linux\", \"windows\", \"android\"], \"version\": \"1.29.2\", \"url\": \"https://gitlab.freedesktop.org/gstreamer/gstreamer/-/raw/1.29.2/subprojects/gst-plugins-bad/ext/sctp/gstsctpdec.c\"",
+  "replace": "{\"platforms\": [\"linux\", \"android\"], \"version\": \"1.29.2\", \"url\": \"https://gitlab.freedesktop.org/gstreamer/gstreamer/-/raw/1.29.2/subprojects/gst-plugins-bad/ext/sctp/gstsctpdec.c\"",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a Windows package would ship the plugin without the notice that Linux gets"
+ },
+ {
+  "id": "packaging.licenses-held-component",
+  "target": "shared/licenses/native-components.json",
+  "find": "        {\"id\": \"dav1d\", \"platforms\": [\"windows\"], \"binaries\": [\"avcodec-*.dll\"]},\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a codec that FFmpeg's build links statically would ship without its license"
+ },
+ {
   "id": "packaging.licenses-held-by-python",
   "target": "shared/licenses/native-components.json",
   "find": "        {\"id\": \"openssl\", \"platforms\": [\"linux\"], \"binaries\": [\"python3*\", \"libpython3*.so*\"]},\n",
@@ -8,11 +40,35 @@
   "why": "a library that the standalone Python links statically would ship without its license"
  },
  {
+  "id": "packaging.licenses-terms-of-intels-primitives",
+  "target": "shared/licenses/native-components.json",
+  "find": "\"spdx\": \"LicenseRef-Intel-Simplified-Software-License\", \"texts\": [\"opencv/ippicv/EULA.txt\"]}",
+  "replace": "\"spdx\": \"LicenseRef-Intel-Simplified-Software-License\", \"texts\": [\"opencv/ittnotify/BSD-3-Clause.txt\"]}",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "an x64 package with OpenCV would ship Intel's primitives without their terms"
+ },
+ {
   "id": "packaging.licenses-source-of-the-database",
   "target": "shared/licenses/native-components.json",
   "find": "at https://github.com/python/cpython/tree/v3.15.2, and the scripts",
   "replace": "and the scripts",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a package with Python's module _dbm must say where the source of the software that uses Berkeley DB is"
+ },
+ {
+  "id": "packaging.licenses-part-of-python-on-windows",
+  "target": "shared/licenses/native-components.json",
+  "find": "{\"what\": \"the module winsound, on Windows\", \"spdx\": \"LicenseRef-Dickenson-winsound\", \"texts\": [\"cpython/PC-winsound.c.txt\"]}",
+  "replace": "{\"what\": \"the module winsound, on Windows\", \"spdx\": \"LicenseRef-Dickenson-winsound\"}",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a part that only CPython's Windows build has would ship without its notice"
+ },
+ {
+  "id": "packaging.licenses-data-under-other-terms",
+  "target": "shared/licenses/native-components.json",
+  "find": "\"spdx\": \"CDLA-Permissive-2.0\", \"texts\": [\"gst-plugins-rs/webpki-roots/LICENSE\"]",
+  "replace": "\"spdx\": \"CDLA-Permissive-2.0\", \"texts\": [\"gst-plugins-rs/ring/LICENSE\"]",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "Mozilla's root certificates would ship without the agreement that must go with them"
  }
 ]

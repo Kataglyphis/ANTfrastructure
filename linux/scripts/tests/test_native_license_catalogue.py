@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,6 +29,9 @@ from third_party_notices_catalogue import (
 )
 from third_party_notices_core import NoticeError, read_env_file
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 PINS = ("versions.env", "tool-pins.env")
 PLATFORMS = {"linux", "windows", "android", "windows-python", "web"}
 FONTS = "linux/scripts/05-frameworks/flutter/fallback-fonts.lock"
@@ -41,11 +44,34 @@ PYTHONS = {("cpython", "windows-python", name) for name in ("bzip2", "mpdecimal"
                                             "zlib", "zstd", "berkeley-db")} | {
     ("tcl", "linux", "libtommath"), ("tcl", "linux", "zlib"), ("tk", "linux", "libx11"), ("tk", "linux", "libxau"), ("tk", "linux", "libxcb")}
 MAIL = re.compile(r"[\w.+-]+@[\w-]+\.\w+")
+TITLE = re.compile(r"(GNU (?:LESSER |LIBRARY )?GENERAL|M(?:OZILLA|ozilla)) (?:PUBLIC LICENSE|Public License)\s+Version (\d(?:\.\d)?)")
+FAMILY = {"GNU GENERAL": "GPL", "MOZILLA": "MPL", "Mozilla": "MPL"}
+# Words that the notice of a well-known license holds, without punctuation and comment marks.
+GRANTS = {
+    r"(MIT|X11|ICU|Unicode)(?!-(open|CMU|Modern))": "permission is hereby granted free of charge",
+    r"MIT-(open-group|CMU)|HPND|ISC|0BSD": "permission to use copy modify",
+    r"BSD-|Sleepycat": "redistribution and use in source and binary forms",
+    r"Apache-": "apache license",
+    r"BSL-": "boost software license",
+    r"Zlib": "the origin of this software must not be misrepresented",
+    r"CC0-": "cc0",
+    r"CC-BY-": "creative commons",
+    r"CDLA-": "community data license agreement",
+    r"OFL-": "sil open font license",
+    r"LicenseRef-Intel-Simplified": "intel simplified software license",
+}
+# A part's description names the platforms that build it, if not all do.
+PLACES = {"Linux": {"linux"}, "Ubuntu": {"linux"}, "Windows": {"windows", "windows-python"}, "Android": {"android"}}
 
 
 def license_ids(expression: str) -> set[str]:
     """The license and exception ids of an SPDX expression."""
     return set(re.findall(r"[\w.+-]+", expression)) - {"AND", "OR", "WITH"}
+
+
+def plain_words(data: bytes) -> str:
+    """A text's words in lower case, so that line breaks and comment marks do not matter."""
+    return " ".join(re.findall(r"[a-z0-9]+", data.decode("utf-8", "replace").lower()))
 
 
 def sha256(data: bytes) -> str:
@@ -81,13 +107,17 @@ class Shipped(unittest.TestCase):
                 self.catalogue.read(path)
         self.assertEqual({path for _, proof in self.evidence() for path in proof.get("texts", [])}, stored)
 
-    def test_a_component_s_own_text_is_the_upstream_file(self) -> None:
+    def test_a_component_s_own_text_is_the_upstream_file_or_the_lines_named(self) -> None:
         for ident, proof in self.evidence():
             for path in proof.get("texts", []):
                 if not path.startswith("standard/"):
                     with self.subTest(path):
                         self.assertTrue(path.startswith(f"{ident}/"))
-                        self.assertEqual(self.data["texts"][path], proof["sha256"])
+                        if "lines" in proof:
+                            first, last = map(int, proof["lines"].split("-"))
+                            self.assertEqual(self.catalogue.read(path).count(b"\n"), last - first + 1)
+                        else:
+                            self.assertEqual(self.data["texts"][path], proof["sha256"])
 
     def test_ids_are_unique_and_every_component_has_evidence_or_a_notice(self) -> None:
         ids = [row["id"] for row in self.data["components"]]
@@ -95,7 +125,7 @@ class Shipped(unittest.TestCase):
         for row in self.data["components"]:
             with self.subTest(row["id"]):
                 self.assertTrue(row["name"] and row["spdx"] and row["url"].startswith("https://"))
-                self.assertTrue(row.get("evidence") or row.get("notice"))
+                self.assertTrue(row.get("notice") or any("texts" in proof for proof in row.get("evidence", [])))
                 self.assertIsNone(MAIL.search(json.dumps(row.get("copyright", []))))
 
     def test_a_sleepycat_library_says_where_its_complete_source_and_its_users_source_is(self) -> None:
@@ -112,6 +142,39 @@ class Shipped(unittest.TestCase):
                 with self.subTest(row["id"]):
                     named = set().union(*(license_ids(part["spdx"]) for part in row["parts"]))
                     self.assertEqual(named, license_ids(row["spdx"]))
+                    stored = {path for proof in row["evidence"] for path in proof.get("texts", [])}
+                    self.assertLessEqual({path for part in row["parts"] for path in part.get("texts", [])}, stored)
+
+    def notices(self) -> Iterator[tuple[str, set[str], list[str]]]:
+        """Each part outside the GNU and Mozilla licenses, on each platform that builds it: its licenses and its stored texts."""
+        for row in self.data["components"]:
+            platforms = sorted({platform for proof in row.get("evidence", []) for platform in proof["platforms"]})
+            stored = {platform: list(self.catalogue.texts(row["id"], [platform])) for platform in platforms}
+            whole = {"what": "", "spdx": row["spdx"], "texts": [path for paths in stored.values() for path in paths]}
+            for part in row.get("parts", [whole] if whole["texts"] else []):
+                own = {ident for ident in license_ids(part["spdx"]) if not re.match("L?GPL-|MPL-", ident)}
+                named = set().union(*(places for word, places in PLACES.items() if word in part["what"]))
+                built = sorted(named & set(platforms)) or platforms
+                for platform in built if own else []:
+                    yield f"{row['id']} on {platform}: {part['what']}", own, [path for path in part.get("texts", []) if path in stored[platform]]
+
+    def test_a_part_outside_the_gnu_and_mozilla_licenses_has_its_notice_on_every_platform(self) -> None:
+        for where, own, texts in self.notices():
+            said = " ".join(plain_words(self.catalogue.read(path)) for path in texts)
+            grants = {words for pattern, words in GRANTS.items() if any(re.match(pattern, ident) for ident in own)}
+            with self.subTest(where):
+                self.assertTrue(texts, "no stored text")
+                self.assertEqual([words for words in sorted(grants) if words not in said], [])
+
+    def test_a_gnu_or_mozilla_license_ships_its_text(self) -> None:
+        for row in self.data["components"]:
+            for platform in sorted({p for proof in row.get("evidence", []) for p in proof["platforms"]}):
+                texts = (self.catalogue.read(path).decode("utf-8", "replace") for path in self.catalogue.texts(row["id"], [platform]))
+                shipped = [(FAMILY.get(title, "LGPL"), float(version)) for title, version in TITLE.findall("\n".join(texts))]
+                for family, version, later in re.findall(r"\b(L?GPL|MPL)-(\d\.\d)(-or-later)?", row["spdx"]):
+                    with self.subTest(row["id"], platform=platform, license=f"{family}-{version}{later}"):
+                        self.assertTrue(any(name == family and (own == float(version) or later and own > float(version))
+                                            for name, own in shipped))
 
     def test_each_evidence_row_names_its_platforms_version_and_file(self) -> None:
         for ident, proof in self.evidence():
@@ -234,6 +297,7 @@ class Synthetic(unittest.TestCase):
                  "evidence": [{"platforms": ["windows"], "version": "1.3", **proof, "texts": ["zlib/1.3/LICENSE", "standard/MIT.txt"]},
                               {"platforms": ["windows", "linux", "windows-python"], "version": "1.4", **proof, "states": "Zlib"}]},
                 {"id": "ort", "name": "ONNX Runtime", "spdx": "MIT", "url": "https://onnxruntime.ai/", "notice": "Upstream's.",
+                 "parts": [{"what": "the library", "spdx": "MIT"}, {"what": "Eigen, linked in", "spdx": "MPL-2.0"}],
                  "holds": [{"id": "codec", "platforms": ["windows"], "binaries": ["onnxruntime*.dll"]}],
                  "evidence": [{"platforms": ["windows"], "version": "v1", **proof, "texts": ["ort/LICENSE"]}]},
                 {"id": "crt", "name": "C runtime", "spdx": "LicenseRef-CRT", "url": "https://example.org/", "notice": "Redistributable."},
@@ -278,7 +342,8 @@ class Synthetic(unittest.TestCase):
             ("zlib\n  Version: 1.3\n  License: Zlib\n  Homepage: https://zlib.net/\n  Source: https://example.org/zlib\n"
              "  File: bin/zlib1.dll\n  License text: licenses/third-party/zlib/1.3/LICENSE\n"
              "  License text: licenses/third-party/zlib/MIT.txt\n"),
-            "ONNX Runtime\n  Version: v1\n  License: MIT\n  Homepage: https://onnxruntime.ai/\n  Notice: Upstream's.\n",
+            ("ONNX Runtime\n  Version: v1\n  License: MIT\n  Homepage: https://onnxruntime.ai/\n"
+             "  Notice: Parts: MIT (the library); MPL-2.0 (Eigen, linked in). Upstream's.\n"),
             "C runtime\n  License: LicenseRef-CRT\n  Homepage: https://example.org/\n  Notice: Redistributable.\n  File: bin/crt.dll\n",
         ):
             self.assertIn(block, listed)
@@ -289,8 +354,9 @@ class Synthetic(unittest.TestCase):
             row = {"id": "ort", "binaries": ["onnxruntime.dll"], "version_var": "ORT", "notice": "Ours.", "texts": own}
             code, messages, notices = self.stage(self.ROWS[0], row, self.ROWS[2])
             self.assertEqual(code, 0, messages)
-            self.assertIn("  Version: v2\n  License: MIT\n  Homepage: https://onnxruntime.ai/\n  Notice: Upstream's. Ours.\n"
-                          "  File: bin/onnxruntime.dll\n  License text: ort.txt\n\n", (notices / "THIRD-PARTY-NOTICES.txt").read_text())
+            listed = (notices / "THIRD-PARTY-NOTICES.txt").read_text()
+            self.assertIn("  Version: v2\n  License: MIT\n", listed)
+            self.assertIn(" Upstream's. Ours.\n  File: bin/onnxruntime.dll\n  License text: ort.txt\n\n", listed)
         self.assertEqual(Catalogue(self.file).complete({"id": "zlib", "version": "9"}, "windows")["version"], "9")
 
     def test_a_row_with_texts_of_its_own_names_the_catalogue_s_that_it_still_needs(self) -> None:
