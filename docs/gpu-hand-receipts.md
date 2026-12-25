@@ -275,9 +275,17 @@ and nothing of another ANTfrastructure checkout:
 
 [What a Linux machine needs](gpu-artifact-receipts.md#on-linux) is on the other page.
 
-**Under WSL.** An AMD card needs native Linux, because it hangs under WSL. For NVIDIA the command runs your check in the
-`:latest` image. `GPU_CUDA_LIBS` must name a folder with the libraries of CUDA and cuDNN, copied out of `:latest-nvidia`.
-The check cannot write to the checkout there. Fetch a model that it needs before you start.
+### Under WSL
+
+A run under WSL counts like one on native Linux. The command runs your check in an image of the family there. The check
+cannot write to the checkout, so fetch a model that it needs before you start.
+
+- **AMD.** The image is `:latest-rocm`, which has HIP and MIGraphX. Before the download, the command copies four bytes to
+  the card and prints the card's name. An RX 9070 XT has hung at this copy under WSL. Then the command stops after a
+  minute, and only native Linux helps: start it on this machine and give the same command there. WSL can also list the
+  processor's own GPU, and list it first. Then choose the card with `--device-index 1`.
+- **NVIDIA.** The image is `:latest`. `GPU_CUDA_LIBS` must name a folder with the libraries of CUDA and cuDNN, copied out
+  of `:latest-nvidia`.
 
 ### Shared steps of a Windows check
 

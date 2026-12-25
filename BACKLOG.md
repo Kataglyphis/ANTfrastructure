@@ -1652,6 +1652,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      **2026-12-25:** the owner decided that a check under WSL counts. `gpu_hand_run.py` now tries an AMD card there, in
+      `:latest-rocm`, after one HIP copy with a limit of 60 seconds ([how](docs/gpu-hand-receipts.md#under-wsl)). No card
+      has run it yet.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].

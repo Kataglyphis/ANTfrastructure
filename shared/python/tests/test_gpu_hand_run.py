@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from gpu_release_fixture import RUN_ID, SLUG, GitHub, Repository, without_job
+from gpu_release_fixture import CONFIG, RUN_ID, SLUG, GitHub, Repository, without_job
 
 hand_run = importlib.import_module("gpu_hand_run")
 staging = importlib.import_module("stage_gpu_artifact")
-LINUX, WINDOWS = "linux-nvidia-x64", "windows-amd-x64"
+LINUX, WINDOWS, AMD = "linux-nvidia-x64", "windows-amd-x64", "linux-amd-x64"
 CANDIDATE = f"unverified-app-{LINUX}-attempt-2"
 TOKENS = {"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret"}
 # A child in the background that shows for half a minute that it lives.
@@ -292,12 +292,6 @@ class HandRunTest(unittest.TestCase):
         with mock.patch.object(hand_run.shutil, "which", lambda tool: None if tool in {"gh", "bash"} else tool):
             self.refused("missing: gh, bash")
         self.refused("ships no linux-nvidia-arm64", "linux-nvidia-arm64")
-        self.wsl.touch()
-        with (
-            mock.patch.object(hand_run.platform, "system", return_value="Linux"),
-            self.assertRaisesRegex(ValueError, "hangs under WSL"),
-        ):
-            hand_run.check_host(hand_run.config.table.variant("linux-amd-x64"))
         self.assertFalse(self.work.exists())
 
     def test_the_checkout_is_the_runs_clean_commit(self) -> None:
@@ -379,23 +373,74 @@ class HandRunTest(unittest.TestCase):
         libraries.mkdir()
         os.environ["GPU_CUDA_LIBS"] = str(libraries)
         root, work = Path("/checkout"), Path("/work")
-        command = hand_run.in_image(root, work, ["bash", "-c", "check"], ["GPU_VENDOR"])
+        variant = hand_run.config.table.variant
+        command = hand_run.in_image(root, work, variant(LINUX), ["bash", "-c", "check"], ["GPU_VENDOR"])
         self.assertEqual(command[0], "/usr/bin/nerdctl")
         self.assertRegex(command[-4], r"^ghcr\.io/.+:latest$")
         self.assertEqual(command[-3:], ["bash", "-c", "check"])
         mounts = [word for flag, word in itertools.pairwise(command) if flag == "-v"]
         self.assertEqual(mounts, ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{libraries}:/cuda:ro", f"{root}:{root}:ro", f"{work}:{work}"])
-        self.assertIn("GPU_VENDOR", command)
+        self.assertLessEqual({"GPU_VENDOR", "LD_LIBRARY_PATH=/cuda:/usr/lib/wsl/lib"}, set(command))
+        del os.environ["GPU_CUDA_LIBS"]
+        command = hand_run.in_image(root, work, variant(AMD), ["bash"], [])
+        self.assertRegex(command[-2], r"^ghcr\.io/.+:latest-rocm$")
+        self.assertIn("LD_LIBRARY_PATH=/usr/lib/wsl/lib", command)
+        mounts = [word for flag, word in itertools.pairwise(command) if flag == "-v"]
+        self.assertEqual(mounts, ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{root}:{root}:ro", f"{work}:{work}"])
+        os.environ["GPU_CUDA_LIBS"] = str(libraries)
         self.work = self.folder / "in-image"
         with (
-            mock.patch.object(hand_run, "in_image", side_effect=lambda _root, _work, words, _names: words) as inside,
+            mock.patch.object(hand_run, "in_image", side_effect=lambda _root, _work, _variant, words, _names: words) as inside,
             mock.patch.dict(os.environ, {**TOKENS, "GITHUB_PAT": "secret"}),
         ):
             self.assertEqual(self.start(LINUX, "--device-index", "1")[0], 0)
-        _root, _work, words, names = inside.call_args.args
+        *_, words, names = inside.call_args.args
         self.assertEqual(words[:4], ["bash", "-c", hand_run.LIMITED, "3600"])
         self.assertLessEqual({"GPU_PACKAGE_DIR", "GPU_EVIDENCE_DIR", "CUDA_VISIBLE_DEVICES", *hand_run.JOB}, set(names))
         self.assertEqual({name for name in names if name.startswith("GITHUB_")}, set(hand_run.JOB))
+
+    def amd_under_wsl(self, card: list[str]) -> tuple[int, str, list[str]]:
+        """Check an AMD candidate under WSL with a command in place of the copy, and list what ran in the image."""
+        if AMD not in hand_run.config.load(self.repository.root).packages:
+            shipped = {"candidate": f"unverified-app-{AMD}", "release": f"app-gpu-{AMD}", "profile": 'bash check.sh "$GPU_PACKAGE_DIR"'}
+            config = {**CONFIG, "variants": {**CONFIG["variants"], AMD: shipped}}
+            self.repository.write(".github/gpu-packages.json", json.dumps(config))
+            self.rebuild()
+            self.build(AMD)
+            self.wsl.touch()
+        ran = []
+
+        def in_image(_root: Path, _work: Path, variant: Any, words: list[str], names: list[str]) -> list[str]:
+            self.assertEqual((variant.name, "HIP_VISIBLE_DEVICES" in names), (AMD, True))
+            ran.append(words[0])
+            # Bash finds the right timeout on Windows too.
+            return ["bash", "-c", 'exec "$@"', "_", *words[:3], *card] if words[0] == "timeout" else words
+
+        with mock.patch.object(hand_run, "in_image", in_image):
+            code, _, wrong = self.start(AMD, "--device-index", "1")
+        return code, wrong, ran
+
+    def test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download(self) -> None:
+        started = time.monotonic()
+        with mock.patch.object(hand_run, "CARD_TIMEOUT", 1):
+            code, wrong, ran = self.amd_under_wsl(["bash", "-c", "sleep 60"])
+        self.assertLess(time.monotonic() - started, 50)
+        self.assertEqual((code, ran, self.github.filed, (self.work / "candidate.zip").exists()), (1, ["timeout"], [], False))
+        self.assertRegex(wrong, "hangs under WSL: one HIP copy took over 1 seconds. Start native Linux on this machine")
+
+    def test_under_wsl_an_amd_card_that_answers_still_needs_the_whole_check(self) -> None:
+        code, wrong, ran = self.amd_under_wsl(["bash", "-c", "exit 1"])
+        self.assertEqual((code, ran, self.github.filed), (1, ["timeout"], []))
+        self.assertRegex(wrong, "took no HIP copy under WSL.* --device-index")
+        answers = ["bash", "-c", '[ "$HIP_VISIBLE_DEVICES" = 1 ]']
+        self.assertEqual(self.amd_under_wsl(answers), (0, "", ["timeout", "bash"]))
+        self.assertEqual([filed["variant"] for filed in self.github.filed], [AMD])
+        self.repository.write("check.sh", "exit 3\n")
+        self.rebuild()
+        self.build(AMD)
+        code, wrong, ran = self.amd_under_wsl(answers)
+        self.assertEqual((code, ran, len(self.github.filed)), (1, ["timeout", "bash"], 1))
+        self.assertIn("failed with exit status 3", wrong)
 
 
 if __name__ == "__main__":

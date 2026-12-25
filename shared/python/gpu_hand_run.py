@@ -40,8 +40,9 @@ scopes = importlib.import_module("gpu_invocation_scope")
 
 HUB = Path(__file__).resolve().parents[2]
 MACHINES = {"x64": {"x86_64", "amd64"}, "arm64": {"aarch64", "arm64"}}
-# The device that WSL offers instead of a driver.
+# The device that WSL offers instead of a driver, and the folder with the libraries that reach the card through it.
 WSL = Path("/dev/dxg")
+WSL_DRIVER = "/usr/lib/wsl"
 # The run's own scripts and its own ANTfrastructure judge its packages, whatever this shell was used for before.
 FOREIGN = ("LD_PRELOAD", "LD_AUDIT", "GITHUB_OUTPUT", "ANTFRASTRUCTURE_DIR", "KATAGLYPHIS_REPO_ROOT")
 # The receipts' readers and the repository's scripts take a job's identity from these, in the order of Run.
@@ -52,6 +53,9 @@ TOKENS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_
 VISIBLE = {"cuda": "CUDA_VISIBLE_DEVICES", "migraphx": "HIP_VISIBLE_DEVICES"}
 FLOOR = 2 * 1024**3
 TIMEOUT = 3600
+CARD_TIMEOUT = 60
+# timeout's own status, and the one after its second signal, which a program that hangs in the driver may need.
+HUNG = (124, 137)
 # timeout ends what the check started as well. As a container's first process it also takes the signals that bash would ignore there.
 LIMITED = 'exec timeout --kill-after=30 "$0" bash -c "$1"'
 AGAIN = "start the same command again"
@@ -96,9 +100,6 @@ def check_host(variant: Any) -> None:
     """Refuse a machine that cannot run the variant, before anything is downloaded."""
     if platform.system().lower() != variant.platform or platform.machine().lower() not in MACHINES[variant.arch]:
         raise ValueError(f"{variant.name} needs a {variant.platform} {variant.arch} machine")
-    # An RX 9070 XT hangs at its first copy to the card there, and the run would never end.
-    if variant.vendor == "amd" and WSL.exists():
-        raise ValueError("an AMD card needs native Linux: it hangs under WSL")
     missing = [tool for tool in ("gh", "git", "pwsh" if variant.platform == "windows" else "bash") if not shutil.which(tool)]
     if missing:
         raise ValueError(f"missing: {', '.join(missing)}; install it first")
@@ -195,21 +196,35 @@ def without(names: tuple[str, ...]) -> Generator[None]:
         os.environ.update(hidden)
 
 
-def in_image(root: Path, work: Path, command: list[str], names: list[str]) -> list[str]:
-    """Under WSL the check runs in the family's image, which has what the packages expect of their host."""
-    libraries = Path(os.environ.get("GPU_CUDA_LIBS") or "/nonexistent")
-    if not libraries.is_dir():
-        raise ValueError("under WSL, GPU_CUDA_LIBS must name a folder with the libraries of CUDA and cuDNN")
+def find_engine() -> str:
+    """The program that starts containers here."""
     engine = shutil.which("nerdctl") or shutil.which("docker")
     if not engine:
         raise ValueError("missing: nerdctl or docker; install one first")
-    image = ask(["bash", str(HUB / "linux/scripts/ci-image-ref.sh")], SETTLED)
+    return engine
+
+
+def host_of(variant: Any) -> tuple[str, list[str], str]:
+    """The image that stands in for the variant's host under WSL, its own mounts, and its loader path."""
+    reference = ["bash", str(HUB / "linux/scripts/ci-image-ref.sh")]
+    # The ROCm image finds its own HIP and MIGraphX, but no driver of WSL.
+    if variant.vendor == "amd":
+        return f"{ask([*reference, '--repository'], SETTLED)}:{variant.image_tag}", [], f"{WSL_DRIVER}/lib"
+    libraries = Path(os.environ.get("GPU_CUDA_LIBS") or "/nonexistent")
+    if not libraries.is_dir():
+        raise ValueError("under WSL, GPU_CUDA_LIBS must name a folder with the libraries of CUDA and cuDNN")
+    return ask(reference, SETTLED), [f"{libraries.resolve()}:/cuda:ro"], f"/cuda:{WSL_DRIVER}/lib"
+
+
+def in_image(root: Path, work: Path, variant: Any, command: list[str], names: list[str]) -> list[str]:
+    """Under WSL the check runs in the family's image, which has what the packages expect of their host."""
+    image, extra, loader_path = host_of(variant)
     # The checkout and the work folder keep their paths, so the evidence reads the same as on a native host.
-    mounts = ("/usr/lib/wsl:/usr/lib/wsl:ro", f"{libraries.resolve()}:/cuda:ro", f"{root}:{root}:ro", f"{work}:{work}")
+    mounts = (f"{WSL_DRIVER}:{WSL_DRIVER}:ro", *extra, f"{root}:{root}:ro", f"{work}:{work}")
     return [
-        engine, "run", "--rm", "--user", "0", "--device", str(WSL), "-w", str(root),
+        find_engine(), "run", "--rm", "--user", "0", "--device", str(WSL), "-w", str(root),
         *(word for mount in mounts for word in ("-v", mount)),
-        "-e", "LD_LIBRARY_PATH=/cuda:/usr/lib/wsl/lib",
+        "-e", f"LD_LIBRARY_PATH={loader_path}",
         *(word for name in names for word in ("-e", name)),
         image, *command,
     ]  # fmt: skip
@@ -229,6 +244,22 @@ def run_limited(command: list[str], root: Path, env: dict[str, str]) -> None:
         raise subprocess.TimeoutExpired(command, TIMEOUT)
     if status:
         raise subprocess.CalledProcessError(status, command)
+
+
+def try_card(root: Path, work: Path, package: Any, index: int) -> None:
+    """One copy to the AMD card under WSL, because an RX 9070 XT hung there at its first one, and a whole check would hang with it."""
+    chosen = chosen_gpu(package.provider, index)
+    copy = (HUB / "shared/python/hip_copy.py").read_text(encoding="utf-8")
+    command = ["timeout", "--kill-after=10", str(CARD_TIMEOUT), "python3", "-I", "-c", copy]
+    native = "Start native Linux on this machine and give the same command there"
+    try:
+        run_limited(in_image(root, work, package.variant, command, sorted(chosen)), root, {**os.environ, **chosen})
+    except subprocess.CalledProcessError as error:
+        if error.returncode in HUNG:
+            raise ValueError(f"the AMD card hangs under WSL: one HIP copy took over {CARD_TIMEOUT} seconds. {native}") from error
+        raise ValueError(
+            f"the AMD card took no HIP copy under WSL, for the reason above. Choose another card with --device-index. {native}, if none works"
+        ) from error
 
 
 def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: Path, place: Path, env: dict[str, str]) -> None:
@@ -254,7 +285,8 @@ def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: 
         env = {**env, "GPU_PACKAGE_DIR": str(packages)}
         command = ["bash", "-c", LIMITED, str(TIMEOUT), package.profile]
         if WSL.exists():
-            command = in_image(root, place, command, sorted(name for name in env if name in JOB or name.startswith(("GPU_", "CUDA_VISIBLE_"))))
+            names = sorted(name for name in env if name in JOB or name in VISIBLE.values() or name.startswith("GPU_"))
+            command = in_image(root, place, package.variant, command, names)
         run_limited(command, root, env)
         driver.validate_evidence(place / "evidence", empty=False)
         receipt.execute(Namespace(**vars(same), check="before-check", receipt=str(before)))
@@ -326,6 +358,8 @@ def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, An
     """Check the candidate on this machine, and return the folder with its receipt and its evidence."""
     package, place = repository.package(args.variant), new_try(work)
     identity = read_receipts(run, package, name, upload, place)
+    if package.variant.vendor == "amd" and WSL.exists():
+        try_card(root, place, package, args.device_index)
     archive = download(run, upload, work)
     print(f"Checking {name}; the evidence goes to {place / 'evidence'}")
     on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux

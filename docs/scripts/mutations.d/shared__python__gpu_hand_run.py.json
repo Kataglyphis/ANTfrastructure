@@ -34,10 +34,42 @@
  {
   "id": "packaging.gpu-hand-run-amd-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": " and WSL.exists():\n        raise",
-  "replace": " and WSL.is_dir():\n        raise",
-  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_machine_that_cannot_prove_the_package_is_refused_first",
-  "why": "an RX 9070 XT hangs at its first copy to the card under WSL, and the run never ends"
+  "find": "    if package.variant.vendor == \"amd\" and WSL.exists():\n        try_card(",
+  "replace": "    if False:\n        try_card(",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download",
+  "why": "an RX 9070 XT hung at its first copy to the card under WSL, and the whole check would hang with it"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-hang-named",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        if error.returncode in HUNG:\n",
+  "replace": "        if False:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download",
+  "why": "a hang that reads like any other failure does not say that only native Linux helps"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-chosen-card",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{**os.environ, **chosen}",
+  "replace": "{**os.environ}",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_answers_still_needs_the_whole_check",
+  "why": "the copy would ask the processor's own GPU, and the check another card"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-image",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{variant.image_tag}",
+  "replace": "latest",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
+  "why": "the plain image has no HIP and no MIGraphX"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-check-sees-the-card",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "name in VISIBLE.values()",
+  "replace": "name == \"CUDA_VISIBLE_DEVICES\"",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_answers_still_needs_the_whole_check",
+  "why": "without HIP_VISIBLE_DEVICES the check in the image takes the first card"
  },
  {
   "id": "packaging.gpu-hand-run-own-hub",
@@ -58,8 +90,8 @@
  {
   "id": "packaging.gpu-hand-run-chosen-gpu-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "(\"GPU_\", \"CUDA_VISIBLE_\")",
-  "replace": "(\"GPU_\",)",
+  "find": "name in VISIBLE.values() or name.startswith(\"GPU_\")",
+  "replace": "name.startswith(\"GPU_\")",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
   "why": "under WSL only the named variables reach the image, so the choice would be lost"
  },
@@ -98,8 +130,8 @@
  {
   "id": "packaging.gpu-hand-run-no-token-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "name in JOB or name.startswith((\"GPU_\"",
-  "replace": "name.startswith((\"GITHUB_\", \"GPU_\"",
+  "find": "if name in JOB or name in",
+  "replace": "if name.startswith(\"GITHUB_\") or name in",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
   "why": "under WSL every variable of a job, and any token among them, would go into the container"
  },

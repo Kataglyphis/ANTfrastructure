@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The GPU hand command tries an AMD card under WSL
+
+- `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`. One HIP copy goes first. A card that hangs at it ends
+  the run after a minute, before the download ([how](docs/gpu-hand-receipts.md#under-wsl)). No card has run it yet.
+
 ## 2026-12-25 — Every hub mutation recipe starts on a Windows host
 
 - 45 recipes began with `mkdir -p` and 49 with a setting, and `cmd` starts neither. The loader refuses both forms now
