@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.gst-v4l2-driver-name",
+  "target": "linux/scripts/patches/gstreamer/009-v4l2-offer-constrained-baseline.patch",
+  "find": "+          control.value = codec->profile_from_string (\"baseline\");",
+  "replace": "+          control.value = codec->profile_from_string (profile);",
+  "test": "bash linux/scripts/tests/test-gst-v4l2-video-unit.sh",
+  "why": "the driver refuses constrained-baseline, so the encoder must ask for baseline"
+ }
+]

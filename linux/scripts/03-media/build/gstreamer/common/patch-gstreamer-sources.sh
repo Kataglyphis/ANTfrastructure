@@ -50,6 +50,16 @@ patch_gstreamer_sources() {
     bash "${_apply_patch}" "${_patch_dir}/007-validate-ssim-register-outside-validate.patch" "${repo_root}" \
       "gst-devtools ssim plugin registers outside gst-validate"
   fi
+
+  # 008 to 010: webrtcsink encodes on a SpacemiT K3's video unit; docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3
+  if [ -f "${repo_root}/subprojects/gst-plugins-good/sys/v4l2/gstv4l2.c" ]; then
+    bash "${_apply_patch}" "${_patch_dir}/008-v4l2-register-combined-codec-devices.patch" "${repo_root}" \
+      "v4l2 registers a device that decodes and encodes"
+    bash "${_apply_patch}" "${_patch_dir}/009-v4l2-offer-constrained-baseline.patch" "${repo_root}" \
+      "v4l2 encoders offer constrained-baseline"
+    bash "${_apply_patch}" "${_patch_dir}/010-v4l2-tag-the-candidate-caps.patch" "${repo_root}" \
+      "v4l2 leaves the caller's caps alone"
+  fi
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
