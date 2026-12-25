@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The rocm image leaves NVIDIA's CUDA libraries out
+
+- OrchestrANT locks PyPI's torch, which needs `triton` and 16 CUDA packages. The wrapper replaced that torch with the ROCm
+  build but kept the rest: over 2 GB on the wire that no AMD card can use. `hold_out_cuda_stack` leaves them out now.
+- ROCm 10.2 keeps its files in `/opt/rocm/core-10.2`, so the check on `hipconfig` failed on our own ROCm. It compares with the
+  directory `/opt/rocm/bin` leads to.
+
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
 - A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB

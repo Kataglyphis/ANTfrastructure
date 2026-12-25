@@ -27,6 +27,16 @@ for _x in pytorch-rocm10 pytorch-cpu; do
   t_assert_contains "${_args}" $'--no-install-package\ntorch\n--no-install-package\ntorchvision' "and never its own torch"
 done
 
+t_case "a rocm venv leaves the CUDA stack of the lock's own torch out, and no other venv does"
+mkdir "${_WORK}/app"
+printf '[[package]]\nname = "%s"\n' captum cuda-toolkit nvidia-cublas nvidia-ml-py triton tritonclient > "${_WORK}/app/uv.lock"
+_hold="$(t_fn_src "${ASSEMBLE}" hold_out_cuda_stack)" || exit 1
+_held() { (cd "${_WORK}/$2" && bash -c "${_hold}"$'\n''declare -a a=(); PYTORCH_EXTRA="$1" hold_out_cuda_stack a; printf "%s " "${a[@]}"' _ "$1"); }
+t_assert_eq "--no-install-package cuda-toolkit --no-install-package nvidia-cublas --no-install-package triton " "$(_held pytorch-rocm10 app)"
+t_assert_eq " " "$(_held pytorch-cu134 app)" "the nvidia image keeps it"
+t_assert_eq " " "$(_held pytorch-rocm10 .)" "no lock, nothing to hold out"
+t_assert_contains "$(t_fn_src "${ASSEMBLE}" install_project_environment)" $'build_uv_sync_args sync_args locked_skip_packages\n  hold_out_cuda_stack sync_args\n  run_uv_sync' "it runs before the sync"
+
 t_case "VENV-SET's contract holds frontend on amd64 and arm64, and leaves it out on riscv64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras amd64')" "amd64"
 t_assert_eq "ml-ai docs frontend" "$(_rt '_venv_contract_extras arm64')" "arm64"
