@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The AMD host setup follows the images' ROCm
+
+- [Its commands](docs/linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins) read the
+  release from `versions.env`. They named ROCm 10.1 and MIGraphX 2.18.0 after the images had moved to 10.2 and 2.19.0.
+
 ## 2026-12-25 — The GPU hand command tries an AMD card under WSL
 
 - `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`. One HIP copy goes first. A card that hangs at it ends
