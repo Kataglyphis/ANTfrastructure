@@ -150,7 +150,7 @@ Describe 'WindowsBuildSweep.Common' {
 
     It 'walks through a named volume only when its root is not the run''s user''s yet' {
       # find prints the root that has the owner it was asked for.
-      $engine = { $State.Add($args -join ' '); if ("$args" -match 'source=warm,.* -maxdepth 0 -user 7$') { '/v' } }
+      $engine = { $State.Add($args -join ' '); $global:LASTEXITCODE = 0; if ("$args" -match 'source=warm,.* -maxdepth 0 -user 7$') { '/v' } }
       $calls = [Collections.Generic.List[string]]::new()
       $null = Invoke-WithTestFunction -Name FakeEngineRun -FixtureState $calls -Definition $engine -Body {
         Invoke-InLinuxContainerBuild @script:runArgs -User 7 -NamedVolumes 'warm:/build', 'new:/cache'
@@ -158,6 +158,22 @@ Describe 'WindowsBuildSweep.Common' {
       $changes = @($calls -like '* chown *')
       $changes.Count | Should -Be 1
       $changes[0] | Should -BeLike '*source=new,*-exec chown -h 7 {} +'
+    }
+
+    It 'stops when a named volume cannot be given to the run''s user' {
+      $calls = [Collections.Generic.List[string]]::new()
+      $engine = { $State.Add($args[0]); $global:LASTEXITCODE = if ($args -contains 'chown') { 5 } else { 0 } }
+      $null = Invoke-WithTestFunction -Name FakeEngineRun -FixtureState $calls -Definition $engine -Body {
+        { Invoke-InLinuxContainerBuild @script:runArgs -NamedVolumes 'cache:/cache' } | Should -Throw 'the volume cache could not be given to 1001:1001: exit code 5'
+      }
+      $calls -join ' ' | Should -BeExactly 'volume run run'
+    }
+
+    It 'refuses a named volume that is not name:/path before any engine call: <Entry>' -ForEach @(
+      @{ Entry = 'cache:/cache:ro' }, @{ Entry = 'cache' }, @{ Entry = ':/cache' }, @{ Entry = 'cache:relative' }
+    ) {
+      $calls = @(Get-FakeEngineCall { { Invoke-InLinuxContainerBuild @script:runArgs -NamedVolumes 'ok:/ok', $Entry } | Should -Throw "*, not '$Entry'" })
+      $calls.Count | Should -Be 0
     }
 
     It 'passes -Privileged, -Device, -Env and -ExtraMount to the run, and marks the container before -Env' {

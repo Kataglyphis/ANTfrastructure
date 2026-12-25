@@ -102,5 +102,45 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
   "why": "a host with GST_REGISTRY_FORK=no would scan in process, and webrtcsink can come before its encoders"
+ },
+ {
+  "id": "packaging.gst-option-unknown",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "case \"${known}\" in *\" $1 \"*) ;; *) usage >&2; return 2 ;; esac",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a misspelt option would be taken and the package built without what it asked for"
+ },
+ {
+  "id": "packaging.gst-option-required",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "    [ -n \"${!name}\" ] || { usage >&2; return 2; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a forgotten --dest would put the scanner into the working folder"
+ },
+ {
+  "id": "packaging.gst-scanner-missing",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "  [ -f \"${scanner_dir}/gst-plugin-scanner\" ] || err \"gst-plugin-scanner is not in '${scanner_dir}'\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the build would end with cp's message, which does not say where the scanner was looked for"
+ },
+ {
+  "id": "packaging.gst-scanner-link",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "cp -L \"${scanner_dir}/gst-plugin-scanner\"",
+  "replace": "cp -P \"${scanner_dir}/gst-plugin-scanner\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a link in the package points at the image, which no host has"
+ },
+ {
+  "id": "packaging.gst-check-versioned-names",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "env -u GST_PLUGIN_PATH_1_0 -u GST_PLUGIN_SCANNER_1_0 -u GST_REGISTRY_1_0 ",
+  "replace": "env -u GST_PLUGIN_PATH_1_0 ",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the check would ask another registry than the one it empties"
  }
 ]

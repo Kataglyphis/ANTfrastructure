@@ -70,7 +70,7 @@ gst_check() {
   command -v "${inspect}" >/dev/null 2>&1 || err "no ${inspect} to ask"
   work="$(mktemp -d)"
   for element in "$@"; do
-    out="$(env -u GST_PLUGIN_PATH_1_0 GST_PLUGIN_PATH="${plugins}" GST_PLUGIN_SYSTEM_PATH= \
+    out="$(env -u GST_PLUGIN_PATH_1_0 -u GST_PLUGIN_SCANNER_1_0 -u GST_REGISTRY_1_0 GST_PLUGIN_PATH="${plugins}" GST_PLUGIN_SYSTEM_PATH= \
       GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY="${work}/registry.bin" GST_REGISTRY_FORK=no \
       LD_LIBRARY_PATH="${libdir:-${plugins}/..}" "${inspect}" "${element}" 2>&1)" || {
       printf 'FAIL %s: no bundled plugin provides it\n' "${element}"

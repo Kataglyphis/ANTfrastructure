@@ -222,5 +222,21 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
   "why": "the package would silently get the runtime of another toolset"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-target",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "-SearchDirectory $RedistDirectory -Destination $Root -Arch (Get-WindowsTargetArch -Arch $Arch)",
+  "replace": "-SearchDirectory $RedistDirectory -Destination $Root",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "the closure takes arm64 by default, so an x64 package would find no runtime"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-delay-load",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "Get-PeImportNames -Path $_ -IncludeDelayLoad } | Sort-Object -Unique |\n            Where-Object { (Test",
+  "replace": "Get-PeImportNames -Path $_ } | Sort-Object -Unique |\n            Where-Object { (Test",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "a runtime DLL that is loaded late would be missing on the user's machine alone"
  }
 ]

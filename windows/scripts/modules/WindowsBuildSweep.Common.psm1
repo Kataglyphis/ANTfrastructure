@@ -132,6 +132,7 @@ function Initialize-LinuxRunVolume {
     if (@(& $Exe @find @owned) -contains '/v') { continue }
     # -depth takes the volume's root last, so a change that was cut off starts again.
     & $Exe @find -depth -exec chown -h $Owner '{}' '+' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "the volume $volume could not be given to ${Owner}: exit code $LASTEXITCODE" }
   }
 }
 
@@ -139,12 +140,11 @@ function Invoke-ReplacedContainerRun {
   # Runs the engine between two removals of the container: an interrupted client leaves it up, and its name taken.
   param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string[]]$RunArgs, [switch]$Keep)
   & $Exe rm --force $Name 2>&1 | Out-Null
-  $code = $null
-  # Read here too: Ctrl+Break stops the debugger at the next line, and q there would skip the rest of a finally block.
+  # Ctrl+Break stops the debugger at the next line, and q there would skip the rest of a finally block: so one line follows here.
   try { & $Exe @RunArgs; $code = $LASTEXITCODE }
   finally {
     # The caller reads the run's exit code, not the removal's.
-    if ($null -eq $code) { $code = $LASTEXITCODE }
+    $code = $LASTEXITCODE
     if (-not $Keep) { & $Exe rm --force $Name 2>&1 | Out-Null }
     $global:LASTEXITCODE = $code
   }
@@ -173,7 +173,7 @@ function Invoke-InLinuxContainerBuild {
     .PARAMETER User
       The run's user. Default: the image's, or 0:0 on a rootless Linux engine, see docs/linux-containers-on-windows.md.
     .PARAMETER NamedVolumes
-      'volume-name:/mount/path' entries, given to the run's user once; long --mount form, as Windows nerdctl binds `-v name:/path`.
+      'volume-name:/mount/path' entries, given to the run's user once; no option may follow. Long --mount form, as Windows nerdctl binds `-v name:/path`.
     .PARAMETER EnvFile
       Passed through as --env-file.
     .PARAMETER Env
@@ -205,6 +205,9 @@ function Invoke-InLinuxContainerBuild {
     [switch]$Privileged
   )
 
+  # A third part, such as :ro, would be lost without a word.
+  $malformed = @($NamedVolumes | Where-Object { $_ -notmatch '^[^:]+:/[^:]*$' })
+  if ($malformed.Count -gt 0) { throw "-NamedVolumes takes 'volume-name:/mount/path', not '$($malformed -join "', '")'" }
   if ($Replace -and -not $Name) { throw '-Replace needs the -Name of the container to replace' }
   $exe = if ($PSBoundParameters.ContainsKey('DockerExe')) { $DockerExe } elseif ($Engine -eq 'nerdctl') { Resolve-NerdctlExe } elseif ($Engine -eq 'wslc') { 'wslc' } else { 'docker' }
   $platformArgs = @(Get-LinuxRunPlatformArgs -Exe $exe -Platform $Platform -Privileged:$Privileged -Device $Device)
@@ -229,7 +232,7 @@ function Invoke-InLinuxContainerBuild {
     Get-LinuxRunOptionArgs '--env-file' $EnvFile
     Get-LinuxRunOptionArgs '-e' ($defaults + $Env)
     '-v', "${RepoRoot}:${WorkDir}", '-w', $WorkDir
-    Get-LinuxRunOptionArgs '--mount' ($NamedVolumes -replace '^([^:]*):([^:]*).*$', 'type=volume,source=$1,target=$2')
+    Get-LinuxRunOptionArgs '--mount' ($NamedVolumes -replace '^([^:]*):', 'type=volume,source=$1,target=')
     Get-LinuxRunOptionArgs '--mount' $ExtraMount
     $Image
   )

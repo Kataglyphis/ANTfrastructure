@@ -35,7 +35,8 @@
   because these were missing ([the options](docs/linux-containers-on-windows.md#the-powershell-runner)).
 - Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, as in the CI action. A caller's `-Env` still wins.
 - On a rootless Linux engine the run is root by default. As the image's user it could not write the checkout.
-- A named volume changes its owner once, not with a `chown -R` before every run.
+- A named volume changes its owner once, not with a `chown -R` before every run. If that fails, the run stops.
+- `-NamedVolumes` refuses a third part such as `:ro`. It was dropped without a word, so the volume stayed writable.
 
 ## 2026-12-25 — A PowerShell reader for data locks
 
@@ -71,6 +72,7 @@
   one. `kataglyphis_install_linux_closure` takes `UNSET_ENV <names>`. OxidANT and AccelerANTgine can drop the scripts
   that rewrite the finished launcher for this. Without the options a launcher is unchanged
   ([the options](docs/linux-package-launchers.md#the-launchers-environment)).
+- Two defaults for one name are refused, and so are names that the launcher needs or that Bash keeps readonly.
 
 ## 2026-12-25 — One list of glibc's libraries
 

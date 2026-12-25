@@ -32,7 +32,8 @@ t_write_gst_inspect_stub "${_work}/gst-inspect"
 _check() { env GST_INSPECT="${_work}/gst-inspect" "$@" bash "${GSB}" check --plugins "${_work}/out1" videoconvert fdsink; }
 
 t_case "check: every element from the package passes, whatever plugin paths the caller had"
-t_assert_ok _check STUB_ELEMENTS="videoconvert fdsink" GST_PLUGIN_SYSTEM_PATH=/usr/lib GST_PLUGIN_PATH_1_0=/usr/lib
+t_assert_ok _check STUB_ELEMENTS="videoconvert fdsink" GST_PLUGIN_SYSTEM_PATH=/usr/lib GST_PLUGIN_PATH_1_0=/usr/lib \
+  GST_PLUGIN_SCANNER_1_0=/usr/scan GST_REGISTRY_1_0=/host.bin
 
 t_case "check: an element no bundled plugin provides fails, and is named"
 t_assert_fails _check STUB_ELEMENTS="videoconvert"
@@ -68,6 +69,32 @@ t_assert_eq "scanning" "$("${_work}/plain/libexec/gst-plugin-scanner")" "it runs
 t_assert_fails test -e "${_work}/plain/libexec/gst-plugin-scanner-wrapper"
 t_assert_contains "$(STUB_SCANNER_DIR="${_work}/none" _gsb scanner --dest "${_work}/lost" 2>&1)" "gst-plugin-scanner is not in '${_work}/none'"
 t_assert_fails _gsb scanner --dest "${_work}/lost" --scanner-dir "${_work}/none"
+
+t_case "scanner: a link in the image becomes a file, which still runs on a host without the image"
+cat > "${_work}/bin/cp" <<'STUB'
+#!/usr/bin/env bash
+# Git Bash makes a copy where a link is asked for, so the option itself is asked for too.
+[ "$1" != -L ] || printf 'resolved\n' >> "${STUB_CP_LOG:-/dev/null}"
+exec "${REAL_CP}" "$@"
+STUB
+chmod +x "${_work}/bin/cp"
+REAL_CP="$(command -v cp)"
+export REAL_CP
+mkdir -p "${_work}/linked"
+ln -s ../scan/gst-plugin-scanner "${_work}/linked/gst-plugin-scanner"
+STUB_CP_LOG="${_work}/cp.log" t_assert_ok _gsb scanner --dest "${_work}/file/libexec" --scanner-dir "${_work}/linked"
+t_assert_fails test -L "${_work}/file/libexec/gst-plugin-scanner"
+t_assert_eq "scanning" "$("${_work}/file/libexec/gst-plugin-scanner")"
+t_assert_eq "resolved" "$(cat "${_work}/cp.log")"
+
+t_case "scanner, nss and env: an unknown option and a missing required one are usage errors that write nothing"
+for _line in "scanner --dest ${_work}/usage --scaner-dir x" "nss --dest ${_work}/usage --plugins ${_work}/image --app x" "env --root root --plugins lib --app demo --scaner x" \
+  "scanner --scanner-dir ${_work}/scan" "nss --dest ${_work}/usage" "nss --plugins ${_work}/image" "env --plugins lib --app demo" "env --root root --app demo"; do
+  read -r -a _args <<< "${_line}"
+  t_assert_rc 2 _gsb "${_args[@]}"
+  t_assert_contains "$(_gsb "${_args[@]}" 2>&1)" "usage:" "${_line}"
+done
+t_assert_fails test -e "${_work}/usage"
 
 t_case "scanner --loader: the wrapper starts it with the bundle's loader and libraries, from any directory"
 t_assert_ok _gsb scanner --dest "${_work}/my app/libexec" --loader lib/ld-linux-x86-64.so.2

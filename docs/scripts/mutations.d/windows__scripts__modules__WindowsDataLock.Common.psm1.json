@@ -38,5 +38,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
   "why": "a model would ship without its licence text"
+ },
+ {
+  "id": "data-lock.reader-companion-case",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "$_ -cnotin $names",
+  "replace": "$_ -notin $names",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "the returned name would not exist on Linux, where case counts"
  }
 ]

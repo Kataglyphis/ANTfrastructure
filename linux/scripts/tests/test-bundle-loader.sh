@@ -77,6 +77,13 @@ t_case "--default-env: the user's value wins, an empty one does not count"
 t_assert_contains "$(_run "${b}" DEMO_DEVICE=cpu)" "device=cpu "
 t_assert_contains "$(_run "${b}" DEMO_DEVICE=)" "device=cuda "
 
+t_case "--unset-env LD_LIBRARY_PATH drops the host's directories and keeps the bundle's"
+b="$(_bundle order)"
+mkdir -p "${b}/extra"
+t_assert_ok _load "${b}" --library-path extra --unset-env LD_LIBRARY_PATH
+t_assert_contains "$(_run "${b}" LD_LIBRARY_PATH=/sdk)" "ld=${b}/extra loader=host "
+b="${_work}/env"
+
 t_case "a rerun keeps a launcher with the same environment lines and refuses any other set"
 t_assert_contains "$(_load "${b}" "${_flags[@]}" 2>&1)" "already a launcher"
 t_assert_contains "$(_load "${b}" 2>&1)" "different environment lines"
@@ -91,8 +98,16 @@ for _bad in 'A=$(id)' 'A=`id`' 'A=x y' 'A=x"y' 'A=x}y' 'A=x\y' 'A=' 'A' '1A=x' '
 done
 for _bad in '' 'A B' 'A;id' '1A' 'A=x'; do t_assert_fails _load "${b}" --unset-env "${_bad}"; done
 t_assert_contains "$(_load "${b}" --unset-env DEMO_DEVICE --default-env DEMO_DEVICE=cuda 2>&1)" "both unset and given a default"
-t_assert_contains "$(_load "${b}" --unset-env OTHER --unset-env here 2>&1)" "here is the launcher's own variable"
-t_assert_contains "$(_load "${b}" --unset-env OTHER --default-env here=/x 2>&1)" "here is the launcher's own variable"
+t_assert_contains "$(_load "${b}" --default-env DEMO_DEVICE=cuda --default-env OTHER=x --default-env DEMO_DEVICE=cpu 2>&1)" "DEMO_DEVICE is given two defaults"
+# Every variable that the launcher sets or reads into, taken from one that has them all.
+_own="$(_bundle own)"
+t_assert_ok _load "${_own}" --external-library-path
+_names_set="$(grep -oE '^ *[a-z_]+=|for [a-z_]+ in|read -r .* <<<' "${_own}/app" | sed -E 's/read|-r|-a|for | in|<<<|=//g' | tr -s ' ' '\n' | sort -u)"
+t_assert_contains "${_names_set}" "external_library_dirs"
+for _name in ${_names_set} PATH UID EUID PPID SHELLOPTS BASHOPTS BASH_VERSINFO; do
+  t_assert_contains "$(_load "${b}" --unset-env OTHER --unset-env "${_name}" 2>&1)" "the launcher needs ${_name} itself"
+  t_assert_contains "$(_load "${b}" --unset-env OTHER --default-env "${_name}=/x" 2>&1)" "the launcher needs ${_name} itself"
+done
 t_assert_fails test -e "${b}/app.bin"
 
 t_case "kataglyphis_install_linux_closure hands UNSET_ENV to the loader, and refuses it without LOADER"

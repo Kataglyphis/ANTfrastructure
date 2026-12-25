@@ -29,6 +29,8 @@ Describe 'WindowsDataLock.Common' {
         & $write 'x.NOTICE', 'y.onnx', 'y.NOTICE', 'x.onnx', 'y.LICENSE'
         Assert-Equal 'y.onnx y.LICENSE y.NOTICE' (@(Get-DataLockFile -Lock $lock -Suffix '.onnx' -First -Companion '.LICENSE', '.NOTICE') -join ' ')
         Assert-Throws { Get-DataLockFile -Lock $lock -Suffix '.gguf' -First } -MessagePattern 'pins 0 file\(s\)'
+        & $write 'x.onnx', 'x.license'
+        Assert-Throws { Get-DataLockFile -Lock $lock -Suffix '.onnx' -Companion '.LICENSE' } -MessagePattern 'pins x\.onnx without x\.LICENSE'
         & $write 'x.onnx', 'y.LICENSE', 'y.NOTICE'
         Assert-Throws { Get-DataLockFile -Lock $lock -Suffix '.onnx' -Companion '.LICENSE', '.NOTICE' } -MessagePattern 'pins x\.onnx without x\.LICENSE, x\.NOTICE'
     }

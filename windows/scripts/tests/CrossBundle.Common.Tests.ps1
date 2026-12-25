@@ -134,6 +134,16 @@ Describe 'Copy-MsvcRuntime' {
         }
     }
 
+    It 'takes the runtime of the target it is told, not always arm64''s (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app, $redist)
+            $x64 = "$app\..\app-x64"
+            New-OrtTestPe -Path "$x64\app.exe" -Import 'VCRUNTIME140.dll'
+            Assert-Equal 'vcruntime140.dll' (@(Copy-MsvcRuntime -Root $x64 -Arch x64 | Split-Path -Leaf) -join ' ')
+            $source = "$redist\..\x64\Microsoft.VC145.CRT\vcruntime140.dll"
+            Assert-Equal (Get-FileHash -LiteralPath $source).Hash (Get-FileHash -LiteralPath "$x64\vcruntime140.dll").Hash 'the x64 one'
+        }
+    }
+
     It 'takes the redistributable that it is given before the variable''s (mutation)' {
         Invoke-WithMsvcRuntimeFixture { param($app, $redist)
             $env:VCToolsRedistDir = 'C:\no-such-redist'
@@ -165,6 +175,13 @@ Describe 'Copy-MsvcRuntime' {
             }
             $env:VCToolsRedistDir = $null
             Assert-Equal 3 @(Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot $vs).Count 'the installed one would have done'
+        }
+    }
+
+    It 'names a missing runtime DLL that a binary loads only later (mutation)' {
+        Invoke-WithMsvcRuntimeFixture { param($app)
+            New-OrtTestPe -Path "$app\lib\late.dll" -DelayImport 'vcomp140.dll' -Machine $script:Arm64
+            Assert-Throws { Copy-MsvcRuntime -Root $app -Arch arm64 } -MessagePattern 'app imports vcomp140\.dll, which is not in '
         }
     }
 

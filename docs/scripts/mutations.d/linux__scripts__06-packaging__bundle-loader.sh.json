@@ -200,22 +200,6 @@
   "why": "a library in the package that names libnsl.so.1 would take the host's, whose private symbols belong to another glibc"
  },
  {
-  "id": "packaging.loader-own-variable-unset",
-  "target": "linux/scripts/06-packaging/bundle-loader.sh",
-  "find": "[[ \" ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} \" != ",
-  "replace": "[[ \" ${DEFAULT_ENV[*]%%=*} \" != ",
-  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
-  "why": "the launcher would lose its own folder and look for /lib/app"
- },
- {
-  "id": "packaging.loader-own-variable-default",
-  "target": "linux/scripts/06-packaging/bundle-loader.sh",
-  "find": "[[ \" ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} \" != ",
-  "replace": "[[ \" ${UNSET_ENV[*]} \" != ",
-  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
-  "why": "a default for the launcher's own folder never holds, because the launcher sets it first"
- },
- {
   "id": "packaging.loader-env-rerun",
   "target": "linux/scripts/06-packaging/bundle-loader.sh",
   "find": "[ \"${ENV_SETUP#$'\\n'}\" = \"${environment}\" ] || err \"${rel} has different environment lines; restage the executable\"",
@@ -230,5 +214,53 @@
   "replace": "glibc_sonames GLIBC_SONAMES || true",
   "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
   "why": "a package would ship its loader without the C library"
+ },
+ {
+  "id": "packaging.loader-own-variable-unset",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "for name in \"${UNSET_ENV[@]}\" \"${DEFAULT_ENV[@]%%=*}\"; do",
+  "replace": "for name in \"${DEFAULT_ENV[@]%%=*}\"; do",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "without its own directory, or without PATH, the launcher cannot start the program"
+ },
+ {
+  "id": "packaging.loader-own-variable-default",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "for name in \"${UNSET_ENV[@]}\" \"${DEFAULT_ENV[@]%%=*}\"; do",
+  "replace": "for name in \"${UNSET_ENV[@]}\"; do",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the default would stand in the launcher and never take effect"
+ },
+ {
+  "id": "packaging.loader-own-names-complete",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": " host_glibc host_major host_minor ",
+  "replace": " host_major host_minor ",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the launcher sets it after the environment lines, so the option would be lost without a word"
+ },
+ {
+  "id": "packaging.loader-readonly-names",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": " UID EUID ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "Bash prints an error for a readonly variable on every start of the package"
+ },
+ {
+  "id": "packaging.loader-one-default",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "  [[ \"${ENV_SETUP}\" != *$'\\n'\"export ${name}=\"* ]] || err \"${name} is given two defaults\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "the first default would win and the second be lost without a word"
+ },
+ {
+  "id": "packaging.loader-env-before-library-path",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "${ENV_SETUP}${external_setup}\n",
+  "replace": "${external_setup}${ENV_SETUP}\n",
+  "test": "bash linux/scripts/tests/test-bundle-loader.sh",
+  "why": "--unset-env LD_LIBRARY_PATH would remove the bundle's own directories from the host loader"
  }
 ]

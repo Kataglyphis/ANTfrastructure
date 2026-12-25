@@ -58,11 +58,16 @@ glibc_sonames GLIBC_SONAMES || err "the names of glibc's libraries cannot be rea
 
 # The launcher's environment lines: a default yields to the user's value, an unset variable never reaches the program.
 ENV_SETUP=""
-[[ " ${UNSET_ENV[*]} ${DEFAULT_ENV[*]%%=*} " != *' here '* ]] || err "here is the launcher's own variable: it cannot be unset or given a default"
+# The launcher's own variables, PATH, through which it finds sed, and what Bash lets nobody change.
+LAUNCHER_ENV=" here host_glibc host_major host_minor external_library_path external_library_dirs external_library_dir PATH UID EUID PPID SHELLOPTS BASHOPTS BASH_VERSINFO "
+for name in "${UNSET_ENV[@]}" "${DEFAULT_ENV[@]%%=*}"; do
+  [[ "${LAUNCHER_ENV}" != *" ${name} "* ]] || err "the launcher needs ${name} itself: it cannot be unset or given a default"
+done
 if [ "${#UNSET_ENV[@]}" -gt 0 ]; then ENV_SETUP+=$'\n'"unset ${UNSET_ENV[*]}"; fi
 for pair in "${DEFAULT_ENV[@]}"; do
   name="${pair%%=*}"
   [[ " ${UNSET_ENV[*]} " != *" ${name} "* ]] || err "${name} cannot be both unset and given a default"
+  [[ "${ENV_SETUP}" != *$'\n'"export ${name}="* ]] || err "${name} is given two defaults"
   ENV_SETUP+=$'\n'"export ${name}=\"\${${name}:-${pair#*=}}\""
 done
 

@@ -41,14 +41,14 @@ Stevedore engine, not Linux.
 ### The PowerShell runner
 
 `Invoke-InLinuxContainerBuild` binds the repo at `/workspace`, sets `KATAGLYPHIS_IN_CONTAINER=1` as
-CI does, and leaves the exit code in `$LASTEXITCODE`. `Get-Help` lists its options. Four need care:
+CI does, and leaves the exit code in `$LASTEXITCODE`. Four options need care (`Get-Help` lists all):
 
-- `-ArgumentList` takes a program and its arguments. No shell reads them, so a lane gets CI's own.
-- `-Name lane -Replace` first removes a container of that name, and its own after an interrupt. Use
-  it only for a name no other run has.
+- `-ArgumentList` takes a program and its arguments. No shell reads them, so lanes get CI's own.
+- `-Name lane -Replace` first removes a container of that name, and its own after an interrupt. Only
+  for a name no other run has.
 - Without `-User`, a run on a rootless Linux engine
   [is root](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root).
-- `-NamedVolumes` change their owner once. What root adds later stays root's.
+- `-NamedVolumes` change their owner once. What root adds later stays root's. A `:ro` is refused.
 
 ## What wslc cannot run
 

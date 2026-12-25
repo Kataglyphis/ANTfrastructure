@@ -59,7 +59,8 @@ and each option is repeatable.
   `kataglyphis_install_linux_closure(LOADER UNSET_ENV <names>)`, for every program in `TARGETS`. `IMMUTABLE_HELPERS`
   keep the whole environment.
 
-A name in both lists is refused, and so is `here`, the launcher's own variable. A second run that asks for other lines than
+A name in both lists is refused, and so is a second default for one name. The launcher's own variables, such as `here`,
+`PATH` and what Bash keeps readonly, such as `UID`, are refused too. A second run that asks for other lines than
 the launcher has fails too: stage the program again instead. Without these options a launcher has no such line.
 
 A Python app bundle does not take these options. Its Debian dependency scan accepts only the launcher lines it knows, and
