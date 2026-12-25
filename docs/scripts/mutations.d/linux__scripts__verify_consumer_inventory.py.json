@@ -190,5 +190,13 @@
   "replace": "        raise\n",
   "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
   "why": "an unclonable consumer must name the secret and the read access it lacks"
+ },
+ {
+  "id": "consumer-inventory.family-table-checked-weekly",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "            doc_links += family_table_failures(checkouts, hub_root)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k family",
+  "why": "only the weekly run has every checkout, so nothing else can see that the table is out of date"
  }
 ]

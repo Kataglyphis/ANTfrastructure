@@ -144,17 +144,11 @@ path in a consumer | mode | knob prefixes`. Adding a shared file is one row.
 **Consumer side — `.antfrastructure-shared.manifest` at the consumer's repo root.**
 One row per asset that repo takes: the id, and optionally the path if the file
 does not sit where the registry's default says. It is picked up automatically;
-`-Manifest` / `--manifest` points at one elsewhere. Whole file, for jotrockenmitlocken:
-
-```
-antfrastructure-sh   scripts/lib/antfrastructure.sh
-```
-
-and for OmniAccelerANT:
+`-Manifest` / `--manifest` points at one elsewhere. An example, with one file at its own path:
 
 ```
 cmake-format
-antfrastructure-sh
+antfrastructure-sh   scripts/lib/antfrastructure.sh
 resolve-build-module
 ```
 
@@ -175,10 +169,8 @@ A boundary case first, so the escape hatch is not over-applied: **OrchestrANT
 takes none of the five configs.** It is Python-only — no `CMakeLists.txt`,
 nothing for the clang tools, `cmake-format` or `gcovr` to read. Its
 `.pre-commit-config.yaml` is its own ruff configuration, not a divergent copy
-of the canonical C++ one. Its manifest therefore lists only the two bootstrap
-templates, and its ruff file is never looked at — under the old `-Ignore`
-scheme that same repo could not pass the gate at all without naming four files
-it had never taken.
+of the canonical C++ one. Its manifest therefore names none of the five, and
+its ruff file is never looked at.
 
 **AccelerANTgine** owns three of the five: it declares `clang-format` and
 `cmake-format` and leaves the other three out.

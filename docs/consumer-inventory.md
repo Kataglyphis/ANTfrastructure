@@ -20,8 +20,8 @@ walked from a clean clone every time the question is asked.
 
 Two files, one workflow.
 
-The declared inventory names all 22 active repositories owned by Kataglyphis. They are the hub,
-its original eleven family consumers, seven other active projects and forks, and the three
+The declared inventory names every active repository owned by Kataglyphis: the hub, the
+[family](repository-family.md#the-repositories), other projects and forks, and the three
 onnxruntime source mirrors. Archived
 repositories are excluded because they cannot receive this live CI integration. ModelANT
 and AssetANT remain named because their release/check workflows call hub actions.
@@ -270,6 +270,22 @@ list then misses the repos it cannot see.
 
 The scan reads tracked text outside `third_party/`. It does not see a page named
 without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.
+
+## The table of who uses whom
+
+[`repository-family.md` § Who uses whom](repository-family.md#who-uses-whom) holds a table that
+`docs/scripts/family_uses.py` writes. A use is one of two things:
+
+- a submodule: the `.gitmodules` file of a checkout names the repository;
+- a release file: a tracked `*.lock` file outside `third_party/` holds a `releases/download/` address of the
+  repository. A mention in prose or in a lock file's comment does not count.
+
+The weekly run compares the table with its fresh clones. A difference fails the run and prints the new rows,
+because a consumer that changes its submodules leaves this repository's page wrong. Write the table again as the
+page says and open a pull request.
+
+The table names the repositories of the page's own list and no other. So a private repository that uses one of
+them never shows up. A listed repository without a checkout stops the script; it would have to guess that row.
 
 ## Keeping the list true
 

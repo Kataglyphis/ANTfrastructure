@@ -36,6 +36,9 @@
   `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
 - The weekly reuse report reads Python, C++, CMake and JavaScript as well, one section per language. Declared shared
   copies and files that a tool wrote stay out, and so does YAML: `docs/consumer-inventory.md` § *Fleet reuse report*.
+- `docs/scripts/family_uses.py` writes the table of who uses whom in `docs/repository-family.md` from the `.gitmodules`
+  and lock files of the checkouts, and the weekly inventory checks it. AccelerANTgine is nobody's submodule any more:
+  the docs that said otherwise are corrected, and `linux/docker-compose.yml` mounts the checkout beside this repository.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

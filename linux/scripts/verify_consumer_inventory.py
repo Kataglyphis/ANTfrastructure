@@ -698,6 +698,13 @@ def print_dangling(dangling: Dangling) -> int:
     return sum(len(v) for v in dangling.values())
 
 
+def family_table_failures(checkouts: dict[str, Path], hub_root: Path) -> list[str]:
+    """The hub's table of who uses whom against these checkouts: docs/consumer-inventory.md#the-table-of-who-uses-whom."""
+    sys.path.insert(0, str(HUB_ROOT / "docs" / "scripts"))
+    import family_uses
+    return family_uses.failures(checkouts, hub_root)
+
+
 def doc_link_failures(data: Inventory, checkouts: dict[str, Path], hub_root: Path,
                       refresh_to: str | None = None) -> list[str]:
     """Consumer links the hub lacks, then those the recorded list lacks: docs/consumer-inventory.md#hub-pages-consumers-link."""
@@ -740,6 +747,7 @@ def main() -> int:
                 data, args, hub_root, entries, Path(tmp))
             rows = [grade(e, per_consumer) for e in entries]
             doc_links = doc_link_failures(data, checkouts, hub_root, args.doc_links_refresh)
+            doc_links += family_table_failures(checkouts, hub_root)
             report_out(args, render_report(rows, data["consumers"], dangling, quality))
             report_reuse(args, data, checkouts, hub_root)
     except Failure as exc:
