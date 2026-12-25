@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The runtime stage no longer downloads the android image
+
+- A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
+  unpacked for ROCm. No step read that copy, because BuildKit fetches the same image by digest. The pull and
+  `cross_stage_ensure_parent_available()` are gone.
+- `Repair-WslDisk.ps1 -Rewrite` stopped at once when a running PowerShell called it: its progress check was a closure
+  and could not see the script's own functions.
+
 ## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
 
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.

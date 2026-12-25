@@ -118,11 +118,8 @@ To add or reorder stages, update `CROSS_STAGE_ORDER` in that file.
   results, no dependency cycles exist.  Hard-fails if the graph is inconsistent,
   catching configuration errors early.
 
-- **`cross_stage_ensure_parent_available()`** — For the runtime handoff: ensures the
-  parent stage images (e.g. `cross-android-<arch>`) are locally available before
-  delegating to `build-runtime-manifest.sh`.  Images built in the current run are
-  already local; images from prior builds are pulled from the registry.  Replaces
-  the old `_refresh_android_images()` with graph-driven resolution.
+The runtime stage pulls no parent image. BuildKit reads `cross-android-<arch>` by digest from the
+registry, or from this run's layout under `--no-push`.
 
 Stage build/pin orchestration functions are shared in
 `linux/scripts/01-core/cross-stage-build.sh` (sourced via `artifact-common.sh`).

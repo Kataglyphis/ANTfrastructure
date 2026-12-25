@@ -112,6 +112,14 @@
   "why": "WSL would not start after a finished rewrite"
  },
  {
+  "id": "host.wsl-rewrite-list-readable",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "        $percent -le $TargetPercent\n    }\n",
+  "replace": "        $percent -le $TargetPercent\n    }.GetNewClosure()\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "a closure lives in its own module, so a rewrite started from a running shell could not read the list"
+ },
+ {
   "id": "host.wsl-rewrite-busy-refused",
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "        Stop-IdleWsl\n",

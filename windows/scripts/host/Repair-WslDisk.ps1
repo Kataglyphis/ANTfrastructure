@@ -200,7 +200,7 @@ function Invoke-WslDiskRewrite {
         $percent = Get-VhdxListPercent -Path $held
         Write-Host ('{0:HH:mm:ss} list {1} % full' -f (Get-Date), $percent)
         $percent -le $TargetPercent
-    }.GetNewClosure()
+    }
     try { Invoke-FileRewrite -Path $held -Enough $enough -Deadline (Get-Date).AddMinutes($BudgetMinutes) }
     finally {
         if (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }

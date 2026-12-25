@@ -172,6 +172,7 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     function Invoke-FileRewrite {
         param($Path, $Enough, $Deadline)
         $script:steps += "rewrite $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"
+        $script:enough = & $Enough 6>$null
         if ($script:fail) { throw $script:fail }
     }
     $script:heldLeaf = "$(Split-Path $script:rewriteDisk -Leaf).rewriting"
@@ -188,6 +189,15 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
         Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
         Assert-Equal "wsl --shutdown|rewrite $($script:heldLeaf) False" ($script:steps -join '|')
         Assert-Equal 'data' ([IO.File]::ReadAllText($script:rewriteDisk))
+    }
+
+    It 'asks for the list with the functions of this script, however it was started' {
+        Reset-RewriteDisk; $script:enough = $null
+        Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
+        Assert-Equal $true $script:enough
+        $script:percent = 60
+        Assert-Throws { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -MessagePattern 'still over 50 %'
+        Assert-Equal $false $script:enough
     }
 
     It 'gives the name back after a failure that changed nothing' {
