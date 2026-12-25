@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
+
+- Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
+- `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
+
 ## 2026-12-25 — The riscv64 image gets SpacemiT's ONNX Runtime plugin
 
 - A program on a K3 can run its ONNX models on the board's AI cores. The media stage `onnxruntime-ep-spacemit` builds
