@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One copy of the rule against throwing filesystem calls
+
+- A pattern row of `quality-report.toml` takes `use = "cxx-throwing-filesystem"` in place of the long regex. The hub
+  keeps the rule and its tests ([named rules](docs/shell-and-container-gates.md#pattern-limits-pattern-limits)).
+- A row with both keys, with neither, or with an unknown rule fails, so a typo cannot pass a tree.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

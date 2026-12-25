@@ -439,7 +439,7 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
   ([declaration](fleet-health.md#perf-host)).
 - `[[metric]]` rows: `kind = "pattern"` (a regex over tracked files under `paths`, filtered by
   `include` and `exclude` globs, set-valued) or `kind = "ruff"` (the locked Ruff over `paths`
-  with `config` overrides). A pattern row with `max` is also a gate:
+  with `config` overrides). `max` gates a pattern row; `use` names its regex:
   [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits).
 
 An artifact source is read from the checkout first. Otherwise, unless `--offline`, the GitHub CLI
