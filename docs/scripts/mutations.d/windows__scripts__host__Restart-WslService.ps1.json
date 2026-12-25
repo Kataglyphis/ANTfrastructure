@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.wsl-service-only-that-service",
+  "target": "windows/scripts/host/Restart-WslService.ps1",
+  "find": "SERVICES eq WSLService",
+  "replace": "IMAGENAME eq *",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslServiceRestart.Tests.ps1 -ResultFile logs/wsl-service-restart-mutation.json",
+  "why": "the SYSTEM task must not be able to end another program"
+ },
+ {
+  "id": "host.wsl-service-same-command",
+  "target": "windows/scripts/host/Restart-WslService.ps1",
+  "find": "    if (-not $same) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslServiceRestart.Tests.ps1 -ResultFile logs/wsl-service-restart-mutation.json",
+  "why": "a changed task would run any command as SYSTEM"
+ },
+ {
+  "id": "host.wsl-service-answers-alone",
+  "target": "windows/scripts/host/Restart-WslService.ps1",
+  "find": "    if (-not (& $Hung)) { Write-Host 'WSL answers.",
+  "replace": "    if ($false) { Write-Host 'WSL answers.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslServiceRestart.Tests.ps1 -ResultFile logs/wsl-service-restart-mutation.json",
+  "why": "restarting a healthy service ends a running build"
+ },
+ {
+  "id": "host.wsl-service-late-is-alive",
+  "target": "windows/scripts/host/Restart-WslService.ps1",
+  "find": "if (& $Answer) { return $false }",
+  "replace": "if (& $Answer) { return $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslServiceRestart.Tests.ps1 -ResultFile logs/wsl-service-restart-mutation.json",
+  "why": "a loaded host answers late and does not hang"
+ },
+ {
+  "id": "host.wsl-service-restart-proven",
+  "target": "windows/scripts/host/Restart-WslService.ps1",
+  "find": "    if (& $Hung) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslServiceRestart.Tests.ps1 -ResultFile logs/wsl-service-restart-mutation.json",
+  "why": "a restart that did not help must not look like one that did"
+ }
+]

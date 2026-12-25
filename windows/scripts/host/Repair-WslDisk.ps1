@@ -29,9 +29,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $moduleRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules'
-foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsStevedoreDelegation.Task', 'WindowsVhdxTable.Common', 'WindowsFileRewrite.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
+foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsStevedoreDelegation.Task', 'WindowsVhdxTable.Common', 'WindowsWslTask.Common', 'WindowsFileRewrite.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
 
-$script:TaskFolder = '\ANTfrastructureWslDisk'
 $script:TaskName = 'DefragWslDisk'
 # NTFS refuses writes once a file's attribute list needs more than this; the number of pieces has no fixed limit.
 $script:ListLimit = 0x40000
@@ -114,28 +113,20 @@ function Test-WslBusy {
 function Install-DefragTask {
     param([string]$Path, [string]$ReaderSid)
     Assert-HostAdministrator -Message 'Run -Install once from an elevated PowerShell 7.'
-    $service = Connect-DelegatedMaintenanceScheduler
-    $sddl = Get-DelegatedMaintenanceSddl $ReaderSid -Task
-    $folder = Get-DelegatedMaintenanceFolder $service $script:TaskFolder
-    if ($null -eq $folder) { $folder = $service.GetFolder('\').CreateFolder($script:TaskFolder.TrimStart('\'), $sddl) }
-    $definition = New-DelegatedMaintenanceTask $service ([Environment]::SystemDirectory)
+    $definition = New-WslHostTask
     # -Apply ends the defrag at its time budget, which the maintenance worker's task forbids.
     $definition.Settings.AllowHardTerminate = $true
     $definition.Settings.ExecutionTimeLimit = 'PT24H'
-    $definition.Settings.Enabled = $true
-    $definition.Settings.Hidden = $false
     $action = $definition.Actions.Item(1)
     $action.Path = Join-Path ([Environment]::SystemDirectory) 'defrag.exe'
     $action.Arguments = Get-DefragArgument -Path $Path
-    $task = Register-DelegatedMaintenanceTask $folder $script:TaskName $definition $sddl -Flags 6
+    $task = Register-WslHostTask -Name $script:TaskName -Definition $definition -ReaderSid $ReaderSid
     Write-Host "Installed $($task.Path): $($action.Path) $($action.Arguments)"
 }
 
 function Get-DefragTask {
     param([string]$Path)
-    $folder = Get-DelegatedMaintenanceFolder (Connect-DelegatedMaintenanceScheduler) $script:TaskFolder
-    if ($null -eq $folder) { throw 'The defrag task is missing: run this script once with -Install from an elevated PowerShell 7.' }
-    $task = $folder.GetTask($script:TaskName)
+    $task = Get-WslHostTask -Name $script:TaskName
     if ($task.Definition.Actions.Item(1).Arguments -cne (Get-DefragArgument -Path $Path)) { throw 'The installed task names another disk: run -Install again.' }
     return $task
 }

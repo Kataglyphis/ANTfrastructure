@@ -117,21 +117,14 @@ Describe 'Repair-WslDisk never stops a busy WSL' {
 
 Describe 'Repair-WslDisk reads the installed task and its result' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-DefragArgument', 'Get-DefragTask', 'Get-VhdxVerdict', 'Compress-FullVhdxList', 'Wait-DefragTask'))
-    $script:TaskFolder = '\x'; $script:TaskName = 'y'
-    function Connect-DelegatedMaintenanceScheduler { }
+    $script:TaskName = 'y'
     function Test-DelegatedMaintenanceTaskActive { param($Task) $Task.Active }
-
-    It 'names the missing installation' {
-        function Get-DelegatedMaintenanceFolder { param($Service, $Path) }
-        Assert-Throws { Get-DefragTask -Path 'C:\a.vhdx' } -MessagePattern 'once with -Install'
-    }
 
     It 'refuses a task installed for another disk' {
         $action = [pscustomobject]@{ Arguments = Get-DefragArgument -Path 'C:\b.vhdx' }
         $actions = [pscustomobject]@{ A = $action } | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $this.A } -PassThru
         $found = [pscustomobject]@{ Definition = [pscustomobject]@{ Actions = $actions } }
-        $folder = [pscustomobject]@{ T = $found } | Add-Member -MemberType ScriptMethod -Name GetTask -Value { param($n) $this.T } -PassThru
-        function Get-DelegatedMaintenanceFolder { param($Service, $Path) $folder }
+        function Get-WslHostTask { param($Name) if ($Name -ceq 'y') { $found } }
         Assert-Throws { Get-DefragTask -Path 'C:\a.vhdx' } -MessagePattern 'names another disk'
         Assert-True ($null -ne (Get-DefragTask -Path 'C:\b.vhdx'))
     }
