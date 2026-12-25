@@ -40,9 +40,10 @@
 #   <repo>    the repository the row is about, as .github/consumers.json declares
 #             it. A repo name consumers.json does not declare is a typo and FAILS.
 #   <path>    the workflow or action file, relative to that repository's root.
-#   <check>   runner-ban | job-timeout | permissions | artifact-error
+#   <check>   a name in CHECKS of verify_workflow_conventions.py
 #   <detail>  the job id (job-timeout, permissions), the offending runner label
-#             (runner-ban), or the upload step's `name:` (artifact-error).
+#             (runner-ban), the upload step's `name:` (artifact-error), or the
+#             `uses:` value (sha-pin, hub-ref).
 #   <reason>  why the deviation is correct. The rest of the line, `|` allowed.
 #
 # Same contract as verify_ci_image_refs.py's EXCUSED dict, which this replaces

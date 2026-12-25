@@ -1,0 +1,50 @@
+[
+ {
+  "id": "data-lock.reader-malformed-row",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "if ($problem) { throw \"${Lock}:${number}: $problem\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "a package would be built from a lock that the fetcher refuses"
+ },
+ {
+  "id": "data-lock.reader-empty-lock",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "if ($names.Count -eq 0) { throw \"$Lock pins no file\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "a package without any model file would pass its own check"
+ },
+ {
+  "id": "data-lock.reader-choice-needs-suffix",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "if ($First -or $Companion) { throw '-First and -Companion need -Suffix' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "a caller that forgot the suffix would get every file as its model"
+ },
+ {
+  "id": "data-lock.reader-one-match",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "if ($found.Count -eq 0 -or ($found.Count -gt 1 -and -not $First)) {",
+  "replace": "if ($found.Count -eq 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "with two models in the lock a package would carry one of them by chance"
+ },
+ {
+  "id": "data-lock.reader-companions",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "if ($absent.Count -gt 0) { throw \"$Lock pins $($found[0]) without $($absent -join ', ')\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "a model would ship without its licence text"
+ },
+ {
+  "id": "data-lock.reader-companion-case",
+  "target": "windows/scripts/modules/WindowsDataLock.Common.psm1",
+  "find": "$_ -cnotin $names",
+  "replace": "$_ -notin $names",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DataLock.Common.Tests.ps1 -ResultFile logs/code-quality/data-lock-mutation.json",
+  "why": "the returned name would not exist on Linux, where case counts"
+ }
+]

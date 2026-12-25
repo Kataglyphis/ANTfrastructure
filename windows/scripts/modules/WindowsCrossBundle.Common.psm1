@@ -11,6 +11,7 @@ foreach ($sibling in 'WindowsTargetArch.Common', 'WindowsMsvcRuntimeNotice.Commo
 
 # Where the family images install the media stack's DLLs, for the target arch of the image.
 $script:ImageRuntimeBin = 'C:\runtime\bin'
+$script:VsRoot = @('C:\Program Files (x86)\Microsoft Visual Studio', 'C:\Program Files\Microsoft Visual Studio')
 # vcomp140.dll, the OpenMP runtime oneDNN and torch import, ships in Microsoft.VC*.OpenMP, not in the CRT folder.
 $script:MsvcRedistFolderPattern = '^Microsoft\.VC\d+\.(CRT|OpenMP)$'
 $script:LicenseTextPattern = '(^|/)licenses/|(^|/)(licen[cs]e|copying|notice|cc-by)[^/]*$|\.(licen[cs]e|notice)$'
@@ -27,7 +28,7 @@ function Get-MsvcRedistRuntimeDirectory {
 
 <#
 .SYNOPSIS
-    The VC++ runtime folders a closure searches without a VS developer shell: -CrtDirectory, else the first VS redist CRT for -PackageArch, plus the OpenMP folder beside it.
+    The VC++ runtime folders a closure searches without a VS developer shell: -CrtDirectory, else the newest toolset's redist CRT for -PackageArch, plus the OpenMP folder beside it.
 #>
 function Get-MsvcRedistSearchPath {
     [CmdletBinding()]
@@ -35,14 +36,15 @@ function Get-MsvcRedistSearchPath {
     param(
         [Parameter(Mandatory)][ValidateSet('x64', 'arm64')][string]$PackageArch,
         [string]$CrtDirectory = '',
-        [string[]]$VsRoot = @('C:\Program Files (x86)\Microsoft Visual Studio', 'C:\Program Files\Microsoft Visual Studio')
+        [string[]]$VsRoot = $script:VsRoot
     )
 
     if (-not $CrtDirectory) {
         $CrtDirectory = Get-ChildItem $VsRoot -Recurse -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match "[\\/]Redist[\\/]MSVC[\\/][^\\/]+[\\/]$PackageArch[\\/]" } | Select-Object -First 1 -ExpandProperty FullName
+            Where-Object { $_.FullName -match "[\\/]Redist[\\/]MSVC[\\/][^\\/]+[\\/]$PackageArch[\\/]" } |
+            Sort-Object { $_.Parent.Parent.Name -as [version] } -Descending | Select-Object -First 1 -ExpandProperty FullName
     }
-    if (-not $CrtDirectory) { throw "No $PackageArch VC++ redist CRT directory; pass -CrtDirectory" }
+    if (-not $CrtDirectory) { throw "No $PackageArch VC++ redist CRT directory below $($VsRoot -join ', '); pass -CrtDirectory (to Copy-MsvcRuntime: -RedistDirectory)" }
     # oneDNN's dnnl.dll imports vcomp140.dll, which sits in the OpenMP folder beside the CRT one.
     $beside = @(Get-MsvcRedistRuntimeDirectory -ArchDirectory (Split-Path $CrtDirectory -Parent))
     return [string[]]@(@($CrtDirectory) + $beside | Select-Object -Unique)
@@ -153,6 +155,37 @@ function Copy-PeImportClosure {
         $target
     }
     return @($copied)
+}
+
+<#
+.SYNOPSIS
+    Copies the VC++ runtime DLLs that the binaries below -Root import into -Root, from the redistributable; returns the copies.
+.DESCRIPTION
+    A clean Windows has no VC++ runtime, and System32's belongs to the building machine. A runtime DLL that a binary imports and that is
+    neither in the redistributable nor below -Root throws.
+.PARAMETER RedistDirectory
+    The redistributable's folders. The default is VCToolsRedistDir's for -Arch or, when the variable is unset, what Get-MsvcRedistSearchPath finds.
+.PARAMETER VsRoot
+    Where that search looks for Visual Studio.
+#>
+function Copy-MsvcRuntime {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Root, [string[]]$RedistDirectory = @(), [string]$Arch = '', [string[]]$VsRoot = $script:VsRoot)
+
+    $packageArch = Get-WindowsPackageArch -Arch $Arch
+    if (-not $RedistDirectory -and $env:VCToolsRedistDir) {
+        $RedistDirectory = Get-MsvcRedistRuntimeDirectory -ArchDirectory (Join-Path $env:VCToolsRedistDir $packageArch)
+        # Another toolset's runtime may be older than the one this shell builds with.
+        if (-not $RedistDirectory) { throw "VCToolsRedistDir='$env:VCToolsRedistDir' holds no $packageArch VC++ runtime; install that target's, or pass -RedistDirectory" }
+    }
+    if (-not $RedistDirectory) { $RedistDirectory = Get-MsvcRedistSearchPath -PackageArch $packageArch -VsRoot $VsRoot }
+    $native = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Include '*.pyd', '*.dll', '*.exe' | ForEach-Object FullName)
+    $copied = @(Copy-PeImportClosure -Path $native -SearchDirectory $RedistDirectory -Destination $Root -Arch (Get-WindowsTargetArch -Arch $Arch))
+    $present = @($native + $copied | Split-Path -Leaf)
+    $missing = @($native | ForEach-Object { Get-PeImportNames -Path $_ -IncludeDelayLoad } | Sort-Object -Unique |
+            Where-Object { (Test-MsvcRuntimeDllName $_) -and $_ -notin $present })
+    if ($missing.Count -gt 0) { throw "$Root imports $($missing -join ', '), which is not in $($RedistDirectory -join ', ')." }
+    return $copied
 }
 
 # Headers, CMake and pkg-config packages, import and static libraries: what a build needs and a user of the product never does.
@@ -373,5 +406,5 @@ function New-StagedTestTree {
     }
 }
 
-Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-MsvcRedistRuntimeDirectory, Get-MsvcRedistSearchPath, Get-ProductDllSearchPath, Get-PeImportClosure, Copy-PeImportClosure,
+Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-MsvcRedistRuntimeDirectory, Get-MsvcRedistSearchPath, Get-ProductDllSearchPath, Copy-MsvcRuntime, Get-PeImportClosure, Copy-PeImportClosure,
     Get-LicenseTextTable, New-PortableBundle, Assert-InstallTreeLayout, New-StagedTestTree, Copy-StagedTestSources

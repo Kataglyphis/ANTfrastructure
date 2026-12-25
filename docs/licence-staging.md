@@ -36,7 +36,7 @@ Licence texts are copied verbatim from the top of each tree. The build's rule pi
 - x265: enabled by `--enable-libx265`, with the same pattern. Sampled headers (`source/common/common.cpp`) read the same way. Its `readme.rst` also offers a commercial licence.
 - dav1d: `BSD-2-Clause`. The README says "BSD 2-clause license", and `COPYING` has the two conditions.
 - libvpl: `MIT`, as `LICENSE`, the README and the CMake SPDX tag say, and the hub's libvpl rows record it.
-- The hub has no dav1d row of its own. Its Windows FFmpeg rows list no x264 or x265 of their own. The Linux codec row (Ubuntu apt) reads `GPL-2.0-or-later AND LGPL-2.1-or-later`, and the Windows GStreamer subproject row names x264 as GPL.
+- The [native license catalogue](native-license-catalogue.md) has an entry with the texts for each of the four codec libraries. `docs/deps/deps.json` has no dav1d row. Its Windows FFmpeg rows list no x264 or x265 of their own. The Linux codec row (Ubuntu apt) reads `GPL-2.0-or-later AND LGPL-2.1-or-later`, and the Windows GStreamer subproject row names x264 as GPL.
 
 ## SHA-256 values
 

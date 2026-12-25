@@ -148,8 +148,8 @@ the paths above still hold. With a second GPU (the gfx1036 iGPU of a Ryzen deskt
 packages with `HIP_VISIBLE_DEVICES=0` after checking `rocminfo` lists the discrete card first.
 The kernel side stays the in-tree or DKMS `amdgpu`; TheRock's repo ships no driver.
 
-Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for `gh`,
-the clones and the four package scripts.
+Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for the tools,
+the clone and the check.
 
 ### A5. Intel
 
@@ -772,7 +772,7 @@ and stops once the floor is met:
    and the script proves it.
 5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a
    pull brings the bytes back. A `--no-push` chain's output is not on ghcr.io,
-   so it stays. When the registry does not answer, every image stays.
+   so it stays. On a 404 or no answer, the image stays.
 6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
    14 days (`--export-age-days`).
 

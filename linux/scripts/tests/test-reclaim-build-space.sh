@@ -26,7 +26,7 @@ cat > "${work}/bin/curl" <<'EOF'
 [ "${FAKE_REGISTRY_DOWN}" != 1 ] || exit 7
 case "$*" in
   *ghcr.io/token*) printf '{"token":"t"}' ;;
-  *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\n' ;; *) exit 22 ;; esac ;;
+  *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\r\n' ;; *) printf 'HTTP/2 404\r\ncontent-length: 70\r\n'; exit 22 ;; esac ;;
 esac
 EOF
 # The build-space step's own calls; the shared fake answers containers, mounts and volumes.
@@ -183,6 +183,7 @@ done
 t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
 t_assert_grep "${calls}" '^nerdctl rmi ghcr.io/o/p:latest$'
 t_assert_no_grep "${calls}" 'rmi ghcr.io/o/p:base'
+t_assert_contains "${out}" "keeping ghcr.io/o/p:base: ghcr.io does not serve sha256:local"
 t_assert_no_grep "${calls}" 'rmi docker.io'
 t_assert_no_grep "${calls}" 'rmi .*<none>'
 t_assert_eq no "$(exists "${work}/cache/old-slug")" "an unwritten export goes"

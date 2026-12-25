@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-candidate-receipt-name",
+  "target": ".github/actions/upload-gpu-candidate/action.yml",
+  "find": "        name: producer-receipt-${{ inputs.name }}\n",
+  "replace": "        name: receipt-${{ inputs.name }}\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "the clean host, the hand command and the promotion look for this name"
+ }
+]

@@ -7,6 +7,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../01-core/logging.sh"
 # shellcheck source=elf-needed.sh
 source "${SCRIPT_DIR}/elf-needed.sh"
+# shellcheck source=glibc-sonames.sh
+source "${SCRIPT_DIR}/glibc-sonames.sh"
 # shellcheck source=check-ort-provenance.sh
 source "${SCRIPT_DIR}/check-ort-provenance.sh"
 
@@ -22,6 +24,7 @@ usage: elf-closure.sh --bundle DIR --lib-dir DIR [options]
   --system SONAME-GLOB       the target provides it
   --exclude SONAME-GLOB      never bundled: the target's own copy is the one to load (libcamera)
   --no-default-system        drop the built-in glibc and GL dispatch list, for a bundle that carries its C runtime
+  --glibc-system             of that list keep glibc alone, with or without --no-default-system
   --relocatable              a run path entry outside the bundle is dead on the target: dropped, or refused in an unpatched file
   --library-path DIR[:DIR...] bundle-relative directories every launcher hands the loader; a library there resolves
   --no-runpath               copy only; the caller sets the RUNPATHs or the loader's --library-path
@@ -40,6 +43,7 @@ USE_LDD=false
 RELOCATABLE=false
 RUNPATH=true
 DEFAULT_SYSTEM=true
+GLIBC_SYSTEM=false
 SEARCH=()
 FROM=()
 PROTECT=()
@@ -63,6 +67,7 @@ while [ $# -gt 0 ]; do
     --protect) PROTECT+=("${2:?}"); shift 2 ;;
     --system | --exclude) EXTRA_SYSTEM+=("${2:?}"); shift 2 ;;
     --no-default-system) DEFAULT_SYSTEM=false; shift ;;
+    --glibc-system) DEFAULT_SYSTEM=false; GLIBC_SYSTEM=true; shift ;;
     --relocatable) RELOCATABLE=true; shift ;;
     --library-path) LIBRARY_PATH="${2:?}"; shift 2 ;;
     --copies) COPIES_FILE="$(realpath -m "${2:?}")"; shift 2 ;;
@@ -83,10 +88,11 @@ mkdir -p "${LIB_DIR}"
 
 SYSTEM_SONAMES=()
 # glibc and the GL dispatch libraries the host's driver plugs into; a clean host lacks GLib and X11, so they travel. See docs/linux-build-basics.md#the-default-system-list
+if [ "${DEFAULT_SYSTEM}" = true ] || [ "${GLIBC_SYSTEM}" = true ]; then
+  glibc_sonames SYSTEM_SONAMES || err "the names of glibc's libraries cannot be read"
+fi
 if [ "${DEFAULT_SYSTEM}" = true ]; then
-  SYSTEM_SONAMES=(
-    'libc.so.6' 'libm.so.6' 'libpthread.so.0' 'libdl.so.2' 'librt.so.1' 'libresolv.so.2' 'libutil.so.1'
-    'libanl.so.1' 'libnsl.so.1' 'ld-linux*.so*'
+  SYSTEM_SONAMES+=(
     'libGL.so.1' 'libEGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'
   )
 fi

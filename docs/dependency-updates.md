@@ -80,6 +80,15 @@ own pull request, which merges itself on a green tier 1. A submodule outside `th
 one pull request each. `test-renovate-submodule-group.sh` applies the preset's rules to sample
 digests.
 
+## Four C++ dependencies stay submodules
+
+AccelerANTgine and BeschleunigerBallett both hold FuzzTest, Google Benchmark, spdlog and nlohmann/json
+as submodules. One pin in `cmake/FamilyDependencies.cmake` would serve both, as for Abseil. But these
+four follow a development branch. From a CMake file Renovate reads
+[release tags only](dependency-fleet-and-sources.md#the-forms-the-preset-reads), so they would move by
+hand. Three parts of those builds also read the folders before CMake could fetch them. They are the
+FuzzTest flags, the header units and the licence lists.
+
 Each section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
 
 ## Shared driver helpers

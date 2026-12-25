@@ -122,7 +122,7 @@ Three marker lines, each alone on its line at column 0 of the suite:
 | `# test-deps: <glob>...` | The suite also reads these paths. A glob is `fnmatch`, so `*` crosses `/`. |
 | `# test-scope: tree` | The suite reads the whole tree, so every selection includes it. |
 | `# test-scope: fixtures` | The suite walks only a tree it builds itself, so the walk is no input. |
-| `# test-tier: integration` | The suite needs a real browser or container engine. |
+| `# test-tier: integration` | The suite needs a real browser, a container engine or Gradle. |
 
 The `test-deps` preflight slug (`test_impact.py check`) fails when:
 
@@ -151,9 +151,9 @@ grep -oE '= [0-9]+<[^>]+>' /tmp/t.strace | sed -E 's/^= [0-9]+<//; s/>$//' | sor
 
 A suite is `unit` unless it carries `# test-tier: integration`, so the two tiers split the
 suites with no overlap and no gap. Integration suites need a real Chrome (the live-site,
-docs-sidebar, ORT Web loader and WebGPU read-back checks) or a real container engine
-(`run-in-ci-image.sh`'s memory cap). Under load their DevTools waits time out, so they run
-apart from the unit suites.
+docs-sidebar, ORT Web loader and WebGPU read-back checks), a real container engine
+(`run-in-ci-image.sh`'s memory cap) or Gradle (an app's Android SDK versions). Under load the
+DevTools waits time out, so they run apart from the unit suites.
 
 ## Where each tier runs
 
@@ -176,6 +176,10 @@ This does not cover a suite that turns red on a pull request's merge commit only
 `develop`: the selection reads the pull request's own diff. The nightly run catches it.
 
 ## Suites red on a host
+
+A suite fails on a Linux host that lacks its tool. The integration suites need Chrome, a
+container engine, and Gradle with a JDK. `make preflight` runs them all, so its host needs
+these too.
 
 CI runs the suites on an x86-64 runner. Another host can lack a tool they need. In a clone
 that sets `git config kataglyphis.imageRunner "<command> --"`, the pre-push hook runs the

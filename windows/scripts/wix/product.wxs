@@ -1,0 +1,140 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- The family's one MSI: Invoke-MsiPackage passes a product's facts with -d, and WiX names a missing one; see docs/msi-packages.md. -->
+<?ifndef Description?><?define Description = $(var.ProductName)?><?endif?>
+<?ifndef ShortcutDescription?><?define ShortcutDescription = Starts $(var.ProductName)?><?endif?>
+<?ifndef ShortcutTarget?><?define ShortcutTarget = [!exe0]?><?endif?>
+<?ifndef ShortcutShow?><?define ShortcutShow = normal?><?endif?>
+<?ifndef MenuDirectory?><?define MenuDirectory = ApplicationProgramsFolder?><?endif?>
+<?ifndef MenuTitle?><?define MenuTitle = Start menu shortcut?><?endif?>
+<?ifndef MenuText?><?define MenuText = $(var.ProductName) in the Start menu.?><?endif?>
+<?ifndef Dialogs?><?define Dialogs = yes?><?endif?>
+<?ifndef PathEntry?><?define PathEntry = no?><?endif?>
+<?ifndef UpgradeSchedule?><?define UpgradeSchedule = afterInstallValidate?><?endif?>
+<!-- A released product keeps the names its first MSI had: an upgrade finds the old one by some of them, and carries the chosen features over by others. -->
+<?ifndef Language?><?define Language = 1033?><?endif?>
+<?ifndef FolderId?><?define FolderId = APPLICATIONFOLDER?><?endif?>
+<?ifndef FeatureId?><?define FeatureId = Main?><?endif?>
+<?ifndef MenuFeatureId?><?define MenuFeatureId = StartMenuFeature?><?endif?>
+<?ifndef ExeComponent?><?define ExeComponent = Exe?><?endif?>
+<?ifndef MenuComponent?><?define MenuComponent = StartMenu?><?endif?>
+<?ifndef ShortcutId?><?define ShortcutId = AppShortcut?><?endif?>
+<?ifndef KeyRoot?><?define KeyRoot = HKLM?><?endif?>
+<?ifndef KeyValue?><?define KeyValue = StartMenu?><?endif?>
+<!-- A language-neutral product replaces an old one of any language. -->
+<?if $(var.Language) = 0?><?define IgnoreLanguage = yes?><?else?><?define IgnoreLanguage = no?><?endif?>
+<Wix xmlns='http://wixtoolset.org/schemas/v4/wxs'
+     xmlns:ui='http://wixtoolset.org/schemas/v4/wxs/ui'>
+
+    <!-- InstallerVersion 500: an arm64 package needs it (WIX1143), and one value serves both arches. -->
+    <Package
+        Name='$(var.ProductName)'
+        UpgradeCode='$(var.UpgradeCode)'
+        Manufacturer='$(var.Manufacturer)'
+        Language='$(var.Language)'
+        Version='$(var.Version)'
+        InstallerVersion='500'
+        Scope='perMachine'>
+
+        <SummaryInformation Description='$(var.Description)'/>
+
+        <!-- Same version too: each build has its own product code, so a second build of one version would install beside the first. -->
+        <MajorUpgrade AllowSameVersionUpgrades='yes' IgnoreLanguage='$(var.IgnoreLanguage)' Schedule='$(var.UpgradeSchedule)'
+            DowngradeErrorMessage='A newer version of [ProductName] is already installed. Setup will now exit.'/>
+        <MediaTemplate EmbedCab='yes'/>
+
+        <StandardDirectory Id='ProgramFiles64Folder'>
+            <Directory Id='$(var.FolderId)' Name='$(var.ProductName)'/>
+        </StandardDirectory>
+        <?if $(var.MenuDirectory) = ApplicationProgramsFolder?>
+        <StandardDirectory Id='ProgramMenuFolder'>
+            <Directory Id='ApplicationProgramsFolder' Name='$(var.ProductName)'/>
+        </StandardDirectory>
+        <?endif?>
+
+        <DirectoryRef Id='$(var.FolderId)'>
+            <?ifdef LicenseRtf?>
+            <Component Id='License'>
+                <File Id='LicenseFile' Name='License.rtf' Source='$(var.LicenseRtf)' KeyPath='yes'/>
+            </Component>
+            <?endif?>
+            <Component Id='$(var.ExeComponent)'>
+                <File Id='exe0' Source='$(var.ExeSource)' KeyPath='yes'>
+                    <?ifdef Extras?><?define Slot = exe?><?include $(var.Extras)?><?undef Slot?><?endif?>
+                </File>
+            </Component>
+            <?if $(var.PathEntry) = yes?>
+            <Component Id='PathEntry'>
+                <Environment Id='PathEntry' Name='PATH' Value='[$(var.FolderId)]' Action='set' Part='last' System='yes' Permanent='no'/>
+                <RegistryValue Root='HKLM' Key='Software\$(var.Manufacturer)\$(var.ProductName)' Name='PathEntry' Type='integer' Value='1' KeyPath='yes'/>
+            </Component>
+            <?endif?>
+        </DirectoryRef>
+
+        <Component Id='$(var.MenuComponent)' Directory='$(var.MenuDirectory)'>
+            <Shortcut Id='$(var.ShortcutId)' Name='$(var.ProductName)' Description='$(var.ShortcutDescription)' Target='$(var.ShortcutTarget)'
+                Arguments='!(wix.ShortcutArguments)' WorkingDirectory='$(var.FolderId)' Show='$(var.ShortcutShow)'>
+                <?ifdef IconFile?>
+                <Icon Id='Product.ico' SourceFile='$(var.IconFile)'/>
+                <?endif?>
+            </Shortcut>
+            <?ifdef Extras?><?define Slot = menu?><?include $(var.Extras)?><?undef Slot?><?endif?>
+            <?if $(var.MenuDirectory) = ApplicationProgramsFolder?>
+            <RemoveFolder Id='RemoveStartMenuFolder' On='uninstall'/>
+            <?endif?>
+            <RegistryValue Root='$(var.KeyRoot)' Key='Software\$(var.Manufacturer)\$(var.ProductName)' Name='$(var.KeyValue)' Type='integer' Value='1' KeyPath='yes'/>
+        </Component>
+        <!-- WiX refuses an empty Arguments attribute, but not a variable whose value is empty. -->
+        <?ifdef ShortcutArguments?>
+        <WixVariable Id='ShortcutArguments' Value='$(var.ShortcutArguments)'/>
+        <?else?>
+        <WixVariable Id='ShortcutArguments' Value=''/>
+        <?endif?>
+
+        <Feature Id='$(var.FeatureId)' Title='$(var.ProductName)' Description='$(var.ProductName) and everything it runs on.'
+            ConfigurableDirectory='$(var.FolderId)' AllowAdvertise='no' Display='expand' AllowAbsent='no'>
+            <?ifdef LicenseRtf?>
+            <ComponentRef Id='License'/>
+            <?endif?>
+            <ComponentRef Id='$(var.ExeComponent)'/>
+            <?ifdef PayloadFiles?>
+            <ComponentGroupRef Id='PayloadFiles'/>
+            <?endif?>
+            <?if $(var.PathEntry) = yes?>
+            <ComponentRef Id='PathEntry'/>
+            <?endif?>
+            <!-- Without dialogs nobody can choose, so the shortcut is no feature of its own. -->
+            <?if $(var.Dialogs) = yes?>
+            <Feature Id='$(var.MenuFeatureId)' Title='$(var.MenuTitle)' Description='$(var.MenuText)' AllowAbsent='yes'>
+                <ComponentRef Id='$(var.MenuComponent)'/>
+            </Feature>
+            <?else?>
+            <ComponentRef Id='$(var.MenuComponent)'/>
+            <?endif?>
+            <?ifdef Extras?><?define Slot = feature?><?include $(var.Extras)?><?undef Slot?><?endif?>
+        </Feature>
+
+        <SetProperty Id='ARPINSTALLLOCATION' Value='[$(var.FolderId)]' After='CostFinalize'/>
+        <?ifdef HelpLink?>
+        <Property Id='ARPHELPLINK' Value='$(var.HelpLink)'/>
+        <?endif?>
+        <?ifdef AboutLink?>
+        <Property Id='ARPURLINFOABOUT' Value='$(var.AboutLink)'/>
+        <?endif?>
+        <!-- Without an icon file, Apps and features shows the exe's own icon, and so does the shortcut. -->
+        <?ifdef IconFile?>
+        <Property Id='ARPPRODUCTICON' Value='Product.ico'/>
+        <?else?>
+        <Icon Id='AppIcon.exe' SourceFile='$(var.ExeSource)'/>
+        <Property Id='ARPPRODUCTICON' Value='AppIcon.exe'/>
+        <?endif?>
+
+        <?if $(var.Dialogs) = yes?>
+        <ui:WixUI Id='WixUI_FeatureTree'/>
+        <!-- Welcome goes straight to the feature tree; order 99 beats the extension's own license-dialog rows. -->
+        <UI>
+            <Publish Dialog='WelcomeDlg' Control='Next' Event='NewDialog' Value='CustomizeDlg' Order='99' Condition='1'/>
+            <Publish Dialog='CustomizeDlg' Control='Back' Event='NewDialog' Value='WelcomeDlg' Order='99' Condition='1'/>
+        </UI>
+        <?endif?>
+    </Package>
+</Wix>

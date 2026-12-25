@@ -52,10 +52,22 @@ class PluginLibrary:
 MIGRAPHX = PluginLibrary(
     "MIGraphX", "ORT_AMDGPU_EP_ROOT", "libmigraphx-ep.so", "migraphx-ep.dll"
 )
+# What ONNX Runtime writes when another library took the name; other errors hold the last two words too.
+ALREADY_REGISTERED_ERROR = "EP library is already registered"
+# What ONNX Runtime writes when the card has no CUDA kernel; the plugin leaves out the error's name.
+CUDA_NO_KERNEL_ERRORS = (
+    "no kernel image is available",
+    "cudaErrorNoKernelImageForDevice",
+)
 _LOCK = threading.RLock()
 _REGISTERED: weakref.WeakKeyDictionary[RuntimeBinding, dict[str, Path]] = (
     weakref.WeakKeyDictionary()
 )
+
+
+def lacks_cuda_kernel(run_error: str) -> bool:
+    """Tell a card without a CUDA kernel from every other reason why a run failed."""
+    return any(text in run_error for text in CUDA_NO_KERNEL_ERRORS)
 
 
 def plugin_library_path(
@@ -128,7 +140,13 @@ def register_plugin_library(
         if not callable(register):
             message = f"The owning ONNX Runtime binding cannot register {plugin.name}"
             raise TypeError(message)
-        register(plugin.name, str(path))
+        try:
+            register(plugin.name, str(path))
+        except Exception as error:
+            # Registered by another library that lists no device: the caller's selection then says so.
+            if reuse_existing and ALREADY_REGISTERED_ERROR in str(error):
+                return path
+            raise
         _REGISTERED.setdefault(binding, {})[plugin.name] = path
     return path
 

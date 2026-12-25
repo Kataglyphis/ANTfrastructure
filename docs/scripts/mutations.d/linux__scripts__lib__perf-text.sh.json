@@ -38,5 +38,13 @@
   "replace": "tokens\\/s$/",
   "test": "bash linux/scripts/tests/test-perf-text.sh",
   "why": "OxidANT's CLI appends ', finish <reason>' after the rate"
+ },
+ {
+  "id": "quality-report.perf-text-shared-load-missing",
+  "target": "linux/scripts/lib/perf-text.sh",
+  "find": "shared/contracts/perf-host.json\")\" || return 1",
+  "replace": "shared/contracts/perf-host.json\")\" || true",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "without the shared load a benchmark would time an empty prompt and report its figures"
  }
 ]

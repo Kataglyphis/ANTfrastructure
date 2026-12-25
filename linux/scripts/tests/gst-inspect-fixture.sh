@@ -12,7 +12,7 @@ t_write_gst_inspect_stub() {
   cat > "$target" <<'STUB'
 #!/usr/bin/env bash
 [ "${GST_PLUGIN_SYSTEM_PATH-unset}" = "" ] && [ "${GST_PLUGIN_SYSTEM_PATH_1_0-unset}" = "" ] || exit 3
-[ -z "${GST_PLUGIN_PATH_1_0+x}" ] || exit 3
+[ -z "${GST_PLUGIN_PATH_1_0+x}${GST_PLUGIN_SCANNER_1_0+x}${GST_REGISTRY_1_0+x}" ] || exit 3
 case " ${STUB_ELEMENTS} " in *" $1 "*) ;; *) exit 255 ;; esac
 printf 'Plugin Details:\n'
 STUB

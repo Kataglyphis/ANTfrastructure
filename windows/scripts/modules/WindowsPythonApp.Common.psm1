@@ -630,8 +630,7 @@ function Copy-PythonAppRuntimeClosure {
         [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64'
     )
 
-    $native = @(Get-ChildItem -LiteralPath $Runtime -Recurse -File -Include '*.pyd', '*.dll', '*.exe' | ForEach-Object { $_.FullName })
-    return Copy-PeImportClosure -Path $native -SearchDirectory $SearchDirectory -Destination $Runtime -Arch $Arch
+    return Copy-MsvcRuntime -Root $Runtime -RedistDirectory $SearchDirectory -Arch $Arch
 }
 
 function Invoke-PythonAppSelfTest {
@@ -649,23 +648,6 @@ function Invoke-PythonAppSelfTest {
 
     # One checker, which a cross lane also copies beside the bundle for a runner without this module.
     return & $script:SelfTestScript -Bundle $Bundle -Command $Command -Root $Root
-}
-
-# One Component per file, ids counted: proven since WiX 4.0.6, which had no <Files> harvesting, and still valid under 7.
-function Add-WxsTree {
-    param([Text.StringBuilder]$Tree, [Text.StringBuilder]$Files, [IO.DirectoryInfo]$Directory, [string]$DirectoryId, [int]$Depth, [hashtable]$Counter)
-    foreach ($file in @(Get-ChildItem -LiteralPath $Directory.FullName -File | Sort-Object Name)) {
-        $Counter.n++
-        $null = $Files.AppendLine("      <Component Id=`"c$($Counter.n)`" Directory=`"$DirectoryId`"><File Id=`"f$($Counter.n)`" Source=`"$(Protect-PythonAppXml $file.FullName)`" /></Component>")
-    }
-    $pad = ' ' * (2 * $Depth)
-    foreach ($sub in @(Get-ChildItem -LiteralPath $Directory.FullName -Directory | Sort-Object Name)) {
-        $Counter.n++
-        $id = "d$($Counter.n)"
-        $null = $Tree.AppendLine("$pad<Directory Id=`"$id`" Name=`"$(Protect-PythonAppXml $sub.Name)`">")
-        Add-WxsTree -Tree $Tree -Files $Files -Directory $sub -DirectoryId $id -Depth ($Depth + 1) -Counter $Counter
-        $null = $Tree.AppendLine("$pad</Directory>")
-    }
 }
 
 # Text for an installer manifest's attributes and elements.
@@ -686,78 +668,44 @@ function Save-PythonAppManifest {
     return $Destination
 }
 
-function New-PythonAppWxs {
+function New-PythonAppMsi {
     <#
     .SYNOPSIS
-        WiX 4 source for a per-machine MSI of -Bundle: every file, a Start menu shortcut to gui_script, the folder on PATH.
+        The hub's MSI of -Bundle, per machine: every file, a Start menu shortcut to gui_script, the folder on PATH.
     .DESCRIPTION
-        A major upgrade keyed on app.json's msi_upgrade_code replaces any older version; the CLIs reach PATH through a
-        system Environment entry that the uninstall removes again.
+        A major upgrade keyed on app.json's msi_upgrade_code replaces any older version and any build of the same one.
+        The ids and registry names are those of the first release, which its installed copies keep.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
+        [Parameter(Mandatory)][pscustomobject]$Context,
         [Parameter(Mandatory)][string]$Bundle,
         [Parameter(Mandatory)][hashtable]$App,
         [Parameter(Mandatory)][string]$Version,
         [Parameter(Mandatory)][string]$IconPath,
-        [Parameter(Mandatory)][string]$Destination
+        [Parameter(Mandatory)][string]$OutFile,
+        [Parameter(Mandatory)][string]$FragmentPath,
+        [ValidateSet('x64', 'arm64')][string]$Arch = 'x64',
+        [string]$WixPath = ''
     )
 
     foreach ($key in 'msi_upgrade_code', 'publisher') {
         if (-not $App.ContainsKey($key) -or -not $App[$key]) { throw "app.json needs '$key' for an MSI" }
     }
     Assert-PythonAppTextPattern -Text $Version -Pattern '^\d{1,3}\.\d{1,3}\.\d{1,5}$' -Message "MSI versions are major.minor.build (255.255.65535); '$Version' is not"
-    $name = $App['name']
-    # MSI cannot install below MAX_PATH; measured against the default install dir.
-    $installRoot = "C:\Program Files\$name\"
-    $longest = Get-ChildItem -LiteralPath $Bundle -Recurse -File | ForEach-Object { $_.FullName.Substring($Bundle.TrimEnd('\').Length + 1) } |
-        Sort-Object Length -Descending | Select-Object -First 1
-    if ($longest -and ($installRoot.Length + $longest.Length) -ge 260) { throw "$installRoot$longest is $($installRoot.Length + $longest.Length) characters; MSI stops at 259" }
-
     $shown = Get-PythonAppShown -App $App
-    $gui = $shown.Gui
-    $description = $shown.Description
-    $key = "Software\$($App['publisher'])\$name"
-    $tree = [Text.StringBuilder]::new()
-    $files = [Text.StringBuilder]::new()
-    Add-WxsTree -Tree $tree -Files $files -Directory (Get-Item -LiteralPath $Bundle) -DirectoryId 'INSTALLFOLDER' -Depth 4 -Counter @{ n = 0 }
-    $homepage = if ($App.ContainsKey('homepage')) { "`n    <Property Id=`"ARPURLINFOABOUT`" Value=`"$(Protect-PythonAppXml $App['homepage'])`" />" } else { '' }
-    $wxs = @"
-<?xml version="1.0" encoding="utf-8"?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="$(Protect-PythonAppXml $name)" Manufacturer="$(Protect-PythonAppXml $App['publisher'])" Version="$Version" UpgradeCode="$($App['msi_upgrade_code'])" Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
-    <MediaTemplate EmbedCab="yes" />
-    <Icon Id="app.ico" SourceFile="$(Protect-PythonAppXml $IconPath)" />
-    <Property Id="ARPPRODUCTICON" Value="app.ico" />$homepage
-    <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="$(Protect-PythonAppXml $name)">
-$($tree.ToString().TrimEnd())
-        <Component Id="PathEntry">
-          <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
-          <RegistryValue Root="HKLM" Key="$(Protect-PythonAppXml $key)" Name="PathEntry" Type="integer" Value="1" KeyPath="yes" />
-        </Component>
-      </Directory>
-    </StandardDirectory>
-    <StandardDirectory Id="ProgramMenuFolder">
-      <Component Id="StartMenuShortcut">
-        <Shortcut Id="AppShortcut" Name="$(Protect-PythonAppXml $name)" Description="$(Protect-PythonAppXml $description)" Target="[INSTALLFOLDER]$(Protect-PythonAppXml $gui).exe" WorkingDirectory="INSTALLFOLDER" Icon="app.ico" />
-        <RegistryValue Root="HKLM" Key="$(Protect-PythonAppXml $key)" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-    </StandardDirectory>
-    <ComponentGroup Id="AppFiles">
-$($files.ToString().TrimEnd())
-    </ComponentGroup>
-    <Feature Id="Main" Title="$(Protect-PythonAppXml $name)">
-      <ComponentGroupRef Id="AppFiles" />
-      <ComponentRef Id="PathEntry" />
-      <ComponentRef Id="StartMenuShortcut" />
-    </Feature>
-  </Package>
-</Wix>
-"@
-    return Save-PythonAppManifest -Destination $Destination -Text $wxs
+    $exe = Join-Path $Bundle "$($shown.Gui).exe"
+    $facts = @{
+        UpgradeCode = $App['msi_upgrade_code']; Language = '0'; Dialogs = 'no'; IconFile = $IconPath
+        FolderId = 'INSTALLFOLDER'; PathEntry = 'yes'; MenuDirectory = 'ProgramMenuFolder'
+        MenuComponent = 'StartMenuShortcut'; KeyValue = 'StartMenuShortcut'
+        ShortcutTarget = "[INSTALLFOLDER]$($shown.Gui).exe"; ShortcutDescription = $shown.Description
+    }
+    if ($App.ContainsKey('homepage')) { $facts['AboutLink'] = $App['homepage'] }
+    return Invoke-MsiPackage -Context $Context -ProductName $App['name'] -Manufacturer $App['publisher'] -Version $Version -Arch $Arch `
+        -ExeSource $exe -PayloadFiles @(Get-WixPayloadFile -Root $Bundle -ExeSource $exe) -FragmentPath $FragmentPath `
+        -Extensions @() -WixVariables $facts -WixPath $WixPath -OutFile $OutFile
 }
 
 function New-PythonAppAppxManifest {
@@ -841,5 +789,5 @@ $(($apps -join "`n").TrimEnd())
 }
 
 Export-ModuleMember -Function Get-PythonAppWheelFile, Initialize-PythonAppDirectory, New-PythonAppWorkDirectory, Get-PythonAppConfig, Resolve-PythonAppPath, New-PythonAppRuntime, New-PythonAppCrossRuntime, Get-PythonAbiTag, Select-PythonAppWheel, Install-PythonAppPackage, Install-PythonCrossSite, Install-PythonAppCrossPackage, Copy-ChainOpenCvPackage, Install-PythonAppChainOpenCv, Get-PythonAppFfmpegOffer, Copy-PythonAppFfmpegOffer, Get-PythonAppEntryPoint,
-    New-PythonAppLauncher, Copy-PythonAppRuntimeClosure, Invoke-PythonAppSelfTest, ConvertTo-PythonAppIcon, New-WindowsIconResource, Resolve-PackageLicense, Copy-PackageLicense, New-PythonAppWxs, Get-PythonAppBundleInputPath,
+    New-PythonAppLauncher, Copy-PythonAppRuntimeClosure, Invoke-PythonAppSelfTest, ConvertTo-PythonAppIcon, New-WindowsIconResource, Resolve-PackageLicense, Copy-PackageLicense, New-PythonAppMsi, Get-PythonAppBundleInputPath,
     New-PythonAppAppxManifest, Copy-MsvcRuntimeNotice, Assert-PackageMsvcRuntimeNotice

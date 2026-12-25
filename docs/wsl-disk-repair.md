@@ -38,10 +38,41 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Apply     # stops WSL, defra
 `-Apply` refuses while a build or an image transfer runs in WSL. It compacts the list as it goes.
 Do not clear the sparse flag instead: that writes into every hole and needs new pieces itself.
 
+A big free area in the distro does not help. The distro mounts `/` with `discard`, so WSL hands freed blocks
+back to Windows. The next write needs new room, in pieces of 1 MB. Unpacking 31 GB of image layers took the
+list from 81 % to 97 % in twelve minutes. Plan about half a percent for each GB written.
+
 Compacting has a floor: with 1.3 million pieces the list stays at 85 % right after it. Defragment then,
 before the next image build. A nearly full C: makes it worse, because new data lands in small gaps.
 Deleting an image needs room in the list as well: one delete took it from 91 % to 100 %.
 Do not pause a build to gain time. BuildKit cancels a build whose client stays silent for minutes.
+
+## A compaction hangs: error 809
+
+**Symptom.** `fsutil file optimizeMetadata` answers with error 809, a compaction is already running, for
+hours. `queryOptimizeMetadata` counts one active compaction, and the list stays at 100 %.
+
+**Cause.** Unknown. Only this one file is affected; other files compact at once. It was seen after a script
+ended `fsutil` by a timeout on a full list, so never put a timeout on it.
+
+Stopping WSL and closing the file did not end it. A restart of Windows should, but that is not tested.
+
+**Fix without a restart.** Rewrite the most scattered parts of the disk. It needs no elevation:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 50, -BudgetMinutes 120
+```
+
+The script takes 10 GB of the file at a time. It copies that region and proves the copy, frees the region in
+one piece, writes it back in one go and reads it again. NTFS drops the list records of a region that is freed
+in one piece. A few regions hold most of the records, so the script starts with those.
+
+- **After a crash, run `-Rewrite` again.** It goes on from the copy beside the disk. Until then the file is
+  called `ext4.vhdx.rewriting`, so WSL cannot start on a half written disk. Never rename it by hand.
+- **It needs room on the drive** for one region and 5 GB more.
+- **The list may rise for a while** when the free room on the drive is scattered itself. Let it go on.
+- **Other ways do not shorten the list.** `-Apply` joins pieces, but the list keeps its length. So does
+  removing images, because their files lie between others.
 
 ## WSL does not start: ERROR_FILE_CORRUPT
 
@@ -60,3 +91,34 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -FixTable -BackupPath D:\vhdx
 The script never changes an entry of a block with data. It refuses when two such blocks share a place,
 or when the vhdx was not closed cleanly. To undo it, write the saved bytes back to the start of the file.
 Afterwards run `sudo fstrim -v /` in the distro.
+
+## C: loses tens of GB during a build and gets them back
+
+**Symptom.** C: loses 20 GB and more within minutes, no disk file grows, and Windows programs run out of memory.
+
+**Cause.** Linux fills the VM's memory with file cache, and Windows grows `pagefile.sys` to make room.
+
+**Fix.** Drop the cache in the distro. It costs only a second read, and C: has its room back within minutes:
+
+```bash
+free -g; echo 1 | sudo tee /proc/sys/vm/drop_caches
+```
+
+## No `wsl` call returns
+
+**Symptom.** Every `wsl.exe` call blocks, `wsl --list` and `wsl --shutdown` too.
+
+**Cause.** The service `WSLService` hangs. It was seen after dozens of `wsl.exe` calls piled up while WSL
+was down. On Windows the unit suites make such calls: Python starts `bash`, and Windows finds WSL's
+`bash.exe` in `System32` first. So never push or run the suites while WSL is stopped or its disk is repaired.
+
+**Fix without a restart of Windows.** Restart that one service. Install the task once from an elevated
+PowerShell 7. It can only end and start `WSLService`:
+
+```powershell
+pwsh -File windows\scripts\host\Restart-WslService.ps1 -Install   # once, elevated
+pwsh -File windows\scripts\host\Restart-WslService.ps1 -Apply     # no elevation
+```
+
+`-Apply` restarts nothing while WSL answers. After a restart, attach extra disks again and look for errors:
+`cat /sys/fs/ext4/*/errors_count` must print only zeros.

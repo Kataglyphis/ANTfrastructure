@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/python-app-bundles.md | avg-sentence | 16.0
-docs/python-app-bundles.md | long-share | 3.9
-docs/python-app-bundles.md | ids-per-k | 2.4
+docs/python-app-bundles.md | avg-sentence | 15.9
+docs/python-app-bundles.md | long-share | 3.7
+docs/python-app-bundles.md | ids-per-k | 2.3
 docs/python-app-bundles.md | bold-per-k | 5.7
-docs/python-app-bundles.md | words | 7387
+docs/python-app-bundles.md | words | 7380

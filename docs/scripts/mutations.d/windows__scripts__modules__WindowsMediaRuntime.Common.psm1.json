@@ -6,5 +6,69 @@
   "replace": "Where-Object { $_.Name -eq 'never-directml.dll' }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
   "why": "a GStreamer root must not supply DirectML.dll; only the chain install may stage its redist bytes"
+ },
+ {
+  "id": "lib.media-runtime-plugin-older-variable",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "if ($env:GSTREAMER_PLUGIN_DIR) { return $env:GSTREAMER_PLUGIN_DIR }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a lane that still sets GSTREAMER_PLUGIN_DIR would silently take the image's plugins"
+ },
+ {
+  "id": "lib.media-runtime-plugin-beside-bin",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "    $bin = if ($env:GSTREAMER_BIN) { $env:GSTREAMER_BIN } else { 'C:\\runtime\\bin' }",
+  "replace": "    $bin = 'C:\\runtime\\bin'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a lane that names another GStreamer would ship its DLLs with the image's plugins"
+ },
+ {
+  "id": "lib.media-runtime-plugin-missing-stops",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "if ($missing.Count -gt 0) { throw \"GStreamer plugins missing from $source`: $($missing -join ', ').\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "the app starts without the plugin and finds no camera, because no import names it"
+ },
+ {
+  "id": "lib.media-runtime-plugin-optional-named",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "else { Write-Warning \"Optional GStreamer plugin $dll is not in $source\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a package that lost an optional codec would not say so"
+ },
+ {
+  "id": "lib.media-runtime-plugin-machine",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "if ($Arch) { $null = Assert-PeTargetMachine -Path $Path -Arch $Arch -Context 'GStreamer' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "an x64 plugin in an arm64 package loads on no device, and the closure checks only what it adds"
+ },
+ {
+  "id": "lib.media-runtime-plugin-copy-machine",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "    $files = @(Get-GStreamerPluginFile -Name $Name -OptionalName $OptionalName -Arch $Arch)\n",
+  "replace": "    $files = @(Get-GStreamerPluginFile -Name $Name -OptionalName $OptionalName)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "an arm64 package would take the image's x64 plugins, which the device cannot load"
+ },
+ {
+  "id": "lib.media-runtime-plugin-copy-stops",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "Copy-Item -LiteralPath $file -Destination $Destination -Force -ErrorAction Stop",
+  "replace": "Copy-Item -LiteralPath $file -Destination $Destination -Force",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a module does not see its caller's Stop preference, so a failed copy would only print an error"
+ },
+ {
+  "id": "lib.media-runtime-scanner-required",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw \"gst-plugin-scanner.exe is missing from the image: $file\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a package without the scanner streams no codec"
  }
 ]

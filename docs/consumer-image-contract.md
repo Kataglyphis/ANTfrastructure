@@ -1302,6 +1302,16 @@ the name `CUDAExecutionProvider` once per process before it creates a session
 (`Ort::Env::RegisterExecutionProviderLibrary`; in Rust `Environment::register_ep_library`, `ort` 2.0.0-rc.15);
 the legacy `OrtSessionOptionsAppendExecutionProvider_CUDA` bridge is gone with `GetProvider`.
 
+The shared C++ helper names it `ort_plugins::cuda`, the Rust one `CUDA`. It has no root variable, so they look
+beside the ONNX Runtime that the process loaded. The Python helper does not name it, because the wheel registers it.
+[`ort-plugins.json`](../shared/contracts/ort-plugins.json) holds name, root variable and file of each plugin a
+helper names, and each helper's test compares its rows with it.
+
+Device index N is the card that CUDA counts as N. The plugin lists the cards in the system's order, takes the card
+from the chosen device and ignores the option `device_id`. CUDA's number is `cuda_device_id` in the device's
+metadata: the C++ registry picks by it, and a Rust adapter sorts its devices by it. This is read in ORT 1.31.1's
+source, not run with two cards.
+
 ## NVIDIA's plugin TensorRT EP
 
 `:latest-nvidia` ships NVIDIA's standalone TensorRT plugin EP
@@ -1406,9 +1416,9 @@ Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
 BACKLOG CON231 step 2.
 
-The shared Python owner is `shared/python/ort_plugin_eps.py`, declared as the exact
-`ort-plugin-registration-python` asset. Give its consumer-manifest row a path inside
-the installed application package, then import that copy. The runtime-binding protocol
+The shared Python owner is `shared/python/ort_plugin_eps.py`. An installed package has no
+submodule, so the consumer's build copies the module into it, as OrchestrANT's `setup.py`
+does. The runtime-binding protocol
 keeps its library argument positional-only and marks the unused declaration with an
 underscore prefix, so strict dead-code checks can grade the shared copy without an exception.
 `register_plugin_library` uses the supplied ORT binding, not an implicit import; only a successful native call
@@ -1425,8 +1435,8 @@ provider list overrides providers already attached through session options. The
 warns about this precedence. MIGraphX registration itself queries HIP devices, so a
 GPU-less CPU path must not claim successful registration merely from module presence.
 
-The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
-`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+The native owner is `shared/native/ort_plugin_eps.hpp`, behind
+[one CMake target](../shared/native/README.md#using-them). Include the owning runtime's C API header and
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
@@ -1434,12 +1444,8 @@ It returns UTF-8 failure text and consumes failed statuses instead of entering a
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
 core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
-still wins. Missing optional modules and dangling bundle links remain distinct; fallback
-compares the queried file-status enum, allowing exact mirrors under conservative consumer
-filesystem guards. Registration and V2 attachment
-are separate from session creation and real operator placement. The compiled fake API
-suite proves policy, and a real-header object checks signatures; neither proves a new
-runtime image, packaged inference or Windows loading.
+still wins. Missing optional modules and dangling bundle links remain distinct. Registration and V2 attachment
+are separate from session creation and real operator placement.
 
 An append that must coexist with another library's registration can pass `true` as
 the final `reuse_existing` argument to `append_provider`. The default append and
@@ -1448,16 +1454,10 @@ the module and any registry-owned name/path binding first, then attaches the sel
 matching device already offered by the same environment without registering twice.
 Enumeration and append failures remain fatal. Such devices do not enter
 `registered_libraries()`: reuse neither authenticates the external factory's module
-nor proves inference, and it does not coordinate external unregistration.
+nor proves inference.
 
 `test-ort-plugin-native-mutation-controls.sh` compiles and links every external-device
-mutation before requiring a policy assertion or a lower independent check count.
-Compiler warnings, link failures, crashes and malformed reports cannot satisfy that
-control. Its own negative controls reject those outcomes and an unchanged passing
-fixture. The ordinary native suite stays separate so a failing compiler cannot mask
-a registration-policy test; both suites share the fixture compiler and result parser.
-Object compilation and linking are separate, allowing the supplied compiler cache
-to store compilation results. These fake API fixtures do not prove ORT ABI or GPU use.
+mutation before it requires a failed check, so a mutant that does not build proves nothing.
 
 The Rust policy owner is `shared/rust/ort_plugin_eps.rs`, the exact
 `ort-plugin-registration-rust` asset. Its adapter receives the owning environment, returns
@@ -1469,9 +1469,7 @@ environment and never replace a successfully registered name with another canoni
 `append_provider_reusing_external` attaches a device another library of the process already
 registered, as the native helper's `reuse_existing` does. It never records that registration as
 its own and keeps an enumeration failure an error; ordinary `append_provider` always registers.
-The prepared OxidANT adapter holds a weak environment reference and resolves its bundled module
-beside the actual loaded C API owner. Its fake-adapter tests prove policy/concurrency only;
-actual crate compilation, runtime teardown and finished-package inference remain separate checks.
+OxidANT's adapter is `crates/inference/src/ort_plugin.rs`.
 
 `shared/rust/loaded_module.rs` resolves a symbol's owning loaded file on Linux and Windows. Linux preserves filename bytes and spaces, prefers the kernel mapping link and refuses ambiguous escaped newlines in its text fallback. This locates a path; it neither authenticates mapped bytes nor retains a module lifetime. The Dart fixture loads the library relatively, changes cwd, and independently rejects an expected path naming a different existing module.
 
@@ -1494,13 +1492,14 @@ installed-bridge, package or hardware acceptance. Details and the original negat
 Repeated registration never silently changes the path behind a name. The helper
 coordinates its own calls only; it does not coordinate external unregistration.
 Fake-binding and shared-copy tests prove these policies, not native ABI compatibility,
-a working driver, operator placement or packaged inference. The consumer integrations
-and hardware profile criteria above remain required.
+a working driver, operator placement or packaged inference.
 
 ### Which module a package loads
 
 The three shared helpers look for the module in one order. A native package that registers the
-plugin with code of its own keeps the same order:
+plugin with code of its own keeps the same order. The steps name AMD's plugin; every other plugin follows them
+with the variable and the file of its row in `ort-plugins.json`. One without a variable, such as CUDA's, starts
+at step 2:
 
 1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
    else. A relative root, a root that is no directory and a missing module are errors. None of them
@@ -1545,8 +1544,8 @@ execution and actual finished GPU packages still require their own receipts.
 
 The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with the QAIRT backends
 (`libQnnHtp.so`, `libQnnGpu.so`, the HTP skels) beside it. Register it under the name
-`QNNExecutionProvider`, select the device it reports, and pass plain provider options
-(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend); run options carry the `qnn.`
+`QNNExecutionProvider` and select the device it reports. Its provider options are plain
+(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend). Run options carry the `qnn.`
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
@@ -1565,8 +1564,10 @@ own OpenVINO ([linux-accelerator-images.md](linux-accelerator-images.md#openvino
 The library is `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so`. Register
 it under the name `OpenVINOExecutionProvider` and select the device it reports (CPU, GPU or NPU).
 The calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name
-and root. `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino` on amd64, so a C or C++
-build finds `openvino.pc` and `OpenVINOConfig.cmake` without a path of its own.
+and root. On amd64 `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino`. C and C++
+builds find OpenVINO there.
+
+riscv64 has [SpacemiT's plugin](riscv64-rva23-baseline.md#using-the-plugin).
 
 ## The ort crate links the chain ONNX Runtime
 
@@ -1907,8 +1908,8 @@ cached template:
   `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
   AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
-  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
-  lacks, and AGP then tries to install it.
+  [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
+  `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
 - serious_python's downloads are skipped when their file exists. Otherwise their ETag check
   needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.

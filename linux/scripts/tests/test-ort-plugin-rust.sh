@@ -10,6 +10,20 @@ t_fixture_workspace_init work ROOT
 # A bypassed compile logs to TMPDIR; a private tree keeps that log from leaking into the run.
 t_private_tmpdir || exit 1
 rustc --edition=2021 --deny warnings --test "${ROOT}/shared/rust/tests/ort_plugin_eps_test.rs" -o "${work}/policy"
+# One tab-separated line a plugin and one line a kind of error, so the policy test needs no JSON reader.
+"${PREFLIGHT_PYTHON:-python3}" -I - "${ROOT}/shared/contracts/ort-plugins.json" "${work}/errors.tsv" >"${work}/plugins.tsv" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    contract = json.load(source)
+plugins = contract["plugins"]
+for plugin in plugins:
+    print("\t".join(plugin[key] or "" for key in ("name", "root_variable", "linux", "windows")))
+cuda = next(plugin for plugin in plugins if "no_kernel_errors" in plugin)
+with open(sys.argv[2], "w", encoding="utf-8", newline="\n") as texts:
+    texts.write("\t".join(cuda["no_kernel_errors"]) + "\n" + contract["already_registered_error"] + "\n")
+PY
 ORT_PLUGIN_TEST_ROOT="${work}" "${work}/policy" --nocapture >"${work}/normal.log" 2>&1
 cat "${work}/normal.log"
 t_case 'compiled Rust assertions execute without skips'
@@ -19,6 +33,11 @@ status=0
 ORT_PLUGIN_TEST_ROOT="${work}" ORT_PLUGIN_FAIL_CONTROL=1 "${work}/policy" --exact negative_control >"${work}/control.log" 2>&1 || status=$?
 t_assert_eq 101 "${status}"
 t_assert_grep "${work}/control.log" 'negative assertion control'
+# `policy` ends here: the parts below need Linux and Dart, the plugin's own rules do not.
+if [ "${1:-}" = policy ]; then
+  t_summary
+  exit
+fi
 t_case 'loaded module lookup uses the actual file and preserves path bytes'
 rustc --edition=2021 --deny warnings --test "${ROOT}/shared/rust/loaded_module.rs" -o "${work}/module-tests"
 "${work}/module-tests" --nocapture > "${work}/module.log" 2>&1

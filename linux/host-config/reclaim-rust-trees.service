@@ -1,0 +1,10 @@
+[Unit]
+Description=Rust build trees on a short Windows drive (docs/automatic-reclaim.md)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:@NERDCTL_PREFIX@/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env bash @HUB_ROOT@/linux/host-config/reclaim-build-space.sh --rust-trees-only
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=30min

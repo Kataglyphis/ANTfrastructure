@@ -296,6 +296,14 @@
   "why": "the runtime stage must fail, and say so, when the android pins cannot be threaded"
  },
  {
+  "id": "cross-build.runtime-pulls-no-parent",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  local -a helper_args\n  cross_stage_assemble_runtime_helper_args helper_args\n",
+  "replace": "  local -a helper_args\n  run \"${NERDCTL_BIN}\" pull \"$(cross_android_tag amd64)\"\n  cross_stage_assemble_runtime_helper_args helper_args\n",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "a local copy of the android image costs a download and tens of GB, and no build step reads it"
+ },
+ {
   "id": "cross-build.resume-check-knows-the-end",
   "target": "linux/scripts/build-cross-chain.sh",
   "find": "  ancestry_assert_chain \"${FROM_STAGE}\" \"${TARGET_ARCHES}\" \"${TO_STAGE}\" \\\n",

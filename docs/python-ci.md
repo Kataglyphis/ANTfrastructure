@@ -632,18 +632,14 @@ with `-RepoRoot` set to the mount. The driver runs the Linux lane's four steps, 
 1. **pytest per leg**, each leg in its own venv, synced `--locked` when `uv.lock` exists. The
    benchmarks in `bench/` only warn here; the Linux lane gates on them. A leg with no extras of its own that
    `EXPERIMENTAL_PYTHON_VERSIONS` lists (default: the pin's X.Yt) may fail without failing the run.
-   Leg selection and its per-leg failure policy run in one helper; the settings fixture checks
-   the selected legs, extras and test invocation together.
 2. **`Invoke-CiStaticAnalysis.ps1`**, which gates.
 3. **`DataLocks`**, each fetched beside itself by the hub's `fetch-data-lock.py`
    ([`data-repositories.md`](data-repositories.md#the-hubs-fetcher)), then **`Invoke-CiPackaging.ps1`**.
 4. **`Invoke-FreeThreadedWheelTests.ps1`**, the tests on the installed cp3XYt wheel
    (§ The suite on the installed wheel), which gates.
 
-The pipeline, packaging and installed-wheel drivers finish through
-`Complete-CiBuildSession` in `WindowsBuild.Common`: it writes the summary,
-closes the log and returns whether a fatal step failed. Each driver exits 1
-for that verdict. The static-analysis driver keeps its separate
+The pipeline, packaging and installed-wheel drivers end in `Complete-CiBuildSession`
+(`WindowsBuild.Common`), which writes the summary, and exit 1 when a fatal step failed. The static-analysis driver keeps its separate
 `Assert-BuildGates` check.
 
 A repo keeps its values in `scripts\windows\python-ci.psd1`, under the driver's parameter names. A
@@ -669,6 +665,7 @@ parameter on the command line wins; a key that is no parameter fails the run.
 | `TestPaths` | `test-paths` | the project's `testpaths` |
 | `StaticAnalysisPythonVersion`, `PackagingPythonVersion` | `static-analysis-python-version`, `packaging-python-version` | the pin |
 | `ExtraPaths`, `BanditExcludes` | `STATIC_ANALYSIS_EXTRA_PATHS`, `BANDIT_EXCLUDES` | § The static-analysis knobs |
+| `BinaryWheelSource` | — | `sdist`; § What a binary wheel is built from |
 | `DataLocks` | the repo's `ci_packaging.sh` wrapper | nothing is fetched |
 
 To run it by hand, start it from the repo root inside `:winamd64`:
@@ -679,9 +676,7 @@ replaced by stand-ins that record each call.
 The Windows free-threaded wheel-test driver scopes suite environment variables
 through `Invoke-WithProcessEnvironment`. Absent, empty and configured parent
 values are restored after success, failed setup or a thrown test command, while
-location and native test status retain their existing policy. Shared Linux helper
-lookup lives in `WindowsPythonWheel.Common`; UV's ORT census uses that resolver
-with the same repository-first and copied-image fallback paths.
+location and native test status retain their existing policy.
 
 ## The sdist compiler
 
@@ -805,24 +800,28 @@ Linux does the same since 2026-10-07: `:latest` names its twin store, `/opt/whee
 An image without the variable still refuses the leg on the ABI, and the runtime smoke's `FT-STORE`
 gate fails it. Test: `linux/scripts/tests/test-uv-chain-ort.sh`.
 
-**uv downloads nothing for a `+gil` request**, so a version the host lacks is installed first.
-OmniAccelerANT's 3.12 venv (its CMake format gate) stopped with `No interpreter found for
-Python 3.12+gil in managed installations, search path, or registry` (2026-10-01). Like Linux's
-`uv_ensure_python_available`, `New-UvProjectEnvironment` now asks `uv python find` first; when
+uv downloads nothing for a `+gil` request, so a version the host lacks is installed first. Like Linux's
+`uv_ensure_python_available`, `New-UvProjectEnvironment` asks `uv python find` first; when
 nothing is found it runs `uv python install X.Y`, which installs the GIL build, then creates the
-`+gil` venv. Measured in `:winamd64`: 3.12 is installed and its venv is a GIL 3.12.14; 3.14 still
-takes the image's own `C:\temp\cpython`, with no download.
+`+gil` venv. The pinned X.Y still takes the image's own `C:\temp\cpython`, with no download.
 
 `uv build` is a second door into the same trap: it discovers its own interpreter and ignores the
 venv, so `Invoke-CiPackaging.ps1` and `ci_packaging.sh` pass it the same `--python X.Y+gil`. Without
-that flag, OrchestrANT's only Windows binary wheel was `cp3XY-cp3XYt` (2026-10-01), which the app
-bundle's GIL runtime could not install.
+that flag the only Windows binary wheel is `cp3XY-cp3XYt`, which an app bundle's GIL runtime cannot install.
 
 The GIL interpreter `uv build` then finds is the image's in-tree build
 (`C:\temp\cpython\PCbuild\amd64`). Its `python315.lib` sits beside `python.exe`, not in a `libs\`
 directory, the only place setuptools looks: the Cython link failed with `LNK1104: python314.lib`.
-The free-threaded download had hidden this, because it is a regular install. So the binaries step
-puts the interpreter's directory on `LIB` whenever a `python3*.lib` sits there.
+So the binaries step puts the interpreter's directory on `LIB` whenever a `python3*.lib` sits there.
+
+### What a binary wheel is built from
+
+`uv build` with no flag builds the wheel from the unpacked sdist. A native part the sdist does not
+carry, such as a Rust module over a submodule, is then missing without an error.
+`-BinaryWheelSource checkout` builds the two native binary wheels from the checkout instead. The
+default is `sdist`. The pure `py3-none-any` wheel always comes from the sdist, because a native part
+would give it a platform tag. The arm64 cross lane ignores the setting. Test:
+`windows/scripts/tests/PythonCiPackaging.Tests.ps1`.
 
 ## Two wheels: GIL and free-threaded
 

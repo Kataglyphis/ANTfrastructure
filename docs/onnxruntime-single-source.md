@@ -37,12 +37,13 @@ The chain build is `/usr/local/lib/onnxruntime-cpu` and its wheel. GPU variants 
 - A file that defines `OrtGetApiBase` (ELF dynamic symbol, PE export) is ORT under any name.
 - Every EP that has a plugin is the plugin, on both lanes. The nvidia variant's CUDA EP is the ORT
   GPU build with `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON`, under the same module name. The in-tree
-  module exports the two plugin entry points too, so only its `GetProvider` bridge tells them
+  module exports both plugin entry points too: only its `GetProvider` bridge tells them
   apart. `assert_onnx_cuda_plugin_ep`, the GPU verify stage and `gpu_cuda_plugin_verdict` read it.
 - The nvidia variant's TensorRT EP is NVIDIA's plugin (`37-build-tensorrt-plugin-ep.sh`,
   `/usr/local/lib/onnxruntime-ep-tensorrt`, `ORT_TENSORRT_EP_ROOT`, G2 + census contract).
 - amd64's OpenVINO EP is Intel's plugin over the CPU prefix and `/opt/openvino`
   (`38-build-openvino-plugin-ep.sh`, `ORT_OPENVINO_EP_ROOT`, G2 + census contract).
+- riscv64's SpacemiT EP is SpacemiT's plugin (`39-build-spacemit-plugin-ep.sh`, `ORT_SPACEMIT_EP_ROOT`).
 - The ORT CPU verify stage refuses an in-tree `libonnxruntime_providers_openvino.so`.
 - The rocm variant's MIGraphX EP is AMD's plugin over the CPU prefix. The rocm variant has no ORT
   GPU build.
@@ -53,8 +54,8 @@ The chain build is `/usr/local/lib/onnxruntime-cpu` and its wheel. GPU variants 
   symbols and `pipefail` fails `readelf`
   ([the plugin pages](linux-accelerator-images.md#the-cuda-plugin-ep)).
 - Qualcomm's plugin QNN EP (`36-build-qnn-plugin-ep.sh`, arm64) is the chain's build of
-  Qualcomm's ORT fork. It is built from the pinned tag tarball with `--ort_home` over the chain
-  prefix, and it is a census root, never a downloaded wheel or archive. The ORT CPU build carries
+  Qualcomm's ORT fork, from the pinned tag tarball with `--ort_home` over the chain
+  prefix. It is a census root, never a download. The ORT CPU build carries
   no in-tree QNN EP ([qnn-linux.md](qnn-linux.md#the-plugin-ep)).
 - A package that keeps an ORT module unpatched (AMD's plugin, byte for byte the image's) states
   its launcher's library path to the bundle census:
@@ -102,12 +103,13 @@ and the PyPI GPU wheel carries `N:\_work\1\s`. Two consequences:
   without DirectML, so a name-and-version check cannot tell it from the chain
   wheel. The guards compare bytes.
 
-**The census (G1, G6) reads a whole source-file path, not the directory**
-(since 2026-09-24). A fingerprint is `onnxruntime/core/` or
+**The census (G1, G6) reads a whole source-file path, not the directory**.
+A fingerprint is `onnxruntime/core/` or
 `onnxruntime/contrib_ops/`, then a path ending in `.cc`, `.cpp`, `.cxx`, `.c`,
-`.h`, `.hpp`, `.inc`, `.cu` or `.cuh`, then a NUL byte. That is the shape
-`__FILE__` leaves in a binary. Before, the directory alone counted, and that
-failed OmniAccelerANT's Linux lane (run 35928030957, x64 and arm64):
+`.h`, `.hpp`, `.inc`, `.cu` or `.cuh`, then a NUL byte. That is what
+`__FILE__` leaves in a binary; [`ChainOnnxRuntime.cmake`](chain-onnxruntime-in-cmake.md)
+asks CMake builds for it. Before, the directory alone counted, and that
+failed OmniAccelerANT's Linux lane:
 
 - OxidANT's loader (`ort_runtime.rs`) keeps `/opt/onnxruntime/onnxruntime/core/`
   as a string, because it looks for that fingerprint in the ORT file it loads.
@@ -598,8 +600,8 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`),
-and the consumers below at their next pin.
+`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`) and
+OxidANT's `crates/core/tests/usable_cpus.rs`. The others below use these.
 
 | Consumer | Where | Since |
 | --- | --- | --- |

@@ -28,6 +28,8 @@
     Invoke-CiStaticAnalysis.ps1's -ExtraPaths (STATIC_ANALYSIS_EXTRA_PATHS).
 .PARAMETER BanditExcludes
     Invoke-CiStaticAnalysis.ps1's -BanditExcludes; empty keeps its default.
+.PARAMETER BinaryWheelSource
+    Invoke-CiPackaging.ps1's -BinaryWheelSource; empty keeps its default.
 .PARAMETER DataLocks
     Repo-relative data locks (a models.lock) the hub's fetch-data-lock.py fetches beside themselves before packaging.
 .PARAMETER StaticAnalysisScript
@@ -50,6 +52,7 @@ param(
     [string[]]$ExtraPaths = @(),
     [string]$BanditExcludes = '',
     [string]$PackagingPythonVersion = '',
+    [ValidateSet('', 'sdist', 'checkout')][string]$BinaryWheelSource = '',
     [string[]]$DataLocks = @(),
     [string]$LogDir = 'logs',
     [switch]$StopOnError,
@@ -165,7 +168,7 @@ try {
                 $python = Find-UvPython -Request (Get-UvPythonRequest -Version $version)
                 Invoke-BuildExternal -Context $context -File $python -Parameters @('-I', $fetcher, '--lock', (Join-Path $repoRoot $lock)) | Out-Null
             }
-            Invoke-ChildDriver $PackagingScript ([ordered]@{ RepoRoot = $repoRoot; PythonVersion = $PackagingPythonVersion })
+            Invoke-ChildDriver $PackagingScript ([ordered]@{ RepoRoot = $repoRoot; PythonVersion = $PackagingPythonVersion; BinaryWheelSource = $BinaryWheelSource })
         } | Out-Null
 
         # pyproject.toml's [tool.antfrastructure.free-threaded-wheel-tests] opts in; without it the step logs a skip.

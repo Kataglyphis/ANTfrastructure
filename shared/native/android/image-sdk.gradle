@@ -1,0 +1,37 @@
+// Copyright (c) 2026 Kataglyphis
+// SPDX-License-Identifier: MIT
+// Puts every Android module of an app on the SDK parts the family's image ships: docs/addon-images.md#an-app-builds-on-the-images-sdk-parts
+
+def pins = new File(buildscript.sourceFile.parentFile, '../../../linux/scripts/01-core/versions.env')
+// The image exports these names; anywhere else this checkout's own pins answer.
+def pin = { String name ->
+    def value = System.getenv(name) ?: pins.readLines('UTF-8').find { it.startsWith(name + '=') }?.substring(name.length() + 1)
+    if (!value) {
+        throw new GradleException("image-sdk.gradle: ${name} is neither in the environment nor in ${pins.canonicalPath}")
+    }
+    return value
+}
+
+// Google names the platform 37.0; the Android plugin takes the API level.
+def compileSdk = pin('ANDROID_EXTRA_COMPILE_SDK').tokenize('.').first() as int
+def buildTools = pin('ANDROID_EXTRA_BUILD_TOOLS')
+def ndk = pin('ANDROID_NDK_VERSION')
+// For the modules that name a CMake version or an ABI themselves.
+rootProject.ext.kataglyphisCmake = pin('ANDROID_CMAKE_VERSION')
+rootProject.ext.kataglyphisAbi = pin('ANDROID_TARGET_ABI')
+
+subprojects {
+    afterEvaluate {
+        def android = extensions.findByName('android')
+        if (android == null) {
+            return
+        }
+        android.compileSdkVersion(compileSdk)
+        android.buildToolsVersion = buildTools
+        android.ndkVersion = ndk
+        // A CMake build otherwise asks for the Android plugin's default version, which the image lacks.
+        if (android.externalNativeBuild.cmake.path != null) {
+            android.externalNativeBuild.cmake.version = rootProject.ext.kataglyphisCmake
+        }
+    }
+}

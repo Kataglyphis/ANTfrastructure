@@ -7,6 +7,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../01-core/logging.sh"
 # shellcheck source=check-ort-provenance.sh
 source "${SCRIPT_DIR}/check-ort-provenance.sh"
+# shellcheck source=glibc-sonames.sh
+source "${SCRIPT_DIR}/glibc-sonames.sh"
 
 # --beside keeps the executable's directory (as <name>.bin): /proc/self/exe names the loader, and Flutter finds data/ there.
 BESIDE=false
@@ -14,18 +16,25 @@ EXTERNAL_LIBRARY_PATH=false
 PRESERVE_BYTES=false
 GCC_UNWINDER=false
 LIBRARY_PATH=""
+DEFAULT_ENV=()
+UNSET_ENV=()
 while :; do
   case "${1:-}" in
     --beside) BESIDE=true; shift ;;
     --external-library-path) EXTERNAL_LIBRARY_PATH=true; shift ;;
     --preserve-bytes) PRESERVE_BYTES=true; shift ;;
     --gcc-unwinder) GCC_UNWINDER=true; shift ;;
+    # Both become launcher code, so a value holds only characters that Bash takes literally.
+    --default-env) [[ "${2:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./:,+@%=-]+$ ]] || err "--default-env needs NAME=VALUE without spaces or shell characters, not '${2:-}'"
+      DEFAULT_ENV+=("$2"); shift 2 ;;
+    --unset-env) [[ "${2:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || err "--unset-env needs a variable name, not '${2:-}'"
+      UNSET_ENV+=("$2"); shift 2 ;;
     --library-path) LIBRARY_PATH="${2:?--library-path needs DIR[:DIR...], relative to the bundle}"; shift 2 ;;
     *) break ;;
   esac
 done
 if [ $# -lt 3 ]; then
-  printf 'usage: %s [--beside] [--external-library-path] [--preserve-bytes] [--gcc-unwinder] [--library-path DIR[:DIR...]] BUNDLE LIB-DIR EXECUTABLE...\n' "$0" >&2
+  printf 'usage: %s [--beside] [--external-library-path] [--preserve-bytes] [--gcc-unwinder] [--library-path DIR[:DIR...]] [--default-env NAME=VALUE]... [--unset-env NAME]... BUNDLE LIB-DIR EXECUTABLE...\n' "$0" >&2
   exit 2
 fi
 BUNDLE="$(realpath -m "$1")"
@@ -44,9 +53,23 @@ if [ "${GCC_UNWINDER}" = true ]; then
   [ -f "${LIB_DIR}/libgcc_s.so.1" ] && [ ! -L "${LIB_DIR}/libgcc_s.so.1" ] || err "--gcc-unwinder needs a regular ${LIB_DIR}/libgcc_s.so.1"
 fi
 
-# glibc's own libraries; python-app-closure.sh leaves all of them to the system, so they come from here.
-GLIBC_SONAMES=(libc.so.6 libm.so.6 libmvec.so.1 libpthread.so.0 libdl.so.2 librt.so.1 libresolv.so.2
-  libutil.so.1 libanl.so.1 libnss_files.so.2 libnss_dns.so.2)
+# The closure leaves all of glibc to the system, so it comes from here.
+glibc_sonames GLIBC_SONAMES || err "the names of glibc's libraries cannot be read"
+
+# The launcher's environment lines: a default yields to the user's value, an unset variable never reaches the program.
+ENV_SETUP=""
+# The launcher's own variables, PATH, through which it finds sed, and what Bash lets nobody change.
+LAUNCHER_ENV=" here host_glibc host_major host_minor external_library_path external_library_dirs external_library_dir PATH UID EUID PPID SHELLOPTS BASHOPTS BASH_VERSINFO "
+for name in "${UNSET_ENV[@]}" "${DEFAULT_ENV[@]%%=*}"; do
+  [[ "${LAUNCHER_ENV}" != *" ${name} "* ]] || err "the launcher needs ${name} itself: it cannot be unset or given a default"
+done
+if [ "${#UNSET_ENV[@]}" -gt 0 ]; then ENV_SETUP+=$'\n'"unset ${UNSET_ENV[*]}"; fi
+for pair in "${DEFAULT_ENV[@]}"; do
+  name="${pair%%=*}"
+  [[ " ${UNSET_ENV[*]} " != *" ${name} "* ]] || err "${name} cannot be both unset and given a default"
+  [[ "${ENV_SETUP}" != *$'\n'"export ${name}="* ]] || err "${name} is given two defaults"
+  ENV_SETUP+=$'\n'"export ${name}=\"\${${name}:-${pair#*=}}\""
+done
 
 interpreter() { readelf -l "$1" | sed -n 's/.*Requesting program interpreter: \(.*\)]$/\1/p'; }
 glibc_version() { "$1" --version 2>/dev/null | sed -n '1s/.*release version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p'; }
@@ -91,6 +114,8 @@ for rel in "${EXES[@]}"; do
     unwinder=false
     grep -q '^# The bundled libgcc_s unwinder is preloaded\.$' "${exe}" && unwinder=true
     [ "${GCC_UNWINDER}" = "${unwinder}" ] || err "${rel} has a different unwinder policy; restage the executable"
+    environment="$(sed -nE '/^(unset [A-Za-z_]|export ([A-Za-z_][A-Za-z0-9_]*)="\$\{\2:-)/p' "${exe}")"
+    [ "${ENV_SETUP#$'\n'}" = "${environment}" ] || err "${rel} has different environment lines; restage the executable"
     info "  ${rel}: already a launcher"
     continue
   fi
@@ -162,7 +187,7 @@ EXTERNAL
   cat > "${exe}" <<LAUNCHER
 #!/bin/bash
 # Starts ${name} with the host's glibc when it is ${major}.${minor} or newer, else with the bundled loader and glibc.${byte_policy}
-here="\$(cd -- "\$(dirname -- "\$(readlink -f -- "\$0")")" && pwd)"${external_setup}
+here="\$(cd -- "\$(dirname -- "\$(readlink -f -- "\$0")")" && pwd)"${ENV_SETUP}${external_setup}
 # Not read < <(...): that child would outlive the exec below as a stray child of the program (Python's forkserver warns).
 host_glibc="\$("${interp}" --version 2>/dev/null | sed -n '1s/.*release version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')"
 read -r host_major host_minor <<< "\$host_glibc"

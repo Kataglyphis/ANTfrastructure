@@ -15,7 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import license_obligations as lo
-from deps_table import load_deps_metadata, read_dependency_versions, resolve_dep_version
+from deps_table import (
+    CATALOGUE_PATH,
+    load_deps_metadata,
+    read_dependency_versions,
+    resolve_dep_version,
+)
+from strict_json import loads as strict_loads
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VERSIONS_ENV = REPO_ROOT / "linux/scripts/01-core/versions.env"
@@ -25,7 +31,8 @@ OUT_FILE = OUT_DIR / "sbom-curated.spdx.json"
 SPDX_VERSION = "SPDX-2.3"
 DOC_NAME = "ANTfrastructure-curated"
 
-# SPDX requires non-listed licence ids to be declared; these are license_obligations.py's two coarse buckets.
+LICENSE_REF = re.compile(r"LicenseRef-[\w.-]+")
+# The texts of license_obligations.py's two coarse buckets.
 EXTRACTED = {
     "LicenseRef-Proprietary-EULA": (
         "Proprietary vendor EULA (NVIDIA CUDA/cuDNN/TensorRT, Microsoft Visual Studio Build "
@@ -39,6 +46,19 @@ EXTRACTED = {
         "single licence over it."
     ),
 }
+
+
+def license_texts(packages: list[dict]) -> dict[str, str]:
+    """SPDX wants the text of each id outside its list: a bucket's from above, or a library's from the native license catalogue."""
+    used = {ident for package in packages for ident in LICENSE_REF.findall(package["licenseDeclared"])}
+    components = strict_loads(CATALOGUE_PATH.read_text(encoding="utf-8"))["components"]
+    stored = {ident: part["texts"] for component in components for part in component.get("parts", [])
+              for ident in used.intersection(LICENSE_REF.findall(part["spdx"]))}
+    texts = EXTRACTED | {ident: "\n".join((CATALOGUE_PATH.parent / "texts" / path).read_text(encoding="utf-8") for path in paths)
+                         for ident, paths in stored.items()}
+    if used - set(texts):
+        raise KeyError(f"no text for {', '.join(sorted(used - set(texts)))}: add it to EXTRACTED or to a part in {CATALOGUE_PATH.name}")
+    return {ident: texts[ident] for ident in sorted(used)}
 
 
 def parse_versions_env() -> dict[str, str]:
@@ -142,7 +162,7 @@ def build_document(versions: dict[str, str]) -> dict:
         },
         "hasExtractedLicensingInfos": [
             {"licenseId": lid, "extractedText": text, "name": lid}
-            for lid, text in sorted(EXTRACTED.items())
+            for lid, text in license_texts(packages).items()
         ],
         "packages": packages,
         "relationships": relationships,

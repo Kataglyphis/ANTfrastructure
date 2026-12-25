@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.wsl-task-by-name",
+  "target": "windows/scripts/modules/WindowsWslTask.Common.psm1",
+  "find": "$_.Name -ceq $Name",
+  "replace": "$_.Name",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.WslTask.Tests.ps1 -ResultFile logs/wsl-task-mutation.json",
+  "why": "starting the wrong SYSTEM task would defragment instead of restarting the service"
+ }
+]

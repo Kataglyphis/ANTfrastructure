@@ -390,5 +390,13 @@
   "replace": "    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-chrome-for-testing.sh\nRUN true\n",
   "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
   "why": "every step after Chrome's is rebuilt by a Chrome bump, and the old order test compared two sorted line numbers"
+ },
+ {
+  "id": "lib.spacemit-ep-package-env",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV ORT_SPACEMIT_EP_ROOT=${SMT_ON:+/usr/local/lib/onnxruntime-ep-spacemit}",
+  "replace": "ENV ORT_SPACEMIT_EP_ROOT=",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "consumers register the plugin through this variable"
  }
 ]

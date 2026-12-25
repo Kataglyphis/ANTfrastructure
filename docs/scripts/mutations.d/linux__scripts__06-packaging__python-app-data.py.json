@@ -30,5 +30,13 @@
   "replace": "        if False:\n",
   "test": "bash linux/scripts/tests/test-python-app-data.sh",
   "why": "a lock row has no 'from'; treated as a plain row it copies nothing the lock names"
+ },
+ {
+  "id": "packaging.python-app-catalogue-row-fails",
+  "target": "linux/scripts/06-packaging/python-app-data.py",
+  "find": "            if stage_license_texts([item[\"catalogue\"], str(Path(bundle) / item[\"to\"]), \"--platform\", \"linux\"]):\n                return 1\n",
+  "replace": "            stage_license_texts([item[\"catalogue\"], str(Path(bundle) / item[\"to\"]), \"--platform\", \"linux\"])\n",
+  "test": "bash linux/scripts/tests/test-python-app-data.sh",
+  "why": "a bundle would ship without the license texts of a component that the catalogue lacks"
  }
 ]

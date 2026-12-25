@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.spacemit-ep-riscv64-only",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/39-build-spacemit-plugin-ep.sh",
+  "find": "    riscv64) ;;\n    *) plugin_ep_skip",
+  "replace": "    riscv64|arm64) ;;\n    *) plugin_ep_skip",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "off riscv64 the build must only leave the empty tree"
+ },
+ {
+  "id": "lib.spacemit-ep-unlisted-dependency",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/39-build-spacemit-plugin-ep.sh",
+  "find": "  mv \"${out}\" \"${deps}\"\n",
+  "replace": "  cat \"${out}\" >> \"${deps}\"\n",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "a dependency that is not in the table must have no address, or the build downloads it unpinned"
+ },
+ {
+  "id": "lib.spacemit-ep-run-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/39-build-spacemit-plugin-ep.sh",
+  "find": "\\[\\$ORIGIN\\]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "a run path that names the build folder finds no libspert.so.1 in the image"
+ }
+]

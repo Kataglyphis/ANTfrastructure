@@ -8,6 +8,7 @@ eval "$(t_fn_src "${BUILD}/37-build-tensorrt-plugin-ep.sh" trtep_closure_report)
 eval "$(t_fn_src "${BUILD}/37-build-tensorrt-plugin-ep.sh" trtep_closure_ok)"
 eval "$(t_fn_src "${BUILD}/35-build-migraphx-plugin-ep.sh" mgxep_closure_ok)"
 eval "$(t_fn_src "${BUILD}/35-build-migraphx-plugin-ep.sh" plugin_ep_closure_links)"
+eval "$(t_fn_src "${BUILD}/35-build-migraphx-plugin-ep.sh" plugin_ep_dynamic_has)"
 WORK="$(t_mktemp -d)"
 mkdir -p "${WORK}/runtime space"
 : > "${WORK}/runtime space/loader"

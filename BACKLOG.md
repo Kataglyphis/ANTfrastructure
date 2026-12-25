@@ -839,9 +839,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       runs and its sysconfig `AR` exists. Left:
       1. `:latest-rocm` `05518138…` is on 3.15.0: OrchestrANT run 41491524238's x64 job pulled that digest and installed
          `onnxruntime_migraphx-1.31.0-cp315` with `ORT-CENSUS PASS`. Left: relocation. That job still takes the standalone
-         Python (OrchestrANT `linux-gpu-inventory.yml:115`); prove the image's interpreter relocates by the normal consumer
-         bundle path, and recheck OrchestrANT's notice inventory against its native closure. Do not suppress the notice
-         check. That job turns the free-threaded wheel off, so it does not read the twins.
+         Python (`app-python-runtime` in OrchestrANT's `linux-gpu-inventory.yml`); prove the image's interpreter
+         relocates by the normal consumer bundle path, and recheck OrchestrANT's notice inventory against its native
+         closure. Do not suppress the notice check. That job turns the free-threaded wheel off, so it does not read the twins.
       2. Retain explicit per-ABI wheel/store verdicts on foreign arches; the x64 consumer runs
          do not prove every arm64/riscv64 wheel or free-threaded leg.
       3. PGO on arm64 needs a native arm64 toolchain build; cross arches currently get LTO alone.
@@ -2288,10 +2288,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
-      builds its registration so that CUDA is one more row.
-      (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
-      `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
-      until one does.
+      builds its registration so that CUDA is one more row. OxidANT registers it since its #191. The shared C++ and
+      Rust helpers name it since 2026-12-25, which AccelerANTgine's C++ needs for its own move.
+      (g) **The runner. Settled 2026-12-25:** no repository waits for one. The by-hand run is the acceptance and
+      files a receipt ([how](docs/gpu-hand-receipts.md)).
       (h) **Stale text.** `docs/linux-accelerator-images.md` 322-330 still has the runtime gate checking that ORT
       lists `MIGraphXExecutionProvider` and `TensorrtExecutionProvider`, and its line 189 uses `${ORT_GPU_DIR}`,
       which nothing defines; `docs/consumer-image-contract.md` 1114-1116 points every GPU consumer at
@@ -2439,19 +2439,14 @@ uses today. All numbers are from the owner's board:
 [k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md) and
 [camera-performance.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/camera-performance.md).
 
-- [ ] **CON370 — SpacemiT's ONNX Runtime plugin in the riscv64 image, off by default** [L, ★★★].
-      [`spacemit-com/spacemit-ep`](https://github.com/spacemit-com/spacemit-ep) (MIT) is a plugin EP for ONNX Runtime
-      1.31.1 and later. A hand build of 2.1.0-a4 takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to
-      43 ms with the board's `libspine_tcm.so`, at the same accuracy. The riscv64 `:latest`'s own ONNX
-      Runtime (`67c2bed89012`) gives the same time and the same boxes as SpacemiT's package. Steps:
-      1. A build script beside `38-build-openvino-plugin-ep.sh`, riscv64 only, source and toolchain pinned by commit and
-         sha256, with a census row and a smoke check that the plugin registers. No device is needed for that check.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. It stays off until CON373 passes.
-      What a build needs, read from its source at 2.1.0-a5:
-      - SpacemiT's own GCC (`spacemit-com/toolchain` v1.2.4). Its kernels use `smt.vfwmadot`, which our clang and binutils
-        do not know. `-DONNXRUNTIME_INSTALL_DIR` points it at the chain's ONNX Runtime; without it the build downloads one.
-      - `libspert.so.1` 0.7.6. SpacemiT publishes this library as a finished file under MIT, without its source. It holds
-        mimalloc without mimalloc's notice, so the image would add that text. Shipping it is the owner's decision.
+- [ ] **CON370 — SpacemiT's ONNX Runtime plugin: the published image and the consumers** [M, ★★★].
+      The media stage `onnxruntime-ep-spacemit` builds
+      [the plugin](docs/riscv64-rva23-baseline.md#the-onnx-runtime-plugin-for-the-k3s-ai-cores) since 2026-12-25. The
+      owner decided that day to ship it with SpacemiT's finished `libspert.so.1`, off by default. A hand build of the same
+      commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
+      `libspine_tcm.so`, at the same accuracy. Left:
+      1. A chain run that publishes the image.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
@@ -2468,8 +2463,9 @@ uses today. All numbers are from the owner's board:
       ObservANT encodes each viewer's video in software. With three GStreamer patches `webrtcsink` uses the K3's video unit
       instead, and a viewer costs 0.3 of a core instead of 0.9 (measured with the patched plugin in the published image,
       [records 146 to 148](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
-      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3, and the
-      two unfiled patches go to GStreamer once the owner agrees. Done when that package shows the lower cost.
+      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3. The two
+      unfiled patches stay ours: GStreamer refuses merge requests and texts written with AI, so only the owner can propose
+      them there, in their own words. Done when that package shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
@@ -3128,10 +3124,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
          `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
-      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
-         `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
-         NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the
-         uninstaller removes), then the CMake repos.
+      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (its installer module is in the hub
+         as `WindowsAppFolder.Common`, and `Install-Wix.ps1` installs the pinned WiX on a runner; left: the pinned
+         NSIS there, and ObservANT's hooks, which add a local-subnet firewall rule and an all-users Startup shortcut
+         that the uninstaller removes), then the CMake repos.
       Open for the owner: nothing. The owner answered all five questions on 2026-11-24 (see Decided):
       - ~~whether the x64 setup refuses to run on ARM64 or only warns~~: it refuses.
       - ~~whether test-signed setups go into a Release~~: yes, at once, against the recommendation.

@@ -628,19 +628,16 @@ driven by the `WindowsMsix.Common`, `WindowsMsix.Signing` and `WindowsWebDav.Com
 - **Signing:** `Invoke-MsixPackage -Sign -SigningRoot <repo root>` signs with the `*.pfx` it finds
   in that directory (not recursively; the family keeps it there, gitignored) and
   `MSIX_PFX_PASSWORD`. `-Sign` without `-SigningRoot` throws before anything is staged.
-- **A failed signing only warns**, so a package that must install passes `-RequireSignature` (with
-  `-SignerSubject` for the manifest's publisher): it throws when the MSIX comes out unsigned, or
+- **A failed signing only warns.** A package that must install passes `-RequireSignature`, with
+  `-SignerSubject` for the manifest's publisher. It throws when the MSIX comes out unsigned, or
   signed by another subject.
 - **A throwaway certificate for a test signature** comes from `New-TestSigningCertificate`
   (`WindowsMsix.Signing`): in memory, no certificate store touched, the `.pfx` optionally
   protected with `-Password`. `certificates/GenerateCertificateMSIX.ps1` stays the manual tool for
   a long-lived, AES-protected developer certificate.
-- **An MSI** built from the project's own `.wxs` goes through `Invoke-MsiPackage`
-  (`WindowsMsix.Common`). It runs `wix build` with `Version`, `ExeSource`,
-  `LicenseRtf`, `ProductName` and `Manufacturer` as preprocessor variables. With `-PayloadFiles`
-  it also writes a fragment for `<ComponentGroupRef Id='PayloadFiles'/>`, one component per file.
-- **An NSIS setup** goes through `Invoke-NsisPackage` (`WindowsNsis.Common`), see
-  [NSIS setups](#nsis-setups). A CMake repo builds both with CPack instead.
+- **An MSI and an NSIS setup** each have one source in the hub, and a project has none of its own:
+  [Build a Windows MSI](msi-packages.md), [NSIS setups](#nsis-setups) (`WindowsNsis.Common`). A CMake
+  repo builds both with CPack instead.
 
 ### NSIS setups
 
@@ -773,10 +770,9 @@ normalised 2026-08-11, WebDavClient checked 2026-09-25): lowercase `scripts/`, w
 and `scripts/windows/container/` for scripts that run inside the Windows image, not on the host
 (OxidANT's `Invoke-StevedoreBuild` callees). Two repos used `Scripts/` + `Scripts/Windows/` until
 that sweep; use lowercase in a new consumer, there is no per-repo casing rule to look up. Two
-exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, with the
-bootstrap and Git mode companion at `scripts/lib/`, with both paths declared in
-`.antfrastructure-shared.manifest`. ANThology keeps its `find-hub.sh` candidate priority and uses
-the copied bootstrap for a missing hub on a real Renovate apply.
+exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, and ANThology's
+Dart checks lie there too. Both hold the bootstrap and its Git mode companion at `scripts/lib/`, with
+both paths declared in `.antfrastructure-shared.manifest`.
 
 **Bash filenames are kebab-case everywhere except OrchestrANT** (measured 2026-09-14). There the
 four `ci_*.sh` wrappers mirror the hub's own snake_case drivers under
@@ -786,29 +782,30 @@ rest" and was wrong about OxidANT and AccelerANTgine, both kebab. That exception
 directory rename it buys no structural consistency, and renaming every script would churn history
 for a purely lexical preference. Match the repo you are in.
 
-`set -euo pipefail` applies to **entry points**, not to sourced libraries: a file-scope `set -e`
+`set -euo pipefail` applies to entry points, not to sourced libraries: a file-scope `set -e`
 in a library leaks into whoever sources it. The hub's own libraries follow the same rule
 (`AGENTS.md` § Scripts and shared code).
 
 ### Reach for these before writing a helper
 
 Every row was first written locally in a consumer and later found here, usually in a better form
-and twice with a bug the local copy did not have. The list moved here from OxidANT's `AGENTS.md`
-on 2026-10-05 (CON55), so each consumer links one list instead of keeping its own.
+and twice with a bug the local copy did not have.
 
 | Need | Use | Defined in | Not |
 | --- | --- | --- | --- |
 | `docker.exe` discovery (Stevedore) | `Resolve-DockerExe` | [`WindowsContainerBuild.Reuse.psm1`](../windows/scripts/modules/WindowsContainerBuild.Reuse.psm1) | a hand-rolled candidate list |
 | `nerdctl` discovery for a Linux host (never Stevedore's) | `Resolve-NerdctlExe` (`-AllowMissing` for a guard) | same file | `Get-Command nerdctl` per script |
-| A bash command in a Linux container from Windows (`-Engine wslc`): named volumes chowned by the run's image, `-Env`, `-ExtraMount`; `-Privileged` and `-Device` on a nerdctl engine only | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`linux-containers-on-windows.md`](linux-containers-on-windows.md#which-tool-drives-which-engine) | a hand-built `nerdctl run` with its own volume chown |
+| A command in a Linux container from PowerShell (`-Engine wslc`): chowned named volumes, `-Env`, `-ExtraMount`, `-Replace`, a rootless engine's user; `-Privileged` and `-Device` on a nerdctl engine only | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`linux-containers-on-windows.md`](linux-containers-on-windows.md#the-powershell-runner) | a hand-built `nerdctl run` with its own volume chown |
 | `--isolation process` and friends | `Get-ContainerIsolationArgs` | same file | inline flags |
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |
 | Stage, manifest, pack and sign one MSIX; `-RequireSignature` refuses an unsigned one | `Invoke-MsixPackage` | [`WindowsMsix.Common.psm1`](../windows/scripts/modules/WindowsMsix.Common.psm1) | a local makeappx/assets/tokens/pack sequence, or a `Get-AuthenticodeSignature` check after it |
+| An MSI or a signed MSIX of an app folder | `New-AppMsi`, `New-AppMsix` | [`msi-packages.md`](msi-packages.md) | a `.wxs` per project |
 | Installing finished Windows packages in CI | `installed-run-command`, `Assert-InstalledProgram` | [`windows-installed-package-check.md`](windows-installed-package-check.md) | a `Start-Process msiexec` or `Add-AppxPackage` per lane |
 | A throwaway code-signing certificate, no store touched | `New-TestSigningCertificate` | [`WindowsMsix.Signing.psm1`](../windows/scripts/modules/WindowsMsix.Signing.psm1) | `New-SelfSignedCertificate` into `Cert:\CurrentUser\My` and an `Export-PfxCertificate` |
 | The `TESTS: passed=<n> failed=<n> skipped=<n>` verdict of staged tests, graded | `Invoke-StagedTests.ps1 -AssertVerdict`, `Assert-StagedTestVerdict` | [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | a `Select-String` of the line and three `throw`s per script |
 | A CMake product's `dist\windows-<arch>\{bundle,packages}`: install tree, DLL closure, installers | `New-PortableBundle` (`-RequireCompleteInstall`) | [`WindowsCrossBundle.Common.psm1`](../windows/scripts/modules/WindowsCrossBundle.Common.psm1), [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | an install, `Copy-PeImportClosure` and installer copy per build script |
+| GStreamer plugins, scanner and VC++ runtime in a Windows package | `Copy-GStreamerPlugin`, `Copy-MsvcRuntime` | [`windows-package-runtime.md`](windows-package-runtime.md) | a copy loop |
 | The version to stamp a package with: `VERSION.txt`, or `-VersionFile` (a `Cargo.toml`, `pubspec.yaml`, `pyproject.toml` or `CMakeLists.txt`, read as `version_util.sh --file-version` does); `-Required` throws instead of the `0.0.1.0` fallback | `Get-PackageVersion` | same file | reading a version file inline, with a different fallback per step |
 | SDK tools (makeappx, signtool) | `Resolve-WindowsSdkToolPath` | same file | `Get-ChildItem -Recurse` over the Kits tree |
 | Manifest tokens, XML escaping, placeholder PNGs | `Expand-XmlTemplateTokens`, `ConvertTo-XmlSafeText`, `New-TransparentPng` | same file | `-replace`, or a local redefinition |
@@ -833,7 +830,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | A `release.yml`'s version check and release job | `release-publish.yml`, `stage: check` and `stage: publish` | [`release-publish.yml`](../.github/workflows/release-publish.yml) | copying another repo's two jobs |
 | The lanes' uploads as one flat directory of release files | `collect-release-assets.sh` with `--include`, `--rename`, `--zip`, `--expect`, … | [`collect-release-assets.sh`](../linux/scripts/06-packaging/collect-release-assets.sh) | a per-repo `collect-release-assets.sh` |
 | Every library a bundle's ELFs need, copied into it (Linux) | `elf-closure.sh` with `--from`, `--search`, `--ldconfig` or `--ldd`, `--exclude` | [`elf-closure.sh`](../linux/scripts/06-packaging/elf-closure.sh), [`linux-build-basics.md`](linux-build-basics.md#the-elf-closure-walker) | a per-repo `walk_queue` or `ldd` loop |
-| Models and scenes a lock pins: cache, hash checks, atomic writes, the scene stamp | `fetch-data-lock.py`; from CMake `kataglyphis_fetch_data` | [`data-repositories.md`](data-repositories.md#the-hubs-fetcher) | a per-repo fetcher in bash, PowerShell, Python or CMake |
+| Models and scenes a lock pins: cache, hash checks, atomic writes | `fetch-data-lock.py`; from CMake `kataglyphis_fetch_data`; the names: `Get-DataLockFile` | [`data-repositories.md`](data-repositories.md#the-hubs-fetcher) | a per-repo fetcher or lock reader |
 | A bash suite's asserts and its exit code | `t_case`, `t_assert_rc`, `t_assert_grep`, … `t_summary` | [`lib/test-harness.sh`](shared-script-libraries.md#libtest-harnesssh) | an `expect`/`check` pair and a `passed` counter per suite |
 | Parseable ELF64 and gst-inspect test inputs | `t_write_synthetic_elf`, `t_write_gst_inspect_stub` | [`shared-script-libraries.md` § Shared synthetic test fixtures](shared-script-libraries.md#shared-synthetic-test-fixtures) | a second ELF byte writer or gst-inspect heredoc |
 | The family image's pinned Python in a consumer check | `ci_image_python_require` | [`python-probe.sh`](../linux/scripts/01-core/python-probe.sh) | a local `/opt/venv/bin/python3` and `PYTHON_MAJOR_MINOR` guard |

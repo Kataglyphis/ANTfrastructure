@@ -151,8 +151,7 @@ EOF
 
 # Delegates to build-runtime-manifest.sh for per-arch wrapper images + manifest.
 run_runtime_stage() {
-  cross_stage_ensure_parent_available "runtime" "${TARGET_ARCHES}"
-
+  # BuildKit reads the android image by digest, so nothing pulls it into the local store first.
   local -a helper_args
   cross_stage_assemble_runtime_helper_args helper_args
 

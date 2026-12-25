@@ -11,14 +11,16 @@ _render() {
 import sys
 sys.path.insert(0, sys.argv[1])
 import deps_table
+sys.stdout.reconfigure(encoding="utf-8")
 
-def entry(name, flags):
-    src = {"url": "https://example.org/x.git", "ref": "v1"}
+def entry(name, flags, **known):
+    src = {"url": f"https://example.org/{known.get('component', 'x')}.git", "ref": "v1"}
     if flags:
         src["build_flags"] = flags
-    return {"name": name, "spdx": "GPL-3.0-or-later", "source": src}
+    return {"name": name, "spdx": "GPL-3.0-or-later", "source": src, **known}
 
-sections = [{"title": t, "subsections": [{"entries": [entry("Tool", "--enable-gpl"), entry("Pkg", "")]}]}
+sections = [{"title": t, "subsections": [{"entries": [
+    entry("Tool", "--enable-gpl", component="tool"), entry("Lib", "", component="lib"), entry("Pkg", "")]}]}
             for t in ("Linux Images", "Windows Image")]
 deps_table.load_deps_metadata = lambda: {"sections": sections}
 print("\n".join(deps_table.render_source_offer_lines({})))
@@ -31,10 +33,11 @@ t_case "the first entry of a build carries its source, revision and flags"
 t_assert_contains "${_out}" "- **Build configuration:** \`--enable-gpl\`"
 
 t_case "the same build in a second image links the first entry"
-t_assert_contains "${_out}" "as [Tool — Linux Images](#tool--linux-images)"
+t_assert_contains "${_out}" "- **Licence, source, revision and build configuration:** as [Tool — Linux Images](#tool--linux-images)"
+t_assert_contains "${_out}" "- **Licence, source and revision:** as [Lib — Linux Images](#lib--linux-images)"
 t_assert_eq "1" "$(printf '%s\n' "${_out}" | grep -c -e '--enable-gpl')" "the flags are stated once"
 
-t_case "an entry without build flags is never folded"
-t_assert_eq "3" "$(printf '%s\n' "${_out}" | grep -c -e '^- \*\*Revision:\*\* v1')" "Tool once, Pkg in both images"
+t_case "an entry that names no component is never folded"
+t_assert_eq "4" "$(printf '%s\n' "${_out}" | grep -c -e '^- \*\*Revision:\*\* v1')" "Tool and Lib once, Pkg in both images"
 
 t_summary
