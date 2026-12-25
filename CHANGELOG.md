@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A CUDA package may carry GenAI's CUDA library
+
+- `stage_ort_wheel_licenses` stopped at `libonnxruntime-genai-cuda.so`, because no ONNX Runtime wheel holds it. It is
+  GenAI's own library, so the helper skips it now (CON332).
+- `ort_library_without_wheel` is the one list of such names. `ort-package-proof.sh` had its own copy, the current one.
+
 ## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
 
 - New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100
@@ -102,6 +108,14 @@
   CI and a call by hand run the same gates. Four repositories without a wrapper can now give their push hook the checks
   that CI runs. A misspelled key stops the run, and a call with flags works as before
   ([the table](docs/shared-script-libraries.md#the-lint-gates-table)).
+
+## 2026-12-25 — webrtcsink encodes on a SpacemiT K3's video unit
+
+- Three patches for GStreamer's `video4linux2` plugin. It registers a device that both decodes and encodes, and its
+  encoders offer `constrained-baseline`, which browsers ask for. The third is upstream's own fix.
+- On a K3 a viewer costs 0.3 of a core instead of 0.9, and four viewers at once get 30 pictures per second each
+  ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+- Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

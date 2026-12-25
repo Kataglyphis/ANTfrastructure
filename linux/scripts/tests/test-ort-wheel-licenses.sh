@@ -144,6 +144,7 @@ t_assert_ok cmp "$work/LICENSE" "$work/bundles/wrapped/licenses/onnxruntime/LICE
 ORT_CHAIN_WHEEL_DIR="$work/valid" STRIP=strip t_assert_fails stage_ort_wheel_licenses "$work/bundles/empty"
 t_case 'GenAI and extensions beside ORT are not matched to an ORT wheel'
 printf 'genai\n' > "$work/bundles/wrapped/lib/libonnxruntime-genai.so"
+printf 'genai cuda\n' > "$work/bundles/wrapped/lib/libonnxruntime-genai-cuda.so"
 printf 'extensions\n' > "$work/bundles/wrapped/lib/libonnxruntime_extensions.so"
 ORT_CHAIN_WHEEL_DIR="$work/valid" STRIP=strip t_assert_ok stage_ort_wheel_licenses "$work/bundles/wrapped"
 cp "$work/bundles/wrapped/lib/libonnxruntime-genai.so" "$work/bundles/empty/lib/"

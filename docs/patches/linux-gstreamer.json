@@ -126,6 +126,77 @@
   ]
  },
  {
+  "id": "146",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "v4l2 registers a device that both decodes and encodes",
+  "paths": [
+   "linux/scripts/patches/gstreamer/008-v4l2-register-combined-codec-devices.patch"
+  ],
+  "class": "workaround",
+  "importance": "a SpacemiT K3's video unit does not appear; each viewer costs 0.9 of a core instead of 0.3",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release with the fix",
+  "next": "draft MR",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3"
+  ]
+ },
+ {
+  "id": "147",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "v4l2 encoders offer `constrained-baseline`",
+  "paths": [
+   "linux/scripts/patches/gstreamer/009-v4l2-offer-constrained-baseline.patch"
+  ],
+  "class": "required",
+  "importance": "with 146, `webrtcsink` picks the K3's encoder and cannot start it",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release with the fix",
+  "next": "draft MR",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3"
+  ]
+ },
+ {
+  "id": "148",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "the v4l2 probe leaves the caller's caps alone",
+  "paths": [
+   "linux/scripts/patches/gstreamer/010-v4l2-tag-the-candidate-caps.patch"
+  ],
+  "class": "workaround",
+  "importance": "each start of an encoder prints seven `GStreamer-CRITICAL` lines",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12529",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in 1.29.2"
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3"
+  ]
+ },
+ {
   "id": "52",
   "group": "linux-gstreamer",
   "lane": "linux",
