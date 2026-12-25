@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.reclaim-rust-trees-waits-for-a-short-drive",
+  "target": "linux/host-config/reclaim-rust-trees.sh",
+  "find": "  if drive_has_floor \"${WINDOWS_DRIVE}\" \"${WINDOWS_MIN_FREE_GB}\"; then return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-rust-trees.sh",
+  "why": "a drive with room keeps its warm incremental builds"
+ },
+ {
+  "id": "host.reclaim-rust-trees-default-age-6-hours",
+  "target": "linux/host-config/reclaim-rust-trees.sh",
+  "find": "RUST_TREE_AGE_HOURS=6",
+  "replace": "RUST_TREE_AGE_HOURS=1",
+  "test": "bash linux/scripts/tests/test-reclaim-rust-trees.sh",
+  "why": "a tree between two steps of one night's work must stay"
+ },
+ {
+  "id": "host.reclaim-rust-trees-age-must-be-positive",
+  "target": "linux/host-config/reclaim-rust-trees.sh",
+  "find": "{ _disk_guard_positive_integer \"${RUST_TREE_AGE_HOURS}\"; }",
+  "replace": "{ :; }",
+  "test": "bash linux/scripts/tests/test-reclaim-rust-trees.sh",
+  "why": "an age of zero reclaims a tree a build is writing right now"
+ },
+ {
+  "id": "host.reclaim-rust-trees-only-cargo-targets",
+  "target": "linux/host-config/reclaim-rust-trees.sh",
+  "find": "|| [ -f \"$1/release/.cargo-lock\" ] || return 1",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-reclaim-rust-trees.sh",
+  "why": "a folder of pictures or a CMake tree is not cheap Rust output"
+ },
+ {
+  "id": "host.reclaim-rust-trees-keep-results",
+  "target": "linux/host-config/reclaim-rust-trees.sh",
+  "find": "  if [ -n \"${results}\" ]; then return 1; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-rust-trees.sh",
+  "why": "a picture or a log in the tree is a result somebody wants to read"
+ }
+]

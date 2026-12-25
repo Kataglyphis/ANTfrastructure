@@ -33,10 +33,24 @@
 - `readme-structure.census` holds rows for Kataglyphis: three paragraphs before the first section and six sections of its
   own. It is the account's front page and no project README. The owner decided it.
 
+## 2026-12-25 — The runtime stage no longer downloads the android image
+
+- A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
+  unpacked for ROCm. No step read that copy, because BuildKit fetches the same image by digest. The pull and
+  `cross_stage_ensure_parent_available()` are gone.
+- `Repair-WslDisk.ps1 -Rewrite` stopped at once when a running PowerShell called it: its progress check was a closure
+  and could not see the script's own functions.
+
 ## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
 
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
 - `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
+
+## 2026-12-25 — Rust build trees go after 6 hours while the Windows drive is short
+
+- Renderer builds wrote over 200 GB of cargo targets into one build volume in a night and filled C:. The reclaim removed a tree only after 3 days.
+- Below 100 GB free on the Windows drive, `reclaim-build-space.sh` now takes a cargo target after 6 idle hours. Trees with pictures or logs near the top, mounted volumes and other builds stay.
+- `reclaim-rust-trees.timer` checks hourly. `apply-host-config.sh` installs it; enable it once per host.
 
 ## 2026-12-25 — The shared C++ headers are linked, never copied
 

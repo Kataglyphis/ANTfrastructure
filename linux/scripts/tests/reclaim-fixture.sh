@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 reclaim_fixture_box() {
   local name
   mkdir -p "$2/host-config" "$2/scripts/01-core"
-  for name in reclaim-build-space.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-windows-space.sh; do
+  for name in reclaim-build-space.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-windows-space.sh reclaim-rust-trees.sh; do
     cp "$1/linux/host-config/${name}" "$2/host-config/"
   done
   for name in disk-guard.sh chain-lifecycle.sh runtime-push.sh path-helpers.sh; do

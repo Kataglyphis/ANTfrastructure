@@ -40,13 +40,12 @@ append_fresh_run_args_when() { :; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "runtime_$1"; }
 _runtime_finish_stage() { :; }
 run_nerdctl_build() { shift; { printf "BUILD-BEGIN\n"; printf "%s\n" "$@"; printf "BUILD-END\n"; } >> "${BLOG}"; }
-cross_stage_ensure_parent_available() { :; }
 cross_stage_assemble_runtime_helper_args() { local -n _h=$1; _h=(--image x); }
 _chain_runtime_lane_disk_gate() { :; }
 _chain_disk_watch_start() { :; }
 _chain_disk_watch_stop() { :; }
 _chain_status_emit() { printf "STATUS %s %s\n" "$1" "$2" >> "${BLOG}"; }
-run() { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_)" | sort | sed "s/^/LANE-ENV /" >> "${BLOG}"; }
+run() { printf "RUN %s\n" "$*" >> "${BLOG}"; { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_)" || true; } | sort | sed "s/^/LANE-ENV /" >> "${BLOG}"; }
 nerdctl() { printf "NERDCTL %s\n" "$*" >> "${BLOG}"; }'
 
 _W="$(mktemp -d)"
@@ -136,6 +135,13 @@ _out="$(IMAGE_REPO=repo _run 'runtime_android_pin amd64')"
 t_assert_eq "repo@${_PUB}" "${_out}" "without a pin the lane still resolves the published android"
 _out="$(RUNTIME_ANDROID_PIN_amd64="repo@${_D3}" _run 'runtime_android_pin amd64')"
 t_assert_eq "repo@${_D3}" "${_out}" "and a threaded pin still wins"
+
+t_case "a pushing chain starts the runtime lane without pulling the android image"
+_fresh
+_out="$(IMAGE_REPO=repo _run "${_STAGE}")"
+t_assert_contains "${_out}" "STAGE-RC=0"
+t_assert_eq "RUN env NERDCTL_BIN=${NERDCTL_BIN} bash ${_W}/linux/scripts/build-runtime-manifest.sh --image x" "$(grep '^RUN ' "${BLOG}")" "the helper is the only command"
+t_assert_eq "" "$(grep -hE '(^NERDCTL |^)pull ' "${BLOG}" "${NLOG}" || true)" "nothing is pulled into the local store"
 
 rm -rf "${_W}" "${_BIN}" "${ROOTFS}"
 t_summary
