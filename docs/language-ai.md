@@ -190,9 +190,7 @@ export, so today they reach an app through an endpoint only.
   file writes `"temperature": "NaN"` and each binding's replay turns it into a float NaN (owner,
   2026-11-23). AccelerANTgine (C++ and Python), OxidANT and OrchestrANT replay every case; a binding maps
   the kind to its own error type, and passes `temperature` and `stop` where a case sets them.
-  A binding test reads it instead of retyping the numbers.
-- **The cache:** one layer whose `present` outputs concatenate the past with one embedding per
-  token, so GenAI exercises its KV-cache loop exactly as with a real decoder.
+- The cache: one layer; `present` is the past plus one embedding per token, as in a real decoder.
 
 `--check` decodes the model through the installed `onnxruntime_genai`: exit 0 when tokens, decoded
 text and chat template match, 1 on a mismatch, 2 when the wheel is absent.
@@ -201,6 +199,8 @@ text and chat template match, 1 on a mismatch, 2 when the wheel is absent.
 `include_hidden_states=true` has it. Each byte token's row is its base-4 digits plus one, and
 `fixture.json` gains `embedding`, the unit-length mean of the prompt's rows. `--check` then pools
 that output too.
+
+`--shared-buffer` writes the variant for DirectML, which needs past and present in one buffer. The cache keeps its size.
 
 **Proven 2026-10-30** on the published index `7d4d4129` (amd64): the Python wheel and a C17 program
 against `ort_genai_c.h` (GCC 16.2, `-Wall -Werror`) both decode `defg`. `test-tiny-genai-model.sh`

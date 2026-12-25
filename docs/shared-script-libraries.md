@@ -1250,8 +1250,8 @@ ORT's license texts and a manifest. Builds, files and refusals:
 
 ### `lib/tiny-genai-model.py`
 
-`python3 -I tiny-genai-model.py --out DIR [--check] [--hidden-states]`: a GenAI model of a few hundred KB whose greedy
-output is known, so a binding test needs no model file. `fixture.json` beside it is the oracle the
+`python3 -I tiny-genai-model.py --out DIR [--check] [--hidden-states] [--shared-buffer]`: a small GenAI
+model whose greedy output is known, so a binding test needs no model file. `fixture.json` beside it is the oracle the
 tests read; `--check` decodes it through the installed `onnxruntime_genai` and exits 2 where there is
 none. The model, and what the stdlib suite cannot prove:
 [`language-ai.md` § *The test model*](language-ai.md#the-test-model).

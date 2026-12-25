@@ -549,12 +549,12 @@ guards read a provider name that ends `_plugin` as a consumer; the first in-imag
   without unrelated SDK DLLs. An invalid or missing one fails first.
   CUDA and GPU execution need proof on a host.
 - `Copy-ChainGenAiBeside -OnnxRoot <root> -OnnxGenAiRoot <genai> -Destination <dir>`
-  copies the chain's `onnxruntime-genai.dll` there; llguidance is linked into it. It runs
-  after `Copy-ChainOrtBeside`, which removes GenAI as an ORT-family DLL, and refuses a
+  copies the chain's `onnxruntime-genai.dll` there. It runs
+  after `Copy-ChainOrtBeside`, which removes it, and refuses a
   destination without `onnxruntime.dll`. `Get-OrtPayloadFinding` admits the copy when
   `ONNX_GENAI_ROOT` names the same install. `-Provider cuda` adds `onnxruntime-genai-cuda.dll`
   and `-Provider dml` adds the `D3D12Core.dll` GenAI loads from its own directory. A GenAI
-  without the one asked for throws. On Linux, `ort-package-proof.sh` skips
+  without the one asked for throws. DirectML also runs without it, on Windows' Direct3D 12. On Linux, `ort-package-proof.sh` skips
   `libonnxruntime-genai-*.so`, the GPU flavour, as it skips GenAI's own library.
 - `Assert-ChainOrtGpuRuntime -Provider cuda|directml -OnnxRoot <root>` proves an image's
   GPU runtime before a long build. Each DLL `Copy-ChainOrtBeside` stages must be in the chain,
