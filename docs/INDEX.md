@@ -152,7 +152,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
 | Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
-| Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
+| Hub references in consumer workflows, `@develop` and nothing else | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
 | Weekly fleet health | [`fleet-health.md`](fleet-health.md) |
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |

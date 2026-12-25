@@ -274,8 +274,7 @@ handed, its status folded into the one `WORKFLOW LINT` verdict. Baseline
 `linux/scripts/workflow-conventions.allow`, suite
 `linux/scripts/tests/test-workflow-lint.sh`.
 
-**Why it exists.** Eight rules the fleet agreed on and wrote down, each enforced by
-nobody:
+**Why it exists.** Nine rules the fleet agreed on, each enforced by nobody:
 
 | convention | how it was transmitted | why the backlog is what it is |
 | --- | --- | --- |
@@ -283,10 +282,11 @@ nobody:
 | job-level `timeout-minutes` | nowhere but the jobs that happen to have one | worst in `BeschleunigerBallett/.github/workflows/reusable-linux.yml` (then `Linux.yml`), whose own comments price two lanes at ~25 minutes each and the whole run at 2h13m, then warn about "the 6-hour job cap" every one of its jobs is left sitting under |
 | a `permissions:` block | nowhere | included `jotrockenmitlocken`'s `web.yml` (then `dart.yml`), which consumes 14 distinct secrets and ran four FTP deploys on the repository default token until it declared `permissions: contents: read` on 2026-09-14 |
 | `if-no-files-found: error` | nowhere | includes the release-package uploads — the artifacts a tag actually ships, which is where an empty upload is worst |
-| `sha-pin`: every third-party `uses:` at a 40-hex commit SHA | the `# vX.Y.Z` comments beside the pins | a tag can be moved to code nobody reviewed; local `./` actions and `Kataglyphis/ANTfrastructure/...@develop` are exempt, and a `docker://` image needs an `@sha256:` digest |
+| `sha-pin`: every third-party `uses:` at a 40-hex commit SHA | the `# vX.Y.Z` comments beside the pins | a tag can be moved to code nobody reviewed; local `./` actions are exempt, a `docker://` image needs an `@sha256:` digest |
 | `run-filter`: each `workflow_run.workflows` entry, read as GitHub's filter pattern, matches a workflow name in the tree | nowhere; the names were copied as plain text | every consumer's `retry-disk-refusal.yml` wrote `build + test`, where `+` repeats the space, so the retry never ran; armed from the start like the runner ban (2026-11-23) |
 | `push-scope`: `on: push` names branches or tags | [the tiers](ci-build-triggers.md#the-tiers) | no census |
 | `concurrency`: a push or pull request workflow has a group, top-level or on every job; a `submodule-pins.yml` caller never cancels on `develop` | the same | other triggers exempt |
+| `hub-ref`: hub calls stay at `develop` | [the directive](consumer-workflow-refs.md) | nine pins |
 
 The counts live once, as the CENSUS rows of
 `linux/scripts/workflow-conventions.allow`, where the gate checks them.
@@ -304,7 +304,7 @@ fix. So this follows the ramp in `lint-env-knobs.sh`: the three checks with a
 backlog **report and pass** until `WORKFLOW_CONVENTIONS_GATE` arms them. That
 variable takes `1`, `all`, or a comma-separated list, so a repository can clear
 one convention at a time. `0`, `off`, `no`, `none`, `false` or empty disarms
-them again. `runner-ban`, `run-filter`, `push-scope` and `concurrency` are armed always. `preflight.sh` runs the gate with
+them again. `runner-ban`, `run-filter`, `push-scope`, `concurrency` and `hub-ref` are armed always. `preflight.sh` runs the gate with
 `permissions` and `job-timeout` armed, the way it runs `lint-env-knobs.sh` with
 `KNOB_GATE=1`. This repo is measured clean of both, `job-timeout` included, so
 a workflow added here without a `permissions:` block, or a job without
@@ -317,11 +317,10 @@ row, and that count may only go down. Above it, the gate fails whatever the
 arming says. A check with findings and **no** row fails too, so the ramp cannot
 be dodged by omission. An armed check counts zero. Its findings already failed
 on their own, and one finding never gets two verdicts. So arming a check
-retires its row. Going down is the point, so it is cheap. In ANTfrastructure,
-whose commit edits this file beside the fix, an unrecorded shrink fails like
-every other allow file here. In a consumer, which reads the table through the
-submodule and cannot edit it, the shrink is printed with the number to write
-down, and it passes.
+retires its row. In ANTfrastructure, whose commit edits this file beside the fix,
+an unrecorded shrink fails like every other allow file here. In a consumer, which
+reads the table through the submodule and cannot edit it, the shrink is printed
+with the number to write down, and it passes.
 
 **Deviations are declared, not silent.** A row in `workflow-conventions.allow`
 reads `<repo> | <path> | <check> | <detail> | <reason>`. It is the

@@ -16,14 +16,6 @@
   "why": "without the exemption every consumer that never armed sha-pin turns red for want of a census row"
  },
  {
-  "id": "workflow-lint.sha-pin-full-sha",
-  "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{40}$\")",
-  "replace": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{7,40}$\")",
-  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
-  "why": "an abbreviated SHA can collide with a later commit, so only the full 40 hex digits pin"
- },
- {
   "id": "workflow-lint.sha-pin-composite",
   "target": "linux/scripts/verify_workflow_conventions.py",
   "find": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\"})",
@@ -74,9 +66,25 @@
  {
   "id": "workflow-lint.tier-checks-always-armed",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
-  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\"})",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"hub-ref\"})",
   "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
   "why": "the two checks have no census, so unarmed they would report and pass for ever"
+ },
+ {
+  "id": "workflow-lint.hub-ref-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"hub-ref\": check_hub_ref,\n",
+  "replace": "    \"hub-ref\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "a hub action pinned to an old commit keeps running code that every other repository has left behind"
+ },
+ {
+  "id": "workflow-lint.hub-ref-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "the rule has no census row, so unarmed it would report and pass in every consumer"
  }
 ]

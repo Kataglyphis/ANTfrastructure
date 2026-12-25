@@ -143,6 +143,13 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — The hub is called at develop and nowhere else
+
+- The workflow lint gains `hub-ref`, armed in every repository: a hub action or reusable workflow at any reference but
+  `develop` fails. A path into the submodule stays allowed ([rule](docs/consumer-workflow-refs.md)).
+- Two repositories pinned nine GPU steps to one commit. OxidANT still has six of them, and moves them before its next
+  hub pin.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

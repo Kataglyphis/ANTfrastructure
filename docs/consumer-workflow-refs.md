@@ -5,13 +5,15 @@ SPDX-License-Identifier: MIT
 
 # Hub references in consumer workflows
 
-A consumer repository gets its CI from two places. The submodule `third_party/ANTfrastructure` is pinned to the commit the consumer records. The workflow files name the hub's reusable workflows and composite actions with `uses:`. Those references are not pinned by default.
+A consumer repository gets its CI from two places. The submodule `third_party/ANTfrastructure` is pinned to the commit the consumer records. The workflow files name the hub's reusable workflows and composite actions with `uses:`. Those references follow `develop`.
 
 ## What the fleet has decided
 
-The fleet tracks the hub at `develop`, by owner directive. The `sha-pin` convention exempts exactly `Kataglyphis/ANTfrastructure/...@develop`. Every other third-party `uses:` must pin a commit SHA. The rule and its exemption are written in [code-quality-tooling.md](gate-history.md#six-fleet-workflow-conventions-workflow-lint).
+The fleet tracks the hub at `develop`, by owner directive. Write each call as `Kataglyphis/ANTfrastructure/...@develop`. The `hub-ref` convention refuses every other reference to the hub, in every repository and without a switch: a step that is pinned to one commit misses every later fix. A path into the submodule, `./third_party/ANTfrastructure/...`, is allowed. It runs the recorded pin.
 
-## What the exemption means
+Every other third-party `uses:` must pin a commit SHA (`sha-pin`). Both rules are in [gate-history.md](gate-history.md#six-fleet-workflow-conventions-workflow-lint).
+
+## What following develop means
 
 Each job then runs two sources at once.
 
@@ -27,16 +29,13 @@ A consumer's `AGENTS.md` may state the other rule: builds are supported only aga
 | Question | Gate | Answer today |
 | --- | --- | --- |
 | Is a third-party `uses:` pinned to a SHA? | sha-pin | yes, enforced by the census |
-| Does a `uses:` on the hub point at `develop`? | none, exempt | not measured |
+| Does a `uses:` on the hub point at `develop`? | hub-ref | yes, always armed |
 | Does the consumer call every hub quality lane? | consumer lanes | yes |
 | Do the job bodies match the recorded pin? | none | not measured |
 
-## Decision and options
+## What was decided against
 
-**Decided 2026-12-03:** the fleet keeps `@develop`. Consumers change nothing, and no drift check is added for now. The options below stay for later.
+- Pinning the hub references to the recorded commit, all of them or only the reusable workflows. The job bodies would then move with a submodule bump, at the cost of one more pull request per bump.
+- A check of the drift between the recorded pin and `develop`. An advisory report that lists it per consumer may still come.
 
-1. **Keep the directive.** Keep `@develop`. Add a read-only report that lists the hub references per consumer and their drift against the recorded pin. The report is advisory.
-2. **Pin to the recorded commit.** Write the recorded SHA into each hub reference. A submodule bump then moves the job bodies too. Renovate can open the bumps, at the cost of one pull request per bump.
-3. **Pin reusable workflows only.** Pin the `workflow_call` references. Keep the composite actions at `develop`.
-
-Each option needs a census row per consumer, as the other conventions have. The decision is recorded in [decisions.md](decisions.md).
+The decisions and their dates are in [decisions.md](decisions.md).
