@@ -160,6 +160,24 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — The reclaim keeps an image that was never pushed
+
+- The nightly reclaim removed the local `latest-rocm-package-amd64` as "published", although ghcr.io answered 404 for
+  its digest. `_runtime_registry_head` printed the headers of the 404, and `registry_has` took any headers for a yes.
+  It now prints headers only for an answer that succeeded. The suite's fake `curl` prints a 404 like the real one.
+
+## 2026-12-25 — The WSL disk list can be repaired without a restart
+
+- The ROCm runtime stage filled the piece list of `ext4.vhdx` to 100 % while it wrote and pruned at the same time.
+  Windows then counted one compaction as running and refused every new one with error 809, for hours and with WSL
+  stopped. An hour of `-Apply` took the file from 1,030,941 to 896,709 pieces, and the list stayed at 100 %.
+- `Repair-WslDisk.ps1 -Rewrite` copies, frees and writes back one region at a time, the most scattered first. In a
+  rehearsal on a file of 60,000 pieces the list fell from 710 records to 38. The rewrite was killed four times in the
+  middle of writing, went on from its copy, and every byte was the same.
+- On the real disk the list fell from 100 % to 73 % in 90 minutes. The file system had no errors, and 111 stored image
+  parts matched their checksums. It rose for a while in between, so the free room on the drive matters.
+- `-Apply` no longer gives up when an older compaction hangs.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

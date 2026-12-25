@@ -772,7 +772,7 @@ and stops once the floor is met:
    and the script proves it.
 5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a
    pull brings the bytes back. A `--no-push` chain's output is not on ghcr.io,
-   so it stays. When the registry does not answer, every image stays.
+   so it stays. On a 404 or no answer, the image stays.
 6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
    14 days (`--export-age-days`).
 

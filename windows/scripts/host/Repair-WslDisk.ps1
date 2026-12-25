@@ -16,17 +16,20 @@ param(
     [Parameter(ParameterSetName = 'Table', Mandatory)][string]$BackupPath,
     # Compacts, stops WSL and defragments for at most -BudgetMinutes.
     [Parameter(ParameterSetName = 'Apply', Mandatory)][switch]$Apply,
+    # Stops WSL and rewrites the most scattered regions of the disk; works while a compaction hangs, and needs no elevation.
+    [Parameter(ParameterSetName = 'Rewrite', Mandatory)][switch]$Rewrite,
+    [Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 50,
     # The default distro's vhdx; an elevated shell of another account must be told.
     [string]$VhdxPath = '',
     [Parameter(ParameterSetName = 'Install')][string]$ReaderSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
-    [Parameter(ParameterSetName = 'Apply')][ValidateRange(1, 1440)][int]$BudgetMinutes = 120
+    [Parameter(ParameterSetName = 'Apply')][Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 1440)][int]$BudgetMinutes = 120
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $moduleRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'modules'
-foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsStevedoreDelegation.Task', 'WindowsVhdxTable.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
+foreach ($name in 'WindowsHostElevation.Common', 'WindowsStevedoreDelegation.Security', 'WindowsStevedoreDelegation.Task', 'WindowsVhdxTable.Common', 'WindowsFileRewrite.Common') { Import-Module (Join-Path $moduleRoot "$name.psm1") }
 
 $script:TaskFolder = '\ANTfrastructureWslDisk'
 $script:TaskName = 'DefragWslDisk'
@@ -51,13 +54,6 @@ function Get-DefragArgument {
     return ('{0} /D /H /U /V /File "{1}"' -f $Path.Substring(0, 2), $Path)
 }
 
-function Get-VhdxPieceCount {
-    param([string]$Path)
-    $lines = @(& fsutil.exe file queryextents $Path 2>&1)
-    if ($LASTEXITCODE -ne 0) { throw "fsutil cannot read the pieces of ${Path}: $($lines -join ' ')" }
-    return @($lines -match 'VCN').Count
-}
-
 function Get-VhdxListPercent {
     param([string]$Path)
     $lines = @(& fsutil.exe file queryOptimizeMetadata $Path 2>&1)
@@ -76,13 +72,16 @@ function Show-VhdxList {
     param([string]$Label, [string]$Path)
     $percent = Get-VhdxListPercent -Path $Path
     Write-Host ("{0:HH:mm} [{1}] list {2} % full, {3:N0} pieces, {4:N1} GB on disk, verdict {5}" -f (Get-Date), $Label, $percent,
-        (Get-VhdxPieceCount -Path $Path), ((Get-FileAllocatedBytes -Path $Path) / 1GB), (Get-VhdxVerdict -ListPercent $percent))
+        @(Get-FilePieceLine -Path $Path).Count, ((Get-FileAllocatedBytes -Path $Path) / 1GB), (Get-VhdxVerdict -ListPercent $percent))
 }
 
 function Compress-VhdxList {
     param([string]$Path)
     $lines = @(& fsutil.exe file optimizeMetadata $Path 2>&1)
-    if ($LASTEXITCODE -ne 0) { throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')" }
+    if ($LASTEXITCODE -eq 0) { return }
+    # A compaction can hang inside Windows for hours, and defrag does not need it to end.
+    if (($lines -join ' ') -match '^\D*809:') { Write-Host 'Windows still counts an older compaction as running; going on without a new one.'; return }
+    throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')"
 }
 
 function Compress-FullVhdxList {
@@ -156,13 +155,17 @@ function Wait-DefragTask {
     if ($Task.LastTaskResult -ne 0) { throw ('defrag failed with 0x{0:X8}; its entry is in the Application event log.' -f $Task.LastTaskResult) }
 }
 
+function Stop-IdleWsl {
+    if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
+    & wsl.exe --shutdown
+    if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
+}
+
 function Invoke-WslDiskRepair {
     param([string]$Path, [int]$BudgetMinutes, [scriptblock]$Settle = { Start-Sleep -Seconds 3 })
     $task = Get-DefragTask -Path $Path
-    if (Test-WslBusy) { throw 'A build or an image transfer runs in WSL, or its state is unknown. Nothing was stopped.' }
     Show-VhdxList -Label 'before' -Path $Path
-    & wsl.exe --shutdown
-    if ($LASTEXITCODE -ne 0) { throw 'wsl --shutdown failed.' }
+    Stop-IdleWsl
     Compress-VhdxList -Path $Path
     if (-not (Test-DelegatedMaintenanceTaskActive $task)) {
         $null = $task.Run($null)
@@ -174,12 +177,46 @@ function Invoke-WslDiskRepair {
     if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { throw 'The piece list is still too full after the defrag.' }
 }
 
+function Move-ReleasedFile {
+    # WSL lets go of the disk some seconds after its shutdown.
+    param([string]$From, [string]$To, [int]$Tries = 20, [scriptblock]$Sleep = { Start-Sleep -Seconds 3 })
+    for ($i = 1; ; $i++) {
+        try { [IO.File]::Move($From, $To); return } catch [IO.IOException] {
+            if ($i -ge $Tries) { throw "Another program still uses ${From}: $($_.Exception.Message)" }
+        }
+        & $Sleep
+    }
+}
+
+function Invoke-WslDiskRewrite {
+    # Under its other name the disk cannot be attached while a region is open, not even after a crash.
+    param([string]$Path, [int]$TargetPercent, [int]$BudgetMinutes)
+    $held = "$Path.rewriting"
+    if (-not (Test-Path -LiteralPath $held)) {
+        Stop-IdleWsl
+        Move-ReleasedFile -From $Path -To $held
+    }
+    $enough = {
+        $percent = Get-VhdxListPercent -Path $held
+        Write-Host ('{0:HH:mm:ss} list {1} % full' -f (Get-Date), $percent)
+        $percent -le $TargetPercent
+    }.GetNewClosure()
+    try { Invoke-FileRewrite -Path $held -Enough $enough -Deadline (Get-Date).AddMinutes($BudgetMinutes) }
+    finally {
+        if (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }
+        else { Move-ReleasedFile -From $held -To $Path }
+    }
+    if ((Get-VhdxListPercent -Path $Path) -gt $TargetPercent) { throw "The piece list is still over $TargetPercent % full." }
+}
+
 if (-not $VhdxPath) { $VhdxPath = Get-WslDefaultVhdx }
 Assert-VhdxPath -Path $VhdxPath
-if (-not (Test-Path -LiteralPath $VhdxPath)) { throw "Not found: $VhdxPath" }
+if (-not (Test-Path -LiteralPath $VhdxPath) -and -not (Test-Path -LiteralPath "$VhdxPath.rewriting")) { throw "Not found: $VhdxPath" }
+if (-not $Rewrite -and (Test-Path -LiteralPath "$VhdxPath.rewriting")) { throw "A rewrite of this disk was cut short: run -Rewrite again, it goes on where it stopped." }
 switch ($PSCmdlet.ParameterSetName) {
     'Install' { Install-DefragTask -Path $VhdxPath -ReaderSid $ReaderSid }
     'Apply' { Invoke-WslDiskRepair -Path $VhdxPath -BudgetMinutes $BudgetMinutes }
+    'Rewrite' { Invoke-WslDiskRewrite -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
     'Table' {
         if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
         Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."

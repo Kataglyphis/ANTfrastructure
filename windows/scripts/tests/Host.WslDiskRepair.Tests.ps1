@@ -41,6 +41,13 @@ Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
         Assert-Throws { Compress-VhdxList -Path 'C:\a.vhdx' } -MessagePattern 'cannot compact the piece list'
     }
 
+    It 'goes on when Windows still counts an older compaction as running, and only then' {
+        function fsutil.exe { $global:LASTEXITCODE = 1; 'Fehler 809: Die Dateimetadatenoptimierung wird bereits verarbeitet.' }
+        Assert-Match 'older compaction' (Compress-VhdxList -Path 'C:\a.vhdx' 6>&1)
+        function fsutil.exe { $global:LASTEXITCODE = 1; 'Error 5: C:\809: access denied' }
+        Assert-Throws { Compress-VhdxList -Path 'C:\a.vhdx' } -MessagePattern 'cannot compact the piece list'
+    }
+
     It 'asks for a repair from three quarters on' {
         Assert-Equal 'ok' (Get-VhdxVerdict -ListPercent 74)
         Assert-Equal 'repair' (Get-VhdxVerdict -ListPercent 75)
@@ -70,7 +77,7 @@ Describe 'Repair-WslDisk watches the list beside a build' {
 }
 
 Describe 'Repair-WslDisk never stops a busy WSL' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Test-WslBusy', 'Stop-IdleWsl', 'Invoke-WslDiskRepair', 'Get-VhdxVerdict'))
     $busyCases = @(
         @{ Name = 'a match is busy'; Running = "U`0b`0"; Rc = 0; Busy = $true },
         @{ Name = 'no match is idle'; Running = 'Ubuntu'; Rc = 1; Busy = $false },
@@ -148,4 +155,73 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
         Wait-DefragTask -Task $script:deadlineTask -Path 'C:\a.vhdx' -Deadline (Get-Date).AddMinutes(-1)
         Assert-Equal 1 $script:stops
     }
+}
+
+Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
+    $script:rewriteDisk = Join-Path ([IO.Path]::GetTempPath()) "rewrite-$PID.vhdx"
+    function Reset-RewriteDisk {
+        foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
+        [IO.File]::WriteAllText($script:rewriteDisk, 'data')
+        $script:steps = @(); $script:busy = $false; $script:open = $false; $script:percent = 40; $script:fail = ''
+    }
+    function Test-WslBusy { $script:busy }
+    function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
+    function Get-VhdxListPercent { param($Path) $script:percent }
+    function Test-FileRegionOpen { param($Path) $script:open }
+    function Invoke-FileRewrite {
+        param($Path, $Enough, $Deadline)
+        $script:steps += "rewrite $(Split-Path $Path -Leaf) $(Test-Path -LiteralPath $script:rewriteDisk)"
+        if ($script:fail) { throw $script:fail }
+    }
+    $script:heldLeaf = "$(Split-Path $script:rewriteDisk -Leaf).rewriting"
+
+    It 'stops nothing while WSL is busy' {
+        Reset-RewriteDisk; $script:busy = $true
+        Assert-Throws { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -MessagePattern 'Nothing was stopped'
+        Assert-Equal 0 $script:steps.Count
+        Assert-True (Test-Path -LiteralPath $script:rewriteDisk)
+    }
+
+    It 'takes the name away first and gives it back when no region is open' {
+        Reset-RewriteDisk
+        Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
+        Assert-Equal "wsl --shutdown|rewrite $($script:heldLeaf) False" ($script:steps -join '|')
+        Assert-Equal 'data' ([IO.File]::ReadAllText($script:rewriteDisk))
+    }
+
+    It 'gives the name back after a failure that changed nothing' {
+        Reset-RewriteDisk; $script:fail = 'no room'
+        Assert-Throws { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -MessagePattern 'no room'
+        Assert-True (Test-Path -LiteralPath $script:rewriteDisk)
+    }
+
+    It 'keeps the disk out of reach while a region is open, and the next run goes on' {
+        Reset-RewriteDisk; $script:fail = 'power cut'; $script:open = $true
+        $said = & { try { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } catch { "$_" } } 6>&1
+        Assert-Match 'power cut' ($said -join ' ')
+        Assert-Match 'run -Rewrite again' ($said -join ' ')
+        Assert-True (-not (Test-Path -LiteralPath $script:rewriteDisk)) 'WSL must not find a half written disk'
+        $script:fail = ''; $script:open = $false; $script:steps = @()
+        Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1
+        Assert-Equal "rewrite $($script:heldLeaf) False" ($script:steps -join '|')
+        Assert-True (Test-Path -LiteralPath $script:rewriteDisk)
+    }
+
+    It 'fails when the list stays too full' {
+        Reset-RewriteDisk; $script:percent = 90
+        Assert-Throws { Invoke-WslDiskRewrite -Path $script:rewriteDisk -TargetPercent 50 -BudgetMinutes 1 } -MessagePattern 'still over 50 %'
+    }
+
+    It 'waits for a program that still holds the disk, but not forever' {
+        Reset-RewriteDisk
+        $script:holder = [IO.File]::Open($script:rewriteDisk, 'Open', 'Read', 'Read'); $script:naps = 0
+        try {
+            if ($IsWindows) { Assert-Throws { Move-ReleasedFile -From $script:rewriteDisk -To "$($script:rewriteDisk).rewriting" -Tries 2 -Sleep { } } -MessagePattern 'still uses' }
+            Move-ReleasedFile -From $script:rewriteDisk -To "$($script:rewriteDisk).rewriting" -Sleep { $script:naps++; $script:holder.Dispose() }
+        } finally { $script:holder.Dispose() }
+        Assert-True (Test-Path -LiteralPath "$($script:rewriteDisk).rewriting")
+    }
+
+    foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
 }
