@@ -16,8 +16,8 @@ This file shows OPEN work only + CHANGELOG.md + memory — do not resurrect
 without re-verifying.
 
 Legend — effort: S(mall)/M(edium)/L(arge); impact: ★ … ★★★.
-Prefix glossary (only the prefixes this OPEN file still uses): **RV#**=the chain review,
-**F2**=the remaining file-size register. Image gaps (**CON7** onwards) live in the root
+Prefix glossary (only the prefixes this OPEN file still uses): **SH#**=shared C++ code,
+**PY#**=shared Python code, **RV#**=the chain review, **F2**=the remaining file-size register. Image gaps (**CON7** onwards) live in the root
 [`BACKLOG.md`](../BACKLOG.md).
 Everything else is archive-only: **CON1–CON6** closed 2026-09-17/18 (the consumer
 issues, the last one measured and aligned at Flutter 3.47.4), **EX** closed on
@@ -41,6 +41,16 @@ Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable
       needs a digest.
 - **Not shared, by decision 2026-12-07:** the logging setup. AccelerANTgine's is a library logger with a sink and a
   C ABI, BeschleunigerBallett's an application's spdlog setup; they share no code worth one owner.
+
+### PY. Python code that waits for a consumer
+
+- [ ] **PY1** [S ★] Delete `05-frameworks/flutter/frontend-perf-report.py`; `bench-history.py report` prints the same
+      table. First OmniAccelerANT (`docs/source/testing.md`, `docs/source/camera-performance.md`,
+      `test_driver/perf_driver.dart`) and jotrockenmitlocken (`test_driver/perf_driver.dart`) stop naming it. With it go
+      its part of `test-perf-reports.sh`, both recipes, the `perf-report` family in `gate-proofs.allow`, and its row in
+      `lint-python-types.sh` and `test-python-types.sh`. The action of the same name stays.
+- [ ] **PY2** [S ★] Add a quota that is no number (`fifty 100000`) to `shared/contracts/usable-cpus.json`. First
+      OrchestrANT takes `shared/python/usable_cpus.py`, because its own reader raises on that text.
 
 ### RV. Review of the Linux chain, 2026-10-22 (re-derive before acting)
 

@@ -39,6 +39,8 @@
 - `docs/scripts/family_uses.py` writes the table of who uses whom in `docs/repository-family.md` from the `.gitmodules`
   and lock files of the checkouts, and the weekly inventory checks it. AccelerANTgine is nobody's submodule any more:
   the docs that said otherwise are corrected, and `linux/docker-compose.yml` mounts the checkout beside this repository.
+- The docs name `bench-history.py report` for an app's frame timings by hand. The older `frontend-perf-report.py` goes
+  once two apps stop naming it (`docs/refactoring-backlog.md` PY1).
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
