@@ -235,27 +235,6 @@
   ]
  },
  {
-  "id": "WO10",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "onnxruntime.rc non-ASCII bytes stripped",
-  "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::onnxruntime.rc"
-  ],
-  "class": "workaround",
-  "importance": "llvm-rc rejects the resource file",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: a byte filter for llvm-rc, no upstream fix planned",
-  "next": "keep; an LLVM issue is an option",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo10"
-  ]
- },
- {
   "id": "WO11",
   "group": "windows-ort-core",
   "lane": "windows",

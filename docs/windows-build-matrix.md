@@ -494,9 +494,6 @@ smoke-RUN gate.
   tools, `--help` OK.
 - Bazel is the only path Google CI-tests, so it survives version bumps. Its actions are cached on
   the host's dufs, as the wheel's are (§ The ai-edge-litert wheel).
-- The old CMake export-bridge path (`Build-LitertLmFromSource.ps1`, 5 condition-gated
-  self-retiring patches for v0.14's never-functional OSS CMake export, § Source Patch Policy #7) is
-  a **frozen fallback**.
 
 #### The ai-edge-litert wheel
 
