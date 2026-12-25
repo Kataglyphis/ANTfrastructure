@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.gpu-variants-powershell-one-row",
+  "target": "windows/scripts/modules/WindowsGpuVariants.Common.psm1",
+  "find": "if ($rows.Count -ne 1) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
+  "why": "an unknown variant must stop the caller, not hand it an empty row"
+ },
+ {
+  "id": "packaging.gpu-variants-powershell-arch",
+  "target": "windows/scripts/modules/WindowsGpuVariants.Common.psm1",
+  "find": " -and $_.arch -ceq $Arch })",
+  "replace": " })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.Variants.Tests.ps1",
+  "why": "the architecture is part of the variant"
+ }
+]

@@ -143,6 +143,13 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — One table of the GPU variants
+
+- `shared/contracts/gpu-variants.json` holds platform, architecture, vendor, image tag and provider of each GPU variant.
+  Python, Bash and PowerShell each have a small reader ([how](docs/gpu-hand-receipts.md#the-gpu-variants)).
+- `verify-gpu-packages.sh` reads it instead of its own table. A variant that no image builds still exits 2, with a
+  message that lists the known ones.
+
 ## 2026-12-25 — The hub is called at develop and nowhere else
 
 - The workflow lint gains `hub-ref`, armed in every repository: a hub action or reusable workflow at any reference but
