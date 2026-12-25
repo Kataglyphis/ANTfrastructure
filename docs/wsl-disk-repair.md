@@ -53,7 +53,8 @@ ended `fsutil` by a timeout on a full list, so never put a timeout on it.
 
 **Fix.** Run `-Apply`. Defrag does not need the compaction to end, and the script goes on without it. That
 joins pieces, but the list keeps its length. Freeing one large area inside WSL shortens it: delete big
-files that lie together, such as an unused image, not many small ones.
+files that lie together, such as an unused image, not many small ones. Removing two images of 147 GB
+together took a full list to 57 %, while Windows still counted the old compaction as running.
 
 ## WSL does not start: ERROR_FILE_CORRUPT
 

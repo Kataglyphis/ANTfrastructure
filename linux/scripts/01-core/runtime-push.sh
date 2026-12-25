@@ -34,14 +34,15 @@ runtime_image_env_gate() {
 
 # Headers of ghcr.io's manifest <reference> (tag or digest) in <repo>, read anonymously; empty when it is absent or unreachable.
 _runtime_registry_head() {
-  local repo="$1" reference="$2" tok
+  local repo="$1" reference="$2" tok headers
   tok="$(curl -fsS --max-time 30 "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull" 2>/dev/null \
     | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')" || return 0
   [ -n "${tok}" ] || return 0
-  curl -fsSI --max-time 30 -H "Authorization: Bearer ${tok}" \
+  # curl -fI prints the headers of a 404 as well, so only its exit code tells the two apart.
+  headers="$(curl -fsSI --max-time 30 -H "Authorization: Bearer ${tok}" \
     -H 'Accept: application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json' \
-    "https://ghcr.io/v2/${repo}/manifests/${reference}" 2>/dev/null | tr -d '\r'
-  return 0
+    "https://ghcr.io/v2/${repo}/manifests/${reference}" 2>/dev/null)" || return 0
+  printf '%s\n' "${headers//$'\r'/}"
 }
 
 # The manifest digest ghcr.io holds for a tag, anonymously (CON158); empty for other registries or any failure.

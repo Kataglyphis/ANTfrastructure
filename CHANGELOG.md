@@ -48,6 +48,12 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — The reclaim keeps an image that was never pushed
+
+- The nightly reclaim removed the local `latest-rocm-package-amd64` as "published", although ghcr.io answered 404 for
+  its digest. `_runtime_registry_head` printed the headers of the 404, and `registry_has` took any headers for a yes.
+  It now prints headers only for an answer that succeeded. The suite's fake `curl` prints a 404 like the real one.
+
 ## 2026-12-25 — The WSL disk repair goes on past a hanging compaction
 
 - The ROCm runtime stage filled the piece list of `ext4.vhdx` to 100 % while it wrote and pruned at the same time.
