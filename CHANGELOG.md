@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Every hub mutation recipe starts on a Windows host
+
+- 45 recipes began with `mkdir -p` and 49 with a setting, and `cmd` starts neither. The loader refuses both forms now
+  ([what it wants](docs/mutation-gate-windows-lane.md#a-recipe-starts-on-a-windows-host)).
+
 ## 2026-12-25 — the delete guard no longer reads `grep -ri` as a delete
 
 - `guard-destructive-deletes.ps1` counts `ri` only as a command of its own, not as an option behind a dash. A test holds
