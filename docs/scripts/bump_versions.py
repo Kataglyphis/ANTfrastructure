@@ -78,6 +78,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_cargo_tarpaulin,
     spec_cuda,
     spec_cudnn,
+    spec_cxxbridge,
     spec_dav1d,
     spec_deepstream,
     spec_deepstream_trt,
@@ -350,6 +351,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("CARGO_TARPAULIN_VERSION", spec_cargo_tarpaulin, "linux package image cargo QA layer"),
     ("CARGO_MUTANTS_VERSION", spec_cargo_mutants, "linux package image cargo QA layer (amd64)"),
     ("WASM_PACK_VERSION", spec_wasm_pack, "linux package image web-lane layer"),
+    ("CXXBRIDGE_CMD_VERSION", spec_cxxbridge, "linux package image web-lane layer + windows base rust layer (follows OxidANT's lock)"),
     ("LAVAPIPE_VERSION", spec_lavapipe, "windows lavapipe ICD (amd64 + arm64)"),
     ("FLUTTER_VERSION", spec_flutter, "linux sdk flutter layer"),
     # Commits of tags Renovate moves: the sweep runs after Renovate in the same call.

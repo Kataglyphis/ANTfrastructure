@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The images' `cxxbridge` follows OxidANT's lock
+
+- `CXXBRIDGE_CMD_VERSION` is 1.0.206. It stood one version behind, so Corrosion built its own in every fresh tree.
+- `bump_versions.py` reads it from OxidANT's `Cargo.lock`. Renovate took the newest crate, which can also run ahead.
+
 ## 2026-12-25 — One registry client, and a login stays with its registry
 
 - `linux/scripts/01-core/registry_client.py` holds what five scripts did on their own: split a reference, find the

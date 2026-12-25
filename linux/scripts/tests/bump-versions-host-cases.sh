@@ -109,6 +109,27 @@ t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no ha
 t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
 }
 
+bv_case_cxxbridge() {
+t_case "CXXBRIDGE_CMD_VERSION is the cxx that OxidANT locks, and an unclear lock refuses the bump (offline)"
+_out="$(_bv_offline <<'PY'
+row = '[[package]]\nname = "%s"\nversion = "%s"\n\n'
+locks = [row % ("cxx-build", "1.0.9") + row % ("cxx", "1.0.206") + row % ("cxxbridge-cmd", "1.0.206"),
+         row % ("cxx", "1.0.206") + row % ("cxx", "2.0.0"), row % ("cxx-build", "1.0.9")]
+asked = []
+bv.http_text = lambda url: asked.append(url) or locks[len(asked) - 1]
+print("locked", bv.spec_cxxbridge("1.0.205"), asked)
+for _ in range(2):
+    try:
+        bv.spec_cxxbridge("1.0.205")
+    except RuntimeError as e:
+        print("raised", e)
+PY
+)"
+t_assert_contains "${_out}" "locked ('1.0.206', {}) ['https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock']"
+t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 2 versions of cxx"
+t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 0 versions of cxx"
+}
+
 bv_case_windows_ltsc() {
 t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
 _out="$(_bv_offline <<'PY'
