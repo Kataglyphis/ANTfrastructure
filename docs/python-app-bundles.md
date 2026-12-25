@@ -560,13 +560,12 @@ them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libop
     `<publisher> <noreply@invalid>`, which says plainly that no address was given.
 - **AppImage:** `AppRun` starts `gui_script`. Started through a symlink named after another
   script, it runs that script instead (`$ARGV0`).
-- **MSI** (WiX 7, built for 4.0.6, which had no `<Files>` harvesting): `New-PythonAppWxs`
-  writes the whole tree out, so every file gets WiX's own component. The same source builds,
-  installs and uninstalls under WiX 7 (measured in `:winamd64`, 2026-10-01). The install is per machine into
-  `Program Files\<name>`. `msi_upgrade_code` keys a major upgrade, a Start menu shortcut
-  points to `gui_script`, and the folder goes on the system `PATH` for the CLIs. The PNG icon
-  is wrapped as an `.ico`. Paths that would pass MAX_PATH under `C:\Program Files` are
-  refused at build time.
+- **MSI:** `New-PythonAppMsi` builds it from [the hub's one WiX source](msi-packages.md), and every
+  file gets a component of its own. The install is per machine into `Program Files\<name>`. A build
+  replaces the installed one with the same `msi_upgrade_code`, also when both have the same version.
+  A Start menu shortcut points to `gui_script`, and the folder goes on the system `PATH` for the
+  CLIs. The PNG icon is wrapped as an `.ico`. Paths that would pass MAX_PATH under
+  `C:\Program Files` are refused at build time.
 - **MSIX:** `New-PythonAppAppxManifest` writes the manifest. Each script becomes a full-trust
   console app with its own execution alias, which is how the CLIs reach `PATH`. Only
   `gui_script` is listed in Start. `makeappx` packs the bundle where it lies through a mapping

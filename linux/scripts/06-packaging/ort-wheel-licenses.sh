@@ -2,13 +2,18 @@
 # Stages and verifies the wheel notices of bundled native ORT, not other dependencies.
 _ORT_WHEEL_LICENSE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# ort_library_without_wheel NAME: GenAI's (its GPU flavours too), extensions' and a plugin EP's own libraries share ORT's prefix but ship in no ORT wheel.
+ort_library_without_wheel() {
+  case "$1" in libonnxruntime-genai.so* | libonnxruntime-genai-*.so* | libonnxruntime[-_]extensions.so* | libonnxruntime_ep_*.so*) return 0 ;; esac
+  return 1
+}
+
 stage_ort_wheel_licenses() {
   local bundle="${1:?bundle required}" library
   local -a libraries=()
   for library in "$bundle"/lib/libonnxruntime*.so*; do
     [ -f "$library" ] || continue
-    # GenAI's and extensions' own libraries share the prefix but ship in no ORT wheel.
-    case "${library##*/}" in libonnxruntime-genai.so* | libonnxruntime[-_]extensions.so*) continue ;; esac
+    ! ort_library_without_wheel "${library##*/}" || continue
     libraries+=(--library "$library")
   done
   if [ "${#libraries[@]}" -eq 0 ]; then

@@ -222,13 +222,12 @@ that case's failures; `t_summary` prints how many. Probes:
 in the code under test is a bug, not a skip. Two gates printed `linux\scripts\…`
 there; they print POSIX paths now.
 
-**Scripts that end in `main "$@"` cannot be sourced.** Several subjects are
-executables, not libraries. The idiom is to cut the region under test out with
-`awk` and `eval` it: `test-vulkan-target-decomposition.sh` extracts each
-`_vulkan_target_*` helper by name, `test-iree-wheelhouse-stages.sh` takes the
-block from `_iree_check_prereqs` through `build_iree_wheels`. Always assert that
-the extraction caught what it claims (both suites do) so a rename degrades into
-a failing assertion instead of an empty one.
+**Scripts that end in `main "$@"` cannot be sourced.** A suite cuts the function under test out
+and runs it. In Bash, write `src="$(t_fn_src <file> <function>)" || exit 1`, then `eval "${src}"`:
+an `eval` around the call hides a missing function. A Python test takes `bash_function(file, name)`
+from `bash_source.py`. A suite that cuts a longer block with `awk`, like
+`test-iree-wheelhouse-stages.sh`, asserts that the block is not empty.
+
 **A golden trace that normalises paths must derive its temp root from
 `TMPDIR`.** `test-vulkan-target-decomposition.sh` folds the `mktemp -d` build
 directory out of the cmake argv before comparing; that `sed` matched a literal

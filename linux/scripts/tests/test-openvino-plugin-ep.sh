@@ -5,8 +5,6 @@ set -u
 EP_SCRIPT=38-build-openvino-plugin-ep.sh
 # shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/plugin-ep-fixture.sh"
-ROOT="${TESTS_DIR}/../.."
-DF="${ROOT}/Dockerfile.media"
 IFS=$'\n\t'
 
 # cmake/deps.cmake of onnxruntime-ep-openvino v1.9.0, recorded: three git dependencies, googletest made available unconditionally.
@@ -63,11 +61,7 @@ _verify onnxruntime-cpu "${_T}/cpu"
 t_assert_eq 1 "${_rc}"; t_assert_contains "${_out}" "that EP ships as the plugin in /usr/local/lib/onnxruntime-ep-openvino"
 
 t_case "the image wiring: its own stage over the chain ORT, the media merge, the package ENV and the census contract"
-t_assert_contains "$(cat "${DF}")" "FROM openvino AS onnxruntime-ep-openvino"
-t_assert_contains "$(cat "${DF}")" "COPY --link --from=onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino"
-t_assert_contains "$(cat "${ROOT}/Dockerfile.package")" 'ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino}'
-t_assert_contains "$(cat "${TESTS_DIR}/../06-packaging/media-payloads.sh")" "/usr/local/lib/onnxruntime-ep-openvino|observe"
-t_assert_contains "$(cat "${TESTS_DIR}/../06-packaging/check-ort-provenance.sh")" "'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json'"
+_image_wiring openvino openvino libonnxruntime_providers_openvino_plugin.so ORT_OPENVINO_EP_ROOT OV_ON
 
 t_case "every plugin configures offline with Ninja and Release, then its own arguments, then the cache linker"
 _cmk() { local -a _ca=(); append_cmake_cache_linker_args() { local -n _l="$1"; _l+=(LINKER); }; plugin_ep_cmake_args _ca /s /w -DX=1; printf '%s ' "${_ca[@]}"; }

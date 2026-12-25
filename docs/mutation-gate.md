@@ -226,7 +226,7 @@ back to the source. `test-version-snapshot.sh` checks refusal, no-op mtimes and 
 | *(none)* | every entry — CI, or before a release |
 | `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). |
 | `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
-| `--delegate-webgpu` | count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it, as CI's to prove, and print the count per suite. Chrome suites run here. Refused with `--shard` |
+| `--delegate-webgpu` | count entries whose suite needs a real WebGPU adapter, or pwsh or Gradle this host lacks, as CI's to prove, and print the count per suite. Chrome suites run here. Refused with `--shard` |
 | `--only <id>` | one entry, while writing it |
 | `--root <dir>` | which tree to copy and check. It is copied too — pointing the gate at a mirror is a second belt, not the isolation mechanism |
 | `--jobs <n>` | how many mutations to prove at once, one mirror each (default: the CPUs the process may use, capped at the entry count and at a quarter of the temp filesystem's free space). Every mutation is still applied, run and restored alone, inside its own shard's copy |
@@ -630,10 +630,9 @@ prove them before CI, run the gate in the image; it prints the line:
 recipe could never bite there. With `--delegate-webgpu`, an entry goes to CI if its test
 command starts `pwsh`. The same goes for a suite that demands it with
 `t_skip_unless "…" command -v pwsh`. Such an entry is sent to CI with the line
-`needs pwsh, which this host lacks` when `pwsh` is not on `PATH`. The gate asks
-`mutation_push.host_has_pwsh` only when such an entry is selected. It is set aside before
+`needs pwsh, which this host lacks` when `pwsh` is not on `PATH`. It is set aside before
 the parse check, since parsing a PowerShell mutant needs `pwsh` too, so CI both parses and
-proves it. Pester matters only on [the Windows lane](#the-windows-lane):
+proves it. A suite that demands `gradle --version` goes there the same way. Pester matters only on [the Windows lane](#the-windows-lane):
 `test-mutation-pester-targets.sh` refuses an unmarked Pester-style suite, since the Linux
 shards would skip it. The Linux image carries Pester at `PESTER_VERSION` for running a
 Pester-style suite by hand.

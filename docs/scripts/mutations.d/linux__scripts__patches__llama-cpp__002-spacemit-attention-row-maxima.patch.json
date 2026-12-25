@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.llama-cpp-row-maxima",
+  "target": "linux/scripts/patches/llama-cpp/002-spacemit-attention-row-maxima.patch",
+  "find": "+    std::fill_n(M, QLEN, -INFINITY);",
+  "replace": "+    std::fill_n(M, 1, -INFINITY);",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "every row needs its own start value"
+ }
+]

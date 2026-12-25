@@ -45,7 +45,8 @@ The file names are one per platform and arch
   before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
   [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
-  request workflow without a group (`concurrency`).
+  request workflow without a group (`concurrency`). The same check fails a caller of
+  `submodule-pins.yml` that sets `cancel-in-progress: true`.
 
 ## The consumer lanes
 
@@ -91,7 +92,7 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite, the `integration` suites, and the mutation gate as twelve sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs preflight, `submodule-cycles` and `pr-mutations` (the mutation gate over its changed files) instead of the shards, and the `PR verdict` job over all three. A safe PR's preflight runs only the suites it can break ([tiers](test-tiers.md#where-each-tier-runs)) |
 | `docs.yml` | Docs · build + publish | `nightly.yml`, `release.yml`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
 | `release.yml` | Release · docs, then v<version> | a push to `main`, and dispatch (a dry run elsewhere) | the version check, the site, then the tag and its notes ([the hub's own release](branch-and-release-strategy.md#the-hubs-own-release)) |
-| `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
+| `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, targeted Pester coverage reports, and the `msi-frame` job, which installs, upgrades and removes an MSI of each kind ([`msi-packages.md`](msi-packages.md#what-the-lane-proves)) |
 | `python-refactor.yml` | Python refactor · patch preview | dispatch or `workflow_call`, with one tracked Python file path | pinned safe Ruff fixes and formatting, quality checks, then an uploaded patch and logs; read-only repository token |
 | `python-static.yml` | Python static analysis (reusable) | dispatch or `workflow_call` | uv-locked Ruff and ty over tracked Python; reports findings by default and gates them with `strict: true` |
 | `code-quality-report.yml` | Code quality measurements (reusable) | dispatch or `workflow_call` | rooted size, complexity, duplication and consumer-to-hub Bash/PowerShell reuse reports under ignored `logs/`; owned nonfork callers fail if their pinned Hub lacks the reuse scanner |

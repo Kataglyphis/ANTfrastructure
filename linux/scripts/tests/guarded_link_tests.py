@@ -13,9 +13,9 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from typing import TypedDict
 
+from bash_source import bash_function
 from dockerfile_runs import dockerfile_script_map
 
-TESTS = Path(__file__).resolve().parent
 SCRIPTS = Path(sys.argv.pop(1)).resolve()
 DRIVER = r"""set -euo pipefail
 source "$HELPERS"
@@ -100,22 +100,7 @@ def function_source(scripts: Path, api: str) -> str:
         if api == "gcc"
         else ("vulkan.sh", "_vulkan_setup_sdk_includes")
     )
-    result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(TESTS),
-            str(scripts / "02-toolchain" / module),
-            function,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=10,
-    )
-    return result.stdout
+    return bash_function(scripts / "02-toolchain" / module, function)
 
 
 def plant_sources(work: Path, api: str, scenario: str) -> Path:

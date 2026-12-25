@@ -597,9 +597,8 @@ score difference measured, the cats per run, the nodes and shares per provider, 
 the Chrome version, the adapter and the times. `summary.json` lists the verdicts. Each run's detections sit
 beside them in the comparator's format, and `<build>-page.json` keeps the page's answer with ORT's whole log.
 
-`"decides": true` only when the page loaded the build's own bundle. The arm64 image has none, so `--js-dir` can
-name the `ort.*.mjs` of the npm package of the same ORT version. Such a report proves the build's wasm and
-loader, and decides nothing.
+`"decides": true` only when the page loaded the build's own bundle. A report with `--js-dir`, as on arm64, proves the
+build's wasm and loader, and decides nothing.
 
 Workflow `ort-web-parity.yml` runs `ort-web-parity-ci.sh` in the amd64 image on a push to its files, on
 Mondays and on dispatch, which can add `--jsep`. It uploads the reports as `ort-web-parity`, and they decide
@@ -833,8 +832,8 @@ The suites:
 - The `docs-site.ort-web-generate-*`, `docs-site.ort-web-llm-gate-*` and `docs-site.genai-contract-fixture-*`
   mutations prove them.
 
-The arm64 image has no `ort.*.mjs` bundles. There `ORT_WEB_JS_DIR` may name the npm package's JS of the same ORT
-version. The suite hands it to the stager as `--js-dir`. Such a run proves the wasm and the loop, not the shipped bundles. Without it the Chrome suite skips there.
+On arm64 the Chrome suite skips unless `ORT_WEB_JS_DIR` names the directory for the stager's
+[`--js-dir`](#staging-ort-web-for-an-app). Such a run proves the wasm and the loop, not the shipped bundles.
 
 **SmolLM2 runs in amd64 CI only.** `linux/scripts/lib/ort-web-llm-gate.sh` decides it:
 
@@ -876,7 +875,7 @@ build at 2 threads on the same Pi, with the contract's exact ids.
 
 ## Generating text over an endpoint
 
-The browser's fallback when no model is loaded: `shared/web/javascript/endpoint-generate.mjs`, shared asset
+The family's browser client for a chat server: `shared/web/javascript/endpoint-generate.mjs`, shared asset
 `web-endpoint-generate-mjs`, next to `ort-web-generate.mjs`, whose option checks and `TextGenerationError` it
 imports. It posts OpenAI chat requests to `<url>/v1/chat/completions` and reads the answer under the text contract:
 
@@ -890,19 +889,20 @@ const result = await gen.generate({ messages, tools, tool_choice: 'auto', option
 //           completion_tokens, time_to_first_token_ms, decode_tokens_per_s, answered_by: 'endpoint', model, ids: [] }
 ```
 
-- It takes messages, never token ids: the server holds the tokenizer, the template, stop strings and the grammar.
-  `promptIds` alone is `invalid_options`.
+- It takes messages. `promptIds` alone is `invalid_options`: the server holds the tokenizer and the template.
 - Messages and tools go out as [`openai-tool-calls.json`](../shared/contracts/openai-tool-calls.json) says: a call
   `{id, name, arguments}` in OpenAI's shape, a tool's `acts` flag left out, `tool_choice` only beside tools.
 - The body is `requestExtra` first, then the caller's keys. `top_p` and `top_k` go out only above temperature 0 and
   away from their defaults. `seed` and `stop` as given. `json_schema` becomes a strict `response_format`. A Qwen3
   agent turns thinking off with `requestExtra: { chat_template_kwargs: { enable_thinking: false } }`.
 - It streams by default (`endpointGen(endpoint, { stream: false })` asks for a whole answer). Text pieces go to
-  `onText`, reasoning under either name to `onThinking`.
+  `onText`, reasoning under either name to `onThinking`. A `<think>` block stays in the text: OxidANT's loop splits it.
+- A reply without a `data:` line is a whole answer, whatever was asked: one piece and no rate.
 - `finish_reason` is `stop`, `length`, `tool_calls` or `cancelled`. Any other raw reason ends as `stop`;
-  `raw_finish_reason` keeps it. A stream that ends with no reason is `generation_failed`.
+  `raw_finish_reason` keeps it. An empty one is none. Then a whole answer is `stop`, a stream `generation_failed`.
 - An aborted `signal` ends it at once with `cancelled` and what arrived. `max_millis` ends an unfinished answer with
-  `length`. Without usage the completion count is the pieces read.
+  `length`. `timeoutMillis` (default 300 s) limits each silence of the server. Every end aborts the request.
+- Without usage a stream's completion count is the pieces read; every other count is null.
 - CORS is the server's concern. The browser sends `Content-Type` and, with a key, `Authorization`.
 
 Beside the option refusals of `ort-web-generate.mjs`:
@@ -910,18 +910,17 @@ Beside the option refusals of `ort-web-generate.mjs`:
 | `code` | When |
 |---|---|
 | `invalid_options` | no messages, no model, a URL that is not http(s), a tool that is no named function, two tools under one name, a choice naming no tool, a tool message answering no earlier call |
-| `endpoint_status` | an HTTP status of 400 or more; `status` holds it, the message the body's first 2000 characters |
-| `endpoint_unreachable` | the fetch failed |
-| `endpoint_timed_out` | no whole answer in `timeoutMillis` (default 300 s) |
-| `stream_line_too_long` | a streamed line over 1 MiB |
-| `generation_failed` | an error the server sent, a chunk that is no JSON object, a call without a name |
+| `endpoint_status` | an HTTP status outside 200 to 299; `status` holds it, the message the body's first 2000 bytes |
+| `endpoint_unreachable` | the fetch failed, or the answer broke off |
+| `endpoint_timed_out` | the server sent nothing for `timeoutMillis` |
+| `stream_line_too_long` | a line or a whole answer over 1 MiB |
+| `generation_failed` | an error the server sent, a chunk or answer that is no JSON object, no choices, no finish reason, a call without a name |
 
-`linux/scripts/tests/test-endpoint-generate.sh` replays the requests, whole answers and streams of
-`openai-tool-calls.json`, `openai-stream-lines.json` and `openai-chat-answers.json` in node against a fake fetch that
-splits lines across reads, then the body, every refusal, cancel, the time budget and the timeout. The
-`docs-site.endpoint-generate-*` mutations prove it. Its `template` cases are a local reader's: the server parses its
-own model's calls.
+The `message` is the detail alone: OxidANT's loop words the `code` itself.
 
-OxidANT's `agentRun` (`text-web-agent.mjs`) takes an `endpointGen` as its `gen`: `WebAgent.advanceMessages` hands
-it the turn's messages and tools, and `replied` takes its reply (OxidANT 1feed7c0). OmniAccelerANT's worker runs
-its Agent tab on it while no browser model is loaded.
+`linux/scripts/tests/test-endpoint-generate.sh` replays the shared `openai-*.json` contracts in node against a fake
+fetch that splits lines across reads. Silence, cancel, the time budget and every refusal have cases. The
+`docs-site.endpoint-generate-*` mutations prove it.
+
+OxidANT's `agentRun` (`text-web-agent.mjs`) takes an `endpointGen` as its `gen`. OmniAccelerANT's worker runs its
+Chat and Agent tabs on it for a visitor's server.

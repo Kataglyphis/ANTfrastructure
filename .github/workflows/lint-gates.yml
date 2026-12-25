@@ -3,6 +3,7 @@ name: Lint gates (reusable)
 
 on:
   workflow_call:
+    # A quality-report.toml [lint-gates] table replaces exclude, ratchets, code-dupes, agents-drift, allow-empty-shell and workflow-conventions.
     inputs:
       submodules:
         description: >-
@@ -122,12 +123,24 @@ jobs:
           set -euo pipefail
           hub='third_party/ANTfrastructure'
           if [ "${LINT_HUB_CHECKOUT}" = 'true' ]; then hub='antfrastructure-tools'; fi
-          args=(--exclude "${LINT_EXCLUDE}")
+          args=()
+          # The default exclusion stays unsaid: any flag replaces the [lint-gates] table.
+          if [ "${LINT_EXCLUDE}" != 'third_party' ]; then args+=(--exclude "${LINT_EXCLUDE}"); fi
           if [ "${LINT_RATCHETS}" = 'true' ]; then args+=(--ratchets); fi
           if [ "${LINT_CODE_DUPES}" = 'true' ]; then args+=(--code-dupes); fi
-          if [ "${LINT_CODE_DUPES_REPORT}" = 'true' ]; then args+=(--code-dupes-report); fi
           if [ "${LINT_ALLOW_EMPTY_SHELL}" = 'true' ]; then args+=(--allow-empty-shell); fi
           if [ "${LINT_AGENTS_DRIFT}" = 'true' ]; then args+=(--agents-drift); fi
+          if grep -qsiE '^[^[:alnum:]#]*lint[-_.]?gate' quality-report.toml; then
+            if [ ! -f "${hub}/linux/scripts/lint_gates_table.py" ]; then
+              echo '::error file=quality-report.toml::the pinned ANTfrastructure cannot read [lint-gates] yet; move the submodule first and keep the inputs until then.'
+              exit 1
+            fi
+            if [ "${#args[@]}" -gt 0 ] || [ -n "${WORKFLOW_CONVENTIONS_GATE}" ]; then
+              echo '::error file=quality-report.toml::[lint-gates] holds the flags of this lane; drop the inputs exclude, ratchets, code-dupes, agents-drift, allow-empty-shell and workflow-conventions from its caller.'
+              exit 1
+            fi
+          fi
+          if [ "${LINT_CODE_DUPES_REPORT}" = 'true' ]; then args+=(--code-dupes-report); fi
           bash "${hub}/linux/scripts/run-lint-gates.sh" "${GITHUB_WORKSPACE}" "${args[@]}"
 
       # After red gates too, so one run names every finding.

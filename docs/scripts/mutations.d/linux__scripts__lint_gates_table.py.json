@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lint-gates.table-unknown-key-refused",
+  "target": "linux/scripts/lint_gates_table.py",
+  "find": "    raise gate_scope.ScopeError(\n        f\"{CONFIG}: [{TABLE}] cannot take",
+  "replace": "    return []\n    raise gate_scope.ScopeError(\n        f\"{CONFIG}: [{TABLE}] cannot take",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A misspelled key would switch its gate off in silence."
+ },
+ {
+  "id": "lint-gates.table-switch-takes-a-boolean",
+  "target": "linux/scripts/lint_gates_table.py",
+  "find": "    if key in SWITCHES and isinstance(value, bool):",
+  "replace": "    if key in SWITCHES:",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "The string \"false\" is true in Python, so a quoted value would mean its opposite."
+ },
+ {
+  "id": "lint-gates.table-names-are-plain",
+  "target": "linux/scripts/lint_gates_table.py",
+  "find": "isinstance(name, str) and NAME.fullmatch(name)",
+  "replace": "isinstance(name, str)",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "An exclusion below the top level matches nothing, and a comma splits a convention in two."
+ },
+ {
+  "id": "lint-gates.table-by-another-name-refused",
+  "target": "linux/scripts/lint_gates_table.py",
+  "find": "        if key != TABLE and OTHER_NAME.fullmatch(key):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A misspelled table name would switch every gate of the table off in silence."
+ },
+ {
+  "id": "lint-gates.table-beside-another-lint-key",
+  "target": "linux/scripts/lint_gates_table.py",
+  "find": "OTHER_NAME.fullmatch(key)",
+  "replace": "key.startswith(\"lint\")",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A key such as linter beside the table would stop every hook and lane of the repository."
+ }
+]

@@ -1,13 +1,5 @@
 [
  {
-  "id": "onnx-ep-qnn.verify-needs-chain-lib",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh",
-  "find": "      libonnxruntime*) [ -e \"${QNNEP_ORT_DIR}/lib/${n}\" ] || {",
-  "replace": "      libonnxruntime*) [ -e \"${QNNEP_ORT_DIR}/lib/${n}\" ] || true || {",
-  "why": "a module needing an ONNX Runtime the chain prefix does not hold would load a foreign ORT at run time",
-  "test": "bash linux/scripts/tests/test-qnn-plugin-ep.sh"
- },
- {
   "id": "onnx-ep-qnn.ort-home-versioned-name",
   "target": "linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh",
   "find": "  ln -s \"${real}\" \"${dest}/lib/libonnxruntime.so.${ver}\"\n",

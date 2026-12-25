@@ -6,12 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from functools import lru_cache
 from itertools import product
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 SUBJECT = Path(sys.argv.pop(1)).resolve()
 
 
@@ -22,29 +22,11 @@ class RunResult(TypedDict):
     trace: str
 
 
-@lru_cache
-def extract(file: Path, name: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-
-
 def functions() -> str:
     source = ""
     if "_resolve_build_gcc_candidates() {" in SUBJECT.read_text():
-        source = extract(SUBJECT, "_resolve_build_gcc_candidates")
-    return source + extract(SUBJECT, "resolve_host_compiler_for_lang")
+        source = bash_function(SUBJECT, "_resolve_build_gcc_candidates")
+    return source + bash_function(SUBJECT, "resolve_host_compiler_for_lang")
 
 
 DRIVER = r"""set -uo pipefail

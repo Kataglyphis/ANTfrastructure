@@ -30,5 +30,37 @@
   "replace": "QUEUEING_EVENTS = (\"push\", \"pull_request\", \"workflow_call\", \"schedule\", \"workflow_dispatch\")",
   "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
   "why": "a top-level group on a workflow_call-only workflow deadlocks with its caller"
+ },
+ {
+  "id": "workflow-lint.concurrency-pins-cancel-refused",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    return num if str(flag).lower() == \"true\" else 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "two consumers stopped a running pin check on develop and nothing said so"
+ },
+ {
+  "id": "workflow-lint.concurrency-pins-cancel-on-the-job",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "_cancel_line(doc) or _cancel_line(job)",
+  "replace": "_cancel_line(doc)",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a group on the calling job cancels just as a top-level one does"
+ },
+ {
+  "id": "workflow-lint.concurrency-pins-lane-only",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": ".startswith(PINS_LANE)",
+  "replace": ".startswith(\"\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "lanes that may cancel would fail in every repository with the next pin bump"
+ },
+ {
+  "id": "workflow-lint.concurrency-pins-pull-request-only",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    if set(triggers(doc)) <= {\"pull_request\"} or not",
+  "replace": "    if not",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a pull request's superseded run is meant to stop"
  }
 ]

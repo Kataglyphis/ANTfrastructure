@@ -409,36 +409,3 @@ cross_stage_validate_graph() {
   _cross_stage_check_cycles || ok=1
   return "${ok}"
 }
-
-# Pulls parent images not built in this run, so the runtime helper can use them as FROM references.
-cross_stage_ensure_parent_available() {
-  local stage="$1" arches_csv="$2"
-  local parent arch parent_tag
-
-  [ -z "$(cross_stage_parent "${stage}")" ] && return 0
-
-  for arch in $(arch_list_to_words "${arches_csv}"); do
-    parent="$(cross_stage_parent "${stage}" "${arch}")"
-    parent_tag="$(cross_stage_tag "${parent}" "${arch}")"
-    [ -z "${parent_tag}" ] && { warn "No tag for parent stage '${parent}' arch ${arch}"; continue; }
-
-    if cross_stage_is_per_arch "${parent}"; then
-      local built_flag_varname="${parent^^}_BUILT_THIS_RUN"
-      if declare -p "${built_flag_varname}" &>/dev/null; then
-        local -n built_flag="${built_flag_varname}"
-        if [ -n "${built_flag[$arch]:-}" ]; then
-          log "[stage ${stage}] ${parent}-${arch} built in this run, skip pull"
-          continue
-        fi
-      fi
-    fi
-
-    if is_dry_run; then
-      log "[stage ${stage}] [DRY RUN] would pull ${parent_tag}"
-      continue
-    fi
-
-    log "[stage ${stage}] pulling ${parent_tag}"
-    run "${NERDCTL_BIN:-nerdctl}" pull --platform "$(cross_build_platform)" "${parent_tag}"
-  done
-}

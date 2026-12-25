@@ -12,7 +12,7 @@ usage: collect-release-assets.sh [options] <artifacts dir> <out dir>
   --only-from PATH_GLOB=UPLOAD_GLOB   such a file ships only from these uploads
   --rename PATH_GLOB=NAME             collect such a file as NAME
   --flatpak-arch-from-suffix          --rename '*.flatpak={stem}-{machine}.flatpak'
-  --zip UPLOAD_GLOB[/DIR]=NAME        ship the upload's folder, or its DIR, as one zip
+  --zip UPLOAD_GLOB[/DIR]=[ROOT/]NAME ship the upload's folder, or its DIR, as one zip, inside a ROOT folder
   --unpack UPLOAD_GLOB                collect from the contents of the upload's tarballs
   --expect NAME                       the release must carry NAME
   --strict                            an upload neither skipped nor collected from fails
@@ -178,17 +178,29 @@ check_source_offers() {
   done
 }
 
+# make_zip <folder> <root> <zip>: the folder's files as one zip, under <root>/ unless that is empty.
+make_zip() {
+  local folder="$1" root="$2" zip="$3" link
+  if [ -z "$root" ]; then (cd "$folder" && zip -qr "$zip" .); return; fi
+  link="$(mktemp -d "${SCRATCH}/zip.XXXXXX")"
+  # zip follows the link, so a large folder is not copied.
+  ln -s "$(cd "$folder" && pwd)" "${link}/${root}"
+  (cd "$link" && zip -qr "$zip" "$root")
+}
+
 zip_rules() {
-  local dir="$1" upload="$2" rule left folder name
+  local dir="$1" upload="$2" rule left folder target root name
   for rule in "${ZIP[@]}"; do
     left="${rule%%=*}"
     glob_match "$upload" "${left%%/*}" || continue
     folder="$dir"
     if [ "$left" != "${left%%/*}" ]; then folder="${dir}/${left#*/}"; fi
     [ -d "$folder" ] || die "upload ${upload} has no ${left#*/} to zip"
-    name="$(render "${rule#*=}" "$upload" "")" || exit 1
+    target="${rule#*=}" root=""
+    case "$target" in */*) root="$(render "${target%%/*}" "$upload" "")" || exit 1 ;; esac
+    name="$(render "${target#*/}" "$upload" "")" || exit 1
     [ ! -e "${OUT}/${name}" ] || die "two artifacts carry ${name}"
-    (cd "$folder" && zip -qr "${OUT}/${name}" .)
+    make_zip "$folder" "$root" "${OUT}/${name}"
     GAVE=1
   done
 }

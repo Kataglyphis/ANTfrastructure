@@ -83,6 +83,8 @@ _torch_run_setup_py() {
         export PATH="${APP_WHEELHOUSE_BUILD_ROOT}/venv/bin:${PATH}" CMAKE_GENERATOR=Ninja CMAKE_ARGS="${cmake_args_string}"
         export MAX_JOBS="${MAX_JOBS}" USE_CUDA=0 PYTORCH_BUILD_VERSION="${PYTORCH_VERSION}+${tag}" PYTORCH_BUILD_NUMBER=0
         export BUILD_TEST=0 USE_DISTRIBUTED=1 USE_GLOO=1 USE_MPI=0 BLAS=OpenBLAS USE_NUMPY=1
+        # One red run names every broken file and leaves the rest in the compiler cache.
+        export SKBUILD_BUILD_TOOL_ARGS=-k0
         _torch_flavor_env || exit 1
         _wheelhouse_build_pip_wheel
     )
@@ -112,12 +114,21 @@ _rocm_build_venv() {
         "requests==${PY_REQUESTS_VERSION:?}" pyyaml six sympy filelock networkx jinja2 fsspec pillow
 }
 
+# AMD's header blanks __noinline__ for GCC, and libstdc++'s <format> does not parse after it: docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__
+rocm_header_keeps_noinline() {
+    local header="${ROCM_PATH}/include/hip/amd_detail/host_defines.h"
+    [ "$(grep -cx '#define __noinline__' "${header}")" = 1 ] || return 1
+    # One line for one line: the compiler cache keys of every other file stay.
+    sed -i 's|^#define __noinline__$|// __noinline__ stays an attribute name|' "${header}"
+}
+
 build_torch() {
     local dist_dir="${APP_WHEELHOUSE_BUILD_ROOT}/dist-torch" cmake_args_string
     local -a cmake_args=() built=()
     torch_fetch_source torch "${src_dir}" || err "cannot fetch the pinned torch ${PYTORCH_REF} source"
     # The HIP sources exist only after hipify; setup.py does not run it.
     if [ "${flavor}" = rocm ]; then
+        rocm_header_keeps_noinline || err "ROCm ${ROCM_VERSION}: host_defines.h no longer blanks __noinline__ on one line; drop patch row 142 if AMD fixed it"
         (cd "${src_dir}" && "${BUILD_PYTHON}" tools/amd_build/build_amd.py >/dev/null) || err "hipify of torch ${PYTORCH_REF} failed"
     fi
     _torch_cmake_args cmake_args

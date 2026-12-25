@@ -42,10 +42,18 @@
  {
   "id": "release.publish-source-only-passed",
   "target": ".github/workflows/release-publish.yml",
-  "find": "then files=(--source-only); fi",
-  "replace": "then files=(--assets release); fi",
+  "find": "exit 1; }\n          files=(--assets release)\n          if [ \"${SOURCE_ONLY}\" = true ]; then files=(--source-only); fi\n",
+  "replace": "exit 1; }\n          files=(--assets release)\n          if [ \"${SOURCE_ONLY}\" = true ]; then files=(--assets release); fi\n",
   "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
   "why": "a repository without packages could never release"
+ },
+ {
+  "id": "release.preview-source-only-passed",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "          set -euo pipefail\n          files=(--assets release)\n          if [ \"${SOURCE_ONLY}\" = true ]; then files=(--source-only); fi\n",
+  "replace": "          set -euo pipefail\n          files=(--assets release)\n          if [ \"${SOURCE_ONLY}\" = true ]; then files=(--assets release); fi\n",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a repository without packages could never preview its release's notes"
  },
  {
   "id": "release.publish-passes-lone-upload",

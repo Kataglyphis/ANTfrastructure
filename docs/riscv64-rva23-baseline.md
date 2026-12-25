@@ -97,6 +97,56 @@ Measured 2026-09-26 with amd64 `:latest`'s `iree-compile`: without the features 
 fails on `__mulsf3`; with them the module holds 31 vector instructions in 153. Recorded
 (CON24) in [`image-decisions.md`](image-decisions.md) § Deliberate — not gaps.
 
+## llama.cpp on the K3's AI cores
+
+The riscv64 image holds `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`; the directory is empty on the
+other architectures. ObservANT's agent runs its language model with them. SpacemiT's K3 has eight AI cores (A100)
+beside its eight X100 cores, and llama.cpp moves its worker threads there by itself.
+
+- `03-media/build/llama-cpp/build-llama-cpp.sh` builds the commit `LLAMA_CPP_SPACEMIT_COMMIT` names, with
+  [our three patches](upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores).
+- clang compiles it: binutils 2.46, which the chain's GCC uses, has none of SpacemiT's instructions.
+- The build fails when llama.cpp's configure step did not find the A100 cores' instructions (`IME2`).
+- The programs need a K3. On other riscv64 processors they stop with an illegal instruction.
+- SpacemiT's scratch memory makes them faster. llama.cpp loads `libspine_tcm.so` for it. The image does not carry this
+  library, because its package names no licence. On the board, `sudo apt install spacemit-tcm` brings it from the package
+  source that SpacemiT's system already has. A program in a container also needs the folder with the library mounted and
+  in its `LD_LIBRARY_PATH`.
+
+Speeds, models and settings: OmniAccelerANT's
+[K3 benchmarks](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md).
+
+## The ONNX Runtime plugin for the K3's AI cores
+
+The riscv64 image holds [SpacemiT's plugin](https://github.com/spacemit-com/spacemit-ep) in
+`/usr/local/lib/onnxruntime-ep-spacemit`; the directory is empty on the other architectures. It moves a model from the X100
+cores to the AI cores. The plugin is off until a program registers it.
+
+- `03-media/build/onnxruntime/build/39-build-spacemit-plugin-ep.sh` builds the commit `ORT_SPACEMIT_EP_COMMIT` names
+  over the chain's ONNX Runtime.
+- SpacemiT's own GCC compiles it (`SPACEMIT_TOOLCHAIN_VERSION`): the kernels use `smt.vfwmadot`, which our clang and
+  binutils do not know. The compiler stays in the build stage, and the compiler cache does not know it.
+- `spacemit-ep-deps.txt` names every archive the build unpacks, with its sha256. An archive that is not in the table has
+  no address, so the build stops instead of downloading it.
+- `libspert.so.1` is SpacemiT's finished file under MIT, without published source. The owner decided to ship it. It
+  holds mimalloc without mimalloc's notice, so the image adds that text.
+- The four `SPACEMIT` pins, the mimalloc pin and the table move together, after a measurement on a K3.
+- `libspine_tcm.so` makes it faster and comes from the board, as for llama.cpp above.
+
+### Using the plugin
+
+`ORT_SPACEMIT_EP_ROOT` names the folder; it is empty on amd64 and arm64. A package needs all three files of its `lib/`:
+
+| File | What it is |
+|---|---|
+| `libonnxruntime_ep_spacemit.so` | the plugin a program registers |
+| `libspacemit_core.so.2` | its core, built from the same source |
+| `libspert.so.1` | SpacemiT's finished runtime |
+
+The device is called `SpacemiTExecutionProvider`. Its options are plain key and value pairs, such as
+`SPACEMIT_EP_INTRA_THREAD_NUM` for the number of AI cores. The code is that of
+[AMD's plugin](consumer-image-contract.md#amds-plugin-migraphx-ep) with this folder and name.
+
 ## The gate
 
 `06-packaging/smoke-runtime-image.sh` reads `Tag_RISCV_arch` off the shipped

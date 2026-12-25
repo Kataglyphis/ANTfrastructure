@@ -5,13 +5,13 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 DRIVER="${1:-${TESTS_DIR}/../05-frameworks/torch/build-torch-rocm-wheels.sh}"
 t_source_functions "${DRIVER}" torch_source_flavor torch_local_tag _torch_cmake_args _torch_flavor_env _torch_run_setup_py \
-  _torch_assert_openblas_omp _torch_install_build_deps main || exit 1
+  _torch_assert_openblas_omp _torch_install_build_deps rocm_header_keeps_noinline build_torch main || exit 1
 t_source_functions "${TESTS_DIR}/../01-core/common.sh" compiler_cache_gpu_launcher || exit 1
 W="$(t_mktemp -d)"
 info() { :; }; log() { printf 'LOG %s\n' "$*"; }; err() { printf 'ERR %s\n' "$*"; exit 1; }; warn() { echo "$*"; }
 torch_append_compiler_cache_args() { local -n _r="$1"; _r+=(-DCMAKE_CXX_COMPILER_LAUNCHER=sccache); }
 compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { echo /usr/bin/sccache; }
-_wheelhouse_build_pip_wheel() { env | grep -E '^(USE_|PYTORCH_|BUILD_TEST|BLAS|ROCM_PATH|MAX_JOBS|CMAKE_|OpenBLAS_HOME)' | LC_ALL=C sort; }
+_wheelhouse_build_pip_wheel() { env | grep -E '^(USE_|PYTORCH_|BUILD_TEST|BLAS|ROCM_PATH|MAX_JOBS|CMAKE_|OpenBLAS_HOME|SKBUILD_)' | LC_ALL=C sort; }
 
 t_case "CMake gets the image's HIP clang, and sccache as its HIP launcher while ENABLE_SCCACHE_HIP is on"
 _args() { local -a a=(); _torch_cmake_args a; printf '%s\n' "${a[@]}"; }
@@ -28,11 +28,23 @@ t_case "setup.py builds a ROCm torch at the pins, lean, versioned +rocm<ROCM_VER
 export src_dir="${W}" APP_WHEELHOUSE_BUILD_ROOT="${W}" cmake_args_string="-DX=1" MAX_JOBS=6
 _env="$(PYTORCH_VERSION=2.15.0 ROCM_VERSION=10.2 ROCM_GFX_TARGETS='gfx1200;gfx1201;gfx1036' _torch_run_setup_py)"
 for _kv in USE_ROCM=1 USE_CUDA=0 PYTORCH_ROCM_ARCH='gfx1200;gfx1201;gfx1036' PYTORCH_BUILD_VERSION=2.15.0+rocm10.2 PYTORCH_BUILD_NUMBER=0 \
-    USE_MAGMA=0 USE_KINETO=0 USE_FLASH_ATTENTION=0 USE_MEM_EFF_ATTENTION=0 BUILD_TEST=0 USE_RCCL=1 ROCM_PATH=/opt/rocm MAX_JOBS=6 CMAKE_ARGS=-DX=1; do
+    USE_MAGMA=0 USE_KINETO=0 USE_FLASH_ATTENTION=0 USE_MEM_EFF_ATTENTION=0 BUILD_TEST=0 USE_RCCL=1 ROCM_PATH=/opt/rocm MAX_JOBS=6 CMAKE_ARGS=-DX=1 SKBUILD_BUILD_TOOL_ARGS=-k0; do
   t_assert_eq 1 "$(grep -c -x -e "${_kv}" <<<"${_env}")" "${_kv}"
 done
 t_assert_contains "$( (PYTORCH_VERSION=2.15.0 ROCM_VERSION='' ROCM_GFX_TARGETS=gfx1201 _torch_run_setup_py) 2>&1)" "versions.env pins ROCm" "no ROCm pin, no build"
 t_assert_eq 0 "$( (PYTORCH_VERSION=2.15.0 ROCM_VERSION='' ROCM_GFX_TARGETS=gfx1201 _torch_run_setup_py) 2>/dev/null | grep -c -e '^USE_')" "and setup.py never runs"
+
+t_case "AMD's header no longer blanks __noinline__ for GCC, and a header without that line stops the build"
+_hd="${W}/rocm/include/hip/amd_detail/host_defines.h"
+mkdir -p "$(dirname "${_hd}")"
+printf '%s\n' '#define __noinline__ __attribute__((noinline))' '#else' '#define __noinline__' '#define __forceinline__ inline' > "${_hd}"
+_keep() { ROCM_PATH="${W}/rocm" rocm_header_keeps_noinline; }
+t_assert_ok _keep
+t_assert_eq '#define __noinline__ __attribute__((noinline))|#else|// __noinline__ stays an attribute name|#define __forceinline__ inline|' "$(tr '\n' '|' < "${_hd}")" "the HIP branch and the line count stay"
+t_assert_fails _keep
+_bt() { (torch_fetch_source() { :; }; rocm_header_keeps_noinline() { echo HEADER; return "${_rc}"; }; _rc="$2" BUILD_PYTHON=false PYTORCH_REF=v2 ROCM_VERSION=10.2 flavor="$1" build_torch 2>&1); }
+t_assert_eq $'HEADER\nERR ROCm 10.2: host_defines.h no longer blanks __noinline__ on one line; drop patch row 142 if AMD fixed it' "$(_bt rocm 1)" "the build stops before hipify"
+t_assert_contains "$(_bt rocm 0)" $'HEADER\nERR hipify of torch v2 failed'
 
 t_case "CON263: the CPU torch builds on the OpenMP OpenBLAS with oneDNN, versioned +openblas, and no GPU"
 _env="$(flavor=openblas PYTORCH_VERSION=2.15.0 _torch_run_setup_py)"

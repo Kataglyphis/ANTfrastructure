@@ -99,8 +99,7 @@ Exempt:
 
 Where it runs: in every consumer through `run-lint-gates.sh`, beside README length. It is opt-in:
 without `readme-badges.allow` it prints one line and passes, so no repository turns red before it
-adds the file. An empty file turns it on with no exemption. The hub has no such file, so the gate
-is off here and not a preflight slug.
+adds the file. An empty file turns it on with no exemption.
 
 Not covered: the badge's order, its label, its branch query, and whether the owner and repository
 in the URL are this repository's, unless the README holds a generated block
@@ -144,7 +143,8 @@ A group lists its badges in the table's order, then by file name, so Linux x64 p
 A workflow whose group an override sets ranks by the first rule its label, then its name, matches,
 of any group, so `Linux x64` moved into Build sorts with the Linux lanes. Matching none, it goes last.
 
-The label is the name without a `· build + test` suffix (`Linux x64`). In Build a platform head is the
+The label of a workflow that the hub prescribes stands in the script's `LABELS`. Any other label is the
+name without a `· build + test` suffix (`Linux x64`). In Build a platform head is the
 label (`Windows arm64 · test + wheels` is `Windows arm64`). Elsewhere, after a platform head it is the
 rest (`Linux x64 · mutation gates` is `Mutation gates`), otherwise the head (`Release · every lane` is
 `Release`). A workflow without a name takes its file name.
@@ -158,7 +158,7 @@ The override file `.github/readme-badges.json` is optional:
 
 ```json
 {
- "workflows": {"python-static.yml": {"label": "Python static", "group": "Quality", "branch": "main"}},
+ "workflows": {"fuzz.yml": {"label": "Fuzzing", "group": "Quality", "branch": "main"}},
  "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
  "endpoints": [{"url": "https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}],
  "community": false
@@ -204,8 +204,9 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 | `backlog-lai` | an open `LAI-` ID of the pinned hub's [`language-ai.md`](language-ai.md) missing from `BACKLOG.md`, for the repo its letter maps to (A AccelerANTgine, O OxidANT, P OrchestrANT, F OmniAccelerANT, from the `origin` remote's name) |
 | `parity-*` | a consumer's parity manifest or support matrix page that breaks [the parity rules](#parity-manifest-parity) |
 
-- **Where it runs.** In the four AI consumers through `run-lint-gates.sh --agents-drift` and
-  `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
+- **Where it runs.** In a consumer whose
+  [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) has
+  `agents-drift = true`, off for every other. Here as the preflight slug
   `agents-drift`, which only runs `duplicate-line` over the hub's `AGENTS.md`.
 - **Moving a list out of `AGENTS.md`.** A consumer may keep the lists of sections 1 and 5 on a docs page:
 
@@ -264,7 +265,7 @@ count; pairs inside either tree are the plain mode's, which also pairs two parag
 markup, not prose, so the badge row every family README opens with matches nothing; so is
 everything between the `readme-badges` markers, the table `readme_badge_table.py` writes.
 
-- **Where it runs.** In every consumer, through `run-lint-gates.sh --ratchets`. Never in the hub,
+- **Where it runs.** In every consumer, with the ratchets of `run-lint-gates.sh`. Never in the hub,
   which is the reference: `--against-hub` without a consumer `--root` exits 2.
 - **Off until seeded.** Without `<root>/doc-dupes-hub.allow` it says so, reads nothing and exits 0,
   so a hub git cannot list (the mutation mirror) never fails it; `--report` lists what it would

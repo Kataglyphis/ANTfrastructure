@@ -53,7 +53,7 @@ Per repo, under `repos.<repo>.metrics`:
 | `ci.<workflow>.success_rate`, `ci.<workflow>.median_minutes` | external | the last 20 completed develop runs of each active workflow from push, dispatch or schedule, conclusion success or failure |
 | `ci.<workflow>.rerun_rate` | external | the share of those runs with a second attempt; a rerun `github-actions[bot]` started (`retry-disk-refusal.yml`, on purpose) is left out |
 | `image_lag.lanes_without_run` | external | the lanes whose newest develop run is older than the newest version of the family image tag they pull (one `kataglyphis_beschleuniger:<tag>` the workflow names, else `:winamd64` for a Windows file name, else `:latest`); `members` names them. The package versions need `packages: read`, which `fleet-health.yml` grants; without it, not collected |
-| `sibling_pin.<repo>.lag_commits` | external | for each `third_party/OxidANT` or `third_party/AccelerANTgine` gitlink a checkout records (OmniAccelerANT's OxidANT only, since AccelerANTgine left it), the commits on that repo's develop the gitlink lacks, as `hub_pin.lag_commits` does for the hub |
+| `sibling_pin.<repo>.lag_commits` | external | for each `third_party/OxidANT` or `third_party/AccelerANTgine` gitlink a checkout records ([who has one](repository-family.md#who-uses-whom)), the commits on that repo's develop the gitlink lacks, as `hub_pin.lag_commits` does for the hub |
 | `lane.<workflow>.commits_since_green` | external | develop commits after the head of the newest green run among them (`compare/<head>...develop`): the debt that lane has not run on, portable code included; not collected without a green run. A lane a repo runs through `on-request.yml` (`workflow_call`) records those runs under `on-request.yml`, not its own file, so its own row counts from its last direct run: OmniAccelerANT's seven on-request lanes read 1442 on 2026-11-19 |
 | `dependabot.open.<severity>` | external | open Dependabot alerts (a 100th alert makes it not collected: cursor pages are not followed) |
 | `dependabot.high_critical_ids` | advisory | the GHSA ids of the HIGH and CRITICAL ones |
@@ -165,7 +165,8 @@ metrics = [{ key = "p50_ms", unit = "ms", better = "lower" }]
 
 The image comes from `ci-image-ref.sh`. It runs as container root, which rootless nerdctl maps to
 the host user, so setup's outputs stay editable; keep them in ignored paths or the next run is
-refused as dirty. Each command runs 20 times with `QUALITY_PERF_RUN` set to the run index. The
+refused as dirty. Each command runs 20 times with `QUALITY_PERF_RUN` set to the run index and
+`QUALITY_PERF_DETECTOR_RUNS` to the number of [detections to time](#the-shared-load). The
 last stdout line of a run is one JSON object holding every declared key as a positive number, or
 `{"not_collected": "<reason>"}`, which marks the command's metrics not collected, as for a
 provider the image cannot load. A nonzero exit, other output or a run over 600 s makes the run
@@ -181,6 +182,21 @@ A text CLI's metric can come from `linux/scripts/lib/perf-text.sh`. `perf_text_m
 command RUNS times. Each run's stderr carries `<n> tokens, <ms> ms to the first, <rate> tokens/s`. The function
 prints the median of both figures as `{"ttft_ms": ..., "decode_tok_s": ...}`, since one fresh process is noisy. A run
 that exits nonzero or prints no such line fails the command.
+
+### The shared load
+
+[`shared/contracts/perf-host.json`](../shared/contracts/perf-host.json) holds what every repository times: the prompt,
+the reply's length, the chat's follow-up questions, and how many replies, chats and detections count. Read it from
+there, so that the figures of two repositories compare:
+
+- Bash: `perf_text_contract` in `linux/scripts/lib/perf-text.sh` sets `PERF_TEXT_PROMPT`, `PERF_TEXT_TOKENS`,
+  `PERF_TEXT_REPLIES`, `PERF_TEXT_CHATS` and the array `PERF_TEXT_FOLLOW_UPS`.
+- Python: load the file from the submodule.
+- `quality-report.toml`: a detector command takes `$QUALITY_PERF_DETECTOR_RUNS`.
+
+A changed value makes every recorded baseline stale. Record them again in each repository, on each benchmark host.
+
+### Grading and baselines
 
 **Grading.** A metric is `perf.<command>.<key>`, and its figure is the median of the 20 runs. The
 spread is the median absolute deviation over the median. With the baseline's spread, a metric

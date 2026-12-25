@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.llama-cpp-vfwmadot-word",
+  "target": "linux/scripts/patches/llama-cpp/003-spacemit-vfwmadot-word.patch",
+  "find": "0x9e00402b",
+  "replace": "0x9e00002b",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "another word is another instruction"
+ }
+]

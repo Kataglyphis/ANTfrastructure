@@ -1,0 +1,197 @@
+#requires -Version 7.0
+# Copyright (c) 2026 Kataglyphis
+# SPDX-License-Identifier: MIT
+# Rewrites the most scattered regions of a large sparse file in place: see docs/wsl-disk-repair.md
+
+Set-StrictMode -Version Latest
+
+$script:RegionSource = @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
+
+public static class KataFileRegion {
+    const int Block = 8 << 20, Page = 4096, MoreData = 234;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DeviceIoControl(SafeFileHandle file, uint code, long[] input, int inputBytes, [Out] long[] output, int outputBytes, out int returned, IntPtr overlapped);
+
+    // Unbuffered: a cached write to a sparse file makes NTFS reserve room for every hole in it.
+    public static SafeFileHandle Open(string path, FileMode mode) {
+        return File.OpenHandle(path, mode, FileAccess.ReadWrite, FileShare.Read, FileOptions.WriteThrough | (FileOptions)0x20000000);
+    }
+
+    // Offset and length of every range with data, in turn.
+    public static long[] AllocatedRanges(SafeFileHandle file, long offset, long length) {
+        var found = new List<long>();
+        var output = new long[8192];
+        long at = offset, end = offset + length;
+        while (at < end) {
+            int bytes;
+            bool all = DeviceIoControl(file, 0x940CF, new[] { at, end - at }, 16, output, output.Length * 8, out bytes, IntPtr.Zero);
+            int error = Marshal.GetLastWin32Error();
+            if (!all && error != MoreData) throw new IOException("Cannot read the used ranges: Windows error " + error);
+            for (int i = 0; i < bytes / 8; i++) found.Add(output[i]);
+            if (all || bytes == 0) break;
+            at = output[bytes / 8 - 2] + output[bytes / 8 - 1];
+        }
+        return found.ToArray();
+    }
+
+    // How many entries, data and holes alike, NTFS keeps for each region; the lines are fsutil's, whose first number is the start.
+    public static long[] CountEntries(string[] lines, long size, long regionBytes, long clusterBytes) {
+        var count = new long[(size + regionBytes - 1) / regionBytes];
+        foreach (string line in lines) {
+            int at = line.IndexOf("0x", StringComparison.Ordinal);
+            if (at < 0) continue;
+            int end = line.IndexOf(' ', at);
+            long region = Convert.ToInt64(line.Substring(at + 2, (end < 0 ? line.Length : end) - at - 2), 16) * clusterBytes / regionBytes;
+            if (region < count.Length) count[region]++;
+        }
+        return count;
+    }
+
+    // One call for the whole region: NTFS then drops the list records that lie inside it.
+    public static void Release(SafeFileHandle file, long offset, long length) {
+        int bytes;
+        if (!DeviceIoControl(file, 0x980C8, new[] { offset, offset + length }, 16, null, 0, out bytes, IntPtr.Zero)) throw new IOException("Cannot free the region: Windows error " + Marshal.GetLastWin32Error());
+    }
+
+    // Reads the ranges, writes them to the target when there is one, and returns the digest of what it read.
+    public static string Transfer(SafeFileHandle source, long[] from, SafeFileHandle target, long[] to, long[] length) {
+        byte[] raw = GC.AllocateUninitializedArray<byte>(Block + Page, true);
+        int start = (int)((Page - Marshal.UnsafeAddrOfPinnedArrayElement(raw, 0).ToInt64() % Page) % Page);
+        using (var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256)) {
+            for (int i = 0; i < from.Length; i++) {
+                for (long at = 0; at < length[i]; ) {
+                    var part = raw.AsSpan(start, (int)Math.Min(Block, length[i] - at));
+                    for (int got = 0; got < part.Length; ) {
+                        int n = RandomAccess.Read(source, part.Slice(got), from[i] + at + got);
+                        if (n <= 0) throw new EndOfStreamException();
+                        got += n;
+                    }
+                    digest.AppendData(part);
+                    if (target != null) RandomAccess.Write(target, part, to[i] + at);
+                    at += part.Length;
+                }
+            }
+            if (target != null) RandomAccess.FlushToDisk(target);
+            return Convert.ToHexString(digest.GetHashAndReset());
+        }
+    }
+}
+'@
+if (-not ('KataFileRegion' -as [type])) { Add-Type -TypeDefinition $script:RegionSource }
+
+function Get-RewriteRange {
+    # Joins ranges with a gap of at most -Gap; the gap is written as the zeros it reads as. Saved is each range's place in the copy.
+    param([long[]]$Range, [long]$Gap)
+    $offset = [Collections.Generic.List[long]]::new()
+    $length = [Collections.Generic.List[long]]::new()
+    for ($i = 0; $i -lt $Range.Count; $i += 2) {
+        $last = $offset.Count - 1
+        if ($last -ge 0 -and $Range[$i] - ($offset[$last] + $length[$last]) -le $Gap) { $length[$last] = $Range[$i] + $Range[$i + 1] - $offset[$last]; continue }
+        $offset.Add($Range[$i])
+        $length.Add($Range[$i + 1])
+    }
+    $bytes = 0L
+    $saved = [long[]]@(foreach ($one in $length) { $bytes; $bytes += $one })
+    return [pscustomobject]@{ Offset = $offset.ToArray(); Length = $length.ToArray(); Saved = $saved; Bytes = $bytes }
+}
+
+function Get-FilePieceLine {
+    param([string]$Path)
+    $lines = @(& fsutil.exe file queryextents $Path 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "fsutil cannot read the pieces of ${Path}: $($lines -join ' ')" }
+    return @($lines -match 'VCN')
+}
+
+function Get-FileRegionPlan {
+    # The regions of the file, the one with the most entries first.
+    param([string]$Path, [long]$RegionBytes)
+    $size = (Get-Item -LiteralPath $Path).Length
+    $entries = [KataFileRegion]::CountEntries((Get-FilePieceLine -Path $Path), $size, $RegionBytes, (Get-Volume -FilePath $Path).AllocationUnitSize)
+    $plan = for ($i = 0; $i -lt $entries.Length; $i++) {
+        [pscustomobject]@{ Offset = $i * $RegionBytes; Length = [math]::Min($RegionBytes, $size - $i * $RegionBytes); Entries = $entries[$i] }
+    }
+    return @($plan | Sort-Object Entries -Descending)
+}
+
+function Test-RegionDigest {
+    # Whether the ranges, starting at -At, read back with this digest.
+    param($File, [long[]]$At, [long[]]$Length, [string]$Digest)
+    return [KataFileRegion]::Transfer($File, $At, $null, $null, $Length) -ceq $Digest
+}
+
+function Write-RegionNote {
+    # The note counts only once it is whole on the drive, so it gets its name last.
+    param([string]$Path, [hashtable]$Note)
+    $stream = [IO.FileStream]::new("$Path.region.new", 'Create', 'Write', 'None', 4096, [IO.FileOptions]::WriteThrough)
+    try {
+        $stream.Write([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $Note -Depth 4 -Compress)))
+        $stream.Flush($true)
+    } finally { $stream.Dispose() }
+    [IO.File]::Move("$Path.region.new", "$Path.region.json", $true)
+}
+
+function Save-FileRegion {
+    # Copies one region, proves the copy, and only then writes the note that lets a rewrite go on after a crash.
+    param([string]$Path, [long]$Offset, [long]$Length)
+    $source = [KataFileRegion]::Open($Path, 'Open')
+    try {
+        $range = Get-RewriteRange -Range ([KataFileRegion]::AllocatedRanges($source, $Offset, $Length)) -Gap 1MB
+        if ($range.Bytes -eq 0) { return $false }
+        $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace
+        if ($free -lt $range.Bytes + 5GB) { throw "Too little room for the copy of a region: $([math]::Round($free / 1GB)) GB free. Nothing was changed." }
+        $target = [KataFileRegion]::Open("$Path.region", 'Create')
+        try {
+            $digest = [KataFileRegion]::Transfer($source, $range.Offset, $target, $range.Saved, $range.Length)
+            if (-not (Test-RegionDigest $target $range.Saved $range.Length $digest)) { throw 'The copy of a region differs from the file. Nothing was changed.' }
+        } finally { $target.Dispose() }
+        Write-RegionNote -Path $Path -Note @{ Size = [IO.RandomAccess]::GetLength($source); Offset = $Offset; Length = $Length; Digest = $digest; Range = $range }
+    } finally { $source.Dispose() }
+    return $true
+}
+
+function Test-FileRegionOpen {
+    param([string]$Path)
+    return (Test-Path -LiteralPath "$Path.region.json")
+}
+
+function Write-SavedRegion {
+    # Frees the region in one piece and writes it back in one go.
+    param($Disk, $Copy, $Note)
+    [long[]]$offset, [long[]]$length, [long[]]$saved = $Note.Range.Offset, $Note.Range.Length, $Note.Range.Saved
+    if ([IO.RandomAccess]::GetLength($Disk) -ne $Note.Size) { throw 'The note of the open region belongs to another file. Nothing was changed.' }
+    if (-not (Test-RegionDigest $Copy $saved $length $Note.Digest)) { throw 'The copy of the open region is damaged. Nothing was changed: keep both files and restore a backup.' }
+    [KataFileRegion]::Release($Disk, $Note.Offset, $Note.Length)
+    $null = [KataFileRegion]::Transfer($Copy, $saved, $Disk, $offset, $length)
+    if (-not (Test-RegionDigest $Disk $offset $length $Note.Digest)) { throw 'The rewritten region reads back wrong. Its copy is still there: run this again.' }
+}
+
+function Restore-FileRegion {
+    # Writes an open region back; its copy goes only after the file read back the same.
+    param([string]$Path)
+    if (-not (Test-FileRegionOpen -Path $Path)) { return }
+    $handles = @([KataFileRegion]::Open($Path, 'Open'))
+    try {
+        $handles += [KataFileRegion]::Open("$Path.region", 'Open')
+        Write-SavedRegion $handles[0] $handles[1] (Get-Content -LiteralPath "$Path.region.json" -Raw | ConvertFrom-Json)
+    } finally { foreach ($handle in $handles) { $handle.Dispose() } }
+    foreach ($done in 'region.json', 'region') { [IO.File]::Delete("$Path.$done") }
+}
+
+function Invoke-FileRewrite {
+    # Rewrites regions, the most scattered one first, until -Enough says so or the time is up.
+    param([string]$Path, [long]$RegionBytes = 10GB, [scriptblock]$Enough, [datetime]$Deadline)
+    Restore-FileRegion -Path $Path
+    foreach ($region in Get-FileRegionPlan -Path $Path -RegionBytes $RegionBytes) {
+        if ((& $Enough) -or (Get-Date) -ge $Deadline) { return }
+        if (Save-FileRegion -Path $Path -Offset $region.Offset -Length $region.Length) { Restore-FileRegion -Path $Path }
+    }
+}
+
+Export-ModuleMember -Function Get-RewriteRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite

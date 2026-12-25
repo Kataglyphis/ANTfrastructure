@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Keeps a finished package's ORT libraries and notices inside its root and names the wheel proof's mode; it compares no library itself.
+# shellcheck source=linux/scripts/06-packaging/ort-wheel-licenses.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ort-wheel-licenses.sh"
 
 _ort_package_inside() {
   local resolved
@@ -63,8 +65,7 @@ ort_package_collect_libraries() {
   shift 3
   _ort_package_check_required "$lib" "$allow_links" "$@" || return 1
   for file in "$lib"/libonnxruntime*.so*; do
-    # GenAI's (its GPU flavours too) and extensions' own libraries share the prefix but ship in no ORT wheel.
-    case "${file##*/}" in libonnxruntime-genai.so* | libonnxruntime-genai-*.so* | libonnxruntime[-_]extensions.so*) continue ;; esac
+    ! ort_library_without_wheel "${file##*/}" || continue
     if [ ! -f "$file" ]; then
       [ "$skip_invalid" = 1 ] && continue
       printf 'Invalid ORT library: %s\n' "$file" >&2

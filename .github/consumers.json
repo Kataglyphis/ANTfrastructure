@@ -66,7 +66,7 @@
       "ref": "develop",
       "self": false,
       "confirmed": true,
-      "note": "C++/CMake engine, a submodule of OmniAccelerANT and itself a hub consumer (third_party/ANTfrastructure). Reaches cmake-build, ctest-run, coverage, code-quality, docs-build and 01-core/python_uv via antfrastructure_source; run-lint-gates and renovate-local via antfrastructure_exec; its Windows lane imports WindowsOnnx.Common by NAME through Resolve-BuildModule (deleted in 6f5aef72, restored 2026-09-14)."
+      "note": "C++/CMake engine. Submodule at third_party/ANTfrastructure. Reaches cmake-build, ctest-run, coverage, code-quality, docs-build and 01-core/python_uv via antfrastructure_source; run-lint-gates and renovate-local via antfrastructure_exec; its Windows lane imports WindowsOnnx.Common by NAME through Resolve-BuildModule (deleted in 6f5aef72, restored 2026-09-14)."
     },
     {
       "name": "ANThology",
@@ -82,7 +82,7 @@
       "ref": "develop",
       "self": false,
       "confirmed": true,
-      "note": "Python. Calls the python-ci-linux.yml / python-ci-windows.yml reusable workflows (verified 2026-09-14 against a clone; still under the pre-rename name Kataglyphis-ContainerHub at ExternalLib/, which is its own migration item). kataglyphis_webdavclient is imported by windows/scripts/certificates/download_webdav_files.py and by jotrockenmitlocken's scripts/download_markdown_files.py, so the hub is also a consumer of it."
+      "note": "Python. Calls the python-ci-linux.yml / python-ci-windows.yml reusable workflows. Submodule at third_party/ANTfrastructure. The hub installs kataglyphis_webdavclient back: in linux/scripts/01-core/webdav-download.sh, which jotrockenmitlocken's content sync runs, and in windows/scripts/modules/WindowsWebDav.Common.psm1, which BeschleunigerBallett's Windows build runs."
     },
     {
       "name": "DocumANTation",
@@ -90,7 +90,7 @@
       "ref": "develop",
       "self": false,
       "confirmed": true,
-      "note": "The Sphinx brand theme and md2pdf, vendored BY the hub at third_party/DocumANTation. It has no ANTfrastructure submodule and calls no hub action; its pins are written by the hub's docs/scripts/sync_versions.py. Declared on 2026-10-07 because verify_workflow_conventions.py refuses a repository consumers.json does not name, so the family lint could not grade its two workflows."
+      "note": "The Sphinx brand theme and md2pdf, vendored BY the hub at third_party/DocumANTation. It has no ANTfrastructure submodule, which would be a cycle; its workflows call the hub's reusable workflows and actions at @develop. Its pins are written by the hub's docs/scripts/sync_versions.py. Declared on 2026-10-07 because verify_workflow_conventions.py refuses a repository consumers.json does not name, so the family lint could not grade its two workflows."
     },
     {
       "name": "ModelANT",
@@ -203,6 +203,14 @@
       "self": false,
       "confirmed": true,
       "note": "Source mirror of microsoft/onnxruntime-genai; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": ".github",
+      "clone_url": "https://github.com/Kataglyphis/.github.git",
+      "ref": "develop",
+      "self": false,
+      "confirmed": true,
+      "note": "The owner's default community files, such as FUNDING.yml. GitHub reads them for each repository that has none. Does not vendor the hub; listed so the owned-repo check of the reuse scan finds it."
     }
   ],
   "unconfirmed": [],

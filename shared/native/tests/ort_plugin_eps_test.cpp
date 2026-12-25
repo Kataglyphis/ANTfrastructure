@@ -3,6 +3,7 @@
 #include "ort_plugin_eps.hpp"
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -153,9 +154,10 @@ void path_policy(const fs::path &root)
     set_root("relative root");
     check(!plugins::plugin_library_path(plugins::migraphx, bundle, error), "relative root refused");
     check(error.find("absolute") != std::string::npos, "relative diagnostic");
-    set_root(root / "absent image");
+    // U+6F22 is in no Western code page, where path::string() throws instead of naming the root.
+    set_root(root / antfrastructure::utf8_paths::path_from_utf8("absent \xE6\xBC\xA2"));
     check(!plugins::plugin_library_path(plugins::migraphx, bundle, error), "advertisement never falls back");
-    check(!error.empty(), "missing root diagnostic");
+    check(error.find("absent \xE6\xBC\xA2") != std::string::npos, "missing root diagnostic");
     set_root(bundle / filename());
     check(!plugins::plugin_library_path(plugins::migraphx, bundle, error), "root must be directory");
     check(error.find("not a directory") != std::string::npos, "root file diagnostic");

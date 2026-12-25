@@ -23,10 +23,317 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The runtime stage no longer downloads the android image
+
+- A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
+  unpacked for ROCm. No step read that copy, because BuildKit fetches the same image by digest. The pull and
+  `cross_stage_ensure_parent_available()` are gone.
+- `Repair-WslDisk.ps1 -Rewrite` stopped at once when a running PowerShell called it: its progress check was a closure
+  and could not see the script's own functions.
+
+## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
+
+- Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
+- `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
+
+## 2026-12-25 — Rust build trees go after 6 hours while the Windows drive is short
+
+- Renderer builds wrote over 200 GB of cargo targets into one build volume in a night and filled C:. The reclaim removed a tree only after 3 days.
+- Below 100 GB free on the Windows drive, `reclaim-build-space.sh` now takes a cargo target after 6 idle hours. Trees with pictures or logs near the top, mounted volumes and other builds stay.
+- `reclaim-rust-trees.timer` checks hourly. `apply-host-config.sh` installs it; enable it once per host.
+
+## 2026-12-25 — The shared C++ headers are linked, never copied
+
+- AccelerANTgine and BeschleunigerBallett read the headers of `shared/native/` from the submodule now, through the one
+  CMake target. So the eight `*-native` rows of `shared-assets.manifest` are gone, with their recipe and test case.
+  A copy could only go stale.
+- [`shared/native/README.md`](shared/native/README.md#each-header) says what each header gives. The page on copied
+  configs no longer does.
+- The row `ort-plugin-registration-python` is gone too: OrchestrANT's build takes the module from the submodule.
+- `kataglyphis_declare_dependencies` no longer pins GSL. AccelerANTgine and BeschleunigerBallett do without it.
+- `usable-cpus.json` has a case for a quota that is no number. All three bindings already gave the right count.
+- `verify_renovate_entrypoint.py` starts the bash on `PATH`. Under Windows a bare name starts WSL's.
+- Four pages follow what the repositories do now: the actionlint config, ANThology's scripts, the Renovate fixture and
+  the CPU count.
+
+## 2026-12-25 — The riscv64 image gets SpacemiT's ONNX Runtime plugin
+
+- A program on a K3 can run its ONNX models on the board's AI cores. The media stage `onnxruntime-ep-spacemit` builds
+  SpacemiT's plugin over the chain's ONNX Runtime, riscv64 only, and `ORT_SPACEMIT_EP_ROOT` names it
+  ([how to use it](docs/riscv64-rva23-baseline.md#using-the-plugin)). Nothing registers it by itself.
+- The plugin's source, its kernels, the compiler and all 15 archives are pinned by sha256. An archive that is not in
+  `spacemit-ep-deps.txt` loses its address, so the build cannot download one that nobody checked.
+- `libspert.so.1` is SpacemiT's finished file without published source; the owner agreed to ship it. The image adds the
+  licence text of the mimalloc inside it.
+- `gpu_source_profile.py` takes the new hashes of `Dockerfile.package` and `media-payloads.sh`. They gained a variable
+  that is empty on amd64 and arm64, and the row of the plugin's folder, which is empty there too.
+
+## 2026-12-25 — The mutation gate's shards are even again
+
+- Shard 0 ran into its 30 minutes. `docs/scripts/mutation-costs.json` was out of date: two suites had grown, and 35
+  commands had no row. Rebuilt from four runs, it loads the fullest shard 2 % above the mean, down from 20 %.
+
+## 2026-12-25 — A hub change to a shared file no longer fails the family scan
+
+- The [fleet reuse report](docs/consumer-inventory.md#fleet-reuse-report) compared each repository's shared copies with
+  the newest hub. So every hub change to such a file failed it until the last repository had moved its pin. It names the
+  waiting copies now and passes. A declared copy that is gone still fails.
+- `consumers.json` declares the new [`.github`](https://github.com/Kataglyphis/.github) repository, which holds the
+  sponsor button for the whole account.
+
+## 2026-12-25 — The K3's scratch memory comes from the board, not from the image
+
+- CON371 is closed: the package `spacemit-tcm` names no licence, so the image does not ship `libspine_tcm.so`.
+  [The K3 section](docs/riscv64-rva23-baseline.md#llamacpp-on-the-k3s-ai-cores) says how a board gets it.
+- CON370 now lists what a build of SpacemiT's ONNX Runtime plugin needs.
+
+## 2026-12-25 — The tiny GenAI model runs on DirectML
+
+- `tiny-genai-model.py --shared-buffer` writes a model whose past and present cache share one buffer. DirectML refuses
+  every other one, so a check of an AMD package on Windows always fell back to the CPU.
+- Checked on an RTX 2080 with OmniAccelerANT's DirectML package: `abc` becomes `defg` on `dml` and on the CPU. The
+  package carried no `D3D12Core.dll`: GenAI then takes Windows' own Direct3D 12 (CON332).
+
+## 2026-12-25 — A CUDA package may carry GenAI's CUDA library
+
+- `stage_ort_wheel_licenses` stopped at `libonnxruntime-genai-cuda.so`, because no ONNX Runtime wheel holds it. It is
+  GenAI's own library, so the helper skips it now (CON332).
+- `ort_library_without_wheel` is the one list of such names. `ort-package-proof.sh` had its own copy, the current one.
+
+## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
+
+- New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100
+  cores of a SpacemiT K3. Empty on the other architectures. [How it works](docs/riscv64-rva23-baseline.md#llamacpp-on-the-k3s-ai-cores).
+- Three patches: the open upstream pull requests ggml-org/llama.cpp#32194 and #35658, and `vfwmadot` as its 32-bit
+  word, because clang 23.1.7 does not know it.
+- `gpu_source_profile.py` takes the new hash of `Dockerfile.package`. The file gained one `COPY`, which brings an empty
+  folder on amd64 and arm64.
+- The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
+- CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
+
+## 2026-12-25 — C++ consumers read the shared headers from the submodule
+
+- `cmake/NativeHeaders.cmake` gives the target `kataglyphis_native_headers`. A program that links it includes the headers
+  of `shared/native` by bare name and needs no copies ([using them](shared/native/README.md#using-them)).
+- The hub now grades these headers itself. Its first `quality-report.toml` binds them to the rule against throwing
+  filesystem calls, and `test-native-headers.sh` builds them without exceptions.
+
+## 2026-12-25 — The shared C++ headers find a library's folder and read UTF-8 paths
+
+- `install_paths::module_directory` gives the folder of the library that holds an address, and `module_path` its file.
+- `utf8_paths::path_from_utf8` turns UTF-8 text into a path and never throws. On Windows `std::filesystem::path` reads
+  such text as the ANSI code page.
+- `ort_plugin_eps.hpp` uses both headers instead of its own code. A copy of it now needs `install_paths.hpp` and
+  `utf8_path.hpp` beside it. Its error texts are UTF-8, so a root outside the ANSI code page no longer aborts the program.
+
+## 2026-12-25 — The shared C++ headers are tested on Windows too
+
+- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with Visual Studio's own `clang-cl`
+  and fatal warnings and runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
+  ([tests](shared/native/README.md#tests)).
+- The drivers now cover the ANSI code page, the CPU mask and a file name too long to ask for.
+
+## 2026-12-25 — The lists of reserved Windows file names are complete
+
+- `file_read.hpp` now refuses `conin$`, `conout$` and a port numbered with a superscript 1, 2 or 3 as well. Windows
+  opens each as a device, and a read of one never ends.
+- `gpu_artifact_receipt.py` no longer accepts a package named `COM0` or `LPT0`.
+
+## 2026-12-25 — One copy of the rule against throwing filesystem calls
+
+- A pattern row of `quality-report.toml` takes `use = "cxx-throwing-filesystem"` in place of the long regex. The hub
+  keeps the rule and its tests ([named rules](docs/shell-and-container-gates.md#pattern-limits-pattern-limits)).
+- A row with both keys, with neither, or with an unknown rule fails, so a typo cannot pass a tree.
+
+## 2026-12-25 — One Python source for what several places wrote themselves
+
+- `bash_function` in `linux/scripts/tests/bash_source.py` takes one function out of a Bash file. Eleven test files had
+  their own copy of it, and nine more made the same call inline.
+- `shared/python/usable_cpus.py` counts the CPUs a thread rule may use. It starts from OrchestrANT's version and also
+  reads a `cpu.max` that is no pair of numbers as no limit; `genai-model-threads.py` raised there and now imports it. The
+  contract has two more cases.
+- `shared/python/dxgi_adapters.py` reads the Windows graphics cards and chooses one of the vendors the caller allows, by
+  the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
+- `shared/config/ruff-base.toml` holds the Ruff settings that OrchestrANT and WebDavClient both carry. A consumer's
+  `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
+- The weekly reuse report reads Python, C++, CMake and JavaScript as well, one section per language. Declared shared
+  copies and files that a tool wrote stay out, and so does YAML: `docs/consumer-inventory.md` § *Fleet reuse report*.
+- `docs/scripts/family_uses.py` writes the table of who uses whom in `docs/repository-family.md` from the `.gitmodules`
+  and lock files of the checkouts, and the weekly inventory checks it. AccelerANTgine is nobody's submodule any more:
+  the docs that said otherwise are corrected, and `linux/docker-compose.yml` mounts the checkout beside this repository.
+- The docs name `bench-history.py report` for an app's frame timings by hand. The older `frontend-perf-report.py` goes
+  once two apps stop naming it (`docs/refactoring-backlog.md` PY1).
+
+## 2026-12-25 — Consumers stop repeating what the hub already knows
+
+- `ci-image-ref.sh --repository` prints the package without a tag. Eight GPU lanes cut it out of the full reference by hand.
+- `readme_badge_table.py` knows the badge labels of six workflows that the hub prescribes, such as Renovate and Disk
+  retry. A repository can drop its rows for them; a row it still has works as before.
+- `setup-pinned-python` is a new action. It installs the Python minor that `versions.env` pins, from the hub or from a
+  consumer's submodule, for the runner's architecture or a named one. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
+- The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
+  hand.
+- The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push
+  then stops a running check on `develop`. OxidANT and jotrockenmitlocken must correct theirs before their next hub pin.
+- `run-lint-gates.sh` without flags reads them from the `[lint-gates]` table of `quality-report.toml`, so the git hooks,
+  CI and a call by hand run the same gates. Four repositories without a wrapper can now give their push hook the checks
+  that CI runs. A misspelled key stops the run, and a call with flags works as before
+  ([the table](docs/shared-script-libraries.md#the-lint-gates-table)).
+
+## 2026-12-25 — webrtcsink encodes on a SpacemiT K3's video unit
+
+- Three patches for GStreamer's `video4linux2` plugin. It registers a device that both decodes and encodes, and its
+  encoders offer `constrained-baseline`, which browsers ask for. The third is upstream's own fix.
+- On a K3 a viewer costs 0.3 of a core instead of 0.9, and four viewers at once get 30 pictures per second each
+  ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+- Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
+
+## 2026-12-25 — The reclaim keeps an image that was never pushed
+
+- The nightly reclaim removed the local `latest-rocm-package-amd64` as "published", although ghcr.io answered 404 for
+  its digest. `_runtime_registry_head` printed the headers of the 404, and `registry_has` took any headers for a yes.
+  It now prints headers only for an answer that succeeded. The suite's fake `curl` prints a 404 like the real one.
+
+## 2026-12-25 — The WSL disk list can be repaired without a restart
+
+- The ROCm runtime stage filled the piece list of `ext4.vhdx` to 100 % while it wrote and pruned at the same time.
+  Windows then counted one compaction as running and refused every new one with error 809, for hours and with WSL
+  stopped. An hour of `-Apply` took the file from 1,030,941 to 896,709 pieces, and the list stayed at 100 %.
+- `Repair-WslDisk.ps1 -Rewrite` copies, frees and writes back one region at a time, the most scattered first. In a
+  rehearsal on a file of 60,000 pieces the list fell from 710 records to 38. The rewrite was killed four times in the
+  middle of writing, went on from its copy, and every byte was the same.
+- On the real disk the list fell from 100 % to 73 % in 90 minutes. The file system had no errors, and 111 stored image
+  parts matched their checksums. It rose for a while in between, so the free room on the drive matters.
+- `-Apply` no longer gives up when an older compaction hangs.
+
+## 2026-12-25 — Why four C++ dependencies stay submodules
+
+- FuzzTest, Google Benchmark, spdlog and nlohmann/json do not move into `FamilyDependencies.cmake`. Renovate follows
+  release tags only there, and parts of both C++ builds read the folders before CMake could fetch them:
+  [`docs/dependency-updates.md`](docs/dependency-updates.md#four-c-dependencies-stay-submodules).
+
+## 2026-12-25 — One Gradle script puts an app on the image's Android SDK
+
+- New `shared/native/android/image-sdk.gradle`: it gives every Android module of an app the compile SDK, build tools, NDK
+  and CMake the image ships. It reads them from the image's variables, elsewhere from `versions.env`.
+- OmniAccelerANT and the website each typed these numbers. The website still asks for NDK 29.0.14206865, which the image
+  no longer has, and no lane builds its APK:
+  [`docs/addon-images.md`](docs/addon-images.md#an-app-builds-on-the-images-sdk-parts).
+
+## 2026-12-25 — Every repository times the same benchmark
+
+- New `shared/contracts/perf-host.json`: the prompt, the reply's length, the follow-up questions and the run counts of
+  `quality-report.sh --perf-host`. Three repositories typed the text, and OrchestrANT timed 40 captures where the
+  others time 30. The number is 30 for all.
+- Bash reads it with `perf_text_contract` from `perf-text.sh`, and a command in `quality-report.toml` gets
+  `QUALITY_PERF_DETECTOR_RUNS`: [`docs/fleet-health.md`](docs/fleet-health.md#the-shared-load).
+
+## 2026-12-25 — One CMake module proves the chain's ONNX Runtime
+
+- New `cmake/ChainOnnxRuntime.cmake`: `kataglyphis_assert_chain_onnxruntime` and `kataglyphis_assert_chain_genai`
+  refuse a library that the family did not build, on Linux and on Windows. `kataglyphis_amdgpu_ep_module` finds AMD's
+  plugin module. AccelerANTgine and OmniAccelerANT carried both, with GenAI markers of different length.
+- The proof is one whole source path below the chain's checkout, as the image's census asks. A bare folder no longer
+  counts: [`docs/chain-onnxruntime-in-cmake.md`](docs/chain-onnxruntime-in-cmake.md).
+
+## 2026-12-25 — The FuzzTest module lists targets with the shared collector
+
+- `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried
+  the same function under a second name. Its suite now also checks that Abseil and FuzzTest take the tree's ASan.
+
+## 2026-12-25 — The browser's chat client reads what the Dart one reads
+
+- `endpoint-generate.mjs` takes over what OmniAccelerANT's Dart client did better, so its Chat can move onto it
+  ([docs-sites.md](docs/docs-sites.md#generating-text-over-an-endpoint)). The 300 s limit now counts the server's
+  silence: a long answer is no longer cut. An answer from a server that ignores `stream: true` is read.
+- The 1 MiB line limit counts bytes, as the native client's does, and holds for a whole answer too. With `stream: false`
+  there was no limit. A field of a wrong type reads as missing, and an answer without choices is `generation_failed`. An
+  answer that breaks off is told from a server that cannot be reached.
+- An empty finish reason counts as none, so a stream that gives no other fails. It ended as `stop`.
+- A finished answer lets its request go, also when the server keeps the connection open. No text follows a cancel.
+- `prompt_tokens` is null without usage, no longer 0. An error's `message` is the detail alone, since OxidANT's loop adds
+  the words for its `code`: `HTTP 503: ` no longer stands there twice.
+- The shared contracts hold 16 more cases: six streams, four whole answers and six think splits.
+
+## 2026-12-25 — One WiX source builds the family's MSIs
+
+- `Invoke-MsiPackage` builds from `windows/scripts/wix/product.wxs` unless `-WxsFile` names another source. A project
+  passes its product's facts and, for what only it has, an extras file ([msi-packages.md](docs/msi-packages.md)).
+- A Python app's MSI comes from it too: `New-PythonAppMsi` takes the place of `New-PythonAppWxs`. A build now replaces an
+  installed one of the same version; before, both stayed installed. The upgrade code, folder, registry keys and `PATH`
+  entry are unchanged.
+- `-LicenseFile` takes `LICENSE` itself and turns it into the MSI's `License.rtf`, with the encoder CPack's MSIs use.
+- `WindowsAppFolder.Common` packs a finished app folder as an MSI and a signed MSIX. OmniAccelerANT's module did this for
+  one manufacturer.
+- `Install-Wix.ps1` installs the pinned WiX on a runner, and `Assert-MsiInstall -PreviousMsi` checks that an MSI replaces
+  another build. The new `msi-frame` job of `windows-x64.yml` uses both.
+- `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
+  the new one must replace. Only OmniAccelerANT tested that so far.
+
+## 2026-12-25 — The ROCm media stage proves its free-threaded torch
+
+- Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
+  image's `+openblas` torch only. `install-deps.sh` now adds `libopenblas0` when a `+rocm` wheel is there.
+- It no longer names `libc6` from FFmpeg's package list. With an Ubuntu update out, that name failed the batch install, and
+  the one-by-one retry took 351 seconds.
+
 ## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
 
 - `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
   counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+
+## 2026-12-24 — The ROCm torch compiles with GCC 16
+
+- The first ROCm media build with torch 2.15 and GCC 16.2 stopped after 50 minutes. AMD's HIP header blanks
+  `__noinline__`, and libstdc++'s `<format>` does not parse after that, in 42 files of torch. The torch stage now turns
+  that line of the header into a comment ([row 142](docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__)).
+- The amd64 chain torch builds with `ninja -k0`: one red run names every broken file, and the compiler cache keeps the rest.
+
+## 2026-12-24 — The ROCm stage records its .deb hashes before the repos go
+
+- The first ROCm build since the record exists failed with `no .deb hash for 264 amd package(s)`, 14 minutes in.
+  `setup-rocm-repo.sh` had removed AMD's apt sources before `gpu_vendor_debs.py` ran, and apt forgets an index with its
+  sources. The script now runs the recorder as its command, before it removes them.
+- `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
+
+## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
+
+- `SQLITE3_WASM_VERSION` and its checksum follow the `sqlite3` Dart package. A consumer moves its lock to 3.9.4 in the
+  commit that moves its gitlink here.
+
+## 2026-12-24 — App packages say what they are and where their update is
+
+- `app-packaging.sh` writes AppStream data, `Homepage`, `Recommends`, `Installed-Size`, a copyright and a changelog, the
+  flatpak's runtime address and the AppImage's update information with its `.zsync` file. Each one is a setting, and an
+  unset one changes nothing ([app-package-metadata.md](docs/app-package-metadata.md)).
+- `appimagetool` no longer gets `NO_APPSTREAM=1`, which it never read; its option is `--no-appstream`.
+
+## 2026-12-24 — A release page can say which file to download
+
+- `publish-github-release.sh` and `release-publish.yml` put a template above the CHANGELOG text: `.github/release-notes.md`,
+  or the file `notes-template` names, with `{version}` filled in. A repository without one sees no change.
+- A template link to a file the release lacks stops the release, and a dry run shows the finished notes in its summary.
+- `collect-release-assets.sh --zip` takes `ROOT/NAME`: the zip then holds one folder instead of loose files.
+
+## 2026-12-24 — The web apps' shared sheets wear the kataglyphis-theme
+
+- `shared/web/css/brand.css` follows DocumANTation: the shared button is square, as on the slides. The cookie notice is
+  square too. `test-shared-web-css.sh` keeps both that way. An app takes them with
+  `sync-shared-config.sh --repo-root <app> --write`.
+- The hub's own docs site gets the square look with the new DocumANTation pin.
+
+## 2026-12-24 — No build waits for an upload any more
+
+- `family-run.sh --split-arches` builds one arch at a time for a disk that cannot hold them all. Each arch
+  uploads beside the next build and then frees its wrapper; one index follows the last arch.
+- Before, the nvidia arches were started by hand one after the other. The amd64 chain then sat idle for over an hour
+  while it uploaded 20.6 GB at 5 MB/s, and arm64 could not start.
+
+## 2026-12-24 — The live check runs after every publish
+
+- `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
+  whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
+  four times without a check.
 
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
@@ -56,6 +363,16 @@
   AMD's package and checks its SHA256. Its download step ran on a Windows host: fetched once, reused by the second
   configure. No rocm image was built yet; the `iree-compile rocm gate` checks that at the next one.
 - `BACKLOG.md` lists which local patches go at which version bump.
+
+## 2026-12-24 — A WSL disk that refuses writes or does not start is repaired by a script
+
+- A build lost data at 01:57: NTFS had no room left in the piece list of `ext4.vhdx` (256 KB, about 1.27 million
+  pieces). Eight hours of `defrag` stood still at 956,622 pieces for the same reason. Compacting the list took
+  6 seconds and brought it from 100 % to 63 %; `Repair-WslDisk.ps1` does that and compacts while it defragments.
+- WSL then failed with `ERROR_FILE_CORRUPT`: two freed blocks named the same place in the file. A replica with the
+  same table failed the same way and attached after the repair. `-FixTable` clears such entries, never one with data.
+- One image export filled the list from 72 % to 97 % in half an hour. `-Watch` now compacts beside a build.
+- Page: `docs/wsl-disk-repair.md`.
 
 ## 2026-12-24 — The android stage survives a libc6 update that reaches ports first
 

@@ -30,5 +30,13 @@
   "replace": "run \"${nerdctl}\" tag \"${staged}\" \"${tag}\" || true",
   "test": "bash linux/scripts/tests/test-runtime-push.sh",
   "why": "a failed retag leaves the gzip image under the wrapper tag, which would then be pushed as if converted"
+ },
+ {
+  "id": "runtime-push.absent-manifest-has-no-headers",
+  "target": "linux/scripts/01-core/runtime-push.sh",
+  "find": "manifests/${reference}\" 2>/dev/null)\" || return 0",
+  "replace": "manifests/${reference}\" 2>/dev/null)\" || true",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "curl -fI prints a 404's headers, so the reclaim took an image nobody had pushed for a published one and removed it"
  }
 ]

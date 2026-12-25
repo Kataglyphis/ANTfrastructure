@@ -7,10 +7,11 @@ BeforeAll {
     Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules/WindowsPackageInstall.Common.psm1') -DisableNameChecking -ErrorAction Stop
 
     # Runs the script over a packages folder; each mocked install hands its check a folder with one amd64 program.
-    function Invoke-PackagesCase([string[]]$Package = @(), [string]$Arch = 'amd64', [string]$Command = '', [switch]$NoFolder) {
+    function Invoke-PackagesCase([string[]]$Package = @(), [string]$Arch = 'amd64', [string]$Command = '', [string]$UpgradeFrom = '', [switch]$NoFolder) {
         # Found through the caller's scope: inside the script $script: is the script's own.
         $record = @{ Installed = [Collections.Generic.List[string]]::new(); Root = '' }
-        Mock Assert-MsiInstall { $record.Installed.Add("msi $(Split-Path -Leaf $Msi)"); & $Check $record.Root }
+        Mock Assert-MsiInstall { $record.Installed.Add("msi $(Split-Path -Leaf $Msi)$(if ($PreviousMsi) { " over $PreviousMsi" })"); & $Check $record.Root }
+        Mock Get-ReleasedMsi { "the $(Split-Path -Leaf $Msi) of $Repository" }
         Mock Assert-NsisInstall { $record.Installed.Add("setup $(Split-Path -Leaf $Setup)"); & $Check $record.Root }
         Mock Assert-MsixInstall { $record.Installed.Add("msix $(Split-Path -Leaf $Msix)"); & $Check $record.Root }
         Invoke-InTestDir { param($dir)
@@ -20,7 +21,7 @@ BeforeAll {
             if (-not $NoFolder) { $null = New-Item -ItemType Directory -Path $packages, "$dir/msix" }
             foreach ($name in $Package) { [IO.File]::WriteAllText("$packages/$name", 'package') }
             $failure = ''
-            $output = try { & $script:Script -Path $packages -Arch $Arch -Command $Command 6>&1 } catch { $failure = $_.Exception.Message }
+            $output = try { & $script:Script -Path $packages -Arch $Arch -Command $Command -UpgradeFrom $UpgradeFrom 6>&1 } catch { $failure = $_.Exception.Message }
             [pscustomobject]@{ Installed = $record.Installed -join ', '; Output = $output -join "`n"; Failure = $failure }
         }
     }
@@ -31,6 +32,12 @@ Describe 'the installers of a finished product' {
         $run = Invoke-PackagesCase -Package 'app.msi', 'app-setup.exe', 'app.msix', 'app.zip', 'app.cer', '../msix/beside.msix'
         Assert-Equal '' $run.Failure
         Assert-Equal 'setup app-setup.exe, msi app.msi, msix app.msix, msix beside.msix' $run.Installed
+    }
+
+    It 'installs each MSI over the released one when it is told whose' {
+        $run = Invoke-PackagesCase -Package 'app.msi', 'app-setup.exe', 'other.msi' -UpgradeFrom 'Owner/App'
+        Assert-Equal '' $run.Failure
+        Assert-Equal 'setup app-setup.exe, msi app.msi over the app.msi of Owner/App, msi other.msi over the other.msi of Owner/App' $run.Installed
     }
 
     It 'passes without an installer, unless a command waits for one' {
@@ -54,6 +61,6 @@ Describe 'the installers of a finished product' {
     It 'fails for any native command that fails, not just the last one' {
         $exe = (Get-Process -Id $PID).Path
         $run = Invoke-PackagesCase -Package 'app.msi' -Command "& '$exe' -NoProfile -Command 'exit 7'; & '$exe' -NoProfile -Command 'exit 0'"
-        Assert-Match 'exit code: 7' $run.Failure
+        Assert-Match ': 7\b' $run.Failure 'in the language of the machine'
     }
 }

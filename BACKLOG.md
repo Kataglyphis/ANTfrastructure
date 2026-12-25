@@ -2439,28 +2439,33 @@ uses today. All numbers are from the owner's board:
 [k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md) and
 [camera-performance.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/camera-performance.md).
 
-- [ ] **CON370 — SpacemiT's ONNX Runtime plugin in the riscv64 image, off by default** [L, ★★★].
-      [`spacemit-com/spacemit-ep`](https://github.com/spacemit-com/spacemit-ep) (MIT) is a plugin EP for ONNX Runtime
-      1.31.1 and later. A hand build of 2.1.0-a4 takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to
-      43 ms with CON371, at the same accuracy. The riscv64 `:latest`'s own ONNX
-      Runtime (`67c2bed89012`) gives the same time and the same boxes as SpacemiT's package. Steps:
-      1. A build script beside `38-build-openvino-plugin-ep.sh`, riscv64 only, source and toolchain pinned by commit and
-         sha256, with a census row and a smoke check that the plugin registers. No device is needed for that check.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. It stays off until CON373 passes.
+- [ ] **CON370 — SpacemiT's ONNX Runtime plugin: the published image and the consumers** [M, ★★★].
+      The media stage `onnxruntime-ep-spacemit` builds
+      [the plugin](docs/riscv64-rva23-baseline.md#the-onnx-runtime-plugin-for-the-k3s-ai-cores) since 2026-12-25. The
+      owner decided that day to ship it with SpacemiT's finished `libspert.so.1`, off by default. A hand build of the same
+      commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
+      `libspine_tcm.so`, at the same accuracy. Left:
+      1. A chain run that publishes the image.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
-- [ ] **CON371 — the A100 cores' scratch memory (`libspine_tcm.so`)** [S, ★★].
-      SpacemiT's package `spacemit-tcm` lets the plugin and llama.cpp use the fast memory inside the A100 cores: the
-      detector goes from 59 to 43 ms, and Qwen3 4B reads 19 % faster. Read its licence first: ship it only if it may be
-      redistributed, with its `docs/deps/deps.json` entry; otherwise document the install on the board.
-- [ ] **CON372 — decide whether llama.cpp with SpacemiT's code belongs in the riscv64 image** [M, ★★].
-      ObservANT's agent runs on it, built by OmniAccelerANT's `k3-llama.sh`. Qwen3 4B writes about 1.7 times as fast on
-      the A100 cores. Owner decision: a pinned build in the image, or the consumer's script as today.
+- [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
+      The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
+      publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
+      taking the image's programs instead of building its own.
 - [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
       Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
       run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
 - [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
+
+- [ ] **CON375 — the K3's video encoder in the riscv64 image** [S, ★★].
+      ObservANT encodes each viewer's video in software. With three GStreamer patches `webrtcsink` uses the K3's video unit
+      instead, and a viewer costs 0.3 of a core instead of 0.9 (measured with the patched plugin in the published image,
+      [records 146 to 148](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3. The two
+      unfiled patches stay ours: GStreamer refuses merge requests and texts written with AI, so only the owner can propose
+      them there, in their own words. Done when that package shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
@@ -3119,10 +3124,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
          `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
-      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
-         `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
-         NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the
-         uninstaller removes), then the CMake repos.
+      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (its installer module is in the hub
+         as `WindowsAppFolder.Common`, and `Install-Wix.ps1` installs the pinned WiX on a runner; left: the pinned
+         NSIS there, and ObservANT's hooks, which add a local-subnet firewall rule and an all-users Startup shortcut
+         that the uninstaller removes), then the CMake repos.
       Open for the owner: nothing. The owner answered all five questions on 2026-11-24 (see Decided):
       - ~~whether the x64 setup refuses to run on ARM64 or only warns~~: it refuses.
       - ~~whether test-signed setups go into a Release~~: yes, at once, against the recommendation.
@@ -3401,7 +3406,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Split from CON310. In the hub since 2026-12-07: `Copy-ChainGenAiBeside -Provider cuda` adds
       `onnxruntime-genai-cuda.dll`, `-Provider dml` adds `D3D12Core.dll`, and each throws when the chain GenAI lacks
       it. `ort-package-proof.sh` no longer grades `libonnxruntime-genai-cuda.so` as an ORT library
-      ([the staging helpers](docs/onnxruntime-single-source.md)). Done when OmniAccelerANT's GPU candidates stage them
+      ([the staging helpers](docs/onnxruntime-single-source.md)). Measured 2026-12-25 on an RTX 2080: OmniAccelerANT's
+      NVIDIA package decodes on `cuda` once it carries the CUDA library and OxidANT registers the CUDA plugin (OxidANT
+      #199). Its DirectML package decodes on `dml` as it is: without `D3D12Core.dll` GenAI takes Windows' own Direct3D 12,
+      and only the test model had to change (`tiny-genai-model.py --shared-buffer`). So a package needs no `D3D12Core.dll`.
+      Done when OmniAccelerANT's NVIDIA candidates stage the CUDA library
       and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU. Linux AMD has no GenAI route: OxidANT's
       `genai::Provider` is `cpu`, `cuda` or `dml` (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image

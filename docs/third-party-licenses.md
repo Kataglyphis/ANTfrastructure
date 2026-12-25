@@ -6,7 +6,7 @@ components. This page lists the major ones, their versions and their licenses.
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
 `org.opencontainers.image.licenses="MIT"` label on the published images. Each
-upstream component below keeps its own terms.
+component below keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
@@ -21,9 +21,8 @@ Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
 The selected sources must be nonempty regular files matching the same
-members of that invocation's source archive. Missing, rewritten or linked inputs,
-invalid output paths and raw extraction, hashing, installation or metadata failures
-abort before cleanup can report success. Existing ordinary notice files may be
+members of that invocation's source archive. A missing, rewritten or linked input,
+an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
 
 `source.sha512` names the original tarball and its measured SHA512;
@@ -35,7 +34,7 @@ separately where required.
 This stages two original texts, not the complete GCC, static/header or native
 dependency licence closure. Consumers must still associate the selected runtimes,
 carry the texts into their packages and verify the actual finished payloads.
-Synthetic fixture and mutation checks do not prove an actual GCC build or image.
+Fixture and mutation checks do not prove an actual GCC build.
 
 ## GStreamer original source texts
 
@@ -43,7 +42,7 @@ The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
 monorepo checkout. `monorepo/` contains the release's root `LICENSE`, six selected
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance. The texts
-have different exact byte values; a generic LGPL copy does not replace them.
+differ; a generic LGPL copy does not replace them.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
 records the native standalone source. Each retains the three root Rust license
@@ -53,9 +52,8 @@ comes from its workspace manifest; the GStreamer release tag is a separate value
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
 actual checkout, matching release tag and unchanged original notice bytes. Missing,
-empty, linked, rewritten or oversized inputs, reused or linked outputs, and failed
-staging abort the setup, including conditional callers. Preserve both companions
-when copying setup, together with `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
+empty, linked, rewritten or oversized inputs and reused or linked outputs abort the
+setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Reviewed original context files remain
@@ -66,7 +64,7 @@ reviewing the new commits and exact original files before updating that policy.
 The record does not verify a signature, include untracked or complete corresponding
 sources, map every installed binary, or collect all wrapped/native/Cargo licences.
 Use the existing Cargo collector for the actual selected dependency graph and
-verify original texts in finished packages separately. Synthetic source controls
+verify finished packages separately. Synthetic source controls
 do not establish a rebuilt image, complete licence closure or GPU acceptance.
 
 ## Transport image source originals into a consumer
@@ -391,21 +389,20 @@ selection and the check of both texts in any finished package. Its relative layo
 includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
 `verify-package-licenses.sh`, `appimage-verification.sh`, `../01-core/platform.sh` and
 `../verify_package_license.py`. Set `ORT_CHAIN_WHEEL_DIR` for a different wheel
-store or `STRIP` for the target architecture's strip tool. Already staged texts
+store or `STRIP` for the target architecture's strip tool. Staged texts
 must still match exactly on repeated runs.
 
 `linux/scripts/06-packaging/verify-gpu-packages.sh` matches the ONNX Runtime files and original texts of finished
 GPU packages to one wheel ([Check a whole candidate](linux-gpu-package-checks.md#check-a-whole-candidate)).
 NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
 core, so the core must match the wheel's after `strip --strip-all`. The command also proves AMD's plugin with its
-texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation:
-the generator can alter ELF files after an install-tree check has passed. It does
-not prove GPU execution or account for other dependencies.
+texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation,
+which can alter ELF files. It proves neither GPU execution nor other dependencies.
 
 ### A plugin EP's own texts
 
-No wheel carries a plugin EP, so its notices come from its image root. Each root sits under
-`/usr/local/lib` (`onnxruntime-ep-amdgpu`, `onnxruntime-ep-qnn`, `onnxruntime-ep-tensorrt`) and holds the
+No wheel carries a plugin EP, so its notices come from its image root,
+`/usr/local/lib/onnxruntime-ep-*`, which holds the
 module in `lib/`. Beside it, `licenses/` holds the texts of the plugin and of everything its build linked.
 `provenance.txt` names the source it was built from. The media stage refuses a root without the last two.
 `ort-runtime-bundle.sh` copies both into a package and proves the copy:
@@ -418,17 +415,15 @@ verify_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$extracted/opt/app/licenses/on
 
 - The stage writes `DIR/licenses/` and `DIR/provenance.txt`, the root's own layout, and then runs
   the verify. Name `DIR` after the root, as above.
-- It refuses before writing when the root has no licence text or a link under `licenses/`. A missing,
-  empty or linked `provenance.txt` refuses too. It never reuses an existing `DIR`. A failed `mkdir` or
-  copy keeps its own status.
-- The verify takes a staged bundle or an extracted package. `DIR` holds those two entries and nothing
-  else, with no link. Every text is the root's byte for byte.
+- It refuses before writing when the root has no licence text or a link under `licenses/`, or a missing,
+  empty or linked `provenance.txt`. It never reuses an existing `DIR`.
+- The verify takes a staged bundle or an extracted package. `DIR` holds only those two entries and no
+  link. Every text is the root's, byte for byte.
 - `ort_amdgpu_ep_root` is `ORT_AMDGPU_EP_ROOT`, or the image's prefix when that is unset or empty.
 
-A native AMD package uses the AMD pair above instead. It reads the same layout and adds the module
+A native AMD package uses the AMD pair above instead. It adds the module
 and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runtime-providers-and-host-sdk-paths)
-says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
-links; the texts are what its build recorded.
+says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. The texts are what the module's build recorded.
 
 ### GPU runtime provenance
 
@@ -446,8 +441,8 @@ last copy, once per enabled stack. It writes `/usr/share/doc/kataglyphis-gpu-run
 - `notices.tsv` and `notices/<package>/`: a copy of each licence, EULA, notice and copyright file
   the packages own, with its hash.
 - `debs.tsv`: the SHA256 of each package's `.deb`. The GPU layer records it while the vendor's
-  index is still there. Both GPU Dockerfiles run
-  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) before they drop the repos,
+  index is still there. Both GPU stages run
+  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) before their repos go,
   bound alone. It takes the hash from the signed index that apt checked the download against. A
   package dpkg installed from a staged file, such as the TensorRT local repo, takes that file's hash.
   A package with neither fails the RUN. So do two indexes that disagree.
@@ -553,6 +548,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 6403f3cefe22c78313df90eca6b01fde54afa1ed | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |
 | OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64) | 2026.5.0 | [github.com/openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Apache 2.0; its third-party texts ship in /opt/openvino/licenses |
 | ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64) | 1.9.0 | [github.com/onnxruntime/onnxruntime-ep-openvino](https://github.com/onnxruntime/onnxruntime-ep-openvino) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-openvino/licenses |
+| SpacemiT's ONNX Runtime plugin EP (/usr/local/lib/onnxruntime-ep-spacemit; riscv64) | 0d2b4f00c76037bc94d0fe1eb2eefaf14f5cb3ed | [github.com/spacemit-com/spacemit-ep](https://github.com/spacemit-com/spacemit-ep) | MIT, Apache 2.0, BSL 1.0; texts beside it |
+| SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64) | — | [github.com/spacemit-com/spine-runtime](https://github.com/spacemit-com/spine-runtime) | MIT, with mimalloc |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64) | 1.39.1 | [github.com/intel/linux-npu-driver](https://github.com/intel/linux-npu-driver) | MIT (driver); Apache 2.0 (compiler) |
 | ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
@@ -565,6 +562,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | VVdeC (VVC/H.266 decoder) | v3.3.0 | [github.com/fraunhoferhhi/vvdec](https://github.com/fraunhoferhhi/vvdec) | BSD-3-Clause-Clear |
 | ArmNN (arm64) | v26.12 | [github.com/ARM-software/armnn](https://github.com/ARM-software/armnn) | MIT |
 | Arm Compute Library (arm64) | v53.3.3 | [github.com/ARM-software/ComputeLibrary](https://github.com/ARM-software/ComputeLibrary) | MIT |
+| llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64) | e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; texts in /opt/llama-cpp/licenses |
 | libcamera | v0.8.0 | [libcamera.org](https://libcamera.org/) | LGPLv2.1+ |
 | Abseil | 20260817.0 | [github.com/abseil/abseil-cpp](https://github.com/abseil/abseil-cpp) | Apache 2.0 |
 | FreeType | 2.15.0 | [freetype.org](https://freetype.org/) | GPLv2 / FTL |

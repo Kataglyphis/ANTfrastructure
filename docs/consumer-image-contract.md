@@ -501,11 +501,12 @@ nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
 - For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
   ownership otherwise.
 - The lint gates run outside the image, with the flags of the repository's
-  `lint-gates.yml`: `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets`.
+  [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) or, without one, of its
+  `lint-gates.yml`:
+  `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"`.
 - Not the cross images: `:cross-android-*` carry an `llvm-ar` that does not
   load; a C++ build there fails before it starts.
-- Only GitHub closes an issue: a `develop` run on GitHub is what closes a
-  develop-red issue; a local run does not.
+- Only a `develop` run on GitHub closes a develop-red issue; a local run does not.
 
 ## Two things worth knowing before you configure a lane
 
@@ -1405,9 +1406,9 @@ Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
 BACKLOG CON231 step 2.
 
-The shared Python owner is `shared/python/ort_plugin_eps.py`, declared as the exact
-`ort-plugin-registration-python` asset. Give its consumer-manifest row a path inside
-the installed application package, then import that copy. The runtime-binding protocol
+The shared Python owner is `shared/python/ort_plugin_eps.py`. An installed package has no
+submodule, so the consumer's build copies the module into it, as OrchestrANT's `setup.py`
+does. The runtime-binding protocol
 keeps its library argument positional-only and marks the unused declaration with an
 underscore prefix, so strict dead-code checks can grade the shared copy without an exception.
 `register_plugin_library` uses the supplied ORT binding, not an implicit import; only a successful native call
@@ -1424,14 +1425,14 @@ provider list overrides providers already attached through session options. The
 warns about this precedence. MIGraphX registration itself queries HIP devices, so a
 GPU-less CPU path must not claim successful registration merely from module presence.
 
-The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
-`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+The native owner is `shared/native/ort_plugin_eps.hpp`, behind
+[one CMake target](../shared/native/README.md#using-them). Include the owning runtime's C API header and
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
-It returns failure text and consumes failed statuses instead of entering aborting
+It returns UTF-8 failure text and consumes failed statuses instead of entering aborting
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
-core from an address in that supplied API, then finds a bundled module beside it;
+core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
 still wins. Missing optional modules and dangling bundle links remain distinct; fallback
 compares the queried file-status enum, allowing exact mirrors under conservative consumer
@@ -1544,8 +1545,8 @@ execution and actual finished GPU packages still require their own receipts.
 
 The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with the QAIRT backends
 (`libQnnHtp.so`, `libQnnGpu.so`, the HTP skels) beside it. Register it under the name
-`QNNExecutionProvider`, select the device it reports, and pass plain provider options
-(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend); run options carry the `qnn.`
+`QNNExecutionProvider` and select the device it reports. Its provider options are plain
+(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend). Run options carry the `qnn.`
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
@@ -1564,8 +1565,10 @@ own OpenVINO ([linux-accelerator-images.md](linux-accelerator-images.md#openvino
 The library is `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so`. Register
 it under the name `OpenVINOExecutionProvider` and select the device it reports (CPU, GPU or NPU).
 The calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name
-and root. `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino` on amd64, so a C or C++
-build finds `openvino.pc` and `OpenVINOConfig.cmake` without a path of its own.
+and root. On amd64 `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino`. C and C++
+builds find OpenVINO there.
+
+riscv64 has [SpacemiT's plugin](riscv64-rva23-baseline.md#using-the-plugin).
 
 ## The ort crate links the chain ONNX Runtime
 
@@ -1906,8 +1909,8 @@ cached template:
   `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
   AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
-  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
-  lacks, and AGP then tries to install it.
+  [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
+  `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
 - serious_python's downloads are skipped when their file exists. Otherwise their ETag check
   needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.

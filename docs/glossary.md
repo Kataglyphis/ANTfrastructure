@@ -154,7 +154,7 @@ A limit that moves only one way.
   so the file always matches the tree. See
   [code-quality-tooling.md § The allowlist contract](gate-operations.md#the-allowlist-contract).
 - `--ratchets`: the switch of `run-lint-gates.sh` that adds the measurement gates, each with its own
-  freeze file in the consumer. See
+  freeze file in the consumer. A consumer turns it on as `ratchets = true` in its `[lint-gates]` table. See
   [shared-script-libraries.md § run-lint-gates.sh](shared-script-libraries.md#run-lint-gatessh--the-gates-over-a-consumer-tree-plus-the-opt-in-ratchets).
 - Upward ratchet: a floor that may only rise. Above it, the check asks you to record the new number.
   See [vulkan-foreign-arch-sdk.md § The toolset floor only ratchets up](vulkan-foreign-arch-sdk.md#the-toolset-floor-only-ratchets-up).

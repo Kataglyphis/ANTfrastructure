@@ -268,7 +268,7 @@ store), and still serves a frozen tip whenever the ref is a branch.
 
 ### 1.4 Whole-directory mounts: the named exceptions
 
-The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one is named here by Dockerfile, stage and source, and a new one needs a row before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
+The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one needs a row here before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
 
 | Dockerfile | Stage | Directories mounted whole |
 |---|---|---|
@@ -288,6 +288,7 @@ The default is one named file per mount. A directory mount re-keys its RUN on an
 | `Dockerfile.media` | `armnn` | `linux/scripts/03-media/build/armnn`; `linux/scripts/01-core` |
 | `Dockerfile.media` | `openvino` | `linux/scripts/01-core` |
 | `Dockerfile.media` | `onnxruntime-ep-openvino` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `onnxruntime-ep-spacemit` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
 | `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |

@@ -6,6 +6,7 @@
 include_guard(GLOBAL)
 
 include(GTestDiscovery)
+include(MsvcRuntime)
 include(Sanitizers)
 
 option(KATAGLYPHIS_FUZZING_MODE
@@ -85,31 +86,6 @@ function(kataglyphis_add_test_suites)
   message(STATUS "Test suites for CMAKE_BUILD_TYPE='${CMAKE_BUILD_TYPE}': ${_names}")
 endfunction()
 
-function(_kataglyphis_fuzztest_compiled_targets dir out_var)
-  get_property(
-    _targets
-    DIRECTORY "${dir}"
-    PROPERTY BUILDSYSTEM_TARGETS)
-  set(_found "")
-  foreach(_target IN LISTS _targets)
-    get_target_property(_type "${_target}" TYPE)
-    if(_type MATCHES "^(STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY|EXECUTABLE)$")
-      list(APPEND _found "${_target}")
-    endif()
-  endforeach()
-  get_property(
-    _subdirs
-    DIRECTORY "${dir}"
-    PROPERTY SUBDIRECTORIES)
-  foreach(_subdir IN LISTS _subdirs)
-    _kataglyphis_fuzztest_compiled_targets("${_subdir}" _sub_found)
-    list(APPEND _found ${_sub_found})
-  endforeach()
-  set(${out_var}
-      "${_found}"
-      PARENT_SCOPE)
-endfunction()
-
 # Abseil's containers change layout under ASan, so abseil, FuzzTest and its fetches take the suite's ASan.
 function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   if(KATAGLYPHIS_FUZZING_MODE OR NOT myproject_ENABLE_SANITIZER_ADDRESS)
@@ -125,10 +101,10 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
       OFF
       OFF)
   endif()
-  _kataglyphis_fuzztest_compiled_targets("${fuzztest_binary_dir}" _targets)
+  kataglyphis_collect_compiled_targets("${fuzztest_binary_dir}" _targets)
   FetchContent_GetProperties(abseil-cpp BINARY_DIR _abseil_binary_dir)
   if(_abseil_binary_dir)
-    _kataglyphis_fuzztest_compiled_targets("${_abseil_binary_dir}" _abseil_targets)
+    kataglyphis_collect_compiled_targets("${_abseil_binary_dir}" _abseil_targets)
     list(APPEND _targets ${_abseil_targets})
   endif()
   foreach(_target IN LISTS _targets)
@@ -193,7 +169,7 @@ function(_kataglyphis_fuzztest_define_nominmax fuzztest_binary_dir)
   if(NOT WIN32)
     return()
   endif()
-  _kataglyphis_fuzztest_compiled_targets("${fuzztest_binary_dir}" _targets)
+  kataglyphis_collect_compiled_targets("${fuzztest_binary_dir}" _targets)
   foreach(_target IN LISTS _targets)
     target_compile_definitions("${_target}" PRIVATE NOMINMAX)
   endforeach()

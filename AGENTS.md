@@ -138,6 +138,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 
 - A variant chain is the only way to build a GPU image. Set `CROSS_VARIANT`, and run chains one at a
   time ([a variant chain](docs/linux-cross-builds.md#a-variant-chain-starts-at-gpu--and-inherits-the-shared-sdk)).
+- Builds never wait for uploads: use [`family-run.sh`](docs/family-run.md).
 - Stop a chain with `stop-cross-chain.sh`, never `pkill`: `pkill` orphans the children.
 - Never edit a file in a running chain's closure or its orchestrator's script.
 - Only `build-cross-chain.sh` and `build-cross-stage.sh` take `--log-dir`; pipe the rest through `tee`.

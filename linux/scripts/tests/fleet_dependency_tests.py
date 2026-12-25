@@ -3,7 +3,7 @@
 import itertools
 import json
 import os
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,11 +12,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeAlias, cast
 
+from bash_source import BASH, bash_function
+
 ROOT = Path(__file__).resolve().parents[3]
 SUBJECT = Path(sys.argv.pop(1)).resolve()
 Case: TypeAlias = tuple[str, str, int, str, list[str], list[str], list[str]]
 Receipt: TypeAlias = list[int | str]
-BASH = shutil.which("bash") or "bash"
 DRIVER = r"""set -u
 source "$1"; shift
 IFS= read -r -d '' mode
@@ -92,20 +93,13 @@ def cases() -> Iterator[Case]:
 
 
 def functions(subject: Path) -> bytes:
-    script = 'source "$1"\nfor name in fleet_has_dep add_dep own_index close_deps find_cycles; do if grep -Eq "^${name}\\(\\)" "$2"; then t_fn_src "$2" "$name"; fi; done'
-    r = subprocess.run(
-        [
-            BASH,
-            "-c",
-            script,
-            "fleet-test",
-            str(ROOT / "linux/scripts/tests/test-harness.sh"),
-            str(subject),
-        ],
-        capture_output=True,
-        check=True,
+    """The graph functions that the subject has: an older one may lack some."""
+    names = re.findall(
+        r"^(fleet_has_dep|add_dep|own_index|close_deps|find_cycles)\(\)",
+        subject.read_text(encoding="utf-8"),
+        re.MULTILINE,
     )
-    return r.stdout
+    return "".join(bash_function(subject, name) for name in names).encode()
 
 
 def records(subject: Path) -> Iterator[tuple[str, Receipt]]:

@@ -265,10 +265,10 @@ t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/check-gpu-runtime.sh
 
 t_case "the probe emits every fact the verdicts read"
 p="$(gpu_runtime_probe_script)"
-for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME; do
+for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME SMTEP_ROOT; do
   t_assert_contains "${p}" "GPUR ${k}" "the probe prints GPUR ${k}"
 done
-for k in MGXEP QNNEP OVEP TRTEP; do
+for k in MGXEP QNNEP OVEP SMTEP TRTEP; do
   t_assert_contains "${p}" "ep_probe ${k} " "the probe reads the ${k} module through ep_probe"
 done
 eval "$(printf '%s\n' "${p}" | sed -n '/^ep_exports()/p;/^ep_unresolved()/p;/^ep_probe()/,/^}/p')"

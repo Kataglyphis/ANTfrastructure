@@ -53,15 +53,16 @@ lowercase commit SHA), `--run-id`, `--run-attempt`, `--artifact-id`,
 positive decimal integers. The supported tuples are Linux x64 NVIDIA/AMD, Linux
 arm64 NVIDIA, and Windows x64 NVIDIA/AMD. The receipt must be outside the package
 directory; `create` refuses to overwrite an existing file.
-An optional `sha256:` prefix is accepted and normalized to the same bare digest.
+An optional `sha256:` prefix is normalized to the same bare digest.
 
 The directory must contain exactly the named regular files: extras, subdirectories,
-links, duplicate names and path components fail. The receipt records each file's
-SHA-256 separately from the Actions archive digest. `verify` compares the caller's
-expected identity and filenames against the receipt and rehashes the packages.
+links, duplicate names, path components and Windows device names (`com0`) fail. The
+receipt records each file's SHA-256 separately from the Actions archive digest.
+`verify` compares the caller's expected identity and filenames against the receipt and
+rehashes the packages.
 Malformed or duplicate JSON fields and a status other than `passed` fail.
 
-For a trusted Linux x64 NVIDIA job, for example, assemble the arguments from the
+For a trusted Linux x64 NVIDIA job, assemble the arguments from the
 workflow's own context and the upload action's outputs, then use them after the
 checks described below:
 
@@ -409,9 +410,8 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 
 ### On Linux
 
-Run natively, not under WSL, where an RX 9070 XT hangs at its first HIP copy (BACKLOG CON202). These
-scripts run the finished packages on the CPU and the GPU. Only self-hosted jobs call them, and no such
-runner exists yet. A first run may find faults in the scripts themselves.
+Run AMD natively: under WSL an RX 9070 XT hangs at its first HIP copy (BACKLOG CON202). NVIDIA may run in a
+container under WSL. These scripts run the finished packages on the CPU and the GPU. Only self-hosted jobs call them, and no such runner exists yet.
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in

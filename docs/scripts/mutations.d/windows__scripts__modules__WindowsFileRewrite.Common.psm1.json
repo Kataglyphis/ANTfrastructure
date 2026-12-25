@@ -1,0 +1,50 @@
+[
+ {
+  "id": "host.file-rewrite-gap-joined",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "$offset[$last] + $length[$last]) -le $Gap",
+  "replace": "$offset[$last] + $length[$last]) -lt 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "without joining small gaps the rewritten region keeps an entry per hole"
+ },
+ {
+  "id": "host.file-rewrite-damaged-copy-refused",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if (-not (Test-RegionDigest $Copy $saved $length $Note.Digest)) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "a damaged copy must never replace a region that is still whole"
+ },
+ {
+  "id": "host.file-rewrite-foreign-note-refused",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if ([IO.RandomAccess]::GetLength($Disk) -ne $Note.Size) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "a note from another file would overwrite this one"
+ },
+ {
+  "id": "host.file-rewrite-open-region-first",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "    Restore-FileRegion -Path $Path\n    foreach",
+  "replace": "    foreach",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "a region left open by a crash must be written back before anything else"
+ },
+ {
+  "id": "host.file-rewrite-most-scattered-first",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "Sort-Object Entries -Descending",
+  "replace": "Sort-Object Entries",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the regions with few entries cost time and do not shorten the list"
+ },
+ {
+  "id": "host.file-rewrite-written-back",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "$null = [KataFileRegion]::Transfer($Copy, $saved, $Disk, $offset, $length)\n    if (-not (Test-RegionDigest $Disk $offset $length $Note.Digest)) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "a freed region that is not written back is lost"
+ }
+]

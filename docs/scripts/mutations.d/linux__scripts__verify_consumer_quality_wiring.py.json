@@ -6,5 +6,21 @@
   "replace": "    if _inactive(job) or _nonfatal(job):",
   "test": "bash linux/scripts/tests/test-consumer-quality-wiring.sh",
   "why": "A declared consumer quality call with the measurement ratchets disabled must fail the weekly inventory."
+ },
+ {
+  "id": "consumer-inventory.ratchets-from-the-table",
+  "target": "linux/scripts/verify_consumer_quality_wiring.py",
+  "find": "        return \"--ratchets\" in lint_gates_table.entries(str(root))",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-consumer-quality-wiring.sh",
+  "why": "A repository that moved its flags into the table must not fail the weekly inventory."
+ },
+ {
+  "id": "consumer-inventory.table-yields-to-flags",
+  "target": "linux/scripts/verify_consumer_quality_wiring.py",
+  "find": "(table and TABLE_FLAGS.isdisjoint(argv))",
+  "replace": "table",
+  "test": "bash linux/scripts/tests/test-consumer-quality-wiring.sh",
+  "why": "A direct call with a flag of its own runs without the table, so without the ratchets."
  }
 ]

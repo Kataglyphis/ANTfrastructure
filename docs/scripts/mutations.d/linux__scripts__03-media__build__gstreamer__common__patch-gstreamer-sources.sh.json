@@ -2,10 +2,10 @@
  {
   "id": "trailing-return.gst-patch-last-guard",
   "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
-  "find": "  if [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ]; then\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"\n  fi",
-  "replace": "  [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ] && \\\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"",
+  "find": "  if [ -f \"${repo_root}/subprojects/gst-plugins-good/sys/v4l2/gstv4l2.c\" ]; then\n    bash \"${_apply_patch}\" \"${_patch_dir}/008-v4l2-register-combined-codec-devices.patch\" \"${repo_root}\" \\\n      \"v4l2 registers a device that decodes and encodes\"\n    bash \"${_apply_patch}\" \"${_patch_dir}/009-v4l2-offer-constrained-baseline.patch\" \"${repo_root}\" \\\n      \"v4l2 encoders offer constrained-baseline\"\n    bash \"${_apply_patch}\" \"${_patch_dir}/010-v4l2-tag-the-candidate-caps.patch\" \"${repo_root}\" \\\n      \"v4l2 leaves the caller's caps alone\"\n  fi",
+  "replace": "  [ -f \"${repo_root}/subprojects/gst-plugins-good/sys/v4l2/gstv4l2.c\" ] && {\n    bash \"${_apply_patch}\" \"${_patch_dir}/008-v4l2-register-combined-codec-devices.patch\" \"${repo_root}\" \\\n      \"v4l2 registers a device that decodes and encodes\"\n    bash \"${_apply_patch}\" \"${_patch_dir}/009-v4l2-offer-constrained-baseline.patch\" \"${repo_root}\" \\\n      \"v4l2 encoders offer constrained-baseline\"\n    bash \"${_apply_patch}\" \"${_patch_dir}/010-v4l2-tag-the-candidate-caps.patch\" \"${repo_root}\" \\\n      \"v4l2 leaves the caller's caps alone\"\n  }",
   "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
-  "why": "the last guarded patch decides the function's status, and its call site invokes it bare under set -euo pipefail, so a tree without gst-devtools would abort the GStreamer build"
+  "why": "the last guarded patch decides the function's status, and its call site invokes it bare under set -euo pipefail, so a tree without the v4l2 plugin would abort the GStreamer build"
  },
  {
   "id": "gst-validate-ssim.patch-wired",
@@ -14,5 +14,29 @@
   "replace": "\"${_patch_dir}/007-disabled.patch\"",
   "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
   "why": "without 007 the core registry blacklists the SSIM plugin"
+ },
+ {
+  "id": "lib.gst-v4l2-combined-wired",
+  "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
+  "find": "\"${_patch_dir}/008-v4l2-register-combined-codec-devices.patch\"",
+  "replace": "\"${_patch_dir}/008-disabled.patch\"",
+  "test": "bash linux/scripts/tests/test-gst-v4l2-video-unit.sh",
+  "why": "without 008 a K3 has no v4l2h264enc"
+ },
+ {
+  "id": "lib.gst-v4l2-baseline-wired",
+  "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
+  "find": "\"${_patch_dir}/009-v4l2-offer-constrained-baseline.patch\"",
+  "replace": "\"${_patch_dir}/009-disabled.patch\"",
+  "test": "bash linux/scripts/tests/test-gst-v4l2-video-unit.sh",
+  "why": "without 009 webrtcsink picks the K3's encoder and cannot start it, so no viewer gets a picture"
+ },
+ {
+  "id": "lib.gst-v4l2-caps-wired",
+  "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
+  "find": "\"${_patch_dir}/010-v4l2-tag-the-candidate-caps.patch\"",
+  "replace": "\"${_patch_dir}/010-disabled.patch\"",
+  "test": "bash linux/scripts/tests/test-gst-v4l2-video-unit.sh",
+  "why": "without 010 every encoder start prints seven GStreamer-CRITICAL lines"
  }
 ]

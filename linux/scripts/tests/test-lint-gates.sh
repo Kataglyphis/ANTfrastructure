@@ -497,6 +497,23 @@ for _bad in true -1 '"0"'; do
 done
 t_assert_contains "$(t_out _pattern_gate "$(_limited true 'x')")" "max must be a whole number"
 
+# _named <rule> <Src/engine/load.cpp text>: quality-report.toml binds Src/ to one of the hub's named rules.
+_named() {
+  _consumer_plus Src/engine/load.cpp "$2" quality-report.toml \
+    "$(printf 'schema_version = 1\n[[metric]]\nname = "throwing"\nkind = "pattern"\nuse = "%s"\ninclude = ["Src/*"]\nmax = 0' "$1")"
+}
+
+t_case "a row binds a named rule of the hub, and an unknown name fails instead of matching nothing"
+_d="$(_named cxx-throwing-filesystem 'std::filesystem::create_directories(dir);')"
+t_assert_eq "1" "$(t_rc _pattern_gate "${_d}")" "a throwing overload under a max = 0 rule must fail"
+t_assert_contains "$(t_out _pattern_gate "${_d}")" "1 match(es) of cxx-throwing-filesystem, at most 0 allowed"
+t_assert_contains "$(t_out _pattern_gate "${_d}")" "Src/engine/load.cpp:1:" "the finding names file and line"
+t_assert_eq "0" "$(t_rc _pattern_gate "$(_named cxx-throwing-filesystem 'std::filesystem::create_directories(dir, ec);')")" \
+  "the error_code overload does not throw"
+_d="$(_named cxx-throwing-filesytem 'int main() { return 0; }')"
+t_assert_eq "1" "$(t_rc _pattern_gate "${_d}")" "a misspelled rule must not pass a clean tree"
+t_assert_contains "$(t_out _pattern_gate "${_d}")" "the hub has no rule 'cxx-throwing-filesytem'"
+
 t_case "run-lint-gates.sh registers the pattern limits gate"
 t_assert_contains "$(cat "${GATE}")" 'run_gate "pattern limits" _lint_gates_pattern_limits'
 

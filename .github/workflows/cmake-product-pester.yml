@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# A CMake product's Windows Pester lane: its own suites and the hub's checks of its wiring, as one job.
+# A CMake product's Pester lane, on Windows or Linux: its own suites and the hub's checks of its wiring, as one job.
 name: CMake product · Pester (reusable)
 
 permissions:
@@ -15,6 +15,11 @@ on:
         required: false
         type: string
         default: scripts/windows/tests
+      pinned-python:
+        description: Installs the Python that the caller's pinned hub names, for suites that run `python`.
+        required: false
+        type: boolean
+        default: false
       formatter-wiring:
         description: >-
           Checks that the hub's CMake product driver runs the locked formatter
@@ -40,7 +45,7 @@ on:
         type: string
         default: ''
       runs-on:
-        description: The Windows runner.
+        description: The runner, Windows or Linux; a suite skips its Windows-only cases itself.
         required: false
         type: string
         default: windows-2025
@@ -63,6 +68,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+
+      - name: Install the pinned Python
+        if: ${{ inputs.pinned-python }}
+        uses: Kataglyphis/ANTfrastructure/.github/actions/setup-pinned-python@develop
+        with:
+          versions-env: third_party/ANTfrastructure/linux/scripts/01-core/versions.env
 
       # Rooted: the hub harness resolves a relative -ScriptPath against the hub, not this checkout.
       - name: Check the locked formatter wiring

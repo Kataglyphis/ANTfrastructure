@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.pinned-python-takes-an-architecture",
+  "target": ".github/actions/setup-pinned-python/action.yml",
+  "find": "        architecture: ${{ inputs.architecture }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-pinned-python.sh",
+  "why": "an arm64 job that asks for an x64 Python would get the runner's without a word"
+ }
+]

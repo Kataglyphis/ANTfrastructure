@@ -27,7 +27,9 @@ _changed=0
 _reclaim_changed=0
 for pair in "buildkitd.toml:${LIVE_TOML}" "buildkit.service-override.conf:${LIVE_DROPIN}" \
             "reclaim-build-space.service:${LIVE_UNITS}/reclaim-build-space.service" \
-            "reclaim-build-space.timer:${LIVE_UNITS}/reclaim-build-space.timer"; do
+            "reclaim-build-space.timer:${LIVE_UNITS}/reclaim-build-space.timer" \
+            "reclaim-rust-trees.service:${LIVE_UNITS}/reclaim-rust-trees.service" \
+            "reclaim-rust-trees.timer:${LIVE_UNITS}/reclaim-rust-trees.timer"; do
   src="${HERE}/${pair%%:*}"; dst="${pair#*:}"
   render_host_config "${src}" "${_render_dir}/${pair%%:*}"
   src="${_render_dir}/${pair%%:*}"
@@ -58,8 +60,8 @@ fi
 if [ "${_reclaim_changed}" = "1" ]; then
   cat <<'UNITS'
 
-Reclaim timer installed. To activate (no build is affected; the unit skips while one runs):
+Reclaim timers installed. To activate (no build is affected; the unit skips while one runs):
   systemctl --user daemon-reload
-  systemctl --user enable --now reclaim-build-space.timer
+  systemctl --user enable --now reclaim-build-space.timer reclaim-rust-trees.timer
 UNITS
 fi

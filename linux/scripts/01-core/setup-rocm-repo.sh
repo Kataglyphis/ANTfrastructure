@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ROCm TheRock apt repos: install the MIGraphX/ROCm stack, then remove the repos so images never fetch from them.
+# setup-rocm-repo.sh [COMMAND...]: install the MIGraphX/ROCm stack, run COMMAND, then remove the repos so images never fetch from them.
 set -euo pipefail
 
 # amd64-only, enforced up front so arm64 fails loudly instead of as a generic apt miss.
@@ -121,6 +121,9 @@ if [ -n "${_rocm_foreign}" ]; then
   exit 1
 fi
 echo "rocm: every installed amdrocm package belongs to ROCm ${_rocm_ver}"
+
+# apt forgets AMD's index with its sources, so the caller's hash record runs here. docs/third-party-licenses.md#gpu-runtime-provenance
+"$@"
 
 # Keep the apt lists (a shared cache mount, not in the layer); only the repo sources go.
 rm -f /etc/apt/sources.list.d/rocm.sources /etc/apt/preferences.d/rocm-pin

@@ -94,5 +94,21 @@
   "replace": "         \"options\": {\"max_new_tokens\": 1, \"json_schema\": REFUSED_SCHEMA}, \"expect\": {\"error\": \"invalid_options\"}},",
   "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
   "why": "a refused schema object is the generator's failure (owner, 2026-11-13); three bindings replay this kind"
+ },
+ {
+  "id": "lib.tiny-genai-shared-shape",
+  "target": "linux/scripts/lib/tiny-genai-model.py",
+  "find": "\"past_sequence\" if shared_buffer else \"total_sequence\"",
+  "replace": "\"total_sequence\"",
+  "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
+  "why": "With a shared buffer the present cache has the past's size."
+ },
+ {
+  "id": "lib.tiny-genai-shared-option",
+  "target": "linux/scripts/lib/tiny-genai-model.py",
+  "find": "write(args.out, args.hidden_states, args.shared_buffer)",
+  "replace": "write(args.out, args.hidden_states)",
+  "test": "bash linux/scripts/tests/test-tiny-genai-model.sh",
+  "why": "--shared-buffer must reach the written model, or DirectML refuses it."
  }
 ]

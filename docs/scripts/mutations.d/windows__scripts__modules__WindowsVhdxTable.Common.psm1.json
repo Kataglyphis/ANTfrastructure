@@ -1,0 +1,42 @@
+[
+ {
+  "id": "vhdx-table.live-entry-untouched",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "Where-Object { ($entries[$_] -band 7) -lt 6 }",
+  "replace": "Where-Object { $true }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json",
+  "why": "clearing the entry of a block with data loses that data"
+ },
+ {
+  "id": "vhdx-table.two-live-refused",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "if ($live.Count -gt 1) {",
+  "replace": "if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json",
+  "why": "two blocks with data in one place cannot be repaired by clearing"
+ },
+ {
+  "id": "vhdx-table.pending-log-refused",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "if ([guid]::new([byte[]]$active[0][48..63]) -ne [guid]::Empty) {",
+  "replace": "if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json",
+  "why": "a pending log is replayed over the repaired table"
+ },
+ {
+  "id": "vhdx-table.state-kept",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "-Value $entry.State }",
+  "replace": "-Value 0 }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json",
+  "why": "the freed state must stay, or the block reads as never written"
+ },
+ {
+  "id": "vhdx-table.backup-kept",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "if (Test-Path -LiteralPath $BackupPath) {",
+  "replace": "if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json",
+  "why": "a second run must not overwrite the first undo copy"
+ }
+]

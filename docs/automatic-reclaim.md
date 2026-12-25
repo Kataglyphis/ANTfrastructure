@@ -87,6 +87,16 @@ receipts. This allows no other prune, rmi, container or volume removal.
 Write it as one JSON string. Leave the deny rules and any delete hook as they are. The stores of the Windows
 engines have [their own entry](windows-stevedore-and-docker.md#one-time-setup-on-each-host).
 
+## Rust build trees on a short drive
+
+While the Windows drive is below its floor (`--windows-min-free-gb`, 100), a cargo target folder in a
+build volume goes once nothing in it was written for 6 hours (`--rust-tree-age-hours`), not 3 days.
+A picture or a log in its top two levels keeps it. So does a container that mounts the volume, and a
+running build skips the run: one long build can still fill the drive.
+
+The daily run does this with `--windows`. `reclaim-rust-trees.timer` does only this, each hour, with
+`--rust-trees-only`. Enable it like the daily timer.
+
 ## The Windows drive
 
 The Windows step runs with `--windows`, after the WSL steps. It has its own floor,

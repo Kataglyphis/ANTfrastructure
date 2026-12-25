@@ -83,6 +83,18 @@ _accla_require_resolver() {
   return 1
 }
 
+# <build> <array_ref> [cmake args...]: configures with the linker, launcher and cross arguments added, the extra ones last, then checks the launcher.
+cmake_configure_cached() {
+  local build="$1" launcher
+  local -n _ccc_args="$2"
+  append_cmake_cache_linker_args "$2" || return $?
+  launcher="${CMAKE_COMPILER_CACHE_PIN:-}"
+  if cross_build_is_active; then append_cmake_cross_args "$2" || return $?; fi
+  shift 2
+  cmake "${_ccc_args[@]}" "$@" || return $?
+  cmake_assert_compiler_cache_pin "${build}" "${launcher}"
+}
+
 # <src> <build> <log> [cmake args...]: configure and build, both outputs go to <log>.
 cmake_configure_build() {
   local src="$1" build="$2" log="$3"

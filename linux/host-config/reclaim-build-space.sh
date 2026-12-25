@@ -13,10 +13,13 @@ source "${HERE}/reclaim-work-clones.sh"
 source "${HERE}/reclaim-leftovers.sh"
 # shellcheck source=reclaim-windows-space.sh
 source "${HERE}/reclaim-windows-space.sh"
+# shellcheck source=reclaim-rust-trees.sh
+source "${HERE}/reclaim-rust-trees.sh"
 
 MIN_FREE_GB=300
 ALWAYS=0
 DRY=0
+RUST_TREES_ONLY=0
 EXPORT_AGE_DAYS=14
 BUILD_TREE_AGE_DAYS=3
 BUILD_VOLUMES=()
@@ -35,6 +38,7 @@ usage() {
   printf '         [--work-clones] [--clone-root=DIR]... [--clone-age-days=N] [--clone-fetch-timeout=SECONDS]\n' >&2
   printf '         [--leftovers] [--leftover-age-hours=N] [--acceptance-root=DIR]...\n' >&2
   printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-scratch-root=DIR]... [--windows-log-dir=DIR]\n' >&2
+  printf '         [--rust-trees-only] [--rust-tree-age-hours=N]\n' >&2
   exit 2
 }
 
@@ -50,7 +54,8 @@ parse_args() {
       --build-volume=?*) BUILD_VOLUMES+=("${arg#*=}") ;;
       --always) ALWAYS=1 ;;
       --dry-run) DRY=1 ;;
-      *) clone_parse_arg "${arg}" || leftover_parse_arg "${arg}" || windows_parse_arg "${arg}" || usage ;;
+      --rust-trees-only) RUST_TREES_ONLY=1 ;;
+      *) clone_parse_arg "${arg}" || leftover_parse_arg "${arg}" || windows_parse_arg "${arg}" || rust_tree_parse_arg "${arg}" || usage ;;
     esac
   done
   args_valid || usage
@@ -63,6 +68,7 @@ args_valid() {
   done
   clone_args_valid || return 1
   leftover_args_valid || return 1
+  rust_tree_args_valid || return 1
   windows_args_valid
 }
 
@@ -137,9 +143,11 @@ remove_dir() {
   if [ -e "$2" ]; then say "could not remove all of $2; keeping the rest"; return 1; fi
 }
 
-# Removes each top-level entry of a build volume when nothing anywhere under it was written for the age limit.
-reclaim_stale_build_trees() {
-  local volume dir tree newest
+reclaim_stale_build_trees() { remove_build_trees "stale build tree" "${BUILD_TREE_AGE_DAYS} days"; }
+
+# remove_build_trees <what> <age> [filter]: removes each top-level entry of a build volume that passes the filter when nothing anywhere under it was written for <age>.
+remove_build_trees() {
+  local what="$1" age="$2" filter="${3:-true}" volume dir tree newest
   # This step's own guard: it also runs while containers do, so each volume is checked against their mounts.
   load_mounts "every build tree" || return 0
   while IFS= read -r volume; do
@@ -154,10 +162,11 @@ reclaim_stale_build_trees() {
       continue
     fi
     while IFS= read -r tree; do
+      "${filter}" "${tree}" || continue
       # An unreadable corner may hide a fresh file, so a failed search keeps the tree.
-      newest="$(find "${tree}" -newermt "${BUILD_TREE_AGE_DAYS} days ago" -print -quit 2>/dev/null)" || newest="unreadable"
+      newest="$(find "${tree}" -newermt "${age} ago" -print -quit 2>/dev/null)" || newest="unreadable"
       [ -z "${newest}" ] || continue
-      remove_dir "stale build tree" "${tree}" "${volume}:${tree#"${dir}"/}" "unwritten for ${BUILD_TREE_AGE_DAYS}+ days" || true
+      remove_dir "${what}" "${tree}" "${volume}:${tree#"${dir}"/}" "unwritten for ${age/ /+ }" || true
     done < <(find "${dir}" -mindepth 1 -maxdepth 1 2>/dev/null | sort)
   done < <(build_volumes)
 }
@@ -263,6 +272,16 @@ only_containers_busy() {
   return 0
 }
 
+run_age_steps() {
+  local step
+  [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
+  mapfile -t -O "${#AGE_STEPS[@]}" AGE_STEPS < <(leftover_steps)
+  for step in "${AGE_STEPS[@]}"; do
+    say "step ${step#reclaim_} (age-based: runs at any free space)"
+    "${step}"
+  done
+}
+
 main() {
   local busy before after step
   parse_args "$@"
@@ -276,13 +295,10 @@ main() {
   fi
   before="$(free_gb)"
   say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
-  [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
-  mapfile -t -O "${#AGE_STEPS[@]}" AGE_STEPS < <(leftover_steps)
-  for step in "${AGE_STEPS[@]}"; do
-    say "step ${step#reclaim_} (age-based: runs at any free space)"
-    "${step}"
-  done
+  if [ "${RUST_TREES_ONLY}" = 1 ]; then reclaim_rust_trees; return 0; fi
+  run_age_steps
   if [ "${WINDOWS}" = 1 ]; then
+    reclaim_rust_trees
     # Its own drive, floor and build check: a Linux container does not touch Windows' stores.
     say "step windows_space (its own floor: ${WINDOWS_MIN_FREE_GB}G on ${WINDOWS_DRIVE})"
     reclaim_windows_space

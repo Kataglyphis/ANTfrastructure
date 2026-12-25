@@ -67,6 +67,7 @@ source "${FAMILY_RUN}"
 source "${STUBS}/await.sh"
 _runtime_local_digest() { printf 'sha256:%s' "${1##*:}"; }
 runtime_image_env_gate() { :; }
+remove_local_image_if_exists() { printf 'drop %s\n' "$2" >> "${EVENTS}"; }
 runtime_push_tag() {
   local v="${CROSS_VARIANT:-latest}" aw="PUSH_AWAIT_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
   printf 'push-start %s %s\n' "${v}" "$1" >> "${EVENTS}"
@@ -74,7 +75,7 @@ runtime_push_tag() {
   printf 'push-end %s\n' "${v}" >> "${EVENTS}"
   return "${!rc:-0}"
 }
-FR_MANIFEST="${STUBS}/stub-manifest"
+FR_MANIFEST="${STUBS}/stub-manifest" FR_POLL=0.1 FR_SIBLING_WAIT_MAX=30
 fr_main "$@"
 EOF
 cat > "${W}/bin/driver" <<'EOF'
@@ -165,6 +166,23 @@ t_assert_grep "${FLOW}/env.nvidia" "^CROSS_RUN_ID=${STAMP}-nvidia$"
 t_assert_grep "${FLOW}/env.rocm" '^CHAIN_ARCHES=amd64$'
 t_assert_grep "${FLOW}/env.rocm" '^CROSS_VARIANT=rocm$'
 
+t_assert_no_grep "${EVENTS}" '^drop ' "a whole-variant run leaves its wrappers to the disk guard"
+
+t_case "--split-arches: each arch uploads beside the next arch's build, and one index names them all"
+flow split 'PUSH_AWAIT_nvidia=build-start nvidia:2' -- --from-variant nvidia --split-arches
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^(OVERLAP|INDEX-BESIDE-BUILD|UNLOCKED|AWAIT-TIMEOUT)'
+t_assert_eq "2" "$(grep -c -e '^build-start nvidia' "${EVENTS}")" "one build per nvidia arch"
+t_assert_eq "1" "$(grep -c -e '^build-start rocm' "${EVENTS}")"
+t_assert_ok _lt "$(_at "build-start nvidia" last)" "$(_at "push-end nvidia")"
+t_assert_eq "1" "$(grep -c -e '^index-start nvidia' "${EVENTS}")" "one index for both arches"
+t_assert_ok _lt "$(_at "push-end nvidia" last)" "$(_at "index-start nvidia")"
+t_assert_grep "${FLOW}/index-args.nvidia" ":latest-nvidia --target-arches ${NV_ARCHES} --manifest-only --push run=${STAMP}-nvidia$"
+t_assert_grep "${FLOW}/env.nvidia" '^CHAIN_ARCHES=arm64$'
+t_assert_grep "${FLOW}/env.nvidia" "^CROSS_RUN_ID=${STAMP}-nvidia$"
+t_assert_grep "${EVENTS}" '^drop .*:latest-nvidia-amd64$'
+t_assert_no_grep "${EVENTS}" '^drop .*-arm64' "the index still reads the last wrapper"
+
 t_case "an upload that fails after a later green build still makes the verdict red"
 flow late-red 'PUSH_AWAIT_latest=build-end rocm' PUSH_RC_latest=1
 t_assert_eq "1" "${RC}" "$(_tail)"
@@ -239,6 +257,10 @@ t_assert_fails test -e "${STATE}"
 DRIVER="${FR}" flow dry-resume -- --dry-run --from-variant nvidia
 t_assert_eq "0" "$(printf '%s\n' "${OUT}" | grep -c -e '^  latest: ')" "a resume plans no :latest"
 
+DRIVER="${FR}" flow dry-split -- --dry-run --from-variant nvidia --split-arches
+t_assert_contains "${OUT}" "  nvidia.amd64: "
+t_assert_contains "${OUT}" "the wrapper ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest-nvidia-amd64; the index waits for the last arch"
+
 t_case "a start prepares the worktree, then hands the family to one bounded user unit"
 DRIVER="${W}/bin/starter" flow start CROSS_NO_PUSH_FORCE=1 RUNTIME_EARLY_GATES=0 -- --from-variant nvidia --no-push
 t_assert_eq "0" "${RC}" "$(_tail)"
@@ -246,6 +268,8 @@ t_assert_grep "${CALLS}" "^systemd-run .*--unit=family-run -p RuntimeMaxSec=48h 
 t_assert_grep "${CALLS}" "CHAIN_FAMILY_STATE=${FLOW}/tree/logs/family-run/[0-9]{8}-[0-9]{6} "
 t_assert_grep "${CALLS}" "-E RUNTIME_GATE_JOBS=3 -E RUNTIME_EARLY_GATES=0 "
 t_assert_grep "${CALLS}" "CROSS_NO_PUSH_FORCE=1 bash linux/scripts/family-run.sh --run --from-variant nvidia --no-push$"
+DRIVER="${W}/bin/starter" flow start-split -- --from-variant nvidia --split-arches
+t_assert_grep "${CALLS}" "family-run.sh --run --from-variant nvidia --split-arches$"
 DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
 t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"
 t_assert_no_grep "${CALLS}" '^systemd-run'
@@ -296,6 +320,46 @@ up
 GATE_RC=1 _upload
 t_assert_eq "4" "${RC}"
 t_assert_no_grep "${W}/up/calls" '^(PUSH|INDEX)'
+
+# split <unit>: a fresh state for one arch's upload in a --split-arches run.
+split() {
+  rm -rf "${W}/up/${STAMP}"
+  up
+  export FR_VARIANT="$1"
+  printf '%s' "${1#*.}" > "${FR_STATE}/$1.arches"
+}
+remove_local_image_if_exists() { _rec DROP "$2"; }
+FR_POLL=0.1 FR_SIBLING_WAIT_MAX=1
+
+t_case "a split upload ships one arch, frees its wrapper and writes no index"
+split latest.amd64
+_upload
+t_assert_eq "0" "${RC}"
+t_assert_eq "GATE PUSH DROP DROP DROP" "$(cut -d' ' -f1 "${W}/up/calls" | tr '\n' ' ' | sed 's/ $//')"
+t_assert_grep "${W}/up/calls" "^DROP .*:latest-package-amd64$"
+: > "${W}/up/calls"
+_upload
+t_assert_eq "0:" "${RC}:$(cat "${W}/up/calls")" "a retry of a shipped arch does nothing"
+
+t_case "the last arch writes the index over every arch, once the others are in the registry"
+split latest.riscv64
+touch "${FR_STATE}/pushed.latest.amd64" "${FR_STATE}/pushed.latest.arm64"
+_upload
+t_assert_eq "0" "${RC}"
+t_assert_grep "${W}/up/calls" "^INDEX --image .*:latest --target-arches amd64,arm64,riscv64 --manifest-only --push run=${STAMP}-latest$"
+t_assert_no_grep "${W}/up/calls" '^DROP'
+
+t_case "no index while another arch failed to upload or never did"
+split latest.riscv64
+touch "${FR_STATE}/pushed.latest.amd64"
+printf '1\n' > "${FR_STATE}/upload-latest.arm64.rc"
+_upload
+t_assert_eq "5" "${RC}"
+t_assert_no_grep "${W}/up/calls" '^INDEX'
+split latest.riscv64
+FR_SIBLING_WAIT_MAX=0 _upload
+t_assert_eq "5" "${RC}"
+t_assert_no_grep "${W}/up/calls" '^INDEX'
 
 t_case "the index waits for the heavy lock a build holds"
 up

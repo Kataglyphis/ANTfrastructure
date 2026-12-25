@@ -246,5 +246,13 @@
   "replace": "  if true; then",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "a shipped record whose packages lack their .deb SHA-256 must fail the smoke gate"
+ },
+ {
+  "id": "lib.spacemit-ep-verdict-runs",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  accel_spacemit_plugin_verdict \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "an unwired verdict cannot fail"
  }
 ]
