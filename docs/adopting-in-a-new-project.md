@@ -770,10 +770,9 @@ normalised 2026-08-11, WebDavClient checked 2026-09-25): lowercase `scripts/`, w
 and `scripts/windows/container/` for scripts that run inside the Windows image, not on the host
 (OxidANT's `Invoke-StevedoreBuild` callees). Two repos used `Scripts/` + `Scripts/Windows/` until
 that sweep; use lowercase in a new consumer, there is no per-repo casing rule to look up. Two
-exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, with the
-bootstrap and Git mode companion at `scripts/lib/`, with both paths declared in
-`.antfrastructure-shared.manifest`. ANThology keeps its `find-hub.sh` candidate priority and uses
-the copied bootstrap for a missing hub on a real Renovate apply.
+exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, and ANThology's
+Dart checks lie there too. Both hold the bootstrap and its Git mode companion at `scripts/lib/`, with
+both paths declared in `.antfrastructure-shared.manifest`.
 
 **Bash filenames are kebab-case everywhere except OrchestrANT** (measured 2026-09-14). There the
 four `ci_*.sh` wrappers mirror the hub's own snake_case drivers under

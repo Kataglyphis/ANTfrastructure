@@ -28,6 +28,20 @@
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
 - `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
 
+## 2026-12-25 — The shared C++ headers are linked, never copied
+
+- AccelerANTgine and BeschleunigerBallett read the headers of `shared/native/` from the submodule now, through the one
+  CMake target. So the eight `*-native` rows of `shared-assets.manifest` are gone, with their recipe and test case.
+  A copy could only go stale.
+- [`shared/native/README.md`](shared/native/README.md#each-header) says what each header gives. The page on copied
+  configs no longer does.
+- The row `ort-plugin-registration-python` is gone too: OrchestrANT's build takes the module from the submodule.
+- `kataglyphis_declare_dependencies` no longer pins GSL. AccelerANTgine and BeschleunigerBallett do without it.
+- `usable-cpus.json` has a case for a quota that is no number. All three bindings already gave the right count.
+- `verify_renovate_entrypoint.py` starts the bash on `PATH`. Under Windows a bare name starts WSL's.
+- Four pages follow what the repositories do now: the actionlint config, ANThology's scripts, the Renovate fixture and
+  the CPU count.
+
 ## 2026-12-25 — The riscv64 image gets SpacemiT's ONNX Runtime plugin
 
 - A program on a K3 can run its ONNX models on the board's AI cores. The media stage `onnxruntime-ep-spacemit` builds

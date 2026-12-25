@@ -44,8 +44,6 @@ t_assert_contains "${OUT}" "Shared config in sync." \
   "the pass must be the script's verdict, not silence"
 
 for asset in \
-  'ort-plugin-registration-python|shared/python/ort_plugin_eps.py|app/ort_plugin_eps.py' \
-  'ort-plugin-registration-native|shared/native/ort_plugin_eps.hpp|include/ort_plugin_eps.hpp' \
   'ort-plugin-registration-rust|shared/rust/ort_plugin_eps.rs|src/ort_plugin_eps.rs' \
   'loaded-module-rust|shared/rust/loaded_module.rs|runtime_support/loaded_module.rs' \
   'isolated-helper-rust|shared/rust/isolated_helper.rs|runtime_support/isolated_helper.rs' \

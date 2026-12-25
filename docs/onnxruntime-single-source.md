@@ -600,8 +600,8 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`),
-and the consumers below at their next pin.
+`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`) and
+OxidANT's `crates/core/tests/usable_cpus.rs`. The others below use these.
 
 | Consumer | Where | Since |
 | --- | --- | --- |
