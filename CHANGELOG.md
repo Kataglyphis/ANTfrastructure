@@ -30,6 +30,8 @@
   retry. A repository can drop its rows for them; a row it still has works as before.
 - `setup-pinned-python` is a new action. It installs the Python minor that `versions.env` pins, from the hub or from a
   consumer's submodule. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
+- The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
+  hand.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
