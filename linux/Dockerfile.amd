@@ -36,7 +36,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
       bash /tmp/core-scripts/setup-rocm-repo.sh python3 -I /tmp/gpu_vendor_debs.py amd
 
 
-# Compile the corrected backend with the shared cache and original source/notice contracts.
+# Compile the corrected backend with the shared cache and original notices, and AMD's WSL library: docs/linux-amd-wsl.md
 LABEL kataglyphis.step=migraphx-source
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sccache_s3,required=false \
     --mount=type=bind,from=hub-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/opt/scripts,ro \
@@ -48,13 +48,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sc
     trap 'status=$?; if [ "${status}" -ne 0 ]; then bash /opt/scripts/core/sccache-s3-level.sh drain || true; fi; exit "${status}"' EXIT; \
     bash /opt/scripts/03-media/build/migraphx/build-image.sh /tmp/migraphx-source-stack /var/cache/migraphx-source /opt/rocm; \
     rm -r -- /tmp/migraphx-source-stack; \
+    bash /opt/scripts/03-media/build/rocdxg/build-image.sh /opt/rocm; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
-
-# AMD's WSL library hangs on a card beside processor graphics, so it is rebuilt with their fix.
-LABEL kataglyphis.step=rocdxg
-RUN --mount=type=secret,id=asset_mirror,required=false \
-    --mount=type=bind,from=hub-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/opt/scripts,ro \
-    bash /opt/scripts/03-media/build/rocdxg/build-image.sh /opt/rocm
 
 ENV PATH="/opt/rocm/migraphx/bin:${PATH}:/opt/rocm/bin" \
     ROCM_HOME="/opt/rocm" \

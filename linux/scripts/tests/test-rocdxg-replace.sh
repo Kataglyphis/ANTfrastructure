@@ -32,6 +32,16 @@ t_case "a shipped library without symbols is refused"
 library shipped librocdxg.so.1; library built librocdxg.so.1 a
 t_assert_fails replace
 
+t_case "a published image's library is built in a container and checked for"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s/run"\n[ -n "${NO_LIBRARY:-}" ] || touch "%s/out/librocdxg.so.1"\n' "${work}" "${work}" > "${work}/bin/nerdctl"
+chmod +x "${work}/bin/nerdctl"
+host() { PATH="${work}/bin:${PATH}" bash "${TESTS_DIR}/../build-rocdxg.sh" "${work}/out" "$@"; }
+t_assert_ok host
+t_assert_contains "$(cat "${work}/run")" ":latest-rocm -c"
+t_assert_fails host
+rm -r "${work}/out"
+t_assert_fails env NO_LIBRARY=1 PATH="${work}/bin:${PATH}" bash "${TESTS_DIR}/../build-rocdxg.sh" "${work}/out"
+
 t_case "the pin belongs to the image's ROCm"
 versions="${TESTS_DIR}/../01-core/versions.env"
 t_assert_eq "$(sed -n 's/^ROCM_VERSION=//p' "${versions}")" "$(sed -n 's/^ROCDXG_ROCM_VERSION=//p' "${versions}")"

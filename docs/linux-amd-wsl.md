@@ -37,5 +37,16 @@ the 10.2 source with the fix. `replace-library.sh` puts it in place only if it h
 AMD's. The pins are `ROCDXG_*` in `versions.env`, and another `ROCM_VERSION` stops the build. Then check whether that
 release has the fix: if so, drop the step, else re-pin. Native Linux goes through `/dev/kfd` instead.
 
+### An image without the fix
+
+`linux/scripts/build-rocdxg.sh NEW_DIR` builds the same library out of a published image. Mount it over the old one
+with `-v NEW_DIR/librocdxg.so.1:/opt/rocm/lib/librocdxg.so.1:ro`: ROCm finds it by its run path, so
+`LD_LIBRARY_PATH` does not replace it. AMD's nightly library of a later ROCm is no substitute; the one of 10.4 crashes
+on 10.2.
+
+## ONNX Runtime under WSL
+
 ONNX Runtime lists graphics cards from `/sys`, and WSL shows no AMD card there. A package check under WSL
 therefore mounts a PCI entry with the ids `rocminfo` reads from the card. The app itself uses the CPU there.
+
+A first MIGraphX compile takes minutes and looks like a hang. It works as long as `/root/.cache/comgr` grows.

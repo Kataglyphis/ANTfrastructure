@@ -342,10 +342,13 @@ class ImageWiringTests(unittest.TestCase):
             drain = root / "drain.sh"
             work = root / "source work"
             build.write_text('printf "build\\n" >> "$EVENTS"\nmkdir "$1"\nexit "$BUILD_STATUS"\n')
+            rocdxg = root / "rocdxg.sh"
+            rocdxg.write_text('printf "rocdxg\\n" >> "$EVENTS"\n')
             drain.write_text('printf "drain\\n" >> "$EVENTS"\nexit "$DRAIN_STATUS"\n')
             run = normal_run()
             body = run[run.index("    set -euo pipefail;"):].replace("\\\n", "")
             body = body.replace("/opt/scripts/03-media/build/migraphx/build-image.sh", shlex.quote(str(build)))
+            body = body.replace("/opt/scripts/03-media/build/rocdxg/build-image.sh", shlex.quote(str(rocdxg)))
             body = body.replace("/opt/scripts/core/sccache-s3-level.sh", '"${DRAIN_DRIVER}"')
             body = body.replace("/tmp/migraphx-source-stack", shlex.quote(str(work)))
             for drain_status in (0, 41):
@@ -356,7 +359,8 @@ class ImageWiringTests(unittest.TestCase):
                 result = subprocess.run(["bash", "-c", body], env=env, capture_output=True, text=True, check=False, timeout=10)
                 expected = build_status or drain_status
                 self.assertEqual(result.returncode, expected, result.stderr)
-                self.assertEqual(events.read_text().splitlines(), ["build", "drain"] if expected != 41 else ["build", "drain", "drain"])
+                steps = ["build", *([] if build_status else ["rocdxg"]), "drain"]
+                self.assertEqual(events.read_text().splitlines(), steps if expected != 41 else [*steps, "drain"])
                 self.assertEqual(work.exists(), bool(build_status))
 
 
