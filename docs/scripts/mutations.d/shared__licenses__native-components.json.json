@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.licenses-held-by-python",
+  "target": "shared/licenses/native-components.json",
+  "find": "        {\"id\": \"openssl\", \"platforms\": [\"linux\"], \"binaries\": [\"python3*\", \"libpython3*.so*\"]},\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a library that the standalone Python links statically would ship without its license"
+ },
+ {
+  "id": "packaging.licenses-source-of-the-database",
+  "target": "shared/licenses/native-components.json",
+  "find": "at https://github.com/python/cpython/tree/v3.15.2, and the scripts",
+  "replace": "and the scripts",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package with Python's module _dbm must say where the source of the software that uses Berkeley DB is"
+ }
+]

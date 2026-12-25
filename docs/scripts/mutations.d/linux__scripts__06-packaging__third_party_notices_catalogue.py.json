@@ -1,0 +1,138 @@
+[
+ {
+  "id": "packaging.licenses-unknown-id",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if ident not in self.components:\n            raise NoticeError(f\"{ident}: the license catalogue has no such component\")\n        return self.components[ident]\n",
+  "replace": "        return self.components.get(ident, {})\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a mistyped id would ship a component with no license, and pass"
+ },
+ {
+  "id": "packaging.licenses-own-answer",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if own:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a repository could overrule the shared license or address of a component without anyone noticing"
+ },
+ {
+  "id": "packaging.licenses-unread-platform",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if wanted - read:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package for a platform whose license files nobody read would ship without that component's texts"
+ },
+ {
+  "id": "packaging.licenses-text-hash",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if hashlib.sha256(data).hexdigest() != self.hashes[path]:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "an edited or converted text would ship as the upstream one"
+ },
+ {
+  "id": "packaging.licenses-pinned-version",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if evidence and not {\"version\", \"version_var\"} & set(row):\n",
+  "replace": "        if evidence:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the version that the package's build pins would give way to the catalogue's"
+ },
+ {
+  "id": "packaging.licenses-own-texts",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if not (own.get(platform) if isinstance(own, dict) else own):\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the texts of the exact build would give way to the catalogue's"
+ },
+ {
+  "id": "packaging.licenses-row-platforms",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "            ships = wanted & set(row[\"platforms\"])\n",
+  "replace": "            ships = wanted\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package would carry the texts of components that it does not ship, or fail on them"
+ },
+ {
+  "id": "packaging.licenses-empty-inventory",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "    if not isinstance(rows, list) or not rows:\n",
+  "replace": "    if not isinstance(rows, list):\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "an inventory read under the wrong key would copy no text, and pass"
+ },
+ {
+  "id": "packaging.licenses-row-unknown-id",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "            if not row.get(\"name\"):\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a mistyped id would be taken for a library of the repository's own, and its texts would not ship"
+ },
+ {
+  "id": "packaging.licenses-platform-list",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "            if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a platform given as a plain word would be read letter by letter, and no text would ship"
+ },
+ {
+  "id": "packaging.licenses-platform-of-a-notice",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "for platform in row[\"platforms\"]} or self.platforms\n",
+  "replace": "for platform in row[\"platforms\"]} or wanted\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a component without license files would take a platform that does not exist"
+ },
+ {
+  "id": "packaging.licenses-command-platform",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if wanted - self.platforms:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a mistyped --platform would copy no text, and pass"
+ },
+ {
+  "id": "packaging.licenses-held",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "            for held in self.held(row[\"id\"], ships):\n",
+  "replace": "            for held in ():\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package with FFmpeg would lack the texts of the codecs that are linked into it"
+ },
+ {
+  "id": "packaging.licenses-held-own-text",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "                    if not (dest / held[\"id\"] / packaged_name(path)).exists():\n",
+  "replace": "                    if True:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the catalogue's text would replace the one of the version that the image linked in"
+ },
+ {
+  "id": "packaging.licenses-broken-row",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if gaps:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a catalogue without a value that the readers take would end in a traceback"
+ },
+ {
+  "id": "packaging.licenses-empty-catalogue",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "        if not isinstance(self.hashes, dict) or not self.hashes or not self.components:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a catalogue without its list would blame the repository's rows"
+ },
+ {
+  "id": "packaging.licenses-inventory-row",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "    if not all(isinstance(row, dict) for row in rows):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a component written as a plain word would end in a traceback"
+ }
+]

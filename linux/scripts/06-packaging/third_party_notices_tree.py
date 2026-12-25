@@ -23,6 +23,12 @@ from typing import Any
 
 # A consumer runs this file by path under python3 -I, which keeps its directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from third_party_notices_catalogue import (
+    CATALOGUE,
+    Catalogue,
+    is_catalogue_row,
+    packaged_name,
+)
 from third_party_notices_core import (
     NoticeError,
     native_kind,
@@ -105,7 +111,7 @@ def validate_inventory(inventory: dict[str, Any]) -> None:
     for entry in inventory["components"]:
         if not isinstance(entry, dict) or not all(
             isinstance(entry.get(key), str) and entry[key]
-            for key in ("id", "name", "spdx")
+            for key in (("id",) if is_catalogue_row(entry) else ("id", "name", "spdx"))
         ):
             raise NoticeError(f"component needs id, name and spdx: {entry!r}")
         if entry["id"] in seen:
@@ -136,6 +142,14 @@ class Stager:
         self.variables.update(parse_pairs(args.define, "--define"))
         self.inventory = json.loads(args.manifest.read_text(encoding="utf-8"))
         validate_inventory(self.inventory)
+        rows = self.inventory["components"]
+        # An inventory of full rows only stays independent of the catalogue.
+        self.catalogue = (
+            Catalogue(args.catalogue) if any(map(is_catalogue_row, rows)) else None
+        )
+        if self.catalogue:
+            for entry in rows:
+                self.catalogue.check_row(entry)
         self.components: dict[str, Component] = {}
         self.unaccounted: list[str] = []
         self.common_licenses: set[str] = set()
@@ -148,6 +162,8 @@ class Stager:
         """Create or reuse the listed component for an inventory entry."""
         ident = entry["id"]
         if ident not in self.components:
+            if is_catalogue_row(entry) and self.catalogue:
+                entry = self.catalogue.complete(entry, self.platform)
             component = Component(
                 ident,
                 entry["name"],
@@ -168,6 +184,11 @@ class Stager:
     def add_text(self, component: Component, text: dict[str, str]) -> None:
         """Installed texts are referenced in place; every other text is copied beside the list."""
         root_name, relative = text.get("root"), text.get("path") or text.get("tree")
+        if root_name == "catalogue" and self.catalogue and relative:
+            self.copy_text(
+                component, packaged_name(relative), self.catalogue.read(relative)
+            )
+            return
         if root_name not in self.roots or not relative:
             raise NoticeError(
                 f"{component.ident}: unknown text root {root_name!r} or empty path"
@@ -216,6 +237,17 @@ class Stager:
             if matches(name, entry.get("binaries", []), self.platform):
                 return entry
         return None
+
+    def held_entries(self, entry: dict[str, Any], name: str) -> list[dict[str, Any]]:
+        """Rows for the components that the catalogue knows to be linked into this file; the inventory's own row wins."""
+        if not (is_catalogue_row(entry) and self.catalogue):
+            return []
+        own = {row["id"]: row for row in self.inventory["components"]}
+        return [
+            own.get(held["id"], {"id": held["id"]})
+            for held in self.catalogue.held(entry["id"], [self.platform])
+            if matches(name, held["binaries"], self.platform)
+        ]
 
     def add_assets(self) -> None:
         """List declared data assets and require their accompanying license texts."""
@@ -328,7 +360,8 @@ class Stager:
         if entry is None:
             self.unaccounted.append(self.relative(binary))
             return
-        self.component(entry).files.append(self.relative(binary))
+        for listed in (entry, *self.held_entries(entry, name)):
+            self.component(listed).files.append(self.relative(binary))
 
     def add_linked(self) -> None:
         """Statically linked components ship inside the project's own binaries."""
@@ -519,6 +552,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="append",
         default=[],
         help="NAME=DIR for manifest text roots",
+    )
+    parser.add_argument(
+        "--catalogue", type=Path, default=CATALOGUE, help="license catalogue, for tests"
     )
     parser.add_argument("--versions-env", type=Path, action="append", default=[])
     parser.add_argument(

@@ -55,6 +55,17 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — One license catalogue for the native libraries
+
+- `shared/licenses/` holds the name, license, copyright and texts of 95 native libraries that the family's packages
+  ship. Each answer comes from the license files of the version that ships, and names the file. A row of a repository's
+  inventory now needs only an `id` and its files ([native-license-catalogue.md](docs/native-license-catalogue.md)).
+- A Python app copies those texts into its bundle with one `catalogue` row in `app.json`, on Linux and on Windows.
+- A library that is linked into another one is listed too: dav1d, libvpl, x264 and x265 in FFmpeg's libraries, and libvpx
+  in GStreamer's vpx plugin. A package that ships those files gets their licenses and texts without a row.
+- `test-native-license-catalogue.sh` fails when a pinned version moves whose license files were read, and names it.
+- An inventory that has only full rows keeps working unchanged.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
