@@ -24,9 +24,10 @@ and removes it again.
 - Every installed binary must be built for the target. Then the command runs in the install folder.
 - The uninstall must leave nothing, not even an empty folder. Only a setup's `Uninstall.exe` may stay, in its
   folder.
+- `upgrade-released-msi: true` installs the MSI of your latest release first. The new one must replace it.
 
 Outside that workflow, `windows/scripts/build/Test-InstalledPackages.ps1 -Path FOLDER -Arch amd64 -Command '…'`
-does the same.
+does the same, with `-UpgradeFrom OWNER/NAME` for the released MSI.
 
 ## Start a program as a user does
 
@@ -55,6 +56,8 @@ Assert-NsisInstall -Setup ./dist/windows-x64/packages/*-setup.exe -Upgrade -Chec
   space in its name; Windows chooses the folder of an MSIX.
 - A failed check still uninstalls. The error then names every problem.
 - `-Upgrade` runs the setup and the check again over the first install.
+- `-PreviousMsi` names another build of the MSI's product, such as the released one from `Get-ReleasedMsi`. The check
+  installs it first, and fails unless `-Msi` replaces it.
 - An MSI must have one public folder directly under Program Files, such as `INSTALL_ROOT`.
 - `Invoke-Msiexec` runs one silent `msiexec` with a log. `Get-MsiRow` reads an MSI's tables.
 

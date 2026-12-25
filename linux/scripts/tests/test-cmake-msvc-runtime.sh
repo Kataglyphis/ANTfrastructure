@@ -68,6 +68,18 @@ get_target_property(_s s MSVC_RUNTIME_LIBRARY)
 message(STATUS "ARG<${_a}>")
 message(STATUS "ARG<${_s}>")')" "both targets, made before the variable was set, take the project's runtime"
 
+t_case "the collector lists every kind of target that compiles, and no interface library or custom target"
+t_assert_eq 'st;sh;mo;ob;ex' "$(args_of '
+add_library(st STATIC dummy.h)
+add_library(sh SHARED dummy.h)
+add_library(mo MODULE dummy.h)
+add_library(ob OBJECT dummy.h)
+add_executable(ex dummy.h)
+add_library(in INTERFACE)
+add_custom_target(cu)
+kataglyphis_collect_compiled_targets("${CMAKE_CURRENT_SOURCE_DIR}" _targets)
+message(STATUS "ARG<${_targets}>")')" "Abseil and FuzzTest are static libraries, and every test is an executable"
+
 t_case "force leaves the targets alone outside MSVC, and when the project sets no runtime"
 t_assert_eq '_a-NOTFOUND' "$(args_of "$(probe_body 'set(MSVC FALSE)' 'add_library(a OBJECT dummy.h)' 'set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")')")" "not MSVC: nothing is pinned"
 t_assert_eq '_a-NOTFOUND' "$(args_of "$(probe_body 'add_library(a OBJECT dummy.h)')")" "no runtime set: nothing is pinned"

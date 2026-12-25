@@ -96,21 +96,74 @@ function Get-MsiFolderProperty([string]$Msi) {
     return $names[0]
 }
 
+function Get-MsiPropertyValue([string]$Msi, [string]$Name) {
+    return @(Get-MsiRow -Path $Msi -Query "SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = '$Name'")[0][0]
+}
+
+function Get-ReleasedMsi {
+    <#
+    .SYNOPSIS
+        Downloads the build of -Msi from a repository's latest release, checked against its SHA256SUMS, and returns the file's path.
+    .DESCRIPTION
+        The released file has -Msi's name with its own version in place of -Msi's.
+    .PARAMETER Repository
+        Owner/Name on GitHub.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Repository, [Parameter(Mandatory)][string]$Destination)
+    $releases = "https://github.com/$Repository/releases"
+    # The redirect names the release without the API and its rate limit.
+    $latest = (Invoke-WebRequest -Uri "$releases/latest" -Method Head -MaximumRetryCount 4 -RetryIntervalSec 15).BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+    if ($latest -notmatch '/tag/v(\d+\.\d+\.\d+)$') { throw "$releases/latest leads to no release: $latest" }
+    $version = $Matches[1]
+    $name = (Split-Path -Leaf $Msi).Replace((Get-MsiPropertyValue $Msi 'ProductVersion'), $version)
+    $sums = Join-Path $Destination 'SHA256SUMS'
+    Invoke-DownloadWithRetry -Url "$releases/download/v$version/SHA256SUMS" -DestinationPath $sums
+    $listed = @(Get-Content -LiteralPath $sums | Where-Object { $_ -match '^[0-9a-fA-F]{64} [ *](.+)$' -and $Matches[1] -ceq $name })
+    if ($listed.Count -ne 1) { throw "the SHA256SUMS of $Repository $version lists $name $($listed.Count) times" }
+    $path = Join-Path $Destination $name
+    Invoke-DownloadWithRetry -Url "$releases/download/v$version/$name" -DestinationPath $path -ExpectedSha256 $listed[0].Substring(0, 64)
+    return $path
+}
+
+# The product codes Windows Installer has installed under one upgrade code.
+function Get-RelatedProductCode([string]$UpgradeCode) {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    try { @($installer.RelatedProducts($UpgradeCode)) }
+    finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer) }
+}
+
+# Windows knows both builds by their upgrade code, and -Msi alone must be left under it.
+function Assert-MsiReplaced([string]$Msi, [string]$Previous) {
+    $upgrade, $before = $Msi, $Previous | ForEach-Object { Get-MsiPropertyValue $_ 'UpgradeCode' }
+    if ($before -ne $upgrade) { throw "its upgrade code is $upgrade, and $before in $(Split-Path -Leaf $Previous)" }
+    $installed = @(Get-RelatedProductCode $upgrade)
+    if ($installed.Count -ne 1 -or $installed[0] -ne (Get-MsiPropertyValue $Msi 'ProductCode')) {
+        throw "it did not replace $(Split-Path -Leaf $Previous): $($installed.Count) builds are installed"
+    }
+}
+
 function Assert-MsiInstall {
     <#
     .SYNOPSIS
         Installs the one MSI -Msi matches, runs -Check with its folder, removes it, and throws if a step failed or anything stayed.
     .DESCRIPTION
         The folder has a space in its name, as Program Files has.
+    .PARAMETER PreviousMsi
+        Another build of the product, older or of the same version, which is installed first and which -Msi must replace.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][scriptblock]$Check)
+    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][scriptblock]$Check, [string]$PreviousMsi = '')
     $path = Resolve-InstallPackage $Msi
+    $previous = if ($PreviousMsi) { Resolve-InstallPackage $PreviousMsi } else { '' }
     $work = New-TemporaryDirectory 'msi install '
     $root = Join-Path $work 'app'
-    $install = '/i', "`"$path`"", "$(Get-MsiFolderProperty $path)=`"$root`""
-    Invoke-Msiexec -ArgumentList $install -Log (Join-Path $work 'install.log')
+    foreach ($build in @($previous, $path).Where({ $_ })) {
+        $install = '/i', "`"$build`"", "$(Get-MsiFolderProperty $build)=`"$root`""
+        Invoke-Msiexec -ArgumentList $install -Log (Join-Path $work 'install.log')
+    }
     Complete-InstallCheck -Package $path -Step @(
+        { if ($previous) { Assert-MsiReplaced -Msi $path -Previous $previous } }
         { & $Check $root }
         { Invoke-Msiexec -ArgumentList '/x', "`"$path`"" -Log (Join-Path $work 'uninstall.log') }
         { Assert-NothingLeft -Root $root }
@@ -184,4 +237,4 @@ function Assert-MsixInstall {
     Remove-WorkFolder $work
 }
 
-Export-ModuleMember -Function Test-WindowsContainer, Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Assert-MsiInstall, Assert-NsisInstall, Assert-MsixInstall
+Export-ModuleMember -Function Test-WindowsContainer, Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Get-ReleasedMsi, Assert-MsiInstall, Assert-NsisInstall, Assert-MsixInstall

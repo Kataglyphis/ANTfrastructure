@@ -168,18 +168,34 @@
   "why": "a Windows suite reached through -Only is the test command, and its edit must select its entries"
  },
  {
+  "id": "mutations.push-gradle-goes-to-ci",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    return shutil.which(\"gradle\") is None and _names_marked(test, root, _GRADLE_MARKER)",
+  "replace": "    return False",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a Linux host without Gradle could not push at all once a push selects a recipe of an app's SDK suite"
+ },
+ {
+  "id": "mutations.push-gradle-proved-where-it-is",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "shutil.which(\"gradle\") is None and ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a host with Gradle would hand to CI what it can prove itself"
+ },
+ {
   "id": "mutations.push-budget-names-the-rest",
   "target": "docs/scripts/mutation_push.py",
-  "find": " + delegated_lines(over, OVER_BUDGET):",
-  "replace": ":",
+  "find": " + delegated_lines(over, OVER_BUDGET)):",
+  "replace": "):",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "an entry handed to CI in silence reads as proven here"
  },
  {
   "id": "mutations.push-budget-counts-the-rest",
   "target": "docs/scripts/mutation_push.py",
-  "find": "    return runnable, webgpu + pwsh + over, refused_rc\n",
-  "replace": "    return runnable, webgpu + pwsh, refused_rc\n",
+  "find": "    return runnable, webgpu + pwsh + gradle + over, refused_rc\n",
+  "replace": "    return runnable, webgpu + pwsh + gradle, refused_rc\n",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "the coverage line must count every entry this host left to CI"
  },

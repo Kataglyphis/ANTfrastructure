@@ -48,6 +48,14 @@
   "why": "a FuzzTest source includes windows.h before std::min, so its Windows targets need NOMINMAX and Linux ones nothing"
  },
  {
+  "id": "lib.fuzztest-asan-covers-abseil",
+  "target": "cmake/KataglyphisFuzzTest.cmake",
+  "find": "    list(APPEND _targets ${_abseil_targets})\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
+  "why": "Abseil's containers change layout under ASan, so an Abseil without it crashes the first suite that shares one with FuzzTest"
+ },
+ {
   "id": "lib.test-suites-release-switch",
   "target": "cmake/KataglyphisFuzzTest.cmake",
   "find": "  if(_build_type STREQUAL \"RELEASE\" AND NOT KATAGLYPHIS_RELEASE_TESTS)\n    set(_chosen \"\")\n  endif()\n",

@@ -654,7 +654,7 @@ regex manager's `currentDigest` capture:
   whose hint carries the tag and whose KEY= line carries the sha256 (`UBUNTU_DIGEST`, `WINDOWS_BASE_DIGEST`). So the docker datasource reports
   when a tag's digest moves.
 * **Two more same-major/range guards** -- the WiX pair behind
-  `allowedVersions <8` (it was `<5` until the owner accepted the wix7 OSMF EULA). A new major is a new licence decision, and `Install-ScoopTools.ps1` refuses one. `PY_SETUPTOOLS_LT82_VERSION` behind
+  `allowedVersions <8`. A new major is a new licence decision, and `Install-ScoopTools.ps1` and `Install-Wix.ps1` refuse one. `PY_SETUPTOOLS_LT82_VERSION` behind
   `allowedVersions <82` scoped with a slashed `matchCurrentValue` regex (both
   keys are `depName=setuptools`, which is why the scope needs one).
 * **Proven on the live report**: 29 pending updates with zero lookup
@@ -825,8 +825,9 @@ Add `custom.regex` to an explicit `--managers` list the same way.
   one to recompute it. Move the URL and its hash together, by hand.
 - **No lockfile.** CMake has none, so nothing runs after the rewrite.
 
-Measured with Renovate 44.82.0's own regex manager and its RE2 engine, the real AccelerANTgine file reports abseil, GSL and cxxbridge-cmd once each. BeschleunigerBallett's reports abseil and GSL, and the googletest commit
-archive, both `GIT_TAG master` and the vendored KTX `GIT_TAG main` report
+Measured with Renovate 44.82.0's own regex manager and its RE2 engine, when AccelerANTgine and
+BeschleunigerBallett still held these pins: abseil, GSL and cxxbridge-cmd are reported once each. The googletest
+commit archive, both `GIT_TAG master` and the vendored KTX `GIT_TAG main` report
 nothing. `renovate-config-validator --strict` accepts the preset. The CMake reader
 read all 671 tracked CMake files of the fleet's checkouts without a refusal.
 
@@ -854,7 +855,7 @@ match, a mixed `versions.env` + CMake report, and a wrong-line plan put back.
 | How every renovate script says things: a fatal, a line, a refusal listing | [`linux/scripts/renovate-say.sh`](../linux/scripts/renovate-say.sh) |
 | The consumer wrapper, copied and edited | [`shared/linux/templates/renovate-local.sh`](../shared/linux/templates/renovate-local.sh) |
 | The world the suites run in | [`linux/scripts/tests/renovate-fixtures.sh`](../linux/scripts/tests/renovate-fixtures.sh) |
-| Shared offline Git bootstrap fixture for the template and consumer wrapper tests | [`linux/scripts/tests/renovate-bootstrap-fixture.sh`](../linux/scripts/tests/renovate-bootstrap-fixture.sh) |
+| Offline Git bootstrap fixture for the template's test | [`linux/scripts/tests/renovate-bootstrap-fixture.sh`](../linux/scripts/tests/renovate-bootstrap-fixture.sh) |
 | The suite that holds every refusal to its word | [`linux/scripts/tests/test-renovate-local.sh`](../linux/scripts/tests/test-renovate-local.sh) |
 | What an ecosystem tool did BESIDE the manifest | [`linux/scripts/tests/test-renovate-collateral.sh`](../linux/scripts/tests/test-renovate-collateral.sh) |
 | Lock file maintenance: the report section, the dry-run counts, the upgrade commands, the opt-out | [`linux/scripts/tests/test-renovate-lockmaint.sh`](../linux/scripts/tests/test-renovate-lockmaint.sh) |

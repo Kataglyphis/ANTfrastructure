@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.chain-ort-whole-source-path",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "    REGEX \"${_directory}[^ ]*\\\\.(cc|cpp|cxx|c|h|hpp|inc|cu|cuh)$\")",
+  "replace": "    REGEX \"${_directory}\")",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "OxidANT's loader and GenAI's llguidance name the bare folder, so a library that only mentions it would pass as the chain's"
+ },
+ {
+  "id": "lib.chain-ort-path-without-blanks",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "[^ ]*",
+  "replace": ".*",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "a message that names the folder and ends in some file name would pass as a compiled-in source path"
+ },
+ {
+  "id": "lib.chain-ort-foreign-build",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "  if(NOT _source_path)\n",
+  "replace": "  if(FALSE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "a PyPI, distro or vendor ONNX Runtime must stop the configure"
+ },
+ {
+  "id": "lib.chain-ort-windows-separators",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "            \"[/\\\\\\\\]\"\n",
+  "replace": "            \"/\"\n",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "clang-cl writes backslashes, so a Windows build would refuse the image's own libraries"
+ },
+ {
+  "id": "lib.chain-genai-own-checkout",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "    \"/opt/onnxruntime-genai/\"\n",
+  "replace": "    \"/opt/onnxruntime\"\n",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "ONNX Runtime itself would pass as GenAI, and a build could bundle the wrong library under GenAI's name"
+ },
+ {
+  "id": "lib.chain-ort-unknown-system",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "    message(FATAL_ERROR \"${what}: no chain build is known for '${CMAKE_SYSTEM_NAME}'.\")",
+  "replace": "    return()",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "a system the module does not know would accept any library without a word"
+ },
+ {
+  "id": "lib.chain-amdgpu-module-missing",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "     OR NOT EXISTS \"${_module}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "an AMD build in an image without the plugin must stop at the configure and name the place, not deep inside an install"
+ },
+ {
+  "id": "lib.chain-amdgpu-module-is-a-file",
+  "target": "cmake/ChainOnnxRuntime.cmake",
+  "find": "\n     OR IS_DIRECTORY \"${_module}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
+  "why": "a folder of that name would be installed as the module, and the package would load nothing"
+ }
+]
