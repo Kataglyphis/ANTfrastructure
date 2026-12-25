@@ -23,8 +23,8 @@ function Get-RestartAction {
     # A hung service ignores a stop request, so its process is ended; the filter can match no other service.
     param([string]$System = [Environment]::SystemDirectory)
     return @(
-        @{ Path = (Join-Path $System 'taskkill.exe'); Arguments = '/F /FI "SERVICES eq WSLService"' }
-        @{ Path = (Join-Path $System 'sc.exe'); Arguments = 'start WSLService' }
+        @{ Path = "$System\taskkill.exe"; Arguments = '/F /FI "SERVICES eq WSLService"' }
+        @{ Path = "$System\sc.exe"; Arguments = 'start WSLService' }
     )
 }
 
