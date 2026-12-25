@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One Python source for what several places wrote themselves
+
+- `bash_function` in `linux/scripts/tests/bash_source.py` takes one function out of a Bash file. Eleven test files had
+  their own copy of it, and eight more made the same call inline.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

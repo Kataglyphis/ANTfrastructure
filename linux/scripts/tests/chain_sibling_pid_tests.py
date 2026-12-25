@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from bash_source import bash_function
+
 CHAIN = pathlib.Path(sys.argv[1]).resolve()
 TESTS = pathlib.Path(__file__).parent
 
@@ -80,21 +82,7 @@ def main() -> None:
         "_chain_live_sibling_pid",
         "_chain_write_pidfile",
     )
-    definitions = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; shift; for name in "${@:2}"; do t_fn_src "$1" "$name" || exit; done',
-            "_",
-            str(TESTS / "test-harness.sh"),
-            str(CHAIN),
-            *names,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=5,
-    ).stdout
+    definitions = "".join(bash_function(CHAIN, name) for name in names)
     frozen = json.loads((TESTS / "chain-sibling-pid-receipts.json").read_text())
     assertions = predicate_controls(definitions)
     for row in frozen["cases"]:

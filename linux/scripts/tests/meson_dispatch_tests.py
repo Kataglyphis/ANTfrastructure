@@ -8,7 +8,8 @@ import sys
 import tempfile
 from typing import Any, TypedDict
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 Case = tuple[str, str, str, str, str, str, str, str, str]
 
 
@@ -21,31 +22,12 @@ class Capture(TypedDict):
     files: dict[str, str]
 
 
-def function(path: pathlib.Path, name: str) -> str:
-    result = subprocess.run(
-        [
-            "/bin/bash",
-            "-c",
-            'source "$1"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT / "linux/scripts/tests/test-harness.sh"),
-            str(path),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=5,
-        check=True,
-    )
-    return result.stdout
-
-
 def definitions(paths: dict[str, pathlib.Path]) -> tuple[str, str]:
     common = paths["common.sh"]
     gst = paths["build-gstreamer-monorepo.sh"]
     camera = paths["build-libcamera.sh"].read_text()
     chunks = [
-        function(common, name)
+        bash_function(common, name)
         for name in (
             "_common_meson_cross",
             "_common_meson_native",
@@ -53,18 +35,18 @@ def definitions(paths: dict[str, pathlib.Path]) -> tuple[str, str]:
         )
     ]
     if "append_available_meson_toolchain_flags() {" in common.read_text():
-        chunks.append(function(common, "append_available_meson_toolchain_flags"))
+        chunks.append(bash_function(common, "append_available_meson_toolchain_flags"))
     if "_gst_monorepo_cross_pkgconfig() {" in gst.read_text():
-        chunks.append(function(gst, "_gst_monorepo_cross_pkgconfig"))
+        chunks.append(bash_function(gst, "_gst_monorepo_cross_pkgconfig"))
     chunks.extend(
-        function(gst, name)
+        bash_function(gst, name)
         for name in (
             "_gst_monorepo_meson_cross",
             "_gst_monorepo_meson_native",
         )
     )
     chunks.append(
-        function(gst, "_gst_monorepo_cross_flags").replace(
+        bash_function(gst, "_gst_monorepo_cross_flags").replace(
             "/tmp/gstreamer-debug-info.log", '"${WORK}/debug-output"'
         )
     )

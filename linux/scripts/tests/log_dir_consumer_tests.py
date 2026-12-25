@@ -7,27 +7,10 @@ import subprocess
 import sys
 import tempfile
 
+from bash_source import bash_function
+
 SCRIPTS = pathlib.Path(sys.argv[1]).resolve()
 TESTS = pathlib.Path(__file__).parent
-
-
-def function(leaf: str, name: str) -> str:
-    result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; t_fn_src "$2" "$3"',
-            "_",
-            str(TESTS / "test-harness.sh"),
-            str(SCRIPTS / leaf),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=5,
-    )
-    return result.stdout
 
 
 WORKER = r'''
@@ -95,7 +78,7 @@ builtin printf 'TAIL:%s\n' "$status"
 def main() -> None:
     frozen = json.loads((TESTS / "log-dir-consumer-receipts.json").read_text())
     definitions = "\n".join(
-        function(leaf, name)
+        bash_function(SCRIPTS / leaf, name)
         for leaf, name in (
             ("build-cross-stage.sh", "_cross_stage_extra_arg"),
             ("build-cross-chain.sh", "_chain_extra_arg"),

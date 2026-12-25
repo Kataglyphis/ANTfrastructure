@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import TypedDict, Unpack
 from unittest.mock import patch
 
+from bash_source import bash_function
+
 SUBJECT = Path(sys.argv[1]).resolve()
 ELF = Path(sys.argv[2]).read_bytes()
 COMMON = Path(sys.argv[3]).resolve()
@@ -213,9 +215,7 @@ class BuildProofTests(unittest.TestCase):
         self.assertEqual({p.name for p in self.prefix.iterdir()}, {"lib", "wheels", RECEIPT})
 
     def test_shared_shell_recorder_preserves_failures_optouts_and_required_companion(self) -> None:
-        harness = COMMON.parents[5] / "tests/test-harness.sh"
-        emitted = subprocess.run(["bash", "-c", 'source "$1"; t_fn_src "$2" record_onnx_webgpu_build_products',
-                                  "fixture", str(harness), str(COMMON)], capture_output=True, text=True, check=True)
+        recorder = bash_function(COMMON, "record_onnx_webgpu_build_products")
         program = """set -euo pipefail
 _ONNX_LIB_DIR="$1"; ORT_SRC_DIR="$2"; ORT_VERSION=v1.31.1
 onnx_webgpu_enabled_for_target() { [ "$WANT_MODE" = ON ]; }
@@ -223,7 +223,7 @@ assert_onnx_webgpu_static_plugin() { return "$GATE_RC"; }
 git() { [ "$1" = -C ] && [ "$2" = "$ORT_SRC_DIR" ] || return 29; [ "$GIT_RC" = 0 ] || return "$GIT_RC"; printf '%s\n' "$SOURCE_REVISION"; }
 BUILD_ARGS=('--build_wheel' 'value with spaces')
 if [ "$NO_WHEEL" = 1 ]; then BUILD_ARGS=('value with spaces'); fi
-""" + emitted.stdout + '\nrecord_onnx_webgpu_build_products "$3" "$4" gil BUILD_ARGS\n'
+""" + recorder + '\nrecord_onnx_webgpu_build_products "$3" "$4" gil BUILD_ARGS\n'
         environment = {**os.environ, "WANT_MODE": "ON", "GATE_RC": "0", "GIT_RC": "0",
                        "SOURCE_REVISION": REVISION, "NO_WHEEL": "0"}
         command = ["bash", "-c", program, "fixture", str(SUBJECT.parent), str(self.root), str(self.config), str(self.prefix)]
