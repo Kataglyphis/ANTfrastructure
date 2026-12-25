@@ -32,6 +32,7 @@ if [[ -n "${module}" ]]; then
     nameless) path="${module}" plugin="${module}: " ;;
     elsewhere) path="/host/lib/${module}" plugin="/host/lib/${module}: " ;;
     in-tree) plugin='' ;;
+    lib*) missing="${stub_refusal}" ;;
   esac
   echo "ProviderUnavailable: failed to register: ${plugin}Failed to load library ${path} with error: ${missing}: cannot open shared object file: No such file" >&2
   exit 1
@@ -100,6 +101,17 @@ t_assert_contains "$(check stub_refusal=nameless)" 'cuda was refused before libo
 t_assert_contains "$(check stub_refusal=in-tree)" 'before libonnxruntime_providers_cuda.so was registered as a plugin'
 t_assert_contains "$(check stub_refusal=elsewhere)" "cuda was refused at /host/lib/libonnxruntime_providers_cuda.so, which is not the package's"
 t_assert_contains "$(check stub_fails=auto)" 'the inference with the device auto failed'
+
+t_case "only a library of the vendor's runtime may be missing"
+for one in cuda:libgomp.so.1 cuda:libprotobuf.so.32 cuda:libonnxruntime_providers_shared.so cuda:libmigraphx_c.so.3 \
+  migraphx:libzstd.so.1 migraphx:libcublas.so.13 migraphx:libonnxruntime.so.2; do
+  options=(--gpu "${one%%:*}" --lib "${lib}")
+  t_assert_contains "$(check stub_refusal="${one#*:}")" "did not find ${one#*:}, which is no library of the ${one%%:*} runtime"
+done
+for one in cuda:libcudart.so.13 cuda:libcudnn.so.9 migraphx:libamdhip64.so.7; do
+  options=(--gpu "${one%%:*}" --lib "${lib}")
+  t_assert_contains "$(check stub_refusal="${one#*:}")" 'PASS:'
+done
 
 t_case 'an AppImage is checked in the directory that it unpacks'
 options=(--gpu migraphx --appimage "${work}/app.AppImage" --lib usr/lib/app/lib) program=("${work}/app.AppImage")

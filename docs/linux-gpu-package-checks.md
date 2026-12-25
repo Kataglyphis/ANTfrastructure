@@ -122,10 +122,10 @@ bash "$ANTFRASTRUCTURE_DIR/linux/scripts/06-packaging/check-packaged-ort.sh" \
 
 The command after `--` runs one inference on the CPU. The dynamic loader records what it loads, and every ONNX Runtime
 [in that record](consumer-image-contract.md#onnx-runtime-loader-evidence) must be the package's. With `--gpu` two runs
-follow. The first asks for the GPU by name. It must fail at the package's own GPU module, because a library of the host
-is missing. The program must say so as `failed to register: <path of the module>: <reason>`. A provider that ONNX
-Runtime loads by itself has no such path, and it would fail on a real GPU too. The second run asks for `auto` and must
-go on with the CPU.
+follow. The first asks for the GPU by name. It must fail at the package's own GPU module, because a library of the
+vendor's runtime is missing. Any other missing library is one that the package forgot. The program must say so as
+`failed to register: <path of the module>: <reason>`. A provider that ONNX Runtime loads by itself has no such path, and
+it would fail on a real GPU too. The second run asks for `auto` and must go on with the CPU.
 
 - `KATAGLYPHIS_ORT_DEVICE` names the device. A program with an option for it gets `{device}`, as in `--device {device}`.
 - `--gpu-by-default` is for a package that chooses its GPU when nobody names a device. Such a start must fail too.

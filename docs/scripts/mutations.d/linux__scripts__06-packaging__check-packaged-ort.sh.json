@@ -40,6 +40,14 @@
   "why": "a library that the package has and does not find is a broken package, not a host without a GPU"
  },
  {
+  "id": "packaging.packaged-ort-vendor-library",
+  "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
+  "find": "ort_vendor_library \"${gpu}\" \"${BASH_REMATCH[1]}\" ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-packaged-ort.sh",
+  "why": "a library that the package forgot would pass for the missing GPU runtime"
+ },
+ {
   "id": "packaging.packaged-ort-default-device",
   "target": "linux/scripts/06-packaging/check-packaged-ort.sh",
   "find": "[[ \"${by_default}\" -eq 0 ]] ||",

@@ -79,7 +79,7 @@ in_package() {
   return 1
 }
 
-# refused DEVICE COMMAND...: the start fails to register the package's own GPU module, for a host library that the package does not have.
+# refused DEVICE COMMAND...: the start fails to register the package's own GPU module, for a library of the vendor's runtime.
 refused() {
   local label="${1:-the default device}" module text path paths=()
   module="$(ort_python_provider_file "${shipped}" "${gpu}")"
@@ -92,6 +92,7 @@ refused() {
   printf '%s\n' "${text}"
   [[ "${text}" =~ [:[:space:]](lib[A-Za-z0-9_+.-]*\.so[.0-9]*):\ cannot\ open\ shared\ object\ file ]] || die "${label} was refused without the name of a missing host library"
   [[ -z "$(find "${shipped}" -name "${BASH_REMATCH[1]}" -print -quit)" ]] || die "${label} did not find ${BASH_REMATCH[1]}, which the package has"
+  ort_vendor_library "${gpu}" "${BASH_REMATCH[1]}" || die "${label} did not find ${BASH_REMATCH[1]}, which is no library of the ${gpu} runtime, so the package must bring it"
   # A provider that ONNX Runtime loads by itself names the same library, but it would fail on a real GPU too.
   mapfile -t paths < <(grep -oE "failed to register: /[^[:space:]:]*/${module##*/}" <<< "${text}" | sed 's/^[^/]*//')
   [[ ${#paths[@]} -gt 0 ]] || die "${label} was refused before ${module##*/} was registered as a plugin"
