@@ -178,6 +178,41 @@
   parts matched their checksums. It rose for a while in between, so the free room on the drive matters.
 - `-Apply` no longer gives up when an older compaction hangs.
 
+## 2026-12-25 — Why four C++ dependencies stay submodules
+
+- FuzzTest, Google Benchmark, spdlog and nlohmann/json do not move into `FamilyDependencies.cmake`. Renovate follows
+  release tags only there, and parts of both C++ builds read the folders before CMake could fetch them:
+  [`docs/dependency-updates.md`](docs/dependency-updates.md#four-c-dependencies-stay-submodules).
+
+## 2026-12-25 — One Gradle script puts an app on the image's Android SDK
+
+- New `shared/native/android/image-sdk.gradle`: it gives every Android module of an app the compile SDK, build tools, NDK
+  and CMake the image ships. It reads them from the image's variables, elsewhere from `versions.env`.
+- OmniAccelerANT and the website each typed these numbers. The website still asks for NDK 29.0.14206865, which the image
+  no longer has, and no lane builds its APK:
+  [`docs/addon-images.md`](docs/addon-images.md#an-app-builds-on-the-images-sdk-parts).
+
+## 2026-12-25 — Every repository times the same benchmark
+
+- New `shared/contracts/perf-host.json`: the prompt, the reply's length, the follow-up questions and the run counts of
+  `quality-report.sh --perf-host`. Three repositories typed the text, and OrchestrANT timed 40 captures where the
+  others time 30. The number is 30 for all.
+- Bash reads it with `perf_text_contract` from `perf-text.sh`, and a command in `quality-report.toml` gets
+  `QUALITY_PERF_DETECTOR_RUNS`: [`docs/fleet-health.md`](docs/fleet-health.md#the-shared-load).
+
+## 2026-12-25 — One CMake module proves the chain's ONNX Runtime
+
+- New `cmake/ChainOnnxRuntime.cmake`: `kataglyphis_assert_chain_onnxruntime` and `kataglyphis_assert_chain_genai`
+  refuse a library that the family did not build, on Linux and on Windows. `kataglyphis_amdgpu_ep_module` finds AMD's
+  plugin module. AccelerANTgine and OmniAccelerANT carried both, with GenAI markers of different length.
+- The proof is one whole source path below the chain's checkout, as the image's census asks. A bare folder no longer
+  counts: [`docs/chain-onnxruntime-in-cmake.md`](docs/chain-onnxruntime-in-cmake.md).
+
+## 2026-12-25 — The FuzzTest module lists targets with the shared collector
+
+- `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried
+  the same function under a second name. Its suite now also checks that Abseil and FuzzTest take the tree's ASan.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

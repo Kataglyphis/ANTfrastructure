@@ -1909,8 +1909,8 @@ cached template:
   `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
   AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
-  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
-  lacks, and AGP then tries to install it.
+  [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
+  `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
 - serious_python's downloads are skipped when their file exists. Otherwise their ETag check
   needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
