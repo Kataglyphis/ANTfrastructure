@@ -340,6 +340,33 @@ _section_doc_links() {
   rm -rf "${c}" "${h2}"
 }
 
+_section_family() {
+  t_case "a family page whose table misses a submodule FAILS the run and shows the row"
+  local c h2
+  c="$(_consumer plain)"
+  printf '[submodule "x"]\n\tpath = x\n\turl = https://github.com/Kataglyphis/hub-self.git\n' > "${c}/.gitmodules"
+  h2="$(_hub)"
+  mkdir -p "${h2}/docs"
+  {
+    printf '| [%s](https://github.com/Kataglyphis/%s) | fixture |\n' hub-self hub-self consumer-a consumer-a
+    printf '\n<!-- generated:family-uses:start -->\n<!-- generated:family-uses:end -->\n'
+  } > "${h2}/${D}repository-family.md"
+  _run "${h2}" "${c}" "${_inv}"
+  t_assert_eq "1" "${rc}" "a consumer changed its submodules and the page still tells the old story; output was: ${OUT}"
+  t_assert_contains "${OUT}" "FAIL: ${D}repository-family.md: the table of who uses whom is out of date"
+  t_assert_contains "${OUT}" "| hub-self | consumer-a | none |"
+
+  t_case "the same page passes once it holds the table"
+  printf '%s\n' "| [hub-self](https://github.com/Kataglyphis/hub-self) | fixture |" \
+    "| [consumer-a](https://github.com/Kataglyphis/consumer-a) | fixture |" "" \
+    "<!-- generated:family-uses:start -->" "" "| Repository | Submodule of | Release files fetched by |" "| --- | --- | --- |" \
+    "| hub-self | consumer-a | none |" "| consumer-a | none | none |" "" "<!-- generated:family-uses:end -->" \
+    > "${h2}/${D}repository-family.md"
+  _run "${h2}" "${c}" "${_inv}"
+  t_assert_eq "0" "${rc}" "output was: ${OUT}"
+  rm -rf "${c}" "${h2}"
+}
+
 _section_refusals() {
   t_case "an entry point class that expands to NOTHING is refused"
   _inventory "${_work}/empty-class.json" "${_CLASSES_EMPTY}"
@@ -412,5 +439,5 @@ _section_token() {
   t_assert_eq "0" "${rc}" "output was: ${OUT}"
 }
 
-t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_doc_links _section_refusals _section_token -- "$@"
+t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_doc_links _section_family _section_refusals _section_token -- "$@"
 t_summary

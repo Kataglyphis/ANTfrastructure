@@ -65,6 +65,28 @@ class QualityWiringTests(unittest.TestCase):
         self.assertEqual([], witnesses)
         self.assertIn("--ratchets", failures[0])
 
+    def test_the_table_carries_the_ratchets_for_a_call_without_flags(self: QualityWiringTests) -> None:
+        reusable = ("on: push\njobs:\n  lint:\n    uses: Kataglyphis/ANTfrastructure/"
+                    ".github/workflows/lint-gates.yml@develop\n    with:\n      submodules: recursive\n")
+        direct = ("on: push\njobs:\n  lint:\n    runs-on: ubuntu-26.04\n    steps:\n"
+                  "      - run: bash antfrastructure-tools/linux/scripts/run-lint-gates.sh .\n")
+        table = self.root / "quality-report.toml"
+        for text, verdict in (("[lint-gates]\nratchets = true\n", (1, 0)),
+                              ("[lint-gates]\nratchets = false\n", (0, 1)), ("[docs]\n", (0, 1))):
+            table.write_text(text, encoding="utf-8")
+            for workflow in (reusable, direct):
+                self.assertEqual(verdict, tuple(map(len, self.check(workflow))), text + workflow)
+
+        table.write_text("[lint-gates]\nratchets = true\n", encoding="utf-8")
+        for flag in ("--exclude vendor", "--agents-drift", "--code-dupes", "--allow-empty-shell"):
+            self.assertEqual((0, 1), tuple(map(len, self.check(direct.replace(" .\n", f" . {flag}\n")))), flag)
+        self.assertEqual((1, 0), tuple(map(len, self.check(direct.replace(" .\n", " . --code-dupes-report\n")))))
+
+        table.write_text("[lint-gates]\nrachets = true\n", encoding="utf-8")
+        witnesses, failures = self.check(reusable)
+        self.assertEqual([], witnesses)
+        self.assertIn("cannot take rachets", failures[0])
+
     def test_block_run_and_non_calls(self: QualityWiringTests) -> None:
         text = ("on: push\njobs:\n  lint:\n    runs-on: ubuntu-26.04\n"
                 "    steps:\n      - run: |\n          echo run-lint-gates.sh --ratchets\n"

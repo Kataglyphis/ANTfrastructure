@@ -16,7 +16,8 @@ services:
     ports:
       - "8443:8443"
     volumes:
-      - ../../../OmniAccelerANT/third_party/AccelerANTgine:/AccelerANTgine:ro
+      # A checkout beside this repository: docs/runtime-services.md#streaming-from-accelerantgine
+      - ../../AccelerANTgine:/AccelerANTgine:ro
       - ./scripts/04-runtime/start-webrtc-signalling.sh:/usr/local/bin/start-webrtc-signalling.sh:ro
     command: ["/usr/local/bin/start-webrtc-signalling.sh"]
     restart: unless-stopped

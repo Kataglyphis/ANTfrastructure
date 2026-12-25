@@ -18,13 +18,12 @@ Linux-side job counts are
 [`build-parallelism-memory-tuning.md`](build-parallelism-memory-tuning.md).
 ## Vendor-specific DirectML adapters
 
-Native Windows consumers can compile [`dxgi_adapter.c`](../shared/native/windows/README.md)
-and link `dxgi.lib` to choose a physical DXGI adapter for a PCI vendor. The selector
-prefers the largest dedicated video memory, keeps the first index on ties, and fails
-if enumeration is incomplete. Use it only for a vendor-specific default; preserve
-explicit user indices and vendor-neutral selection. Enumeration does not demonstrate
-DirectML inference, and device changes can invalidate an index after enumeration.
-The linked README gives the C ABI, test command and 32-adapter limit.
+Native programs compile [`dxgi_adapter.c`](../shared/native/windows/README.md) to choose
+a physical DXGI adapter for a PCI vendor. Python programs import `shared/python/dxgi_adapters.py`
+and name the allowed vendors. Both prefer the largest dedicated video memory, keep the
+first index on ties, and fail if enumeration is incomplete. Use them only for a
+vendor-specific default; preserve explicit user indices and vendor-neutral selection.
+Enumeration does not demonstrate DirectML inference, and device changes can invalidate an index.
 
 ## GPU acceleration in containers (DirectML on the host GPU)
 

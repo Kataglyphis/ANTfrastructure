@@ -11,6 +11,8 @@ _missing_source="$(t_fn_src "${SUBJECT}" pe_icon_missing_packages)" || exit 1
 eval "${_ensure_source}"
 eval "${_root_source}"
 eval "${_missing_source}"
+# The cases replace every call, so a host without apt takes the same paths.
+apt-get() { return 99; }
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 

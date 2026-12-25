@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The mutation gate's shards are even again
+
+- Shard 0 ran into its 30 minutes. `docs/scripts/mutation-costs.json` was out of date: two suites had grown, and 35
+  commands had no row. Rebuilt from four runs, it loads the fullest shard 2 % above the mean, down from 20 %.
+
+## 2026-12-25 — A hub change to a shared file no longer fails the family scan
+
+- The [fleet reuse report](docs/consumer-inventory.md#fleet-reuse-report) compared each repository's shared copies with
+  the newest hub. So every hub change to such a file failed it until the last repository had moved its pin. It names the
+  waiting copies now and passes. A declared copy that is gone still fails.
+- `consumers.json` declares the new [`.github`](https://github.com/Kataglyphis/.github) repository, which holds the
+  sponsor button for the whole account.
+
 ## 2026-12-25 — The K3's scratch memory comes from the board, not from the image
 
 - CON371 is closed: the package `spacemit-tcm` names no licence, so the image does not ship `libspine_tcm.so`.
@@ -52,6 +65,75 @@
   folder on amd64 and arm64.
 - The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
 - CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
+
+## 2026-12-25 — C++ consumers read the shared headers from the submodule
+
+- `cmake/NativeHeaders.cmake` gives the target `kataglyphis_native_headers`. A program that links it includes the headers
+  of `shared/native` by bare name and needs no copies ([using them](shared/native/README.md#using-them)).
+- The hub now grades these headers itself. Its first `quality-report.toml` binds them to the rule against throwing
+  filesystem calls, and `test-native-headers.sh` builds them without exceptions.
+
+## 2026-12-25 — The shared C++ headers find a library's folder and read UTF-8 paths
+
+- `install_paths::module_directory` gives the folder of the library that holds an address, and `module_path` its file.
+- `utf8_paths::path_from_utf8` turns UTF-8 text into a path and never throws. On Windows `std::filesystem::path` reads
+  such text as the ANSI code page.
+- `ort_plugin_eps.hpp` uses both headers instead of its own code. A copy of it now needs `install_paths.hpp` and
+  `utf8_path.hpp` beside it. Its error texts are UTF-8, so a root outside the ANSI code page no longer aborts the program.
+
+## 2026-12-25 — The shared C++ headers are tested on Windows too
+
+- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with Visual Studio's own `clang-cl`
+  and fatal warnings and runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
+  ([tests](shared/native/README.md#tests)).
+- The drivers now cover the ANSI code page, the CPU mask and a file name too long to ask for.
+
+## 2026-12-25 — The lists of reserved Windows file names are complete
+
+- `file_read.hpp` now refuses `conin$`, `conout$` and a port numbered with a superscript 1, 2 or 3 as well. Windows
+  opens each as a device, and a read of one never ends.
+- `gpu_artifact_receipt.py` no longer accepts a package named `COM0` or `LPT0`.
+
+## 2026-12-25 — One copy of the rule against throwing filesystem calls
+
+- A pattern row of `quality-report.toml` takes `use = "cxx-throwing-filesystem"` in place of the long regex. The hub
+  keeps the rule and its tests ([named rules](docs/shell-and-container-gates.md#pattern-limits-pattern-limits)).
+- A row with both keys, with neither, or with an unknown rule fails, so a typo cannot pass a tree.
+
+## 2026-12-25 — One Python source for what several places wrote themselves
+
+- `bash_function` in `linux/scripts/tests/bash_source.py` takes one function out of a Bash file. Eleven test files had
+  their own copy of it, and nine more made the same call inline.
+- `shared/python/usable_cpus.py` counts the CPUs a thread rule may use. It starts from OrchestrANT's version and also
+  reads a `cpu.max` that is no pair of numbers as no limit; `genai-model-threads.py` raised there and now imports it. The
+  contract has two more cases.
+- `shared/python/dxgi_adapters.py` reads the Windows graphics cards and chooses one of the vendors the caller allows, by
+  the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
+- `shared/config/ruff-base.toml` holds the Ruff settings that OrchestrANT and WebDavClient both carry. A consumer's
+  `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
+- The weekly reuse report reads Python, C++, CMake and JavaScript as well, one section per language. Declared shared
+  copies and files that a tool wrote stay out, and so does YAML: `docs/consumer-inventory.md` § *Fleet reuse report*.
+- `docs/scripts/family_uses.py` writes the table of who uses whom in `docs/repository-family.md` from the `.gitmodules`
+  and lock files of the checkouts, and the weekly inventory checks it. AccelerANTgine is nobody's submodule any more:
+  the docs that said otherwise are corrected, and `linux/docker-compose.yml` mounts the checkout beside this repository.
+- The docs name `bench-history.py report` for an app's frame timings by hand. The older `frontend-perf-report.py` goes
+  once two apps stop naming it (`docs/refactoring-backlog.md` PY1).
+
+## 2026-12-25 — Consumers stop repeating what the hub already knows
+
+- `ci-image-ref.sh --repository` prints the package without a tag. Eight GPU lanes cut it out of the full reference by hand.
+- `readme_badge_table.py` knows the badge labels of six workflows that the hub prescribes, such as Renovate and Disk
+  retry. A repository can drop its rows for them; a row it still has works as before.
+- `setup-pinned-python` is a new action. It installs the Python minor that `versions.env` pins, from the hub or from a
+  consumer's submodule, for the runner's architecture or a named one. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
+- The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
+  hand.
+- The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push
+  then stops a running check on `develop`. OxidANT and jotrockenmitlocken must correct theirs before their next hub pin.
+- `run-lint-gates.sh` without flags reads them from the `[lint-gates]` table of `quality-report.toml`, so the git hooks,
+  CI and a call by hand run the same gates. Four repositories without a wrapper can now give their push hook the checks
+  that CI runs. A misspelled key stops the run, and a call with flags works as before
+  ([the table](docs/shared-script-libraries.md#the-lint-gates-table)).
 
 ## 2026-12-25 — webrtcsink encodes on a SpacemiT K3's video unit
 

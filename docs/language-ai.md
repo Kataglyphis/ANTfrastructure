@@ -105,7 +105,7 @@ unreachable, endpoint HTTP status, and a prompt whose tokens plus the budget exc
 on every run; the tests rely on that.
 
 **The agent loop.** A binding runs tools in a loop over a model's calls. OxidANT's `crates/text/src/agent.rs`
-is the reference, and `endpoint-generate.mjs` follows it in the browser. Each rule below has its test in
+is the reference, and the browser runs it as wasm. Each rule below has its test in
 `crates/text/tests/agent.rs`:
 
 - Tools go out with the family's `acts` flag, which is never sent. A read tool answers at once; an acting tool waits

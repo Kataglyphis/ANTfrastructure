@@ -75,7 +75,7 @@ check the couplings below.
 | Install the git hooks, once | `git config core.hooksPath <dir>` | host |
 | Build | `<command>` | CI image |
 | Test | `<command>` | CI image |
-| Lint gates | `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh . --ratchets` | host |
+| Lint gates | `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh .` | host |
 | Docs | `<command>` | <host or CI image> |
 
 Workflows and console scripts, each described in [docs/ci.md](docs/ci.md): `<name>.yml`, `<script>`.

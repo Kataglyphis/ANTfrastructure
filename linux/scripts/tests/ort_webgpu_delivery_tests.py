@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import ort_webgpu_build_proof_tests as fixture
+from bash_source import bash_function
 from dockerfile_runs import dockerfile_runs
 
 DELIVERY = Path(sys.argv[4]).resolve()
@@ -44,11 +45,8 @@ class DeliveryTests(unittest.TestCase):
             self.stores[phase] = (store, self.manifest)
         self.runtime = DELIVERY.parent
         self.worker = self.root / "manifest-worker.sh"
-        harness = fixture.COMMON.parents[5] / "tests/test-harness.sh"
-        source = self.runtime / "repair-wheels.sh"
-        emitted = subprocess.run(["bash", "-c", 'source "$1"; t_fn_src "$2" ort_manifest_rows',
-                                  "fixture", str(harness), str(source)], capture_output=True, text=True, check=True)
-        self.worker.write_text('set -euo pipefail\n_SCRIPT_DIR="$1"; shift\n' + emitted.stdout + '\nort_manifest_rows "$@"\n')
+        rows = bash_function(self.runtime / "repair-wheels.sh", "ort_manifest_rows")
+        self.worker.write_text('set -euo pipefail\n_SCRIPT_DIR="$1"; shift\n' + rows + '\nort_manifest_rows "$@"\n')
 
     def manifest_line(self, wheel: Path) -> str:
         with zipfile.ZipFile(wheel) as archive:

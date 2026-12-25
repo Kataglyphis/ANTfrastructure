@@ -50,9 +50,7 @@ def valid_filename(name: str) -> bool:
         "NUL",
         "CONIN$",
         "CONOUT$",
-        *(f"COM{i}" for i in range(1, 10)),
-        *(f"LPT{i}" for i in range(1, 10)),
-        *(f"{prefix}{digit}" for prefix in ("COM", "LPT") for digit in "¹²³"),
+        *(f"{port}{digit}" for port in ("COM", "LPT") for digit in "0123456789¹²³"),
     }
     return (
         bool(FILE.fullmatch(name))

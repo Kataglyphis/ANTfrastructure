@@ -16,9 +16,9 @@ This file shows OPEN work only + CHANGELOG.md + memory — do not resurrect
 without re-verifying.
 
 Legend — effort: S(mall)/M(edium)/L(arge); impact: ★ … ★★★.
-Prefix glossary (only the prefixes this OPEN file still uses): **RV#**=the chain review,
-**F2**=the remaining file-size register. Image gaps (**CON7** onwards) live in the root
-[`BACKLOG.md`](../BACKLOG.md).
+Prefix glossary (only the prefixes this OPEN file still uses): **SH#**=shared C++ code,
+**PY#**=shared Python code, **RV#**=the chain review, **F2**=the remaining file-size register.
+Image gaps (**CON7** onwards) live in the root [`BACKLOG.md`](../BACKLOG.md).
 Everything else is archive-only: **CON1–CON6** closed 2026-09-17/18 (the consumer
 issues, the last one measured and aligned at Flutter 3.47.4), **EX** closed on
 2026-09-07/09 (the extent gates scan `linux/llm-stack` and froze its rows),
@@ -39,8 +39,23 @@ Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable
 
 - [ ] **SH4** [S ★] AccelerANTgine's test-only `kataglyphis_sha256.h` goes to `shared/native/` once a second consumer
       needs a digest.
+- [ ] **SH5** [S ★] Drop the eight `*-native` rows of `shared/config/shared-assets.manifest`. First AccelerANTgine and
+      BeschleunigerBallett link `kataglyphis_native_headers` and delete their copies. With the rows go their part of
+      `test-shared-config-sync.sh` and of the manifest's recipes, and `shared/config/README.md` hands its paragraphs on
+      the headers to `shared/native/README.md`.
 - **Not shared, by decision 2026-12-07:** the logging setup. AccelerANTgine's is a library logger with a sink and a
   C ABI, BeschleunigerBallett's an application's spdlog setup; they share no code worth one owner.
+
+### PY. Python code that waits for a consumer
+
+- [ ] **PY1** [S ★] Delete `05-frameworks/flutter/frontend-perf-report.py`; `bench-history.py report` judges the same
+      timings. First OmniAccelerANT (`docs/source/testing.md`, `docs/source/camera-performance.md`,
+      `test_driver/perf_driver.dart`) and jotrockenmitlocken (`test_driver/perf_driver.dart`) stop naming it. With it go
+      its part of `test-perf-reports.sh`, both recipes, the `perf-report` family in `gate-proofs.allow`, its rows and
+      the file count in `lint-python-types.sh` and `test-python-types.sh`, and `/.perf-baseline/` in `.gitignore`. The
+      action of the same name stays.
+- [ ] **PY2** [S ★] Add a quota that is no number (`fifty 100000`) to `shared/contracts/usable-cpus.json`. First
+      OrchestrANT takes `shared/python/usable_cpus.py`, because its own reader raises on that text.
 
 ### RV. Review of the Linux chain, 2026-10-22 (re-derive before acting)
 

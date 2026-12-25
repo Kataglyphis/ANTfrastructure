@@ -30,5 +30,29 @@
   "replace": "run: bash scripts/linux/pre-push-checks.sh",
   "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
   "why": "without the flag the suites that need a lane are left out in CI too"
+ },
+ {
+  "id": "lint-gates.lane-refuses-a-flag-beside-the-table",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "            if [ \"${#args[@]}\" -gt 0 ] || [ -n \"${WORKFLOW_CONVENTIONS_GATE}\" ]; then",
+  "replace": "            if false; then",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "An input replaces the table in CI alone, so the hooks and CI would run different gates again."
+ },
+ {
+  "id": "lint-gates.lane-refuses-a-hub-without-the-reader",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "            if [ ! -f \"${hub}/linux/scripts/lint_gates_table.py\" ]; then",
+  "replace": "            if false; then",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "An aggregator from an older pin ignores the table and passes without the ratchets."
+ },
+ {
+  "id": "lint-gates.lane-default-exclusion-unsaid",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "if [ \"${LINT_EXCLUDE}\" != 'third_party' ]; then args+=(--exclude \"${LINT_EXCLUDE}\"); fi",
+  "replace": "args+=(--exclude \"${LINT_EXCLUDE}\")",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "A named exclusion counts as a flag, so every caller would lose its table."
  }
 ]

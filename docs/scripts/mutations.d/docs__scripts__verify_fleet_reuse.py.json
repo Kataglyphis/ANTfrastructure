@@ -6,5 +6,29 @@
   "replace": "        shown = full",
   "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
   "why": "the run log and the integrity issue are public, so an undeclared private repository would be disclosed by name"
+ },
+ {
+  "id": "consumer-inventory.reuse-private-scripts-only",
+  "target": "docs/scripts/verify_fleet_reuse.py",
+  "find": "for name, private in names.items() if not private}",
+  "replace": "for name, private in names.items()}",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "the report is public, so a private repository must not show more of its files than its scripts"
+ },
+ {
+  "id": "consumer-inventory.reuse-left-out-count",
+  "target": "docs/scripts/verify_fleet_reuse.py",
+  "find": "        left_out = sum(map(len, found.values())) - sum(map(len, files.values()))",
+  "replace": "        left_out = 0",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a rule that leaves files out must say how many"
+ },
+ {
+  "id": "consumer-inventory.reuse-lagging-copy-stays-out",
+  "target": "docs/scripts/verify_fleet_reuse.py",
+  "find": "        synced[name] = same | lagging[name]",
+  "replace": "        synced[name] = same",
+  "test": "bash linux/scripts/tests/test-fleet-reuse.sh",
+  "why": "a synchronized copy that waits for the next pin is no duplicate to report"
  }
 ]

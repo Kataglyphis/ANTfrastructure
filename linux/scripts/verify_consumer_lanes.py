@@ -198,7 +198,7 @@ def _with_lines(lane: str, tracked: list[str], hub: bool, hub_checkout: bool) ->
         tops = {rel.split("/", 1)[0] if "/" in rel else "." for rel in tracked if rel.endswith((".ps1", ".psm1"))}
         return [common + [f"lint-path: {tops.pop() if len(tops) == 1 else '.'}"]]
     if lane == "lint-gates":
-        return [common + ["# ratchets: true once the freeze files are committed (adopting § 9)"]]
+        return [common + ["# The flags go into quality-report.toml's [lint-gates] table (adopting § 9)."]]
     return [common]
 
 

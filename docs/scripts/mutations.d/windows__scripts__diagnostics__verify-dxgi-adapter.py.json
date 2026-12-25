@@ -1,18 +1,18 @@
 [
  {
-  "id": "intel-gpu.dxgi-vendor-id",
+  "id": "gpu-runtime.dxgi-check-refuses",
   "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
-  "find": "\"intel\": 0x8086}",
-  "replace": "\"intel\": 0x8087}",
-  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
-  "why": "Intel's PCI vendor id is 0x8086; a wrong id refuses every Intel adapter and accepts none"
+  "find": "    if not is_physical(desc, (vendor,)):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "the check exists to refuse; without it a CPU-only profile passes as the vendor's GPU"
  },
  {
-  "id": "gpu-runtime.dxgi-software-adapter-refused",
+  "id": "gpu-runtime.dxgi-check-isolated-start",
   "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
-  "find": "    if desc.flags & 2 or desc.vendor != VENDORS[vendor]:",
-  "replace": "    if desc.vendor != VENDORS[vendor]:",
-  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
-  "why": "the software adapter (WARP) reports a real vendor id, so only its flag tells it from the GPU"
+  "find": "sys.path.insert(0, str(Path(__file__).resolve().parents[3] / \"shared/python\"))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "the parity run starts the check with -I, so without its own import path every DirectML run stops"
  }
 ]

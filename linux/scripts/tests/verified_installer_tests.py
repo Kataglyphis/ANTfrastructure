@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TypedDict
 from unittest.mock import patch
 
+from bash_source import bash_function
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = Path(sys.argv.pop(1)).resolve()
 STUB = r"""
@@ -37,23 +39,6 @@ class InstallerReceipt(TypedDict):
     remaining: str | None
 
 
-def function(file: Path, name: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            name,
-        ],
-        text=True,
-        capture_output=True,
-        check=True,
-    ).stdout
-
-
 def installer_code(scripts: Path, caller: str) -> str:
     file = scripts / (
         "01-core/python_uv.sh" if caller == "uv" else "02-toolchain/install-rust.sh"
@@ -63,9 +48,9 @@ def installer_code(scripts: Path, caller: str) -> str:
     prefix = helper.read_text() if helper.exists() else ""
     if caller == "uv":
         if "_uv_install_hash_failure() {" in text:
-            prefix += function(file, "_uv_install_hash_failure")
+            prefix += bash_function(file, "_uv_install_hash_failure")
         return (
-            prefix + function(file, "uv_ensure_installed") + "\nuv_ensure_installed\n"
+            prefix + bash_function(file, "uv_ensure_installed") + "\nuv_ensure_installed\n"
         )
     start = text.index(
         "_rust_install_hash_failure() {"

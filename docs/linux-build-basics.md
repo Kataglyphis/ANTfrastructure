@@ -531,8 +531,8 @@ make GStreamer use the package and nothing else:
 
 A launcher can write them (a Python app bundle's do:
 [`python-app-bundles.md` § GStreamer](python-app-bundles.md#gstreamer)), or the library that starts
-GStreamer sets them from an ELF constructor, each only when unset, so a user's value still wins
-(AccelerANTgine's `bundled_gstreamer.cpp`, OmniAccelerANT's `runtime_paths.cc`). The plugins'
+GStreamer sets them from an ELF constructor when unset, so a user's value wins
+(AccelerANTgine's `bundled_gstreamer.cpp`; OmniAccelerANT's `runtime_paths.cc`, without `GST_REGISTRY`). The plugins'
 libraries come through the closure; the image reaches `/opt/gstreamer/lib`, `/opt/ffmpeg/lib` and
 `/opt/libcamera/lib` only through `ld.so.conf`, so the closure's search list must name them.
 

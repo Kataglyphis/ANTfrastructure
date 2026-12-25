@@ -451,7 +451,7 @@ float `Relu`, ONNX Runtime's own CUDA code rather than a vendor library that car
 | OxidANT | `crates/inference/src/person_detection/cuda_probe.rs` | `cuda` fails with `ProviderUnavailable`, `auto` moves on |
 | OrchestrANT | `orchestrant/yolo/cuda_probe.py` | `--device cuda` fails, `auto` moves on |
 | AccelerANTgine | `Src/cuda_probe.hpp` | `initialize` returns `ProviderUnavailable`; it has no `auto` |
-| OmniAccelerANT | through its OxidANT and AccelerANTgine pins | as those two |
+| OmniAccelerANT | through its OxidANT pin | as OxidANT |
 
 The failure names the card and its compute capability, read from the driver, and the way to the
 CPU. Only that error code stops anything: every other probe failure, such as no GPU or no CUDA

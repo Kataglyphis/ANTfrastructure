@@ -501,11 +501,12 @@ nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
 - For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
   ownership otherwise.
 - The lint gates run outside the image, with the flags of the repository's
-  `lint-gates.yml`: `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets`.
+  [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) or, without one, of its
+  `lint-gates.yml`:
+  `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"`.
 - Not the cross images: `:cross-android-*` carry an `llvm-ar` that does not
   load; a C++ build there fails before it starts.
-- Only GitHub closes an issue: a `develop` run on GitHub is what closes a
-  develop-red issue; a local run does not.
+- Only a `develop` run on GitHub closes a develop-red issue; a local run does not.
 
 ## Two things worth knowing before you configure a lane
 
@@ -1429,9 +1430,9 @@ The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
-It returns failure text and consumes failed statuses instead of entering aborting
+It returns UTF-8 failure text and consumes failed statuses instead of entering aborting
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
-core from an address in that supplied API, then finds a bundled module beside it;
+core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
 still wins. Missing optional modules and dangling bundle links remain distinct; fallback
 compares the queried file-status enum, allowing exact mirrors under conservative consumer
