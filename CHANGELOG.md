@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One CMake module proves the chain's ONNX Runtime
+
+- New `cmake/ChainOnnxRuntime.cmake`: `kataglyphis_assert_chain_onnxruntime` and `kataglyphis_assert_chain_genai`
+  refuse a library that the family did not build, on Linux and on Windows. `kataglyphis_amdgpu_ep_module` finds AMD's
+  plugin module. AccelerANTgine and OmniAccelerANT carried both, with GenAI markers of different length.
+- The proof is one whole source path below the chain's checkout, as the image's census asks. A bare folder no longer
+  counts: [`docs/chain-onnxruntime-in-cmake.md`](docs/chain-onnxruntime-in-cmake.md).
+
 ## 2026-12-25 — The FuzzTest module lists targets with the shared collector
 
 - `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried

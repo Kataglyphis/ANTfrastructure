@@ -58,6 +58,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
+| Proving in CMake that ONNX Runtime and GenAI are the chain's; AMD's plugin module | [`chain-onnxruntime-in-cmake.md`](chain-onnxruntime-in-cmake.md) |
 | ORT run paths: final at build time, the packaging pass; a C++ program that crashes after DNNL | [`ort-run-paths.md`](ort-run-paths.md) |
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |

@@ -102,12 +102,13 @@ and the PyPI GPU wheel carries `N:\_work\1\s`. Two consequences:
   without DirectML, so a name-and-version check cannot tell it from the chain
   wheel. The guards compare bytes.
 
-**The census (G1, G6) reads a whole source-file path, not the directory**
-(since 2026-09-24). A fingerprint is `onnxruntime/core/` or
+**The census (G1, G6) reads a whole source-file path, not the directory**.
+A fingerprint is `onnxruntime/core/` or
 `onnxruntime/contrib_ops/`, then a path ending in `.cc`, `.cpp`, `.cxx`, `.c`,
-`.h`, `.hpp`, `.inc`, `.cu` or `.cuh`, then a NUL byte. That is the shape
-`__FILE__` leaves in a binary. Before, the directory alone counted, and that
-failed OmniAccelerANT's Linux lane (run 35928030957, x64 and arm64):
+`.h`, `.hpp`, `.inc`, `.cu` or `.cuh`, then a NUL byte. That is what
+`__FILE__` leaves in a binary; [`ChainOnnxRuntime.cmake`](chain-onnxruntime-in-cmake.md)
+asks CMake builds for it. Before, the directory alone counted, and that
+failed OmniAccelerANT's Linux lane:
 
 - OxidANT's loader (`ort_runtime.rs`) keeps `/opt/onnxruntime/onnxruntime/core/`
   as a string, because it looks for that fingerprint in the ORT file it loads.
