@@ -215,9 +215,14 @@ t_assert_contains "${_out}" "FAIL: pwsh is not on PATH, so 1 selected test(s) ca
   "its exit 127 would read as a vacuous bite, which the hook cannot tell from a weak test"
 t_assert_eq 1 "$(PATH="${_work}/nopwsh" t_rc _gate --only probe.ps)"
 
-# A stand-in pwsh that runs the suite: the recipe is proved here.
-printf '%s\n' '#!/usr/bin/env bash' 'grep -q GUARD=on ps.sh' > "${_work}/bin/pwsh"
-chmod +x "${_work}/bin/pwsh"
+# A stand-in program first on PATH. Windows' cmd and Python only find one with a file ending, so it gets a .cmd too.
+_stand_in() {
+  printf '%s\n' '#!/usr/bin/env bash' "$2" > "${_work}/bin/$1"
+  chmod +x "${_work}/bin/$1"
+  printf '@bash "%%~dp0%s" %%*\r\n' "$1" > "${_work}/bin/$1.cmd"
+}
+# This pwsh runs the suite: the recipe is proved here.
+_stand_in pwsh 'grep -q GUARD=on ps.sh'
 _out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-webgpu --only probe.ps)"
 t_assert_contains "${_out}" "coverage: proved 1 of 1 selected; 0 delegated to CI"
 t_assert_eq "True False False True" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
@@ -245,8 +250,7 @@ _out="$(PATH="${_work}/nopwsh" _gate --delegate-webgpu --only probe.gradle)"
 t_assert_contains "${_out}" "delegated 1 entr(ies) to CI, needs gradle, which this host lacks: bash gradle-test.sh"
 t_assert_contains "${_out}" "0 of 1 selected; 1 delegated to CI"
 t_assert_contains "${_out}" "by hand: python3 docs/scripts/verify_mutations.py --only probe.gradle" "no image carries Gradle's command"
-printf '#!/usr/bin/env bash\n' > "${_work}/bin/gradle"
-chmod +x "${_work}/bin/gradle"
+_stand_in gradle ''
 _out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-webgpu --only probe.gradle)"
 t_assert_contains "${_out}" "coverage: proved 1 of 1"
 
