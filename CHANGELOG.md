@@ -54,12 +54,15 @@
   its digest. `_runtime_registry_head` printed the headers of the 404, and `registry_has` took any headers for a yes.
   It now prints headers only for an answer that succeeded. The suite's fake `curl` prints a 404 like the real one.
 
-## 2026-12-25 — The WSL disk repair goes on past a hanging compaction
+## 2026-12-25 — The WSL disk list can be repaired without a restart
 
 - The ROCm runtime stage filled the piece list of `ext4.vhdx` to 100 % while it wrote and pruned at the same time.
-  Windows then counted one compaction as running for over an hour, and `Repair-WslDisk.ps1 -Apply` gave up on error 809
-  before it started the defrag. It now goes on without a new compaction. One hour of defrag took the file from
-  1,030,941 to 896,709 pieces.
+  Windows then counted one compaction as running and refused every new one with error 809, for hours and with WSL
+  stopped. An hour of `-Apply` took the file from 1,030,941 to 896,709 pieces, and the list stayed at 100 %.
+- `Repair-WslDisk.ps1 -Rewrite` copies, frees and writes back one region at a time, the most scattered first. In a
+  rehearsal on a file of 60,000 pieces the list fell from 710 records to 38. The rewrite was killed four times in the
+  middle of writing, went on from its copy, and every byte was the same. The real disk has not been rewritten yet.
+- `-Apply` no longer gives up when an older compaction hangs.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

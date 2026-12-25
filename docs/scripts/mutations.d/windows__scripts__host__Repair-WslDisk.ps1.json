@@ -94,5 +94,29 @@
   "replace": "-match '809'",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "any other fsutil error whose text holds 809 would count as done"
+ },
+ {
+  "id": "host.wsl-rewrite-name-withheld",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (Test-FileRegionOpen -Path $held) {",
+  "replace": "if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "WSL would start on a half written disk"
+ },
+ {
+  "id": "host.wsl-rewrite-name-returned",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "else { Move-ReleasedFile -From $held -To $Path }",
+  "replace": "else { }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "WSL would not start after a finished rewrite"
+ },
+ {
+  "id": "host.wsl-rewrite-busy-refused",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "    if (-not (Test-Path -LiteralPath $held)) {\n        if (Test-WslBusy) {",
+  "replace": "    if (-not (Test-Path -LiteralPath $held)) {\n        if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "a rewrite must never stop a running build"
  }
 ]

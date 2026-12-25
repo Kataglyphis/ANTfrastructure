@@ -51,10 +51,23 @@ hours. `queryOptimizeMetadata` counts one active compaction, and the list stays 
 **Cause.** Unknown. Only this one file is affected; other files compact at once. It was seen after a script
 ended `fsutil` by a timeout on a full list, so never put a timeout on it.
 
-**Fix.** Run `-Apply`. Defrag does not need the compaction to end, and the script goes on without it. That
-joins pieces, but the list keeps its length. Freeing one large area inside WSL shortens it: delete big
-files that lie together, such as an unused image, not many small ones. Removing two images of 147 GB
-together took a full list to 57 %, while Windows still counted the old compaction as running.
+Stopping WSL and closing the file did not end it. A restart of Windows should, but that is not tested.
+
+**Fix without a restart.** Rewrite the most scattered parts of the disk. It needs no elevation:
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 50, -BudgetMinutes 120
+```
+
+The script takes 10 GB of the file at a time. It copies that region and proves the copy, frees the region in
+one piece, writes it back in one go and reads it again. NTFS drops the list records of a region that is freed
+in one piece. A few regions hold most of the records, so the script starts with those.
+
+- **After a crash, run `-Rewrite` again.** It goes on from the copy beside the disk. Until then the file is
+  called `ext4.vhdx.rewriting`, so WSL cannot start on a half written disk. Never rename it by hand.
+- **It needs room on the drive** for one region and 5 GB more.
+- **Other ways do not shorten the list.** `-Apply` joins pieces, but the list keeps its length. So does
+  removing images, because their files lie between others.
 
 ## WSL does not start: ERROR_FILE_CORRUPT
 
