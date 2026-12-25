@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — sccache 0.23.0, with three small emcc patches
+
+- Windows pins mozilla's 0.23.0. It is a security release: ten advisories, most of them in `sccache-dist`.
+- The hub's Linux build moves to v0.23.0. `0001` and `0002` are in it (mozilla/sccache#3119, #3124), so records 30 and 31 are gone.
+- The large `0003` gives way to three small patches. It had
+  missed `EMCC_CFLAGS` in the preprocessor cache key.
+- The owner closed mozilla/sccache#3308, #3309, #3333 and #3334: too narrow for upstream. The three patches stay ours (32), and
+  `sccache-launcher.sh` keeps sccache from running twice (34).
+
 ## 2026-12-25 — `Add-SshHostKey.ps1` lets this machine into another host
 
 - One password, then every later login from this machine works by key, on Windows and Linux hosts. Used once, on a Windows 11 host

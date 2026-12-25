@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.hub-emcc-env",
+  "target": "shared/upstream/sccache/patches/0003-emcc-env-in-key.patch",
+  "find": "+        \"EMCC_STRICT\",",
+  "replace": "+        \"EMCC_DEBUG\",",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a preprocessor cache hit would return the object built with another EMCC_STRICT"
+ }
+]

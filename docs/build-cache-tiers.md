@@ -2139,8 +2139,7 @@ a timeout, a reset connection) under a compile burst loses the write for good.
 ORT Web reaches the cache two ways, and each covers compiles the other cannot:
 
 - **The CMake launcher in front of em++**, exported by `compiler_cache_launcher_env` as for every
-  build. The hub sccache's patch `0003` detects em++ and keys it by both Emscripten's and its clang's
-  version, so the media stage also proves that patch.
+  build. The hub sccache's patch `0001` keys em++ by both Emscripten's and its clang's version.
 - **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
   links, on the fresh emscripten cache each media build starts with.
 

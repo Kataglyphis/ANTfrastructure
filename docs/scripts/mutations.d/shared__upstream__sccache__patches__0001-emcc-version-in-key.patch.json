@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.hub-emcc-version",
+  "target": "shared/upstream/sccache/patches/0001-emcc-version-in-key.patch",
+  "find": "+compiler_version=__VERSION__ __EMSCRIPTEN_major__",
+  "replace": "+compiler_version=__VERSION__ __EMSCRIPTEN_minor__",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "without the major version in the key two Emscripten releases can share an object"
+ }
+]

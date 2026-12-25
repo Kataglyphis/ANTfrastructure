@@ -1,0 +1,77 @@
+From 95251430df6ec083932814a3672845c80969d158 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Fri, 25 Dec 2026 22:27:48 +0100
+Subject: [PATCH] emcc: accept a setting passed as a separate argument
+
+emcc takes `-s NAME=VALUE` as well as `-sNAME=VALUE`. The setting was parsed
+as a second input file, so the compile was never cached.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/compiler/clang.rs | 36 +++++++++++++++++++++++++++++++++++-
+ 1 file changed, 35 insertions(+), 1 deletion(-)
+
+diff --git a/src/compiler/clang.rs b/src/compiler/clang.rs
+index c490d6e4..f030fee2 100644
+--- a/src/compiler/clang.rs
++++ b/src/compiler/clang.rs
+@@ -110,7 +110,7 @@ impl CCompilerImpl for Clang {
+         _env_vars: &[(OsString, OsString)],
+     ) -> CompilerArguments<ParsedArguments> {
+         gcc::parse_arguments(
+-            arguments,
++            &join_emcc_settings(arguments),
+             cwd,
+             (&gcc::ARGS[..], &ARGS[..]),
+             self.clangplusplus,
+@@ -192,6 +192,27 @@ impl CCompilerImpl for Clang {
+     }
+ }
+ 
++/// emcc also takes `-sNAME=VALUE` as two arguments, where the setting would be
++/// parsed as a second input. Like emcc, tell it from a file by its upper case.
++fn join_emcc_settings(arguments: &[OsString]) -> Vec<OsString> {
++    let is_setting = |arg: &OsString| {
++        arg.to_str()
++            .and_then(|arg| arg.split_once('='))
++            .is_some_and(|(name, _)| {
++                name.chars()
++                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
++            })
++    };
++    let mut joined: Vec<OsString> = Vec::with_capacity(arguments.len());
++    for arg in arguments {
++        match joined.last_mut() {
++            Some(last) if last == "-s" && is_setting(arg) => last.push(arg),
++            _ => joined.push(arg.clone()),
++        }
++    }
++    joined
++}
++
+ pub fn language_to_clang_arg(lang: Language) -> Option<&'static str> {
+     lang.to_clang_arg()
+ }
+@@ -805,6 +826,19 @@ mod test {
+         );
+     }
+ 
++    #[test]
++    fn test_emcc_separate_setting() {
++        let joined = parses!("-c", "foo.c", "-o", "foo.o", "-sWASM_BIGINT=0");
++        let separate = parses!("-c", "foo.c", "-o", "foo.o", "-s", "WASM_BIGINT=0");
++        assert_eq!(ovec!["-sWASM_BIGINT=0"], separate.common_args);
++        assert_eq!(joined.common_args, separate.common_args);
++
++        // clang's own -s takes no value.
++        let a = parses!("-s", "-c", "foo.c", "-o", "foo.o");
++        assert_eq!(Some("foo.c"), a.input.to_str());
++        assert_eq!(ovec!["-s"], a.common_args);
++    }
++
+     #[test]
+     fn test_iwithsysroot() {
+         let a = parses!(
+-- 
+2.56.1.windows.2
+

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.hub-emcc-setting",
+  "target": "shared/upstream/sccache/patches/0002-emcc-separate-setting.patch",
+  "find": "+            &join_emcc_settings(arguments),",
+  "replace": "+            arguments,",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "ORT Web's `-s WASM_LEGACY_EXCEPTIONS=0` would read as a second input, and its compiles go uncached"
+ }
+]

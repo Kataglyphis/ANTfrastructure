@@ -783,10 +783,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       the Samsung dispatch. Blocked on the archive: mirror it under `LITECORE_SHA256` or wait for
       Samsung, then set the switch to 1
       ([how](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
-- [ ] **Back to mozilla's sccache once it carries the three emcc fixes** [S, ★★]. The hub's build
-      (`shared/upstream/sccache/`) carries the three fixes emcc needs (mozilla/sccache#3119,
-      #3124, and #3308 with #3309 for `emcc`). When a mozilla release has all three, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
-      mozilla, move them back from `MANUAL` into `spec_sccache`, and empty `patches/`.
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
       width / 32: 4 lanes on arm64 NEON and riscv64, where every acceleration-structure build
@@ -3487,7 +3483,6 @@ list groups them, so one bump removes all of its patches. Build without them bef
 
 The release exists, so the bump is ours to make:
 
-- [ ] **sccache 0.22.0**: 30, 31 [S, ★★]. `0003` stays and needs a re-diff on 0.22.0, until mozilla/sccache#3308 and #3309 are released.
 - [ ] **LiteRT-LM 0.21.0**: WL12, WL29 [S, ★]. Its WORKSPACE names Highway 1.4.0.
 - [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
