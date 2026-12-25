@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A PowerShell reader for data locks
+
+- `Get-DataLockFile` returns the file names that a data lock pins: all of them, the one with a given ending, or a model with its
+  licence texts. OxidANT, OmniAccelerANT and OrchestrANT each have a reader of their own for this
+  ([the calls](docs/data-repositories.md#names-from-the-lock)).
+- It refuses malformed rows as the fetcher does. The three readers skip them or take what stands in the second column.
+
 ## 2026-12-25 — GStreamer plugins and the VC++ runtime for Windows packages
 
 - `Copy-GStreamerPlugin` copies plugins by name and stops when one is missing. `Get-GStreamerPluginFile` and
