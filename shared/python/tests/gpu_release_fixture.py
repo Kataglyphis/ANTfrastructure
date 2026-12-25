@@ -32,6 +32,7 @@ CONFIG: dict[str, Any] = {
     "schema_version": 1,
     "results": "check_results.py",
     "variants": {
+    "clean-host": ["self-check"],
         "linux-nvidia-x64": {
             "candidate": "unverified-app-linux-nvidia-x64",
             "release": "app-gpu-linux-nvidia-x64",

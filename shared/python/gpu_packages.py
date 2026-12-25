@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -32,6 +33,14 @@ RUNNERS = {
     ("windows", "x64"): "windows-2025",
 }
 CONTAINERS = {"x64": "amd64", "arm64": "arm64"}
+HUB = Path(__file__).resolve().parents[2]
+PIN = Path("third_party/ANTfrastructure")
+# Where a repository calls the hub from. The paths are the hub's alone: a repository's own scripts lie in scripts/.
+CALLERS = (".github", "cmake", "packaging", "scripts")
+HUB_FILE = re.compile(
+    r"(?<![\w.-])(?:(?:linux|windows)/scripts|shared/(?:config|contracts|python))/[\w./-]*\w\.(?:env|json|psm?1|py|sh)\b"
+)
+COMMENT = re.compile(r"(?m)(?:^|\s)#.*")
 
 
 class Package(NamedTuple):
@@ -69,10 +78,15 @@ class Package(NamedTuple):
 
 
 class Packages(NamedTuple):
-    """Every GPU package of a repository, and the script that checks its hand runs' own results, if it has one."""
+    """Every GPU package of a repository, with what its checks and its scripts need."""
 
     packages: dict[str, Package]
+    # The script that judges the results of a hand run, or nothing.
     results: str
+    # What the commands for the clean host must start.
+    clean_host: list[str]
+    # The words that files of the hub must have.
+    hub: dict[str, list[str]]
 
     def package(self, name: str) -> Package:
         """The package of a variant that the repository ships."""
@@ -81,17 +95,13 @@ class Packages(NamedTuple):
             raise ValueError(f"{CONFIG} ships no {name or 'variant without a name'}; it ships {', '.join(shipped) or 'none'}")
         return shipped[name]
 
-    def select(self, choice: str, platform: str = "", *, shipped: bool = False) -> list[Package]:
-        """The packages that all, a vendor, VENDOR-ARCH or a variant's name stands for."""
-        rows = [
-            row
-            for row in self.packages.values()
-            if platform in {"", row.variant.platform} and (row.release or not shipped)
-        ]
-        found = [row for row in rows if choice in {"all", *names(row.variant)}]
+    def select(self, choice: str, platform: str = "") -> list[Package]:
+        """The packages that all, shipped, a vendor, VENDOR-ARCH or a variant's name stands for."""
+        rows = [row for row in self.packages.values() if platform in {"", row.variant.platform}]
+        found = [row for row in rows if choice in {"all", "shipped" if row.release else "", *names(row.variant)} - {""}]
         if not found:
             known = sorted({name for row in rows for name in names(row.variant)})
-            raise ValueError(f"no GPU package is {choice!r}; choose all or one of {', '.join(known) or 'none'}")
+            raise ValueError(f"no GPU package is {choice!r}; choose all, shipped or one of {', '.join(known) or 'none'}")
         return found
 
 
@@ -132,13 +142,21 @@ def package(name: str, row: Any) -> Package:
     return found
 
 
+def texts(value: Any) -> bool:
+    """Whether this is a list of texts."""
+    return isinstance(value, list) and all(isinstance(text, str) and text for text in value)
+
+
 def load(root: Path) -> Packages:
     """Read a repository's file, or say which row is wrong."""
     data = json.loads((root / CONFIG).read_text(encoding="utf-8"), object_pairs_hook=receipt.unique_object)
-    if not isinstance(data, dict) or not set(data) <= {"_comment", "schema_version", "results", "variants"}:
-        raise ValueError(f"{CONFIG} has schema_version, variants and results")
+    if not isinstance(data, dict) or not set(data) <= {"_comment", "clean-host", "hub", "schema_version", "results", "variants"}:
+        raise ValueError(f"{CONFIG} has schema_version, variants, results, clean-host and hub")
     if data.get("schema_version") != 1 or not isinstance(data.get("variants"), dict):
         raise ValueError(f"{CONFIG} is not of schema version 1")
+    clean_host, hub = data.get("clean-host", []), data.get("hub", {})
+    if not texts(clean_host) or not isinstance(hub, dict) or not all(map(texts, hub.values())):
+        raise TypeError(f"{CONFIG}: clean-host is a list of texts, and hub gives each file a list of words")
     packages = {}
     for name, row in data["variants"].items():
         try:
@@ -148,20 +166,40 @@ def load(root: Path) -> Packages:
     uploads = [upload for row in packages.values() for upload in (row.candidate, row.release) if upload]
     if len({upload.casefold() for upload in uploads}) != len(uploads):
         raise ValueError(f"{CONFIG} gives two uploads one name")
-    return Packages(packages, text(data, "results"))
+    return Packages(packages, text(data, "results"), clean_host, hub)
+
+
+def lacking(root: Path, hub: dict[str, list[str]]) -> Iterator[str]:
+    """What the repository calls and its pinned hub does not have. A hub from elsewhere, such as develop's, is no pin."""
+    if (root / PIN).resolve() != HUB:
+        return
+    for path in sorted(path for folder in CALLERS for path in (root / folder).rglob("*") if path.is_file()):
+        rel = path.relative_to(root)
+        if path.suffix != ".md" and "tests" not in rel.parts:
+            called = COMMENT.sub("", path.read_text(encoding="utf-8", errors="replace")).replace("\\", "/")
+            gone = {name for name in HUB_FILE.findall(called) if name not in hub and not (HUB / name).is_file()}
+            yield from (f"{name}, which {rel.as_posix()} calls" for name in sorted(gone))
+    for name, words in hub.items():
+        if not (HUB / name).is_file():
+            yield f"{name}, which {CONFIG.as_posix()} names"
+        elif lost := [word for word in words if word not in (HUB / name).read_text(encoding="utf-8")]:
+            yield f"{' and '.join(lost)} in {name}"
 
 
 def main() -> int:
     """Print the matrix of the chosen packages and, inside a job, write it to GITHUB_OUTPUT."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("matrix",))
-    parser.add_argument("choice", help="all, a vendor, VENDOR-ARCH or a variant's name")
+    parser.add_argument("choice", help="all, shipped for the packages with a release name, a vendor, VENDOR-ARCH or a variant's name")
     parser.add_argument("--platform", choices=("linux", "windows"), default="")
-    parser.add_argument("--shipped", action="store_true", help="only the packages with a release name")
     parser.add_argument("--root", type=Path, default=Path(), help="the repository's checkout")
     args = parser.parse_args()
     try:
-        chosen = load(args.root).select(args.choice, args.platform, shipped=args.shipped)
+        found = load(args.root)
+        chosen = found.select(args.choice, args.platform)
+        # Now, because a script that is missing would show only after the image is pulled and the build has begun.
+        if gone := list(lacking(args.root, found.hub)):
+            raise ValueError(f"the pinned hub, {PIN.as_posix()}, lacks {'; '.join(gone)}")
         matrix = json.dumps({"include": [row.row() for row in chosen]}, separators=(",", ":"))
         if "GITHUB_OUTPUT" in os.environ:
             with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as stream:

@@ -18,7 +18,7 @@
  {
   "id": "packaging.gpu-promote-shipped",
   "target": ".github/workflows/gpu-promote.yml",
-  "find": " matrix all --shipped\n",
+  "find": " matrix shipped\n",
   "replace": " matrix all\n",
   "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
   "why": "a variant without a check on the GPU would block every release"

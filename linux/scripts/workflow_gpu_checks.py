@@ -4,7 +4,7 @@
 """The gpu-packages workflow convention: a repository's workflows do what its .github/gpu-packages.json names.
 
 See docs/gpu-hand-receipts.md#what-the-lint-compares
-Not covered: what a repository's own check on the GPU really does.
+Not covered: what an upload holds, a name that a script makes up, and what a repository's own check on the GPU really does.
 """
 from __future__ import annotations
 
@@ -33,6 +33,20 @@ CANDIDATE = re.compile(
     r"(?:\$\{\{ (?:needs\.[\w-]+\.outputs|inputs)\.suffix \}\})?"
 )
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
+OWN_CANDIDATE = re.compile(r"\$\{\{ *(?:matrix|inputs)\.candidate *\}\}")
+CHOICE = re.compile(r"\$\{\{[^'|]*&& *'([^']*)' *\|\| *'([^']*)' *\}\}")
+UPLOAD = re.compile(r"actions/upload-artifact(?:/merge)?@.*", re.IGNORECASE)
+# These take a name too, but it is what they read, or the title of a release.
+NO_UPLOAD = re.compile(r"actions/download-artifact@.*|.*/release-publish\.yml@.*", re.IGNORECASE)
+UPLOAD_KEY = re.compile(r"name|.*artifact-name", re.IGNORECASE)
+# The folder of sources that a licence wants beside the packages. It holds no package, and a release has to collect it.
+SOURCES = re.compile(r".*/source-offer\*?(?:/\*{0,2})?")
+# What gives a GPU package away: a word of its name, or a column of the package list.
+GPU_NAME = re.compile(
+    r"gpu|nvidia|cuda|rocm|migraphx|directml|(?<![a-z0-9])amd(?![a-z0-9])|\.(?:release|vendor|variant|provider)\b",
+    re.IGNORECASE,
+)
+OWN_RELEASE = re.compile(r"^[^#]*(?:\bgh release (?:create|upload)\b|/action-gh-release@|/release-action@)")
 # What tells two jobs of a GPU matrix apart; the scope's suffix comes on top where the candidate's name has it.
 GROUP = ("github.workflow", "github.ref", "matrix.variant")
 Finding = tuple[str, str, str, int, str]
@@ -93,25 +107,70 @@ def missing_scripts(root: Path, packages: Any) -> Iterator[str]:
                 yield f"{name} names {word}, which is not there"
 
 
-def check_call(call: Call, releases: list[str]) -> list[Finding]:
-    """One call against the names of the package list."""
-    if call.candidate is not None and not CANDIDATE.fullmatch(call.candidate):
-        return [call.fault(f"job '{call.job}' calls the candidate {call.candidate!r}; the hand command and the promotion look "
-                           "for ${{ matrix.candidate }}-attempt-${{ github.run_attempt }} and the scope's suffix")]
-    if call.uses.startswith("actions/upload-artifact@"):
-        name = call.given.get("name", "")
-        pattern = ".*".join(re.escape(part) for part in EXPRESSION.split(name))
-        taken = [release for release in releases if EXPRESSION.sub("", name) and re.fullmatch(pattern, release)]
-        if taken:
-            return [call.fault(f"job '{call.job}' uploads {name!r}, which can be {taken[0]}; only gpu-promote.yml gives a "
-                               "GPU package the name that a release collects")]
-    return []
+def kept_out(name: str) -> bool:
+    """Whether no release takes an upload of this name, whatever its expressions become."""
+    words = importlib.import_module("gpu_packages").UNRELEASED
+    texts = [(EXPRESSION.sub(" ", name),)]
+    for part in EXPRESSION.findall(name):
+        if OWN_CANDIDATE.fullmatch(part):
+            return True
+        if choice := CHOICE.fullmatch(part):
+            texts.append(choice.groups())
+    return any(all(any(word in text.casefold() for word in words) for text in both) for both in texts)
+
+
+def ships_as(name: str, releases: list[str]) -> str:
+    """What the name gives an upload out for: a package that the repository ships, any GPU package, or nothing."""
+    if kept_out(name):
+        return ""
+    fixed = EXPRESSION.split(name)
+    pattern = re.compile(".*".join(re.escape(part) for part in fixed), re.IGNORECASE)
+    for release in releases:
+        if release.casefold() in name.casefold() or (fixed[0] and pattern.fullmatch(release)):
+            return release
+    return "a GPU package" if GPU_NAME.search(name) else ""
+
+
+def check_candidate(call: Call, clean_host: list[str]) -> Iterator[Finding]:
+    """A step that uploads or checks a candidate calls it by the name that the later steps make up."""
+    if not CANDIDATE.fullmatch(call.candidate or ""):
+        yield call.fault(f"job '{call.job}' calls the candidate {call.candidate!r}; the hand command and the promotion look "
+                         "for ${{ matrix.candidate }}-attempt-${{ github.run_attempt }} and the scope's suffix")
+    if call.hub == "clean-host.yml" and not clean_host:
+        yield call.fault(f"{CONFIG} does not say under clean-host what the commands of job '{call.job}' must start")
+
+
+def upload_fault(call: Call, key: str, text: str, releases: list[str], *, beside: bool) -> str:
+    """What is wrong with one input of a call, or nothing."""
+    ours = UPLOAD.fullmatch(call.uses) or call.hub or call.uses.startswith("./")
+    upload = ours and UPLOAD_KEY.fullmatch(key)
+    if upload and not text:
+        return "writes the name of an upload over several lines, where no rule reads it"
+    taken = ships_as(text, releases) if key.casefold().endswith("name") else ""
+    if taken or (upload and beside and not kept_out(text)):
+        return (f"uploads {text!r}, which a release can take for {taken or 'a GPU package'}; only gpu-promote.yml gives such a "
+                "name, so put candidate, unverified or inventory-only into this one")
+    if beside and key.startswith("overwrite") and text != "false":
+        return f"has {key}: {text}, so it can replace an upload that a receipt names"
+    return ""
+
+
+def check_uploads(call: Call, releases: list[str], *, beside: bool) -> Iterator[Finding]:
+    """The names that a call gives to uploads; beside a candidate, each one must keep the releases away."""
+    given = call.given
+    if UPLOAD.fullmatch(call.uses):
+        if SOURCES.fullmatch(given.get("path", "")):
+            return
+        given = {"name": "artifact", **given}
+    for key, text in given.items():
+        if why := upload_fault(call, key, text, releases, beside=beside):
+            yield call.fault(f"job '{call.job}' {why}")
 
 
 def check_groups(rel: str, doc: dict[str, Any], names: list[str]) -> Iterator[Finding]:
-    """The concurrency groups of a workflow that builds or checks these candidates."""
-    wanted = (*GROUP, *([".suffix"] if any(".suffix" in name for name in names) else []))
-    for name, (job, _line) in doc["jobs"][0].items() if names else ():
+    """The concurrency groups of a workflow that builds or checks these candidates; a composite action has none."""
+    wanted = (*GROUP, ".suffix") if any(".suffix" in name for name in names) else GROUP
+    for name, (job, _line) in doc.get("jobs", ({}, 0))[0].items():
         if not isinstance(job, dict) or not {"strategy", "concurrency"} <= job.keys():
             continue
         group, line = job["concurrency"]
@@ -121,53 +180,86 @@ def check_groups(rel: str, doc: dict[str, Any], names: list[str]) -> Iterator[Fi
                                            "so one variant or call can cancel another")
 
 
-def condition(path: Path, line: int) -> str:
-    """The if: that starts in that line, with the folded text that the gate's reader drops."""
+def entry(path: Path, line: int) -> str:
+    """The key and value that start in that line, with the folded text that the gate's reader drops."""
     first, *rest = path.read_text(encoding="utf-8").splitlines()[line - 1:]
     indent = len(first) - len(first.lstrip())
     return "\n".join([first, *itertools.takewhile(lambda text: len(text) - len(text.lstrip()) > indent, rest)])
 
 
-def check_release(root: Path, documents: dict[str, dict[str, Any]], found: list[Call]) -> list[Finding]:
+def condition_faults(asked: str, needs: list[str], promotion: str) -> Iterator[str]:
+    """How this if: lets a job go on although one of its needs did not succeed."""
+    plain = re.sub(r"(?m)(?:^|\s)#.*|^\s*if:\s*(?:[>|][+-]?)?|\$\{\{|\}\}|[\s\"]", "", asked)
+    plain = re.sub(r"\['([\w-]+)'\]", r".\1", plain).casefold()
+    if not re.search(r"\b(?:always|cancelled|failure|success)\(\)", plain):
+        return  # GitHub then asks for the success of every need by itself.
+    results = {need: f"needs.{need.casefold()}.result==" for need in needs}
+    promoted = f"{results[promotion]}'success'"
+    plain = plain.replace(f"({promoted}||(inputs.dry-run&&{results[promotion]}'skipped'))", promoted)
+    plain = plain.replace("!cancelled()", "true")
+    if loose := re.search(r"\|\||!(?!=)|(?:always|failure)\(\)", plain):
+        yield f"has {loose[0]} outside the dry-run form of docs/gpu-hand-receipts.md#promote-the-packages"
+        return
+    terms = re.sub(r"[()]", "", plain).split("&&")
+    for need, result in results.items():
+        if f"{result}'success'" not in terms:
+            yield f"does not ask for needs.{need}.result == 'success'"
+
+
+def check_publish(root: Path, job: dict[str, Any], call: Call, promotion: str) -> Iterator[Finding]:
+    """A job that publishes waits for the promotion."""
+    needs = job.get("needs", ([], 0))[0]
+    needs = [needs] if isinstance(needs, str) else needs
+    if promotion not in needs:
+        missing = f"'{promotion}'" if promotion else "a job of the same file that calls gpu-promote.yml"
+        yield call.fault(f"job '{call.job}' publishes without a need of {missing}")
+    elif "if" in job:
+        for why in condition_faults(entry(root / call.rel, job["if"][1]), needs, promotion):
+            yield call.fault(f"the if: of job '{call.job}' {why}")
+
+
+def check_release(root: Path, documents: dict[str, dict[str, Any]], found: list[Call]) -> Iterator[Finding]:
     """A repository that ships GPU packages files their receipts, promotes them and releases nothing without them."""
     wanted = {name: f"${{{{ inputs.{name} }}}}" for name in RECEIPT_INPUTS}
     filing = [call.given for call in found if call.rel == RECEIPT and call.hub == "gpu-receipt.yml"]
-    findings = []
     if filing != [wanted]:
-        findings.append((RECEIPT, CHECK, "-", 0, f"it must hand {', '.join(RECEIPT_INPUTS)} on to the hub's gpu-receipt.yml"))
+        yield RECEIPT, CHECK, "-", 0, f"it must hand {', '.join(RECEIPT_INPUTS)} on to the hub's gpu-receipt.yml"
+    for rel in documents:
+        for line, text in enumerate((root / rel).read_text(encoding="utf-8").splitlines(), 1):
+            if OWN_RELEASE.search(text):
+                yield rel, CHECK, "-", line, "a release of its own waits for no promotion; use the hub's release-publish.yml"
     promotions = {call.rel: call.job for call in found if call.hub == "gpu-promote.yml"}
     if not promotions:
-        findings.append((CONFIG, CHECK, "-", 0, "no job calls gpu-promote.yml, so a release never gets these packages"))
+        yield CONFIG, CHECK, "-", 0, "no job calls gpu-promote.yml, so a release never gets these packages"
+        return
     for call in found:
-        if call.hub != "release-publish.yml" or call.given.get("stage") != "publish" or call.rel not in promotions:
-            continue
-        promotion, job = promotions[call.rel], documents[call.rel]["jobs"][0][call.job][0]
-        needs = job.get("needs", ([], 0))[0]
-        needs = [needs] if isinstance(needs, str) else needs
-        if promotion not in needs:
-            findings.append(call.fault(f"job '{call.job}' publishes without a need of '{promotion}'"))
-        elif "if" in job:
-            asked = condition(root / call.rel, job["if"][1])
-            findings += [call.fault(f"the if: of job '{call.job}' does not ask for needs.{need}.result == 'success'")
-                         for need in needs if f"needs.{need}.result == 'success'" not in asked]
-            if re.search(rf"(?<!inputs\.dry-run && )needs\.{promotion}\.result == 'skipped'", asked):
-                findings.append(call.fault(f"job '{call.job}' takes a skipped '{promotion}' outside a dry run"))
-    return findings
+        # Every stage but check publishes, also one that an expression names.
+        if call.hub == "release-publish.yml" and call.given.get("stage") != "check":
+            yield from check_publish(root, documents[call.rel]["jobs"][0][call.job][0], call, promotions.get(call.rel, ""))
 
 
 def check_gpu_packages(root: Path, documents: dict[str, dict[str, Any]]) -> list[Finding]:
     """The findings of a repository with a package list; the others have no GPU packages."""
     if not (root / CONFIG).is_file():
         return []
+    config = importlib.import_module("gpu_packages")
     try:
-        packages = importlib.import_module("gpu_packages").load(root)
+        packages = config.load(root)
         findings = [(CONFIG, CHECK, "-", 0, why) for why in missing_scripts(root, packages)]
+        findings += [(CONFIG, CHECK, "-", 0, f"the pinned hub lacks {what}") for what in config.lacking(root, packages.hub)]
     except (OSError, KeyError, TypeError, ValueError) as error:
         return [(CONFIG, CHECK, "-", 0, str(error))]
     releases = [row.release for row in packages.packages.values() if row.release]
     found = [call for rel, doc in documents.items() for call in calls(rel, doc)]
+    candidates = {rel: [call.candidate for call in found if call.rel == rel and call.candidate is not None] for rel in documents}
+    # A composite action runs in its caller's job, so the caller's uploads stand beside its candidate too.
+    actions = {"./" + rel.rpartition("/")[0] for rel, names in candidates.items() if names}
+    beside = {call.rel for call in found if candidates[call.rel] or call.uses in actions}
     for call in found:
-        findings += check_call(call, releases)
-    for rel, doc in documents.items():
-        findings += check_groups(rel, doc, [call.candidate for call in found if call.rel == rel and call.candidate])
-    return findings + (check_release(root, documents, found) if releases else [])
+        if call.candidate is not None:
+            findings += check_candidate(call, packages.clean_host)
+        elif not NO_UPLOAD.fullmatch(call.uses):
+            findings += check_uploads(call, releases, beside=call.rel in beside)
+    for rel, names in candidates.items():
+        findings += check_groups(rel, documents[rel], names) if names else []
+    return findings + (list(check_release(root, documents, found)) if releases else [])

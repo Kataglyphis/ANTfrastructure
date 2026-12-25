@@ -154,12 +154,18 @@
   ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
   the evidence of a run by hand.
 - No job waits for a self-hosted runner any more ([decision](docs/decisions.md)). The older actions keep working.
-- The workflow lint gains `gpu-packages`: in a repository with that file, the workflows must use its names, only the
-  promotion may upload what a release collects, and the release must ask for the success of every job that it needs
+- The workflow lint gains `gpu-packages`, for a repository with that file. Every other upload beside a candidate must
+  have a name that no release takes, and no upload elsewhere may be named like a GPU package. Each job that publishes must
+  ask for the success of the promotion and of all its other needs
   ([what it compares](docs/gpu-hand-receipts.md#what-the-lint-compares)).
 - `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
 - `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
 
+- `verify_clean_host_commands.py` runs a repository's clean-host commands with stand-ins. A command fails there when it
+  hides a failure, or never starts what `clean-host` in `gpu-packages.json` lists
+  ([how](docs/gpu-hand-receipts.md#prove-the-commands)).
+- `gpu_packages.py matrix` fails in the first job when the pinned hub lacks something that the repository calls. For
+  `shipped` it gives the variants with a release name.
 ## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
 
 - `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's

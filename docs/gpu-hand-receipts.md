@@ -19,8 +19,9 @@ does not prove.
 4. **Release.** You approve the [promotion](#promote-the-packages). It compares the receipts with the candidate and gives
    the packages the name that a release collects.
 
-A release never collects a candidate, because its name contains `candidate` or `unverified`. So a package without all
-three receipts does not ship.
+A release never collects a candidate, because its name contains `candidate` or `unverified`. It may collect any other
+upload, whatever is in it. So the [workflow lint](#what-the-lint-compares) refuses other uploads beside a candidate, and
+names that look like a GPU package.
 
 ## The GPU variants
 
@@ -76,6 +77,9 @@ A repository names its GPU packages once, in `.github/gpu-packages.json`. All st
 - The optional key `results`, beside `variants`, is the path of a Python script. It judges what your check writes to
   `results.json`. The command is `SCRIPT check RESULTS --variant NAME`. The script finds this repository at
   `ANTFRASTRUCTURE_DIR`, because the job that files a receipt checks out no submodule.
+- `clean-host` lists what your Linux commands must start on the clean host ([more](#prove-the-commands)).
+- The optional key `hub` lists what you need inside files of the hub, such as a function or an option:
+  `{"linux/scripts/lib/gpu-profile-env.sh": ["gpu_package_open()"]}`.
 
 A workflow gets its matrix from the same file:
 
@@ -83,22 +87,37 @@ A workflow gets its matrix from the same file:
 python3 -I third_party/ANTfrastructure/shared/python/gpu_packages.py matrix nvidia --platform linux
 ```
 
-You can ask for `all`, a vendor, `VENDOR-ARCH` or one variant's name. In a job the command also writes the output
-`matrix`. Each row has the names above, the variant's facts, a hosted runner and the size limits of the archive.
+You can ask for `all`, `shipped`, a vendor, `VENDOR-ARCH` or one variant's name. A release asks for `shipped`, so that it
+does not wait for a variant without a release name. In a job the command also writes the output `matrix`. Each row has
+the names above, the variant's facts, a hosted runner and the size limits of the archive.
+
+The command fails when your pinned hub lacks something that you call. It looks for the words of `hub`, and for each hub
+script that a file in `.github`, `cmake`, `packaging` or `scripts` names; it skips `tests`. So a wrong pin stops the first
+job, before the large image is pulled.
 
 ### What the lint compares
 
 The workflow lint compares your workflows with this file. Its rule `gpu-packages` fails when:
 
 - the file is wrong, or a script that it names is not there
+- the pinned hub lacks something that you call
+- a clean host checks Linux packages, and the file has no `clean-host`
 - an upload or a clean-host call gives the candidate another name
 - two variants, branches or calls share a job's concurrency group, so one would cancel the other
-- another job than the promotion uploads something under a name that a release collects
-- a release does not wait for the promotion, or its `if:` forgets one of the jobs that it needs, or it takes a skipped
-  promotion outside a dry run
+- a workflow with a candidate has another upload whose name lacks `candidate`, `unverified` and `inventory-only`, or one
+  that may overwrite. `${{ matrix.candidate }}` in the name is enough
+- an upload elsewhere is named like a released package, or has `gpu`, a vendor or a provider in its name. Only the folder
+  `source-offer` may have any name: it holds no package, and a release has to collect it
+- a release does not need the promotion, or its `if:` could go on without the success of one of its needs
+- a job makes a release without `release-publish.yml`
 - your `gpu-receipt.yml` does not hand on its inputs
 
 So a repository tests only its own checks.
+
+The lint reads names, as you write them in a workflow or in an action of your own. It cannot see what an upload holds,
+nor a name that a script makes up. So a job in another workflow could still put a GPU package into `linux-packages`. A
+release that chooses uploads by name and uses
+[`--strict`](branch-and-release-strategy.md#collecting-the-release-files) leaves less room for that.
 
 ## Upload a candidate
 
@@ -130,7 +149,9 @@ build:
 
 - The later steps look for exactly this name: the row's `candidate`, the attempt and the suffix.
 - Read the attempt where you use it. A job output still has the old attempt after a rerun of the failed jobs.
-- Each line of `packages` must find a file. Together they must be all formats of the variant and nothing else.
+- Each line of `packages` must find a file. Together they must be all formats of the variant and nothing else. So name
+  the files and not their folder: the folder [`source-offer`](consumer-image-contract.md#the-ffmpeg-source-offer) beside
+  them gets an upload of its own.
 - For Windows, also give `package-layout`.
 
 ### Prove the bytes before the upload
@@ -182,6 +203,30 @@ clean-host:
 - **Windows.** [`windows-clean-host.yml`](../.github/workflows/windows-clean-host.yml) runs your `check-script`. The script
   gets `GPU_PACKAGE_DIR` and `GPU_VENDOR`, and must run a model on the CPU.
 - `submodules` says what your checkout needs. `prepare` is a command that runs first, such as the fetch of a model.
+
+### Prove the commands
+
+After a small edit a command can pass and check nothing, and the package still gets its receipt. So write into
+`gpu-packages.json` what the commands must start, such as
+`"clean-host": ["check-packaged-ort.sh --gpu {provider} --gpu-by-default", "media-check"]`. Each package must start every
+text of the list. Then prove the commands beside your other script tests, before a long build:
+
+```bash
+python3 third_party/ANTfrastructure/linux/scripts/verify_clean_host_commands.py
+```
+
+The script runs the commands of your workflow in the clean host's own script. Every program and every script is a
+stand-in there, so it installs nothing and runs no model. It refuses
+
+- a package without a command of its own, and a Linux variant that no call checks,
+- a command that never starts one of the texts. A start reads as its settings by name, the program and its words, such
+  as `ORT_DEVICE=cpu app --check`,
+- a start whose failure does not fail the job. So `|| true` and `;` do not pass,
+- for a command that tests for 124, the status of `timeout`: a program that ends early, also without an error,
+- a script that your repository or the pinned hub does not have.
+
+It needs each command in one line, and knows only the matrix's columns. It cannot judge what your script or program
+really checks.
 
 ## Run the check on your machine
 
@@ -285,7 +330,8 @@ the promotion waits for your approval. Give it when every receipt is filed.
 - A receipt counts only if the repository's owner started the run that filed it, and nobody else reran it. The newest
   one wins. The log names all others.
 - A receipt belongs to one attempt of one run. After a rerun, build and check everything again in a new run.
-- The release job needs `gpu-promote`. A dry run skips the promotion, so accept a skipped one only there:
+- The release job needs `gpu-promote`. A dry run skips the promotion, so accept a skipped one only there. The lint
+  refuses any other `||`, a `!` before another word than `cancelled()`, and `always()`:
 
   ```yaml
   if: >-

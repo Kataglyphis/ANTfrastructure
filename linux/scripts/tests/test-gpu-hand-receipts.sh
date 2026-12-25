@@ -3,7 +3,7 @@
 set -u
 # shellcheck source=linux/scripts/tests/test-harness.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-harness.sh"
-# test-deps: shared/python/*.py shared/contracts/gpu-variants.json linux/scripts/ci-image-ref.sh linux/scripts/verify_workflow_conventions.py linux/scripts/workflow_*.py .github/workflows/gpu-*.yml .github/workflows/*clean-host.yml .github/actions/upload-gpu-candidate/action.yml docs/gpu-hand-*
+# test-deps: shared/python/*.py shared/contracts/gpu-variants.json linux/scripts/ci-image-ref.sh linux/scripts/verify_workflow_conventions.py linux/scripts/workflow_*.py linux/scripts/verify_clean_host_commands.py linux/scripts/06-packaging/check-packaged-ort.sh .github/actions/clean-host-package-check/clean-host-package-check.sh .github/workflows/gpu-*.yml .github/workflows/*clean-host.yml .github/actions/upload-gpu-candidate/action.yml docs/gpu-hand-*
 tests="${_T_SCRIPTS}/../../shared/python/tests"
 python_test() { t_assert_ok "${PREFLIGHT_PYTHON:-python3}" "${tests}/$1"; }
 
@@ -33,5 +33,10 @@ _section_workflows() {
   t_assert_ok node "${tests}/test_gpu_promote_receipt_list.js"
 }
 
-t_sections _section_names _section_hand _section_receipts _section_workflows -- "$@"
+_section_clean_host() {
+  t_case "a repository's clean-host commands start each package, and no failure of one stays unseen"
+  python_test test_clean_host_commands.py
+}
+
+t_sections _section_names _section_hand _section_receipts _section_workflows _section_clean_host -- "$@"
 t_summary

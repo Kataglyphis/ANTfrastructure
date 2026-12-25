@@ -5,6 +5,7 @@
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,12 +31,12 @@ class GpuPackagesTest(unittest.TestCase):
         (self.root / packages.CONFIG).write_text(json.dumps(self.data), encoding="utf-8")
         return packages.load(self.root)
 
-    def matrix(self, *args: str) -> tuple[int, list[dict[str, str]], str]:
+    def matrix(self, *args: str, scripts: Path = PYTHON) -> tuple[int, list[dict[str, str]], str]:
         """Run the command as a job does."""
         self.load()
         output = self.root / "output"
         output.write_text("", encoding="utf-8")
-        command = [sys.executable, "-I", str(PYTHON / "gpu_packages.py"), "matrix", *args, "--root", str(self.root)]
+        command = [sys.executable, "-I", str(scripts / "gpu_packages.py"), "matrix", *args, "--root", str(self.root)]
         env = {**without_job(), "GITHUB_OUTPUT": str(output)}
         done = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
         written = outputs(output).get("matrix", '{"include": []}')
@@ -71,17 +72,18 @@ class GpuPackagesTest(unittest.TestCase):
         for args, names in {
             ("all",): ["linux-nvidia-x64", "linux-nvidia-arm64", "windows-amd-x64"],
             ("all", "--platform", "linux"): ["linux-nvidia-x64", "linux-nvidia-arm64"],
-            ("all", "--shipped"): ["linux-nvidia-x64", "windows-amd-x64"],
+            ("shipped",): ["linux-nvidia-x64", "windows-amd-x64"],
+            ("shipped", "--platform", "linux"): ["linux-nvidia-x64"],
             ("nvidia-arm64",): ["linux-nvidia-arm64"],
             ("linux-nvidia-x64",): ["linux-nvidia-x64"],
         }.items():
             code, rows, _ = self.matrix(*args)
             self.assertEqual((code, [row["variant"] for row in rows]), (0, names), args)
         self.assertEqual({row["runner"] for row in self.matrix("nvidia")[1]}, {"ubuntu-26.04", "ubuntu-26.04-arm"})
-        for args in (("intel",), ("amd", "--platform", "linux"), ("nvidia-arm64", "--shipped"), ("",)):
+        for args in (("intel",), ("amd", "--platform", "linux"), ("",)):
             code, rows, said = self.matrix(*args)
             self.assertEqual((code, rows), (1, []), args)
-            self.assertIn("choose all or one of", said)
+            self.assertIn("choose all, shipped or one of", said)
 
     def test_a_repository_may_name_another_provider(self) -> None:
         self.data["variants"]["linux-nvidia-x64"]["provider"] = "tensorrt"
@@ -124,6 +126,36 @@ class GpuPackagesTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, message, msg=(key, value)):
                 self.load()
 
+    def test_a_pinned_hub_without_what_the_repository_calls_stops_the_first_job(self) -> None:
+        pin = self.root / packages.PIN
+        shutil.copytree(PYTHON, pin / "shared/python", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copytree(ROOT / "shared/contracts", pin / "shared/contracts")
+        self.data["hub"] = {"shared/python/gpu_variants.py": ["def variants(", "class Variant"]}
+        good = 'python3 "$hub/shared/python/gpu_packages.py" # once linux/scripts/old.sh\n'
+        for name, text, lost in (
+            ("scripts/linux/build.sh", "", ""),
+            ("scripts/linux/build.sh", 'source "$hub/linux/scripts/lib/new.sh"', "linux/scripts/lib/new.sh, which scripts/linux/build.sh calls"),
+            ("scripts/Build.ps1", "Join-Path $hub 'windows\\scripts\\modules\\New.psm1'", "windows/scripts/modules/New.psm1, which"),
+            (".github/workflows/gpu.yml", "run: python3 $HUB/shared/python/new.py", "shared/python/new.py, which .github/workflows/gpu.yml calls"),
+            ("scripts/linux/tests/test-build.sh", "touch hub/linux/scripts/fake.sh", ""),
+            ("scripts/README.md", "Once we had linux/scripts/old.sh.", ""),
+        ):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(good + text, encoding="utf-8")
+            code, rows, said = self.matrix("shipped", scripts=pin / "shared/python")
+            self.assertEqual((code, len(rows), lost in said), (1, 0, True) if lost else (0, 2, True), (name, said))
+            path.write_text(good, encoding="utf-8")
+        for name, words, lost in (
+            ("shared/python/gpu_variants.py", ["def variants(", "def new(", "def newer("], "lacks def new( and def newer( in shared/python/gpu_variants.py"),
+            ("linux/scripts/lib/new.sh", ["new"], "lacks linux/scripts/lib/new.sh, which .github/gpu-packages.json names\n"),
+            ("cmake/New.cmake", [], "lacks cmake/New.cmake, which .github/gpu-packages.json names\n"),
+        ):
+            self.data["hub"] = {name: words}
+            self.assertIn(lost, self.matrix("all", scripts=pin / "shared/python")[2])
+        # The promotion reads the file with the hub's develop, which may have moved on.
+        self.assertEqual(self.matrix("all")[0], 0)
+
     def test_the_words_that_keep_a_candidate_unreleased_are_the_collectors(self) -> None:
         collector = (ROOT / "linux/scripts/06-packaging/collect-release-assets.sh").read_text(encoding="utf-8")
         words = " ".join(f"'*{word}*'" for word in packages.UNRELEASED)
@@ -141,10 +173,18 @@ class GpuPackagesTest(unittest.TestCase):
             ("variants", [], "not of schema version 1"),
             ("variants", {"linux-amd-arm64": {}}, "no GPU variant linux-amd-arm64"),
             ("variants", {"windows-amd-x64": {"candidate": "unverified-app"}}, "unknown windows layout"),
-            ("runners", {}, "has schema_version, variants and results"),
+            ("runners", {}, "has schema_version, variants, results, clean-host and hub"),
         ):
             self.data = copy.deepcopy(CONFIG) | {key: value}
             with self.assertRaisesRegex(ValueError, message, msg=(key, value)):
+                self.load()
+        lists: tuple[tuple[str, Any], ...] = (
+            ("hub", ["a.sh"]), ("hub", {"a.sh": "word"}), ("hub", {"a.sh": [""]}), ("hub", {"a.sh": [1]}),
+            ("clean-host", "app --check"), ("clean-host", ["app --check", ""]),
+        )
+        for key, value in lists:
+            self.data = copy.deepcopy(CONFIG) | {key: value}
+            with self.assertRaisesRegex(TypeError, "a list of texts, and hub gives each file a list of words", msg=value):
                 self.load()
         (self.root / packages.CONFIG).write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
