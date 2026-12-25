@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The tiny GenAI model runs on DirectML
+
+- `tiny-genai-model.py --shared-buffer` writes a model whose past and present cache share one buffer. DirectML refuses
+  every other one, so a check of an AMD package on Windows always fell back to the CPU.
+- Checked on an RTX 2080 with OmniAccelerANT's DirectML package: `abc` becomes `defg` on `dml` and on the CPU. The
+  package carried no `D3D12Core.dll`: GenAI then takes Windows' own Direct3D 12 (CON332).
+
 ## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
 
 - New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100

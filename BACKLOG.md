@@ -3415,7 +3415,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Split from CON310. In the hub since 2026-12-07: `Copy-ChainGenAiBeside -Provider cuda` adds
       `onnxruntime-genai-cuda.dll`, `-Provider dml` adds `D3D12Core.dll`, and each throws when the chain GenAI lacks
       it. `ort-package-proof.sh` no longer grades `libonnxruntime-genai-cuda.so` as an ORT library
-      ([the staging helpers](docs/onnxruntime-single-source.md)). Done when OmniAccelerANT's GPU candidates stage them
+      ([the staging helpers](docs/onnxruntime-single-source.md)). Measured 2026-12-25 on an RTX 2080: OmniAccelerANT's
+      NVIDIA package decodes on `cuda` once it carries the CUDA library and OxidANT registers the CUDA plugin (OxidANT
+      #199). Its DirectML package decodes on `dml` as it is: without `D3D12Core.dll` GenAI takes Windows' own Direct3D 12,
+      and only the test model had to change (`tiny-genai-model.py --shared-buffer`). So a package needs no `D3D12Core.dll`.
+      Done when OmniAccelerANT's NVIDIA candidates stage the CUDA library
       and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU. Linux AMD has no GenAI route: OxidANT's
       `genai::Provider` is `cpu`, `cuda` or `dml` (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
