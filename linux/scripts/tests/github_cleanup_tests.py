@@ -52,13 +52,13 @@ class Fake:
         self.ahead, self.tips = {}, {}
         self.tags = [{"name": "v1", "commit": {"sha": "tagged"}}]
 
-    def remaining(self):
+    def remaining(self) -> int:
         return self.left
 
-    def branch(self, name, ahead, days, protected=False):
+    def branch(self, name: str, ahead: int, days: float, protected: bool = False) -> None:
         self.ahead[name], self.tips[name] = ahead, (ago(days), protected)
 
-    def call(self, method, path, body=None):
+    def call(self, method: str, path: str, body: Any = None) -> Any:
         if method == "DELETE":
             if self.drops:
                 self.drops -= 1
@@ -70,7 +70,7 @@ class Fake:
         path, _, query = path.partition("?")
         return self.read(path.removeprefix(FAM), dict(urllib.parse.parse_qsl(query)))
 
-    def read(self, path, ask):
+    def read(self, path: str, ask: dict[str, str]) -> Any:
         page = int(ask.get("page", 1)) - 1
         part = slice(page * 100, page * 100 + 100)
         if path == "/actions/runs":
@@ -94,7 +94,7 @@ class Fake:
 
 
 class Cleanup(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.hub = Fake()
 
     def sweep(self, *only: str, **rules: Any) -> str:
@@ -104,37 +104,37 @@ class Cleanup(unittest.TestCase):
         self.err = err.getvalue()
         return out.getvalue()
 
-    def test_a_report_deletes_nothing(self):
+    def test_a_report_deletes_nothing(self) -> None:
         self.hub.runs = [run(1, 40), run(2, 35)]
         self.assertEqual("Fam: would delete 1 runs\n", self.sweep(apply=False))
         self.assertEqual([], self.hub.deleted)
 
-    def test_forks_archived_and_upstream_copies_are_left_alone(self):
+    def test_forks_archived_and_upstream_copies_are_left_alone(self) -> None:
         self.assertEqual("Fam: deleted nothing\n", self.sweep())
         for name in ("Fork", "Old", "onnxruntime"):
             with self.assertRaises(SystemExit):
                 self.sweep(name)
 
-    def test_runs(self):
+    def test_runs(self) -> None:
         self.hub.runs = [run(1, 44), run(2, 31), run(3, 29), run(4, 40, workflow=2), run(5, 40, status="in_progress"),
                          run(6, 40, event="release"), run(7, 40, head_branch="v1"), run(8, 40, head_sha="tagged")]
         self.sweep()
         self.assertEqual(["/actions/runs/1", "/actions/runs/2"], self.hub.deleted)
 
-    def test_a_run_whose_artifact_stays_is_kept(self):
+    def test_a_run_whose_artifact_stays_is_kept(self) -> None:
         self.hub.runs = [run(1, 40), run(2, 1)]
         self.hub.artifacts = [artifact(10, "app", 40, run_id=1)]
         self.sweep()
         self.assertEqual([], self.hub.deleted)
 
-    def test_artifacts(self):
+    def test_artifacts(self) -> None:
         self.hub.artifacts = [
             artifact(1, "app", 13, "topic"), artifact(3, "app", 21), artifact(2, "app", 20), artifact(4, "app", 22, "main"),
             artifact(5, "app", 23, "topic"), artifact(6, "app", 24, "v1"), artifact(7, "app", 25, "topic", expired=True)]
         self.sweep()
         self.assertEqual(["/actions/artifacts/3", "/actions/artifacts/5"], self.hub.deleted)
 
-    def test_caches(self):
+    def test_caches(self) -> None:
         self.hub.branch("develop", 0, 0)
         self.hub.branch("a/b", 1, 0)
         self.hub.caches = [{"id": i, "ref": f"refs/{ref}"} for i, ref in enumerate(
@@ -142,7 +142,7 @@ class Cleanup(unittest.TestCase):
         self.sweep()
         self.assertEqual(["/actions/caches/2", "/actions/caches/4"], self.hub.deleted)
 
-    def test_branches(self):
+    def test_branches(self) -> None:
         for name, ahead, days, protected in (
                 ("develop", 0, 9, False), ("main", 0, 9, False), ("release/1", 0, 9, False), ("locked", 0, 9, True),
                 ("reviewed", 0, 9, False), ("just-cut", 0, 1, False), ("own/work", 2, 99, False), ("merged/one", 0, 9, False)):
@@ -150,16 +150,16 @@ class Cleanup(unittest.TestCase):
         self.assertIn("kept 1 branch(es) with commits of their own: own/work", self.sweep())
         self.assertEqual(["/git/refs/heads/merged/one"], self.hub.deleted)
 
-    def test_every_page_is_read(self):
+    def test_every_page_is_read(self) -> None:
         self.hub.runs = [run(i, 40) for i in range(1, 251)] + [run(999, 1)]
         self.assertIn("deleted 250 runs", self.sweep())
 
-    def test_it_stops_at_the_reserve(self):
+    def test_it_stops_at_the_reserve(self) -> None:
         self.hub.runs, self.hub.left = [run(1, 40), run(2, 1)], 1500
         self.assertIn("the next run goes on", self.sweep())
         self.assertEqual(([], 0), (self.hub.deleted, self.rc))
 
-    def test_a_refused_delete_fails_the_run_and_a_gone_object_does_not(self):
+    def test_a_refused_delete_fails_the_run_and_a_gone_object_does_not(self) -> None:
         self.hub.runs = [run(1, 40), run(2, 41), run(3, 1)]
         self.hub.refuse = {f"{FAM}/actions/runs/1": 404}
         self.sweep()
@@ -169,7 +169,7 @@ class Cleanup(unittest.TestCase):
         self.assertEqual(1, self.rc)
         self.assertIn("failed: HTTP 403", self.err)
 
-    def test_a_dropped_connection_is_tried_again_and_a_lasting_one_fails_the_run(self):
+    def test_a_dropped_connection_is_tried_again_and_a_lasting_one_fails_the_run(self) -> None:
         self.hub.runs, self.hub.drops = [run(1, 40), run(2, 1)], 2
         self.assertIn("deleted 1 runs", self.sweep())
         self.assertEqual((0, [2, 10]), (self.rc, self.hub.waits))
