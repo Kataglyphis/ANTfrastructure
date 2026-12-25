@@ -213,6 +213,20 @@
 - `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried
   the same function under a second name. Its suite now also checks that Abseil and FuzzTest take the tree's ASan.
 
+## 2026-12-25 — The browser's chat client reads what the Dart one reads
+
+- `endpoint-generate.mjs` takes over what OmniAccelerANT's Dart client did better, so its Chat can move onto it
+  ([docs-sites.md](docs/docs-sites.md#generating-text-over-an-endpoint)). The 300 s limit now counts the server's
+  silence: a long answer is no longer cut. An answer from a server that ignores `stream: true` is read.
+- The 1 MiB line limit counts bytes, as the native client's does, and holds for a whole answer too. With `stream: false`
+  there was no limit. A field of a wrong type reads as missing, and an answer without choices is `generation_failed`. An
+  answer that breaks off is told from a server that cannot be reached.
+- An empty finish reason counts as none, so a stream that gives no other fails. It ended as `stop`.
+- A finished answer lets its request go, also when the server keeps the connection open. No text follows a cancel.
+- `prompt_tokens` is null without usage, no longer 0. An error's `message` is the detail alone, since OxidANT's loop adds
+  the words for its `code`: `HTTP 503: ` no longer stands there twice.
+- The shared contracts hold 16 more cases: six streams, four whole answers and six think splits.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

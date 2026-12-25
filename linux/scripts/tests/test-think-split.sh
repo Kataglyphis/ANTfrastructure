@@ -20,7 +20,7 @@ def held(text):
 
 
 class Splitter:
-    """OmniAccelerANT's ThinkingSplitter, which shows a late close as D5 asks, in Python."""
+    """The split D5 asks for: a block and its tags are thinking, and a late close hides its own piece."""
 
     def __init__(self):
         self.pending, self.inside, self.after_close = "", False, False
