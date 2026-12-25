@@ -87,6 +87,22 @@
 - The docs name `bench-history.py report` for an app's frame timings by hand. The older `frontend-perf-report.py` goes
   once two apps stop naming it (`docs/refactoring-backlog.md` PY1).
 
+## 2026-12-25 — Consumers stop repeating what the hub already knows
+
+- `ci-image-ref.sh --repository` prints the package without a tag. Eight GPU lanes cut it out of the full reference by hand.
+- `readme_badge_table.py` knows the badge labels of six workflows that the hub prescribes, such as Renovate and Disk
+  retry. A repository can drop its rows for them; a row it still has works as before.
+- `setup-pinned-python` is a new action. It installs the Python minor that `versions.env` pins, from the hub or from a
+  consumer's submodule, for the runner's architecture or a named one. Nine hub workflows had looked the pin up by hand, and `ansible.yml` typed 3.15.
+- The hub's Pester lane takes `pinned-python: true` and officially runs on Linux too. Three repositories write that job by
+  hand.
+- The workflow check refuses a caller of `submodule-pins.yml` that sets `cancel-in-progress: true`, because a newer push
+  then stops a running check on `develop`. OxidANT and jotrockenmitlocken must correct theirs before their next hub pin.
+- `run-lint-gates.sh` without flags reads them from the `[lint-gates]` table of `quality-report.toml`, so the git hooks,
+  CI and a call by hand run the same gates. Four repositories without a wrapper can now give their push hook the checks
+  that CI runs. A misspelled key stops the run, and a call with flags works as before
+  ([the table](docs/shared-script-libraries.md#the-lint-gates-table)).
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

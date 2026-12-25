@@ -34,6 +34,14 @@ ci_image_ref_require_file() {
   fi
 }
 
+# ci_image_repository [versions.env]: the package without a tag, for a caller that adds its own tag or digest.
+ci_image_repository() {
+  local file="${1:-${CI_IMAGE_REF_VERSIONS_ENV}}" prefix
+  ci_image_ref_require_file "${file}" || return 1
+  prefix="$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX "${file}")" || return 1
+  printf '%s\n' "${prefix}"
+}
+
 # ci_image_ref [linux|windows] [versions.env]
 ci_image_ref() {
   local platform="${1:-linux}" file="${2:-${CI_IMAGE_REF_VERSIONS_ENV}}" tag_key prefix tag
@@ -46,8 +54,7 @@ ci_image_ref() {
       return 1
       ;;
   esac
-  ci_image_ref_require_file "${file}" || return 1
-  prefix="$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX "${file}")" || return 1
+  prefix="$(ci_image_repository "${file}")" || return 1
   tag="$(ci_image_ref_read_key "${tag_key}" "${file}")" || return 1
   printf '%s:%s\n' "${prefix}" "${tag}"
 }
@@ -73,8 +80,7 @@ ci_image_addon_ref() {
     printf 'ci-image-ref.sh: unknown add-on "%s" (expected one of: %s)\n' "${addon}" "$(tr '\n' ' ' <<< "${names}" | sed 's/ $//')" >&2
     return 1
   fi
-  ci_image_ref_require_file "${file}" || return 1
-  prefix="$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX "${file}")" || return 1
+  prefix="$(ci_image_repository "${file}")" || return 1
   printf '%s:latest-%s\n' "${prefix}" "${addon}"
 }
 
@@ -96,12 +102,16 @@ _ci_image_ref_main() {
       ci_image_addon_names
       return
       ;;
+    --repository)
+      ci_image_repository
+      return
+      ;;
     -h|--help)
-      printf 'Usage: ci-image-ref.sh [--linux|--windows|--windows-arm64|--addon NAME|--list-addons]\n' >&2
+      printf 'Usage: ci-image-ref.sh [--linux|--windows|--windows-arm64|--addon NAME|--list-addons|--repository]\n' >&2
       return 0
       ;;
     *)
-      printf 'ci-image-ref.sh: unknown argument "%s" (expected --linux, --windows, --windows-arm64, --addon or --list-addons)\n' "$1" >&2
+      printf 'ci-image-ref.sh: unknown argument "%s" (expected --linux, --windows, --windows-arm64, --addon, --list-addons or --repository)\n' "$1" >&2
       return 2
       ;;
   esac

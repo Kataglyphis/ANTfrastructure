@@ -488,8 +488,8 @@ The reusable `code-quality-report.yml` runs duplication, size and complexity in
 summary and ignored `logs/code-quality/measurements/` artifacts; unusable roots
 and scanner failures still fail the job. `lint-gates.yml` also uploads
 `logs/code-quality/code-dupes.txt` by default. To enforce duplication after removing
-existing findings, set `code-dupes: true` in the lint workflow or pass `--code-dupes`
-to `run-lint-gates.sh`; no new freeze budgets are allowed to make adoption pass.
+existing findings, set `code-dupes = true` in the [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table);
+no new freeze budgets are allowed to make adoption pass.
 The pinned actionlint reuses the hub's runner-label config when the caller has none.
 `submodule-pins.yml` accepts `hub-checkout: true` for a caller that has other
 submodules but keeps this hub outside its Git tree; the pin suite still grades
