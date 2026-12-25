@@ -53,6 +53,21 @@ python3 -I third_party/ANTfrastructure/linux/scripts/06-packaging/third_party_no
   packaging/third-party-native.toml build/licenses --platform linux
 ```
 
+## Check a repository
+
+A repository whose rows come from the catalogue runs this check in its own suite. No answer and no text then comes
+back as a copy:
+
+```bash
+python3 -I third_party/ANTfrastructure/linux/scripts/verify_native_licenses.py \
+  packaging/third-party/components.json --texts packaging/third-party/texts
+```
+
+It holds every row to the readers' rule above. It also names each full row whose library the catalogue has under another
+`id`, and each stored text that repeats a shared one. Leave `--texts` out when the repository stores no text.
+
+The images' register, `docs/deps/deps.json`, takes its licenses from here too. An entry with a `component` needs no `spdx`.
+
 ## What a component says
 
 | Key | Meaning |
@@ -79,6 +94,7 @@ the x64 builds contain. That breaks no license, so the readers do not look into 
 | `windows` | The Windows images' own build |
 | `windows-python` | The library that CPython's Windows build brings along |
 | `android` | The GStreamer SDK, the NDK or ONNX Runtime's Android build |
+| `web` | The fallback fonts that a web build serves |
 
 The texts lie in `shared/licenses/texts/<id>/`, byte for byte as upstream ships them. Where two versions have
 different texts, each has a folder. `texts/standard/` holds the common licenses once. It also stands for an
@@ -110,6 +126,9 @@ after the terms; `sha256` is then still that of upstream's file.
    `copyright` where they changed.
 4. For GStreamer, do the same for each library whose wrap file moved.
 5. Update the value in `pins`, and run the suite again.
+
+The fallback fonts follow `fallback-fonts.lock` instead of a pin. When it moves, read the name table of one file of each
+font and the font project's license. Then correct the entry here and the text that ANThology ships.
 
 `UBUNTU_VERSION` stands for the distribution's libraries. Ubuntu's updates within one release keep a library's
 license, so they need no new reading. `RUST_VERSION` is not in `pins`, because Renovate may move it by itself and

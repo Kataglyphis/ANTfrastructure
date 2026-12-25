@@ -31,10 +31,8 @@ builder's existing checksum and optional signature verification. The source arch
 is not shipped by this step. Preserve corresponding sources and modifications
 separately where required.
 
-This stages two original texts, not the complete GCC, static/header or native
-dependency licence closure. Consumers must still associate the selected runtimes,
-carry the texts into their packages and verify the actual finished payloads.
-Fixture and mutation checks do not prove an actual GCC build.
+This stages two original texts, not the licences of everything GCC links. Consumers must
+still carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
@@ -61,11 +59,9 @@ separate from `working-context/`, which retains the actual build's wrap/manifest
 This permits existing Cargo workspace exclusions while checking the actual GTK4
 package identity, version and license expression. Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
-The record does not verify a signature, include untracked or complete corresponding
-sources, map every installed binary, or collect all wrapped/native/Cargo licences.
-Use the existing Cargo collector for the actual selected dependency graph and
-verify finished packages separately. Synthetic source controls
-do not establish a rebuilt image, complete licence closure or GPU acceptance.
+The record verifies no signature, holds no complete corresponding source and maps no
+installed binary. Use the Cargo collector for the selected dependency graph, and verify
+the texts in finished packages separately.
 
 ## Transport image source originals into a consumer
 
@@ -153,6 +149,7 @@ Add one object to the right `subsections[].entries[]` array in `deps.json`:
   "url": "https://github.com/example/libfoo",
   "license": "LGPLv2.1+",                 // free text, for humans
   "spdx": "LGPL-2.1-or-later"             // REQUIRED -- machine-readable
+  // "component": "gstreamer"             // instead of spdx: an id of the native license catalogue
 }
 ```
 
@@ -553,9 +550,9 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64) | 1.9.0 | [github.com/onnxruntime/onnxruntime-ep-openvino](https://github.com/onnxruntime/onnxruntime-ep-openvino) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-openvino/licenses |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64) | 1.39.1 | [github.com/intel/linux-npu-driver](https://github.com/intel/linux-npu-driver) | MIT (driver); Apache 2.0 (compiler) |
-| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
+| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause and BSL-1.0; the texts ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
 | OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ with LGPLv2.1, BSD and MIT parts |
 | GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
 | librice / rice-proto (webrtcbin2) | v0.4.3 | [github.com/ystreet/librice](https://github.com/ystreet/librice) | Apache 2.0 |
 | FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
@@ -750,7 +747,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ with LGPLv2.1, BSD and MIT parts |
 | libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause |
 | GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) | per wrap files | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ / GPL (x264) / BSD (openh264) |
 | GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
@@ -803,7 +800,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | msgpack-c (header-only, in migraphx.dll) | 3.3.0 | [github.com/msgpack/msgpack-c](https://github.com/msgpack/msgpack-c) | Boost 1.0 (its bundled Boost Predef/Preprocessor too) |
 | SQLite amalgamation (static, in migraphx.dll) | 3500400 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | nlohmann/json (header-only, in migraphx.dll; TheRock's copy) | as shipped in TheRock | [github.com/nlohmann/json](https://github.com/nlohmann/json) | MIT (TheRock ships no licence file for it, so the header's own copyright + SPDX notice is staged instead) |
-| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
+| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause and BSL-1.0; the texts ship in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
 | fmt (static, in migraphx-ep.dll) | 12.1.0 | [github.com/fmtlib/fmt](https://github.com/fmtlib/fmt) | MIT |
 | Microsoft GSL (header-only, in migraphx-ep.dll) | 4.2.1 | [github.com/microsoft/GSL](https://github.com/microsoft/GSL) | MIT |
 | range-v3 (header-only, in migraphx-ep.dll) | 0.12.0 | [github.com/ericniebler/range-v3](https://github.com/ericniebler/range-v3) | Boost 1.0 (its LICENSE.txt also carries the libc++ and SGI/HP notices of adapted code) |
@@ -932,7 +929,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### GStreamer — Linux Images
 
-- **Licence:** LGPL-2.0-or-later
+- **Licence:** LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND BSD-2-Clause AND BSD-3-Clause AND MIT
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
 - **Revision:** 1.29.2
 
@@ -1107,9 +1104,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### GStreamer — Windows Image
 
-- **Licence:** LGPL-2.0-or-later
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
-- **Revision:** 1.29.2
+- **Licence, source and revision:** as [GStreamer — Linux Images](#gstreamer--linux-images)
 - **Patches applied:** `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`
 
 ### GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) — Windows Image
@@ -1121,15 +1116,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) — Windows Image
 
-- **Licence:** MPL-2.0
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs>
-- **Revision:** 1.29.2
+- **Licence, source and revision:** as [GStreamer Rust plugins (gst-plugins-rs) — Linux Images](#gstreamer-rust-plugins-gst-plugins-rs--linux-images)
 - Built unmodified from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked).
 
 ### FFmpeg — Windows Image
 
-- **Licence:** GPL-3.0-or-later
-- **Source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
+- **Licence, source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
 - **Patches applied:** `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`
 
 ### Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) — Windows Image

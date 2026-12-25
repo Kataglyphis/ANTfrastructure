@@ -76,6 +76,7 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
 
     # Weak copyleft -- source required for the component itself
     "LGPL-2.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
+    "LGPL-2.1-only": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "LGPL-2.1-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "LGPL-3.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "MPL-2.0": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES),

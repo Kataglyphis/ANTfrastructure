@@ -13,7 +13,8 @@ PY="${PREFLIGHT_PYTHON:-python3}"
 # _tree: a fixture root, because the gate resolves its inputs from its own path.
 _tree() {
   local d; d="$(mktemp -d "${_work}/tree.XXXXXX")"
-  mkdir -p "${d}/docs/scripts" "${d}/docs/deps" "${d}/linux/scripts/01-core"
+  mkdir -p "${d}/docs/scripts" "${d}/docs/deps" "${d}/linux/scripts/01-core" "${d}/shared/licenses"
+  cp "${REPO}/shared/licenses/native-components.json" "${d}/shared/licenses/"
   cp "${REPO}/docs/scripts/generate_sbom.py" "${REPO}/docs/scripts/deps_table.py" \
      "${REPO}/docs/scripts/license_obligations.py" "${REPO}/docs/scripts/strict_json.py" "${d}/docs/scripts/"
   cp "${REPO}/docs/deps/deps.json" "${d}/docs/deps/"
@@ -47,6 +48,14 @@ t_assert_contains "${a}" '"created": "1970-01-01T00:00:00Z"'
 t_case "a hand-edited committed document is caught"
 printf 'tampered\n' >> "$(_out_file "${fix}")"
 t_assert_eq "1" "$(t_rc _sbom "${fix}" --check)" "byte equality is the contract; anything less is not a gate"
+
+t_case "an entry that names a component has the license of the native catalogue"
+fix="$(_tree)"
+_sbom "${fix}" --write >/dev/null
+sed -i 's/"spdx": "LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND .*"/"spdx": "MPL-2.0"/' "${fix}/shared/licenses/native-components.json"
+t_assert_eq "1" "$(t_rc _sbom "${fix}" --check)" "a corrected license must reach the published inventory"
+sed -i 's/"component": "gstreamer",/"component": "gstreamer", "spdx": "MIT",/' "${fix}/docs/deps/deps.json"
+t_assert_contains "$(t_out _sbom "${fix}" --check)" "give a component of shared/licenses/native-components.json or an spdx, not both"
 
 t_case "a versions.env bump moves the SBOM, and --check notices"
 # A gate that only compared the file against itself would never see this.

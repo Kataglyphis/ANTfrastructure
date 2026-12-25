@@ -1193,6 +1193,24 @@
       ]
     },
     {
+      "id": "noto-fallback-fonts",
+      "name": "Noto Color Emoji and Noto Sans Symbols 2",
+      "spdx": "OFL-1.1",
+      "url": "https://github.com/notofonts",
+      "copyright": [
+        "2013 Google LLC",
+        "2022 Google Inc.",
+        "2022 The Noto Project Authors (https://github.com/notofonts/symbols)"
+      ],
+      "notice": "The fallback fonts of a web build. ANThology carries the OFL text with both copyright lines, and shows it on the licenses page.",
+      "evidence": [
+        {"platforms": ["web"], "version": "v39", "url": "https://fonts.gstatic.com/s/notocoloremoji/v39/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabsE4tq3luCC7p-aXxcn.0.woff2", "sha256": "1ea085e149cb9e5f1ac086f0580f7dc10d6cc06cb2e29caa8a7360064a7eadd6", "states": "Version 2.051, Copyright 2022 Google Inc., http://scripts.sil.org/OFL, in the font's name table"},
+        {"platforms": ["web"], "version": "2.051", "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/LICENSE", "sha256": "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b", "states": "OFL-1.1, Copyright 2013 Google LLC"},
+        {"platforms": ["web"], "version": "v25", "url": "https://fonts.gstatic.com/s/notosanssymbols2/v25/I_uyMoGduATTei9eI8daxVHDyfisHr71-jrBWXPM4Q.woff2", "sha256": "5824d50a6e4eca33bc2aca4fc61ceca9dd518bfe7d4b8c75adad3a8064d0d3a1", "states": "Version 2.008, Copyright 2022 The Noto Project Authors, https://scripts.sil.org/OFL, in the font's name table"},
+        {"platforms": ["web"], "version": "2.008", "url": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosanssymbols2/OFL.txt", "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0", "states": "OFL-1.1, Copyright 2022 The Noto Project Authors"}
+      ]
+    },
+    {
       "id": "onednn",
       "name": "oneDNN (oneAPI Deep Neural Network Library)",
       "spdx": "Apache-2.0 AND BSD-3-Clause AND BSL-1.0",
@@ -1211,8 +1229,8 @@
         {"what": "a Boost header", "spdx": "BSL-1.0"}
       ],
       "evidence": [
-        {"platforms": ["windows"], "version": "v3.0.1", "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/51f9bd790743e313bdecc767d8e6c5cc729e07ab/LICENSE", "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f", "texts": ["onednn/LICENSE"]},
-        {"platforms": ["windows"], "version": "v3.0.1", "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/51f9bd790743e313bdecc767d8e6c5cc729e07ab/THIRD-PARTY-PROGRAMS", "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e", "texts": ["onednn/THIRD-PARTY-PROGRAMS"]}
+        {"platforms": ["linux", "windows"], "version": "v3.0.1", "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/51f9bd790743e313bdecc767d8e6c5cc729e07ab/LICENSE", "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f", "texts": ["onednn/LICENSE"]},
+        {"platforms": ["linux", "windows"], "version": "v3.0.1", "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/51f9bd790743e313bdecc767d8e6c5cc729e07ab/THIRD-PARTY-PROGRAMS", "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e", "texts": ["onednn/THIRD-PARTY-PROGRAMS"]}
       ]
     },
     {

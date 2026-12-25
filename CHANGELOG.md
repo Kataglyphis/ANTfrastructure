@@ -63,7 +63,11 @@
 - A Python app copies those texts into its bundle with one `catalogue` row in `app.json`, on Linux and on Windows.
 - A library that is linked into another one is listed too: dav1d, libvpl, x264 and x265 in FFmpeg's libraries, and libvpx
   in GStreamer's vpx plugin. A package that ships those files gets their licenses and texts without a row.
-- `test-native-license-catalogue.sh` fails when a pinned version moves whose license files were read, and names it.
+- `test-native-license-catalogue.sh` fails when a pinned version moves whose license files were read, and names it. The
+  same holds for the fallback fonts of `fallback-fonts.lock`.
+- `verify_native_licenses.py` checks a repository's inventories. It names an answer or a text that the catalogue has too.
+- `deps.json` takes 21 licenses from the catalogue. GStreamer now lists its LGPL 2.1, BSD and MIT parts, oneDNN its BSD
+  and Boost parts, and AMD's MIGraphX plugin the code linked into it, on the license pages and in the SBOM.
 - An inventory that has only full rows keeps working unchanged.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch

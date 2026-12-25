@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The license catalogue the packages share: its own rules, its reader, and the tree reader's rows that name only an id."""
+"""The license catalogue the packages share: its own rules, its readers and the check of a repository's inventories."""
 
 from __future__ import annotations
 
@@ -14,10 +14,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "linux/scripts/06-packaging"))
+sys.path[:0] = [str(ROOT / "linux/scripts/06-packaging"), str(ROOT / "linux/scripts")]
 import third_party_notices_tree as tree
+import verify_native_licenses
 from third_party_notices_catalogue import (
     CATALOGUE,
     Catalogue,
@@ -28,7 +30,8 @@ from third_party_notices_catalogue import (
 from third_party_notices_core import NoticeError, read_env_file
 
 PINS = ("versions.env", "tool-pins.env")
-PLATFORMS = {"linux", "windows", "android", "windows-python"}
+PLATFORMS = {"linux", "windows", "android", "windows-python", "web"}
+FONTS = "linux/scripts/05-frameworks/flutter/fallback-fonts.lock"
 FFMPEG = "linux/scripts/03-media/build/ffmpeg"
 CODECS = "windows/scripts/build/Build-FfmpegCodecs.ps1"
 GSTREAMER = "windows/scripts/build/Build-GstreamerFromSource.ps1"
@@ -47,6 +50,15 @@ def license_ids(expression: str) -> set[str]:
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def run_check(inventory: Path, rows: tuple[dict, ...], *options: str) -> tuple[int, str]:
+    """verify_native_licenses.py over an inventory of these rows: its exit code and its messages."""
+    inventory.write_text(json.dumps({"components": rows}), encoding="utf-8")
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        code = verify_native_licenses.main([str(inventory), *options])
+    return code, said.getvalue()
 
 
 class Shipped(unittest.TestCase):
@@ -138,6 +150,67 @@ class Shipped(unittest.TestCase):
         self.assertEqual(moved, {}, "read the license files of the new version, then update shared/licenses/"
                          "native-components.json: docs/native-license-catalogue.md#when-a-pinned-version-moves")
 
+    def test_the_fallback_fonts_are_the_ones_that_a_web_build_fetches(self) -> None:
+        lock = (ROOT / FONTS).read_text(encoding="utf-8")
+        family = re.compile(r"https://fonts\.gstatic\.com/s/([^/]+/[^/]+)/")
+        read = [proof for ident, proof in self.evidence() if ident == "noto-fallback-fonts" and family.match(proof["url"])]
+        self.assertEqual({family.findall(proof["url"])[0] for proof in read}, set(family.findall(lock)),
+                         "the lock moved: docs/native-license-catalogue.md#when-a-pinned-version-moves")
+        for proof in read:
+            self.assertIn(proof["sha256"], lock)
+
+
+class RepositoryCheck(unittest.TestCase):
+    """verify_native_licenses.py over a small repository, against the shipped catalogue."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(temporary.name)
+        (self.base / "texts").mkdir()
+        (self.base / "texts/own.txt").write_text("A license that no shared component has.\n", encoding="utf-8")
+
+    def check(self, *rows: dict, texts: str = "texts") -> tuple[int, str]:
+        """The exit code and the messages for an inventory of these rows."""
+        return run_check(self.base / "native.json", rows, "--texts", str(self.base / texts))
+
+    def test_an_inventory_of_ids_and_of_components_of_its_own_passes(self) -> None:
+        own = {"id": "demo", "name": "Demo (its engine)", "license": "MIT", "source": "https://example.org"}
+        self.assertEqual(self.check({"id": "zlib", "files": ["z*.dll"], "version": "1"}, own),
+                         (0, "OK: 1 of 2 native components take their license from the shared catalogue\n"))
+
+    def test_an_answer_the_catalogue_gives_is_found(self) -> None:
+        for row, message in (
+            ({"id": "zlib", "name": "zlib", "spdx": "Zlib"}, "zlib: leave out name, spdx; the license catalogue answers"),
+            ({"id": "zlib", "source": "https://zlib.net"}, "zlib: leave out source; the license catalogue answers"),
+            ({"id": "pcre", "name": "PCRE2 (10.47)", "license": "BSD-3-Clause"}, "PCRE2 (10.47): the license catalogue has it as 'pcre2'"),
+            ({"name": "XZ Utils", "license": "0BSD"}, "XZ Utils: the license catalogue has it as 'xz'"),
+            ({"id": "zlbi", "files": ["z*.dll"]}, "zlbi: the license catalogue has no such component, and the row has no name of its own"),
+            ({"id": "zlib", "platforms": "windows"}, "zlib: platforms is no list of names: 'windows'"),
+            ({"id": "zlib", "platforms": ["windwos"]}, "zlib: the license catalogue has no evidence for windwos"),
+        ):
+            with self.subTest(message):
+                code, said = self.check(row)
+                self.assertEqual(code, 1)
+                self.assertIn(message, said)
+
+    def test_a_copy_of_a_shared_text_is_found_whatever_its_line_breaks(self) -> None:
+        text = Catalogue().read("standard/MPL-2.0.txt")
+        (self.base / "texts/deep").mkdir()
+        (self.base / "texts/deep/COPYING").write_bytes(text.replace(b"\n", b"\r\n  "))
+        code, said = self.check({"id": "zlib"})
+        self.assertEqual(code, 1)
+        self.assertIn("texts/deep/COPYING: a copy of the license catalogue's standard/MPL-2.0.txt", said)
+        self.assertNotIn("own.txt", said)
+
+    def test_nothing_to_check_is_no_pass(self) -> None:
+        (self.base / "empty").mkdir()
+        for folder in ("empty", "gone"):
+            code, said = self.check({"id": "zlib"}, texts=folder)
+            self.assertEqual(code, 1)
+            self.assertIn(f"{folder}: no text to check", said)
+        self.assertIn("the inventory lists no component", self.check()[1])
+
 
 class Synthetic(unittest.TestCase):
     """A small catalogue and the readers on top of it."""
@@ -172,6 +245,11 @@ class Synthetic(unittest.TestCase):
 
     def write_catalogue(self, data: object) -> None:
         self.file.write_text(json.dumps(data), encoding="utf-8")
+
+    def check(self, *rows: dict) -> tuple[int, str]:
+        """The repository check over these rows, against the small catalogue."""
+        with mock.patch.object(verify_native_licenses, "Catalogue", lambda: Catalogue(self.file)):
+            return run_check(self.base / "native.json", rows)
 
     def stage(self, *rows: dict, platform: str = "windows") -> tuple[int, str, Path]:
         """Run the tree reader over one tree; the exit code, its messages and the notices folder."""
@@ -264,6 +342,8 @@ class Synthetic(unittest.TestCase):
                 self.assertFalse(dest.exists())
                 others = [other for other in (ort, crt) if other["id"] != row["id"]]
                 self.assertEqual(self.stage(row, *others)[:2], (1, f"FAIL: third-party notices: {message}\n"))
+                inventory = (self.base / "native.json").as_posix()
+                self.assertEqual(self.check(row, *others), (1, f"FAIL: native licenses: {inventory}: {message}\n"))
 
     def test_the_tree_reader_refuses_a_row_without_its_key_and_a_changed_text(self) -> None:
         zlib, ort, crt = self.ROWS
@@ -360,10 +440,11 @@ class Synthetic(unittest.TestCase):
         for data, message in self.broken():
             with self.subTest(message):
                 self.write_catalogue(data)
-                code, messages, _ = self.stage(*self.ROWS)
-                self.assertEqual(code, 1)
-                self.assertTrue(messages.startswith("FAIL: third-party notices: "))
-                self.assertIn(message, messages)
+                staged, checked = self.stage(*self.ROWS)[:2], self.check(*self.ROWS)
+                for (code, messages), reader in ((staged, "third-party notices"), (checked, "native licenses")):
+                    self.assertEqual(code, 1)
+                    self.assertTrue(messages.startswith(f"FAIL: {reader}: "))
+                    self.assertIn(message, messages)
         self.file.write_text("{ no json", encoding="utf-8")
         self.assertIn("the license catalogue is no JSON", self.stage(*self.ROWS)[1])
 
