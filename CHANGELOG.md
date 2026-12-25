@@ -36,6 +36,7 @@
 - [`shared/native/README.md`](shared/native/README.md#each-header) says what each header gives. The page on copied
   configs no longer does.
 - The row `ort-plugin-registration-python` is gone too: OrchestrANT's build takes the module from the submodule.
+- `kataglyphis_declare_dependencies` no longer pins GSL. AccelerANTgine and BeschleunigerBallett do without it.
 - `usable-cpus.json` has a case for a quota that is no number. All three bindings already gave the right count.
 - `verify_renovate_entrypoint.py` starts the bash on `PATH`. Under Windows a bare name starts WSL's.
 - Four pages follow what the repositories do now: the actionlint config, ANThology's scripts, the Renovate fixture and
