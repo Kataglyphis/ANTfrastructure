@@ -203,6 +203,8 @@ class ImageWiringTests(unittest.TestCase):
                      "lib/cli-value-options.sh", "lib/log-bootstrap.sh",
                      "patches/migraphx/001-preserve-zero-pad-maxpool.patch",
                      "patches/migraphx/002-select-pinned-python.patch",
+                     "patches/rocdxg/001-map-system-memory-on-every-gpu.patch",
+                     "03-media/build/rocdxg/build-image.sh", "03-media/build/rocdxg/replace-library.sh",
                      "06-packaging/ort_census_probe.py", "06-packaging/smoke-common.sh", "06-packaging/media-payloads.sh"):
             expected["/opt/scripts/" + name] = "linux/scripts/" + name
         for name in ("vulkan.sh", "bootstrap-import.sh", "bootstrap.sh", "vulkan-install.sh"):

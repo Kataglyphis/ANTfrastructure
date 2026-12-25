@@ -50,6 +50,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sc
     rm -r -- /tmp/migraphx-source-stack; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
+# AMD's WSL library hangs on a card beside processor graphics, so it is rebuilt with their fix.
+LABEL kataglyphis.step=rocdxg
+RUN --mount=type=secret,id=asset_mirror,required=false \
+    --mount=type=bind,from=hub-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/opt/scripts,ro \
+    bash /opt/scripts/03-media/build/rocdxg/build-image.sh /opt/rocm
+
 ENV PATH="/opt/rocm/migraphx/bin:${PATH}:/opt/rocm/bin" \
     ROCM_HOME="/opt/rocm" \
     MIGRAPHX_HOME="/opt/rocm/migraphx" \

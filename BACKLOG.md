@@ -1652,6 +1652,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      **2026-12-25:** the hang was AMD's `librocdxg`, which mapped system memory for the first adapter only. Rebuilt
+      with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
+      ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
+      and the full model on `gfx1036`.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
