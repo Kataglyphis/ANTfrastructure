@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The workflow lint sees more ways to make a release by hand
+
+- The rule `gpu-packages` also finds `gh release` with more blanks or with an option before `create`, and a `gh api` call
+  that writes to `/releases`.
+
 ## 2026-12-25 — The AMD host setup follows the images' ROCm
 
 - [Its commands](docs/linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins) read the

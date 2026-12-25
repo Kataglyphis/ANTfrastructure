@@ -109,7 +109,8 @@ The workflow lint compares your workflows with this file. Its rule `gpu-packages
 - an upload elsewhere is named like a released package, or has `gpu`, a vendor or a provider in its name. Only the folder
   `source-offer` may have any name: it holds no package, and a release has to collect it
 - a release does not need the promotion, or its `if:` could go on without the success of one of its needs
-- a job makes a release without `release-publish.yml`
+- a job makes a release without `release-publish.yml`: with `gh release create` or `upload`, a `gh api` call that writes
+  to `/releases`, or a release action
 - your `gpu-receipt.yml` does not hand on its inputs
 
 So a repository tests only its own checks.
