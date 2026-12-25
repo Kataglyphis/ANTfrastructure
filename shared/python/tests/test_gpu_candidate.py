@@ -80,6 +80,16 @@ class CandidateTest(unittest.TestCase):
             self.assertEqual(code, 1, packages)
             self.assertIn(message, said)
 
+    def test_a_link_never_stands_for_a_package(self) -> None:
+        try:
+            (self.built / "link.deb").symlink_to(self.built / "app.deb")
+        except OSError as error:
+            print(f"\nSKIP [link] this host makes no links: {error}")
+            self.skipTest("needs symbolic links")
+        code, said = self.stage(f"{self.built}/link.deb\n{self.built}/*.tar.gz\n{self.built}/*.AppImage")
+        self.assertEqual(code, 1)
+        self.assertRegex(said, "not a regular file: .*link.deb")
+
     def test_a_wrong_variant_or_run_stops_before_the_upload(self) -> None:
         for facts, message in (
             ({"vendor": "intel"}, "unsupported GPU platform"),

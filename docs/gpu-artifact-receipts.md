@@ -11,7 +11,7 @@ The caller profiles the extracted executable and owns artifact identity checks. 
 helper estimates disk use before extraction; it is not an enforced quota. MSI
 administrative extraction can execute custom actions, so use a trusted runner and
 trusted same-run packages. Extraction does not install the app or test installed
-behavior. `windows_gpu_process.py` terminates a timed-out Windows process tree.
+behavior. `windows_gpu_process.py` ends the process tree after a timeout or Ctrl+C.
 The Windows CI fixture checks a real MSI File table and synthetic MSIX archives;
 `pwsh -File windows/scripts/tests/Test-WindowsInstallerPayloadFixture.ps1 -IncludeRoundtrip` also
 builds and extracts a text-only MSI with WiX when that tool is available. Neither
@@ -419,8 +419,7 @@ The machine needs the vendor's driver and the user-space runtime the packages lo
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in
 [`linux-host-setup.md` § A4b](linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins)),
 `gh`, `python3`, `dpkg-deb` and `xvfb-run`, and your user in the `render` and `video` groups. With a
-second GPU, keep the card you mean to test selected: an enabled `gfx1036` iGPU has no MIGraphX
-kernels, so disable it in the firmware or set `HIP_VISIBLE_DEVICES`.
+second GPU, choose the card with `--device-index`. An enabled `gfx1036` iGPU has no MIGraphX kernels.
 
 Clone the repository with `git clone --branch develop`, then `git submodule update --init` without
 `--recursive`, which fails on the depth of the nested submodules. Its own page names what else its check needs.

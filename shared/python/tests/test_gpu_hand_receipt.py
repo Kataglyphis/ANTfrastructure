@@ -55,10 +55,15 @@ class FilingTest(CommandTest):
         code, written, _, said = self.run_module("check", receipt, *words, "--results", results or self.results)
         return code, written, said
 
-    def test_a_receipt_is_filed_under_its_attempt(self) -> None:
-        self.assertEqual(self.file(self.receipt)[:2], (0, {"run-attempt": "2"}))
+    def about(self, variant: str = VARIANT) -> tuple[int, dict[str, str]]:
+        """The answer to a good receipt: the attempt and the upload that it is about."""
+        return 0, {"run-attempt": "2", "artifact-id": str(self.github.uploads[f"unverified-app-{variant}-attempt-2"]["id"])}
+
+    def test_a_receipt_is_filed_under_its_attempt_and_its_upload(self) -> None:
+        self.assertEqual(self.file(self.receipt)[:2], self.about())
         windows = self.github.receipt("windows-amd-x64", "gpu-model-inference", self.folder / "windows.json")
-        self.assertEqual(self.file(windows, "windows-amd-x64")[:2], (0, {"run-attempt": "2"}))
+        self.assertEqual(self.file(windows, "windows-amd-x64")[:2], self.about("windows-amd-x64"))
+        self.assertNotEqual(self.about(), self.about("windows-amd-x64"))
 
     def test_a_receipt_of_anything_else_is_refused(self) -> None:
         clean = self.github.receipt(VARIANT, "clean-host-inference", self.folder / "clean.json")
@@ -101,7 +106,7 @@ class FilingTest(CommandTest):
         self.assertIn("needs the results", said)
         plain = {key: value for key, value in CONFIG.items() if key != "results"}
         self.repository.write(".github/gpu-packages.json", json.dumps(plain))
-        self.assertEqual(self.run_module("check", self.receipt, *words)[:2], (0, {"run-attempt": "2"}))
+        self.assertEqual(self.run_module("check", self.receipt, *words)[:2], self.about())
         self.assertIn("names no script that checks results", self.file(self.receipt)[2])
 
 

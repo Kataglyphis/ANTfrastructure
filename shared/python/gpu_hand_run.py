@@ -5,7 +5,8 @@
 
 Start it in a clean checkout at the run's commit, on Linux or Windows. It downloads the candidate, compares its bytes
 with the receipts of the build and of the clean host, runs the repository's own check on the GPU, and files a receipt
-for exactly those bytes. See docs/gpu-hand-receipts.md#run-the-check-on-your-machine
+for exactly those bytes. After a stop, the same command goes on: it keeps the download, and files a receipt that is
+already there. See docs/gpu-hand-receipts.md#run-the-check-on-your-machine
 """
 
 from __future__ import annotations
@@ -13,14 +14,18 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib
+import itertools
 import json
 import os
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import zipfile
 from argparse import Namespace
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -31,6 +36,7 @@ hand = importlib.import_module("gpu_hand_receipt")
 prepare = importlib.import_module("prepare_gpu_artifact")
 receipt = importlib.import_module("gpu_artifact_receipt")
 resolver = importlib.import_module("resolve_gpu_producer_receipt")
+scopes = importlib.import_module("gpu_invocation_scope")
 
 HUB = Path(__file__).resolve().parents[2]
 MACHINES = {"x64": {"x86_64", "amd64"}, "arm64": {"aarch64", "arm64"}}
@@ -38,10 +44,18 @@ MACHINES = {"x64": {"x86_64", "amd64"}, "arm64": {"aarch64", "arm64"}}
 WSL = Path("/dev/dxg")
 # The run's own scripts and its own ANTfrastructure judge its packages, whatever this shell was used for before.
 FOREIGN = ("LD_PRELOAD", "LD_AUDIT", "GITHUB_OUTPUT", "ANTFRASTRUCTURE_DIR", "KATAGLYPHIS_REPO_ROOT")
+# The receipts' readers and the repository's scripts take a job's identity from these, in the order of Run.
+JOB = ("GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_SHA", "GITHUB_RUN_ATTEMPT")
+# gh needs these, and a package under test must not get them.
+TOKENS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
 # These two hide all other GPUs, so the chosen one is a program's first; DirectML has only the adapter's number.
 VISIBLE = {"cuda": "CUDA_VISIBLE_DEVICES", "migraphx": "HIP_VISIBLE_DEVICES"}
 FLOOR = 2 * 1024**3
 TIMEOUT = 3600
+# timeout ends what the check started as well. As a container's first process it also takes the signals that bash would ignore there.
+LIMITED = 'exec timeout --kill-after=30 "$0" bash -c "$1"'
+AGAIN = "start the same command again"
+SETTLED = f"when that is settled, {AGAIN}"
 
 
 class Run(NamedTuple):
@@ -53,20 +67,29 @@ class Run(NamedTuple):
     attempt: str
 
 
-def gh(*args: str) -> str:
+def ask(command: list[str], hint: str, **options: Any) -> str:
+    """Run a tool that says itself what went wrong, and add what to do next; a receipt in the command would fill the screen."""
+    options.setdefault("stdout", subprocess.PIPE)
+    done = subprocess.run(command, check=False, text=True, encoding="utf-8", **options)
+    if done.returncode:
+        raise ValueError(f"{' '.join(command)[:160]} failed, for the reason above; {hint}")
+    return (done.stdout or "").strip()
+
+
+def gh(*args: str, root: Path | None = None) -> str:
     """Ask GitHub as the owner, who has signed gh in."""
-    return subprocess.run(["gh", *args], check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8").stdout.strip()
+    return ask(["gh", *args], SETTLED, cwd=root)
 
 
 def save(address: str, path: Path) -> None:
-    """Write what the API answers to a new file."""
-    with path.open("xb") as stream:
-        subprocess.run(["gh", "api", address], check=True, stdout=stream)
+    """Write what the API answers to a file."""
+    with path.open("wb") as stream:
+        ask(["gh", "api", address], SETTLED, stdout=stream)
 
 
 def git(root: Path, *args: str) -> str:
     """Ask the checkout."""
-    return subprocess.run(["git", "-C", str(root), *args], check=True, stdout=subprocess.PIPE, text=True, encoding="utf-8").stdout.strip()
+    return ask(["git", "-C", str(root), *args], "start this command in the repository's checkout, or name it with --root")
 
 
 def check_host(variant: Any) -> None:
@@ -78,21 +101,23 @@ def check_host(variant: Any) -> None:
         raise ValueError("an AMD card needs native Linux: it hangs under WSL")
     missing = [tool for tool in ("gh", "git", "pwsh" if variant.platform == "windows" else "bash") if not shutil.which(tool)]
     if missing:
-        raise ValueError(f"missing: {', '.join(missing)}")
+        raise ValueError(f"missing: {', '.join(missing)}; install it first")
 
 
 def read_run(root: Path, repository: str, run_id: str) -> Run:
     """Read the run, and require its commit here: its own scripts judge its packages."""
     if not hand.RUN_ID.fullmatch(run_id):
-        raise ValueError("invalid run id")
+        raise ValueError(f"{run_id} is no run id: take the number in the run's address")
     data = json.loads(gh("api", f"repos/{repository}/actions/runs/{run_id}"))
     run = Run(repository, run_id, str(data["head_sha"]), str(data["run_attempt"]))
-    if git(root, "rev-parse", "HEAD") != run.revision or git(root, "status", "--porcelain"):
+    if git(root, "rev-parse", "HEAD") != run.revision:
         raise ValueError(f"check out the run's commit first: git checkout --detach {run.revision} && git submodule update --init")
-    # The receipts' readers and the repository's scripts take a job's identity from these.
-    os.environ.update(
-        GITHUB_REPOSITORY=run.repository, GITHUB_RUN_ID=run.run_id, GITHUB_SHA=run.revision, GITHUB_RUN_ATTEMPT=run.attempt
-    )
+    if changed := [line.split(maxsplit=1)[-1] for line in git(root, "status", "--porcelain").splitlines()]:
+        raise ValueError(
+            f"the checkout is at the run's commit, but has changes: {', '.join(changed[:5])}. Move new files out of it, "
+            "run git submodule update --init for a submodule, or use a fresh clone"
+        )
+    os.environ.update(zip(JOB, run, strict=True))
     return run
 
 
@@ -101,7 +126,9 @@ def find_upload(run: Run, name: str) -> dict[str, Any]:
     listed = json.loads(gh("api", f"repos/{run.repository}/actions/runs/{run.run_id}/artifacts?per_page=100&name={name}"))
     found = [item for item in listed["artifacts"] if item["name"] == name and item["expired"] is False]
     if len(found) != 1:
-        raise ValueError(f"run {run.run_id} has {len(found)} uploads named {name}, not one")
+        raise ValueError(
+            f"run {run.run_id} has {len(found)} uploads named {name}, not one; wait for its build, or start a new run when they have expired"
+        )
     upload = found[0]
     if str(upload["workflow_run"]["id"]) != run.run_id or upload["workflow_run"]["head_sha"] != run.revision:
         raise ValueError(f"{name} belongs to another run or commit")
@@ -114,7 +141,10 @@ def reserve(work: Path, size: int) -> None:
     """Refuse to fill the disk."""
     free = shutil.disk_usage(work).free
     if free < size + 2 * FLOOR:
-        raise ValueError(f"{work} needs {(size + 2 * FLOOR) >> 30} GiB of free space and has {free >> 30}")
+        raise ValueError(
+            f"{work} needs {(size + 2 * FLOOR) >> 30} GiB of free space and has {free >> 30}; "
+            "name a folder on another drive with --work"
+        )
 
 
 def read_receipts(run: Run, package: Any, name: str, upload: dict[str, Any], work: Path) -> dict[str, Any]:
@@ -129,24 +159,40 @@ def read_receipts(run: Run, package: Any, name: str, upload: dict[str, Any], wor
     built = receipt.read_receipt(producer)
     checked = receipt.read_receipt(work / "clean-host/clean-host-receipt.json")
     if checked != {**built, "identity": {**built["identity"], "check": "clean-host-inference"}}:
-        raise ValueError("the clean host checked other packages than the build made")
+        raise ValueError("the clean host checked other packages than the build made; start a new run")
     identity = {key: value for key, value in built["identity"].items() if key != "check"}
     return {**identity, "file": found["files"]}
 
 
 def download(run: Run, upload: dict[str, Any], work: Path) -> Path:
-    """Fetch the raw archive; whoever unpacks it compares its digest first."""
+    """Fetch the raw archive, if an earlier start did not; whoever unpacks it compares its digest first."""
+    archive, part = work / "candidate.zip", work / "candidate.zip.part"
+    if archive.is_file():
+        with archive.open("rb") as stream:
+            if "sha256:" + prepare.staging.stream_digest(stream) == upload["digest"]:
+                return archive
     reserve(work, 2 * upload["size_in_bytes"])
-    archive = work / "candidate.zip"
-    save(f"repos/{run.repository}/actions/artifacts/{upload['id']}/zip", archive)
+    print(f"Downloading {upload['size_in_bytes'] >> 20} MiB to {archive}")
+    save(f"repos/{run.repository}/actions/artifacts/{upload['id']}/zip", part)
+    part.replace(archive)
     return archive
 
 
 def chosen_gpu(provider: str, index: int) -> dict[str, str]:
-    """The settings that make every program of the check use one GPU."""
+    """The settings that make every program of the check use one GPU, whatever the shell says."""
     if provider not in VISIBLE:
         return {"GPU_DEVICE_INDEX": str(index)}
-    return {"GPU_DEVICE_INDEX": "0"} | ({VISIBLE[provider]: str(index)} if index else {})
+    return {"GPU_DEVICE_INDEX": "0", VISIBLE[provider]: str(index)}
+
+
+@contextlib.contextmanager
+def without(names: tuple[str, ...]) -> Generator[None]:
+    """Hide these variables from everything that starts meanwhile."""
+    hidden = {name: os.environ.pop(name) for name in names if name in os.environ}
+    try:
+        yield
+    finally:
+        os.environ.update(hidden)
 
 
 def in_image(root: Path, work: Path, command: list[str], names: list[str]) -> list[str]:
@@ -156,10 +202,8 @@ def in_image(root: Path, work: Path, command: list[str], names: list[str]) -> li
         raise ValueError("under WSL, GPU_CUDA_LIBS must name a folder with the libraries of CUDA and cuDNN")
     engine = shutil.which("nerdctl") or shutil.which("docker")
     if not engine:
-        raise ValueError("missing: nerdctl or docker")
-    image = subprocess.run(
-        ["bash", str(HUB / "linux/scripts/ci-image-ref.sh")], check=True, stdout=subprocess.PIPE, text=True
-    ).stdout.strip()
+        raise ValueError("missing: nerdctl or docker; install one first")
+    image = ask(["bash", str(HUB / "linux/scripts/ci-image-ref.sh")], SETTLED)
     # The checkout and the work folder keep their paths, so the evidence reads the same as on a native host.
     mounts = ("/usr/lib/wsl:/usr/lib/wsl:ro", f"{libraries.resolve()}:/cuda:ro", f"{root}:{root}:ro", f"{work}:{work}")
     return [
@@ -171,50 +215,68 @@ def in_image(root: Path, work: Path, command: list[str], names: list[str]) -> li
     ]  # fmt: skip
 
 
-def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: Path, work: Path, env: dict[str, str]) -> None:
-    """Unpack the candidate, run the repository's command, and write the receipt when the bytes stayed the same."""
-    packages, before = work / "packages", work / "before.json"
-    bounds = package.row()
+def run_limited(command: list[str], root: Path, env: dict[str, str]) -> None:
+    """Run a command that timeout ends after the limit, and hand Ctrl+C on to it: it stands in a process group of its own."""
+    started = time.monotonic()
+    process = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL)
+    try:
+        status = process.wait()
+    except KeyboardInterrupt:
+        process.terminate()
+        process.wait()
+        raise
+    if status and time.monotonic() - started >= TIMEOUT:
+        raise subprocess.TimeoutExpired(command, TIMEOUT)
+    if status:
+        raise subprocess.CalledProcessError(status, command)
+
+
+def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: Path, place: Path, env: dict[str, str]) -> None:
+    """Unpack the candidate, run the repository's command, and draft the receipt when the bytes stayed the same."""
+    bounds, before = package.row(), place / "before.json"
     with zipfile.ZipFile(archive) as contents:
-        reserve(work, sum(item.file_size for item in contents.infolist()))
-    prepare.prepare(
-        Namespace(
-            **identity,
-            archive=str(archive),
-            output=str(packages),
-            before_receipt=str(before),
-            max_uncompressed_bytes=int(bounds["max-uncompressed-bytes"]),
-            max_compression_ratio=int(bounds["max-compression-ratio"]),
+        reserve(place, sum(item.file_size for item in contents.infolist()))
+    # The packages are large, so they stay only for the time of the check.
+    with tempfile.TemporaryDirectory(prefix="unpacked-", dir=place, ignore_cleanup_errors=True) as unpacked:
+        packages = Path(unpacked) / "packages"
+        prepare.prepare(
+            Namespace(
+                **identity,
+                archive=str(archive),
+                output=str(packages),
+                before_receipt=str(before),
+                max_uncompressed_bytes=int(bounds["max-uncompressed-bytes"]),
+                max_compression_ratio=int(bounds["max-compression-ratio"]),
+            )
         )
-    )
-    same = Namespace(**identity, directory=str(packages), operation="verify")
-    receipt.execute(Namespace(**vars(same), check="producer-verified", receipt=str(work / "producer/producer-receipt.json")))
-    env = {**env, "GPU_PACKAGE_DIR": str(packages)}
-    command = ["bash", "-c", package.profile]
-    if WSL.exists():
-        command = in_image(root, work, command, sorted(name for name in env if name.startswith(("GPU_", "GITHUB_", "CUDA_VISIBLE_"))))
-    subprocess.run(command, check=True, cwd=root, env=env)
-    driver.validate_evidence(work / "evidence", empty=False)
-    receipt.execute(Namespace(**vars(same), check="before-check", receipt=str(before)))
-    receipt.execute(Namespace(**{**vars(same), "operation": "create"}, check=hand.CHECK, receipt=str(work / "receipt.json")))
+        same = Namespace(**identity, directory=str(packages), operation="verify")
+        receipt.execute(Namespace(**vars(same), check="producer-verified", receipt=str(place / "producer/producer-receipt.json")))
+        env = {**env, "GPU_PACKAGE_DIR": str(packages)}
+        command = ["bash", "-c", LIMITED, str(TIMEOUT), package.profile]
+        if WSL.exists():
+            command = in_image(root, place, command, sorted(name for name in env if name in JOB or name.startswith(("GPU_", "CUDA_VISIBLE_"))))
+        run_limited(command, root, env)
+        driver.validate_evidence(place / "evidence", empty=False)
+        receipt.execute(Namespace(**vars(same), check="before-check", receipt=str(before)))
+        receipt.execute(Namespace(**{**vars(same), "operation": "create"}, check=hand.CHECK, receipt=str(place / "draft.json")))
 
 
-def check_on_windows(root: Path, package: Any, identity: dict[str, Any], archive: Path, work: Path, env: dict[str, str]) -> None:
+def check_on_windows(root: Path, package: Any, identity: dict[str, Any], archive: Path, place: Path, env: dict[str, str]) -> None:
     """Let the Windows driver do the same; it also ends every process that the repository's script started."""
-    scratch = work / "scratch"
+    scratch = place / "scratch"
     scratch.mkdir()
     bounds = package.row()
     os.environ.update(env)
     given = Namespace(
         **identity,
         archive=str(archive),
-        receipt=str(work / "receipt.json"),
-        producer_receipt=str(work / "producer/producer-receipt.json"),
+        receipt=str(place / "draft.json"),
+        producer_receipt=str(place / "producer/producer-receipt.json"),
         script=str(root / package.profile),
         pwsh=shutil.which("pwsh"),
         work=str(scratch),
         check=hand.CHECK,
-        evidence_dir=str(work / "evidence"),
+        evidence_dir=str(place / "evidence"),
         max_uncompressed_bytes=int(bounds["max-uncompressed-bytes"]),
         max_compression_ratio=int(bounds["max-compression-ratio"]),
         floor=FLOOR,
@@ -225,19 +287,74 @@ def check_on_windows(root: Path, package: Any, identity: dict[str, Any], archive
         driver.check(given)
 
 
-def new_folder(run: Run, name: str, wanted: Path | None) -> Path:
-    """A folder of its own for each check, because no receipt is ever overwritten."""
+def open_folder(run: Run, name: str, scope: str, wanted: Path | None, root: Path) -> Path:
+    """The candidate's folder; the next start finds there what this one leaves."""
     cache = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    work = wanted or Path(cache) / "gpu-receipts" / f"{run.repository.split('/')[1]}-{run.run_id}-{run.attempt}-{name}"
-    if work.exists():
-        raise ValueError(f"{work} exists; name a new folder with --work")
-    (work / "evidence").mkdir(parents=True)
-    return work.resolve()
+    title = f"{run.repository.split('/')[1]}-{run.run_id}-{run.attempt}-{name}{scopes.invocation_suffix(scope)}"
+    work = (wanted or Path(cache) / "gpu-receipts" / title).resolve()
+    if work.is_relative_to(root):
+        raise ValueError(f"{work} is in the checkout, which must not change; name another folder with --work")
+    work.mkdir(parents=True, exist_ok=True)
+    return work
 
 
-def file_receipt(run: Run, name: str, work: Path, results: Path | None) -> None:
+def new_try(work: Path) -> Path:
+    """A folder of its own for each check, because no evidence and no receipt is ever overwritten."""
+    places = (work / f"try-{number}" for number in itertools.count(1))
+    place = next(path for path in places if not path.exists())
+    (place / "evidence").mkdir(parents=True)
+    return place
+
+
+def passed(work: Path, upload: dict[str, Any]) -> Path | None:
+    """The check of this upload that has passed, if there is one; only then a try has a receipt.json."""
+    found = next(work.glob("try-*/receipt.json"), None)
+    if found is None:
+        return None
+    identity = receipt.read_receipt(found)["identity"]
+    if (identity["artifact_id"], "sha256:" + identity["artifact_digest"]) != (str(upload["id"]), upload["digest"]):
+        raise ValueError(f"{work} holds the receipt of another upload; name another folder with --work")
+    return found.parent
+
+
+def results_of(place: Path, repository: Any) -> Path | None:
+    """What the repository's own script judges, if it has one."""
+    return place / "evidence/results.json" if repository.results else None
+
+
+def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, Any], work: Path, args: Namespace) -> Path:
+    """Check the candidate on this machine, and return the folder with its receipt and its evidence."""
+    package, place = repository.package(args.variant), new_try(work)
+    identity = read_receipts(run, package, name, upload, place)
+    archive = download(run, upload, work)
+    print(f"Checking {name}; the evidence goes to {place / 'evidence'}")
+    on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux
+    with without((*FOREIGN, *TOKENS)):
+        facts = {
+            "GPU_EVIDENCE_DIR": str(place / "evidence"),
+            "GPU_VARIANT": args.variant,
+            "GPU_VENDOR": package.variant.vendor,
+            "GPU_ARCH": package.variant.arch,
+            "GPU_PROVIDER": package.provider,
+        }
+        after = f"see its output above and {place / 'evidence'}. If this machine was at fault, {AGAIN}; a repaired package needs a new run"
+        try:
+            on_this_host(root, package, identity, archive, place, {**os.environ, **chosen_gpu(package.provider, args.device_index), **facts})
+            hand.check(place / "draft.json", args.variant, run.run_id, run.repository)
+            hand.check_results(root, results_of(place, repository), args.variant)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError(f"the check did not end within {TIMEOUT / 60:g} minutes; {after}") from error
+        except subprocess.CalledProcessError as error:
+            raise ValueError(f"the check failed with exit status {error.returncode}; {after}") from error
+        except (OSError, TypeError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            raise ValueError(f"{error}; {after}") from error
+    (place / "draft.json").replace(place / "receipt.json")
+    return place
+
+
+def file_receipt(run: Run, name: str, place: Path, results: Path | None) -> None:
     """Hand the receipt to the repository's gpu-receipt.yml, where the promotion finds it."""
-    fields = {"run-id": run.run_id, "variant": name, "receipt": (work / "receipt.json").read_text(encoding="utf-8")}
+    fields = {"run-id": run.run_id, "variant": name, "receipt": (place / "receipt.json").read_text(encoding="utf-8")}
     if results:
         fields["results"] = results.read_text(encoding="utf-8")
     words = [word for key, value in fields.items() for word in ("-f", f"{key}={value}")]
@@ -245,40 +362,30 @@ def file_receipt(run: Run, name: str, work: Path, results: Path | None) -> None:
 
 
 def execute(args: Namespace) -> None:
-    """Run the whole check for one variant of one run."""
+    """File the receipt for one variant of one run, after the check that it needs."""
     root = Path(git(args.root, "rev-parse", "--show-toplevel")).resolve()
     repository = config.load(root)
     package = repository.package(args.variant)
     check_host(package.variant)
-    slug = args.repository or gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+    slug = args.repository or gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner", root=root)
     run = read_run(root, slug, args.run_id)
     name = package.upload(run.attempt, args.scope)
     upload = find_upload(run, name)
-    work = new_folder(run, args.variant, args.work)
-    identity = read_receipts(run, package, name, upload, work)
-    archive = download(run, upload, work)
-    for name in FOREIGN:
-        os.environ.pop(name, None)
-    env = {
-        **os.environ,
-        **chosen_gpu(package.provider, args.device_index),
-        "GPU_EVIDENCE_DIR": str(work / "evidence"),
-        "GPU_VARIANT": args.variant,
-        "GPU_VENDOR": package.variant.vendor,
-        "GPU_ARCH": package.variant.arch,
-        "GPU_PROVIDER": package.provider,
-    }
-    on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux
-    on_this_host(root, package, identity, archive, work, env)
-    results = work / "evidence/results.json" if repository.results else None
-    hand.check(work / "receipt.json", args.variant, run.run_id, run.repository)
-    hand.check_results(root, results, args.variant)
-    if args.no_submit:
-        print(f"Not filed: {work / 'receipt.json'}")
+    work = open_folder(run, args.variant, args.scope, args.work, root)
+    place = passed(work, upload)
+    if place:
+        print(f"The check has passed before, in {place}. For a new check, name another folder with --work")
     else:
-        file_receipt(run, args.variant, work, results)
-        print(f"Filed {work / 'receipt.json'} for run {run.run_id}")
-    print(f"The evidence stays in {work / 'evidence'}")
+        place = check(root, repository, run, name, upload, work, args)
+    print(f"The evidence is in {place / 'evidence'}")
+    if args.no_submit:
+        print(f"Not filed: {place / 'receipt.json'}. The same command without --no-submit files it")
+        return
+    file_receipt(run, args.variant, place, results_of(place, repository))
+    print(
+        f"Filed {place / 'receipt.json'} for run {run.run_id}. When every variant of a release is filed, approve its "
+        f"promotion: https://github.com/{run.repository}/actions/runs/{run.run_id}"
+    )
 
 
 def main() -> int:
@@ -288,8 +395,8 @@ def main() -> int:
     parser.add_argument("variant", metavar="VARIANT", help="PLATFORM-VENDOR-ARCH, such as linux-nvidia-x64")
     parser.add_argument("--scope", default="default", help="the invocation scope of the candidate's upload")
     parser.add_argument("--device-index", type=int, default=0, help="another GPU than the first: CUDA's or HIP's number, or the DXGI adapter")
-    parser.add_argument("--work", type=Path, help="a new folder for the packages and the evidence")
-    parser.add_argument("--no-submit", action="store_true", help="write the receipt but do not file it")
+    parser.add_argument("--work", type=Path, help="another folder for the packages and the evidence")
+    parser.add_argument("--no-submit", action="store_true", help="write the receipt but do not file it; the next start without this option does")
     parser.add_argument("--repository", default="", help="OWNER/NAME; the checkout's own by default")
     parser.add_argument("--root", type=Path, default=Path(), help="the checkout; the current folder by default")
     try:
@@ -297,6 +404,9 @@ def main() -> int:
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         print(f"GPU hand run: {error}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print(f"GPU hand run: stopped. To go on, {AGAIN}", file=sys.stderr)
+        return 130
     return 0
 
 

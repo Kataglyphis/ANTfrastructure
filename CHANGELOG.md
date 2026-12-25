@@ -149,7 +149,10 @@
   checks them with `clean-host.yml` or `windows-clean-host.yml`, and promotes them with `gpu-promote.yml`
   ([the whole way](docs/gpu-hand-receipts.md)).
 - `gpu_hand_run.py RUN_ID VARIANT` is the one command for the check on your own GPU, on Linux and Windows. It files the
-  receipt through `gpu-receipt.yml`.
+  receipt through `gpu-receipt.yml`. After a stop, give the same command again: it keeps a whole download and a receipt
+  that is not filed yet. The check sees only the chosen GPU and no GitHub token, and ends after an hour.
+- Each scope of a run has a receipt of its own. Of several the newest counts, also after a rerun, and the promotion's log
+  names the others.
 - `WindowsGpuPackageCheck.Common.psm1` has the steps that the repositories' own checks on Windows share
   ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
   the evidence of a run by hand.
@@ -158,14 +161,14 @@
   have a name that no release takes, and no upload elsewhere may be named like a GPU package. Each job that publishes must
   ask for the success of the promotion and of all its other needs
   ([what it compares](docs/gpu-hand-receipts.md#what-the-lint-compares)).
-- `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
-- `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
-
 - `verify_clean_host_commands.py` runs a repository's clean-host commands with stand-ins. A command fails there when it
   hides a failure, or never starts what `clean-host` in `gpu-packages.json` lists
   ([how](docs/gpu-hand-receipts.md#prove-the-commands)).
 - `gpu_packages.py matrix` fails in the first job when the pinned hub lacks something that the repository calls. For
   `shipped` it gives the variants with a release name.
+- `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
+- `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
+
 ## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
 
 - `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's

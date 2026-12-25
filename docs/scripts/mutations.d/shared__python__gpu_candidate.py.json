@@ -14,5 +14,13 @@
   "replace": "        if matches is None:\n",
   "test": "python3 shared/python/tests/test_gpu_candidate.py",
   "why": "a pattern that finds nothing is a package that the build did not make"
+ },
+ {
+  "id": "packaging.gpu-candidate-link",
+  "target": "shared/python/gpu_candidate.py",
+  "find": "receipt.is_link(file) or ",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_candidate.py CandidateTest.test_a_link_never_stands_for_a_package",
+  "why": "a link could change between the upload and its receipt"
  }
 ]

@@ -154,12 +154,56 @@ class ReleaseWorkflowTest(unittest.TestCase):
 
     def test_a_filed_receipt_has_the_name_the_promotion_looks_for(self) -> None:
         filed = File(WORKFLOWS / "gpu-receipt.yml", "file").steps["Keep the receipt for the release"]["with"]["name"]
-        known = {"inputs.run-id": RUN_ID, "steps.receipt.outputs.run-attempt": "2", "inputs.variant": LINUX}
         wanted = self.promote.steps["List the filed hand receipts"]["env"]["HAND_RECEIPT"]
-        self.assertEqual(text(filed, known), text(wanted, self.promotion(LINUX)))
+        names = set()
+        # Two scopes of one run have the same variant and attempt, but each has an upload of its own.
+        for upload in ("31", "32"):
+            known = {"inputs.run-id": RUN_ID, "inputs.variant": LINUX}
+            known |= {"steps.receipt.outputs.run-attempt": "2", "steps.receipt.outputs.artifact-id": upload}
+            names.add(text(filed, known))
+            self.assertEqual(text(filed, known), text(wanted, self.promotion(LINUX) | {"steps.producer.outputs.artifact-id": upload}))
+        self.assertEqual(len(names), 2)
+
+    def test_the_promotion_stages_what_the_clean_host_and_the_owner_checked(self) -> None:
+        for variant, layout in ((LINUX, ""), (WINDOWS, "installers")):
+            row = packages.load(self.repository.root).packages[variant].row()
+            producer = {name: f"the producer's {name}" for name in ("artifact-id", "artifact-digest", "artifact-files")}
+            known = self.promotion(variant) | {f"steps.producer.outputs.{name}": value for name, value in producer.items()}
+            known |= {"steps.archive.outputs.path": "/temp/archive/one.zip", "steps.hand.outputs.artifact-id": "90", "steps.hand.outputs.run-id": "9", "github.token": "token"}
+            given = {name: {key: text(value, known) for key, value in step.get("with", {}).items()} for name, step in self.promote.steps.items()}
+            facts = {"gpu-platform": row["platform"], "gpu-vendor": row["vendor"], "gpu-arch": row["arch"]}
+            self.assertEqual(
+                given["Compare the receipt with the upload"],
+                {**facts, "artifact-name": known["env.CANDIDATE"], "receipt": "/temp/producer/producer-receipt.json", "package-layout": layout},
+            )
+            self.assertEqual(
+                given["Stage only the bytes that both receipts name"],
+                {
+                    **facts,
+                    **producer,
+                    "archive": "/temp/archive/one.zip",
+                    "clean-receipt": "/temp/clean-host/clean-host-receipt.json",
+                    "gpu-receipt": "/temp/hand/receipt.json",
+                    "output": "/temp/staged",
+                    "max-uncompressed-bytes": row["max-uncompressed-bytes"],
+                    "max-compression-ratio": row["max-compression-ratio"],
+                },
+            )
+            always = {"digest-mismatch": "error"}
+            for step, wanted in (
+                ("Download the build's receipt", {"path": "/temp/producer", "name": f"producer-receipt-{known['env.CANDIDATE']}"}),
+                ("Download the candidate's archive by ID", {"path": "/temp/archive", "artifact-ids": producer["artifact-id"], "skip-decompress": "true"}),
+                ("Download the clean host's receipt", {"path": "/temp/clean-host", "name": f"clean-host-receipt-{known['env.CANDIDATE']}"}),
+                ("Download the hand receipt", {"path": "/temp/hand", "artifact-ids": "90", "run-id": "9", "github-token": "token"}),
+            ):
+                self.assertEqual(given[step], {**always, **wanted}, step)
+            self.assertEqual(
+                given["Upload the promoted packages"],
+                {"name": row["release"], "path": "/temp/staged/*", "compression-level": "0", "overwrite": "false", "if-no-files-found": "error"},
+            )
 
     def test_only_a_receipt_of_this_run_and_package_is_filed(self) -> None:
-        self.build(LINUX)
+        upload = self.github.uploads[self.build(LINUX)]
         receipt = self.github.receipt(LINUX, "gpu-model-inference", self.folder / "hand.json").read_text(encoding="utf-8")
         script = File(WORKFLOWS / "gpu-receipt.yml", "file").script("Check that the receipt names this run and package")
         given = {"RUN_ID": RUN_ID, "VARIANT": LINUX, "RECEIPT": receipt, "RESULTS": '{"camera": "gpu"}'}
@@ -173,7 +217,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertEqual((code, written), (1, {}), case)
             self.assertIn(expected, said, case)
             shutil.move(self.folder / "receipt", self.folder / case)
-        self.assertEqual(self.shell(script, given)[:2], (0, {"run-attempt": "2"}))
+        self.assertEqual(self.shell(script, given)[:2], (0, {"run-attempt": "2", "artifact-id": str(upload["id"])}))
         self.assertEqual(sorted(path.name for path in (self.folder / "receipt").iterdir()), ["receipt.json", "results.json"])
 
     def test_the_promotion_says_who_must_file_a_receipt(self) -> None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import itertools
 import json
 import os
 import subprocess
@@ -31,8 +32,8 @@ FILES = {
 CONFIG: dict[str, Any] = {
     "schema_version": 1,
     "results": "check_results.py",
-    "variants": {
     "clean-host": ["self-check"],
+    "variants": {
         "linux-nvidia-x64": {
             "candidate": "unverified-app-linux-nvidia-x64",
             "release": "app-gpu-linux-nvidia-x64",
@@ -99,6 +100,7 @@ class GitHub:
         self.repository = repository
         self.attempt = attempt
         self.uploads: dict[str, dict[str, Any]] = {}
+        self.numbers = itertools.count(100)
         self.filed: list[dict[str, str]] = []
 
     def job(self) -> dict[str, str]:
@@ -112,12 +114,13 @@ class GitHub:
 
     def upload(self, name: str, *files: Path) -> dict[str, Any]:
         """Keep files as one flat artifact, as upload-artifact does."""
-        archive = self.root / f"upload-{len(self.uploads)}.zip"
+        number = next(self.numbers)
+        archive = self.root / f"upload-{number}.zip"
         with zipfile.ZipFile(archive, "w") as stream:
             for file in files:
                 stream.write(file, file.name)
         self.uploads[name] = {
-            "id": 100 + len(self.uploads),
+            "id": number,
             "name": name,
             "expired": False,
             "digest": "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest(),
@@ -159,9 +162,10 @@ class GitHub:
         receipt.write_receipt(path, {**data["identity"], "check": check}, data["files"])
         return path
 
-    def gh(self, *args: str) -> str:
+    def gh(self, *args: str, root: Path | None = None) -> str:
         """Answer like gh; an unknown question is an error of the test."""
         if args[:2] == ("repo", "view"):
+            assert root == self.repository.root, f"gh must look at the checkout, not at {root}"
             return SLUG
         if args[:2] == ("api", f"repos/{SLUG}/actions/runs/{RUN_ID}"):
             return json.dumps({"head_sha": self.repository.revision, "run_attempt": int(self.attempt)})
@@ -174,7 +178,7 @@ class GitHub:
             return ""
         if args[:3] == ("workflow", "run", "gpu-receipt.yml"):
             assert args[args.index("--ref") + 1] == "develop"
-            self.filed.append(dict(word.split("=", 1) for flag, word in zip(args, args[1:], strict=False) if flag == "-f"))
+            self.filed.append(dict(word.split("=", 1) for flag, word in itertools.pairwise(args) if flag == "-f"))
             return ""
         raise AssertionError(f"unexpected question to gh: {args}")
 

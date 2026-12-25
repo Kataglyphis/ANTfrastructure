@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,8 @@ MAX_RECEIPT = 65536
 MAX_RUNS = 1048576
 
 
-def check(path: Path, name: str, run_id: str, repository: str) -> str:
-    """Return the receipt's run attempt, or raise when it is filed under another run, variant or repository."""
+def check(path: Path, name: str, run_id: str, repository: str) -> dict[str, str]:
+    """Return the run attempt and the upload the receipt is about, or raise when it is filed under another run, variant or repository."""
     variant = config.table.variant(name)
     if not RUN_ID.fullmatch(run_id):
         raise ValueError("invalid run id")
@@ -52,7 +53,7 @@ def check(path: Path, name: str, run_id: str, repository: str) -> str:
     wrong = sorted(key for key, value in expected.items() if identity[key] != value)
     if wrong:
         raise ValueError("the receipt does not match " + ", ".join(wrong))
-    return identity["run_attempt"]
+    return {"run-attempt": identity["run_attempt"], "artifact-id": identity["artifact_id"]}
 
 
 def check_results(root: Path, results: Path | None, name: str) -> None:
@@ -108,7 +109,7 @@ def pick(runs: Any, owner: str) -> tuple[dict[str, Any], list[str]]:
     return chosen, ignored
 
 
-def output(values: dict[str, object]) -> None:
+def output(values: Mapping[str, object]) -> None:
     """Write a job step's outputs; by hand there is no such file."""
     if "GITHUB_OUTPUT" in os.environ:
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as stream:
@@ -116,12 +117,12 @@ def output(values: dict[str, object]) -> None:
 
 
 def run_check(args: argparse.Namespace) -> None:
-    """Judge one receipt and its results, and print the attempt it belongs to."""
+    """Judge one receipt and its results, and name the upload it is about."""
     config.load(args.root).package(args.variant)
-    attempt = check(args.path, args.variant, args.run_id, args.repository)
+    about = check(args.path, args.variant, args.run_id, args.repository)
     check_results(args.root, args.results, args.variant)
-    print(attempt)
-    output({"run-attempt": attempt})
+    print(f"The receipt is about artifact {about['artifact-id']} of attempt {about['run-attempt']}")
+    output(about)
 
 
 def run_pick(args: argparse.Namespace) -> None:

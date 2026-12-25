@@ -246,21 +246,32 @@ The command is the same on Windows, with `python`. It does this:
 
 | Option | Does |
 | --- | --- |
-| `--no-submit` | keeps the receipt on your machine |
+| `--no-submit` | keeps the receipt on your machine, until you give the command without this option |
 | `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, or by the DXGI adapter |
 | `--scope NAME` | takes the candidate of another invocation scope |
-| `--work DIR` | uses this new folder for the packages and the evidence |
+| `--work DIR` | uses this folder for the download, the evidence and the receipt |
+
+**If it stops, give the same command again.** It keeps its folder, whose name it prints:
+
+- A whole download is used again. A broken one is replaced.
+- A check that failed starts again in a new `try-N`. The evidence of the last one stays.
+- A receipt that was not filed is filed now, without another check.
+
+The check has one hour. Then the command ends it, with everything that it started, as it does for Ctrl+C. To check the
+same packages once more after a success, name another folder with `--work`. You can delete the folder when the receipt
+is filed.
 
 Your check must run every package on the GPU, and prove it with
-[a provider profile](gpu-artifact-receipts.md#repeated-ort-profile-runs). It gets these variables, and nothing of
-another ANTfrastructure checkout:
+[a provider profile](gpu-artifact-receipts.md#repeated-ort-profile-runs). It gets these variables, but no GitHub token
+and nothing of another ANTfrastructure checkout:
 
 | Variable | Holds |
 | --- | --- |
 | `GPU_PACKAGE_DIR` | the packages of the candidate |
 | `GPU_EVIDENCE_DIR` | an empty folder for logs, profiles and `results.json` |
 | `GPU_VARIANT`, `GPU_VENDOR`, `GPU_ARCH`, `GPU_PROVIDER` | the facts of the variant |
-| `GPU_DEVICE_INDEX` | the GPU to use: DirectML's adapter, and always 0 for CUDA and HIP, which see only the chosen one |
+| `GPU_DEVICE_INDEX` | the GPU to use: DirectML's adapter, and always 0 for CUDA and HIP |
+| `CUDA_VISIBLE_DEVICES` or `HIP_VISIBLE_DEVICES` | the chosen GPU, which is the only one that CUDA or HIP then sees |
 
 [What a Linux machine needs](gpu-artifact-receipts.md#on-linux) is on the other page.
 
@@ -309,7 +320,8 @@ jobs:
 ```
 
 GitHub starts a workflow by hand only if the default branch has it too. The shared workflow refuses a receipt of
-another run, another variant or another repository. It keeps the receipt for 90 days.
+another run, another variant or another repository. It keeps the receipt for 90 days, under a name that ends with the
+number of the checked upload. So each scope of a variant has a receipt of its own.
 
 ## Promote the packages
 
@@ -328,7 +340,7 @@ the promotion waits for your approval. Give it when every receipt is filed.
 
 - Every variant with a `release` name needs its receipts. Without one, the release fails and says what is missing.
 - A receipt counts only if the repository's owner started the run that filed it, and nobody else reran it. The newest
-  one wins. The log names all others.
+  one wins, also after a rerun. The log names all others that were filed since the build began.
 - A receipt belongs to one attempt of one run. After a rerun, build and check everything again in a new run.
 - The release job needs `gpu-promote`. A dry run skips the promotion, so accept a skipped one only there. The lint
   refuses any other `||`, a `!` before another word than `cancelled()`, and `always()`:

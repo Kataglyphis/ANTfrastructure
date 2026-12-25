@@ -114,20 +114,25 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           RECEIPT_WORKFLOW: ${{ inputs.receipt-workflow }}
-          HAND_RECEIPT: gpu-hand-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant }}
+          HAND_RECEIPT: gpu-hand-receipt-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant }}-${{ steps.producer.outputs.artifact-id }}
         with:
           script: |
             const {RECEIPT_WORKFLOW: workflow, HAND_RECEIPT: name, RUNNER_TEMP: temp} = process.env;
+            // No receipt is older than the run that it is about.
+            const {data: {created_at: since}} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: context.runId});
             const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
-              ...context.repo, workflow_id: workflow, event: 'workflow_dispatch', status: 'success', per_page: 100
+              ...context.repo, workflow_id: workflow, event: 'workflow_dispatch', status: 'success', created: `>=${since}`, per_page: 100
             });
             const filed = [];
             for (const run of runs) {
               if (run.path !== `.github/workflows/${workflow}` || run.repository.full_name !== `${context.repo.owner}/${context.repo.repo}`) continue;
               const {data} = await github.rest.actions.listWorkflowRunArtifacts({...context.repo, run_id: run.id, name});
-              const found = data.artifacts.filter(item => item.name === name && item.expired === false);
-              if (found.length !== 1) continue;
-              filed.push({run_id: run.id, artifact_id: found[0].id, actor: run.actor?.login ?? '', triggering_actor: run.triggering_actor?.login ?? ''});
+              // A rerun leaves the upload of each attempt; the newest has the highest id.
+              const [newest, ...older] = data.artifacts.filter(item => item.name === name && item.expired === false).sort((a, b) => b.id - a.id);
+              core.info(newest ? `Run ${run.id} filed artifact ${newest.id}` : `Run ${run.id} has no ${name}`);
+              for (const old of older) core.info(`Ignored artifact ${old.id} of run ${run.id}: a rerun filed a newer one`);
+              if (!newest) continue;
+              filed.push({run_id: run.id, artifact_id: newest.id, actor: run.actor?.login ?? '', triggering_actor: run.triggering_actor?.login ?? ''});
             }
             require('fs').writeFileSync(`${temp}/hand-runs.json`, JSON.stringify(filed));
 
