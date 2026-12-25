@@ -61,6 +61,7 @@
   ship. Each answer comes from the license files of the version that ships, and names the file. A row of a repository's
   inventory now needs only an `id` and its files ([native-license-catalogue.md](docs/native-license-catalogue.md)).
 - A Python app copies those texts into its bundle with one `catalogue` row in `app.json`, on Linux and on Windows.
+  `Test-NvidiaOpenCvRuntime.ps1` finds NVIDIA's texts there too.
 - A library that is linked into another one is listed too: dav1d, libvpl, x264 and x265 in FFmpeg's libraries, and libvpx
   in GStreamer's vpx plugin, and OpenSSL, SQLite and others in the Python that uv installs. A package that ships those
   files gets their licenses and texts without a row.
