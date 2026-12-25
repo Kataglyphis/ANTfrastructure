@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — A Python app bundle keeps out a host's versioned GStreamer names
+
+- Its launchers unset `GST_PLUGIN_PATH_1_0`, `GST_PLUGIN_SCANNER_1_0` and `GST_REGISTRY_1_0`, as the other packages' do. The
+  Debian dependency scan knows the line now ([why](docs/linux-package-launchers.md#gstreamer-in-a-bundle)).
+
 ## 2026-12-25 — a refused download leaves no open response
 
 - `fetch-data-lock.py` closes the server's error answer at each attempt. OrchestrANT's arm64 lane went red on a 503 of

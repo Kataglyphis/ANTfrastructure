@@ -178,7 +178,8 @@ def gpu_launcher_ready(bundle: Path) -> bool:
 
 # python-app-bundle.sh's entry_launcher writes each block after the data export, or one blank line in its place.
 ENTRY_BLOCKS = (
-    (re.escape('export GST_PLUGIN_PATH="$root/runtime/lib/gstreamer-1.0" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no'),
+    (re.escape('unset GST_PLUGIN_PATH_1_0 GST_PLUGIN_SCANNER_1_0 GST_REGISTRY_1_0'),
+     re.escape('export GST_PLUGIN_PATH="$root/runtime/lib/gstreamer-1.0" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no'),
      re.escape('copy=$(printf %s "$root" | cksum | cut -d\' \' -f1)'),
      r'export GST_REGISTRY="\$\{XDG_CACHE_HOME:-\$\{HOME:-/tmp\}/\.cache\}/[A-Za-z0-9_.-]+/gstreamer-\$copy\.bin"',
      re.escape('export PATH="$root/runtime/libexec/gstreamer:$PATH"')),

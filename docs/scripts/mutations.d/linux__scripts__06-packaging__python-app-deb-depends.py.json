@@ -118,5 +118,13 @@
   "replace": "    return re.fullmatch(command, lines[-1]) is not None",
   "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
   "why": "a line between the blocks and exec, such as an LD_PRELOAD export, would pass unseen"
+ },
+ {
+  "id": "packaging.deb-entry-gst-unset-line",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "(re.escape('unset GST_PLUGIN_PATH_1_0 GST_PLUGIN_SCANNER_1_0 GST_REGISTRY_1_0'),\n     re.escape('export GST_PLUGIN_PATH",
+  "replace": "(re.escape('export GST_PLUGIN_PATH",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a bundle with GStreamer plugins writes this line into every launcher, which must pass"
  }
 ]
