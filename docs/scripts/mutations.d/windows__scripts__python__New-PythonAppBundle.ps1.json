@@ -32,6 +32,22 @@
   "why": "a lock row has no 'from'; treated as a plain row it copies nothing the lock names"
  },
  {
+  "id": "windows-lane.python-app-catalogue-row-fails",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"$($Item['catalogue']): the license texts of its components were not copied (exit $LASTEXITCODE)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "a bundle would ship without the license texts of a component that the catalogue lacks"
+ },
+ {
+  "id": "windows-lane.python-app-catalogue-both-builds",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": " --platform windows --platform windows-python |",
+  "replace": " --platform windows |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "the libraries that python.org's CPython brings would ship without their texts"
+ },
+ {
   "id": "windows-lane.python-licence-reset-order",
   "target": "windows/scripts/python/New-PythonAppBundle.ps1",
   "find": "    $license = Resolve-PackageLicense -Path (Get-PythonAppBundleInputPath -App $App -RepoRoot $RepoRoot -Name 'license_file' -Required)\n    Initialize-PythonAppDirectory -Path $Bundle -Empty",

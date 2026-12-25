@@ -90,7 +90,7 @@ class Core(unittest.TestCase):
             root = Path(temporary)
             (root / "empty").write_text("  \n")
             (root / "big").write_bytes(b"x" * 11)
-            (root / "ok").write_text("MIT\n")
+            (root / "ok").write_bytes(b"MIT\n")
             os.symlink(root / "gone", root / "dangling")
             self.assertEqual(core.read_text(root / "ok", "c"), b"MIT\n")
             for name, pattern in (
@@ -172,7 +172,9 @@ class Tree(unittest.TestCase):
         argv = [
             "--manifest", str(self.manifest), "--root", str(root), "--dest", str(root / "licenses"),
             "--platform", platform, "--repo", str(self.repo), "--project", "Demo", "--project-license", "LICENSE",
-            "--versions-env", str(self.env), "--text-root", f"abseil={self.abseil}", *extra,
+            "--versions-env", str(self.env), "--text-root", f"abseil={self.abseil}",
+            # No row here names only an id, so the catalogue must stay unread.
+            "--catalogue", str(self.base / "none.json"), *extra,
         ]
         with unittest.mock.patch("sys.stdout", io.StringIO()):
             return tree.main(argv)

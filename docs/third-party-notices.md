@@ -9,6 +9,8 @@ package. A shipped binary that no component accounts for fails the build. The hu
   reads `versions.env` files, and takes a Python distribution's license from its metadata.
 - `third_party_notices_tree.py`: the tree reader. It stages the notices of an installed tree. AccelerANTgine's
   `cmake/ThirdPartyNotices.cmake` runs it at install time.
+- `third_party_notices_catalogue.py`: gives a component's license, addresses and texts by its id, from
+  [the native license catalogue](native-license-catalogue.md) that all repositories share.
 
 ## The tree reader
 
@@ -42,6 +44,7 @@ binary and the project's license.
 | `--platform` | `linux` or `windows` |
 | `--scope` | `native` (default) or `wheel`; the `linked` rows that apply |
 | `--repo`, `--text-root NAME=DIR` | The text roots an inventory text names; `install` is `--root` |
+| `--catalogue` | Another license catalogue, for tests |
 | `--project`, `--project-license` | The list's title, and the project's license relative to `--root` |
 | `--versions-env`, `--define KEY=VALUE` | The variables a `version_var` reads |
 | `--dpkg`, `--dpkg-query`, `--search`, `--doc-root`, `--common-licenses` | The Debian lookup, off without `--dpkg` |
@@ -56,15 +59,21 @@ A version-1 JSON file:
   "version": 1,
   "project_binaries": ["MyProduct.exe", "MyProduct.dll"],
   "components": [
-    {"id": "zlib", "name": "zlib", "version_var": "ZLIB_VERSION", "spdx": "Zlib", "url": "https://zlib.net",
-     "binaries": ["zlib1.dll", "libz.so.*"], "texts": [{"root": "repo", "path": "packaging/texts/zlib/LICENSE"}]}
+    {"id": "zlib", "binaries": ["zlib1.dll", "libz.so.*"]},
+    {"id": "fmt", "name": "{fmt}", "version_var": "FMT_VERSION", "spdx": "MIT", "url": "https://fmt.dev",
+     "linked": ["native"], "texts": [{"root": "repo", "path": "packaging/texts/fmt/LICENSE"}]}
   ]
 }
 ```
 
+The first row takes its answers from [the native license catalogue](native-license-catalogue.md#take-a-component).
+Write a full row only for a component that the catalogue lacks. A library that is linked into a shipped file, such as a
+codec in FFmpeg's DLLs, is listed with that file and needs no row.
+
 | Key | Meaning |
 |---|---|
-| `id`, `name`, `spdx` (required) | The row's key, the listed name and its license expression |
+| `id` (required) | The row's key, and the component's id in the catalogue |
+| `name`, `spdx` | The listed name and its license expression; give both, or neither to take them from the catalogue |
 | `version` or `version_var` | A literal version, or the variable that pins it, so the list cannot drift from the build |
 | `url`, `source`, `notice` | Shown as Homepage, Source and Notice |
 | `binaries` | Name patterns of the shipped files this row covers; the first matching row wins |
@@ -77,5 +86,6 @@ A row needs at least one text or a notice. Two rows with one `id` are refused.
 ## Tests
 
 `linux/scripts/tests/test-third-party-notices.sh` runs the core and the tree reader over synthetic trees, and
-thirteen `packaging.notices-*` recipes prove that its refusals bite. Each consumer's own suite proves its real
-inventory against its real install layout.
+`test-native-license-catalogue.sh` beside it does the same for the catalogue. The `packaging.notices-*` and
+`packaging.licenses-*` recipes prove that their refusals bite. Each consumer's own suite proves its real inventory
+against its real install layout.

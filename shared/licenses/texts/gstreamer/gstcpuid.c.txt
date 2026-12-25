@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2025 L. E. Segovia <amy@centricular.com>
+// SPDX-License-Identifier: BSD-3-Clause
+
+/* Implementation is based on Xsimd's CPUID routine */
+/* https://github.com/xtensor-stack/xsimd/blob/c8d69510cce459ab5d55b950d3a6d4f997d3c70f/include/xsimd/config/xsimd_cpuid.hpp */
+
+/***************************************************************************
+ * Copyright (c) Johan Mabille, Sylvain Corlay, Wolf Vollprecht and         *
+ * Martin Renou                                                             *
+ * Copyright (c) QuantStack                                                 *
+ * Copyright (c) Serge Guelton                                              *
+ *                                                                          *
+ * Distributed under the terms of the BSD 3-Clause License.                 *
+ *                                                                          *
+ * The full license is in the file LICENSE, distributed with this software. *
+ ****************************************************************************/

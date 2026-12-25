@@ -1,0 +1,11 @@
+#	A set of stock icons for use in Tk dialogs. The icons used here
+#	were provided by the Vimix Icon Theme project, which provides a
+#	unified set of high quality icons licensed under the
+#	Creative Commons Attribution Share-Alike license
+#	(https://creativecommons.org/licenses/by-sa/4.0/)
+#
+#	See https://github.com/vinceliuice/vimix-icon-theme
+#
+# Copyright © 2009 Pat Thoyts <patthoyts@users.sourceforge.net>
+# Copyright © 2022 Harald Oehlmann <harald.oehlmann@elmicron.de>
+# Copyright © 2022 Csaba Nemethi <csaba.nemethi@t-online.de>
