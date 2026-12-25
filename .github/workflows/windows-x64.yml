@@ -65,6 +65,11 @@ jobs:
         shell: pwsh
         run: ./shared/native/windows/tests/Test-DxgiAdapter.ps1 -OutputDirectory "$env:RUNNER_TEMP/dxgi-adapter-tests"
 
+      # The Linux suite has only a fake DXGI; here the same file also makes the real calls.
+      - name: Test DXGI selection in Python
+        shell: pwsh
+        run: python -I shared/python/tests/test_dxgi_adapters.py
+
       - name: Test Windows installer payload helpers
         shell: pwsh
         run: |

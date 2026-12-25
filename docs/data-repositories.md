@@ -85,7 +85,7 @@ to date.
 | OmniAccelerANT | OxidANT's | OxidANT's two, from `bundle-runtime-closure.sh`, `ci/lane-native-linux.sh`, `observant/package-observant.sh` and `Package-ObservANT.ps1` |
 | OrchestrANT | `resources/models/models.lock` | `ci_packaging.sh`, `Build-WindowsArm64.ps1`, and `Invoke-PythonCiBuild.ps1` through `python-ci.psd1`'s `DataLocks` (10de713, 93eb0d1) |
 | BeschleunigerBallett | `Resources/assets.lock` | `cmake/FetchAssets.cmake`: `kataglyphis_fetch_data(LOCK Resources/assets.lock DEST Resources/Models EXTRACT ONLY crytek-sponza Dinosaurs)`, at every configure or as `cmake -P` (b82a5aa1) |
-| AccelerANTgine | `models/models.lock` | by hand, as `models/README.md` says (fa5ca49) |
+| AccelerANTgine | `models/models.lock` | `ci-build-and-test.sh`, `ci-profile-bench.sh` and `ci-release.sh`; a developer runs it by hand, as `models/README.md` says |
 
 **A fetched scene directory holds a stamp with two fields**: the archive's hash and the number
 of files it extracted. A matching hash alone is not enough. On 2026-10-17 a rebase deleted the

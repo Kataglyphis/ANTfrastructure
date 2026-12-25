@@ -65,14 +65,14 @@ benchmark set and arch), `format`, `result`, and `metrics`, a JSON object of met
 `direction` and optional `"gate": true`. A gated metric that doubles fails once 3 earlier results
 exist; a missing result fails. The result is stored as artifact `bench-history-<key>` for 90
 days. In a private repository the calling job needs `actions: read`.
-[`code-quality-tooling.md` § Benchmark history](../../docs/code-quality-tooling.md#benchmark-history).
+[`cpp-and-python-tooling.md` § Benchmark history](../../docs/cpp-and-python-tooling.md#benchmark-history).
 
 ### `frontend-perf-report`
 After a Flutter app's `flutter drive --profile` performance test, this hands the timings to
 `bench-history` above as `flutter-frame`, keyed by `key` (one per app and arch), and only the
 average and 90th-percentile build times gate. `timings` defaults to `logs/perf/frontend.json`; a
 legacy `out/perf/frontend.json` is moved there first when only it exists.
-[`code-quality-tooling.md` § Frontend frame timings](../../docs/code-quality-tooling.md#frontend-frame-timings).
+[`cpp-and-python-tooling.md` § Frontend frame timings](../../docs/cpp-and-python-tooling.md#frontend-frame-timings).
 
 ### `install-deps`
 Prepares a Linux runner's toolchain PATH: cargo/rustup (installs a stable

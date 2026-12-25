@@ -8,34 +8,18 @@ import sys
 import tempfile
 from typing import Any
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+from bash_source import bash_function
 
 
 def definitions(paths: dict[str, pathlib.Path]) -> str:
-    harness = ROOT / "linux/scripts/tests/test-harness.sh"
-    chunks = []
-    for leaf, name in [
-        ("compiler-resolution.sh", "_compiler_target_is_foreign"),
-        ("compiler-resolution.sh", "pin_target_libstdcxx"),
-        ("build-gst-plugins-rs.sh", "configure_gstreamer_prefix_for_cargo"),
-    ]:
-        result = subprocess.run(
-            [
-                "/bin/bash",
-                "-c",
-                'source "$1"; t_fn_src "$2" "$3"',
-                "_",
-                str(harness),
-                str(paths[leaf]),
-                name,
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
+    return "\n".join(
+        bash_function(paths[leaf], name)
+        for leaf, name in (
+            ("compiler-resolution.sh", "_compiler_target_is_foreign"),
+            ("compiler-resolution.sh", "pin_target_libstdcxx"),
+            ("build-gst-plugins-rs.sh", "configure_gstreamer_prefix_for_cargo"),
         )
-        chunks.append(result.stdout)
-    return "\n".join(chunks)
+    )
 
 
 WORKER = r"""

@@ -8,29 +8,12 @@ import subprocess
 import tempfile
 import unittest
 from collections.abc import Sequence
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from bash_source import bash_function
+
 ROOT = Path(__file__).resolve().parents[3]
-
-
-@lru_cache
-def extract(file: Path, fn: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            fn,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
 
 
 def parser_companions(file: Path) -> str:
@@ -38,9 +21,9 @@ def parser_companions(file: Path) -> str:
         return ""
     shared = ROOT / "linux/scripts/lib/cli-value-options.sh"
     return "".join(
-        extract(shared, fn)
+        bash_function(shared, fn)
         for fn in ("assign_cli_value_option", "parse_cli_value_options")
-    ) + extract(file, "_parity_flag")
+    ) + bash_function(file, "_parity_flag")
 
 
 DRIVER = r"""
@@ -76,11 +59,11 @@ def run(case: Sequence[Any], missing: bool = False) -> list[Any]:
     if phase != "plain":
         code += "alias usage=early_usage\n"
     if not missing:
-        code += extract(
+        code += bash_function(
             ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit"
         )
-    code += extract(file, callback)
-    code += parser_companions(file) + extract(file, fn)
+    code += bash_function(file, callback)
+    code += parser_companions(file) + bash_function(file, fn)
     if phase == "after":
         code += "alias usage=late_usage\n"
     args = (
@@ -130,12 +113,12 @@ shopt -s expand_aliases
 alias usage='usage_alias "$@"'
 GRACE_SECS=15 NATIVE_IMAGE=old CROSS_IMAGE=old VERBOSE=0
 """
-                code += extract(
+                code += bash_function(
                     ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit"
                 )
-                code += extract(ROOT / "linux/scripts" / relative, callback)
+                code += bash_function(ROOT / "linux/scripts" / relative, callback)
                 code += parser_companions(ROOT / "linux/scripts" / relative)
-                code += extract(ROOT / "linux/scripts" / relative, name)
+                code += bash_function(ROOT / "linux/scripts" / relative, name)
                 code += (
                     name + " " + shlex.join(args + ["--help", "tail value", ""]) + "\n"
                 )
@@ -151,8 +134,8 @@ GRACE_SECS=15 NATIVE_IMAGE=old CROSS_IMAGE=old VERBOSE=0
         file = ROOT / "linux/scripts/06-packaging/verify-parity.sh"
         code = "set -euo pipefail\n" + DRIVER
         code += "NATIVE_IMAGE= CROSS_IMAGE= VERBOSE=0 CHECKS=old DIFF_TOOL=old\n"
-        code += extract(file, "_parity_usage") + parser_companions(file)
-        code += extract(file, "verify_parity_parse_args")
+        code += bash_function(file, "_parity_usage") + parser_companions(file)
+        code += bash_function(file, "verify_parity_parse_args")
         code += (
             "verify_parity_parse_args "
             + shlex.join(
@@ -200,7 +183,9 @@ GRACE_SECS=15 NATIVE_IMAGE=old CROSS_IMAGE=old VERBOSE=0
 
     def test_helper_exits_and_preserves_arguments(self: "HelpExitTests") -> None:
         code = (
-            extract(ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit")
+            bash_function(
+                ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit"
+            )
             + r"""
 report() { printf '<%s>' "$@"; printf '\n'; }
 show_usage_and_exit report 'spaced [*]' ''
@@ -217,7 +202,9 @@ printf FELLTHROUGH
 
     def test_helper_requires_command(self: "HelpExitTests") -> None:
         code = (
-            extract(ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit")
+            bash_function(
+                ROOT / "linux/scripts/01-core/logging.sh", "show_usage_and_exit"
+            )
             + "\nshow_usage_and_exit\n"
         )
         result = subprocess.run(

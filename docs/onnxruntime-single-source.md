@@ -594,12 +594,12 @@ The **usable CPUs** are `max(1, floor(min(affinity, quota)))`:
 - `quota` is the smallest cgroup v2 `cpu.max` quota, divided by its period, on the path from the
   process's own cgroup up to the root. The kernel enforces every quota on that path, so a limited
   parent limits an unlimited child.
-- A quota of `max` or a missing `cpu.max` sets no limit.
+- A quota of `max`, a missing `cpu.max` and a broken text set no limit.
 
 [`shared/contracts/usable-cpus.json`](../shared/contracts/usable-cpus.json) holds the cases, and
 `test-usable-cpus.sh` replays them through a reference rule. Each binding replays the same file:
-`genai-model-threads.py` in the hub (`usable_cpus`), `shared/native/usable_cpus.hpp` for C++
-(`test-usable-cpus-native.sh`), and the consumers below at their next pin.
+`shared/python/usable_cpus.py`, `shared/native/usable_cpus.hpp` (`test-usable-cpus-native.sh`),
+and the consumers below at their next pin.
 
 | Consumer | Where | Since |
 | --- | --- | --- |

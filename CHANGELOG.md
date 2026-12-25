@@ -68,6 +68,25 @@
   keeps the rule and its tests ([named rules](docs/shell-and-container-gates.md#pattern-limits-pattern-limits)).
 - A row with both keys, with neither, or with an unknown rule fails, so a typo cannot pass a tree.
 
+## 2026-12-25 — One Python source for what several places wrote themselves
+
+- `bash_function` in `linux/scripts/tests/bash_source.py` takes one function out of a Bash file. Eleven test files had
+  their own copy of it, and nine more made the same call inline.
+- `shared/python/usable_cpus.py` counts the CPUs a thread rule may use. It starts from OrchestrANT's version and also
+  reads a `cpu.max` that is no pair of numbers as no limit; `genai-model-threads.py` raised there and now imports it. The
+  contract has two more cases.
+- `shared/python/dxgi_adapters.py` reads the Windows graphics cards and chooses one of the vendors the caller allows, by
+  the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
+- `shared/config/ruff-base.toml` holds the Ruff settings that OrchestrANT and WebDavClient both carry. A consumer's
+  `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
+- The weekly reuse report reads Python, C++, CMake and JavaScript as well, one section per language. Declared shared
+  copies and files that a tool wrote stay out, and so does YAML: `docs/consumer-inventory.md` § *Fleet reuse report*.
+- `docs/scripts/family_uses.py` writes the table of who uses whom in `docs/repository-family.md` from the `.gitmodules`
+  and lock files of the checkouts, and the weekly inventory checks it. AccelerANTgine is nobody's submodule any more:
+  the docs that said otherwise are corrected, and `linux/docker-compose.yml` mounts the checkout beside this repository.
+- The docs name `bench-history.py report` for an app's frame timings by hand. The older `frontend-perf-report.py` goes
+  once two apps stop naming it (`docs/refactoring-backlog.md` PY1).
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

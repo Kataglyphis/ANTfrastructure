@@ -274,19 +274,25 @@ the gate. No test downloads the real engine.
 
 #### Frontend frame timings
 
-`05-frameworks/flutter/frontend-perf-report.py <frontend.json> <history-dir>` reads an app's
-`integration_test/performance_test.dart` summaries (`flutter drive --profile` with a driver that
-writes `watchPerformance`'s report) and prints a Markdown table against the median of the earlier
-runs in `<history-dir>`. Over +25 % it warns. When the average or 90th-percentile build time
-doubles, it fails, but only once 3 earlier runs exist.
+An app's `integration_test/performance_test.dart` runs under `flutter drive --profile`, and its
+driver writes `watchPerformance`'s report. By hand, this prints it as a table:
+
+```bash
+python3 linux/scripts/bench-history.py report --format flutter-frame --result out/perf/frontend.json
+```
+
+`--history <dir>` adds the change against the median of that folder's reports.
+`05-frameworks/flutter/frontend-perf-report.py` is the older table and
+[goes once no app names it](refactoring-backlog.md#py-python-code-that-waits-for-a-consumer).
+
+In CI the `frontend-perf-report` action delegates to the `bench-history` action (format `flutter-frame`,
+artifact `bench-history-<key>`), which gates the average and the 90th-percentile build time
+([§ Benchmark history](#benchmark-history)). It reads `logs/perf/frontend.json` in the consumer
+workspace and moves an older default `out/perf/frontend.json` there when that is absent. An explicit
+`timings:` input keeps its own path.
+
 `flutter-trace-summary.py <timeline.json>` lists a timeline's slowest frames and the slowest UI
-frame's self time per event, per widget with `debugProfileBuildsEnabled`. Test: `tests/test-perf-reports.sh`. In CI the
-`frontend-perf-report` action delegates to the `bench-history` action (format `flutter-frame`,
-artifact `bench-history-<key>`), which gates the same two build times
-([§ Benchmark history](#benchmark-history)). Its default timing input is
-`logs/perf/frontend.json` in the consumer workspace; the action moves an older default
-`out/perf/frontend.json` there when the new path is absent, and an explicit `timings:` input keeps
-its own path.
+frame's self time per event, per widget with `debugProfileBuildsEnabled`. Test: `tests/test-perf-reports.sh`.
 
 #### Benchmark history
 

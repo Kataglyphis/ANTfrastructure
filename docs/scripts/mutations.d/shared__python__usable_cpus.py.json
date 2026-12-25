@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.usable-cpus-python-own-cgroup-only",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    for text in cpu_max:\n",
+  "replace": "    for text in cpu_max[:1]:\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a parent's cpu.max limits the process too, so reading only the own cgroup oversubscribes a limited slice"
+ },
+ {
+  "id": "lib.usable-cpus-python-fixed-period",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    return Fraction(int(match[1]), int(match[2]))\n",
+  "replace": "    return Fraction(int(match[1]), 100000)\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "the period is each cgroup's own; a fixed 100 ms one misreads every other quota"
+ },
+ {
+  "id": "lib.usable-cpus-python-at-least-one",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    return max(1, math.floor(limit))\n",
+  "replace": "    return math.floor(limit)\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a quota under one CPU still leaves one usable CPU"
+ },
+ {
+  "id": "lib.usable-cpus-python-walk-stops",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    for depth in range(len(parts), -1, -1):\n",
+  "replace": "    for depth in range(len(parts), len(parts) - 1, -1):\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "the reader must return every cpu.max up to the root, or the parent's quota never reaches the rule"
+ },
+ {
+  "id": "lib.usable-cpus-python-outside-namespace",
+  "target": "shared/python/usable_cpus.py",
+  "find": "        parts = []\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a cgroup outside the namespace shows as ../..; followed, it reads files beside the cgroup root"
+ },
+ {
+  "id": "lib.usable-cpus-python-quota-ignored",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    return usable_of(affinity_count(), cgroup_cpu_max())\n",
+  "replace": "    return affinity_count()\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "the process count must honour the cgroup quota, or a thread pool in a limited container oversubscribes it"
+ },
+ {
+  "id": "lib.usable-cpus-python-zero-period",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    if match is None or int(match[2]) == 0:\n",
+  "replace": "    if match is None:\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a period of 0 sets no limit; dividing by it stops every program that sizes a thread pool"
+ },
+ {
+  "id": "lib.usable-cpus-python-broken-text",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    match = QUOTA.fullmatch(cpu_max.strip())\n    if match is None or int(match[2]) == 0:\n        return None\n    return Fraction(int(match[1]), int(match[2]))\n",
+  "replace": "    quota, period = cpu_max.split()\n    return None if quota == \"max\" or int(period) == 0 else Fraction(int(quota), int(period))\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a text that is no pair of numbers must set no limit instead of raising"
+ },
+ {
+  "id": "lib.usable-cpus-python-undecodable-name",
+  "target": "shared/python/usable_cpus.py",
+  "find": ".read_text(encoding=\"utf-8\", errors=\"surrogateescape\")",
+  "replace": ".read_text(encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a cgroup's name is any bytes, so a strict decoder raises for a service with an odd name"
+ },
+ {
+  "id": "lib.usable-cpus-python-mask-ignored",
+  "target": "shared/python/usable_cpus.py",
+  "find": "    return len(os.sched_getaffinity(0)) if hasattr(os, \"sched_getaffinity\") else os.cpu_count() or 1\n",
+  "replace": "    return os.cpu_count() or 1\n",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a process bound to a few CPUs must not count the whole machine, or its thread pool oversubscribes them"
+ }
+]

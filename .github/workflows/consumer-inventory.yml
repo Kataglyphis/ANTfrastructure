@@ -12,10 +12,13 @@ on:
       - 'linux/scripts/verify_consumer_inventory.py'
       - 'linux/scripts/consumer_doc_links_pr.py'
       - 'docs/scripts/consumer_doc_links.py'
+      - 'docs/scripts/family_uses.py'
       - 'linux/scripts/issue_body.py'
       - 'linux/scripts/tests/test-issue-body.sh'
       - 'linux/scripts/verify_consumer_quality_wiring.py'
       - 'docs/scripts/verify_fleet_reuse.py'
+      - 'docs/scripts/fleet_languages.py'
+      - 'linux/scripts/lang_units.py'
       - 'docs/scripts/verify_hub_reuse.py'
       - 'linux/scripts/tests/test-fleet-reuse.sh'
       - 'linux/scripts/tests/fleet_reuse_tests.py'
@@ -29,10 +32,13 @@ on:
       - 'linux/scripts/verify_consumer_inventory.py'
       - 'linux/scripts/consumer_doc_links_pr.py'
       - 'docs/scripts/consumer_doc_links.py'
+      - 'docs/scripts/family_uses.py'
       - 'linux/scripts/issue_body.py'
       - 'linux/scripts/tests/test-issue-body.sh'
       - 'linux/scripts/verify_consumer_quality_wiring.py'
       - 'docs/scripts/verify_fleet_reuse.py'
+      - 'docs/scripts/fleet_languages.py'
+      - 'linux/scripts/lang_units.py'
       - 'docs/scripts/verify_hub_reuse.py'
       - 'linux/scripts/tests/test-fleet-reuse.sh'
       - 'linux/scripts/tests/fleet_reuse_tests.py'
@@ -152,7 +158,7 @@ jobs:
         if: failure()
         run: |
           python3 linux/scripts/issue_body.py \
-            --intro 'The weekly consumer inventory failed. Either a declared consumer could not be cloned, a consumer names a missing hub entry point or a hub docs page or heading that does not exist, or a detected CI quality call has disabled its ratchets or failure verdict.' \
+            --intro 'The weekly consumer inventory failed. Either a declared consumer could not be cloned, a consumer names a missing hub entry point or a hub docs page or heading that does not exist, the table of who uses whom is out of date, or a detected CI quality call has disabled its ratchets or failure verdict.' \
             --report logs/reports/consumer-inventory.md \
             --findings logs/reports/consumer-inventory-findings.txt \
             --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \

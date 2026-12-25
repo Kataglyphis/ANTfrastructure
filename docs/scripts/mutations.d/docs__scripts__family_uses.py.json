@@ -1,0 +1,42 @@
+[
+ {
+  "id": "consumer-inventory.family-table-names-only-the-list",
+  "target": "docs/scripts/family_uses.py",
+  "find": "    mounted = {name: submodules(checkouts[name]) for name in family}",
+  "replace": "    mounted = {name: submodules(checkouts[name]) for name in checkouts}",
+  "test": "bash linux/scripts/tests/test-family-uses.sh",
+  "why": "the page is public, so a repository that its own list leaves out must not show up as a user"
+ },
+ {
+  "id": "consumer-inventory.family-table-mention-is-no-release",
+  "target": "docs/scripts/family_uses.py",
+  "find": "([\\w.-]+/[\\w.-]+)/releases/download/\")",
+  "replace": "([\\w.-]+/[\\w.-]+)\")",
+  "test": "bash linux/scripts/tests/test-family-uses.sh",
+  "why": "a lock file's comment that says who built a model fetches nothing"
+ },
+ {
+  "id": "consumer-inventory.family-table-own-release",
+  "target": "docs/scripts/family_uses.py",
+  "find": " and user != name]",
+  "replace": "]",
+  "test": "bash linux/scripts/tests/test-family-uses.sh",
+  "why": "a data repository that locks its own earlier release is not its own consumer"
+ },
+ {
+  "id": "consumer-inventory.family-table-missing-checkout",
+  "target": "docs/scripts/family_uses.py",
+  "find": "    absent = [name for name in family if name not in checkouts]",
+  "replace": "    absent = []\n    family = {name: repo for name, repo in family.items() if name in checkouts}",
+  "test": "bash linux/scripts/tests/test-family-uses.sh",
+  "why": "a table written from half the checkouts drops rows without a word"
+ },
+ {
+  "id": "consumer-inventory.family-table-drift",
+  "target": "docs/scripts/family_uses.py",
+  "find": "    if fresh == page:\n        return []",
+  "replace": "    if True:\n        return []",
+  "test": "bash linux/scripts/tests/test-family-uses.sh",
+  "why": "a check that never compares keeps the wrong table"
+ }
+]

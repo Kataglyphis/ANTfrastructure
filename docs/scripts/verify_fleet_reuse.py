@@ -1,28 +1,47 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Report Bash and PowerShell overlap across active, owned, nonfork checkouts."""
+"""Report Bash, PowerShell, Python, C++, CMake and JavaScript overlap across active, owned, nonfork checkouts."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
+import fleet_languages
 import verify_code_dupes as dupes
 import verify_hub_reuse as hub_reuse
+
+Files = dict[str, list[tuple[Path, str]]]
+Readers = dict[str, Callable[[Path], list[tuple[int, str]]]]
+SCRIPTS = "Bash and PowerShell"
 
 
 class FleetReuseError(Exception):
     """Incomplete inventory or checkout evidence cannot produce a reuse report."""
 
 
-def owned_names(path: Path, owner: str, known: set[str], hub_name: str) -> list[str]:
-    """Read the API's full_name rows, a private one marked, and prove inventory coverage."""
+@dataclass(frozen=True)
+class Overlap:
+    """One language's units that two repositories share."""
+
+    title: str
+    files: dict[str, int]
+    left_out: int
+    findings: list[tuple[int, int, dupes.Unit, dupes.Unit]]
+    spread: Counter[frozenset[str]]
+    suppressed: int
+
+
+def owned_names(path: Path, owner: str, known: set[str], hub_name: str) -> dict[str, bool]:
+    """Read the API's full_name rows and prove inventory coverage: name -> whether it is private."""
     if not path.is_file():
         raise FleetReuseError(f"owned repository list is missing: {path}")
-    names: list[str] = []
+    names: dict[str, bool] = {}
     for line_no, raw in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
         full, _, visibility = raw.strip().partition("\t")
         if not full:
@@ -37,31 +56,39 @@ def owned_names(path: Path, owner: str, known: set[str], hub_name: str) -> list[
             raise FleetReuseError(f"{path}:{line_no}: duplicate repository {shown}")
         if name not in known:
             raise FleetReuseError(f"active owned repository {shown} has no declared checkout")
-        names.append(name)
+        names[name] = visibility == "private"
     if hub_name not in names or len(names) < 2:
         raise FleetReuseError(f"{path}: expected {hub_name} and at least one owned consumer")
-    return sorted(names)
+    return dict(sorted(names.items()))
 
 
-def _indexed(roots: dict[str, Path], hub: Path) -> tuple[dupes.Owners, dupes.UnitLines,
-                                                         dict[str, int], dict[str, int]]:
+def _measure(title: str, files: Files, roots: dict[str, Path],
+             readers: Readers | None = None, left_out: int = 0) -> Overlap:
     owners: dupes.Owners = defaultdict(set)
     lines: dupes.UnitLines = {}
-    scripts: dict[str, int] = {}
-    synced_counts: dict[str, int] = {}
-    for name, root in sorted(roots.items()):
-        synced = set() if root == hub else hub_reuse._shared_check(root, hub)
-        files = hub_reuse._scripts(root, synced)
-        if root == hub and not files:
-            raise FleetReuseError(f"no tracked Bash or PowerShell scripts in hub {hub}")
-        index, _, _, unit_lines, _ = dupes.index_units(files, root=root)
-        scripts[name] = len(files)
-        synced_counts[name] = len(synced)
+    for name, found in files.items():
+        index, _, _, unit_lines, _ = dupes.index_units(found, root=roots[name], readers=readers)
         for shingle, units in index.items():
             owners[shingle].update((f"{name}/{rel}", line) for rel, line in units)
         lines.update({(f"{name}/{rel}", line): body
                       for (rel, line), body in unit_lines.items()})
-    return owners, lines, scripts, synced_counts
+    findings, spread, suppressed = _findings(owners, lines)
+    return Overlap(title, {name: len(found) for name, found in files.items()}, left_out,
+                   findings, spread, suppressed)
+
+
+def _overlaps(names: dict[str, bool], roots: dict[str, Path], synced: dict[str, set[str]],
+              hub: Path) -> Iterator[Overlap]:
+    """The scripts first, then each language of its own; a public report names no more of a private repository."""
+    scripts = {name: hub_reuse._scripts(roots[name], synced[name]) for name in names}
+    if not any(found for name, found in scripts.items() if roots[name] == hub):
+        raise FleetReuseError(f"no tracked Bash or PowerShell scripts in hub {hub}")
+    yield _measure(SCRIPTS, scripts, roots)
+    for language in fleet_languages.LANGUAGES:
+        found = {name: language.files(roots[name], synced[name]) for name, private in names.items() if not private}
+        files = {name: [row for row in rows if not fleet_languages.written_by_a_tool(row[0])] for name, rows in found.items()}
+        left_out = sum(map(len, found.values())) - sum(map(len, files.values()))
+        yield _measure(language.title, files, roots, {language.title: language.read}, left_out)
 
 
 def _findings(owners: dupes.Owners, lines: dupes.UnitLines) -> tuple[
@@ -78,44 +105,53 @@ def _findings(owners: dupes.Owners, lines: dupes.UnitLines) -> tuple[
     return findings, spread, suppressed
 
 
-def render(names: list[str], roots: dict[str, Path], hub: Path,
-           limit: int) -> str:
-    owners, lines, scripts, synced = _indexed(roots, hub)
-    findings, spread, suppressed = _findings(owners, lines)
+def _section(overlap: Overlap, limit: int) -> list[str]:
+    findings = overlap.findings
     pairs: Counter[tuple[str, str]] = Counter()
     for _, _, left, right in findings:
         pairs[(left[0].split("/", 1)[0], right[0].split("/", 1)[0])] += 1
-    output = ["# Owned fleet Bash and PowerShell reuse", "",
-              f"Active owned nonfork repositories scanned: {len(names)}",
-              f"Cross-repository overlapping unit pairs: {len(findings)}",
-              f"Common idiom shingles suppressed: {suppressed}", "",
-              ("Overlap is a refactoring lead, not a failure or proof of equal behavior. "
-               "The report cannot detect semantic copies with different token structure."), "",
-              "| repository | scripts scanned | synchronized copies excluded |",
-              "| --- | ---: | ---: |"]
-    output += [f"| {name} | {scripts[name]} | {synced[name]} |" for name in names]
-    output += ["", "## Cross-repository pairs", "",
-               "| repositories | overlapping units |", "| --- | ---: |"]
+    output = ["", f"## {overlap.title}", "", "### Cross-repository pairs", "",
+              "| repositories | overlapping units |", "| --- | ---: |"]
     output += [f"| {left} / {right} | {count} |"
                for (left, right), count in sorted(pairs.items(), key=lambda row: (-row[1], row[0]))]
     if not pairs:
         output.append("| none | 0 |")
-    output += ["", f"## Highest-overlap units (first {min(limit, len(findings))})", ""]
+    output += ["", f"### Highest-overlap units (first {min(limit, len(findings))})", ""]
     for count, run, left, right in findings[:limit]:
         output += [f"- {count} shared shingles, {run} consecutive normalized lines:",
                    f"  `{left[0]}:{left[1]}` and `{right[0]}:{right[1]}`"]
     if len(findings) > limit:
         output.append(f"- {len(findings) - limit} more unit pairs omitted from this bounded report.")
-    wide = [(count, files) for files, count in spread.items()
+    wide = [(count, files) for files, count in overlap.spread.items()
             if count >= dupes.FAMILY_MIN_SHINGLES and
             len({path.split("/", 1)[0] for path in files}) > 1]
     wide.sort(key=lambda row: (-row[0], sorted(row[1])))
-    output += ["", "## Widespread blocks above the idiom owner limit", ""]
+    output += ["", "### Widespread blocks above the idiom owner limit", ""]
     for count, files in wide[:20]:
         output.append(f"- {count} shared shingles in {len(files)} files: "
                       + ", ".join(f"`{path}`" for path in sorted(files)[:5]))
     if not wide:
         output.append("_None._")
+    return output
+
+
+def render(names: dict[str, bool], roots: dict[str, Path], hub: Path, limit: int) -> str:
+    synced = {name: set() if roots[name] == hub else hub_reuse._shared_check(roots[name], hub) for name in names}
+    overlaps = list(_overlaps(names, roots, synced, hub))
+    output = ["# Owned fleet code reuse", "",
+              f"Active owned nonfork repositories scanned: {len(names)}", "",
+              ("Overlap is a refactoring lead, not a failure or proof of equal behavior. "
+               "The report cannot detect semantic copies with different token structure."), "",
+              "| language | files read | files a tool wrote, left out | cross-repository unit pairs | common idiom shingles suppressed |",
+              "| --- | ---: | ---: | ---: | ---: |"]
+    output += [f"| {o.title} | {sum(o.files.values())} | {o.left_out} | {len(o.findings)} | {o.suppressed} |" for o in overlaps]
+    output += ["", "Files per repository. This report is public, so a private repository is read for scripts only.", "",
+               "| repository | synchronized copies excluded | " + " | ".join(o.title for o in overlaps) + " |",
+               "| --- | ---: |" + " ---: |" * len(overlaps)]
+    output += [f"| {name} | {len(synced[name])} | " + " | ".join(str(o.files.get(name, "-")) for o in overlaps) + " |"
+               for name in names]
+    for overlap in overlaps:
+        output += _section(overlap, limit)
     return "\n".join(output) + "\n"
 
 

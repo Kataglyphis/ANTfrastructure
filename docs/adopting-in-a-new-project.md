@@ -1028,9 +1028,9 @@ that does not call one its tree needs:
 6. **Every consumer can measure code quality automatically** by calling
    `code-quality-report.yml@develop`. Its size, complexity and duplication reports
    are artifacts under ignored `logs/code-quality/measurements/`; broken scans fail.
-   Python files can get a reviewable safe Ruff patch through `python-refactor.yml@develop`
-   with a tracked `path` input. No workflow commits the patch. Call
-   `python-static.yml@develop` on push and pull request for uv-locked Ruff and ty
+   Python settings extend [the Ruff base](../shared/config/README.md#the-ruff-base).
+   `python-refactor.yml@develop` makes a safe Ruff patch for a tracked `path`, and no
+   workflow commits it. Call `python-static.yml@develop` on push and pull request for uv-locked Ruff and ty
    reports over tracked Python; expose its `strict` input for a manual fatal run.
 7. **Mutation recipes stay in the consumer**, but `mutation-gates.yml@develop` runs them
    with a tracked `manifest` and optional tracked `setup-script`. Missing recipes and

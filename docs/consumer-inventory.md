@@ -20,8 +20,8 @@ walked from a clean clone every time the question is asked.
 
 Two files, one workflow.
 
-The declared inventory names all 22 active repositories owned by Kataglyphis. They are the hub,
-its original eleven family consumers, seven other active projects and forks, and the three
+The declared inventory names every active repository owned by Kataglyphis: the hub, the
+[family](repository-family.md#the-repositories), other projects and forks, and the three
 onnxruntime source mirrors. Archived
 repositories are excluded because they cannot receive this live CI integration. ModelANT
 and AssetANT remain named because their release/check workflows call hub actions.
@@ -35,7 +35,7 @@ checks; a file that exists can still reject arguments or produce the wrong resul
 | The declared list of consumers and of the entry-point classes | `.github/consumers.json` |
 | The checker that clones them and grades the entry points | `linux/scripts/verify_consumer_inventory.py` |
 | The checker for active consumer CI quality calls | `linux/scripts/verify_consumer_quality_wiring.py` |
-| The shared Bash/PowerShell overlap scanner | `docs/scripts/verify_fleet_reuse.py` |
+| The family's overlap report, and the languages it reads | `docs/scripts/verify_fleet_reuse.py`, `docs/scripts/fleet_languages.py` |
 | The weekly run that produces the report | `.github/workflows/consumer-inventory.yml` |
 
 A failed weekly run **files or updates a GitHub issue** titled
@@ -66,10 +66,10 @@ python3 linux/scripts/verify_consumer_inventory.py --offline \
 directory there; `--local NAME=PATH` names one explicitly. Under `--offline` a
 consumer with neither is a **failure**, not a skip.
 
-## Fleet script reuse report
+## Fleet reuse report
 
 The same weekly workflow reads GitHub's active, owned, nonfork repository list,
-then measures Bash and PowerShell overlap across those repositories using the
+then measures the code overlap across those repositories using the
 checkouts already obtained by the inventory. It uploads
 `logs/reports/consumer-reuse.md` as a separate artifact. The script reuses the
 existing token and function readers, omits generated/vendor trees, and excludes
@@ -80,7 +80,36 @@ checkout; missing entries and broken inputs fail. Findings remain advisory.
 CI marks private repositories in that list. The scan prints no marked name.
 The run log and the integrity issue are public.
 
-To reproduce the report with sibling local checkouts, run:
+### The languages it reads
+
+Bash and PowerShell come first, with the readers of the hub-reuse check. Python, C and C++, CMake and
+JavaScript follow, one section each. `docs/scripts/fleet_languages.py` holds one row per language. A
+language is compared only with itself, so a new row moves no other number.
+
+A unit is an outermost function, or other code between two blank lines. Comments are dropped and a
+text counts as one token. So a copy under a new name and with new messages is still found.
+
+Three kinds of files stay out:
+
+- A copy that `.antfrastructure-shared.manifest` declares. It is wanted, and the drift check keeps it equal.
+- A file whose head says "do not edit". A generator wrote it.
+- The runner files that `flutter create` writes for Windows and Linux. Every app gets the same ones, and
+  Flutter offers no way to share them.
+
+The first table counts the files of the last two kinds. A private repository is read for scripts only,
+because the report is public.
+
+YAML stays out. GitHub asks every caller of a reusable workflow for its own triggers, permissions and
+`uses:` line. In a trial, seven of ten YAML pairs were such blocks, and they hid the rest. A long `run:`
+step belongs in a script, and scripts are read.
+
+The reader finds a JavaScript function by its name before the `{`: a declaration, a method, or a name with
+`=` or `:` before `function` or an arrow. An arrow function without braces is part of the block around it.
+A Python file that the running interpreter cannot parse has no units.
+
+### Run it on local checkouts
+
+With sibling checkouts, run:
 
 ```bash
 mkdir -p logs/reports
@@ -241,6 +270,22 @@ list then misses the repos it cannot see.
 
 The scan reads tracked text outside `third_party/`. It does not see a page named
 without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.
+
+## The table of who uses whom
+
+[`repository-family.md` § Who uses whom](repository-family.md#who-uses-whom) holds a table that
+`docs/scripts/family_uses.py` writes. A use is one of two things:
+
+- a submodule: the `.gitmodules` file of a checkout names the repository;
+- a release file: a tracked `*.lock` file outside `third_party/` holds a `releases/download/` address of the
+  repository. A mention in prose or in a lock file's comment does not count.
+
+The weekly run compares the table with its fresh clones. A difference fails the run and prints the new rows,
+because a consumer that changes its submodules leaves this repository's page wrong. Write the table again as the
+page says and open a pull request.
+
+The table names the repositories of the page's own list and no other. So a private repository that uses one of
+them never shows up. A listed repository without a checkout stops the script; it would have to guess that row.
 
 ## Keeping the list true
 

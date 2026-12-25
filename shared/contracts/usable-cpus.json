@@ -1,7 +1,7 @@
 {
  "_comment": "The usable CPUs a binding gives a thread rule (CON304). Oxidation review D16: the smaller of the affinity mask and the cgroup v2 cpu.max quota, in whole CPUs rounded down, at least 1. Owner decision 2026-11-25: every cpu.max from the process's own cgroup up to the root counts, and the smallest quota on that path wins, since the kernel enforces each of them.",
  "schema_version": 1,
- "events": "affinity is the count of CPUs in the process's affinity mask. cpu_max lists the text of each cpu.max from the process's own cgroup up to the root, own first, with null where the file is missing; an empty list is a process without a cgroup v2 path. Each text is `<quota> <period>` in microseconds, and a quota of max sets no limit. usable is max(1, floor(min(affinity, the smallest quota/period on the path)))",
+ "events": "affinity is the count of CPUs in the process's affinity mask. cpu_max lists the text of each cpu.max from the process's own cgroup up to the root, own first, with null where the file is missing; an empty list is a process without a cgroup v2 path. Each text is `<quota> <period>` in microseconds. A quota of max, a missing field and a period of 0 set no limit. usable is max(1, floor(min(affinity, the smallest quota/period on the path)))",
  "cases": [
   {"name": "max sets no limit",
    "affinity": 4, "cpu_max": ["max 100000"],
@@ -35,6 +35,12 @@
    "expect": {"usable": 3}},
   {"name": "the smallest quota is the smallest share of CPUs, not the smallest number",
    "affinity": 8, "cpu_max": ["150000 100000", "100000 50000"],
-   "expect": {"usable": 1}}
+   "expect": {"usable": 1}},
+  {"name": "a period of 0 sets no limit",
+   "affinity": 4, "cpu_max": ["100000 0"],
+   "expect": {"usable": 4}},
+  {"name": "a quota without a period sets no limit",
+   "affinity": 4, "cpu_max": ["200000"],
+   "expect": {"usable": 4}}
  ]
 }
