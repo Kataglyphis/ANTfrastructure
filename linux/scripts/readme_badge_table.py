@@ -58,6 +58,15 @@ RULES: tuple[tuple[str, str], ...] = (
 # A name says Release only at its head ("Fuzz · before a release" is no release); a file name anywhere.
 FILE_RULES = {0: r"\bon request\b", 1: r"\brelease\b"}
 OTHER = "Tools"
+# The hub prescribes these file names, and each workflow's own name is too long for a badge or says less.
+LABELS = {
+    "code-quality-report.yml": "Code quality",
+    "powershell-quality.yml": "PowerShell",
+    "python-refactor.yml": "Refactor preview",
+    "python-static.yml": "Python static",
+    "renovate-entrypoint.yml": "Renovate",
+    "retry-disk-refusal.yml": "Disk retry",
+}
 PLATFORM = re.compile(r"(?i)^(linux|windows|macos|android|ios|web|ci)\b")
 BUILD_TAIL = re.compile(r"(?i)^(cross )?(build|tests?)( (\+|and) tests?)?$")
 SHIELD = "https://img.shields.io/github/actions/workflow/status"
@@ -91,7 +100,9 @@ def first_rule(*texts: str, file: str = "") -> tuple[str, int]:
 
 
 def default_label(name: str, file: str, group: str) -> str:
-    """The name without a build-and-test suffix; past a platform head, the rest, except in Build."""
+    """The hub's label, or the name without a build-and-test suffix; past a platform head, the rest, except in Build."""
+    if file in LABELS:
+        return LABELS[file]
     if not name:
         stem = re.sub(r"[-_]+", " ", Path(file).stem)
         return stem[:1].upper() + stem[1:]

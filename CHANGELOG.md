@@ -26,6 +26,7 @@
 ## 2026-12-25 — Consumers stop repeating what the hub already knows
 
 - `ci-image-ref.sh --repository` prints the package without a tag. Eight GPU lanes cut it out of the full reference by hand.
+- `readme_badge_table.py` knows the badge labels of six workflows that the hub prescribes, such as Renovate and Disk retry. A repository can drop its rows for them; a row it still has works as before.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
