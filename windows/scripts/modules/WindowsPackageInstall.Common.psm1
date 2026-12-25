@@ -96,21 +96,48 @@ function Get-MsiFolderProperty([string]$Msi) {
     return $names[0]
 }
 
+function Get-MsiPropertyValue([string]$Msi, [string]$Name) {
+    return @(Get-MsiRow -Path $Msi -Query "SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = '$Name'")[0][0]
+}
+
+# The product codes Windows Installer has installed under one upgrade code.
+function Get-RelatedProductCode([string]$UpgradeCode) {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    try { @($installer.RelatedProducts($UpgradeCode)) }
+    finally { $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer) }
+}
+
+# Windows knows both builds by their upgrade code, and -Msi alone must be left under it.
+function Assert-MsiReplaced([string]$Msi, [string]$Previous) {
+    $upgrade, $before = $Msi, $Previous | ForEach-Object { Get-MsiPropertyValue $_ 'UpgradeCode' }
+    if ($before -ne $upgrade) { throw "its upgrade code is $upgrade, and $before in $(Split-Path -Leaf $Previous)" }
+    $installed = @(Get-RelatedProductCode $upgrade)
+    if ($installed.Count -ne 1 -or $installed[0] -ne (Get-MsiPropertyValue $Msi 'ProductCode')) {
+        throw "it did not replace $(Split-Path -Leaf $Previous): $($installed.Count) builds are installed"
+    }
+}
+
 function Assert-MsiInstall {
     <#
     .SYNOPSIS
         Installs the one MSI -Msi matches, runs -Check with its folder, removes it, and throws if a step failed or anything stayed.
     .DESCRIPTION
         The folder has a space in its name, as Program Files has.
+    .PARAMETER PreviousMsi
+        Another build of the product, older or of the same version, which is installed first and which -Msi must replace.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][scriptblock]$Check)
+    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][scriptblock]$Check, [string]$PreviousMsi = '')
     $path = Resolve-InstallPackage $Msi
+    $previous = if ($PreviousMsi) { Resolve-InstallPackage $PreviousMsi } else { '' }
     $work = New-TemporaryDirectory 'msi install '
     $root = Join-Path $work 'app'
-    $install = '/i', "`"$path`"", "$(Get-MsiFolderProperty $path)=`"$root`""
-    Invoke-Msiexec -ArgumentList $install -Log (Join-Path $work 'install.log')
+    foreach ($build in @($previous, $path).Where({ $_ })) {
+        $install = '/i', "`"$build`"", "$(Get-MsiFolderProperty $build)=`"$root`""
+        Invoke-Msiexec -ArgumentList $install -Log (Join-Path $work 'install.log')
+    }
     Complete-InstallCheck -Package $path -Step @(
+        { if ($previous) { Assert-MsiReplaced -Msi $path -Previous $previous } }
         { & $Check $root }
         { Invoke-Msiexec -ArgumentList '/x', "`"$path`"" -Log (Join-Path $work 'uninstall.log') }
         { Assert-NothingLeft -Root $root }

@@ -83,13 +83,19 @@ exit "$KG_APP_EXIT"
 
     # Runs one check on stand-in packages; returns the installer calls, the program's report, the output and the refusal.
     function Invoke-InstallCase([scriptblock]$Body, [hashtable]$Case = @{}) {
-        $script:Case = @{ InstallExit = 0; RemoveExit = 0; Left = ''; NoProgram = $false; AppExit = 0; AppWait = 0; Throwaway = $true; Packages = @('App 1.0.pkg'); Signed = $true; Folders = @('ProgramFiles6432Folder', 'INSTALL_ROOT') }
+        $script:Case = @{ InstallExit = 0; RemoveExit = 0; Left = ''; NoProgram = $false; AppExit = 0; AppWait = 0; Throwaway = $true; Packages = @('App 1.0.pkg'); Signed = $true; Folders = @('ProgramFiles6432Folder', 'INSTALL_ROOT')
+            UpgradeCode = @{ 'App 1.0.pkg' = '{U}'; 'Old 1.0.pkg' = '{U}' }; Installed = @('{APP}') }
         foreach ($key in $Case.Keys) { $script:Case[$key] = $Case[$key] }
         $script:Calls = [Collections.Generic.List[string]]::new()
         $script:Root = ''
         Mock -ModuleName $script:Module Start-Process { Invoke-StandInInstaller -FilePath $FilePath -ArgumentList $ArgumentList }
         Mock -ModuleName $script:Module Test-ThrowawaySystem { $script:Case.Throwaway }
-        Mock -ModuleName $script:Module Get-MsiRow { foreach ($name in $script:Case.Folders) { , @($name) } }
+        Mock -ModuleName $script:Module Get-MsiRow {
+            if ($Query -match "'ProductCode'") { return , @('{APP}') }
+            if ($Query -match "'UpgradeCode'") { return , @($script:Case.UpgradeCode[(Split-Path -Leaf $Path)]) }
+            foreach ($name in $script:Case.Folders) { , @($name) }
+        }
+        Mock -ModuleName $script:Module Get-RelatedProductCode { if ($UpgradeCode -eq '{U}') { $script:Case.Installed } }
         $script:SignedCopy = $script:Added = ''
         Set-StandInAppx
         Invoke-InTestDir { param($dir)
@@ -172,6 +178,39 @@ Describe 'the check of an installed MSI' {
         Assert-Match 'the end of the log' $run.Output
         Assert-Equal 1 $run.Calls.Count 'a failed install is neither checked nor removed'
         Assert-Match 'msiexec /x .* exited 1605' (Invoke-InstallCase $script:Body.MSI @{ RemoveExit = 1605 }).Failure
+    }
+}
+
+Describe 'the check of an MSI over another build' {
+    BeforeAll {
+        $script:Over = { param($package)
+            $folder = Split-Path -Parent $package
+            Assert-MsiInstall -Msi "$folder/App*.pkg" -PreviousMsi "$folder/Old*.pkg" -Check $script:Start
+        }
+        $script:Builds = @{ Packages = @('App 1.0.pkg', 'Old 1.0.pkg') }
+    }
+
+    It 'installs the previous build first, both into one folder, and passes when Windows knows the new one alone' {
+        $run = Invoke-InstallCase $script:Over $script:Builds
+        Assert-Equal '' $run.Failure
+        Assert-Equal 3 $run.Calls.Count
+        $folder = [regex]::Escape($run.Root)
+        Assert-Match "/i `".*Old 1\.0\.pkg`" INSTALL_ROOT=`"$folder`" " $run.Calls[0]
+        Assert-Match "/i `".*App 1\.0\.pkg`" INSTALL_ROOT=`"$folder`" " $run.Calls[1]
+        Assert-Equal '--check' $run.Report[0]
+    }
+
+    It 'refuses a build that lands beside the previous one, or leaves only that' {
+        foreach ($installed in @('{OLD}', '{APP}'), @('{OLD}'), @()) {
+            $run = Invoke-InstallCase $script:Over ($script:Builds + @{ Installed = $installed })
+            Assert-Equal "App 1.0.pkg: it did not replace Old 1.0.pkg: $($installed.Count) builds are installed" $run.Failure
+        }
+        Assert-Equal '' (Invoke-InstallCase $script:Body.MSI @{ Installed = @('{OLD}', '{APP}') }).Failure 'a first install replaces nothing'
+    }
+
+    It 'refuses a build with another upgrade code, which could never replace it' {
+        $run = Invoke-InstallCase $script:Over ($script:Builds + @{ UpgradeCode = @{ 'App 1.0.pkg' = '{U}'; 'Old 1.0.pkg' = '{V}' } })
+        Assert-Equal 'App 1.0.pkg: its upgrade code is {U}, and {V} in Old 1.0.pkg' $run.Failure
     }
 }
 

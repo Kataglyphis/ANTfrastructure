@@ -55,6 +55,8 @@ Assert-NsisInstall -Setup ./dist/windows-x64/packages/*-setup.exe -Upgrade -Chec
   space in its name; Windows chooses the folder of an MSIX.
 - A failed check still uninstalls. The error then names every problem.
 - `-Upgrade` runs the setup and the check again over the first install.
+- `-PreviousMsi` names another build of the MSI's product, such as the released one. The check installs it first, and
+  fails unless `-Msi` replaces it.
 - An MSI must have one public folder directly under Program Files, such as `INSTALL_ROOT`.
 - `Invoke-Msiexec` runs one silent `msiexec` with a log. `Get-MsiRow` reads an MSI's tables.
 
