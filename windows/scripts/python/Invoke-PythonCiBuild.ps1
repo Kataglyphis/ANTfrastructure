@@ -52,7 +52,6 @@ param(
     [string]$PackagingPythonVersion = '',
     [string[]]$DataLocks = @(),
     [string]$LogDir = 'logs',
-    [switch]$EnablePySpy,
     [switch]$StopOnError,
     [string]$StaticAnalysisScript = (Join-Path $PSScriptRoot 'Invoke-CiStaticAnalysis.ps1'),
     [string]$PackagingScript = (Join-Path $PSScriptRoot 'Invoke-CiPackaging.ps1'),
@@ -89,10 +88,14 @@ $uv = @{ CommandRunner = $script:UvCommandRunner; LogInfo = $script:UvLogInfo; L
 $tracker = [System.Collections.Generic.List[string]]::new()
 $PackageName = Get-PyprojectPackageName -RepoRoot $repoRoot -Default $PackageName
 
-# A demo is a profiling showcase, not a gate: it logs "skipped", as on the Linux lane.
-function Invoke-BenchDemo([string]$Label, [string[]]$Arguments) {
-    $code = Invoke-BuildExternal -Context $context -File 'uv' -Parameters (@('run') + $Arguments) -IgnoreExitCode
-    if ($code -ne 0) { Write-BuildLogWarning -Context $context -Message "$Label skipped (exit $code)" }
+# Only the Linux lane gates on the benchmarks; here a failure is a warning.
+function Invoke-BenchSuite {
+    if (-not (Test-Path -LiteralPath 'bench' -PathType Container)) {
+        Write-BuildLog -Context $context -Message 'No bench/ directory; benchmark suite skipped'
+        return
+    }
+    $code = Invoke-BuildExternal -Context $context -File 'uv' -Parameters @('run', 'pytest', 'bench/') -IgnoreExitCode
+    if ($code -ne 0) { Write-BuildLogWarning -Context $context -Message "pytest bench/ exited $code; the Linux lane gates on it" }
 }
 
 function Invoke-TestLeg([string]$Version, [string]$Extras) {
@@ -113,12 +116,7 @@ function Invoke-TestLeg([string]$Version, [string]$Extras) {
                 "--cov-report=xml:$out/coverage-$Version.xml", "--junitxml=$out/report-$Version.xml",
                 "--html=$out/pytest-report-$Version.html", '--self-contained-html', '--md-report', '--md-report-verbose=1',
                 '--md-report-output', "$out/pytest-report-$Version.md")) | Out-Null
-        Invoke-BenchDemo 'demo_cprofile.py' @('python', 'bench/demo_cprofile.py')
-        Invoke-BenchDemo 'demo_line_profiler.py' @('python', 'bench/demo_line_profiler.py')
-        if ($EnablePySpy) {
-            Invoke-BenchDemo 'py-spy profiling' @('py-spy', 'record', '--rate', '200', '--duration', '45', '-o', "$out/profile.svg", '--', 'python', 'bench/demo_py_spy.py')
-        }
-        Invoke-BenchDemo 'benchmark tests' @('pytest', 'bench/demo_pytest_benchmark.py')
+        Invoke-BenchSuite
     } finally {
         Remove-UvProjectEnvironment -EnvPath $envPath -LogInfo $script:UvLogInfo -LogWarning $script:UvLogWarning
     }

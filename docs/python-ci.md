@@ -181,7 +181,7 @@ Suite: `test-ci-image-leg.sh`. DocumANTation's `linux-x64.yml` runs its checks t
 Benchmarks are a real gate: each leg runs `pytest bench/` when `bench/` exists and fails on its
 failure, and a missing `bench/` prints that the suite was skipped. Name the benchmark file in the
 consumer's pytest `python_files`, because `pytest bench/` collecting nothing exits 5 and fails the
-leg. The profiling demos around it stay best-effort. Suite: `test-python-ci-bench.sh`.
+leg. Suite: `test-python-ci-bench.sh`.
 
 Pass `test-extras` (comma list) so every leg syncs only those extras: a riscv64 leg wants `test`,
 because the full set builds wheels from source under emulation. See
@@ -232,7 +232,7 @@ ships wheels only there.
 
 **The test legs start from the image's uv cache seed.** `ci_tests.sh` copies
 `PYTHON_UV_CACHE_SEED` into uv's cache before its first sync, so the wheels the app lock's `test`
-extra would build under QEMU (numpy, matplotlib, contourpy, pillow, line-profiler, psutil, pyyaml:
+extra would build under QEMU (numpy, matplotlib, contourpy, pillow, psutil, pyyaml:
 108 min on 2026-10-07) are already built, for the `X.Y` leg and, since CON110, the `X.Yt` one
 ([`consumer-image-contract.md` § The riscv64 uv cache seed](consumer-image-contract.md#the-riscv64-uv-cache-seed)).
 It covers the lock of the OrchestrANT commit the image was built from; a package the consumer's
@@ -277,11 +277,9 @@ idea: [Protect source code](https://art-vasilyev.github.io/posts/protecting-sour
 `python -m zipfile --extract <WHEEL> <TARGET_DIR>` shows what one holds, and
 `pip debug --verbose` lists the tags the interpreter accepts.
 
-**The tools in the `test` extras:** [ty](https://github.com/astral-sh/ty) (types),
-[ruff](https://github.com/astral-sh/ruff) (lint and format), [uv](https://github.com/astral-sh/uv)
-(environments and locks), [py-spy](https://github.com/benfred/py-spy) (sampling profiler),
-[line_profiler](https://github.com/pyutils/line_profiler) and
-[pytest-benchmark](https://github.com/ionelmc/pytest-benchmark).
+The tools in the `test` extras: [ty](https://github.com/astral-sh/ty) (types),
+[ruff](https://github.com/astral-sh/ruff) (lint and format) and [uv](https://github.com/astral-sh/uv)
+(environments and locks).
 
 Both Python consumer drivers already run `ty check` as a required gate beside Ruff. The
 consumer's `uv.lock` selects ty's exact version; the hub's separate preflight uses
@@ -632,7 +630,7 @@ with `-RepoRoot` set to the mount. The driver runs the Linux lane's four steps, 
 `logs\build-windows-*.log` and `logs\build-summary-*.json`:
 
 1. **pytest per leg**, each leg in its own venv, synced `--locked` when `uv.lock` exists. The
-   `bench/` demos log `skipped` instead of failing. A leg with no extras of its own that
+   benchmarks in `bench/` only warn here; the Linux lane gates on them. A leg with no extras of its own that
    `EXPERIMENTAL_PYTHON_VERSIONS` lists (default: the pin's X.Yt) may fail without failing the run.
    Leg selection and its per-leg failure policy run in one helper; the settings fixture checks
    the selected legs, extras and test invocation together.
@@ -672,7 +670,6 @@ parameter on the command line wins; a key that is no parameter fails the run.
 | `StaticAnalysisPythonVersion`, `PackagingPythonVersion` | `static-analysis-python-version`, `packaging-python-version` | the pin |
 | `ExtraPaths`, `BanditExcludes` | `STATIC_ANALYSIS_EXTRA_PATHS`, `BANDIT_EXCLUDES` | § The static-analysis knobs |
 | `DataLocks` | the repo's `ci_packaging.sh` wrapper | nothing is fetched |
-| `EnablePySpy` | — | no py-spy demo |
 
 To run it by hand, start it from the repo root inside `:winamd64`:
 `pwsh -File third_party\ANTfrastructure\windows\scripts\python\Invoke-PythonCiBuild.ps1`. Test:
@@ -741,8 +738,8 @@ summary; a failed test or proof, or no passing test, fails the job. With `arm64-
 
 **What fails the stage:** a locked package with no `win_arm64` wheel for a leg and no pure build. uv
 builds it with the host interpreter and refuses the result. Keep it off ARM64 with a marker,
-`"<pkg>; platform_machine != 'ARM64'"` (Linux aarch64 reports `aarch64`), as WebDavClient does for
-py-spy and line_profiler, or give the image its wheel (`Build-TargetSdistWheel.ps1`).
+`"<pkg>; platform_machine != 'ARM64'"` (Linux aarch64 reports `aarch64`), or give the image its wheel
+(`Build-TargetSdistWheel.ps1`).
 
 **A release** that collects `*.whl` from every upload must skip the stage
 (`--skip python-windows-arm64-stage`): its two interpreters carry ensurepip's pip wheel.

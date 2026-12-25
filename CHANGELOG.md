@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The Python lanes no longer start the template's demos
+
+- Each test leg started four profiling demos and a `py-spy` record. OrchestrANT and WebDavClient dropped those files.
+- The Windows lane runs `pytest bench/` as the Linux one does, and only warns when it fails. It ran two demos before.
+
 ## 2026-12-25 — The images' `cxxbridge` follows OxidANT's lock
 
 - `CXXBRIDGE_CMD_VERSION` is 1.0.206. It stood one version behind, so Corrosion built its own in every fresh tree.
