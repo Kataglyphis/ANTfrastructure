@@ -33,7 +33,7 @@ trap 'rm -rf "${_work}"' EXIT
 # _conv_code <tree> <allow body>: the gate's modules and that allow file, without consumers.json.
 _conv_code() {
   local mod
-  for mod in verify_workflow_conventions.py workflow_ref_checks.py workflow_trigger_checks.py; do
+  for mod in verify_workflow_conventions.py workflow_gpu_checks.py workflow_ref_checks.py workflow_trigger_checks.py; do
     install -D -m 0644 "${SCRIPTS}/${mod}" "$1/linux/scripts/${mod}"
   done
   printf '%s\n' "$2" > "$1/linux/scripts/workflow-conventions.allow"
@@ -424,7 +424,7 @@ t_assert_eq "1" "$(t_rc _conv "${d}")" \
   "unarmed is exactly when an unreadable workflow would otherwise pass as clean"
 _out="$(t_out _conv "${d}")"
 t_assert_contains "${_out}" "[parse]"
-t_assert_contains "${_out}" "NONE of the nine conventions was graded over it"
+t_assert_contains "${_out}" "NONE of the ten conventions was graded over it"
 
 t_case "a root with no .github refuses rather than reporting green over nothing"
 empty="$(mktemp -d "${_work}/empty.XXXXXX")"

@@ -1,0 +1,82 @@
+[
+ {
+  "id": "workflow-lint.gpu-candidate-name",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "not CANDIDATE.fullmatch(call.candidate):",
+  "replace": "not call.candidate:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "the clean host or the hand command finds no candidate under another name, hours after the build"
+ },
+ {
+  "id": "workflow-lint.gpu-release-name",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "        if taken:\n",
+  "replace": "        if False:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a job that uploads a package under a release's name ships it without a check on a GPU"
+ },
+ {
+  "id": "workflow-lint.gpu-release-needs",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "        if promotion not in needs:\n",
+  "replace": "        if False:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a release that does not wait for the promotion ships without its GPU packages"
+ },
+ {
+  "id": "workflow-lint.gpu-release-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "if f\"needs.{need}.result == 'success'\" not in asked]",
+  "replace": "if f\"needs.{need}.result\" not in asked]",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a condition of its own lets a release go on after a failed promotion"
+ },
+ {
+  "id": "workflow-lint.gpu-release-every-need",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "for need in needs if f\"needs.",
+  "replace": "for need in [promotion] if f\"needs.",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "with !cancelled() a lane that the condition forgets can fail, and the release goes on"
+ },
+ {
+  "id": "workflow-lint.gpu-release-dry-run",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "(?<!inputs\\.dry-run && )needs",
+  "replace": "(?<!inputs\\.dry-run && )(?!)needs",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a promotion that a red GPU lane skipped would count as one that a dry run left out"
+ },
+ {
+  "id": "workflow-lint.gpu-release-own-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "asked = condition(root / call.rel, job[\"if\"][1])",
+  "replace": "asked = (root / call.rel).read_text(encoding=\"utf-8\")",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "another job's condition with the same words says nothing about the release"
+ },
+ {
+  "id": "workflow-lint.gpu-receipt-inputs",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    if filing != [wanted]:\n",
+  "replace": "    if not filing:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a dropped input loses the results that the owner's check found"
+ },
+ {
+  "id": "workflow-lint.gpu-scripts",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "and not (root / word).is_file():",
+  "replace": "and False:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "the owner would find out on their own machine that the check is missing"
+ },
+ {
+  "id": "workflow-lint.gpu-groups",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "\"github.ref\", \"matrix.variant\")",
+  "replace": "\"github.ref\")",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "two variants in one group cancel each other, and the candidate of the first never appears"
+ }
+]

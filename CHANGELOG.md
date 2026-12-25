@@ -154,6 +154,10 @@
   ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
   the evidence of a run by hand.
 - No job waits for a self-hosted runner any more ([decision](docs/decisions.md)). The older actions keep working.
+- The workflow lint gains `gpu-packages`: in a repository with that file, the workflows must use its names, only the
+  promotion may upload what a release collects, and the release must ask for the success of every job that it needs
+  ([what it compares](docs/gpu-hand-receipts.md#what-the-lint-compares)).
+- `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
 - `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
 
 ## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime

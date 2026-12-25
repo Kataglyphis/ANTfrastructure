@@ -3,7 +3,7 @@
 set -u
 # shellcheck source=linux/scripts/tests/test-harness.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-harness.sh"
-# test-deps: shared/python/*.py shared/contracts/gpu-variants.json linux/scripts/ci-image-ref.sh linux/scripts/verify_workflow_conventions.py .github/workflows/gpu-*.yml .github/workflows/*clean-host.yml .github/actions/upload-gpu-candidate/action.yml docs/gpu-hand-*
+# test-deps: shared/python/*.py shared/contracts/gpu-variants.json linux/scripts/ci-image-ref.sh linux/scripts/verify_workflow_conventions.py linux/scripts/workflow_*.py .github/workflows/gpu-*.yml .github/workflows/*clean-host.yml .github/actions/upload-gpu-candidate/action.yml docs/gpu-hand-*
 tests="${_T_SCRIPTS}/../../shared/python/tests"
 python_test() { t_assert_ok "${PREFLIGHT_PYTHON:-python3}" "${tests}/$1"; }
 
@@ -27,6 +27,8 @@ _section_receipts() {
 _section_workflows() {
   t_case 'the workflows ask for the names that the others upload, and stage before they publish'
   python_test test_gpu_release_workflows.py
+  t_case "the workflow lint holds a repository's own workflows to its package list"
+  python_test test_workflow_gpu_packages.py
   t_case "the promotion lists only this workflow's receipts for this package"
   t_assert_ok node "${tests}/test_gpu_promote_receipt_list.js"
 }

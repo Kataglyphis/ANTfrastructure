@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-producer-listing-wait",
+  "target": ".github/actions/resolve-gpu-producer/action.yml",
+  "find": "tries = 10; tries > 0",
+  "replace": "tries = 1; tries > 0",
+  "test": "node shared/python/tests/test_resolve_gpu_producer_action.js",
+  "why": "GitHub lists a large upload late, so the clean host would fail right after the last build"
+ }
+]

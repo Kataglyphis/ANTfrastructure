@@ -274,11 +274,11 @@ handed, its status folded into the one `WORKFLOW LINT` verdict. Baseline
 `linux/scripts/workflow-conventions.allow`, suite
 `linux/scripts/tests/test-workflow-lint.sh`.
 
-**Why it exists.** Nine rules the fleet agreed on, each enforced by nobody:
+**Why it exists.** Ten rules that nobody enforced:
 
 | convention | how it was transmitted | why the backlog is what it is |
 | --- | --- | --- |
-| no `*-latest` runner label | restated in **seven** workflow headers | the one already clean fleet-wide, which is why it is enforced from day one with no knob |
+| no `*-latest` runner label | restated in **seven** workflow headers | already clean fleet-wide, so enforced from day one |
 | job-level `timeout-minutes` | nowhere but the jobs that happen to have one | worst in `BeschleunigerBallett/.github/workflows/reusable-linux.yml` (then `Linux.yml`), whose own comments price two lanes at ~25 minutes each and the whole run at 2h13m, then warn about "the 6-hour job cap" every one of its jobs is left sitting under |
 | a `permissions:` block | nowhere | included `jotrockenmitlocken`'s `web.yml` (then `dart.yml`), which consumes 14 distinct secrets and ran four FTP deploys on the repository default token until it declared `permissions: contents: read` on 2026-09-14 |
 | `if-no-files-found: error` | nowhere | includes the release-package uploads — the artifacts a tag actually ships, which is where an empty upload is worst |
@@ -287,6 +287,7 @@ handed, its status folded into the one `WORKFLOW LINT` verdict. Baseline
 | `push-scope`: `on: push` names branches or tags | [the tiers](ci-build-triggers.md#the-tiers) | no census |
 | `concurrency`: a push or pull request workflow has a group, top-level or on every job; a `submodule-pins.yml` caller never cancels on `develop` | the same | other triggers exempt |
 | `hub-ref`: hub calls stay at `develop` | [the directive](consumer-workflow-refs.md) | nine pins |
+| `gpu-packages`: workflows follow `.github/gpu-packages.json` | [the page](gpu-hand-receipts.md#what-the-lint-compares) | replaces four repositories' own tests |
 
 The counts live once, as the CENSUS rows of
 `linux/scripts/workflow-conventions.allow`, where the gate checks them.
@@ -304,7 +305,7 @@ fix. So this follows the ramp in `lint-env-knobs.sh`: the three checks with a
 backlog **report and pass** until `WORKFLOW_CONVENTIONS_GATE` arms them. That
 variable takes `1`, `all`, or a comma-separated list, so a repository can clear
 one convention at a time. `0`, `off`, `no`, `none`, `false` or empty disarms
-them again. `runner-ban`, `run-filter`, `push-scope`, `concurrency` and `hub-ref` are armed always. `preflight.sh` runs the gate with
+them again. Every other check but `sha-pin` is armed always. `preflight.sh` runs the gate with
 `permissions` and `job-timeout` armed, the way it runs `lint-env-knobs.sh` with
 `KNOB_GATE=1`. This repo is measured clean of both, `job-timeout` included, so
 a workflow added here without a `permissions:` block, or a job without

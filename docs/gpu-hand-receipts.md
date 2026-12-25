@@ -86,6 +86,20 @@ python3 -I third_party/ANTfrastructure/shared/python/gpu_packages.py matrix nvid
 You can ask for `all`, a vendor, `VENDOR-ARCH` or one variant's name. In a job the command also writes the output
 `matrix`. Each row has the names above, the variant's facts, a hosted runner and the size limits of the archive.
 
+### What the lint compares
+
+The workflow lint compares your workflows with this file. Its rule `gpu-packages` fails when:
+
+- the file is wrong, or a script that it names is not there
+- an upload or a clean-host call gives the candidate another name
+- two variants, branches or calls share a job's concurrency group, so one would cancel the other
+- another job than the promotion uploads something under a name that a release collects
+- a release does not wait for the promotion, or its `if:` forgets one of the jobs that it needs, or it takes a skipped
+  promotion outside a dry run
+- your `gpu-receipt.yml` does not hand on its inputs
+
+So a repository tests only its own checks.
+
 ## Upload a candidate
 
 The build's last step is the upload. Here `select` is a small job that has the matrix and

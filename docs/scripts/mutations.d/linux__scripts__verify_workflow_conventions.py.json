@@ -66,8 +66,8 @@
  {
   "id": "workflow-lint.tier-checks-always-armed",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
-  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"hub-ref\"})",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\", \"gpu-packages\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"hub-ref\", \"gpu-packages\"})",
   "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
   "why": "the two checks have no census, so unarmed they would report and pass for ever"
  },
@@ -82,9 +82,17 @@
  {
   "id": "workflow-lint.hub-ref-always-armed",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
-  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\", \"gpu-packages\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"gpu-packages\"})",
   "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
   "why": "the rule has no census row, so unarmed it would report and pass in every consumer"
+ },
+ {
+  "id": "workflow-lint.gpu-packages-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\", \"gpu-packages\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "unarmed, the rule reports and passes, and a package ships without its receipts"
  }
 ]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Nine fleet workflow conventions (the CHECKS below), asserted, with workflow_trigger_checks.py and workflow_ref_checks.py.
+"""Ten fleet workflow conventions (the CHECKS below), asserted, with the three workflow_*_checks.py modules.
 
 Usage: verify_workflow_conventions.py [<consumer root>]; see docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 Not covered: what a pinned SHA contains, actions fetched inside run: blocks, and container image digests.
@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Never, TypeAlias
 
+from workflow_gpu_checks import check_gpu_packages
 from workflow_ref_checks import hub_ref_fault, sha_pin_fault
 from workflow_trigger_checks import check_concurrency, check_push_scope
 
@@ -26,11 +27,11 @@ ALLOW = HERE / "workflow-conventions.allow"
 CONSUMERS = HUB_ROOT / ".github" / "consumers.json"
 
 CHECKS = ("runner-ban", "job-timeout", "permissions", "artifact-error", "sha-pin", "run-filter", "push-scope",
-          "concurrency", "hub-ref")
+          "concurrency", "hub-ref", "gpu-packages")
 # Pseudo-check for an unreadable file: never ramped, counted or excused, since nothing graded it.
 PARSE = "parse"
 # Armed with no knob: measured clean, a silent never-trigger, a held runner slot, or a hub ref that never moves again.
-ALWAYS_ARMED = frozenset({"runner-ban", "run-filter", "push-scope", "concurrency", "hub-ref"})
+ALWAYS_ARMED = frozenset({"runner-ban", "run-filter", "push-scope", "concurrency", "hub-ref", "gpu-packages"})
 # Checks that grade triggers and jobs, which a composite action has none of.
 WORKFLOW_ONLY = frozenset({"job-timeout", "permissions", "run-filter", "push-scope", "concurrency"})
 # Advisory without a census row: armed only by the repositories measured clean of it.
@@ -646,24 +647,24 @@ def workflow_names(root: Path, files: list[Path]) -> list[str]:
 
 
 def collect(root: Path, files: list[Path]) -> list[Finding]:
-    findings = []
+    findings, documents = [], {}
     WORKFLOW_NAMES[:] = workflow_names(root, files)
     for path in files:
         rel = path.relative_to(root).as_posix()
         try:
-            doc = load_yaml(path)
+            doc = documents[rel] = load_yaml(path)
         except ParseError as exc:
             findings.append((rel, PARSE, "-", 0,
                              (f"cannot be read by this gate ({exc}), so NONE of the "
-                              "nine conventions was graded over it")))
+                              "ten conventions was graded over it")))
             continue
         # A composite action has no jobs, permissions or triggers, so only the step-shaped checks apply.
         is_action = rel.startswith(".github/actions/")
-        for name in CHECKS:
+        for name, checker in CHECKERS.items():
             if is_action and name in WORKFLOW_ONLY:
                 continue
-            findings.extend(CHECKERS[name](rel, doc))
-    return findings
+            findings.extend(checker(rel, doc))
+    return findings + check_gpu_packages(root, documents)
 
 
 def grade_findings(
