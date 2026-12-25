@@ -126,6 +126,13 @@ Describe 'guard-destructive-deletes: no false positives on reading about deletes
         Assert-Equal 'allow' (Get-GuardDecision -Tool 'Bash' -Command 'git rm --cached windows/out/stale.log')
     }
 
+    It 'reads ri as a delete only where it is a command, not where it is an option' {
+        Assert-GuardDecision 'allow' 'Bash: grep -ri todo /c/Users/jonas/notes', 'Bash: grep -ri todo src/*'
+        Assert-GuardDecision 'deny' 'PowerShell: ri C:\Users\jonas\notes -Recurse', 'PowerShell: gci C:\Users\jonas\notes|ri -Force',
+            'PowerShell: cd C:\Users\jonas;ri notes -Recurse', 'PowerShell: & {ri C:\Windows\x}'
+        Assert-GuardDecision 'ask' 'PowerShell: ri out\logs -Recurse'
+    }
+
     It 'stays silent on an ordinary build invocation' {
         $c = 'pwsh -NoProfile -ExecutionPolicy Bypass -File windows\build.ps1 -Gpu -Stages media,final'
         Assert-Equal 'allow' (Get-GuardDecision -Tool 'PowerShell' -Command $c)

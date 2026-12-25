@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — the delete guard no longer reads `grep -ri` as a delete
+
+- `guard-destructive-deletes.ps1` counts `ri` only as a command of its own, not as an option behind a dash. A test holds
+  both sides: the search passes, and `ri` after a pipe, a semicolon or a brace is still stopped.
+
 ## 2026-12-25 — the profile's front page keeps its own shape
 
 - `readme-structure.census` holds rows for Kataglyphis: three paragraphs before the first section and six sections of its
