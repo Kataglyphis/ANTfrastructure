@@ -39,10 +39,6 @@ Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable
 
 - [ ] **SH4** [S ★] AccelerANTgine's test-only `kataglyphis_sha256.h` goes to `shared/native/` once a second consumer
       needs a digest.
-- [ ] **SH5** [S ★] Drop the eight `*-native` rows of `shared/config/shared-assets.manifest`. First AccelerANTgine and
-      BeschleunigerBallett link `kataglyphis_native_headers` and delete their copies. With the rows go their part of
-      `test-shared-config-sync.sh` and of the manifest's recipes, and `shared/config/README.md` hands its paragraphs on
-      the headers to `shared/native/README.md`.
 - **Not shared, by decision 2026-12-07:** the logging setup. AccelerANTgine's is a library logger with a sink and a
   C ABI, BeschleunigerBallett's an application's spdlog setup; they share no code worth one owner.
 

@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +22,8 @@ WRAPPERS = (
     Path("scripts/renovate-local.sh"),
 )
 HUB_DRIVER = Path("linux/scripts/renovate-local.sh")
+# A bare name starts the WSL launcher on Windows, which wins over the bash on PATH.
+BASH = shutil.which("bash") or "bash"
 CALLER_WORKFLOW = Path(".github/workflows/renovate-entrypoint.yml")
 WORKFLOW_REF = "Kataglyphis/ANTfrastructure/.github/workflows/renovate-entrypoint.yml@develop"
 
@@ -95,7 +98,7 @@ def help_errors(root: Path, wrapper: Path) -> list[str]:
     env["KATAGLYPHIS_REPO_ROOT"] = str(root)
     try:
         help_result = subprocess.run(
-            ["bash", str(root / wrapper), "--help"],
+            [BASH, str(root / wrapper), "--help"],
             cwd=root,
             env=env,
             check=False,
@@ -120,7 +123,7 @@ def wrapper_errors(root: Path, hub: bool) -> list[str]:
         return ["exactly one tracked Renovate wrapper/driver is required at " + ", ".join(map(str, candidates))]
     wrapper = available[0]
     try:
-        syntax = subprocess.run(["bash", "-n", str(root / wrapper)], check=False, capture_output=True, text=True)
+        syntax = subprocess.run([BASH, "-n", str(root / wrapper)], check=False, capture_output=True, text=True)
     except OSError as exc:
         return [f"{wrapper} cannot run Bash syntax check: {exc}"]
     errors: list[str] = []

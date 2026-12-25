@@ -40,14 +40,6 @@
   "why": "A packaged runtime helper remains byte-identical to its owning source, including header content."
  },
  {
-  "id": "lib.ort-plugin-native-exact-native-asset",
-  "target": "shared/config/shared-assets.manifest",
-  "find": "ort-plugin-registration-native | shared/native/ort_plugin_eps.hpp | runtime_support/ort_plugin_eps.hpp | exact |",
-  "replace": "ort-plugin-registration-native | shared/native/ort_plugin_eps.hpp | runtime_support/ort_plugin_eps.hpp | body |",
-  "test": "bash linux/scripts/tests/test-shared-config-sync.sh",
-  "why": "A consumer native header remains byte-identical to its canonical source, including its directives."
- },
- {
   "id": "lib.ort-plugin-rust-exact-copy",
   "target": "shared/config/shared-assets.manifest",
   "find": "ort-plugin-registration-rust | shared/rust/ort_plugin_eps.rs | runtime_support/ort_plugin_eps.rs | exact |",

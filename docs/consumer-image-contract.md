@@ -1425,8 +1425,8 @@ provider list overrides providers already attached through session options. The
 warns about this precedence. MIGraphX registration itself queries HIP devices, so a
 GPU-less CPU path must not claim successful registration merely from module presence.
 
-The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
-`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+The native owner is `shared/native/ort_plugin_eps.hpp`, behind
+[one CMake target](../shared/native/README.md#using-them). Include the owning runtime's C API header and
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
