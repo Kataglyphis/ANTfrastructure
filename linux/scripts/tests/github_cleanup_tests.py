@@ -4,6 +4,7 @@
 
 import contextlib
 import datetime as dt
+import http.client
 import io
 import pathlib
 import sys
@@ -42,7 +43,8 @@ class Fake:
     """Answers like GitHub: pages, search windows and deletes that land."""
 
     def __init__(self):
-        self.deleted, self.left, self.refuse = [], 5000, {}
+        self.deleted, self.left, self.refuse, self.drops, self.waits = [], 5000, {}, 0, []
+        self.sleep = self.waits.append
         self.repos = [row("Fam"), row("Fork", fork=True), row("Old", archived=True), row("onnxruntime")]
         self.runs, self.artifacts, self.caches = [], [], []
         self.pulls = [{"number": 7, "head": {"ref": "reviewed"}}]
@@ -57,6 +59,9 @@ class Fake:
 
     def call(self, method, path, body=None):
         if method == "DELETE":
+            if self.drops:
+                self.drops -= 1
+                raise http.client.RemoteDisconnected("dropped")
             if path in self.refuse:
                 raise urllib.error.HTTPError(path, self.refuse[path], "refused", Message(), None)
             self.deleted.append(path.removeprefix(FAM))
@@ -161,7 +166,15 @@ class Cleanup(unittest.TestCase):
         self.hub.refuse = {f"{FAM}/actions/runs/1": 403}
         self.sweep()
         self.assertEqual(1, self.rc)
-        self.assertIn("answered HTTP 403", self.err)
+        self.assertIn("failed: HTTP 403", self.err)
+
+    def test_a_dropped_connection_is_tried_again_and_a_lasting_one_fails_the_run(self):
+        self.hub.runs, self.hub.drops = [run(1, 40), run(2, 1)], 2
+        self.assertIn("deleted 1 runs", self.sweep())
+        self.assertEqual((0, [2, 10]), (self.rc, self.hub.waits))
+        self.hub.drops = 99
+        self.assertIn("deleted nothing", self.sweep())
+        self.assertEqual(1, self.rc)
 
 
 if __name__ == "__main__":

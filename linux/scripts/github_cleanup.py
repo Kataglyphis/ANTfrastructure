@@ -31,6 +31,7 @@ SEARCH_PAGES = 10
 # GitHub keeps no artifact longer than this in a public repository.
 ARTIFACT_LIFE = dt.timedelta(days=90)
 BRANCH_REST = dt.timedelta(days=3)
+DELETE_DELAYS = (2, 10, 30)
 Row = dict[str, Any]
 
 
@@ -87,18 +88,32 @@ class Repo:
     def rows(self, path: str, key: str | None = None, limit: int = 1000) -> list[Row]:
         return [row for page in self.pages(path, key, limit) for row in page]
 
+    def sent(self, path: str) -> bool:
+        """One DELETE; it is safe to repeat, since an object that went the first time answers 404."""
+        for delay in (*DELETE_DELAYS, None):
+            try:
+                self.client.call("DELETE", self.path + path)
+                return True
+            except urllib.error.HTTPError as error:
+                error.close()
+                if error.code == 404:
+                    return False
+                reason = f"HTTP {error.code}"
+                if error.code < 500:
+                    break
+            except develop_red.TRANSIENT as error:
+                reason = type(error).__name__
+            if delay is not None:
+                self.client.sleep(delay)
+        self.failed += 1
+        print(f"{self.name}: DELETE {path} failed: {reason}", file=sys.stderr)
+        return False
+
     def delete(self, kind: str, path: str) -> None:
         if self.rules.apply:
             if self.client.remaining() <= self.rules.reserve:
                 raise Budget
-            try:
-                self.client.call("DELETE", self.path + path)
-            except urllib.error.HTTPError as error:
-                # Gone already is the wanted state; anything else is reported and fails the run.
-                if error.code != 404:
-                    self.failed += 1
-                    print(f"{self.name}: DELETE {path} answered HTTP {error.code}", file=sys.stderr)
-                error.close()
+            if not self.sent(path):
                 return
         self.done[kind] = self.done.get(kind, 0) + 1
 
@@ -235,9 +250,9 @@ def sweep(client: Any, rules: Rules, only: list[str]) -> int:
             clean(repo)
         except Budget:
             spent = True
-        except urllib.error.HTTPError as error:
+        except develop_red.TRANSIENT as error:
             repo.failed += 1
-            print(f"{repo.name}: HTTP {error.code}, the rest of it is left for the next run", file=sys.stderr)
+            print(f"{repo.name}: {error}; the rest of it is left for the next run", file=sys.stderr)
         counts = ", ".join(f"{count} {kind}" for kind, count in repo.done.items()) or "nothing"
         print(f"{repo.name}: {verb} {counts}", flush=True)
         failed += repo.failed

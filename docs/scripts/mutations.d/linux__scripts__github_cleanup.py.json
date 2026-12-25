@@ -82,9 +82,17 @@
  {
   "id": "host.github-cleanup-refusal-is-red",
   "target": "linux/scripts/github_cleanup.py",
-  "find": "                    self.failed += 1\n                    print(f\"{self.name}: DELETE",
-  "replace": "                    print(f\"{self.name}: DELETE",
+  "find": "        self.failed += 1\n        print(f\"{self.name}: DELETE",
+  "replace": "        print(f\"{self.name}: DELETE",
   "test": "bash linux/scripts/tests/test-github-cleanup.sh",
   "why": "a login without the right to delete would look like a finished cleanup"
+ },
+ {
+  "id": "host.github-cleanup-dropped-connection",
+  "target": "linux/scripts/github_cleanup.py",
+  "find": "        for delay in (*DELETE_DELAYS, None):",
+  "replace": "        for delay in (None,):",
+  "test": "bash linux/scripts/tests/test-github-cleanup.sh",
+  "why": "GitHub drops a connection now and then; one drop would end the cleanup of the repository"
  }
 ]
