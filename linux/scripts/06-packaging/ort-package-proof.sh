@@ -124,7 +124,7 @@ _ort_package_plugin_proof() {
 }
 
 # <kind> <proof dir> --library FILE...: stages the texts of the one chain wheel that holds every file.
-_ort_package_wheel_texts() {
+ort_package_wheel_texts() {
   local proven="$2" here
   local -a proof=()
   here="$(_ort_packaging_dir)" || return 1
@@ -156,7 +156,7 @@ ort_package_verify_gpu_tree() {
   fi
   ort_package_collect_libraries "${collect[@]}" "$root" "$lib" libraries "$@" "${modules[@]}" || return 1
   proven="$(mktemp -d)" || return 1
-  if _ort_package_wheel_texts "$kind" "$proven" "${libraries[@]}" &&
+  if ort_package_wheel_texts "$kind" "$proven" "${libraries[@]}" &&
     ort_package_verify_notices "$root" "$notices" "$proven/licenses/onnxruntime"; then
     status=0
   fi

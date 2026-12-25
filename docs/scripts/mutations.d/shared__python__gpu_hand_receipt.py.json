@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.gpu-hand-receipt-matches",
+  "target": "shared/python/gpu_hand_receipt.py",
+  "find": "if identity[key] != value)\n",
+  "replace": "if not identity[key])\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_receipt.py",
+  "why": "a receipt of another run or variant would prove this one"
+ },
+ {
+  "id": "packaging.gpu-hand-receipt-rerun",
+  "target": "shared/python/gpu_hand_receipt.py",
+  "find": "{run[\"actor\"].casefold(), run[\"triggering_actor\"].casefold()} == {owner.casefold()}",
+  "replace": "run[\"triggering_actor\"].casefold() == owner.casefold()",
+  "test": "python3 shared/python/tests/test_gpu_hand_receipt.py",
+  "why": "a rerun by the owner keeps the receipt that somebody else sent"
+ },
+ {
+  "id": "packaging.gpu-hand-receipt-newest",
+  "target": "shared/python/gpu_hand_receipt.py",
+  "find": "    chosen = max(owned,",
+  "replace": "    chosen = min(owned,",
+  "test": "python3 shared/python/tests/test_gpu_hand_receipt.py",
+  "why": "the owner files a second receipt to replace the first"
+ },
+ {
+  "id": "packaging.gpu-hand-receipt-results",
+  "target": "shared/python/gpu_hand_receipt.py",
+  "find": " str(HUB)}).returncode:\n",
+  "replace": " str(HUB)}).returncode < 0:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_receipt.py",
+  "why": "the repository's own script says what else a GPU run must have found"
+ },
+ {
+  "id": "packaging.gpu-hand-receipt-results-hub",
+  "target": "shared/python/gpu_hand_receipt.py",
+  "find": "{**os.environ, \"ANTFRASTRUCTURE_DIR\": str(HUB)}",
+  "replace": "{**os.environ}",
+  "test": "python3 shared/python/tests/test_gpu_hand_receipt.py",
+  "why": "the job that files a receipt has no submodule, where the repository's script would look for its helpers"
+ }
+]

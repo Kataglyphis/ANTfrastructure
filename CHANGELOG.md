@@ -294,6 +294,64 @@
 - `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
   the new one must replace. Only OmniAccelerANT tested that so far.
 
+## 2026-12-25 — GPU packages ship with a receipt from the owner's machine
+
+- A repository names its GPU packages in `.github/gpu-packages.json`. Then it uploads them with `upload-gpu-candidate`,
+  checks them with `clean-host.yml` or `windows-clean-host.yml`, and promotes them with `gpu-promote.yml`
+  ([the whole way](docs/gpu-hand-receipts.md)).
+- `gpu_hand_run.py RUN_ID VARIANT` is the one command for the check on your own GPU, on Linux and Windows. It files the
+  receipt through `gpu-receipt.yml`. After a stop, give the same command again: it keeps a whole download and a receipt
+  that is not filed yet. The check sees only the chosen GPU and no GitHub token, and ends after an hour.
+- Each scope of a run has a receipt of its own. Of several the newest counts, also after a rerun, and the promotion's log
+  names the others.
+- `WindowsGpuPackageCheck.Common.psm1` has the steps that the repositories' own checks on Windows share
+  ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
+  the evidence of a run by hand.
+- No job waits for a self-hosted runner any more ([decision](docs/decisions.md)). The older actions keep working.
+- The workflow lint gains `gpu-packages`, for a repository with that file. Every other upload beside a candidate must
+  have a name that no release takes, and no upload elsewhere may be named like a GPU package. Each job that publishes must
+  ask for the success of the promotion and of all its other needs
+  ([what it compares](docs/gpu-hand-receipts.md#what-the-lint-compares)).
+- `verify_clean_host_commands.py` runs a repository's clean-host commands with stand-ins. A command fails there when it
+  hides a failure, or never starts what `clean-host` in `gpu-packages.json` lists
+  ([how](docs/gpu-hand-receipts.md#prove-the-commands)).
+- `gpu_packages.py matrix` fails in the first job when the pinned hub lacks something that the repository calls. For
+  `shipped` it gives the variants with a release name.
+- `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
+- `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
+
+## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
+
+- `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's
+  plugin and its texts are there ([how](docs/linux-gpu-package-checks.md#check-the-image-first)).
+- `check-packaged-ort.sh` checks a package on a host without a GPU. The package must load its own ONNX Runtime, refuse the
+  GPU by name and go on with the CPU ([how](docs/linux-gpu-package-checks.md#check-which-onnx-runtime-loads)). Only a
+  library of the vendor's runtime may be missing.
+- The commands of the `clean-host-package-check` action find the hub at `$ANTFRASTRUCTURE_DIR`. A clean-host job can call
+  both without a submodule.
+
+## 2026-12-25 — A proof of GPU packages before their upload
+
+- New `gpu_producer_proof.py`: a build records its packages, checks them, and proves that it uploads the same bytes
+  ([steps](docs/gpu-hand-receipts.md#prove-the-bytes-before-the-upload)). It works before an artifact id exists. The
+  receipt checks refuse such a proof.
+
+## 2026-12-25 — One table of the GPU variants
+
+- `shared/contracts/gpu-variants.json` holds platform, architecture, vendor, image tag and provider of each GPU variant.
+  Python, Bash and PowerShell each have a small reader ([how](docs/gpu-hand-receipts.md#the-gpu-variants)). All of them
+  refuse the same broken tables.
+- `verify-gpu-packages.sh` reads it instead of its own table. A variant that no image builds still exits 2, with a
+  message that lists the known ones.
+
+## 2026-12-25 — The hub is called at develop and nowhere else
+
+- The workflow lint gains `hub-ref`, armed in every repository: a hub action or reusable workflow at any reference but
+  `develop` fails, and so does an `actions/checkout` of the hub. A path into the submodule stays allowed
+  ([rule](docs/consumer-workflow-refs.md)).
+- Two repositories pinned nine GPU steps to one commit. OxidANT still has six of them, and moves them before its next
+  hub pin.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

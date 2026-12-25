@@ -55,7 +55,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| A GPU package from the build to the release: the variants, the names, the clean host, the check on your own machine, the promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| Checking finished Linux GPU packages: the image, the whole candidate, your layout, which ONNX Runtime loads, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
@@ -155,7 +156,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
 | Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
-| Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
+| Hub references in consumer workflows, `@develop` and nothing else | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
 | Weekly fleet health | [`fleet-health.md`](fleet-health.md) |
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |

@@ -1,0 +1,18 @@
+{
+ "_comment": "Tables that every reader of gpu-variants.json refuses, by their fault, and one that each of them takes. The tests of both readers use them.",
+ "accepted": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest", "provider": "cuda"}]},
+ "refused": {
+  "a later schema": {"schema_version": 2, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}]},
+  "a schema in quotes": {"schema_version": "1", "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}]},
+  "no schema": {"variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}]},
+  "no variants": {"schema_version": 1},
+  "an empty list": {"schema_version": 1, "variants": []},
+  "a row without its list": {"schema_version": 1, "variants": {"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}},
+  "a fact that no reader knows": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest", "provider": "cuda", "runner": "ubuntu"}]},
+  "a fact in capitals": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest", "Provider": "cuda"}]},
+  "a missing fact": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest"}]},
+  "an empty fact": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "", "provider": "cuda"}]},
+  "a fact that is no text": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": 64, "vendor": "nvidia", "image_tag": "latest", "provider": "cuda"}]},
+  "a variant twice": {"schema_version": 1, "variants": [{"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "latest", "provider": "directml"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest", "provider": "cuda"}, {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "older", "provider": "cuda"}]}
+ }
+}

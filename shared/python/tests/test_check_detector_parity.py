@@ -235,6 +235,13 @@ class Package(unittest.TestCase):
             self.assertEqual(end.exception.code, 1)
             self.assertIn("Windows detector parity failed: ", said.getvalue())
 
+    def test_the_results_of_a_run_by_hand_are_its_evidence(self) -> None:
+        self.assertEqual(parity.results_folder(), self.root)
+        with patch.dict(os.environ, {"RUNNER_TEMP": "", "GPU_EVIDENCE_DIR": str(self.stage)}):
+            self.assertEqual(parity.results_folder(), self.stage)
+        with patch.dict(os.environ, {"RUNNER_TEMP": "", "GPU_EVIDENCE_DIR": ""}):
+            self.assertEqual(parity.results_folder(), Path(tempfile.gettempdir()))
+
     def test_a_child_that_hangs_fails_the_check(self) -> None:
         with (patch.object(parity, "run_process", side_effect=subprocess.TimeoutExpired("app", 180)) as child,
               self.assertRaises(subprocess.TimeoutExpired)):

@@ -51,6 +51,11 @@ _ort_host_import_class() {
   esac
 }
 
+# <cuda|migraphx> <soname>: whether the vendor's own runtime on the host brings this library to the GPU provider.
+ort_vendor_library() {
+  case "$(_ort_host_import_class "$1" "$2")" in a | b) return 0 ;; *) return 1 ;; esac
+}
+
 _ort_host_imports_complete() {
   case "$1:$2:$3" in cuda:1:*|migraphx:1:1) return 0 ;; *) return 1 ;; esac
 }
