@@ -94,5 +94,13 @@
   "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\", \"hub-ref\"})",
   "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
   "why": "unarmed, the rule reports and passes, and a package ships without its receipts"
+ },
+ {
+  "id": "workflow-lint.actions-in-deeper-folders",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "gh.glob(\"actions/**/action.yml\")",
+  "replace": "gh.glob(\"actions/*/action.yml\")",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "GitHub runs an action from any folder, and no rule would read this one"
  }
 ]

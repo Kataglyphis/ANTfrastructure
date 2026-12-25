@@ -9,7 +9,7 @@ A consumer repository gets its CI from two places. The submodule `third_party/AN
 
 ## What the fleet has decided
 
-The fleet tracks the hub at `develop`, by owner directive. Write each call as `Kataglyphis/ANTfrastructure/...@develop`. The `hub-ref` convention refuses every other reference to the hub, in every repository and without a switch: a step that is pinned to one commit misses every later fix. A path into the submodule, `./third_party/ANTfrastructure/...`, is allowed. It runs the recorded pin.
+The fleet tracks the hub at `develop`, by owner directive. Write each call as `Kataglyphis/ANTfrastructure/...@develop`. The `hub-ref` convention refuses every other reference to the hub, in every repository and without a switch: a step that is pinned to one commit misses every later fix. A path into the submodule, `./third_party/ANTfrastructure/...`, is allowed. It runs the recorded pin. An `actions/checkout` of the hub must name `develop` too: without a `ref` it takes `main`. A `ref` with an expression is not judged.
 
 Every other third-party `uses:` must pin a commit SHA (`sha-pin`). Both rules are in [gate-history.md](gate-history.md#six-fleet-workflow-conventions-workflow-lint).
 
@@ -29,7 +29,7 @@ A consumer's `AGENTS.md` may state the other rule: builds are supported only aga
 | Question | Gate | Answer today |
 | --- | --- | --- |
 | Is a third-party `uses:` pinned to a SHA? | sha-pin | yes, enforced by the census |
-| Does a `uses:` on the hub point at `develop`? | hub-ref | yes, always armed |
+| Does a `uses:` on the hub, or a checkout of it, point at `develop`? | hub-ref | yes, always armed |
 | Does the consumer call every hub quality lane? | consumer lanes | yes |
 | Do the job bodies match the recorded pin? | none | not measured |
 

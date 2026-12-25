@@ -30,5 +30,13 @@
   "replace": "(?=[/@]|$)\")",
   "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
   "why": "GitHub runs a lower-case spelling of the same action, which would pass both rules unread"
+ },
+ {
+  "id": "workflow-lint.hub-ref-checkout",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "    if ref.removeprefix(\"refs/heads/\") == \"develop\" or \"${{\" in ref:\n",
+  "replace": "    if ref != \"main\":\n",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "a checkout without a ref takes main, which lags the hub that the job's other steps call"
  }
 ]

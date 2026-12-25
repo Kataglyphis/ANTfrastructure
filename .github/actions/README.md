@@ -1,17 +1,15 @@
 # Reusable GitHub composite actions
 
-Shared, project-agnostic composite actions so every Kataglyphis repo can reuse
-them instead of copy-pasting. This repo is **public**, so reference them
-cross-repo with the fully-qualified path:
+Composite actions that every Kataglyphis repository shares. Call them with the full path:
 
 ```yaml
 - name: Cleanup disk space
   uses: Kataglyphis/ANTfrastructure/.github/actions/cleanup-disk-space@develop
 ```
 
-The fleet pins `@develop` (owner directive 2026-09-25): `main` is a release
-branch that lags it, and its `versions.env` still names the retired
-`:latest-cross`. Pin `@<sha>` for reproducibility.
+Every call names `develop`, by owner directive, and the workflow lint refuses every other ref, a commit too
+([rule](../../docs/consumer-workflow-refs.md)). `main` lags behind: its `versions.env` still names the retired
+`:latest-cross`.
 
 ## Available actions
 
@@ -33,18 +31,14 @@ workflow lint's `run-filter` check fails both. Its token needs
 `actions: write` and `checks: read`. Limits: a job that `needs` a refused job and ran anyway re-runs
 with it, and a step that prints that exact annotation itself would count as a refusal. A new runner
 may be small again; past `max-attempts` the run stays red with a warning.
-`disk-refusal-selftest.yml` with `prove` on shows it on a real run. Dispatch it from a throwaway
-branch: on `develop` the input is ignored, since the develop-red watch reads a dispatch there as red. Run 41745244593: attempt 2 drew a new runner for the refused job and
-kept the genuine failure's attempt 1 runner and timestamps. Suites: `test-select-disk-cleanup.sh`,
-`test-check-disk-floor.sh`, `test-retry-disk-refusal.sh`.
+`disk-refusal-selftest.yml` with `prove` on shows it on a real run, as run 41745244593 did. Dispatch it
+from a throwaway branch: on `develop` the input is ignored, since the develop-red watch reads a dispatch
+there as red. Suites: `test-select-disk-cleanup.sh`, `test-check-disk-floor.sh`, `test-retry-disk-refusal.sh`.
 
 ### `cleanup-disk-space`
-Aggressively frees space on **Windows** runners so large container images (e.g.
-the ~54 GB `:winamd64`) can be pulled/imported. Removes Visual Studio, the whole
-`hostedtoolcache`, dotnet, SDKs, DB engines, host toolchains, caches, and prunes
-Docker, then prints per-drive free space before and after. Fully self-contained
-(pure PowerShell), no consumer-repo dependencies. Best-effort: individual
-removals never fail the job (`exit 0`).
+Frees space on **Windows** runners for large container images, such as the ~54 GB `:winamd64`. Removes Visual
+Studio, the whole `hostedtoolcache`, dotnet, SDKs, DB engines, host toolchains and caches, prunes Docker, and prints
+each drive's free space before and after. Pure PowerShell, without dependencies. A failed removal never fails the job.
 
 Input `mode`: `foreground` (default) deletes now. `background` starts the same
 deletions as a detached process and returns; it leaves out the TEMP purge and the
@@ -391,19 +385,24 @@ Not in the self-test, which would pull the riscv64 child on every action change:
 `riscv64-sysroot-probe.yml` runs it in both modes on dispatch.
 
 ### `clean-host-package-check`
-Installs the Linux packages a lane built on the bare runner and starts them: inside the image
-every library they link is present, so only a host without them shows a missing one. Run it in
-a job on `ubuntu-26.04` / `ubuntu-26.04-arm`, the image's base, that `needs:` the lane.
-Inputs: `artifact` (downloaded), `deb` + `deb-command` (installed with apt, so its `Depends` are
-resolved as on a user's machine; every installed ELF must pass `ldd`), `tarball` +
-`tarball-command` (unpacked anywhere, run in its top directory), `appimage` + `appimage-command`
-(the path in `$APPIMAGE`, run through `APPIMAGE_EXTRACT_AND_RUN`), `apt-packages` (such as
-`mesa-vulkan-drivers`), `subdir` (where the packages sit inside the artifact: `packages` for a Python
-lane's `dist/`), `host-libraries` (globs of sonames left to the host on purpose, such as `libcamera.so.*`)
-and `scan-elves` (`false` leaves the proof to the commands, for a Python app bundle whose unpatched chain
-ORT resolves through `preload.list`). Every command runs with `LD_BIND_NOW=1` and finds this hub at
-`$ANTFRASTRUCTURE_DIR`. Background:
-[`linux-build-basics.md`](../../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image).
+Installs a lane's Linux packages on the bare runner and starts them. The image has every library that they link, so
+only a host without them shows a missing one. Run it on `ubuntu-26.04` or `ubuntu-26.04-arm`, the image's base, after
+the lane. Every command runs with `LD_BIND_NOW=1` and finds this hub at `$ANTFRASTRUCTURE_DIR`
+([background](../../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image)). Inputs:
+
+- `artifact`: the upload with the packages. `subdir`: where they are in it, such as `packages` for a Python lane's `dist/`.
+- `deb`, `deb-command`: installed with apt, which resolves `Depends` as on a user's machine. Each installed ELF must
+  pass `ldd`.
+- `tarball`, `tarball-command`: unpacked anywhere, and run in its top directory.
+- `appimage`, `appimage-command`: its path is in `$APPIMAGE`. It runs through `APPIMAGE_EXTRACT_AND_RUN`.
+- `apt-packages`: such as `mesa-vulkan-drivers`.
+- `host-libraries`: globs of sonames that stay the host's on purpose, such as `libcamera.so.*`.
+- `scan-elves`: `false` leaves the proof to the commands, as for a Python app whose chain ORT resolves by `preload.list`.
+
+### `upload-gpu-candidate`
+Uploads a build's GPU packages, and a receipt of their bytes ([how](../../docs/gpu-hand-receipts.md#upload-a-candidate)).
+Inputs: `name`, `packages` (each line a path or glob of regular files), `gpu-platform`, `gpu-vendor`, `gpu-arch`, and
+`package-layout` for Windows. Outputs: `artifact-id`, `artifact-digest`.
 
 ### `run-in-linux-container`
 Runs a bash command inside a Linux container image (`docker run --rm`).

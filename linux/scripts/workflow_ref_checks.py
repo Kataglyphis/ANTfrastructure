@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""What a `uses:` may point at: a commit for other people's code, develop for the hub's own actions and workflows.
+"""What a `uses:` or a checkout may point at: a commit for other people's code, develop for the hub's own.
 
 See docs/consumer-workflow-refs.md#what-the-fleet-has-decided
 Not covered: what a pinned commit contains.
@@ -23,6 +23,16 @@ def sha_pin_fault(uses: str) -> str:
     if (DOCKER_REF if uses.startswith("docker://") else SHA_REF).match(uses):
         return ""
     return f"`uses: {uses}` is not pinned to a 40-hex commit SHA; a moved tag runs code nobody reviewed"
+
+
+def hub_checkout_fault(uses: str, given: dict[str, str]) -> str:
+    """Why this checkout of the hub takes a wrong ref, or nothing; what an expression becomes is not known here."""
+    if not uses.casefold().startswith("actions/checkout@") or not HUB_REF.fullmatch(given.get("repository", "")):
+        return ""
+    ref = given.get("ref", "")
+    if ref.removeprefix("refs/heads/") == "develop" or "${{" in ref:
+        return ""
+    return f"a checkout of the hub at {ref or 'its default branch'} misses every later fix; write `ref: develop`"
 
 
 def hub_ref_fault(uses: str) -> str:

@@ -15,6 +15,12 @@ _step() {
   printf '    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - uses: %s\n' "$1"
 }
 
+_checkout() {
+  _step "${2:-actions/checkout@${SHA40}}"
+  printf '        with:\n          repository: %s\n' "$1"
+  [ -z "${3:-}" ] || printf '          ref: %s\n' "$3"
+}
+
 _call() {
   printf 'name: ci\non: workflow_dispatch\npermissions:\n  contents: read\njobs:\n  call:\n    uses: %s\n' "$1"
 }
@@ -53,7 +59,31 @@ printf 'name: probe\nruns:\n  using: composite\n  steps:\n    - uses: %s\n' "${H
 t_assert_eq "1" "$(t_rc _conv "${composite}")"
 t_assert_contains "$(t_out _conv "${composite}")" ".github/actions/probe/action.yml:5 [hub-ref]"
 
+t_case "a composite action in a deeper folder is graded too"
+mkdir -p "${composite}/.github/actions/group/deep"
+printf 'name: probe\nruns:\n  using: composite\n  steps: []\n' > "${composite}/.github/actions/probe/action.yml"
+printf 'name: deep\nruns:\n  using: composite\n  steps:\n    - uses: %s\n' "${HUB}/actions/run-in-linux-container@main" \
+  > "${composite}/.github/actions/group/deep/action.yml"
+t_assert_contains "$(t_out _conv "${composite}")" ".github/actions/group/deep/action.yml:5 [hub-ref]"
+
+t_case "a checkout of the hub at main, at a commit or without a ref FAILS as well"
+for ref in main "${SHA40}" v1.0.0 ''; do
+  tree="$(wc_tree OxidANT "$(_checkout kataglyphis/ANTfrastructure '' "${ref}")")"
+  t_assert_eq "1" "$(t_rc _conv "${tree}")" "a checkout at '${ref}'"
+  t_assert_contains "$(t_out _conv "${tree}")" "[hub-ref] a checkout of the hub at ${ref:-its default branch} misses every later fix"
+done
+
+t_case "a checkout at develop, at what an expression says, or of another repository passes"
+for ref in develop refs/heads/develop '${{ github.sha }}'; do
+  t_assert_eq "" "$(wc_findings hub-ref "$(wc_tree OxidANT "$(_checkout Kataglyphis/ANTfrastructure '' "${ref}")")")" "a checkout at ${ref}"
+done
+t_assert_eq "" "$(wc_findings hub-ref "$(wc_tree OxidANT "$(_checkout Kataglyphis/ANTfrastructure-notes '' main)")")" "another repository"
+t_assert_eq "" "$(wc_findings hub-ref "$(wc_tree OxidANT "$(_checkout Kataglyphis/ANTfrastructure "peter-evans/repository-dispatch@${SHA40}")")")" \
+  "another action reads something else in repository"
+
 t_case "one ref gets one verdict: sha-pin leaves the hub's to hub-ref, and hub-ref leaves the rest to sha-pin"
+printf 'name: probe\nruns:\n  using: composite\n  steps:\n    - uses: %s\n' "${HUB}/actions/run-in-linux-container@main" \
+  > "${composite}/.github/actions/probe/action.yml"
 t_assert_eq "" "$(wc_findings sha-pin "${composite}")" "the hub ref is not graded twice"
 other="$(wc_tree OxidANT "$(_step "Kataglyphis/ANTfrastructure-notes/.github/actions/x@main")")"
 t_assert_eq "" "$(wc_findings hub-ref "${other}")" "another repository with the same beginning is not the hub"

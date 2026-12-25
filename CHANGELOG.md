@@ -187,7 +187,8 @@
 ## 2026-12-25 — The hub is called at develop and nowhere else
 
 - The workflow lint gains `hub-ref`, armed in every repository: a hub action or reusable workflow at any reference but
-  `develop` fails. A path into the submodule stays allowed ([rule](docs/consumer-workflow-refs.md)).
+  `develop` fails, and so does an `actions/checkout` of the hub. A path into the submodule stays allowed
+  ([rule](docs/consumer-workflow-refs.md)).
 - Two repositories pinned nine GPU steps to one commit. OxidANT still has six of them, and moves them before its next
   hub pin.
 

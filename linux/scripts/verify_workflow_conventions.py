@@ -17,8 +17,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Never, TypeAlias
 
-from workflow_gpu_checks import check_gpu_packages
-from workflow_ref_checks import hub_ref_fault, sha_pin_fault
+from workflow_gpu_checks import calls, check_gpu_packages
+from workflow_ref_checks import hub_checkout_fault, hub_ref_fault, sha_pin_fault
 from workflow_trigger_checks import check_concurrency, check_push_scope
 
 HERE = Path(__file__).resolve().parent
@@ -440,7 +440,9 @@ def check_sha_pin(rel: str, doc: YamlDocument) -> list[Finding]:
 
 
 def check_hub_ref(rel: str, doc: YamlDocument) -> list[Finding]:
-    return [(rel, "hub-ref", uses, num, why) for uses, num in _uses(doc) if (why := hub_ref_fault(uses))]
+    found = [(uses, num, hub_ref_fault(uses)) for uses, num in _uses(doc)]
+    found += [(call.uses, call.line, hub_checkout_fault(call.uses, call.given)) for call in calls(rel, doc)]
+    return [(rel, "hub-ref", uses, num, why) for uses, num, why in found if why]
 
 
 # GitHub's filter grammar: '?' and '+' repeat the character before them, '[...]' takes only a-z, A-Z and 0-9 ranges.
@@ -628,7 +630,7 @@ def armed() -> frozenset[str]:
 def yaml_files(root: Path) -> list[Path]:
     gh = root / ".github"
     found = sorted(gh.glob("workflows/*.yml")) + sorted(gh.glob("workflows/*.yaml"))
-    return found + sorted(gh.glob("actions/*/action.yml")) + sorted(gh.glob("actions/*/action.yaml"))
+    return found + sorted(gh.glob("actions/**/action.yml")) + sorted(gh.glob("actions/**/action.yaml"))
 
 
 def workflow_names(root: Path, files: list[Path]) -> list[str]:
