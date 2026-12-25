@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The FuzzTest module lists targets with the shared collector
+
+- `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried
+  the same function under a second name. Its suite now also checks that Abseil and FuzzTest take the tree's ASan.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU
