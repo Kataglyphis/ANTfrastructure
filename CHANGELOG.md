@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — `Add-SshHostKey.ps1` lets this machine into another host
+
+- One password, then every later login from this machine works by key, on Windows and Linux hosts. Used once, on a Windows 11 host
+  with a Microsoft account; the Linux half has not run yet.
+
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
 - A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
