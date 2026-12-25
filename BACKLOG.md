@@ -2439,19 +2439,14 @@ uses today. All numbers are from the owner's board:
 [k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md) and
 [camera-performance.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/camera-performance.md).
 
-- [ ] **CON370 — SpacemiT's ONNX Runtime plugin in the riscv64 image, off by default** [L, ★★★].
-      [`spacemit-com/spacemit-ep`](https://github.com/spacemit-com/spacemit-ep) (MIT) is a plugin EP for ONNX Runtime
-      1.31.1 and later. A hand build of 2.1.0-a4 takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to
-      43 ms with the board's `libspine_tcm.so`, at the same accuracy. The riscv64 `:latest`'s own ONNX
-      Runtime (`67c2bed89012`) gives the same time and the same boxes as SpacemiT's package. Steps:
-      1. A build script beside `38-build-openvino-plugin-ep.sh`, riscv64 only, source and toolchain pinned by commit and
-         sha256, with a census row and a smoke check that the plugin registers. No device is needed for that check.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. It stays off until CON373 passes.
-      What a build needs, read from its source at 2.1.0-a5:
-      - SpacemiT's own GCC (`spacemit-com/toolchain` v1.2.4). Its kernels use `smt.vfwmadot`, which our clang and binutils
-        do not know. `-DONNXRUNTIME_INSTALL_DIR` points it at the chain's ONNX Runtime; without it the build downloads one.
-      - `libspert.so.1` 0.7.6. SpacemiT publishes this library as a finished file under MIT, without its source. It holds
-        mimalloc without mimalloc's notice, so the image would add that text. Shipping it is the owner's decision.
+- [ ] **CON370 — SpacemiT's ONNX Runtime plugin: the published image and the consumers** [M, ★★★].
+      The media stage `onnxruntime-ep-spacemit` builds
+      [the plugin](docs/riscv64-rva23-baseline.md#the-onnx-runtime-plugin-for-the-k3s-ai-cores) since 2026-12-25. The
+      owner decided that day to ship it with SpacemiT's finished `libspert.so.1`, off by default. A hand build of the same
+      commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
+      `libspine_tcm.so`, at the same accuracy. Left:
+      1. A chain run that publishes the image.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
@@ -2468,8 +2463,9 @@ uses today. All numbers are from the owner's board:
       ObservANT encodes each viewer's video in software. With three GStreamer patches `webrtcsink` uses the K3's video unit
       instead, and a viewer costs 0.3 of a core instead of 0.9 (measured with the patched plugin in the published image,
       [records 146 to 148](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
-      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3, and the
-      two unfiled patches go to GStreamer once the owner agrees. Done when that package shows the lower cost.
+      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3. The two
+      unfiled patches stay ours: GStreamer refuses merge requests and texts written with AI, so only the owner can propose
+      them there, in their own words. Done when that package shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 

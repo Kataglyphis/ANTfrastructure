@@ -150,5 +150,13 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
   "why": "CON263: an MKL inside the wheel is the same regression as one beside it"
+ },
+ {
+  "id": "lib.spacemit-ep-verify-runtime",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    verify_file_nonempty \"${PREFIX}/lib/libspert.so.1\" \"SpacemiT's runtime beside the plugin\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "the stage must not pass without the runtime the plugin loads"
  }
 ]

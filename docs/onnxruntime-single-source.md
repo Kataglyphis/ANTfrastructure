@@ -37,12 +37,13 @@ The chain build is `/usr/local/lib/onnxruntime-cpu` and its wheel. GPU variants 
 - A file that defines `OrtGetApiBase` (ELF dynamic symbol, PE export) is ORT under any name.
 - Every EP that has a plugin is the plugin, on both lanes. The nvidia variant's CUDA EP is the ORT
   GPU build with `onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON`, under the same module name. The in-tree
-  module exports the two plugin entry points too, so only its `GetProvider` bridge tells them
+  module exports both plugin entry points too: only its `GetProvider` bridge tells them
   apart. `assert_onnx_cuda_plugin_ep`, the GPU verify stage and `gpu_cuda_plugin_verdict` read it.
 - The nvidia variant's TensorRT EP is NVIDIA's plugin (`37-build-tensorrt-plugin-ep.sh`,
   `/usr/local/lib/onnxruntime-ep-tensorrt`, `ORT_TENSORRT_EP_ROOT`, G2 + census contract).
 - amd64's OpenVINO EP is Intel's plugin over the CPU prefix and `/opt/openvino`
   (`38-build-openvino-plugin-ep.sh`, `ORT_OPENVINO_EP_ROOT`, G2 + census contract).
+- riscv64's SpacemiT EP is SpacemiT's plugin (`39-build-spacemit-plugin-ep.sh`, `ORT_SPACEMIT_EP_ROOT`).
 - The ORT CPU verify stage refuses an in-tree `libonnxruntime_providers_openvino.so`.
 - The rocm variant's MIGraphX EP is AMD's plugin over the CPU prefix. The rocm variant has no ORT
   GPU build.
@@ -53,8 +54,8 @@ The chain build is `/usr/local/lib/onnxruntime-cpu` and its wheel. GPU variants 
   symbols and `pipefail` fails `readelf`
   ([the plugin pages](linux-accelerator-images.md#the-cuda-plugin-ep)).
 - Qualcomm's plugin QNN EP (`36-build-qnn-plugin-ep.sh`, arm64) is the chain's build of
-  Qualcomm's ORT fork. It is built from the pinned tag tarball with `--ort_home` over the chain
-  prefix, and it is a census root, never a downloaded wheel or archive. The ORT CPU build carries
+  Qualcomm's ORT fork, from the pinned tag tarball with `--ort_home` over the chain
+  prefix. It is a census root, never a download. The ORT CPU build carries
   no in-tree QNN EP ([qnn-linux.md](qnn-linux.md#the-plugin-ep)).
 - A package that keeps an ORT module unpatched (AMD's plugin, byte for byte the image's) states
   its launcher's library path to the bundle census:

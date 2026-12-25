@@ -199,8 +199,26 @@ plugin_ep_cmake_args() {
 plugin_ep_closure_links() {
   local rc=0
   mgxep_closure_ok "$1" "$2" || rc=1
-  readelf -d -W "$1" 2>/dev/null | grep -E "NEEDED.*\[$3\]" >/dev/null \
-    || { printf 'ERROR: %s does not link %s\n' "$1" "$4" >&2; rc=1; }
+  plugin_ep_dynamic_has "$1" "NEEDED.*\[$3\]" "does not link $4" || rc=1
+  return "${rc}"
+}
+
+# <so> <ERE> <finding>: the module's dynamic section holds a line that matches.
+plugin_ep_dynamic_has() {
+  readelf -d -W "$1" 2>/dev/null | grep -E "$2" >/dev/null || { printf 'ERROR: %s %s\n' "$1" "$3" >&2; return 1; }
+}
+
+# <so> <chain ORT dir> <ERE of the names beside it> <whose they are>: every NEEDED name is the chain's ORT, a file in the module's own folder or the C/C++ runtime; for a cross-built module, which ldd cannot run.
+plugin_ep_needed_ok() {
+  local so="$1" ort="$2" beside="$3" whose="$4" rc=0 n
+  while IFS= read -r n; do
+    case "${n}" in
+      libonnxruntime*) [ -e "${ort}/lib/${n}" ] || { printf 'ERROR: %s needs %s, which the chain prefix %s does not hold\n' "${so}" "${n}" "${ort}" >&2; rc=1; } ;;
+      libc.so* | libm.so* | libdl.so* | librt.so* | libpthread.so* | libgcc_s.so* | libstdc++.so* | libatomic.so* | ld-linux*) ;;
+      *) if [[ ! "${n}" =~ ^(${beside}) ]]; then printf 'ERROR: %s needs %s, which is neither the chain, %s nor the C/C++ runtime\n' "${so}" "${n}" "${whose}" >&2; rc=1
+         elif [ ! -e "${so%/*}/${n}" ]; then printf 'ERROR: %s needs %s, not staged beside it\n' "${so}" "${n}" >&2; rc=1; fi ;;
+    esac
+  done < <(readelf -d -W "${so}" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
   return "${rc}"
 }
 

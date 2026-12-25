@@ -286,6 +286,32 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-SpacemiT-s-ONNX-Runtime-plugin-EP-usr-local-lib-a382dcf7",
+      "name": "SpacemiT's ONNX Runtime plugin EP (/usr/local/lib/onnxruntime-ep-spacemit; riscv64)",
+      "versionInfo": "0d2b4f00c76037bc94d0fe1eb2eefaf14f5cb3ed",
+      "downloadLocation": "https://github.com/spacemit-com/spacemit-ep",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT AND Apache-2.0 AND BSL-1.0",
+      "licenseConcluded": "MIT AND Apache-2.0 AND BSL-1.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-SpacemiT-s-libspert.so.1-0.7.6-same-folder-no-p-ba684676",
+      "name": "SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64)",
+      "versionInfo": "NOASSERTION",
+      "downloadLocation": "https://github.com/spacemit-com/spine-runtime",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl--c196f3f9",
       "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64)",
       "versionInfo": "2.17.0",
@@ -2999,6 +3025,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Intel-OpenVINO-libon-c6f62ee2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-SpacemiT-s-ONNX-Runtime-plugin-EP-usr-local-lib-a382dcf7"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-SpacemiT-s-libspert.so.1-0.7.6-same-folder-no-p-ba684676"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

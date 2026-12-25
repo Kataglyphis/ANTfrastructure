@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The riscv64 image gets SpacemiT's ONNX Runtime plugin
+
+- A program on a K3 can run its ONNX models on the board's AI cores. The media stage `onnxruntime-ep-spacemit` builds
+  SpacemiT's plugin over the chain's ONNX Runtime, riscv64 only, and `ORT_SPACEMIT_EP_ROOT` names it
+  ([how to use it](docs/riscv64-rva23-baseline.md#using-the-plugin)). Nothing registers it by itself.
+- The plugin's source, its kernels, the compiler and all 15 archives are pinned by sha256. An archive that is not in
+  `spacemit-ep-deps.txt` loses its address, so the build cannot download one that nobody checked.
+- `libspert.so.1` is SpacemiT's finished file without published source; the owner agreed to ship it. The image adds the
+  licence text of the mimalloc inside it.
+
 ## 2026-12-25 — The mutation gate's shards are even again
 
 - Shard 0 ran into its 30 minutes. `docs/scripts/mutation-costs.json` was out of date: two suites had grown, and 35

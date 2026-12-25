@@ -326,6 +326,18 @@ case "${STAGE}" in
     verify_dir_not_empty "${PREFIX}/licenses/onnxruntime-ep-openvino" "the plugin's own licence text"
     ;;
 
+  onnxruntime-ep-spacemit)
+    PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-ep-spacemit}"
+    case "${TARGET_ARCH:-${TARGETARCH:-}}" in
+      riscv64) ;;
+      *) echo "SKIP [${STAGE}]: no plugin SpacemiT EP (riscv64-only)"; exit 0 ;;
+    esac
+    verify_plugin_ep_tree "${PREFIX}" libonnxruntime_ep_spacemit.so "plugin SpacemiT EP"
+    verify_file_nonempty "${PREFIX}/lib/libspacemit_core.so.2" "SpacemiT's core beside the plugin"
+    verify_file_nonempty "${PREFIX}/lib/libspert.so.1" "SpacemiT's runtime beside the plugin"
+    verify_dir_not_empty "${PREFIX}/licenses/mimalloc" "the licence text of the mimalloc in SpacemiT's runtime"
+    ;;
+
   onnxruntime-pkgconfig)
     PREFIX="${PREFIX:-/usr/local/lib/onnxruntime-cpu}"
     verify_file_exists "${PREFIX}/runtime/lib/pkgconfig/libonnxruntime.pc" "ONNX Runtime pkg-config"

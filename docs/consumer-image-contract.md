@@ -1545,8 +1545,8 @@ execution and actual finished GPU packages still require their own receipts.
 
 The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with the QAIRT backends
 (`libQnnHtp.so`, `libQnnGpu.so`, the HTP skels) beside it. Register it under the name
-`QNNExecutionProvider`, select the device it reports, and pass plain provider options
-(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend); run options carry the `qnn.`
+`QNNExecutionProvider` and select the device it reports. Its provider options are plain
+(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend). Run options carry the `qnn.`
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
@@ -1565,8 +1565,10 @@ own OpenVINO ([linux-accelerator-images.md](linux-accelerator-images.md#openvino
 The library is `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so`. Register
 it under the name `OpenVINOExecutionProvider` and select the device it reports (CPU, GPU or NPU).
 The calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name
-and root. `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino` on amd64, so a C or C++
-build finds `openvino.pc` and `OpenVINOConfig.cmake` without a path of its own.
+and root. On amd64 `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino`. C and C++
+builds find OpenVINO there.
+
+riscv64 has [SpacemiT's plugin](riscv64-rva23-baseline.md#using-the-plugin).
 
 ## The ort crate links the chain ONNX Runtime
 
