@@ -10,6 +10,7 @@ Set-StrictMode -Version Latest
 # Unforced: see docs/windows-build-invariants.md § Import-Module -Force only at entry-script top level
 Import-Module (Join-Path $PSScriptRoot 'WindowsBuild.Common.psm1')
 Import-Module (Join-Path $PSScriptRoot 'WindowsOnnx.Common.psm1')
+Import-Module (Join-Path $PSScriptRoot 'WindowsTargetArch.Common.psm1')
 
 # Resolved first, so two spellings of one directory cannot both be walked.
 function Add-MediaRuntimeDirectory {
@@ -184,4 +185,102 @@ function Copy-MediaRuntimeBundle {
     return $staged.Count
 }
 
-Export-ModuleMember -Function Get-MediaRuntimeDirectory, Copy-MediaRuntimeBundle
+<#
+.SYNOPSIS
+    The folder with the image's GStreamer plugins: lib\gstreamer-1.0 beside $env:GSTREAMER_BIN, by default beside C:\runtime\bin.
+.DESCRIPTION
+    $env:GSTREAMER_PLUGIN_DIR is the older variable. It names the folder itself, and wins as long as a lane sets it.
+#>
+function Get-GStreamerPluginDirectory {
+    [OutputType([string])]
+    [CmdletBinding()]
+    param()
+    if ($env:GSTREAMER_PLUGIN_DIR) { return $env:GSTREAMER_PLUGIN_DIR }
+    $bin = if ($env:GSTREAMER_BIN) { $env:GSTREAMER_BIN } else { 'C:\runtime\bin' }
+    return (Join-Path (Split-Path $bin -Parent) 'lib\gstreamer-1.0')
+}
+
+# Returns -Path; with -Arch it first refuses a file that was built for another machine.
+function Confirm-GStreamerFileMachine {
+    param([string[]]$Path, [string]$Arch)
+    if ($Arch) { $null = Assert-PeTargetMachine -Path $Path -Arch $Arch -Context 'GStreamer' }
+    return $Path
+}
+
+<#
+.SYNOPSIS
+    The paths of the image's GStreamer plugins by name, for a DLL closure or a copy; throws with the names of all missing ones.
+.DESCRIPTION
+    A program loads its plugins by name, so neither an import table nor a closure shows a missing one: it starts and finds no element.
+.PARAMETER Name
+    The plugins, with or without the gst prefix. The list stays beside the program's pipelines.
+.PARAMETER OptionalName
+    Plugins the program runs without: a missing one only warns.
+.PARAMETER Arch
+    amd64 or arm64: also refuses a plugin built for another machine.
+#>
+function Get-GStreamerPluginFile {
+    [OutputType([string[]])]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$Name,
+        [string[]]$OptionalName = @(),
+        [string]$Arch = ''
+    )
+
+    $source = Get-GStreamerPluginDirectory
+    $missing = [System.Collections.Generic.List[string]]::new()
+    $files = @(foreach ($plugin in $Name + $OptionalName) {
+            $dll = 'gst' + ($plugin -replace '^gst')
+            $file = Join-Path $source "$dll.dll"
+            if (Test-Path -LiteralPath $file -PathType Leaf) { $file }
+            elseif ($plugin -in $Name) { $missing.Add($dll) }
+            else { Write-Warning "Optional GStreamer plugin $dll is not in $source" }
+        })
+    if ($missing.Count -gt 0) { throw "GStreamer plugins missing from $source`: $($missing -join ', ')." }
+    return Confirm-GStreamerFileMachine -Path $files -Arch $Arch
+}
+
+<#
+.SYNOPSIS
+    Copies GStreamer plugins by name into a package and returns the copies; a missing one throws before the first copy.
+.DESCRIPTION
+    The names and the machine check are Get-GStreamerPluginFile's.
+#>
+function Copy-GStreamerPlugin {
+    [OutputType([string[]])]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$Name,
+        [Parameter(Mandatory)][string]$Destination,
+        [string[]]$OptionalName = @(),
+        [string]$Arch = ''
+    )
+
+    $files = @(Get-GStreamerPluginFile -Name $Name -OptionalName $OptionalName -Arch $Arch)
+    # Stop by name: a module does not see its caller's preference, and a failed copy must stop the build too.
+    $null = New-Item -ItemType Directory -Force -Path $Destination -ErrorAction Stop
+    foreach ($file in $files) {
+        Copy-Item -LiteralPath $file -Destination $Destination -Force -ErrorAction Stop
+        Join-Path $Destination (Split-Path $file -Leaf)
+    }
+}
+
+<#
+.SYNOPSIS
+    The path of the image's gst-plugin-scanner.exe; throws when it is missing.
+.DESCRIPTION
+    webrtcsink finds its codecs only in a registry that the scanner wrote, so a package that streams carries it.
+#>
+function Get-GStreamerPluginScanner {
+    [OutputType([string])]
+    [CmdletBinding()]
+    param([string]$Arch = '')
+
+    $file = [IO.Path]::GetFullPath((Join-Path (Get-GStreamerPluginDirectory) '..\..\libexec\gstreamer-1.0\gst-plugin-scanner.exe'))
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "gst-plugin-scanner.exe is missing from the image: $file" }
+    return Confirm-GStreamerFileMachine -Path $file -Arch $Arch
+}
+
+Export-ModuleMember -Function Get-MediaRuntimeDirectory, Copy-MediaRuntimeBundle, Get-GStreamerPluginDirectory, Get-GStreamerPluginFile,
+    Copy-GStreamerPlugin, Get-GStreamerPluginScanner

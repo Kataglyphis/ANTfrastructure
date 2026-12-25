@@ -426,8 +426,8 @@ libxext6`. GLib, ICE, SM and X11 now travel in the bundle
 
 ## GStreamer
 
-A package's GStreamer is the image's and loads from the package alone; the rule and the four
-variables that enforce it are
+A package's GStreamer is the image's and loads from the package alone; the rule and the five
+settings that enforce it are
 [`linux-build-basics.md` § GStreamer loads from the package alone](linux-build-basics.md#gstreamer-loads-from-the-package-alone).
 An app that starts GStreamer names what it needs in `app.json`:
 

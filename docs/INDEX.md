@@ -58,6 +58,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | A GPU package from the build to the release: the variants, the names, the clean host, the check on your own machine, the promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
 | Checking finished Linux GPU packages: the image, the whole candidate, your layout, which ONNX Runtime loads, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
+| GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
 | Proving in CMake that ONNX Runtime and GenAI are the chain's; AMD's plugin module | [`chain-onnxruntime-in-cmake.md`](chain-onnxruntime-in-cmake.md) |
@@ -76,6 +77,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Building in the Linux image, presets, rootless lanes, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
+| Package launchers: the list of glibc's libraries, a launcher's environment, GStreamer in a bundle | [`linux-package-launchers.md`](linux-package-launchers.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
 | Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
 | The autopilot pinned to one commit; why `:latest` never moves backwards | [`chain-autopilot-pin.md`](chain-autopilot-pin.md) |
