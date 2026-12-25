@@ -997,7 +997,7 @@ if ($gpuEnv.HasRocm) {
 }
 
 function Invoke-GstCompile {
-    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir, [string]$gstSrcDir, [string]$scriptAssetRoot)
+    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir)
 Switch-BuildPhase '7. compile'
     # Explicit -j, or ninja ignores MEMORY_LIMIT_GB; the stall guard stops a wedged sccache hanging the merge.
     $gstJobs = Get-BuildJobCount -MemGBPerJob 2
@@ -1014,22 +1014,7 @@ Switch-BuildPhase '7. compile'
         }
         if ($LASTEXITCODE -eq 0) { $compileSucceeded = $true; break }
         if ($cAttempt -eq 1) {
-            log 'Compile attempt 1 failed; patching _commit conflict in GES and retrying...'
-            # Dormant insurance, not dead code: -FIio.h's CRT `_commit` can collide with ges-validate.c's own.
-            $gesValidate = Join-Path $gstSrcDir 'subprojects/gst-editing-services/ges/ges-validate.c'
-            $gesPatch = Join-Path $scriptAssetRoot 'patches\gstreamer\001-ges-commit-rename.patch'
-            if ((Test-Path $gesValidate) -and (Test-Path $gesPatch)) {
-                try {
-                    Invoke-SourcePatch -PatchFile $gesPatch -SourceDir $gstSrcDir -IgnoreWhitespace
-                    log "Patched: ges-validate.c (_commit -> ges__commit)"
-                } catch {
-                    # Fallback to the previous inline form if the .patch context has drifted.
-                    log "GES .patch did not apply cleanly, falling back to inline #define"
-                    [void](Add-FileBlockOnce -Path $gesValidate -Prepend -Marker '#define _commit ges__commit' `
-                            -Content "#define _commit ges__commit`n" `
-                            -Description 'ges-validate.c: _commit -> ges__commit (inline fallback)')
-                }
-            }
+            log 'Compile attempt 1 failed; retrying...'
         }
     }
     if (-not $compileSucceeded) { throw 'meson compile failed after 2 attempts' }
@@ -1715,7 +1700,7 @@ try {
 
     Assert-GstConfiguredSources -gpuEnv $gpuEnv -resolvedBuildDir $resolvedBuildDir -gstSrcDir $gstSrcDir
 
-    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir -gstSrcDir $gstSrcDir -scriptAssetRoot $scriptAssetRoot
+    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir
 
     Invoke-GstInstall -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedInstallDir $resolvedInstallDir -gpuEnv $gpuEnv -rocmScrub $rocmScrub
 

@@ -309,9 +309,6 @@ configure_ffmpeg() {
 
     _ffmpeg_cross_args configure_opts
 
-    # Workaround for glibc 2.43+ __pthread_cond_timedwait64 symbol (Clang sets __USE_TIME_BITS64)
-    configure_opts+=("--extra-cflags=-U__USE_TIME_BITS64")
-
     _ffmpeg_probe_core_codecs configure_opts
     _ffmpeg_probe_dnn_backends configure_opts
     _ffmpeg_probe_extra_pkgconfig_loop configure_opts

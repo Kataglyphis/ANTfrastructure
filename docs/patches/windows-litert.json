@@ -332,27 +332,6 @@
   ]
  },
  {
-  "id": "WL15",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT-LM",
-  "change": "bare Android rules commented out",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::Edit-LitertLmAndroidRepository"
-  ],
-  "class": "workaround",
-  "importance": "a no-op on the pin",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
-  ]
- },
- {
   "id": "WL16",
   "group": "windows-litert-lm-bazel",
   "lane": "windows",

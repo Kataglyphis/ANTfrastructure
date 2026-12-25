@@ -119,17 +119,13 @@ function Set-LitertLmHighwayPin {
 }
 
 function Edit-LitertLmAndroidRepository {
-    # No Android targets: a pre-0.20 tag's bare rules are commented out, 0.20+'s maybe() rules resolve empty without ANDROID_*.
+    # No Android targets: the maybe() rules resolve empty without ANDROID_*, so any other shape must stop the build.
     param([Parameter(Mandatory)][string]$Workspace)
     $bare = @('android_ndk_repository(name = "androidndk")', 'android_sdk_repository(name = "androidsdk")')
     $found = @($bare | Where-Object { $Workspace.Contains($_) })
     $guarded = @('maybe\(\s*android_sdk_repository,\s*name = "androidsdk",\s*path = ANDROID_SDK_PATH,',
         'maybe\(\s*android_ndk_repository,\s*name = "androidndk",\s*path = ANDROID_NDK_PATH,')
     $foundGuarded = @($guarded | Where-Object { $Workspace -match $_ })
-    if ($found.Count -eq 2 -and $foundGuarded.Count -eq 0) {
-        foreach ($rule in $bare) { $Workspace = $Workspace.Replace($rule, "# [bazel-port] $rule disabled (no android targets)") }
-        return $Workspace
-    }
     if ($found.Count -eq 0 -and $foundGuarded.Count -eq 2) { return $Workspace }
     throw "LiteRT-LM WORKSPACE declares the Android repositories in a shape this script does not know ($($found.Count) bare, $($foundGuarded.Count) maybe())"
 }

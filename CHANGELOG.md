@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Four dead workarounds are gone
+
+- FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.
+- TVM's `cxxabi.h` shim (46): no LLVM we use has that header, so it never fired.
+- GStreamer's GES `_commit` patch (WM11): GstValidate is off, so the code is never compiled. The second compile attempt stays.
+- LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
+
 ## 2026-12-25 — The patch register matches upstream again
 
 - Every GitHub ref in `docs/patches/` was compared with upstream, and the GitLab, FFmpeg and forum refs by hand.

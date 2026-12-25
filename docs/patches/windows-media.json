@@ -225,27 +225,6 @@
   ]
  },
  {
-  "id": "WM11",
-  "group": "windows-gstreamer",
-  "lane": "windows",
-  "repo": "gstreamer/gstreamer",
-  "change": "GES `_commit` renamed",
-  "paths": [
-   "windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"
-  ],
-  "class": "workaround",
-  "importance": "dormant: CRT `_commit` collides under `-FIio.h`",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-media.md#gstreamergstreamer"
-  ]
- },
- {
   "id": "WM12",
   "group": "windows-gstreamer",
   "lane": "windows",

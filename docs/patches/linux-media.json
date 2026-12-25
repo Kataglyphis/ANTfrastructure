@@ -46,28 +46,6 @@
   ]
  },
  {
-  "id": "61",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "FFmpeg/FFmpeg",
-  "change": "configure gets -U__USE_TIME_BITS64",
-  "paths": [
-   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-U__USE_TIME_BITS64"
-  ],
-  "class": "workaround",
-  "importance": "likely nothing: glibc sets the macro again",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "likely dead code"
-  },
-  "retired_by": "n/a: our own dead flag; delete once proven",
-  "next": "prove it dead, then delete it",
-  "evidence": [
-   "docs/upstream-patches-media.md#61-to-63-ffmpeg"
-  ]
- },
- {
   "id": "63",
   "group": "linux-media",
   "lane": "linux",

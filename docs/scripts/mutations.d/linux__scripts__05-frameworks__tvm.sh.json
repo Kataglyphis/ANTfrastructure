@@ -40,14 +40,6 @@
   "why": "An unavailable explicit C override must fail validation."
  },
  {
-  "id": "tvm-llvm.compiler-wrapper-input",
-  "target": "linux/scripts/05-frameworks/tvm.sh",
-  "find": "\"$llvm_config\" \"$build_dir\" \"$desired_cc\" \"$desired_cxx\"",
-  "replace": "\"$llvm_config\" \"$build_dir\" \"$desired_cxx\" \"$desired_cc\"",
-  "test": "bash linux/scripts/tests/test-tvm-compiler-selection.sh",
-  "why": "The wrapper must receive resolved C and C++ compilers in the original order."
- },
- {
   "id": "tvm-llvm.private-static-filter",
   "target": "linux/scripts/05-frameworks/tvm.sh",
   "find": "    '        if(_tvm_llvm_type STREQUAL \"STATIC_LIBRARY\")' \\\n",

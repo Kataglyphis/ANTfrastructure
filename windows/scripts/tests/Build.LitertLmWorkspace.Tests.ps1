@@ -66,16 +66,14 @@ Describe 'Build-LitertLmBazel: WORKSPACE edits for 0.20+' {
         Assert-LlmPinRefusal 'Set-LitertLmDawnSourcePin'
     }
 
-    It 'comments out a pre-0.20 tag''s bare Android rules and leaves 0.20+''s maybe() rules alone (mutation)' {
-        $old = Edit-LitertLmAndroidRepository -Workspace $bare
-        Assert-Equal "# [bazel-port] android_sdk_repository(name = `"androidsdk`") disabled (no android targets)`n`n# [bazel-port] android_ndk_repository(name = `"androidndk`") disabled (no android targets)`n" $old 'both commented out'
-        Assert-Equal $guarded (Edit-LitertLmAndroidRepository -Workspace $guarded) '0.20+ unchanged'
+    It 'leaves the maybe() Android rules alone (mutation)' {
+        Assert-Equal $guarded (Edit-LitertLmAndroidRepository -Workspace $guarded) 'unchanged'
     }
 
     It 'throws on any other Android shape, never a silent no-op (mutation)' {
         $oneBare = $bare.Replace('android_ndk_repository(name = "androidndk")', '')
         $oneGuarded = $guarded.Replace('path = ANDROID_NDK_PATH,', 'path = "/opt/ndk",')
-        foreach ($case in @(@('none', 'x = 1'), @('one bare rule', $oneBare), @('one maybe rule', $oneGuarded), @('both shapes', ($bare + $guarded)))) {
+        foreach ($case in @(@('none', 'x = 1'), @('one bare rule', $oneBare), @('both bare rules', $bare), @('one maybe rule', $oneGuarded), @('both shapes', ($bare + $guarded)))) {
             Assert-Throws { Edit-LitertLmAndroidRepository -Workspace $case[1] } $case[0] -MessagePattern 'shape this script does not know'
         }
     }
