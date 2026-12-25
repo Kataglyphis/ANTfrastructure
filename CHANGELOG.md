@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The mutation gate's shards are even again
+
+- Shard 0 ran into its 30 minutes. `docs/scripts/mutation-costs.json` was out of date: two suites had grown, and 35
+  commands had no row. Rebuilt from four runs, it loads the fullest shard 2 % above the mean, down from 20 %.
+
 ## 2026-12-25 — A hub change to a shared file no longer fails the family scan
 
 - The [fleet reuse report](docs/consumer-inventory.md#fleet-reuse-report) compared each repository's shared copies with
