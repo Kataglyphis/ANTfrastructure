@@ -27,6 +27,18 @@ Describe 'WindowsBuildSweep.Common' {
       $r.ExitCode | Should -Be 3
     }
 
+    It 'returns the result alone and shows the action''s own output, <Label>' -ForEach @(
+      @{ Label = 'of a step that passes'; Action = { 'a line'; & cmd /c echo native }; Ok = $true; Lines = 2 }
+      @{ Label = 'of one that fails'; Action = { & cmd /c 'echo native& exit 3' }; Ok = $false; Lines = 1 }
+    ) {
+      Mock -ModuleName WindowsBuildSweep.Common -CommandName Out-Host {}
+      $results = @(Invoke-SweepStep -Name 'loud' -Action $Action)
+
+      $results.Count | Should -Be 1
+      $results[0].Ok | Should -Be $Ok
+      Should -Invoke Out-Host -ModuleName WindowsBuildSweep.Common -Times $Lines -Exactly
+    }
+
     It 'reports failure on a thrown exception without rethrowing it' {
       # The whole point: the sweep must survive so later steps still run.
       $r = Invoke-SweepStep -Name 'throwing' -Action { throw 'boom' }

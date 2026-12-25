@@ -19,13 +19,13 @@ function Invoke-SweepStep {
     .PARAMETER Name
       Human-readable step name, used in the progress and summary output.
     .PARAMETER Action
-      The build; a thrown exception or a non-zero $LASTEXITCODE both count as failure.
+      The build; a thrown exception or a non-zero $LASTEXITCODE both count as failure. Its output goes to the console.
     .PARAMETER Skip
       Report the step as skipped without running it; not a failure.
     .PARAMETER SkipReason
       Shown next to a skipped step so the log says why coverage is missing.
     .OUTPUTS
-      PSCustomObject: Name, Ok, Skipped, ExitCode, Message.
+      One PSCustomObject: Name, Ok, Skipped, ExitCode, Message.
   #>
   param(
     [Parameter(Mandatory)] [string]$Name,
@@ -45,7 +45,8 @@ function Invoke-SweepStep {
   # Cleared so an earlier native command's code cannot be misread as this step's.
   $global:LASTEXITCODE = 0
   try {
-    & $Action
+    # A line of output beside the result would count as a failed step in the caller's list.
+    & $Action | Out-Host
     $code = if ($null -eq $global:LASTEXITCODE) { 0 } else { $global:LASTEXITCODE }
 
     if ($code -ne 0) {

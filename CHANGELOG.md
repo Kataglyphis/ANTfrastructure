@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A sweep step returns its result alone
+
+- `Invoke-SweepStep` handed the step's own output back beside its result. BeschleunigerBallett's `Test-AllConfigs.ps1` counted it
+  as failed steps and ended with exit 1 after a passing container run. The output now goes to the console.
+
 ## 2026-12-25 — PowerShell's container runner can start a whole CI lane
 
 - `Invoke-InLinuxContainerBuild` takes `-ArgumentList` (a program and its arguments, without a shell), `-User` and `-Replace`,

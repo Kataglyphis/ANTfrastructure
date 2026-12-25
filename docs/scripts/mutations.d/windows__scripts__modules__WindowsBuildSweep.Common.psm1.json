@@ -174,5 +174,13 @@
   "replace": "[Parameter(Mandatory)][string[]]$RunArgs",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
   "why": "a lane with an empty argument would start in a new container but not in a replaced one"
+ },
+ {
+  "id": "host.sweep-step-one-result",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "& $Action | Out-Host",
+  "replace": "& $Action",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a line of output in the caller's list has no Ok, so a passing sweep would end red"
  }
 ]
