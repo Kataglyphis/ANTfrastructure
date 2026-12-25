@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 import verify_code_dupes as dupes
@@ -69,8 +70,10 @@ def _synced_paths(output: str) -> set[str]:
     return paths
 
 
-def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
-    rels = gate_scope.tracked(root, SCRIPT_PATHS, exclude=tuple(dupes.SKIP_DIRS))
+def tracked_files(root: Path, synced: set[str], globs: tuple[str, ...],
+                  kind_of: Callable[[str], str | None]) -> list[tuple[Path, str]]:
+    """(path, kind) of the checkout's own tracked files; kind_of answers None for a name to leave out."""
+    rels = gate_scope.tracked(root, globs, exclude=tuple(dupes.SKIP_DIRS))
     files = []
     for rel in rels:
         parts = PurePosixPath(rel).parts
@@ -79,14 +82,23 @@ def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
         if any(marker.casefold() in parts[-1].casefold()
                for marker in dupes.SKIP_NAME_MARKERS):
             continue
-        kind = dupes.file_kind(parts[-1])
-        if kind not in ("shell", "ps"):
+        kind = kind_of(parts[-1])
+        if kind is None:
             continue
         path = root / rel
         if not path.resolve().is_relative_to(root):
             raise HubReuseError(f"tracked script resolves outside its checkout: {rel}")
         files.append((path, kind))
     return files
+
+
+def _script_kind(name: str) -> str | None:
+    kind = dupes.file_kind(name)
+    return kind if kind in ("shell", "ps") else None
+
+
+def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
+    return tracked_files(root, synced, SCRIPT_PATHS, _script_kind)
 
 
 def _matches(consumer: dupes.Owners, consumer_lines: dupes.UnitLines,

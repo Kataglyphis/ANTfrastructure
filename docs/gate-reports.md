@@ -369,8 +369,8 @@ newlines kept. That covers nested `/* */` in Rust and Dart, raw strings in Rust
 lifetimes and C++ digit separators. It then walks braces. A function body is
 counted, not descended. A namespace, class, `impl` or `mod` body is descended.
 A C++ member initialiser list is a single `:` after the parameter list. So a
-`::` in a trailing return type and an access label's colon start none. Until
-that was fixed, both did, and the reader swallowed the functions after them.
+`::` in a trailing return type and an access label's colon start none.
+Only the [fleet reuse report](consumer-inventory.md#fleet-reuse-report) reads JavaScript and CMake.
 Blind spots:
 
 - macros and preprocessor-split headers (`#if` around a signature);

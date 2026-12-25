@@ -605,7 +605,7 @@ def build_args() -> argparse.Namespace:
                     help="never clone; a consumer without a local path FAILS")
     ap.add_argument("--report", metavar="PATH", help="write the Markdown report here")
     ap.add_argument("--reuse-report", metavar="PATH",
-                    help="also measure Bash/PowerShell reuse across active owned nonfork repos")
+                    help="also measure code reuse across active owned nonfork repos")
     ap.add_argument("--owned-list", metavar="PATH",
                     help="filtered GitHub API identities, required with --reuse-report")
     ap.add_argument("--doc-links-refresh", metavar="PATH",

@@ -34,6 +34,8 @@
   the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
 - `shared/config/ruff-base.toml` holds the Ruff settings that OrchestrANT and WebDavClient both carry. A consumer's
   `pyproject.toml` extends it from the submodule; `shared/config/README.md` § *The Ruff base* says what stays there.
+- The weekly reuse report reads Python, C++, CMake and JavaScript as well, one section per language. Declared shared
+  copies and files that a tool wrote stay out, and so does YAML: `docs/consumer-inventory.md` § *Fleet reuse report*.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
