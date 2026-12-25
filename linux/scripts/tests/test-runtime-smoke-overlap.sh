@@ -33,6 +33,12 @@ _export_container_rootfs() { mkdir -p "$3"; }
 export_image_to_oci_layout() { mkdir -p "$3"; }
 remove_local_image_if_exists() { :; }
 export_rootfs_from_image() { _saw export; }
+# The local package image records PKG_RUN and PKG_PARENT; without them there is none.
+ancestry_recorded_label() {
+  [ -v PKG_RUN ] && [ "$1" = repo:latest-package-arm64 ] || return 1
+  case "$2" in "${ANCESTRY_RUN_ID_KEY}") echo "${PKG_RUN}" ;; "${ANCESTRY_PARENT_DIGEST_KEY}") echo "${PKG_PARENT}" ;; esac
+}
+runtime_assert_provenance_stamped() { :; }
 runtime_push_tag() { _saw "push ${1##*:}"; }
 eval "$(declare -f _runtime_smoke_wait | sed '1s/^/_lane/')"
 _runtime_smoke_wait() { : > "${MEET}/meet.verdict"; _lane_runtime_smoke_wait "$@"; }
@@ -70,6 +76,23 @@ t_assert_contains "${OUT}" "[smoke arm64] smoke says hi"
 t_assert_contains "${OUT}" "[runtime-timing] arch=arm64 step=smoke-wait"
 # Without the overlap each lane below would wait in vain for its gate.
 case "${EVENTS}" in *smoke-alone*) t_summary; exit 1 ;; esac
+
+t_case "a rerun under the same run id goes on from its finished package image"
+_lane CROSS_RUN_ID=r1 PKG_RUN=r1 PKG_PARENT=repo@sha256:a
+t_assert_eq "wrapper: package-arm64
+smoke-met: package-arm64
+push latest-arm64: nothing
+returned 0: nothing" "${EVENTS}"
+t_assert_contains "${OUT}" "the package image of run r1 is finished"
+_all="base package wrapper"
+for _case in "another run:CROSS_RUN_ID=r2 PKG_RUN=r1 PKG_PARENT=repo@sha256:a" "another android image:CROSS_RUN_ID=r1 PKG_RUN=r1 PKG_PARENT=repo@sha256:b" \
+             "no package image:CROSS_RUN_ID=r1" "no run id:PKG_RUN=r1 PKG_PARENT=repo@sha256:a"; do
+  read -ra _vars <<< "${_case#*:}"
+  _lane "${_vars[@]}"
+  t_assert_eq "${_all}" "$(sed -nE 's/^(base|package|wrapper): .*/\1/p' <<< "${EVENTS}" | paste -sd ' ' -)" "${_case%%:*}: everything is built"
+done
+_lane RUNTIME_NO_CACHE=1 CROSS_RUN_ID=r1 PKG_RUN=r1 PKG_PARENT=repo@sha256:a
+t_assert_contains "${EVENTS}" "base: nothing" "a run without the cache builds its base again"
 
 t_case "in turn (RUNTIME_SMOKE_OVERLAP=0) the wrapper starts after the gate ends"
 _lane RUNTIME_SMOKE_OVERLAP=0 PATIENCE_SECS=1

@@ -37,6 +37,12 @@
 - `wsl-disk-repair.md` says why the piece list fills up so fast: `discard` hands freed blocks back to Windows, so 31 GB
   of unpacked layers took the list from 81 % to 97 %.
 
+## 2026-12-25 — A stopped runtime stage goes on from its finished package image
+
+- A rerun with the same `CROSS_RUN_ID` no longer builds base and package again when the local package image carries that
+  run id and the same android digest. For ROCm that saves about an hour and 75 GB of writes
+  ([the rule](docs/linux-cross-builds.md#a-failed-arch-re-runs-alone)).
+
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
 - A resumed runtime stage first pulled `cross-android-<arch>` into the local store: 22.5 GB on the wire and about 70 GB
