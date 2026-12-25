@@ -58,8 +58,8 @@
  {
   "id": "lib.ort-plugin-native-retry-failed-registration",
   "target": "shared/native/ort_plugin_eps.hpp",
-  "find": "        if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {\n            return false;\n        }\n        registered_.emplace(name, *path);",
-  "replace": "        registered_.emplace(name, *path);\n        if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {\n            return false;\n        }",
+  "find": "        if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {\n",
+  "replace": "        registered_.emplace(name, *path);\n        if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {\n",
   "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
   "why": "Only successful native calls enter the cache; a failed call remains retryable."
  },
@@ -122,16 +122,16 @@
  {
   "id": "lib.ort-plugin-native-matching-device-name",
   "target": "shared/native/ort_plugin_eps.hpp",
-  "find": "name == ep_name && matching++ == index",
-  "replace": "name == \"MIGraphXExecutionProvider\" && matching++ == index",
+  "find": "            if (name != ep_name) { continue; }",
+  "replace": "            if (std::string_view(\"MIGraphXExecutionProvider\") != ep_name) { continue; }",
   "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
   "why": "Device selection uses the plugin factory name, not the removed built-in name."
  },
  {
   "id": "lib.ort-plugin-native-requested-device-index",
   "target": "shared/native/ort_plugin_eps.hpp",
-  "find": "matching++ == index",
-  "replace": "matching++ == 0",
+  "find": "device_number(device, matching++) == index",
+  "replace": "device_number(device, matching++) == 0",
   "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
   "why": "The explicitly requested second matching GPU is not replaced by the first one."
  },
@@ -230,5 +230,93 @@
   "replace": "\" is not a directory: \" + root.string();",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
   "why": "path::string() aborts a program without exceptions when the ANSI code page lacks a letter of the root."
+ },
+ {
+  "id": "lib.ort-plugin-native-cuda-has-no-root",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "inline constexpr PluginLibrary cuda{ \"CUDAExecutionProvider\",\n    {},\n",
+  "replace": "inline constexpr PluginLibrary cuda{ \"CUDAExecutionProvider\",\n    \"ORT_AMDGPU_EP_ROOT\",\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "CUDA's plugin lies beside ONNX Runtime, so another plugin's root must not hide it."
+ },
+ {
+  "id": "lib.ort-plugin-native-linux-name-from-contract",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "\"libonnxruntime_providers_cuda.so\"",
+  "replace": "\"libcuda-ep.so\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Every plugin the header names has the contract's file name on Linux."
+ },
+ {
+  "id": "lib.ort-plugin-native-windows-name-from-contract",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "\"onnxruntime_providers_cuda.dll\"",
+  "replace": "\"cuda-ep.dll\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Every plugin the header names has the contract's file name on Windows, which no Linux build shows."
+ },
+ {
+  "id": "lib.ort-plugin-native-cuda-card-number",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "\"cuda_device_id\"",
+  "replace": "\"device_id\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Index 0 is the card CUDA counts as 0; the plugin lists the cards in the system's order."
+ },
+ {
+  "id": "lib.ort-plugin-native-metadata-api",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "            || api_.EpDevice_EpMetadata == nullptr || api_.GetKeyValue == nullptr\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A runtime without the metadata calls is refused before it registers a module."
+ },
+ {
+  "id": "lib.ort-plugin-native-existing-any-device",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "            if (requested || !require_match) { selected = device; }",
+  "replace": "            if (requested) { selected = device; }",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Any device another library listed shows the module is registered, whichever number CUDA gives it."
+ },
+ {
+  "id": "lib.ort-plugin-native-no-kernel-plugin-text",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "\"no kernel image is available\"",
+  "replace": "\"no kernel image for this card\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The CUDA plugin's error holds only CUDA's sentence."
+ },
+ {
+  "id": "lib.ort-plugin-native-no-kernel-error-name",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "\"cudaErrorNoKernelImageForDevice\"",
+  "replace": "\"cudaErrorNoKernelImage \"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The error's name alone also says that the card has no kernel."
+ },
+ {
+  "id": "lib.ort-plugin-native-foreign-registration-without-device",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "return reuse_existing && error.find(already_registered_error) != std::string::npos;",
+  "replace": "return false;",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A module that another library registered and that lists no device is a missing device."
+ },
+ {
+  "id": "lib.ort-plugin-native-foreign-registration-needs-opt-in",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "return reuse_existing && error.find(",
+  "replace": "return error.find(",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Without the reuse opt-in a second registration stays an error."
+ },
+ {
+  "id": "lib.ort-plugin-native-other-registration-error",
+  "target": "shared/native/ort_plugin_eps.hpp",
+  "find": "return reuse_existing && error.find(already_registered_error) != std::string::npos;",
+  "replace": "return reuse_existing;",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Under reuse only a taken name is passed over; every other registration error reaches the caller."
  }
 ]

@@ -74,8 +74,8 @@
  {
   "id": "lib.ort-plugin-registration-failed-call-retry",
   "target": "shared/python/ort_plugin_eps.py",
-  "find": "        register(plugin.name, str(path))\n        _REGISTERED.setdefault(binding, {})[plugin.name] = path",
-  "replace": "        _REGISTERED.setdefault(binding, {})[plugin.name] = path\n        register(plugin.name, str(path))",
+  "find": "        try:\n            register(plugin.name, str(path))",
+  "replace": "        _REGISTERED.setdefault(binding, {})[plugin.name] = path\n        try:\n            register(plugin.name, str(path))",
   "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
   "why": "A failed native call cannot enter the successful-registration cache or prevent a retry."
  },
@@ -174,5 +174,45 @@
   "replace": "    environ: Mapping[str, str] | None = None,\n    reuse_existing: bool = True,\n) -> Path | None:",
   "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
   "why": "ordinary registration owns its name; reusing another library's registration is an explicit opt-in"
+ },
+ {
+  "id": "lib.ort-plugin-python-no-kernel-plugin-text",
+  "target": "shared/python/ort_plugin_eps.py",
+  "find": "\"no kernel image is available\"",
+  "replace": "\"no kernel image for this card\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "The CUDA plugin's error holds only CUDA's sentence."
+ },
+ {
+  "id": "lib.ort-plugin-python-no-kernel-error-name",
+  "target": "shared/python/ort_plugin_eps.py",
+  "find": "\"cudaErrorNoKernelImageForDevice\"",
+  "replace": "\"cudaErrorNoKernelImage \"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "The error's name alone also says that the card has no kernel."
+ },
+ {
+  "id": "lib.ort-plugin-python-foreign-registration-without-device",
+  "target": "shared/python/ort_plugin_eps.py",
+  "find": "if reuse_existing and ALREADY_REGISTERED_ERROR in str(error):",
+  "replace": "if reuse_existing and not str(error):",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "A module that another library registered and that lists no device is a missing device."
+ },
+ {
+  "id": "lib.ort-plugin-python-foreign-registration-needs-opt-in",
+  "target": "shared/python/ort_plugin_eps.py",
+  "find": "if reuse_existing and ALREADY_REGISTERED_ERROR in str(error):",
+  "replace": "if ALREADY_REGISTERED_ERROR in str(error):",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "Without the reuse opt-in a second registration stays an error."
+ },
+ {
+  "id": "lib.ort-plugin-python-other-registration-error",
+  "target": "shared/python/ort_plugin_eps.py",
+  "find": "if reuse_existing and ALREADY_REGISTERED_ERROR in str(error):",
+  "replace": "if reuse_existing:",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "Under reuse only a taken name is passed over; every other registration error reaches the caller."
  }
 ]
