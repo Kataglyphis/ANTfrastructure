@@ -277,10 +277,10 @@
 - It no longer names `libc6` from FFmpeg's package list. With an Ubuntu update out, that name failed the batch install, and
   the one-by-one retry took 351 seconds.
 
-## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+## 2026-12-25 — The Dart reaper test waits for its race
 
-- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
-  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+- `test-ort-plugin-rust.sh` turned red at random. Its probe needs Dart to take a child's status once, and gave that
+  chance 64 children. It now starts more, for up to 15 seconds, until that happened. Every child must still succeed.
 
 ## 2026-12-24 — The ROCm torch compiles with GCC 16
 
@@ -295,6 +295,11 @@
   `setup-rocm-repo.sh` had removed AMD's apt sources before `gpu_vendor_debs.py` ran, and apt forgets an index with its
   sources. The script now runs the recorder as its command, before it removes them.
 - `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
+
+## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+
+- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
+  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
 
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
