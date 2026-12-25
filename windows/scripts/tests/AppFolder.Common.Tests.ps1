@@ -15,6 +15,8 @@ BeforeAll {
         'app/app.exe' = 'program'; 'app/lib/plugin.dll' = 'library'; 'app/vcruntime140.dll' = 'the runtime'
         'app/licenses/engine/LICENSE' = 'engine terms'; 'app/licenses/msvc-runtime/Redist.txt' = 'runtime terms'; 'app/data/NOTICES' = 'more terms'
         'LICENSE' = 'project terms'; 'own.pfx' = 'the certificate'
+        # What a build that was stopped left in the work folder.
+        'work/msix-signing/old.pfx' = 'its key'; 'work/msix-stage/old.dll' = 'its library'
     }
 
     function New-TestPlan([string]$Root) {
@@ -58,11 +60,11 @@ Describe 'the packages of an app folder' {
 
 Describe 'the MSIX of an app folder' {
     BeforeAll {
-        # What the packager was given, and what the signing folder held at that time.
+        # What the packager was given, and what the signing and staging folders held at that time.
         function Invoke-MsixCase([string]$Root, [hashtable]$Options = @{}) {
             $script:Msix = $null
             Mock -ModuleName $script:Module Invoke-MsixPackage {
-                $script:Msix = @{ Call = $PesterBoundParameters; Keys = @(Get-ChildItem -LiteralPath $SigningRoot -Name); Password = $env:MSIX_PFX_PASSWORD }
+                $script:Msix = @{ Call = $PesterBoundParameters; Keys = @(Get-ChildItem -LiteralPath $SigningRoot, $StagingDir -Name); Password = $env:MSIX_PFX_PASSWORD }
                 Set-Content -LiteralPath $OutputPath -Value 'msix'
             }
             New-AppMsix -Context ([pscustomobject]@{}) -Plan (New-TestPlan $Root) -ManifestTemplate 'm.xml' -LogoPath 'logo.png' -Version '1.2.0.0' @Options 6>$null

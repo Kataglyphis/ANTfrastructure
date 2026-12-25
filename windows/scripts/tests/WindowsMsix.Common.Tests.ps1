@@ -393,6 +393,13 @@ Describe 'WindowsMsix.Common' {
       $package.MajorUpgrade.HasAttribute('AllowDowngrades') | Should -BeFalse
     }
 
+    It 'shows one icon on the shortcut and in Apps & features, and goes from the welcome page to the features' {
+      $package = ([xml](Get-RepoText 'windows/scripts/wix/product.wxs')).Wix.Package
+      $package.Component.Shortcut.Icon.Id | Should -Be 'Product.ico'
+      @($package.Property | Where-Object Id -CEQ 'ARPPRODUCTICON').Value | Should -Be 'Product.ico', 'AppIcon.exe'
+      @($package.UI.Publish | ForEach-Object { "$($_.Dialog) $($_.Control) $($_.Value)" }) | Should -Be 'WelcomeDlg Next CustomizeDlg', 'CustomizeDlg Back WelcomeDlg'
+    }
+
     It 'reads the facts that docs/msi-packages.md lists, with the defaults it names' {
       $frame = Get-RepoText 'windows/scripts/wix/product.wxs'
       $own = 'Version', 'ExeSource', 'LicenseRtf', 'ProductName', 'Manufacturer', 'PayloadFiles', 'Slot', 'IgnoreLanguage'

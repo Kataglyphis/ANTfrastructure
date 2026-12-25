@@ -30,5 +30,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-runtime-notice.json",
   "why": "a package with the Visual C++ runtime would ship without its terms"
+ },
+ {
+  "id": "windows-lane.app-folder-msix-starts-empty",
+  "target": "windows/scripts/modules/WindowsAppFolder.Common.psm1",
+  "find": "    Initialize-BuildDirectory -Path @($signing, $stage) -Empty\n",
+  "replace": "    Initialize-BuildDirectory -Path @($signing, $stage)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only AppFolder.Common.Tests.ps1 -ResultFile logs/code-quality/app-folder-msix-starts-empty.json",
+  "why": "a key or a file from a build that was stopped would sign or join the next package"
  }
 ]
