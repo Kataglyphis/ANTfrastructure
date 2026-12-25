@@ -150,5 +150,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
   "why": "without its stamp a fetched scene is refused as not fetched on the next configure"
+ },
+ {
+  "id": "data-lock.refused-response-closed",
+  "target": "linux/scripts/lib/fetch-data-lock.py",
+  "find": "                exc.close()\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "an open 503 answer turned a consumer's skipped test into a red one"
  }
 ]

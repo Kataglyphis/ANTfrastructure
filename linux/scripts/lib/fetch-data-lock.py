@@ -12,6 +12,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Generator
 from pathlib import Path
@@ -93,6 +94,8 @@ def download(url: str, part: Path, offline_hint: Path) -> None:
             ):
                 shutil.copyfileobj(response, out, CHUNK)
         except OSError as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
             if attempt == attempts:
                 raise FetchError(f"download failed: {url}: {exc}; offline, put the file at {offline_hint}") from exc
             time.sleep(RETRY_DELAY_SECONDS * attempt)

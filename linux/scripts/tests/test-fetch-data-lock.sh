@@ -106,6 +106,32 @@ refused "only https, http and file URLs" "$(line model.onnx "ftp://127.0.0.1:9/m
 refused "offline, put the file at ${w}/cache/${model_sha}-model.onnx" "$(line model.onnx "file://${w}/nowhere/model.onnx")"
 t_assert_eq 2 "$(t_rc "${PY}" -I "${FETCH}" --lock "${w}/no.lock")"
 
+t_case "a refused request is closed at each attempt, so no caller's test sees a leaked response"
+_rc=0
+_out="$("${PY}" - "${FETCH}" "${w}" 2>&1 <<'PY_CASE'
+import io, runpy, sys, urllib.error, urllib.request
+from pathlib import Path
+tool = runpy.run_path(sys.argv[1])
+bodies, answers = [], []
+def refuse(url, timeout):
+    bodies.append(io.BytesIO(b"busy"))
+    # Kept, because Python closes a forgotten answer itself, with the warning that this is about.
+    answers.append(urllib.error.HTTPError(url, 503, "busy", None, bodies[-1]))
+    raise answers[-1]
+urllib.request.urlopen = refuse
+tool["download"].__globals__["RETRY_DELAY_SECONDS"] = 0
+try:
+    tool["download"]("https://example.invalid/model.onnx", Path(sys.argv[2]) / "refused.part", Path("hint"))
+except tool["FetchError"] as exc:
+    assert "503" in str(exc), exc
+else:
+    raise SystemExit("a refused download passed")
+print(len(bodies), all(body.closed for body in bodies))
+PY_CASE
+)" || _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_eq "3 True" "${_out}" "three attempts, each response closed"
+
 t_case "the cache is KATAGLYPHIS_MODEL_CACHE, or KATAGLYPHIS_ASSET_CACHE with --extract"
 t_assert_ok env KATAGLYPHIS_MODEL_CACHE="${w}/model-cache" "${PY}" -I "${FETCH}" --lock "${w}/models.lock" --dest "${w}/d7"
 t_assert_ok test -f "${w}/model-cache/${model_sha}-model.onnx"
