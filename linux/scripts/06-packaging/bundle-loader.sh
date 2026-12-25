@@ -7,6 +7,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../01-core/logging.sh"
 # shellcheck source=check-ort-provenance.sh
 source "${SCRIPT_DIR}/check-ort-provenance.sh"
+# shellcheck source=glibc-sonames.sh
+source "${SCRIPT_DIR}/glibc-sonames.sh"
 
 # --beside keeps the executable's directory (as <name>.bin): /proc/self/exe names the loader, and Flutter finds data/ there.
 BESIDE=false
@@ -44,9 +46,8 @@ if [ "${GCC_UNWINDER}" = true ]; then
   [ -f "${LIB_DIR}/libgcc_s.so.1" ] && [ ! -L "${LIB_DIR}/libgcc_s.so.1" ] || err "--gcc-unwinder needs a regular ${LIB_DIR}/libgcc_s.so.1"
 fi
 
-# glibc's own libraries; python-app-closure.sh leaves all of them to the system, so they come from here.
-GLIBC_SONAMES=(libc.so.6 libm.so.6 libmvec.so.1 libpthread.so.0 libdl.so.2 librt.so.1 libresolv.so.2
-  libutil.so.1 libanl.so.1 libnss_files.so.2 libnss_dns.so.2)
+# The closure leaves all of glibc to the system, so it comes from here.
+glibc_sonames GLIBC_SONAMES || err "the names of glibc's libraries cannot be read"
 
 interpreter() { readelf -l "$1" | sed -n 's/.*Requesting program interpreter: \(.*\)]$/\1/p'; }
 glibc_version() { "$1" --version 2>/dev/null | sed -n '1s/.*release version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p'; }

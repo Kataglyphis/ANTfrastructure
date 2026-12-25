@@ -358,10 +358,12 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 - **Host SDK dependencies:** `--direct-only GLOB` limits matching bundle files to their direct
   NEEDED entries; `--reject-source-root DIR` refuses to copy from a host-runtime source tree.
   Only use these with explicitly declared host dependencies and a clean-host package test.
-- **Never copied:** the built-in system list (`--no-default-system` drops it, for a bundle that
-  carries its C runtime), `--system` (the package's `Depends` bring it) and `--exclude` (the
-  target's own copy has to load: libcamera, whose IPA and tuning match the target's kernel).
-- <a id="the-default-system-list"></a>The default system list is glibc and the GL dispatch
+- **Never copied:** the built-in system list, `--system` (the package's `Depends` bring it) and
+  `--exclude` (the target's own copy has to load: libcamera, whose IPA and tuning match the target's
+  kernel). `--no-default-system` drops the built-in list, for a bundle that carries its C runtime.
+  `--glibc-system` keeps its glibc half.
+- <a id="the-default-system-list"></a>The default system list is glibc
+  ([by name](linux-package-launchers.md#one-list-of-glibcs-libraries)) and the GL dispatch
   libraries (`libGL`, `libEGL`, `libGLX`, `libOpenGL`). The host's driver plugs into those. GLib,
   GObject, X11, ICE and SM travel, since a clean Ubuntu 26.04 has none of them. An AMD package that
   left GLib to the host did not start there. The bundled copies come from the image, which is never
@@ -389,9 +391,8 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 | A Flutter bundle | `--relocatable --no-runpath --no-default-system --system <its list> --from 'libonnxruntime*=<chain dir>' --from 'libstdc++.so.6=<compiler dir>' --from 'libgcc_s.so.1=<compiler dir>' --search <GStreamer libdir> --ldconfig` |
 | A container-less GStreamer bundle | `--ldd --no-default-system --no-runpath --exclude 'libcamera.so.*' --exclude 'libcamera-base.so.*' --exclude 'libonnxruntime.so*'` |
 
-Run against OmniAccelerANT's Flutter and ObservANT walkers and OxidANT's host-libcamera walker on
-bundles of `:latest`'s own libraries (2026-10-19), each call above produced the same files, byte for
-byte. Suite `tests/test-elf-closure.sh`; the `packaging.elf-closure-*` mutations prove it.
+Suites `tests/test-elf-closure.sh` and `tests/test-glibc-sonames.sh`; the `packaging.elf-closure-*`
+mutations prove them.
 
 ### The ELF hardening gate
 

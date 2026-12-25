@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One list of glibc's libraries
+
+- `elf-closure.sh`, `bundle-loader.sh` and `patchelf-keep-glibc.sh` read the names from `glibc-sonames.txt`. Each had its
+  own list, and no two were the same ([what is listed](docs/linux-package-launchers.md#one-list-of-glibcs-libraries)).
+- What changes in a package: a program that needs `libmvec.so.1` gets glibc's own, no longer a copy in the package's
+  `lib/`. The bundled glibc brings `libnsl.so.1`, `libnss_compat.so.2` and `libnss_hesiod.so.2` too, together 171 KB on
+  amd64 and 269 KB on arm64.
+- `elf-closure.sh --glibc-system` leaves glibc to the host and still carries the GL dispatch libraries.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

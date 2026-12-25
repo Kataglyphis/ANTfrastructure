@@ -50,9 +50,9 @@
  {
   "id": "packaging.elf-closure-default-system",
   "target": "linux/scripts/06-packaging/elf-closure.sh",
-  "find": "if [ \"${DEFAULT_SYSTEM}\" = true ]; then",
+  "find": "if [ \"${DEFAULT_SYSTEM}\" = true ] || [ \"${GLIBC_SYSTEM}\" = true ]; then",
   "replace": "if true; then",
-  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
   "why": "a bundle built against a newer glibc than the target's carries its C runtime, and the built-in list would keep it out"
  },
  {
@@ -222,5 +222,21 @@
   "replace": "    'libGL.so.1' 'libGLX.so.0' 'libOpenGL.so.0'\n",
   "test": "bash linux/scripts/tests/test-elf-closure.sh",
   "why": "the GL dispatch libraries are the driver boundary, so a bundled copy would cut the host's driver out"
+ },
+ {
+  "id": "packaging.elf-closure-glibc-system-drops-gl",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "--glibc-system) DEFAULT_SYSTEM=false; GLIBC_SYSTEM=true; shift ;;",
+  "replace": "--glibc-system) GLIBC_SYSTEM=true; shift ;;",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "a portable bundle that leaves only glibc to the host would lack its GL dispatch libraries"
+ },
+ {
+  "id": "packaging.elf-closure-list-unreadable",
+  "target": "linux/scripts/06-packaging/elf-closure.sh",
+  "find": "glibc_sonames SYSTEM_SONAMES || err \"the names of glibc's libraries cannot be read\"",
+  "replace": "glibc_sonames SYSTEM_SONAMES || true",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "with an empty list the image's glibc would land in the package's lib/, where a host's loader mixes it with its own"
  }
 ]
