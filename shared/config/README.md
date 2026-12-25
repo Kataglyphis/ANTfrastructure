@@ -88,15 +88,9 @@ Three settings work only in the consumer's own file:
 
 ## Changing a config
 
-`ort-plugin-registration-python` copies `shared/python/ort_plugin_eps.py` into the
-consumer's installed Python package. Declare its importable target path explicitly
-in the consumer manifest; runtime use cannot depend on a checkout submodule. Its
-registration and device-selection contract lives in
-[the consumer image contract](../../docs/consumer-image-contract.md#amds-plugin-migraphx-ep).
-
-`python-wheel-rewrite` also uses this exact-copy mechanism: its canonical source is
-`shared/python/kataglyphis_wheel.py`, copied to `build_support/kataglyphis_wheel.py` in
-WebDavClient and OrchestrANT. A standalone sdist cannot import a hub submodule. Both
+`python-wheel-rewrite` is the exact copy of `shared/python/kataglyphis_wheel.py` at
+`build_support/kataglyphis_wheel.py` in WebDavClient and OrchestrANT. A standalone sdist
+cannot import a hub submodule. Both
 sdists include the helper. It holds the clang setup, the Cython directives, the Linux
 hardening, both setuptools commands and an atomic wheel rewrite; module selection and
 metadata stay local. Its checks are `linux/scripts/tests/test-wheel-rewrite.sh`.
@@ -301,9 +295,9 @@ assets the consumer actually declared, because an asset nobody takes is nobody's
 failure.
 
 `-Write` copies verbatim, so it serves `exact` assets only. On a `body` asset it
-refuses and says why: splicing a canonical body under the consumer's own header
-while preserving its knob values is a merge, not a copy, and a merge that went
-quietly wrong would defeat the gate it was fixing.
+refuses and says why. Putting a canonical body under the consumer's own header,
+with its knob values kept, is a merge and not a copy. A merge that went quietly
+wrong would defeat the gate it was fixing.
 
 ## Why a manifest, and not an --ignore list
 
@@ -318,12 +312,12 @@ grades all five shared config names at the consumer root, taken or not. So every
 repo with no C++ saw four MISSING. That is why nobody wired this gate into an
 aggregator, and why the shared files then drifted unwatched in every repo at once.
 
-An absent manifest is a FAILURE in the **aggregator**, not a skip
+An absent manifest is a FAILURE in the aggregator, not a skip
 (`_lint_gates_shared_config` in `linux/scripts/run-lint-gates.sh`, gate `shared-config`).
 A skip would leave a gate that is green and compares nothing. The error message spells
 out the two lines of a declaration.
 
-The **standalone syncer** still falls back. Run by hand against a root with no
+The standalone syncer still falls back. Run by hand against a root with no
 manifest, `sync-shared-config.sh` loads the legacy list and prints `NOTE  no
 consumer manifest; using the legacy -Ignore list.` (`ssc_load_legacy`). So a repo
 can be graded before it declares anything, and CI, which calls the aggregator,

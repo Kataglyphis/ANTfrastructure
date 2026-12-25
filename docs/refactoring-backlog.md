@@ -50,8 +50,6 @@ Shared so far in `shared/native/`: `install_paths.hpp`, `utf8_path.hpp`, `usable
       its part of `test-perf-reports.sh`, both recipes, the `perf-report` family in `gate-proofs.allow`, its rows and
       the file count in `lint-python-types.sh` and `test-python-types.sh`, and `/.perf-baseline/` in `.gitignore`. The
       action of the same name stays.
-- [ ] **PY2** [S ★] Add a quota that is no number (`fifty 100000`) to `shared/contracts/usable-cpus.json`. First
-      OrchestrANT takes `shared/python/usable_cpus.py`, because its own reader raises on that text.
 
 ### RV. Review of the Linux chain, 2026-10-22 (re-derive before acting)
 

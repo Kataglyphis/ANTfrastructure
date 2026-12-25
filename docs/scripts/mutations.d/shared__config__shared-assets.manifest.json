@@ -32,14 +32,6 @@
   "why": "the explicit help body is shared code; masking its prose as a consumer knob must be caught"
  },
  {
-  "id": "lib.ort-plugin-registration-exact-shared-asset",
-  "target": "shared/config/shared-assets.manifest",
-  "find": "ort-plugin-registration-python | shared/python/ort_plugin_eps.py | runtime_support/ort_plugin_eps.py | exact |",
-  "replace": "ort-plugin-registration-python | shared/python/ort_plugin_eps.py | runtime_support/ort_plugin_eps.py | body |",
-  "test": "bash linux/scripts/tests/test-shared-config-sync.sh",
-  "why": "A packaged runtime helper remains byte-identical to its owning source, including header content."
- },
- {
   "id": "lib.ort-plugin-rust-exact-copy",
   "target": "shared/config/shared-assets.manifest",
   "find": "ort-plugin-registration-rust | shared/rust/ort_plugin_eps.rs | runtime_support/ort_plugin_eps.rs | exact |",
