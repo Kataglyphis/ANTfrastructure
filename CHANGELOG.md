@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — A CUDA package may carry GenAI's CUDA library
+
+- `stage_ort_wheel_licenses` stopped at `libonnxruntime-genai-cuda.so`, because no ONNX Runtime wheel holds it. It is
+  GenAI's own library, so the helper skips it now (CON332).
+- `ort_library_without_wheel` is the one list of such names. `ort-package-proof.sh` had its own copy, the current one.
+
 ## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
 
 - New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100
