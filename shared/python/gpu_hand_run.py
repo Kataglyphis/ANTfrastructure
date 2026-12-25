@@ -18,6 +18,7 @@ import itertools
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,8 @@ TIMEOUT = 3600
 CARD_TIMEOUT = 60
 # timeout's own status, and the one after its second signal, which a program that hangs in the driver may need.
 HUNG = (124, 137)
+# The toolkit has a link without a version for each library too, which only a compiler needs.
+COPY_CUDA = "shopt -s failglob; cp -a /usr/local/cuda/lib64/lib*.so.* /usr/lib/*-linux-gnu/libcudnn*.so.* /copy/"
 # timeout ends what the check started as well. As a container's first process it also takes the signals that bash would ignore there.
 LIMITED = 'exec timeout --kill-after=30 "$0" bash -c "$1"'
 AGAIN = "start the same command again"
@@ -204,16 +207,51 @@ def find_engine() -> str:
     return engine
 
 
+def image_reference(*option: str) -> str:
+    """What the hub calls the family's image, or with an option its repository."""
+    return ask(["bash", str(HUB / "linux/scripts/ci-image-ref.sh"), *option], SETTLED)
+
+
+def vendor_image(variant: Any) -> str:
+    """The family's image with the vendor's own libraries."""
+    return f"{image_reference('--repository')}:{variant.image_tag}"
+
+
+def cuda_folder() -> Path:
+    """Where the libraries of CUDA and cuDNN are: the named folder, or the one that --copy-cuda fills for these versions."""
+    if named := os.environ.get("GPU_CUDA_LIBS"):
+        return Path(named).resolve()
+    pins = dict(re.findall(r"(?m)^(CUDA|CUDNN)_VERSION=(\S+)$", (HUB / "linux/scripts/01-core/versions.env").read_text(encoding="utf-8")))
+    return cache_folder() / f"cuda-{pins['CUDA']}-cudnn-{pins['CUDNN']}"
+
+
+def copy_cuda(variant: Any) -> None:
+    """Copy the libraries of CUDA and cuDNN out of NVIDIA's image, unless they are there; half a copy never counts."""
+    folder = cuda_folder()
+    if folder.is_dir():
+        return
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    image = vendor_image(variant)
+    print(f"Copying the libraries of CUDA and cuDNN from {image} to {folder}")
+    with tempfile.TemporaryDirectory(prefix="cuda-part-", dir=folder.parent, ignore_cleanup_errors=True) as part:
+        copied = Path(part) / "libraries"
+        copied.mkdir()
+        ask([find_engine(), "run", "--rm", "--user", "0", "-v", f"{copied}:/copy", image, "bash", "-c", COPY_CUDA], SETTLED)
+        copied.rename(folder)
+
+
 def host_of(variant: Any) -> tuple[str, list[str], str]:
     """The image that stands in for the variant's host under WSL, its own mounts, and its loader path."""
-    reference = ["bash", str(HUB / "linux/scripts/ci-image-ref.sh")]
     # The ROCm image finds its own HIP and MIGraphX, but no driver of WSL.
     if variant.vendor == "amd":
-        return f"{ask([*reference, '--repository'], SETTLED)}:{variant.image_tag}", [], f"{WSL_DRIVER}/lib"
-    libraries = Path(os.environ.get("GPU_CUDA_LIBS") or "/nonexistent")
+        return vendor_image(variant), [], f"{WSL_DRIVER}/lib"
+    libraries = cuda_folder()
     if not libraries.is_dir():
-        raise ValueError("under WSL, GPU_CUDA_LIBS must name a folder with the libraries of CUDA and cuDNN")
-    return ask(reference, SETTLED), [f"{libraries.resolve()}:/cuda:ro"], f"/cuda:{WSL_DRIVER}/lib"
+        raise ValueError(
+            f"under WSL the check needs the libraries of CUDA and cuDNN, and {libraries} is not there; "
+            "add --copy-cuda once, which copies them out of a large image, or name a folder with them in GPU_CUDA_LIBS"
+        )
+    return image_reference(), [f"{libraries}:/cuda:ro"], f"/cuda:{WSL_DRIVER}/lib"
 
 
 def in_image(root: Path, work: Path, variant: Any, command: list[str], names: list[str]) -> list[str]:
@@ -260,6 +298,16 @@ def try_card(root: Path, work: Path, package: Any, index: int) -> None:
         raise ValueError(
             f"the AMD card took no HIP copy under WSL, for the reason above. Choose another card with --device-index. {native}, if none works"
         ) from error
+
+
+def prepare_wsl(root: Path, work: Path, package: Any, args: Namespace) -> None:
+    """Find out before the download what would stop a check under WSL."""
+    if package.variant.vendor == "amd":
+        try_card(root, work, package, args.device_index)
+        return
+    if args.copy_cuda:
+        copy_cuda(package.variant)
+    host_of(package.variant)
 
 
 def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: Path, place: Path, env: dict[str, str]) -> None:
@@ -319,11 +367,15 @@ def check_on_windows(root: Path, package: Any, identity: dict[str, Any], archive
         driver.check(given)
 
 
+def cache_folder() -> Path:
+    """Where this command keeps what the next start can use again."""
+    return Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "gpu-receipts"
+
+
 def open_folder(run: Run, name: str, scope: str, wanted: Path | None, root: Path) -> Path:
     """The candidate's folder; the next start finds there what this one leaves."""
-    cache = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
     title = f"{run.repository.split('/')[1]}-{run.run_id}-{run.attempt}-{name}{scopes.invocation_suffix(scope)}"
-    work = (wanted or Path(cache) / "gpu-receipts" / title).resolve()
+    work = (wanted or cache_folder() / title).resolve()
     if work.is_relative_to(root):
         raise ValueError(f"{work} is in the checkout, which must not change; name another folder with --work")
     work.mkdir(parents=True, exist_ok=True)
@@ -358,8 +410,8 @@ def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, An
     """Check the candidate on this machine, and return the folder with its receipt and its evidence."""
     package, place = repository.package(args.variant), new_try(work)
     identity = read_receipts(run, package, name, upload, place)
-    if package.variant.vendor == "amd" and WSL.exists():
-        try_card(root, place, package, args.device_index)
+    if WSL.exists():
+        prepare_wsl(root, place, package, args)
     archive = download(run, upload, work)
     print(f"Checking {name}; the evidence goes to {place / 'evidence'}")
     on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux
@@ -430,6 +482,7 @@ def main() -> int:
     parser.add_argument("--scope", default="default", help="the invocation scope of the candidate's upload")
     parser.add_argument("--device-index", type=int, default=0, help="another GPU than the first: CUDA's or HIP's number, or the DXGI adapter")
     parser.add_argument("--work", type=Path, help="another folder for the packages and the evidence")
+    parser.add_argument("--copy-cuda", action="store_true", help="under WSL: first copy CUDA's and cuDNN's libraries out of the NVIDIA image, once")
     parser.add_argument("--no-submit", action="store_true", help="write the receipt but do not file it; the next start without this option does")
     parser.add_argument("--repository", default="", help="OWNER/NAME; the checkout's own by default")
     parser.add_argument("--root", type=Path, default=Path(), help="the checkout; the current folder by default")

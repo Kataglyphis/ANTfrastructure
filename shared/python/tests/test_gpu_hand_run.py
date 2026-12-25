@@ -368,7 +368,9 @@ class HandRunTest(unittest.TestCase):
 
     def test_under_wsl_the_check_runs_in_the_familys_image(self) -> None:
         self.wsl.touch()
-        self.refused("GPU_CUDA_LIBS must name a folder")
+        os.environ.update(XDG_CACHE_HOME=str(self.folder / "cache"), LOCALAPPDATA="")
+        self.refused("the libraries of CUDA and cuDNN, and .*cuda-[0-9.]+-cudnn-[0-9.]+ is not there; add --copy-cuda once")
+        self.assertFalse((self.work / "candidate.zip").exists())
         libraries = self.folder / "cuda"
         libraries.mkdir()
         os.environ["GPU_CUDA_LIBS"] = str(libraries)
@@ -398,6 +400,35 @@ class HandRunTest(unittest.TestCase):
         self.assertEqual(words[:4], ["bash", "-c", hand_run.LIMITED, "3600"])
         self.assertLessEqual({"GPU_PACKAGE_DIR", "GPU_EVIDENCE_DIR", "CUDA_VISIBLE_DEVICES", *hand_run.JOB}, set(names))
         self.assertEqual({name for name in names if name.startswith("GITHUB_")}, set(hand_run.JOB))
+
+    def test_the_libraries_of_cuda_are_copied_once_and_only_whole(self) -> None:
+        self.wsl.touch()
+        os.environ.update(XDG_CACHE_HOME=str(self.folder / "cache"), LOCALAPPDATA="")
+        ask, copies = hand_run.ask, []
+
+        def engine(command: list[str], hint: str, **options: Any) -> str:
+            if command[1] != "run":
+                return ask(command, hint, **options)
+            copies.append(command)
+            Path(command[command.index("-v") + 1].removesuffix(":/copy"), "libcudart.so.13").touch()
+            if len(copies) == 1:
+                raise ValueError("no space left")
+            return ""
+
+        def in_image(_root: Path, _work: Path, variant: Any, words: list[str], _names: list[str]) -> list[str]:
+            [mount] = hand_run.host_of(variant)[1]
+            self.assertTrue(Path(mount.removesuffix(":/cuda:ro"), "libcudart.so.13").is_file())
+            return words
+
+        with mock.patch.object(hand_run, "ask", engine), mock.patch.object(hand_run, "in_image", in_image):
+            self.refused("no space left", LINUX, "--copy-cuda")
+            self.assertEqual(list((self.folder / "cache/gpu-receipts").iterdir()), [])
+            for words in (("--copy-cuda",), ("--copy-cuda",), ()):
+                self.work = Path(tempfile.mkdtemp(dir=self.folder))
+                self.assertEqual(self.start(LINUX, *words)[::2], (0, ""))
+        self.assertEqual(len(copies), 2)
+        self.assertRegex(copies[1][-4], r"^ghcr\.io/.+:latest-nvidia$")
+        self.assertIn("/usr/local/cuda/lib64/lib*.so.* /usr/lib/*-linux-gnu/libcudnn*.so.* /copy/", copies[1][-1])
 
     def amd_under_wsl(self, card: list[str]) -> tuple[int, str, list[str]]:
         """Check an AMD candidate under WSL with a command in place of the copy, and list what ran in the image."""

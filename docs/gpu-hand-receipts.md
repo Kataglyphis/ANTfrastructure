@@ -249,6 +249,7 @@ The command is the same on Windows, with `python`. It does this:
 | `--no-submit` | keeps the receipt on your machine, until you give the command without this option |
 | `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, or by the DXGI adapter |
 | `--scope NAME` | takes the candidate of another invocation scope |
+| `--copy-cuda` | copies the libraries of CUDA and cuDNN, once, for a run [under WSL](#under-wsl) |
 | `--work DIR` | uses this folder for the download, the evidence and the receipt |
 
 **If it stops, give the same command again.** It keeps its folder, whose name it prints:
@@ -284,8 +285,9 @@ cannot write to the checkout, so fetch a model that it needs before you start.
   the card and prints the card's name. An RX 9070 XT has hung at this copy under WSL. Then the command stops after a
   minute, and only native Linux helps: start it on this machine and give the same command there. WSL can also list the
   processor's own GPU, and list it first. Then choose the card with `--device-index 1`.
-- **NVIDIA.** The image is `:latest`. `GPU_CUDA_LIBS` must name a folder with the libraries of CUDA and cuDNN, copied out
-  of `:latest-nvidia`.
+- **NVIDIA.** The image is `:latest`, which has no CUDA. Add `--copy-cuda` the first time. It copies the libraries of CUDA
+  and cuDNN out of `:latest-nvidia` into the command's cache, and later runs find them there. That image is large. If you
+  have the libraries already, name their folder in `GPU_CUDA_LIBS` instead.
 
 ### Shared steps of a Windows check
 

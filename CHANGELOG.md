@@ -27,6 +27,8 @@
 
 - `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`. One HIP copy goes first. A card that hangs at it ends
   the run after a minute, before the download ([how](docs/gpu-hand-receipts.md#under-wsl)). No card has run it yet.
+- `--copy-cuda` copies the libraries of CUDA and cuDNN out of `:latest-nvidia`, once, for an NVIDIA check under WSL.
+  Without them, the run stops before the download.
 
 ## 2026-12-25 — Every hub mutation recipe starts on a Windows host
 

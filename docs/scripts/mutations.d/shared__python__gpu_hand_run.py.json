@@ -34,8 +34,8 @@
  {
   "id": "packaging.gpu-hand-run-amd-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "    if package.variant.vendor == \"amd\" and WSL.exists():\n        try_card(",
-  "replace": "    if False:\n        try_card(",
+  "find": "    if WSL.exists():\n        prepare_wsl(",
+  "replace": "    if False:\n        prepare_wsl(",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download",
   "why": "an RX 9070 XT hung at its first copy to the card under WSL, and the whole check would hang with it"
  },
@@ -190,5 +190,29 @@
   "replace": "\".nameWithOwner\")",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_linux_files_a_receipt_for_exactly_the_checked_bytes",
   "why": "with --root, gh would look for a repository in the folder where the command was typed"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-whole-copy",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        copied = Path(part) / \"libraries\"\n        copied.mkdir()\n",
+  "replace": "        copied = folder\n        copied.mkdir()\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_libraries_of_cuda_are_copied_once_and_only_whole",
+  "why": "half a copy would count at the next start, and the package would fail for a library that is missing"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-image",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    image = vendor_image(variant)\n",
+  "replace": "    image = image_reference()\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_libraries_of_cuda_are_copied_once_and_only_whole",
+  "why": "only the NVIDIA image holds CUDA and cuDNN"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-before-download",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        copy_cuda(package.variant)\n    host_of(package.variant)\n",
+  "replace": "        copy_cuda(package.variant)\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
+  "why": "a run without the libraries would download gigabytes first"
  }
 ]
