@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One Gradle script puts an app on the image's Android SDK
+
+- New `shared/native/android/image-sdk.gradle`: it gives every Android module of an app the compile SDK, build tools, NDK
+  and CMake the image ships. It reads them from the image's variables, elsewhere from `versions.env`.
+- OmniAccelerANT and the website each typed these numbers. The website still asks for NDK 29.0.14206865, which the image
+  no longer has, and no lane builds its APK:
+  [`docs/addon-images.md`](docs/addon-images.md#an-app-builds-on-the-images-sdk-parts).
+
 ## 2026-12-25 — Every repository times the same benchmark
 
 - New `shared/contracts/perf-host.json`: the prompt, the reply's length, the follow-up questions and the run counts of

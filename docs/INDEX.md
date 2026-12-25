@@ -83,6 +83,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
 | `:latest-gates`, the T0 and T1 gate image | [`gates-image.md`](gates-image.md) |
 | `:latest-esp` and the other feature add-ons | [`addon-images.md`](addon-images.md) |
+| Android SDK, NDK and CMake versions in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |
 | Why a built component can vanish before `:latest` | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
 | The foreign-arch Vulkan SDK | [`vulkan-foreign-arch-sdk.md`](vulkan-foreign-arch-sdk.md) |
 | The amd64 `x86-64-v3` floor | [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md) |

@@ -66,6 +66,30 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 - It asserts `/opt/android` and `/opt/android-sdk` present and not empty (`_ANDROID_ADDON_PREFIXES`). `:latest`'s ARCH-PARITY table asserted them until the stack moved here.
 - `:latest` keeps the JDK (`JAVA_HOME`). Gradle and `flutter doctor` need `java` on every lane, so the JDK is not part of the add-on.
 
+### An app builds on the image's SDK parts
+
+`/opt/android-sdk` is read-only. A Gradle module that asks for a platform, build tools, an NDK or a CMake the image does not ship makes Gradle install it, and the build stops with `The SDK directory is not writable`. [`shared/native/android/image-sdk.gradle`](../shared/native/android/image-sdk.gradle) puts every Android module of an app on the shipped parts, the published plugins too. Apply it in the app's root `build.gradle.kts`:
+
+```kotlin
+apply(from = "../third_party/ANTfrastructure/shared/native/android/image-sdk.gradle")
+```
+
+The line stands above `evaluationDependsOn`. Below it, the app is evaluated too early. Gradle then stops with `project ':app' does not specify 'compileSdk'`, or, in an app that names one, with `the project is already evaluated`.
+
+| Part | The image's variable | A module reads it as |
+|---|---|---|
+| compile SDK | `ANDROID_EXTRA_COMPILE_SDK` | |
+| build tools | `ANDROID_EXTRA_BUILD_TOOLS` | |
+| NDK | `ANDROID_NDK_VERSION` | |
+| CMake, for a module with a CMake build | `ANDROID_CMAKE_VERSION` | `rootProject.ext.kataglyphisCmake` |
+| the ABI of the image's prebuilt libraries | `ANDROID_TARGET_ABI` | `rootProject.ext.kataglyphisAbi` |
+
+- Outside the image no variable is set, and the submodule's `versions.env` answers. A developer's machine then asks for the same parts.
+- The variables win over the submodule, so an image older than the pin still builds.
+- Flet's template has a block of its own, on the image's other SDK pair ([Flet builds](consumer-image-contract.md#flet-builds-android-apks-offline)).
+
+`test-android-image-sdk.sh` runs the script in a real Gradle build, with a stand-in for the Android plugin. It needs `gradle` and a JDK, which GitHub's runners have. Only an app's Android lane shows that the plugin takes the values.
+
 ### Migration: the lanes that read the Android stack from `:latest`
 
 The lanes are declared in `shared/config/image-consumer-lanes.json`: `latest` serves the `linux`, `android` and `web` lanes. The consumer repositories are not checked out in the hub, so each consumer confirms its own rows before it switches.

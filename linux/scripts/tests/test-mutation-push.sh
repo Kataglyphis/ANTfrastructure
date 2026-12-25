@@ -233,6 +233,23 @@ t_assert_eq "True False" "$(cd "${_work}/repo/docs/scripts" && python3 -c '
 import mutation_push as m, sys
 print(m.entry_needs_pwsh({"target": "mod.psm1", "test": "bash plain-test.sh"}, sys.argv[1]), m.entry_needs_pwsh({"target": "lib.sh", "test": "bash plain-test.sh"}, sys.argv[1]))' "${_work}/repo")"
 
+t_case "a suite that demands Gradle goes to CI on a host without it, and runs here where Gradle is"
+_rig
+echo 'GUARD=on' > "${_work}/repo/app.gradle"
+# Split like the Chrome marker, so that this suite does not demand Gradle itself.
+printf '%s\n' ': t_skip_unless "gradle, and its JDK" gradle'' --version' 'grep -q GUARD=on app.gradle' > "${_work}/repo/gradle-test.sh"
+_manifest "$(_entry probe.gradle app.gradle GUARD=on GUARD=off 'bash gradle-test.sh')"
+_g add -A
+_g commit -qm gradle
+_out="$(PATH="${_work}/nopwsh" _gate --delegate-webgpu --only probe.gradle)"
+t_assert_contains "${_out}" "delegated 1 entr(ies) to CI, needs gradle, which this host lacks: bash gradle-test.sh"
+t_assert_contains "${_out}" "0 of 1 selected; 1 delegated to CI"
+t_assert_contains "${_out}" "by hand: python3 docs/scripts/verify_mutations.py --only probe.gradle" "no image carries Gradle's command"
+printf '#!/usr/bin/env bash\n' > "${_work}/bin/gradle"
+chmod +x "${_work}/bin/gradle"
+_out="$(PATH="${_work}/bin:${PATH}" _gate --delegate-webgpu --only probe.gradle)"
+t_assert_contains "${_out}" "coverage: proved 1 of 1"
+
 t_case "a push budget proves the cheapest commands that fit and hands the rest to CI, by name"
 _rig
 printf '{"bash plain-test.sh": {"baseline": 2, "per_entry": 3}, "bash other-test.sh": {"baseline": 40, "per_entry": 50}}\n' \
@@ -264,13 +281,19 @@ t_assert_eq "2" "$(t_rc _gate --delegate-webgpu --shard 0/2)" "a shard that dele
 t_assert_eq "2" "$(t_rc _gate --push-range nosuchref...HEAD)" "a failed diff is not an empty push"
 t_assert_eq "2" "$(t_rc _gate --push-range HEAD)" "a range without its two ends is refused"
 
-t_case "the real tree: only the WebGPU-adapter suite is delegated, and CI's calls do not delegate"
+t_case "the real tree: one suite goes to CI everywhere, one more without Gradle, and CI's calls do not delegate"
 _webgpu_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
 import mutation_manifest, mutation_push, sys
 root = sys.argv[1]
 cmds = {e["test"] for e in mutation_manifest.load(mutation_manifest.default_manifest())}
 print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
 t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
+_gradle_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
+import mutation_manifest, mutation_push, sys
+mutation_push.shutil.which = lambda _name: None
+cmds = {e["test"] for e in mutation_manifest.load(mutation_manifest.default_manifest())}
+print(*sorted(c for c in cmds if mutation_push.needs_gradle(c, sys.argv[1])))' "${REPO}")"
+t_assert_eq "bash linux/scripts/tests/test-android-image-sdk.sh" "${_gradle_suites}" "the suites a host without Gradle hands to CI"
 for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do
   t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' -e '--push-budget' "${REPO}/${_f}")" "${_f} proves every entry"
 done
