@@ -54,7 +54,7 @@ class Rules:
 
 
 def parse(stamp: str) -> dt.datetime:
-    return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return dt.datetime.fromisoformat(stamp)
 
 
 def quoted(text: str) -> str:

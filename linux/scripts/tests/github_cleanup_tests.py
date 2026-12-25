@@ -12,6 +12,7 @@ import unittest
 import urllib.error
 import urllib.parse
 from email.message import Message
+from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import github_cleanup as cleanup
@@ -20,21 +21,21 @@ NOW = dt.datetime(2026, 12, 25, tzinfo=dt.UTC)
 FAM = "/repos/o/Fam"
 
 
-def ago(days):
+def ago(days: float) -> str:
     return f"{NOW - dt.timedelta(days=days):%Y-%m-%dT%H:%M:%SZ}"
 
 
-def row(name, **over):
+def row(name: str, **over: Any) -> dict[str, Any]:
     return {"name": name, "full_name": f"o/{name}", "default_branch": "develop", "fork": False, "archived": False,
             "created_at": ago(45), **over}
 
 
-def run(ident, days, workflow=1, **over):
+def run(ident: int, days: float, workflow: int = 1, **over: Any) -> dict[str, Any]:
     return {"id": ident, "created_at": ago(days), "status": "completed", "workflow_id": workflow, "event": "push",
             "head_branch": "develop", "head_sha": f"s{ident}", **over}
 
 
-def artifact(ident, name, days, branch="develop", run_id=0, **over):
+def artifact(ident: int, name: str, days: float, branch: str = "develop", run_id: int = 0, **over: Any) -> dict[str, Any]:
     return {"id": ident, "name": name, "created_at": ago(days), "expired": False,
             "workflow_run": {"id": run_id, "head_branch": branch, "head_sha": f"a{ident}"}, **over}
 
@@ -42,7 +43,7 @@ def artifact(ident, name, days, branch="develop", run_id=0, **over):
 class Fake:
     """Answers like GitHub: pages, search windows and deletes that land."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.deleted, self.left, self.refuse, self.drops, self.waits = [], 5000, {}, 0, []
         self.sleep = self.waits.append
         self.repos = [row("Fam"), row("Fork", fork=True), row("Old", archived=True), row("onnxruntime")]
@@ -96,7 +97,7 @@ class Cleanup(unittest.TestCase):
     def setUp(self):
         self.hub = Fake()
 
-    def sweep(self, *only, **rules):
+    def sweep(self, *only: str, **rules: Any) -> str:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             self.rc = cleanup.sweep(self.hub, cleanup.Rules(NOW, **{"apply": True, **rules}), list(only))
