@@ -1,5 +1,5 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/fleet-health.md | avg-sentence | 17.0
-docs/fleet-health.md | long-share | 10.1
+docs/fleet-health.md | avg-sentence | 16.7
+docs/fleet-health.md | long-share | 9.3
 docs/fleet-health.md | ids-per-k | 0.7
-docs/fleet-health.md | bold-per-k | 1.5
+docs/fleet-health.md | bold-per-k | 1.4

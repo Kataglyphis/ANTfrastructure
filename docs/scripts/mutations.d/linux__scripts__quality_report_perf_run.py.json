@@ -22,5 +22,13 @@
   "replace": "    chosen = allowed",
   "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_update_writes_twenty_samples",
   "why": "the runs use at most the declared number of CPUs"
+ },
+ {
+  "id": "quality-report.perf-detector-runs-unset",
+  "target": "linux/scripts/quality_report_perf_run.py",
+  "find": ", \"QUALITY_PERF_DETECTOR_RUNS\": detector_runs()}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k SharedLoad",
+  "why": "a command that names the shared number of detections would run with none"
  }
 ]

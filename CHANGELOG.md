@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — Every repository times the same benchmark
+
+- New `shared/contracts/perf-host.json`: the prompt, the reply's length, the follow-up questions and the run counts of
+  `quality-report.sh --perf-host`. Three repositories typed the text, and OrchestrANT timed 40 captures where the
+  others time 30. The number is 30 for all.
+- Bash reads it with `perf_text_contract` from `perf-text.sh`, and a command in `quality-report.toml` gets
+  `QUALITY_PERF_DETECTOR_RUNS`: [`docs/fleet-health.md`](docs/fleet-health.md#the-shared-load).
+
 ## 2026-12-25 — One CMake module proves the chain's ONNX Runtime
 
 - New `cmake/ChainOnnxRuntime.cmake`: `kataglyphis_assert_chain_onnxruntime` and `kataglyphis_assert_chain_genai`

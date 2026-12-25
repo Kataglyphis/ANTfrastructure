@@ -24,6 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import quality_report
 import quality_report_perf as perf
+import quality_report_perf_run as perf_run
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
@@ -272,6 +273,14 @@ class Answers(PerfHost):
         rc, out = self.run_perf("--update-baseline")
         self.assertEqual(rc, 2, out)
         self.assertIn("not a positive number", out)
+
+
+class SharedLoad(unittest.TestCase):
+    def test_a_command_gets_the_number_of_timed_detections(self) -> None:
+        load = json.loads(HUB.joinpath("shared", "contracts", "perf-host.json").read_text(encoding="utf-8"))
+        command: dict[str, object] = {"name": "detector", "keys": ["runs"],
+                                      "run": """printf '{"runs": %s}' "$QUALITY_PERF_DETECTOR_RUNS" """}
+        self.assertEqual(perf_run.one_run(command, 0), {"runs": float(load["detector"]["timed_runs"])})
 
 
 class GenaiThreads(unittest.TestCase):
