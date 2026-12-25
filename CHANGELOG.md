@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The lists of reserved Windows file names are complete
+
+- `file_read.hpp` now refuses `conin$`, `conout$` and a port numbered with a superscript 1, 2 or 3 as well. Windows
+  opens each as a device, and a read of one never ends.
+- `gpu_artifact_receipt.py` no longer accepts a package named `COM0` or `LPT0`.
+
 ## 2026-12-25 — One copy of the rule against throwing filesystem calls
 
 - A pattern row of `quality-report.toml` takes `use = "cxx-throwing-filesystem"` in place of the long regex. The hub
