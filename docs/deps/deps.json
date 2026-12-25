@@ -179,6 +179,19 @@
               "spdx": "MIT"
             },
             {
+              "name": "SpacemiT's ONNX Runtime plugin EP (/usr/local/lib/onnxruntime-ep-spacemit; riscv64)",
+              "var": "ORT_SPACEMIT_EP_COMMIT",
+              "url": "https://github.com/spacemit-com/spacemit-ep",
+              "license": "MIT, Apache 2.0, BSL 1.0; texts beside it",
+              "spdx": "MIT AND Apache-2.0 AND BSL-1.0"
+            },
+            {
+              "name": "SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64)",
+              "url": "https://github.com/spacemit-com/spine-runtime",
+              "license": "MIT, with mimalloc",
+              "spdx": "MIT"
+            },
+            {
               "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64)",
               "var": "LIBVPL_VERSION",
               "url": "https://github.com/intel/libvpl",

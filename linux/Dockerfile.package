@@ -283,6 +283,10 @@ ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino} \
     INTEL_OPENVINO_DIR=${OV_ON:+/opt/openvino} \
     PKG_CONFIG_PATH="${OV_ON:+/opt/openvino/runtime/lib/intel64/pkgconfig:}${PKG_CONFIG_PATH}" \
     CMAKE_PREFIX_PATH="${OV_ON:+/opt/openvino/runtime/cmake:}${CMAKE_PREFIX_PATH:-}"
+# riscv64 alone ships SpacemiT's plugin EP, which nothing registers by itself: docs/riscv64-rva23-baseline.md#using-the-plugin
+ARG SMT_ON1=${TARGETARCH#amd64}
+ARG SMT_ON=${SMT_ON1#arm64}
+ENV ORT_SPACEMIT_EP_ROOT=${SMT_ON:+/usr/local/lib/onnxruntime-ep-spacemit}
 # The corrected source prefix precedes the retained distro SDK.
 ENV PATH="${ROCM_ON:+/opt/rocm/migraphx/bin:}${PATH}${ROCM_ON:+:/opt/rocm/bin}" \
     PKG_CONFIG_PATH="${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}${PKG_CONFIG_PATH}" \

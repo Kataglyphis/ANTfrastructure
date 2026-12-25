@@ -20,6 +20,7 @@ ort_census_contract() {
     'amdgpu-ep|libmigraphx-ep.so|/usr/local/lib/onnxruntime-ep-amdgpu/ort-provenance/amdgpu-ep.json' \
     'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json' \
     'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json' \
+    'spacemit-ep|libonnxruntime_ep_spacemit.so|/usr/local/lib/onnxruntime-ep-spacemit/ort-provenance/spacemit-ep.json' \
     'playwright-firefox||foreign:/opt/ms-playwright/ort-foreign.sha256'
 }
 
