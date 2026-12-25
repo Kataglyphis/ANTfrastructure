@@ -30,6 +30,12 @@
 - Checked on an RTX 2080 with OmniAccelerANT's DirectML package: `abc` becomes `defg` on `dml` and on the CPU. The
   package carried no `D3D12Core.dll`: GenAI then takes Windows' own Direct3D 12 (CON332).
 
+## 2026-12-25 — A CUDA package may carry GenAI's CUDA library
+
+- `stage_ort_wheel_licenses` stopped at `libonnxruntime-genai-cuda.so`, because no ONNX Runtime wheel holds it. It is
+  GenAI's own library, so the helper skips it now (CON332).
+- `ort_library_without_wheel` is the one list of such names. `ort-package-proof.sh` had its own copy, the current one.
+
 ## 2026-12-25 — llama.cpp for SpacemiT's AI cores is in the riscv64 image
 
 - New media stage `llama-cpp`: `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`, built with clang for the A100
@@ -40,6 +46,14 @@
   folder on amd64 and arm64.
 - The build script ran in the published amd64 image against a K3's C library. The Dockerfile stage itself has not run yet.
 - CON375 now holds the measurements of the K3's video encoder and the reason why GStreamer does not find it.
+
+## 2026-12-25 — webrtcsink encodes on a SpacemiT K3's video unit
+
+- Three patches for GStreamer's `video4linux2` plugin. It registers a device that both decodes and encodes, and its
+  encoders offer `constrained-baseline`, which browsers ask for. The third is upstream's own fix.
+- On a K3 a viewer costs 0.3 of a core instead of 0.9, and four viewers at once get 30 pictures per second each
+  ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+- Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

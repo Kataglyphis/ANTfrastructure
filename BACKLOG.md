@@ -2463,18 +2463,12 @@ uses today. All numbers are from the owner's board:
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
 
-- [ ] **CON375 — the K3's video encoder in the riscv64 image** [M, ★★].
-      ObservANT encodes each viewer's video in software, half an X100 core each. SpacemiT's kernel offers the chip's video
-      unit as the V4L2 device `mvx`. Measured on a K3 on 2026-12-25, 720p at 30 pictures per second: `openh264enc` takes
-      0.74 of a core, the video unit 0.01.
-      - GStreamer's `v4l2h264enc` does not appear. `mvx` is one device for encoding and decoding, and lists compressed
-        formats on both sides; the `video4linux2` plugin registers a device only when one side is raw.
-      - `spacemith264enc`, in SpacemiT's Ubuntu build of plugins-bad, works. It has no bitrate setting and wrote 7.5 Mbit/s,
-        so `webrtcsink` could not adapt it to a slow network.
-      - The driver itself has the bitrate and a forced key frame (`V4L2_CID_MPEG_VIDEO_BITRATE`, `..._FORCE_KEY_FRAME`).
-      Next: patch the image's `video4linux2` plugin so that it registers an encoder for such a device, and offer the patch to
-      GStreamer. The service's user needs the group `video`. Done when `webrtcsink` uses it on a K3 and OmniAccelerANT's
-      `viewer.sh` shows the lower cost.
+- [ ] **CON375 — the K3's video encoder in the riscv64 image** [S, ★★].
+      ObservANT encodes each viewer's video in software. With three GStreamer patches `webrtcsink` uses the K3's video unit
+      instead, and a viewer costs 0.3 of a core instead of 0.9 (measured with the patched plugin in the published image,
+      [records 146 to 148](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3, and the
+      two unfiled patches go to GStreamer once the owner agrees. Done when that package shows the lower cost.
 
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 

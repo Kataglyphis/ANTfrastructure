@@ -98,8 +98,8 @@
  {
   "id": "packaging.ort-package-proof-genai-flavour",
   "target": "linux/scripts/06-packaging/ort-package-proof.sh",
-  "find": " | libonnxruntime-genai-*.so* |",
-  "replace": " |",
+  "find": "    ! ort_library_without_wheel \"${file##*/}\" || continue",
+  "replace": "    :",
   "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
   "why": "a package carrying the CUDA GenAI would be graded as an ORT library no wheel holds, so the NVIDIA decode could never ship"
  },
