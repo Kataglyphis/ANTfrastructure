@@ -26,7 +26,10 @@
 ## 2026-12-25 — One Python source for what several places wrote themselves
 
 - `bash_function` in `linux/scripts/tests/bash_source.py` takes one function out of a Bash file. Eleven test files had
-  their own copy of it, and eight more made the same call inline.
+  their own copy of it, and nine more made the same call inline.
+- `shared/python/usable_cpus.py` counts the CPUs a thread rule may use. It starts from OrchestrANT's version and also
+  reads a `cpu.max` that is no pair of numbers as no limit; `genai-model-threads.py` raised there and now imports it. The
+  contract has two more cases.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
