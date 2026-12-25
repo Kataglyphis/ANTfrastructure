@@ -654,7 +654,7 @@ regex manager's `currentDigest` capture:
   whose hint carries the tag and whose KEY= line carries the sha256 (`UBUNTU_DIGEST`, `WINDOWS_BASE_DIGEST`). So the docker datasource reports
   when a tag's digest moves.
 * **Two more same-major/range guards** -- the WiX pair behind
-  `allowedVersions <8` (it was `<5` until the owner accepted the wix7 OSMF EULA). A new major is a new licence decision, and `Install-ScoopTools.ps1` refuses one. `PY_SETUPTOOLS_LT82_VERSION` behind
+  `allowedVersions <8`. A new major is a new licence decision, and `Install-ScoopTools.ps1` and `Install-Wix.ps1` refuse one. `PY_SETUPTOOLS_LT82_VERSION` behind
   `allowedVersions <82` scoped with a slashed `matchCurrentValue` regex (both
   keys are `depName=setuptools`, which is why the scope needs one).
 * **Proven on the live report**: 29 pending updates with zero lookup
