@@ -30,6 +30,8 @@
 - `shared/python/usable_cpus.py` counts the CPUs a thread rule may use. It starts from OrchestrANT's version and also
   reads a `cpu.max` that is no pair of numbers as no limit; `genai-model-threads.py` raised there and now imports it. The
   contract has two more cases.
+- `shared/python/dxgi_adapters.py` reads the Windows graphics cards and chooses one of the vendors the caller allows, by
+  the rule of `dxgi_adapter.c`. `verify-dxgi-adapter.py` keeps its command line and loads `dxgi.dll` from System32 only.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
