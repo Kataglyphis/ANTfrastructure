@@ -102,8 +102,8 @@ two builds of one version would both stay installed. An older version is refused
 - Windows compares three fields of a version. It ignores a fourth.
 - Two variants that may be installed side by side need two upgrade codes and two product names.
 
-Let CI install the released MSI and then the new one:
-[`Assert-MsiInstall -PreviousMsi`](windows-installed-package-check.md#check-more-than-the-program).
+Let CI install the released MSI and then the new one, with
+[`upgrade-released-msi: true`](windows-installed-package-check.md#let-the-windows-lane-do-it) in the Windows lane.
 
 ## Move a released product to the frame
 

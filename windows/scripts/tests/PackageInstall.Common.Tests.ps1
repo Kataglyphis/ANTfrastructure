@@ -92,6 +92,7 @@ exit "$KG_APP_EXIT"
         Mock -ModuleName $script:Module Test-ThrowawaySystem { $script:Case.Throwaway }
         Mock -ModuleName $script:Module Get-MsiRow {
             if ($Query -match "'ProductCode'") { return , @('{APP}') }
+            if ($Query -match "'ProductVersion'") { return , @('1.0') }
             if ($Query -match "'UpgradeCode'") { return , @($script:Case.UpgradeCode[(Split-Path -Leaf $Path)]) }
             foreach ($name in $script:Case.Folders) { , @($name) }
         }
@@ -211,6 +212,39 @@ Describe 'the check of an MSI over another build' {
     It 'refuses a build with another upgrade code, which could never replace it' {
         $run = Invoke-InstallCase $script:Over ($script:Builds + @{ UpgradeCode = @{ 'App 1.0.pkg' = '{U}'; 'Old 1.0.pkg' = '{V}' } })
         Assert-Equal 'App 1.0.pkg: its upgrade code is {U}, and {V} in Old 1.0.pkg' $run.Failure
+    }
+}
+
+Describe 'the released build of an MSI' {
+    BeforeAll {
+        # GitHub leads /latest to -Latest, and the release lists -Sums. Calls holds each request, a download with its hash.
+        function Invoke-ReleasedCase([string]$Latest = 'tag/v1.2.3', [string[]]$Sums = @("$('a' * 64)  App 1.2.3.pkg", "$('b' * 64)  App 1.2.3-arm64.pkg", "$('c' * 64)  App 1.2.3.pkgx")) {
+            Mock -ModuleName $script:Module Invoke-WebRequest {
+                $script:Calls.Add("$Method $Uri")
+                @{ BaseResponse = @{ RequestMessage = @{ RequestUri = [uri]"https://github.com/Owner/App/releases/$Latest" } } }
+            }
+            Mock -ModuleName $script:Module Invoke-DownloadWithRetry {
+                $script:Calls.Add("$Url $($PesterBoundParameters['ExpectedSha256'])".TrimEnd())
+                if ($Url -like '*/SHA256SUMS') { Set-Content -LiteralPath $DestinationPath -Value $Sums }
+            }
+            Invoke-InstallCase { Get-ReleasedMsi -Msi $script:Package -Repository 'Owner/App' -Destination (Split-Path -Parent $script:Package) }
+        }
+    }
+
+    It 'is the latest release''s file of the same name, with the hash its SHA256SUMS lists' {
+        $run = Invoke-ReleasedCase
+        Assert-Equal 'App 1.2.3.pkg' (Split-Path -Leaf $run.Output)
+        $files = 'https://github.com/Owner/App/releases/download/v1.2.3'
+        Assert-Equal "Head https://github.com/Owner/App/releases/latest|$files/SHA256SUMS|$files/App 1.2.3.pkg $('a' * 64)" ($run.Calls -join '|')
+    }
+
+    It 'is refused without a final release, and when the release lists it never or twice' {
+        foreach ($latest in '', 'tag/v1.2.3-rc1') { Assert-Match "releases/latest leads to no release: .*/$latest$" (Invoke-ReleasedCase -Latest $latest).Failure }
+        foreach ($sums in @("$('b' * 64)  App 1.2.3-arm64.pkg"), @("$('a' * 64)  App 1.2.3.pkg", "$('b' * 64) *App 1.2.3.pkg")) {
+            $run = Invoke-ReleasedCase -Sums $sums
+            Assert-Match 'Owner/App 1\.2\.3 lists App 1\.2\.3\.pkg [02] times' $run.Failure
+            Assert-Equal 2 $run.Calls.Count 'nothing unlisted is downloaded'
+        }
     }
 }
 

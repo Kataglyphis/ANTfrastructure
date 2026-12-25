@@ -100,6 +100,32 @@ function Get-MsiPropertyValue([string]$Msi, [string]$Name) {
     return @(Get-MsiRow -Path $Msi -Query "SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = '$Name'")[0][0]
 }
 
+function Get-ReleasedMsi {
+    <#
+    .SYNOPSIS
+        Downloads the build of -Msi from a repository's latest release, checked against its SHA256SUMS, and returns the file's path.
+    .DESCRIPTION
+        The released file has -Msi's name with its own version in place of -Msi's.
+    .PARAMETER Repository
+        Owner/Name on GitHub.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Msi, [Parameter(Mandatory)][string]$Repository, [Parameter(Mandatory)][string]$Destination)
+    $releases = "https://github.com/$Repository/releases"
+    # The redirect names the release without the API and its rate limit.
+    $latest = (Invoke-WebRequest -Uri "$releases/latest" -Method Head -MaximumRetryCount 4 -RetryIntervalSec 15).BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+    if ($latest -notmatch '/tag/v(\d+\.\d+\.\d+)$') { throw "$releases/latest leads to no release: $latest" }
+    $version = $Matches[1]
+    $name = (Split-Path -Leaf $Msi).Replace((Get-MsiPropertyValue $Msi 'ProductVersion'), $version)
+    $sums = Join-Path $Destination 'SHA256SUMS'
+    Invoke-DownloadWithRetry -Url "$releases/download/v$version/SHA256SUMS" -DestinationPath $sums
+    $listed = @(Get-Content -LiteralPath $sums | Where-Object { $_ -match '^[0-9a-fA-F]{64} [ *](.+)$' -and $Matches[1] -ceq $name })
+    if ($listed.Count -ne 1) { throw "the SHA256SUMS of $Repository $version lists $name $($listed.Count) times" }
+    $path = Join-Path $Destination $name
+    Invoke-DownloadWithRetry -Url "$releases/download/v$version/$name" -DestinationPath $path -ExpectedSha256 $listed[0].Substring(0, 64)
+    return $path
+}
+
 # The product codes Windows Installer has installed under one upgrade code.
 function Get-RelatedProductCode([string]$UpgradeCode) {
     $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -211,4 +237,4 @@ function Assert-MsixInstall {
     Remove-WorkFolder $work
 }
 
-Export-ModuleMember -Function Test-WindowsContainer, Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Assert-MsiInstall, Assert-NsisInstall, Assert-MsixInstall
+Export-ModuleMember -Function Test-WindowsContainer, Test-ThrowawaySystem, Invoke-Msiexec, Assert-InstalledProgram, Get-ReleasedMsi, Assert-MsiInstall, Assert-NsisInstall, Assert-MsixInstall

@@ -98,9 +98,17 @@
  {
   "id": "windows-lane.installed-command-reaches-the-device",
   "target": ".github/workflows/container-ci-windows.yml",
-  "find": " -Path packages -Arch arm64 -Command $env:INSTALLED_RUN_COMMAND\n",
-  "replace": " -Path packages -Arch arm64\n",
+  "find": " -Path packages -Arch arm64 -Command $env:INSTALLED_RUN_COMMAND -UpgradeFrom",
+  "replace": " -Path packages -Arch arm64 -UpgradeFrom",
   "test": "bash linux/scripts/tests/test-container-ci-windows-installed-packages.sh",
   "why": "the packages would install and pass while the caller's own check never ran"
+ },
+ {
+  "id": "windows-lane.upgrade-only-on-request",
+  "target": ".github/workflows/container-ci-windows.yml",
+  "find": " -Command $env:INSTALLED_RUN_COMMAND @upgrade\n",
+  "replace": " -Command $env:INSTALLED_RUN_COMMAND -UpgradeFrom $env:UPGRADE_FROM\n",
+  "test": "bash linux/scripts/tests/test-container-ci-windows-installed-packages.sh",
+  "why": "every caller whose hub pin is older than the parameter would fail on it"
  }
 ]

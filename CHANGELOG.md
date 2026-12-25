@@ -35,6 +35,8 @@
   one manufacturer.
 - `Install-Wix.ps1` installs the pinned WiX on a runner, and `Assert-MsiInstall -PreviousMsi` checks that an MSI replaces
   another build. The new `msi-frame` job of `windows-x64.yml` uses both.
+- `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
+  the new one must replace. Only OmniAccelerANT tested that so far.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
