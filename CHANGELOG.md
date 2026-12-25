@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The K3's scratch memory comes from the board, not from the image
+
+- CON371 is closed: the package `spacemit-tcm` names no licence, so the image does not ship `libspine_tcm.so`.
+  [The K3 section](docs/riscv64-rva23-baseline.md#llamacpp-on-the-k3s-ai-cores) says how a board gets it.
+- CON370 now lists what a build of SpacemiT's ONNX Runtime plugin needs.
+
 ## 2026-12-25 — The tiny GenAI model runs on DirectML
 
 - `tiny-genai-model.py --shared-buffer` writes a model whose past and present cache share one buffer. DirectML refuses
