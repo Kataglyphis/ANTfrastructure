@@ -65,8 +65,8 @@
 
 ## 2026-12-25 — The shared C++ headers are tested on Windows too
 
-- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with `clang-cl` and fatal warnings and
-  runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
+- `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with Visual Studio's own `clang-cl`
+  and fatal warnings and runs it in the Windows lane. Until now no hub test ran the headers' Windows halves
   ([tests](shared/native/README.md#tests)).
 - The drivers now cover the ANSI code page, the CPU mask and a file name too long to ask for.
 

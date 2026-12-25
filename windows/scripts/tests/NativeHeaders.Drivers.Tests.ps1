@@ -24,7 +24,7 @@ function script:Build-NativeDriver {
     $native = Join-Path (Get-RepoRoot) 'shared/native'
     $driver = Join-Path $Directory "$($Name.Replace('_', '-'))-driver.exe"
     # The consumers' standard, and the warnings of native-driver-fixture.sh.
-    $output = & clang-cl /nologo /std:c++latest /EHsc /W4 /WX -Wpedantic -Wshadow -Wconversion -Wsign-conversion `
+    $output = & $script:ClangCl /nologo /std:c++latest /EHsc /W4 /WX -Wpedantic -Wshadow -Wconversion -Wsign-conversion `
         -Wold-style-cast -Wno-deprecated-declarations "/I$native" "/Fo$driver.obj" "/Fe$driver" "$native/tests/${Name}_test.cpp" 2>&1
     Assert-Equal 0 $LASTEXITCODE "clang-cl, ${Name}_test.cpp: $($output -join "`n")"
     return $driver
@@ -39,9 +39,11 @@ function script:Assert-NativeDriver {
     Assert-Equal 0 $LASTEXITCODE "$(Split-Path $Driver -Leaf) ${Scenario}: $($output -join "`n")"
 }
 
+# Visual Studio's own clang-cl, not the PATH's: the standard library beside it refuses an older one.
+$script:ClangCl = Join-Path "$(Get-VisualStudioInstallPath -AllowMissing)" 'VC\Tools\Llvm\x64\bin\clang-cl.exe'
 # CI must have the toolchain, another Windows host may lack it.
-if ($env:GITHUB_ACTIONS -ne 'true' -and -not (Get-VisualStudioInstallPath -AllowMissing)) {
-    Write-Host '::notice::NativeHeaders.Drivers SKIPPED: it needs the C++ tools of Visual Studio with clang-cl'
+if ($env:GITHUB_ACTIONS -ne 'true' -and -not (Test-Path -LiteralPath $script:ClangCl)) {
+    Write-Host '::notice::NativeHeaders.Drivers SKIPPED: it needs the C++ tools of Visual Studio with its Clang compiler'
     return
 }
 

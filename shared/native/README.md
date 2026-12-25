@@ -36,10 +36,10 @@ Each shared header has a driver, `tests/<name>_test.cpp`, which exits 0 when eve
 
 - **Linux.** A suite such as `linux/scripts/tests/test-install-paths.sh` compiles it as C++17 with fatal
   warnings. `test-utf8-path.sh` does so in C++23 as well.
-- **Windows.** `windows/scripts/tests/NativeHeaders.Drivers.Tests.ps1` compiles every driver with
-  `clang-cl` in the consumers' standard, so the `_WIN32` halves run too. A driver without a row there
-  fails the suite. A host without Visual Studio's C++ tools skips it with a notice; a GitHub runner
-  must have them.
+- **Windows.** `windows/scripts/tests/NativeHeaders.Drivers.Tests.ps1` compiles every driver with Visual
+  Studio's own `clang-cl` in the consumers' standard, so the `_WIN32` halves run too. The `clang-cl` on a
+  GitHub runner's path is too old for that standard library. A driver without a row there fails the suite.
+  A host without that compiler skips it with a notice; a GitHub runner must have it.
 
 A new case goes into the driver, once for both systems. A consumer tests only what its own code adds.
 
