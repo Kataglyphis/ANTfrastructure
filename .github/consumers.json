@@ -203,6 +203,14 @@
       "self": false,
       "confirmed": true,
       "note": "Source mirror of microsoft/onnxruntime-genai; the hub's onnxruntime build falls back to it."
+    },
+    {
+      "name": ".github",
+      "clone_url": "https://github.com/Kataglyphis/.github.git",
+      "ref": "develop",
+      "self": false,
+      "confirmed": true,
+      "note": "The owner's default community files, such as FUNDING.yml. GitHub reads them for each repository that has none. Does not vendor the hub; listed so the owned-repo check of the reuse scan finds it."
     }
   ],
   "unconfirmed": [],

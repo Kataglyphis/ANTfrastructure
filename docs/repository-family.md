@@ -63,6 +63,8 @@ These uses stand in neither file:
   `webdav-download.sh` for it. The Windows build of BeschleunigerBallett gets its certificate through
   `WindowsWebDav.Common.psm1`.
 - The hub's `:webserver` image serves the build of jotrockenmitlocken.
+- GitHub shows the sponsor button of [`.github`](https://github.com/Kataglyphis/.github) in every repository that has
+  no `FUNDING.yml` of its own.
 - DocumANTation mounts neither the hub nor Kataglyphis, because that would be a cycle. Its CI checks the
   hub out beside it. Its `style/profile.json` is a copy of the profile in Kataglyphis.
 
