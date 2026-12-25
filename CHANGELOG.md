@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One script puts GStreamer into a Linux package
+
+- `gstreamer-bundle.sh` gets three steps: `scanner`, `nss` and `env`. They copy `gst-plugin-scanner`, copy the NSS modules that
+  WebRTC's encryption opens at run time, and print the launcher lines. A missing file fails the build. AccelerANTgine and
+  OmniAccelerANT have their own copies of these steps, which skip a missing NSS module without a word
+  ([the steps](docs/linux-package-launchers.md#gstreamer-in-a-bundle)).
+- `env` also unsets the `_1_0` names, which GStreamer reads first. A host that sets `GST_PLUGIN_PATH_1_0` no longer replaces the
+  package's plugins.
+- `python-app-bundle.sh` takes its launcher lines from `env`, all but that one. They are the same bytes as before.
+
 ## 2026-12-25 — A package's launcher can set and unset variables
 
 - `bundle-loader.sh --default-env NAME=VALUE` sets a variable that the user has not set, and `--unset-env NAME` removes

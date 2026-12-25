@@ -6,8 +6,8 @@ SPDX-License-Identifier: MIT
 # Linux package launchers
 
 Part of [Linux packages that run outside the image](linux-build-basics.md#linux-packages-that-run-outside-the-image).
-That page explains the ELF closure walker and why glibc travels. This one owns the list of glibc's libraries and what a
-launcher does to the program's environment.
+That page explains the ELF closure walker and why glibc travels. This one owns the list of glibc's libraries, what a
+launcher does to the program's environment, and the script that puts GStreamer into a bundle.
 
 ## One list of glibc's libraries
 
@@ -67,3 +67,38 @@ its own entry scripts set the environment ([python-app-bundles.md](python-app-bu
 
 `tests/test-bundle-loader.sh` runs such launchers on both paths with a stand-in loader.
 `tests/test-linux-closure-install.sh` does the same with a real glibc.
+
+## GStreamer in a bundle
+
+`linux/scripts/06-packaging/gstreamer-bundle.sh` takes GStreamer from the image, step by step. The parent page says
+[which variables keep the host's GStreamer out](linux-build-basics.md#gstreamer-loads-from-the-package-alone).
+
+| Step | What it does |
+| --- | --- |
+| `copy --dest DIR --plugin NAME...` | copies the named plugins; a missing one fails, a missing `--optional` one is only named |
+| `scanner --dest DIR` | copies `gst-plugin-scanner`, or fails |
+| `nss --plugins DIR --dest DIR` | copies NSS's modules when a plugin links NSS; a missing module fails |
+| `env --root NAME --plugins DIR` | prints the lines for a `sh` launcher whose variable `NAME` holds the bundle's folder |
+| `check --plugins DIR ELEMENT...` | asks the image's `gst-inspect-1.0` for each element, with those variables set; one that no bundled plugin provides fails |
+
+The list of plugins stays in each program's repository, because it follows that program's pipelines. A new element goes into
+the check's list and its plugin into the copy's, or the build fails.
+
+**The scanner needs the bundle's libraries too.** Where `bundle-loader.sh` wraps the programs, it wraps the copied scanner as
+well (AccelerANTgine's `CPackOptions.cmake`). A bundle that keeps its glibc beside the other libraries has no such launcher.
+There, `scanner --loader lib/<loader>` also writes `gst-plugin-scanner-wrapper`. It starts the scanner with the bundle's loader
+and libraries, from wherever the bundle lies.
+
+**NSS goes beside `libnss3.so`, before the closure runs.** WebRTC encrypts its media with libsrtp, which Ubuntu builds against
+NSS. NSS opens `libsoftokn3.so`, `libfreeblpriv3.so` and `libfreebl3.so` at run time and looks beside its own `libnss3.so`
+first. No ELF names them, so the closure cannot know them. It has to see them in the bundle, because `libsoftokn3.so` needs
+`libsqlite3.so.0`. Without the modules a stream connects and carries no media.
+
+**Which registry.** `env --app ID` gives every installed copy a file of its own and overrides the caller's `GST_REGISTRY`.
+`env --registry FILE` names one file under `$XDG_CACHE_HOME` and lets the caller's `GST_REGISTRY` win, as a service with a state
+directory needs. `env --scanner FILE` names the bundled scanner and leaves the fork setting out. GStreamer creates the
+registry's folder itself.
+
+**A host's own settings do not count.** GStreamer reads `GST_PLUGIN_PATH_1_0`, `GST_PLUGIN_SCANNER_1_0` and
+`GST_REGISTRY_1_0` before the plain names. So `env` unsets them first, and `GST_REGISTRY_FORK` too where the scanner travels.
+A Python app bundle's launchers lack this line, because its Debian dependency scan does not know it.

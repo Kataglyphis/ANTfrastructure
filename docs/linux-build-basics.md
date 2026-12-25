@@ -520,19 +520,20 @@ Prove every finished format afterwards ([linux-gpu-package-checks.md](linux-gpu-
 
 ### GStreamer loads from the package alone
 
-The family's packages carry the image's own GStreamer, never the host's (owner rule, 2026-10-17):
-a host's `/usr/lib/*/gstreamer-1.0` plugins are built against another GStreamer. Four settings
+The family's packages carry the image's own GStreamer, never the host's (owner rule):
+a host's `/usr/lib/*/gstreamer-1.0` plugins are built against another GStreamer. Five settings
 make GStreamer use the package and nothing else:
 
 | Variable | Value | Why |
 | --- | --- | --- |
-| `GST_PLUGIN_PATH` | the package's `gstreamer-1.0/` | the bundled plugins |
-| `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0` | empty | unset, GStreamer adds the host's plugin directories |
-| `GST_REGISTRY_FORK` | `no`, only where no `gst-plugin-scanner` travels | GStreamer scans in-process instead of warning `External plugin loader failed` |
-| `GST_REGISTRY` | one file per installed copy, under `$XDG_CACHE_HOME` | a copy never reads a registry another GStreamer wrote |
+| `GST_PLUGIN_PATH` | the package's `gstreamer-1.0/` | its plugins |
+| `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0` | empty | unset, GStreamer adds the host's directories |
+| other `_1_0` names | unset | GStreamer reads them first |
+| `GST_REGISTRY_FORK` | `no`, where no `gst-plugin-scanner` travels | scans in-process instead of warning `External plugin loader failed` |
+| `GST_REGISTRY` | one per installed copy, under `$XDG_CACHE_HOME` | no other GStreamer wrote it |
 
 A launcher can write them (a Python app bundle's do:
-[`python-app-bundles.md` § GStreamer](python-app-bundles.md#gstreamer)), or the library that starts
+[`python-app-bundles.md` § GStreamer](python-app-bundles.md#gstreamer)). Or the library that starts
 GStreamer sets them from an ELF constructor, each only when unset, so a user's value still wins
 (AccelerANTgine's `bundled_gstreamer.cpp`, OmniAccelerANT's `runtime_paths.cc`). The plugins'
 libraries come through the closure; the image reaches `/opt/gstreamer/lib`, `/opt/ffmpeg/lib` and
@@ -547,17 +548,11 @@ plugin is not in `/opt/libcamera/lib/gstreamer-1.0`. It does not prove that a ca
 
 **A package with `webrtcsink` ships the scanner and names it in `GST_PLUGIN_SCANNER`, without the
 fork setting.** An in-process scan of a fresh registry can register `webrtcsink` before its encoders,
-so a filesystem listing that plugin first ends the stream with `No codec available`. Pass the scanner
-to `bundle-loader.sh`, which leaves a launcher that picks the same glibc as the executables
-(AccelerANTgine's `CPackOptions.cmake`). A broken scanner falls back in process with only the warning
-above, so a check has to fail on that warning.
+so a filesystem listing that plugin first ends the stream with `No codec available`. A broken scanner
+falls back in process with only the warning above, so a check must fail on it.
 
-`06-packaging/gstreamer-bundle.sh copy --dest DIR --plugin NAME...` copies the named plugins out of
-the image (a missing `--plugin` fails, a missing `--optional` is named). `gstreamer-bundle.sh check
---plugins DIR ELEMENT...` asks the image's `gst-inspect-1.0` for each element under exactly the
-environment above and fails on one that no bundled plugin provides or that loads from elsewhere. A
-new element in a pipeline goes into the check's list and its plugin into the copy's, or the build
-fails.
+`06-packaging/gstreamer-bundle.sh` copies the plugins, the scanner and WebRTC's NSS modules, prints
+the launcher lines and checks the elements ([its steps](linux-package-launchers.md#gstreamer-in-a-bundle)).
 
 ### The proof
 
