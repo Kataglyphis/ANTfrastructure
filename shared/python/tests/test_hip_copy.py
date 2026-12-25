@@ -11,6 +11,7 @@ import sys
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -27,7 +28,7 @@ class Runtime:
         self.copied: tuple[object, ...] = ()
 
     def __getattr__(self, name: str) -> Callable[..., int]:
-        def function(*given: object) -> int:
+        def function(*given: Any) -> int:
             self.calls.append(name)
             if name == "hipDeviceGetName":
                 ctypes.memmove(given[0], b"A card\0", 7)
