@@ -45,23 +45,22 @@ Each binding offers the same calls against the backends it has:
 | Rust | OxidANT | `crates/text/src/genai.rs` | `crates/text/src/endpoint.rs` |
 | Python | OrchestrANT | `orchestrant/genai/engine.py` | `orchestrant/benchmark/client.py` |
 | C++, C | AccelerANTgine | `Src/text_generation.cpp` | none |
-| Dart | OmniAccelerANT | through OxidANT's bridge (`lib/src/rust/api/text.dart`) | the playground's `endpoint_chat.dart` |
+| Dart | OmniAccelerANT | through OxidANT's bridge (`lib/src/rust/api/text.dart`) | the same bridge; web builds hold the JS client |
 | JS, the browser | ANTfrastructure | [`ort-web-generate.mjs`](docs-sites.md#generating-text-with-ort-web) | [`endpoint-generate.mjs`](docs-sites.md#generating-text-over-an-endpoint) |
 
 **The stream lines.** [`shared/contracts/openai-stream-lines.json`](../shared/contracts/openai-stream-lines.json)
 holds OpenAI chat stream lines with what a reader makes of them: text and thinking deltas, the finish reason,
 usage and whether `[DONE]` arrived, or the error. `data:` without a space, a usage-only chunk, keep-alives, a stream
-cut before `[DONE]`, reasoning under either name, an error object, a plain-text error, an `error:` line and a chunk
-that is no JSON are its cases. Owner decision 2026-11-19: a chunk that is no JSON fails the stream, and an `error:`
-line is the server's error. Owner decision 2026-11-21 (D8, CON288): any non-null `error` fails the stream, `false`,
+cut before `[DONE]`, reasoning under either name or both, an error object, a plain-text error, an `error:` line and a
+chunk that is no JSON are among its cases. Owner decision 2026-11-19: a chunk that is no JSON fails the stream, and an
+`error:` line is the server's error. Owner decision 2026-11-21 (D8, CON288): any non-null `error` fails the stream, `false`,
 `""` and `{}` among them, with the message when the error is or holds a non-empty string and with the error's JSON
 text otherwise; a chunk that is not an object fails it with its text; reading stops at `[DONE]`; the finish reason
 keeps its raw value (`content_filter`); usage counts prompt and completion alone, a whole-number float counts, and a
-negative count is missing, which leaves the usage null. Errors match as substrings.
+negative count or one sent as text is missing, which leaves the usage null. Errors match as substrings.
 [`openai-chat-answers.json`](../shared/contracts/openai-chat-answers.json) holds whole, non-streamed answers under the
-same rules. OxidANT's `endpoint.rs`, OrchestrANT's `answers.py` and OmniAccelerANT's `endpoint_reply.dart` replay
-every stream case; the D8 cases (2026-11-22) fail a binding until its reader follows them at its next pin, and a
-binding with a non-streamed path replays the answers file there too.
+same rules. OxidANT's `endpoint.rs`, OrchestrANT's `answers.py` and the browser's `endpoint-generate.mjs` replay every
+stream case; a binding with a non-streamed path replays the answers file too.
 
 [`openai-tool-calls.json`](../shared/contracts/openai-tool-calls.json) holds what a binding sends with
 tools and what it reads back. A tool's `acts` flag is the family's consent bit and is not sent. A reader keeps each
@@ -75,10 +74,10 @@ stream; `answer`, the visible answer by OxidANT's per-block rule (text outside `
 right after a closing tag dropped, all answer before a late `</think>` turned into thinking); `final`, the text
 after the last `</think>` that the lab grades, which stops at a `<think>` opening after it that never closes
 (owner, 2026-11-23); the thinking count; and the late closes. Text before a late close in its own piece is never
-shown, as the web shows it, while what an earlier piece showed stays shown. Its cases hold several blocks, text
-before `<think>`, an unclosed block after an answer, a block that never closed and late closes in one piece and in
-a later one; `test-think-split.sh` replays them through a reference splitter, OmniAccelerANT's in Python, so the
-file cannot ask a binding for an outcome D5 does not give.
+shown, while what an earlier piece showed stays shown. Its cases hold several and unclosed blocks, tags cut over
+pieces, white space around a block, late closes and how characters count. `test-think-split.sh` replays them through
+a reference splitter in Python, so the file cannot ask a binding for an outcome D5 does not give. The browser client
+splits nothing: that is the agent loop's part.
 
 | Call | Contract |
 |---|---|
@@ -105,7 +104,7 @@ unreachable, endpoint HTTP status, and a prompt whose tokens plus the budget exc
 on every run; the tests rely on that.
 
 **The agent loop.** A binding runs tools in a loop over a model's calls. OxidANT's `crates/text/src/agent.rs`
-is the reference, and `endpoint-generate.mjs` follows it in the browser. Each rule below has its test in
+is the reference; the browser runs it as wasm over either JS client. Each rule below has its test in
 `crates/text/tests/agent.rs`:
 
 - Tools go out with the family's `acts` flag, which is never sent. A read tool answers at once; an acting tool waits

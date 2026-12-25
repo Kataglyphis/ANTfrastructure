@@ -35,6 +35,24 @@
    "expect": {"shown": "c", "answer": "c", "final": "c", "thinking": 25, "late_closes": 1}},
   {"name": "a < in the answer is held back, then shown",
    "pieces": ["x <", "= y"],
-   "expect": {"shown": "x <= y", "answer": "x <= y", "final": "x <= y", "thinking": 0, "late_closes": 0}}
+   "expect": {"shown": "x <= y", "answer": "x <= y", "final": "x <= y", "thinking": 0, "late_closes": 0}},
+  {"name": "text that only begins like a tag is answer, also at the end",
+   "pieces": ["a <", "b and <thin", " air", " <"],
+   "expect": {"shown": "a <b and <thin air <", "answer": "a <b and <thin air <", "final": "a <b and <thin air <", "thinking": 0, "late_closes": 0}},
+  {"name": "a < right before a tag is answer",
+   "pieces": ["<<think>><</think>>"],
+   "expect": {"shown": "<>", "answer": "<>", "final": ">", "thinking": 17, "late_closes": 0}},
+  {"name": "the white space after a block is dropped over several pieces",
+   "pieces": ["<think>a</think>", "\n", "\n ", "Paris.\n", " Or so."],
+   "expect": {"shown": "Paris.\n Or so.", "answer": "Paris.\n Or so.", "final": "\n\n Paris.\n Or so.", "thinking": 16, "late_closes": 0}},
+  {"name": "white space that follows no tag is the model's own",
+   "pieces": ["\n A\n\nB "],
+   "expect": {"shown": "\n A\n\nB ", "answer": "\n A\n\nB ", "final": "\n A\n\nB ", "thinking": 0, "late_closes": 0}},
+  {"name": "thinking is counted in characters, not in bytes or UTF-16 units",
+   "pieces": ["<think>", "été 🐈", " </thi"],
+   "expect": {"shown": "", "answer": "", "final": "", "thinking": 18, "late_closes": 0}},
+  {"name": "a reply that ends at a late close has no answer",
+   "pieces": ["abc</think>"],
+   "expect": {"shown": "", "answer": "", "final": "", "thinking": 11, "late_closes": 1}}
  ]
 }
