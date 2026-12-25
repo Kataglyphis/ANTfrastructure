@@ -579,7 +579,7 @@
    "linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch"
   ],
   "class": "workaround",
-  "importance": "reading a question after 2048 tokens is about 40 % slower with Qwen3 4B",
+  "importance": "reading a question after 2048 tokens is about 30 % slower with Qwen3 4B",
   "status": {
    "state": "filed",
    "refs": [
