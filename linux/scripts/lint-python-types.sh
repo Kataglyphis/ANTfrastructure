@@ -47,7 +47,7 @@ mapfile -d '' -t quality_files < <(git ls-files -z -- '.claude/hooks/*.py' 'docs
   'linux/scripts/local-proof/proof_subject.py' 'linux/scripts/local-proof/native-oci-handoff.py' \
   'linux/ansible/scripts/*.py' 'linux/host-config/*.py' 'linux/llm-stack/gateway/*.py' \
   'linux/llm-stack/tests/*.py' \
-  'linux/scripts/01-core/manifest-*.py' 'linux/scripts/01-core/registry-*.py' \
+  'linux/scripts/01-core/manifest-*.py' 'linux/scripts/01-core/registry*.py' \
   'linux/scripts/02-toolchain/oci-layers-extract.py' \
   'linux/scripts/02-toolchain/registry-platform-digest.py' \
   'linux/scripts/02-toolchain/python/free-threaded-wheel.py' \
@@ -95,7 +95,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'docs/scripts/sync_versions.py' 'docs/scripts/bump_tools.py' 'docs/scripts/bump_specs_esp.py' 'docs/scripts/bump_fetch.py' 'docs/scripts/bump_images.py' \
   'linux/host-config/ghcr_metadata.py' \
   'linux/scripts/01-core/manifest-base-layer.py' 'linux/scripts/01-core/registry-config-label.py' \
-  'linux/scripts/01-core/registry-digest.py' 'linux/scripts/02-toolchain/oci-layers-extract.py' \
+  'linux/scripts/01-core/registry-digest.py' 'linux/scripts/01-core/registry_client.py' 'linux/scripts/02-toolchain/oci-layers-extract.py' \
   'linux/scripts/01-core/manifest-annotation.py' \
   'linux/scripts/02-toolchain/python/wheel-smoke.py' 'linux/scripts/tests/test-wheel-rewrite.py' \
   'linux/scripts/tests/lint_scope_init_tests.py' \
@@ -215,7 +215,7 @@ windows_environment_checked_files=('windows/scripts/build/litert-wheel-smoke.py'
 [ "${#py_files[@]}" -gt 0 ] || { echo "No tracked Python files found" >&2; exit 2; }
 [ "${#quality_files[@]}" -gt 0 ] || { echo "No tracked Python quality or test scripts found" >&2; exit 2; }
 [ "${#windows_quality_files[@]}" -gt 0 ] || { echo "No tracked Windows Python certificate scripts found" >&2; exit 2; }
-[ "${#parameter_return_files[@]}" -eq 160 ] || { echo "Expected 160 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
+[ "${#parameter_return_files[@]}" -eq 161 ] || { echo "Expected 161 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
 jetson_dockerfile="${ROOT}/linux/Dockerfile.torch"
 [ -f "${jetson_dockerfile}" ] || { echo "Torch Dockerfile is missing for the Jetson type gate" >&2; exit 2; }
 grep -Fq 'source=linux/jetson-webcam/app.py,target=/tmp/venv-probe-ty/jetson-webcam-app.py,ro' "${jetson_dockerfile}" || {
@@ -258,6 +258,7 @@ done
 
 ty=(uvx "ty@${TY_VERSION}" check --python "${quality_python}" --python-version "$(pinned_python_major_minor linux/scripts/01-core/versions.env)" --output-format concise)
 search=(--extra-search-path docs/scripts --extra-search-path linux/scripts --extra-search-path shared/python
+  --extra-search-path linux/scripts/01-core
   --extra-search-path shared/python/tests
   --extra-search-path linux/scripts/03-media/runtime
   --extra-search-path linux/scripts/06-packaging

@@ -615,12 +615,12 @@ def spec_appimagetool(cur: str) -> SpecResult:
 
 def spec_ubuntu_digest(cur: str) -> SpecResult:
     env = bv.read_env()
-    return bv.dockerhub_manifest_digest("library/ubuntu", env["UBUNTU_VERSION"]), {}
+    return bv.manifest_digest(f"ubuntu:{env['UBUNTU_VERSION']}"), {}
 
 
 def spec_windows_digest(cur: str) -> SpecResult:
     env = bv.read_env()
-    return bv.mcr_manifest_digest("windows/servercore", f"ltsc{env['WINDOWS_LTSC']}"), {}
+    return bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{env['WINDOWS_LTSC']}"), {}
 
 
 _NDK_REPOSITORY_XML = "https://dl.google.com/android/repository/repository2-3.xml"

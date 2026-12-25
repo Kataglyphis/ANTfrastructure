@@ -754,7 +754,7 @@ def spec_windows_ltsc(cur: str) -> SpecResult:
         if newest != cur:
             print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
         return cur, {}
-    return newest, {"WINDOWS_BASE_DIGEST": bv.mcr_manifest_digest("windows/servercore", f"ltsc{newest}")}
+    return newest, {"WINDOWS_BASE_DIGEST": bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{newest}")}
 
 
 def spec_flutter_riscv64_main(cur: str) -> SpecResult:

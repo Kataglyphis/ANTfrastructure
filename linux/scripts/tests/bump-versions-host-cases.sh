@@ -113,7 +113,7 @@ bv_case_windows_ltsc() {
 t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
 _out="$(_bv_offline <<'PY'
 bv.http_json = lambda url: {"tags": ["ltsc2019", "ltsc2022-KB5005039", "ltsc2028", "ltsc2028-amd64", "ltsc2025"]}
-bv.mcr_manifest_digest = lambda repo, tag: f"sha256:{repo}:{tag}"
+bv.manifest_digest = lambda ref: f"sha256:{ref}"
 print("held", bv.spec_windows_ltsc("2025"))
 bv.approved = lambda key: key == "WINDOWS_LTSC"
 print("approved", bv.spec_windows_ltsc("2025"))
@@ -121,5 +121,5 @@ PY
 )"
 t_assert_contains "${_out}" "note: MCR serves ltsc2028; --approve WINDOWS_LTSC moves it" "the report names the newer LTSC"
 t_assert_contains "${_out}" "held ('2025', {})" "without --approve the pin stays, so --write-all cannot move it"
-t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
+t_assert_contains "${_out}" "approved ('2028', {'WINDOWS_BASE_DIGEST': 'sha256:mcr.microsoft.com/windows/servercore:ltsc2028'})" "--approve moves it with the new tag's digest"
 }

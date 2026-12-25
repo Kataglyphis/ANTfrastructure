@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — One registry client, and a login stays with its registry
+
+- `linux/scripts/01-core/registry_client.py` holds what five scripts did on their own: split a reference, find the
+  login, get a token and read a manifest. Three of them read `~/.docker/config.json`, each in another way.
+- `registry-config-label.py` took a stored login when the host was only a part of its key. A login counts for its own
+  host alone now, and a redirect does not carry it on.
+- The bytes of every answer must match their digest. Only `registry-digest.py` checked that.
+
 ## 2026-12-25 — A twin of the GStreamer build config is gone
 
 - Nothing called `write-python-build-config.py`, which equalled `gst-python-build-config.py` in 63 of 65 lines.
