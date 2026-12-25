@@ -1,0 +1,66 @@
+[
+ {
+  "id": "packaging.gpu-hand-run-clean-checkout",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": " or git(root, \"status\", \"--porcelain\")",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "a changed script could pass packages that the run's own script refuses"
+ },
+ {
+  "id": "packaging.gpu-hand-run-same-bytes",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    if checked != {**built, \"identity\": {**built[\"identity\"], \"check\": \"clean-host-inference\"}}:\n",
+  "replace": "    if checked[\"identity\"] != {**built[\"identity\"], \"check\": \"clean-host-inference\"}:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "the clean host could have checked other packages under the same name"
+ },
+ {
+  "id": "packaging.gpu-hand-run-unchanged",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    receipt.execute(Namespace(**vars(same), check=\"before-check\", receipt=str(before)))\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "a check that changes a package would get a receipt for the changed one"
+ },
+ {
+  "id": "packaging.gpu-hand-run-evidence",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    driver.validate_evidence(work / \"evidence\", empty=False)\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "a check that did nothing also exits 0"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-wsl",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": " and WSL.exists():\n        raise",
+  "replace": " and WSL.is_dir():\n        raise",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "an RX 9070 XT hangs at its first copy to the card under WSL, and the run never ends"
+ },
+ {
+  "id": "packaging.gpu-hand-run-own-hub",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"GITHUB_OUTPUT\", \"ANTFRASTRUCTURE_DIR\", ",
+  "replace": "\"GITHUB_OUTPUT\", ",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "a variable left from other work would let another ANTfrastructure judge the packages"
+ },
+ {
+  "id": "packaging.gpu-hand-run-chosen-gpu",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{VISIBLE[provider]: str(index)} if index else {}",
+  "replace": "{}",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "the programs would run on the first GPU, and the receipt would be about a card nobody chose"
+ },
+ {
+  "id": "packaging.gpu-hand-run-chosen-gpu-wsl",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "(\"GPU_\", \"GITHUB_\", \"CUDA_VISIBLE_\")",
+  "replace": "(\"GPU_\", \"GITHUB_\")",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py",
+  "why": "under WSL only the named variables reach the image, so the choice would be lost"
+ }
+]

@@ -1,0 +1,74 @@
+# Files the receipt of a check on the owner's machine, which gpu_hand_run.py sends, where gpu-promote.yml finds it (docs/gpu-hand-receipts.md#file-the-receipt).
+name: GPU receipt · file a hand run (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: The run whose candidate the receipt is about
+        type: string
+        required: true
+      variant:
+        description: The GPU package it is about, such as linux-nvidia-x64
+        type: string
+        required: true
+      receipt:
+        description: The receipt's JSON
+        type: string
+        required: true
+      results:
+        description: The JSON of what else the check found, for a repository whose gpu-packages.json names a script for it
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  file:
+    name: File the receipt
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get ANTfrastructure tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: antfrastructure-tools
+          fetch-depth: 1
+          sparse-checkout: shared
+          persist-credentials: false
+
+      - name: Check that the receipt names this run and package
+        id: receipt
+        env:
+          RUN_ID: ${{ inputs.run-id }}
+          VARIANT: ${{ inputs.variant }}
+          RECEIPT: ${{ inputs.receipt }}
+          RESULTS: ${{ inputs.results }}
+        run: |
+          set -euo pipefail
+          filed="${RUNNER_TEMP}/receipt"
+          mkdir -- "${filed}"
+          printf '%s\n' "${RECEIPT}" > "${filed}/receipt.json"
+          results=()
+          if [ -n "${RESULTS}" ]; then
+            printf '%s\n' "${RESULTS}" > "${filed}/results.json"
+            results=(--results "${filed}/results.json")
+          fi
+          python3 -I antfrastructure-tools/shared/python/gpu_hand_receipt.py check "${filed}/receipt.json" \
+            --variant "${VARIANT}" --run-id "${RUN_ID}" --repository "${GITHUB_REPOSITORY}" "${results[@]}"
+
+      - name: Keep the receipt for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gpu-hand-receipt-${{ inputs.run-id }}-${{ steps.receipt.outputs.run-attempt }}-${{ inputs.variant }}
+          path: ${{ runner.temp }}/receipt/*.json
+          if-no-files-found: error
+          retention-days: 90

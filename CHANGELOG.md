@@ -143,6 +143,19 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — GPU packages ship with a receipt from the owner's machine
+
+- A repository names its GPU packages in `.github/gpu-packages.json`. Then it uploads them with `upload-gpu-candidate`,
+  checks them with `clean-host.yml` or `windows-clean-host.yml`, and promotes them with `gpu-promote.yml`
+  ([the whole way](docs/gpu-hand-receipts.md)).
+- `gpu_hand_run.py RUN_ID VARIANT` is the one command for the check on your own GPU, on Linux and Windows. It files the
+  receipt through `gpu-receipt.yml`.
+- `WindowsGpuPackageCheck.Common.psm1` has the steps that the repositories' own checks on Windows share
+  ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
+  the evidence of a run by hand.
+- No job waits for a self-hosted runner any more ([decision](docs/decisions.md)). The older actions keep working.
+- `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
+
 ## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
 
 - `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's

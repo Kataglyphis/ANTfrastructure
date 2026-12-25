@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.gpu-names-candidate-word",
+  "target": "shared/python/gpu_packages.py",
+  "find": " or not any(word in found.candidate.lower() for word in UNRELEASED)",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "a release would collect a candidate whose name has none of the words"
+ },
+ {
+  "id": "packaging.gpu-names-release-needs-check",
+  "target": "shared/python/gpu_packages.py",
+  "find": "    if bool(found.release) != bool(found.profile):\n",
+  "replace": "    if found.profile and not found.release:\n",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "a variant without a check on the GPU would ship"
+ },
+ {
+  "id": "packaging.gpu-names-unique",
+  "target": "shared/python/gpu_packages.py",
+  "find": "    if len({upload.casefold() for upload in uploads}) != len(uploads):\n",
+  "replace": "    if len(set(packages)) != len(packages):\n",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "two uploads of one name hide which package a receipt is about"
+ },
+ {
+  "id": "packaging.gpu-names-shipped",
+  "target": "shared/python/gpu_packages.py",
+  "find": " and (row.release or not shipped)",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "the promotion would wait for the receipt of a variant that nobody can check"
+ }
+]

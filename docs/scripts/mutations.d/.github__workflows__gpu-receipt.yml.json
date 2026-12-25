@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-receipt-attempt",
+  "target": ".github/workflows/gpu-receipt.yml",
+  "find": "-${{ steps.receipt.outputs.run-attempt }}-",
+  "replace": "-1-",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "the promotion asks for the receipt of its own attempt"
+ }
+]

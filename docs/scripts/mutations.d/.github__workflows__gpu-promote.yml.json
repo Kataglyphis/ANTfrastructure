@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.gpu-promote-attempt",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "${{ matrix.candidate }}-attempt-${{ github.run_attempt }}",
+  "replace": "${{ matrix.candidate }}-attempt-1",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "a rerun would promote the packages of the first attempt"
+ },
+ {
+  "id": "packaging.gpu-promote-staged",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          path: ${{ runner.temp }}/staged/*\n",
+  "replace": "          path: ${{ runner.temp }}/archive/*\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "only the staged files were compared with the receipts"
+ },
+ {
+  "id": "packaging.gpu-promote-shipped",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": " matrix all --shipped\n",
+  "replace": " matrix all\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "a variant without a check on the GPU would block every release"
+ },
+ {
+  "id": "packaging.gpu-promote-expired",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": " && item.expired === false",
+  "replace": "",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "an expired receipt cannot be downloaded, and an older one may still be there"
+ },
+ {
+  "id": "packaging.gpu-promote-own-workflow",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "if (run.path !== `.github/workflows/${workflow}` || ",
+  "replace": "if (",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "another workflow could upload a file under the receipt's name"
+ }
+]

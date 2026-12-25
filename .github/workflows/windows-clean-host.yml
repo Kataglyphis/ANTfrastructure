@@ -1,0 +1,115 @@
+# Runs a repository's own check of its Windows GPU packages on a bare runner, and files the receipt that a release asks for (docs/gpu-hand-receipts.md#check-a-candidate-on-a-clean-host).
+name: Clean host · Windows GPU packages (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The upload of the packages, made by upload-gpu-candidate
+        type: string
+        required: true
+      package-layout:
+        description: Which formats it has, as in resolve-gpu-producer
+        type: string
+        required: true
+      gpu-vendor:
+        description: nvidia or amd
+        type: string
+        required: true
+      check-script:
+        description: A PowerShell script of the checkout; it checks GPU_PACKAGE_DIR and exits 0 only after CPU inference
+        type: string
+        required: true
+      submodules:
+        description: What the script needs of the caller's checkout, as in actions/checkout
+        type: string
+        default: 'true'
+      prepare:
+        description: A PowerShell command to run in the checkout first, such as the fetch of a model
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # The resolver runs on Linux only.
+  resolve:
+    name: Compare the build's receipt with the upload
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      artifact-id: ${{ steps.producer.outputs.artifact-id }}
+      artifact-digest: ${{ steps.producer.outputs.artifact-digest }}
+      artifact-files: ${{ steps.producer.outputs.artifact-files }}
+    steps:
+      - name: Download the build's receipt
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: producer-receipt-${{ inputs.artifact }}
+          path: ${{ runner.temp }}/producer
+          digest-mismatch: error
+
+      - name: Compare the receipt with the upload
+        id: producer
+        uses: Kataglyphis/ANTfrastructure/.github/actions/resolve-gpu-producer@develop
+        with:
+          artifact-name: ${{ inputs.artifact }}
+          receipt: ${{ runner.temp }}/producer/producer-receipt.json
+          gpu-platform: windows
+          package-layout: ${{ inputs.package-layout }}
+          gpu-vendor: ${{ inputs.gpu-vendor }}
+          gpu-arch: x64
+
+  check:
+    name: Install and start
+    needs: resolve
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: ${{ inputs.submodules }}
+
+      - name: Install the pinned Python
+        uses: Kataglyphis/ANTfrastructure/.github/actions/setup-pinned-python@develop
+
+      - name: Prepare
+        if: ${{ inputs.prepare != '' }}
+        shell: pwsh
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: |
+          pwsh -NoProfile -NonInteractive -Command $env:PREPARE
+          if ($LASTEXITCODE -ne 0) { throw 'The prepare command failed' }
+
+      - name: Download the build's receipt
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: producer-receipt-${{ inputs.artifact }}
+          path: ${{ runner.temp }}/producer
+          digest-mismatch: error
+
+      - name: Run the check on exactly those packages
+        uses: Kataglyphis/ANTfrastructure/.github/actions/windows-clean-gpu-check@develop
+        with:
+          artifact-id: ${{ needs.resolve.outputs.artifact-id }}
+          artifact-digest: ${{ needs.resolve.outputs.artifact-digest }}
+          artifact-files: ${{ needs.resolve.outputs.artifact-files }}
+          gpu-vendor: ${{ inputs.gpu-vendor }}
+          gpu-receipt: ${{ runner.temp }}\clean-host-receipt.json
+          producer-receipt: ${{ runner.temp }}\producer\producer-receipt.json
+          check-script: ${{ github.workspace }}\${{ inputs.check-script }}
+          max-uncompressed-bytes: '8589934592'
+          max-compression-ratio: '1000'
+
+      - name: Upload the clean host's receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clean-host-receipt-${{ inputs.artifact }}
+          path: ${{ runner.temp }}/clean-host-receipt.json
+          overwrite: false
+          if-no-files-found: error
