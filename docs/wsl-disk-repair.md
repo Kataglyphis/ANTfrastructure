@@ -43,6 +43,18 @@ before the next image build. A nearly full C: makes it worse, because new data l
 Deleting an image needs room in the list as well: one delete took it from 91 % to 100 %.
 Do not pause a build to gain time. BuildKit cancels a build whose client stays silent for minutes.
 
+## A compaction hangs: error 809
+
+**Symptom.** `fsutil file optimizeMetadata` answers with error 809, a compaction is already running, for
+hours. `queryOptimizeMetadata` counts one active compaction, and the list stays at 100 %.
+
+**Cause.** Unknown. Only this one file is affected; other files compact at once. It was seen after a script
+ended `fsutil` by a timeout on a full list, so never put a timeout on it.
+
+**Fix.** Run `-Apply`. Defrag does not need the compaction to end, and the script goes on without it. That
+joins pieces, but the list keeps its length. Freeing one large area inside WSL shortens it: delete big
+files that lie together, such as an unused image, not many small ones.
+
 ## WSL does not start: ERROR_FILE_CORRUPT
 
 **Symptom.** `Wsl/Service/CreateInstance/MountDisk/HCS/ERROR_FILE_CORRUPT`, often after failed writes.

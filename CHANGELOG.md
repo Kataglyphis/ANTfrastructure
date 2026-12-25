@@ -48,6 +48,13 @@
   ([numbers](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
 - Tested with the patched plugin in the published riscv64 image. The image itself is not rebuilt yet (CON375).
 
+## 2026-12-25 — The WSL disk repair goes on past a hanging compaction
+
+- The ROCm runtime stage filled the piece list of `ext4.vhdx` to 100 % while it wrote and pruned at the same time.
+  Windows then counted one compaction as running for over an hour, and `Repair-WslDisk.ps1 -Apply` gave up on error 809
+  before it started the defrag. It now goes on without a new compaction. One hour of defrag took the file from
+  1,030,941 to 896,709 pieces.
+
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 
 - Media final failed on `libopenblas.so.0` when it loaded the `+rocm` torch twin. The 2026-12-14 fix covered the CPU

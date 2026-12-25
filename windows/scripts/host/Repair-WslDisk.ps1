@@ -82,7 +82,10 @@ function Show-VhdxList {
 function Compress-VhdxList {
     param([string]$Path)
     $lines = @(& fsutil.exe file optimizeMetadata $Path 2>&1)
-    if ($LASTEXITCODE -ne 0) { throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')" }
+    if ($LASTEXITCODE -eq 0) { return }
+    # A compaction can hang inside Windows for hours, and defrag does not need it to end.
+    if (($lines -join ' ') -match '^\D*809:') { Write-Host 'Windows still counts an older compaction as running; going on without a new one.'; return }
+    throw "fsutil cannot compact the piece list of ${Path}: $($lines -join ' ')"
 }
 
 function Compress-FullVhdxList {

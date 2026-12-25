@@ -41,6 +41,15 @@ Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
         Assert-Throws { Compress-VhdxList -Path 'C:\a.vhdx' } -MessagePattern 'cannot compact the piece list'
     }
 
+    It 'goes on when Windows still counts an older compaction as running, and only then' {
+        function Write-Host { param($Object) $script:said = "$Object" }
+        function fsutil.exe { $global:LASTEXITCODE = 1; 'Fehler 809: Die Dateimetadatenoptimierung wird bereits verarbeitet.' }
+        $script:said = ''; Compress-VhdxList -Path 'C:\a.vhdx'
+        Assert-Match 'older compaction' $script:said
+        function fsutil.exe { $global:LASTEXITCODE = 1; 'Error 5: C:\809: access denied' }
+        Assert-Throws { Compress-VhdxList -Path 'C:\a.vhdx' } -MessagePattern 'cannot compact the piece list'
+    }
+
     It 'asks for a repair from three quarters on' {
         Assert-Equal 'ok' (Get-VhdxVerdict -ListPercent 74)
         Assert-Equal 'repair' (Get-VhdxVerdict -ListPercent 75)

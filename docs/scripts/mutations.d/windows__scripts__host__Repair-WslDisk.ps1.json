@@ -78,5 +78,21 @@
   "replace": "if (& $Busy) { }",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
   "why": "the pauses of a long chain would add up and end the watch in the middle of it"
+ },
+ {
+  "id": "host.wsl-repair-running-compaction",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "-match '^\\D*809:'",
+  "replace": "-match '^never$'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "a compaction that hangs inside Windows would stop the defrag that gets the disk going again"
+ },
+ {
+  "id": "host.wsl-repair-other-errors-throw",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "-match '^\\D*809:'",
+  "replace": "-match '809'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "why": "any other fsutil error whose text holds 809 would count as done"
  }
 ]
