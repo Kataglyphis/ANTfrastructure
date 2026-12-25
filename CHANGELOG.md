@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — The shared C++ headers find a library's folder and read UTF-8 paths
+
+- `install_paths::module_directory` gives the folder of the library that holds an address, and `module_path` its file.
+- `utf8_paths::path_from_utf8` turns UTF-8 text into a path and never throws. On Windows `std::filesystem::path` reads
+  such text as the ANSI code page.
+- `ort_plugin_eps.hpp` uses both headers instead of its own code. A copy of it now needs `install_paths.hpp` and
+  `utf8_path.hpp` beside it. Its error texts are UTF-8, so a root outside the ANSI code page no longer aborts the program.
+
 ## 2026-12-25 — The shared C++ headers are tested on Windows too
 
 - `NativeHeaders.Drivers.Tests.ps1` compiles every driver of `shared/native/tests` with `clang-cl` and fatal warnings and

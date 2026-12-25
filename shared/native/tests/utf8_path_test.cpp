@@ -46,9 +46,12 @@ auto main() -> int
 {
     // U+00E4 and U+6F22 as UTF-8, so neither a Latin-1 nor an ASCII code page could carry the name.
     const std::string name = "models/\xC3\xA4\xE6\xBC\xA2.onnx";
-    const fs::path path = fs::u8path(name);
+    const fs::path path = utf8::path_from_utf8(name);
     const std::vector<std::uint8_t> bytes = utf8::utf8_bytes(path);
     int failures = 0;
+    failures += expect(path == fs::u8path(name), "UTF-8 text gives the path the standard library reads from it");
+    failures += expect(utf8::path_from_utf8("").empty(), "no text, no path");
+    failures += expect(utf8::path_from_utf8("a\xFFz.txt").extension() == ".txt", "a stray byte costs no other letter");
     failures += expect(utf8::utf8_text(path) == name, "the text is the UTF-8 spelling");
     failures += expect(bytes.size() == name.size(), "one byte per UTF-8 code unit");
     failures += expect(!bytes.empty() && bytes[7] == 0xC3 && bytes.back() == 'x', "the bytes keep their order");

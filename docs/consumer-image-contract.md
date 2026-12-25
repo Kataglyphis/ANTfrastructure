@@ -1429,9 +1429,9 @@ The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
-It returns failure text and consumes failed statuses instead of entering aborting
+It returns UTF-8 failure text and consumes failed statuses instead of entering aborting
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
-core from an address in that supplied API, then finds a bundled module beside it;
+core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
 still wins. Missing optional modules and dangling bundle links remain distinct; fallback
 compares the queried file-status enum, allowing exact mirrors under conservative consumer

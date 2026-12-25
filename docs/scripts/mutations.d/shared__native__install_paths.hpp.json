@@ -78,5 +78,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
   "why": "An unset variable would read as an empty path, and a caller's default would not apply."
+ },
+ {
+  "id": "lib.install-paths-bare-name-no-folder",
+  "target": "shared/native/install_paths.hpp",
+  "find": "    if (!file.has_value() || !file->has_parent_path()) { return std::nullopt; }",
+  "replace": "    if (!file.has_value()) { return std::nullopt; }",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "A program started through PATH has a bare name; an empty folder would search the working directory for plugins."
+ },
+ {
+  "id": "lib.install-paths-module-is-the-library",
+  "target": "shared/native/install_paths.hpp",
+  "find": "{ return directory_of(module_path(address)); }",
+  "replace": "{ return address == nullptr ? std::nullopt : directory_of(executable_path()); }",
+  "test": "bash linux/scripts/tests/test-install-paths.sh",
+  "why": "A library's data lies beside the library, not beside the program that loaded it."
+ },
+ {
+  "id": "lib.install-paths-windows-module-handle",
+  "target": "shared/native/install_paths.hpp",
+  "find": "    return detail::module_file(module);",
+  "replace": "    return detail::module_file(nullptr);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only NativeHeaders.Drivers.Tests.ps1",
+  "why": "The handle found for the address must be the one whose file is named."
  }
 ]

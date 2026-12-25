@@ -31,5 +31,7 @@ t_case 'per-user cache and log directories'
 t_assert_rc 0 scenario user-dirs
 t_case 'the running program and the environment'
 t_assert_rc 0 scenario self
+t_case 'the library or program that holds an address'
+t_assert_rc 0 scenario modules
 
 t_summary

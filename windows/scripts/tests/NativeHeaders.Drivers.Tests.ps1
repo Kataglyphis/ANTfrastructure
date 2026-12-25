@@ -10,7 +10,7 @@ Import-TestRepoModule -Name 'WindowsScripts.Shared', 'WindowsSourceBuild.Common'
 $script:NativeDrivers = [ordered]@{
     environment    = ''
     file_read      = 'devices', 'missing', 'directory', 'device', 'exact'
-    install_paths  = 'bin', 'flat', 'bundle', 'precedence', 'marker', 'order', 'user-dirs', 'self'
+    install_paths  = 'bin', 'flat', 'bundle', 'precedence', 'marker', 'order', 'user-dirs', 'self', 'modules'
     log_level      = ''
     ort_plugin_eps = ''
     ort_tensor_io  = ''

@@ -11,6 +11,12 @@
 #include <system_error>
 #include <vector>
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
 namespace fs = std::filesystem;
 namespace paths = antfrastructure::install_paths;
 
@@ -100,6 +106,34 @@ auto user_dirs() -> int
              !paths::per_user_directory(Kind::Cache, environment, false, "").has_value(), "no app name, no directory");
 }
 
+// The loader answers with an address in the library; the linker may answer &std::getenv with a stub in the program.
+auto library_address() -> const void *
+{
+#if defined(_WIN32)
+    return ::GetModuleHandleW(L"kernel32.dll");
+#else
+    return ::dlsym(RTLD_DEFAULT, "getenv");
+#endif
+}
+
+auto modules() -> int
+{
+    std::error_code error;
+    const auto program = paths::module_path(&scratch);
+    const auto library = paths::module_path(library_address());
+    const auto folder = paths::module_directory(library_address());
+    return expect(program.has_value() && fs::equivalent(*program, paths::executable_path().value_or(""), error),
+             "an address of the program names the program")
+           + expect(library.has_value() && library->is_absolute() && fs::is_regular_file(*library, error),
+             "an address of a library names its file")
+           + expect(folder.has_value() && *folder == library.value_or("").parent_path()
+                      && folder != paths::executable_directory(),
+             "the folder is the library's, not the program's")
+           + expect(!paths::module_path(nullptr).has_value(), "no address, no module")
+           + expect(!paths::directory_of(fs::path("program")).has_value(), "a bare name has no folder")
+           + expect(!paths::directory_of(std::nullopt).has_value(), "no file has no folder");
+}
+
 // Set here, because a Windows shell may drop a variable whose value is empty.
 void set_empty_variable()
 {
@@ -133,5 +167,6 @@ auto main(int argc, char **argv) -> int
     if (scenario == "user-dirs") { return user_dirs(); }
     if (scenario == "marker") { return marker(); }
     if (scenario == "self") { return self(); }
+    if (scenario == "modules") { return modules(); }
     return installed(scenario);
 }
