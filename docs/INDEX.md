@@ -56,8 +56,10 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
 | Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
+| Proving in CMake that ONNX Runtime and GenAI are the chain's; AMD's plugin module | [`chain-onnxruntime-in-cmake.md`](chain-onnxruntime-in-cmake.md) |
 | ORT run paths: final at build time, the packaging pass; a C++ program that crashes after DNNL | [`ort-run-paths.md`](ort-run-paths.md) |
 | Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
@@ -82,6 +84,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
 | `:latest-gates`, the T0 and T1 gate image | [`gates-image.md`](gates-image.md) |
 | `:latest-esp` and the other feature add-ons | [`addon-images.md`](addon-images.md) |
+| Android SDK, NDK and CMake versions in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |
 | Why a built component can vanish before `:latest` | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
 | The foreign-arch Vulkan SDK | [`vulkan-foreign-arch-sdk.md`](vulkan-foreign-arch-sdk.md) |
 | The amd64 `x86-64-v3` floor | [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md) |

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.android-image-sdk-image-wins",
+  "target": "shared/native/android/image-sdk.gradle",
+  "find": "System.getenv(name) ?: pins.readLines('UTF-8')",
+  "replace": "pins.readLines('UTF-8')",
+  "test": "bash linux/scripts/tests/test-android-image-sdk.sh",
+  "why": "an image older than the submodule would be asked for parts it does not ship, and its SDK is read-only"
+ },
+ {
+  "id": "lib.android-image-sdk-pins-outside",
+  "target": "shared/native/android/image-sdk.gradle",
+  "find": "System.getenv(name) ?: pins.readLines('UTF-8').find { it.startsWith(name + '=') }?.substring(name.length() + 1)",
+  "replace": "System.getenv(name)",
+  "test": "bash linux/scripts/tests/test-android-image-sdk.sh",
+  "why": "no app could be built outside the image, where these variables are unset"
+ },
+ {
+  "id": "lib.android-image-sdk-missing-version",
+  "target": "shared/native/android/image-sdk.gradle",
+  "find": "    if (!value) {\n",
+  "replace": "    if (false) {\n",
+  "test": "bash linux/scripts/tests/test-android-image-sdk.sh",
+  "why": "without an NDK version the Android plugin silently takes its own default, which the image lacks"
+ },
+ {
+  "id": "lib.android-image-sdk-cmake-build",
+  "target": "shared/native/android/image-sdk.gradle",
+  "find": "        if (android.externalNativeBuild.cmake.path != null) {\n",
+  "replace": "        if (false) {\n",
+  "test": "bash linux/scripts/tests/test-android-image-sdk.sh",
+  "why": "a published plugin's CMake build would ask for the Android plugin's default CMake, which the image lacks"
+ }
+]

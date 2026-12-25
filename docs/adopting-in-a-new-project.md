@@ -628,19 +628,16 @@ driven by the `WindowsMsix.Common`, `WindowsMsix.Signing` and `WindowsWebDav.Com
 - **Signing:** `Invoke-MsixPackage -Sign -SigningRoot <repo root>` signs with the `*.pfx` it finds
   in that directory (not recursively; the family keeps it there, gitignored) and
   `MSIX_PFX_PASSWORD`. `-Sign` without `-SigningRoot` throws before anything is staged.
-- **A failed signing only warns**, so a package that must install passes `-RequireSignature` (with
-  `-SignerSubject` for the manifest's publisher): it throws when the MSIX comes out unsigned, or
+- **A failed signing only warns.** A package that must install passes `-RequireSignature`, with
+  `-SignerSubject` for the manifest's publisher. It throws when the MSIX comes out unsigned, or
   signed by another subject.
 - **A throwaway certificate for a test signature** comes from `New-TestSigningCertificate`
   (`WindowsMsix.Signing`): in memory, no certificate store touched, the `.pfx` optionally
   protected with `-Password`. `certificates/GenerateCertificateMSIX.ps1` stays the manual tool for
   a long-lived, AES-protected developer certificate.
-- **An MSI** built from the project's own `.wxs` goes through `Invoke-MsiPackage`
-  (`WindowsMsix.Common`). It runs `wix build` with `Version`, `ExeSource`,
-  `LicenseRtf`, `ProductName` and `Manufacturer` as preprocessor variables. With `-PayloadFiles`
-  it also writes a fragment for `<ComponentGroupRef Id='PayloadFiles'/>`, one component per file.
-- **An NSIS setup** goes through `Invoke-NsisPackage` (`WindowsNsis.Common`), see
-  [NSIS setups](#nsis-setups). A CMake repo builds both with CPack instead.
+- **An MSI and an NSIS setup** each have one source in the hub, and a project has none of its own:
+  [Build a Windows MSI](msi-packages.md), [NSIS setups](#nsis-setups) (`WindowsNsis.Common`). A CMake
+  repo builds both with CPack instead.
 
 ### NSIS setups
 
@@ -773,10 +770,9 @@ normalised 2026-08-11, WebDavClient checked 2026-09-25): lowercase `scripts/`, w
 and `scripts/windows/container/` for scripts that run inside the Windows image, not on the host
 (OxidANT's `Invoke-StevedoreBuild` callees). Two repos used `Scripts/` + `Scripts/Windows/` until
 that sweep; use lowercase in a new consumer, there is no per-repo casing rule to look up. Two
-exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, with the
-bootstrap and Git mode companion at `scripts/lib/`, with both paths declared in
-`.antfrastructure-shared.manifest`. ANThology keeps its `find-hub.sh` candidate priority and uses
-the copied bootstrap for a missing hub on a real Renovate apply.
+exceptions: jotrockenmitlocken, a Linux-only Flutter repo, keeps a flat `scripts/`, and ANThology's
+Dart checks lie there too. Both hold the bootstrap and its Git mode companion at `scripts/lib/`, with
+both paths declared in `.antfrastructure-shared.manifest`.
 
 **Bash filenames are kebab-case everywhere except OrchestrANT** (measured 2026-09-14). There the
 four `ci_*.sh` wrappers mirror the hub's own snake_case drivers under
@@ -805,6 +801,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |
 | Stage, manifest, pack and sign one MSIX; `-RequireSignature` refuses an unsigned one | `Invoke-MsixPackage` | [`WindowsMsix.Common.psm1`](../windows/scripts/modules/WindowsMsix.Common.psm1) | a local makeappx/assets/tokens/pack sequence, or a `Get-AuthenticodeSignature` check after it |
+| An MSI or a signed MSIX of an app folder | `New-AppMsi`, `New-AppMsix` | [`msi-packages.md`](msi-packages.md) | a `.wxs` per project |
 | Installing finished Windows packages in CI | `installed-run-command`, `Assert-InstalledProgram` | [`windows-installed-package-check.md`](windows-installed-package-check.md) | a `Start-Process msiexec` or `Add-AppxPackage` per lane |
 | A throwaway code-signing certificate, no store touched | `New-TestSigningCertificate` | [`WindowsMsix.Signing.psm1`](../windows/scripts/modules/WindowsMsix.Signing.psm1) | `New-SelfSignedCertificate` into `Cert:\CurrentUser\My` and an `Export-PfxCertificate` |
 | The `TESTS: passed=<n> failed=<n> skipped=<n>` verdict of staged tests, graded | `Invoke-StagedTests.ps1 -AssertVerdict`, `Assert-StagedTestVerdict` | [`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml) | a `Select-String` of the line and three `throw`s per script |

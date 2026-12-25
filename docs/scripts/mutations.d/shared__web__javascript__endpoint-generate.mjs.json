@@ -93,7 +93,7 @@
   "find": "    if (cut === 'timeout') throw new TextGenerationError('endpoint_timed_out',",
   "replace": "    if (cut === 'timeout') throw new TextGenerationError('endpoint_unreachable',",
   "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
-  "why": "a server silent past the request timeout is endpoint_timed_out"
+  "why": "a server silent for longer than the limit is endpoint_timed_out"
  },
  {
   "id": "docs-site.endpoint-generate-status-refused",
@@ -114,16 +114,16 @@
  {
   "id": "docs-site.endpoint-generate-lines-span-reads",
   "target": "shared/web/javascript/endpoint-generate.mjs",
-  "find": "      if (rest) { parts.push(rest); size += rest.length; }\n",
-  "replace": "",
+  "find": "      if (at >= 0) yield line();",
+  "replace": "      yield line();",
   "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
   "why": "a line split across network reads is joined before it is read"
  },
  {
   "id": "docs-site.endpoint-generate-long-line-refused",
   "target": "shared/web/javascript/endpoint-generate.mjs",
-  "find": "    if (line.length > STREAM_LINE_LIMIT) throw",
-  "replace": "    if (false) throw",
+  "find": "      if (size - (last === 13 ? 1 : 0) > STREAM_LINE_LIMIT) throw",
+  "replace": "      if (false) throw",
   "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
   "why": "an endless line is stream_line_too_long, not a buffer that grows"
  },
@@ -138,9 +138,201 @@
  {
   "id": "docs-site.endpoint-generate-usage-or-pieces",
   "target": "shared/web/javascript/endpoint-generate.mjs",
-  "find": "  const [prompt, completion] = read.usage ?? [0, pieces];",
-  "replace": "  const [prompt, completion] = read.usage ?? [0, 0];",
+  "find": "read.usage ?? [null, whole ? null : pieces];",
+  "replace": "read.usage ?? [null, whole ? null : 0];",
   "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
   "why": "without usage the completion count is the pieces read, as natively"
+ },
+ {
+  "id": "docs-site.endpoint-generate-silence-restarts",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      heard();\n      yield value;",
+  "replace": "      yield value;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "the time limit counts silence: every byte starts it again, so a long answer is not cut"
+ },
+ {
+  "id": "docs-site.endpoint-generate-silence-from-the-head",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    answered = true;\n    heard();",
+  "replace": "    answered = true;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "the head of an answer ends a silence too"
+ },
+ {
+  "id": "docs-site.endpoint-generate-long-budget-is-not-over",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "setTimeout(() => end(reason), Math.min(millis, TIMER_MAX))",
+  "replace": "setTimeout(() => end(reason), millis)",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a budget past setTimeout's range would fire at once and cut the answer at its first word"
+ },
+ {
+  "id": "docs-site.endpoint-generate-unstreamed-answer-read",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (!cut) whole = reader.whole();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a server that ignores `stream: true` and sends one body is read, not failed"
+ },
+ {
+  "id": "docs-site.endpoint-generate-unstreamed-body-bounded",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      if (this.held - 1 > STREAM_LINE_LIMIT) throw",
+  "replace": "      if (false) throw",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "lines that never become a stream are given up at the limit, not a buffer that grows"
+ },
+ {
+  "id": "docs-site.endpoint-generate-unstreamed-body-counts-bytes",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      this.held += UTF8.encode(line).length + 1;",
+  "replace": "      this.held += line.length + 1;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an answer over many lines has the room of one line in bytes, not in characters"
+ },
+ {
+  "id": "docs-site.endpoint-generate-delta-that-is-no-object",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      const delta = isObject(choice.delta) ? choice.delta : {};",
+  "replace": "      const delta = choice.delta;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a chunk whose delta is null says nothing and must not break the answer"
+ },
+ {
+  "id": "docs-site.endpoint-generate-call-that-is-no-object",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "part.tool_calls.map((c) => (isObject(c) ? c : {}))",
+  "replace": "part.tool_calls",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a tool call that is null fails as a call without a name, not as a broken client"
+ },
+ {
+  "id": "docs-site.endpoint-generate-whole-answer-ends-as-stop",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  else if (read.finish !== null || whole) finish =",
+  "replace": "  else if (read.finish !== null) finish =",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a whole answer without a finish reason came whole, so it is no cut stream"
+ },
+ {
+  "id": "docs-site.endpoint-generate-whole-answer-claims-no-count",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "read.usage ?? [null, whole ? null : pieces];",
+  "replace": "read.usage ?? [null, pieces];",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a whole answer is one piece, which says nothing about its tokens"
+ },
+ {
+  "id": "docs-site.endpoint-generate-whole-answer-has-no-rate",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  const decodeSeconds = whole || first === null ? 0 :",
+  "replace": "  const decodeSeconds = first === null ? 0 :",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a whole answer comes at once; a rate read from it is thousands of tokens per second"
+ },
+ {
+  "id": "docs-site.endpoint-generate-no-choices-fails",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  if (!choice) throw failed(",
+  "replace": "  if (false) throw failed(",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an answer without choices is a failure that shows it, never an empty answer"
+ },
+ {
+  "id": "docs-site.endpoint-generate-wrong-type-is-missing",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  return typeof part.content === 'string' ? part.content : '';",
+  "replace": "  return part.content || '';",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a content that is no text carries nothing instead of breaking the answer"
+ },
+ {
+  "id": "docs-site.endpoint-generate-empty-reason-is-none",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "  return typeof choice.finish_reason === 'string' && choice.finish_reason ?",
+  "replace": "  return typeof choice.finish_reason === 'string' ?",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a server that sends an empty finish_reason in every chunk has not said that the answer ended"
+ },
+ {
+  "id": "docs-site.endpoint-generate-limit-counts-bytes",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "size += rest.length;",
+  "replace": "size += new TextDecoder().decode(rest).length;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "the line limit counts bytes, as the native client's does"
+ },
+ {
+  "id": "docs-site.endpoint-generate-line-end-is-not-counted",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "(last === 13 ? 1 : 0)",
+  "replace": "0",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a line at the limit is read with either line end, as natively"
+ },
+ {
+  "id": "docs-site.endpoint-generate-characters-span-reads",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "decoder.decode(part, { stream: true })",
+  "replace": "decoder.decode(part)",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a character split over two network reads stays whole"
+ },
+ {
+  "id": "docs-site.endpoint-generate-done-ends-an-open-stream",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      if (reader.done || cut) break;",
+  "replace": "      if (cut) break;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "[DONE] ends the answer though the server keeps the connection open"
+ },
+ {
+  "id": "docs-site.endpoint-generate-cancel-ends-after-its-piece",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "      if (reader.done || cut) break;",
+  "replace": "      if (reader.done) break;",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "no text follows a cancel, though it had arrived"
+ },
+ {
+  "id": "docs-site.endpoint-generate-request-let-go",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    abort.abort();\n    clearTimeout(budget);",
+  "replace": "    clearTimeout(budget);",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a finished or refused answer lets its request go, or the server goes on with it"
+ },
+ {
+  "id": "docs-site.endpoint-generate-error-body-cut",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "    if (left <= 0) break;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an error body that never ends gives its first 2000 bytes, not a timeout"
+ },
+ {
+  "id": "docs-site.endpoint-generate-broken-off-is-not-unreachable",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "${answered ? ' broke off its answer' : ''}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "an answer that breaks off is told from a server that cannot be reached"
+ },
+ {
+  "id": "docs-site.endpoint-generate-no-key-no-header",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})",
+  "replace": "Authorization: `Bearer ${apiKey}`",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a request without a key carries no Authorization, which a server may refuse"
+ },
+ {
+  "id": "docs-site.endpoint-generate-scheme-in-capitals",
+  "target": "shared/web/javascript/endpoint-generate.mjs",
+  "find": "/^https?:\\/\\//i.test(url)",
+  "replace": "/^https?:\\/\\//.test(url)",
+  "test": "bash linux/scripts/tests/test-endpoint-generate.sh",
+  "why": "a scheme's letters may be capitals, as a visitor types them"
  }
 ]

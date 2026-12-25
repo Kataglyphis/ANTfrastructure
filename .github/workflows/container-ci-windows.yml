@@ -126,6 +126,14 @@ on:
         required: false
         type: string
         default: ''
+      upgrade-released-msi:
+        description: >-
+          Before each *.msi of packages/ is installed for installed-run-command, install the
+          one of the caller's latest release, which the new one must replace. The release has
+          the same file name but for the version, and a SHA256SUMS.
+        required: false
+        type: boolean
+        default: false
       vulkan-loader:
         description: >-
           arm64 only: install the hub's pinned arm64 Vulkan loader (versions.env's
@@ -372,7 +380,11 @@ jobs:
         env:
           PACKAGES: ${{ inputs.artifact-dir }}/packages
           INSTALLED_RUN_COMMAND: ${{ inputs.installed-run-command }}
-        run: ./third_party/ANTfrastructure/windows/scripts/build/Test-InstalledPackages.ps1 -Path $env:PACKAGES -Arch amd64 -Command $env:INSTALLED_RUN_COMMAND
+          UPGRADE_FROM: ${{ inputs.upgrade-released-msi && github.repository || '' }}
+        run: |
+          # Only on request: the hub that the caller pins may not know the parameter yet.
+          $upgrade = if ($env:UPGRADE_FROM) { @{ UpgradeFrom = $env:UPGRADE_FROM } } else { @{} }
+          ./third_party/ANTfrastructure/windows/scripts/build/Test-InstalledPackages.ps1 -Path $env:PACKAGES -Arch amd64 -Command $env:INSTALLED_RUN_COMMAND @upgrade
 
       # The caller's own hub submodule, so the gate is the version the caller pins.
       - name: Arch gate (arm64 tree, imports resolvable on a clean device)
@@ -503,10 +515,11 @@ jobs:
         working-directory: product
         env:
           INSTALLED_RUN_COMMAND: ${{ inputs.installed-run-command }}
+          UPGRADE_FROM: ${{ inputs.upgrade-released-msi && github.repository || '' }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:PROCESSOR_ARCHITECTURE -ne 'ARM64') { throw "the install must run on arm64, not $env:PROCESSOR_ARCHITECTURE" }
-          & (Join-Path $env:GITHUB_WORKSPACE 'antfrastructure-tools/windows/scripts/build/Test-InstalledPackages.ps1') -Path packages -Arch arm64 -Command $env:INSTALLED_RUN_COMMAND
+          & (Join-Path $env:GITHUB_WORKSPACE 'antfrastructure-tools/windows/scripts/build/Test-InstalledPackages.ps1') -Path packages -Arch arm64 -Command $env:INSTALLED_RUN_COMMAND -UpgradeFrom $env:UPGRADE_FROM
 
       # A cross lane's cp3XYt wheel and its kit (New-CrossFreeThreadedWheel.ps1); a product without one says so and passes.
       - name: Prove the free-threaded wheel natively

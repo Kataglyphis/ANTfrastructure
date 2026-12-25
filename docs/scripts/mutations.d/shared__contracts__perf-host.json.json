@@ -1,0 +1,18 @@
+[
+ {
+  "id": "quality-report.shared-load-detector-runs",
+  "target": "shared/contracts/perf-host.json",
+  "find": "\"timed_runs\": 30",
+  "replace": "\"timed_runs\": 40",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "one repository timed 40 captures and three timed 30, so a changed number must not pass without new baselines"
+ },
+ {
+  "id": "quality-report.shared-load-reply-length",
+  "target": "shared/contracts/perf-host.json",
+  "find": "\"max_new_tokens\": 48",
+  "replace": "\"max_new_tokens\": 64",
+  "test": "bash linux/scripts/tests/test-perf-text.sh",
+  "why": "the decode rate depends on the reply's length, and the recorded baselines hold 48 tokens"
+ }
+]

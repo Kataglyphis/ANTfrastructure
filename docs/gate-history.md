@@ -217,10 +217,9 @@ through a fixture tree that carries its own `versions.env`.
 still the newest release, predates them. The config only ADDS labels. A
 genuinely unknown label still fails, so the `runner-label` check stays live.
 actionlint resolves that config from the project it LINTS, not from this repo.
-That is why every consumer that uses the preview labels carries its own copy of
-the file. Seven of them grew one. `lint-workflows.sh` runs actionlint from the
-linted root and passes no `-config-file`, so the hub's copy never applies to a
-consumer.
+So seven consumers grew their own copy. `lint-workflows.sh` now hands actionlint
+the hub's file when the linted repo has none, and the copies are going. A repo
+that still has one gets only the labels its own file names.
 
 actionlint lints `run:` blocks by exec'ing `shellcheck` by name, and when that
 name does not resolve it silently disables the rule and still reports clean. So

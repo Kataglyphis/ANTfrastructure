@@ -6,6 +6,9 @@ Set-StrictMode -Version Latest
 $sharedPath = Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1'
 if (-not (Get-Module -Name 'WindowsScripts.Shared')) { Import-Module $sharedPath }
 
+$script:MsiFrame = Join-Path (Split-Path $PSScriptRoot -Parent) 'wix' 'product.wxs'
+$script:LicenseRtfScript = Join-Path $PSScriptRoot '..' '..' '..' 'cmake' 'WriteLicenseRtf.cmake'
+
 function Resolve-WindowsSdkToolPath {
   param(
     [Parameter(Mandatory)]
@@ -465,17 +468,33 @@ function Resolve-WixExe {
   return Resolve-WindowsSdkToolPath -ToolName 'wix.exe' -OverridePath $OverridePath
 }
 
+function Get-WixPayloadFile {
+  <#
+    .SYNOPSIS
+      Every file below -Root except -ExeSource, as Invoke-MsiPackage takes its -PayloadFiles.
+  #>
+  param([Parameter(Mandatory)] [string]$Root, [Parameter(Mandatory)] [string]$ExeSource)
+  $base = (Resolve-Path -LiteralPath $Root -ErrorAction Stop).ProviderPath
+  $exe = (Resolve-Path -LiteralPath $ExeSource -ErrorAction Stop).ProviderPath
+  foreach ($file in Get-ChildItem -LiteralPath $base -Recurse -File) {
+    if ($file.FullName -eq $exe) { continue }
+    $folder = [IO.Path]::GetRelativePath($base, $file.DirectoryName)
+    [pscustomobject]@{ Source = $file.FullName; Subdirectory = $(if ($folder -eq '.') { '' } else { $folder }) }
+  }
+}
+
 function New-WixPayloadFragment {
   <#
     .SYNOPSIS
-      Write a WiX fragment with one component per file, in ComponentGroup PayloadFiles under APPLICATIONFOLDER.
+      Write a WiX fragment with one component per file, in ComponentGroup PayloadFiles under -DirectoryId.
     .PARAMETER PayloadFiles
       Objects with Source and Subdirectory; an empty Subdirectory installs beside the exe.
   #>
   param(
     [Parameter(Mandatory)] [object[]]$PayloadFiles,
     [Parameter(Mandatory)] [string]$Path,
-    [ValidateSet('x64', 'arm64', 'x86')] [string]$Arch = 'x64'
+    [ValidateSet('x64', 'arm64', 'x86')] [string]$Arch = 'x64',
+    [string]$DirectoryId = 'APPLICATIONFOLDER'
   )
 
   $bitness = if ($Arch -eq 'x86') { 'always32' } else { 'always64' }
@@ -488,7 +507,7 @@ function New-WixPayloadFragment {
   New-PackagerParentDirectory -Path $Path
   @(
     "<Wix xmlns='http://wixtoolset.org/schemas/v4/wxs'><Fragment>"
-    "    <ComponentGroup Id='PayloadFiles' Directory='APPLICATIONFOLDER'>"
+    "    <ComponentGroup Id='PayloadFiles' Directory='$DirectoryId'>"
     $components
     '    </ComponentGroup>'
     '</Fragment></Wix>'
@@ -509,22 +528,61 @@ function Get-WixVariableArguments {
   }
 }
 
+function New-LicenseRtf {
+  <#
+    .SYNOPSIS
+      Write a UTF-8 licence as RTF, which WiX wants, with the encoder a CPack MSI uses.
+  #>
+  param([Parameter(Mandatory)] [string]$LicenseFile, [Parameter(Mandatory)] [string]$Destination)
+  # A runner that builds in the image hides its own CMake from PATH but keeps it installed.
+  $cmake = Get-PreferredToolPath -CommandName 'cmake' -CandidatePaths "$env:ProgramFiles\CMake\bin\cmake.exe" -Required
+  $source = (Resolve-Path -LiteralPath $LicenseFile -ErrorAction Stop).ProviderPath
+  & $cmake "-DLICENSE_INPUT=$source" "-DLICENSE_OUTPUT=$Destination" -P $script:LicenseRtfScript | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "cmake could not write $source as RTF (exit $LASTEXITCODE)" }
+  return $Destination
+}
+
+# WiX takes a misspelt fact or value without a word, and a file whose path Windows Installer cannot create.
+function Assert-MsiFrameInput {
+  param([string]$FrameFile, [hashtable]$Variables, [string]$ProductName, [object[]]$PayloadFiles)
+  $sources = @($FrameFile) + @($Variables['Extras'] | Where-Object { $_ })
+  $text = ($sources | ForEach-Object { Get-Content -LiteralPath $_ -Raw -ErrorAction Stop }) -join "`n"
+  $find = { param($pattern) [regex]::Matches($text, $pattern) | ForEach-Object Value }
+  $read = & $find '(?<=\$\(var\.|<\?ifn?def )\w+'
+  $defaults = & $find '(?<=<\?ifndef )\w+'
+  # A definition that is no default would overwrite what the caller passes.
+  $own = & $find '(?<=<\?define )\w+' | Where-Object { $_ -cnotin $defaults }
+  $unknown = @($Variables.Keys | Where-Object { $_ -cnotin $read -or $_ -cin $own } | Sort-Object)
+  if ($unknown.Count -gt 0) { throw "The MSI frame takes no variable $($unknown -join ', '); docs/msi-packages.md lists its facts" }
+  $yesOrNo = & $find '(?<=\$\(var\.)\w+(?=\) = yes\?>)'
+  $vague = @($Variables.Keys | Where-Object { $_ -cin $yesOrNo -and "$($Variables[$_])" -cnotin 'yes', 'no' } | Sort-Object)
+  if ($vague.Count -gt 0) { throw "The MSI frame takes only yes or no for $($vague -join ', ')" }
+  $longest = $PayloadFiles | ForEach-Object { @('C:\Program Files', $ProductName, $_.Subdirectory, (Split-Path $_.Source -Leaf)).Where({ $_ }) -join '\' } |
+    Sort-Object Length -Descending | Select-Object -First 1
+  if ($longest -and $longest.Length -gt 259) { throw "$longest is $($longest.Length) characters; MSI stops at 259" }
+}
+
 function Invoke-MsiPackage {
   <#
     .SYNOPSIS
-      Build one MSI from the project's own .wxs with wix build; the output's existence is asserted.
+      Build one MSI with wix build, from the hub's frame or a project's own .wxs; the output's existence is asserted.
     .DESCRIPTION
-      The .wxs takes every moving value as a preprocessor variable: Version, ExeSource, LicenseRtf,
-      ProductName and Manufacturer, plus PayloadFiles=1 when -PayloadFiles is given.
+      The source takes every moving value as a preprocessor variable: Version, ExeSource, ProductName and Manufacturer,
+      LicenseRtf when -LicenseFile is given, and PayloadFiles=1 when -PayloadFiles is. See docs/msi-packages.md for the frame's own.
+    .PARAMETER WxsFile
+      A project's own source; without it, the hub's windows/scripts/wix/product.wxs.
+    .PARAMETER LicenseFile
+      An .rtf as it is, or any other text, such as LICENSE, turned into RTF.
     .PARAMETER PayloadFiles
       Objects with Source and Subdirectory, written to -FragmentPath by New-WixPayloadFragment.
     .PARAMETER WixVariables
-      Additional WiX preprocessor values; reserved names and malformed identifiers fail before invoking WiX.
+      Additional WiX preprocessor values. Reserved names and malformed identifiers fail before invoking WiX, and so
+      does a name or a value the frame does not take. FolderId also names the payload's folder.
   #>
   param(
     [Parameter(Mandatory)] [pscustomobject]$Context,
-    [Parameter(Mandatory)] [string]$WxsFile,
-    [Parameter(Mandatory)] [string]$LicenseFile,
+    [string]$WxsFile = '',
+    [string]$LicenseFile = '',
     [Parameter(Mandatory)] [string]$ProductName,
     [Parameter(Mandatory)] [string]$Manufacturer,
     [Parameter(Mandatory)] [string]$ExeSource,
@@ -540,26 +598,46 @@ function Invoke-MsiPackage {
     [scriptblock]$InvokerScriptBlock
   )
 
-  Assert-PackagerInput -Kind 'MSI' -Inputs ([ordered]@{ 'the .wxs' = $WxsFile; 'the license' = $LicenseFile; 'the exe' = $ExeSource })
+  $wixArgs = @('build', '-arch', $Arch)
+  if (-not $WxsFile) {
+    $WxsFile = $script:MsiFrame
+    Assert-MsiFrameInput -FrameFile $WxsFile -Variables $WixVariables -ProductName $ProductName -PayloadFiles $PayloadFiles
+    # The debug database names the build machine's folders and must not land beside the package.
+    $wixArgs += @('-pdbtype', 'none')
+  }
+  $inputs = [ordered]@{ 'the .wxs' = $WxsFile; 'the exe' = $ExeSource }
+  if ($LicenseFile) { $inputs['the license'] = $LicenseFile }
+  Assert-PackagerInput -Kind 'MSI' -Inputs $inputs
   if ($PayloadFiles.Count -gt 0 -and [string]::IsNullOrWhiteSpace($FragmentPath)) {
     throw '-PayloadFiles needs -FragmentPath: where to write the generated component fragment.'
   }
   $wix = Resolve-WixExe -OverridePath $WixPath
   if (-not $wix) {
-    throw "wix.exe (WiX v4 or later) not found under `$env:WIX ('$env:WIX') or on PATH; the Windows image installs it (Install-ScoopTools.ps1)."
+    throw "wix.exe (WiX v4 or later) not found under `$env:WIX ('$env:WIX') or on PATH; the Windows image has it, and Install-Wix.ps1 brings it to a host."
   }
 
-  $wixArgs = @('build', '-arch', $Arch)
   foreach ($ext in $Extensions) { $wixArgs += @('-ext', $ext) }
   $wixArgs += @(Get-WixVariableArguments -Variables $WixVariables)
   $wixArgs += @(
-    '-d', "Version=$Version", '-d', "ExeSource=$ExeSource", '-d', "LicenseRtf=$LicenseFile",
+    '-d', "Version=$Version", '-d', "ExeSource=$ExeSource",
     '-d', "ProductName=$ProductName", '-d', "Manufacturer=$Manufacturer", '-out', $OutFile, $WxsFile)
-  if ($PayloadFiles.Count -gt 0) {
-    $wixArgs += @('-d', 'PayloadFiles=1', (New-WixPayloadFragment -PayloadFiles $PayloadFiles -Path $FragmentPath -Arch $Arch))
+  $scratch = ''
+  try {
+    if ($LicenseFile) {
+      if ([IO.Path]::GetExtension($LicenseFile) -ine '.rtf') {
+        $scratch = New-TemporaryDirectory -Prefix 'msi-license-'
+        $LicenseFile = New-LicenseRtf -LicenseFile $LicenseFile -Destination (Join-Path $scratch 'License.rtf')
+      }
+      $wixArgs += @('-d', "LicenseRtf=$LicenseFile")
+    }
+    if ($PayloadFiles.Count -gt 0) {
+      $folder = if ($WixVariables['FolderId']) { @{ DirectoryId = $WixVariables['FolderId'] } } else { @{} }
+      $wixArgs += @('-d', 'PayloadFiles=1', (New-WixPayloadFragment -PayloadFiles $PayloadFiles -Path $FragmentPath -Arch $Arch @folder))
+    }
+    Invoke-PackagerTool -Context $Context -File $wix -Parameters $wixArgs -OutputPath $OutFile -InvokerScriptBlock $InvokerScriptBlock
+  } finally {
+    if ($scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue }
   }
-
-  Invoke-PackagerTool -Context $Context -File $wix -Parameters $wixArgs -OutputPath $OutFile -InvokerScriptBlock $InvokerScriptBlock
   return $OutFile
 }
 
@@ -570,4 +648,4 @@ function ConvertTo-XmlSafeText { param($Text) return ConvertTo-XmlEscapedText -V
 
 function New-TransparentImage { param($Path,$Width,$Height) return New-TransparentPng -Path $Path -Width $Width -Height $Height }
 
-Export-ModuleMember -Function Resolve-WindowsSdkToolPath, Invoke-SdkTool, Expand-XmlTemplateTokens, New-TransparentPng, Get-WindowsSdkToolPath, ConvertTo-XmlSafeText, New-TransparentImage, Get-PackageVersion, Invoke-MsixPackage, Resolve-WixExe, New-WixPayloadFragment, Invoke-MsiPackage, Resolve-PackageLicense, Copy-PackageLicense, Write-MsixStageAssets, Read-MsixLogo, Invoke-PackagerTool, Assert-PackagerInput, New-PackagerParentDirectory
+Export-ModuleMember -Function Resolve-WindowsSdkToolPath, Invoke-SdkTool, Expand-XmlTemplateTokens, New-TransparentPng, Get-WindowsSdkToolPath, ConvertTo-XmlSafeText, New-TransparentImage, Get-PackageVersion, Invoke-MsixPackage, Resolve-WixExe, Get-WixPayloadFile, New-WixPayloadFragment, New-LicenseRtf, Invoke-MsiPackage, Resolve-PackageLicense, Copy-PackageLicense, Write-MsixStageAssets, Read-MsixLogo, Invoke-PackagerTool, Assert-PackagerInput, New-PackagerParentDirectory

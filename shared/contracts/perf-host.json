@@ -1,0 +1,19 @@
+{
+ "_comment": "What quality-report.sh --perf-host times in every repository (docs/fleet-health.md#the-shared-load). The figures of two repositories compare only while both read this file, and a changed value makes every recorded baseline stale.",
+ "schema_version": 1,
+ "text": {
+  "prompt": "Tell a short story about two cats on a sofa.",
+  "follow_ups": [
+   "Give the grey cat a name.",
+   "What does the black cat do when the grey one sleeps?",
+   "Where do they go when it rains?",
+   "End the story in one sentence."
+  ],
+  "max_new_tokens": 48,
+  "timed_replies": 5,
+  "timed_chats": 3
+ },
+ "detector": {
+  "timed_runs": 30
+ }
+}

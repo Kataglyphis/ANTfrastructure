@@ -39,6 +39,9 @@
   {"name": "a period of 0 sets no limit",
    "affinity": 4, "cpu_max": ["100000 0"],
    "expect": {"usable": 4}},
+  {"name": "a quota that is no number sets no limit",
+   "affinity": 4, "cpu_max": ["fifty 100000"],
+   "expect": {"usable": 4}},
   {"name": "a quota without a period sets no limit",
    "affinity": 4, "cpu_max": ["200000"],
    "expect": {"usable": 4}}

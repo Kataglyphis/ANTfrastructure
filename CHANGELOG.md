@@ -42,6 +42,20 @@
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
 - `npm audit` finds nothing any more. A selector over parsed HTML answers as before, and Renovate 45.25.3 starts. Both overrides go once `node-html-parser` moves up.
 
+## 2026-12-25 — The shared C++ headers are linked, never copied
+
+- AccelerANTgine and BeschleunigerBallett read the headers of `shared/native/` from the submodule now, through the one
+  CMake target. So the eight `*-native` rows of `shared-assets.manifest` are gone, with their recipe and test case.
+  A copy could only go stale.
+- [`shared/native/README.md`](shared/native/README.md#each-header) says what each header gives. The page on copied
+  configs no longer does.
+- The row `ort-plugin-registration-python` is gone too: OrchestrANT's build takes the module from the submodule.
+- `kataglyphis_declare_dependencies` no longer pins GSL. AccelerANTgine and BeschleunigerBallett do without it.
+- `usable-cpus.json` has a case for a quota that is no number. All three bindings already gave the right count.
+- `verify_renovate_entrypoint.py` starts the bash on `PATH`. Under Windows a bare name starts WSL's.
+- Four pages follow what the repositories do now: the actionlint config, ANThology's scripts, the Renovate fixture and
+  the CPU count.
+
 ## 2026-12-25 — The riscv64 image gets SpacemiT's ONNX Runtime plugin
 
 - A program on a K3 can run its ONNX models on the board's AI cores. The media stage `onnxruntime-ep-spacemit` builds
@@ -191,6 +205,70 @@
 - On the real disk the list fell from 100 % to 73 % in 90 minutes. The file system had no errors, and 111 stored image
   parts matched their checksums. It rose for a while in between, so the free room on the drive matters.
 - `-Apply` no longer gives up when an older compaction hangs.
+
+## 2026-12-25 — Why four C++ dependencies stay submodules
+
+- FuzzTest, Google Benchmark, spdlog and nlohmann/json do not move into `FamilyDependencies.cmake`. Renovate follows
+  release tags only there, and parts of both C++ builds read the folders before CMake could fetch them:
+  [`docs/dependency-updates.md`](docs/dependency-updates.md#four-c-dependencies-stay-submodules).
+
+## 2026-12-25 — One Gradle script puts an app on the image's Android SDK
+
+- New `shared/native/android/image-sdk.gradle`: it gives every Android module of an app the compile SDK, build tools, NDK
+  and CMake the image ships. It reads them from the image's variables, elsewhere from `versions.env`.
+- OmniAccelerANT and the website each typed these numbers. The website still asks for NDK 29.0.14206865, which the image
+  no longer has, and no lane builds its APK:
+  [`docs/addon-images.md`](docs/addon-images.md#an-app-builds-on-the-images-sdk-parts).
+
+## 2026-12-25 — Every repository times the same benchmark
+
+- New `shared/contracts/perf-host.json`: the prompt, the reply's length, the follow-up questions and the run counts of
+  `quality-report.sh --perf-host`. Three repositories typed the text, and OrchestrANT timed 40 captures where the
+  others time 30. The number is 30 for all.
+- Bash reads it with `perf_text_contract` from `perf-text.sh`, and a command in `quality-report.toml` gets
+  `QUALITY_PERF_DETECTOR_RUNS`: [`docs/fleet-health.md`](docs/fleet-health.md#the-shared-load).
+
+## 2026-12-25 — One CMake module proves the chain's ONNX Runtime
+
+- New `cmake/ChainOnnxRuntime.cmake`: `kataglyphis_assert_chain_onnxruntime` and `kataglyphis_assert_chain_genai`
+  refuse a library that the family did not build, on Linux and on Windows. `kataglyphis_amdgpu_ep_module` finds AMD's
+  plugin module. AccelerANTgine and OmniAccelerANT carried both, with GenAI markers of different length.
+- The proof is one whole source path below the chain's checkout, as the image's census asks. A bare folder no longer
+  counts: [`docs/chain-onnxruntime-in-cmake.md`](docs/chain-onnxruntime-in-cmake.md).
+
+## 2026-12-25 — The FuzzTest module lists targets with the shared collector
+
+- `KataglyphisFuzzTest.cmake` includes `MsvcRuntime.cmake` and calls `kataglyphis_collect_compiled_targets`. It carried
+  the same function under a second name. Its suite now also checks that Abseil and FuzzTest take the tree's ASan.
+
+## 2026-12-25 — The browser's chat client reads what the Dart one reads
+
+- `endpoint-generate.mjs` takes over what OmniAccelerANT's Dart client did better, so its Chat can move onto it
+  ([docs-sites.md](docs/docs-sites.md#generating-text-over-an-endpoint)). The 300 s limit now counts the server's
+  silence: a long answer is no longer cut. An answer from a server that ignores `stream: true` is read.
+- The 1 MiB line limit counts bytes, as the native client's does, and holds for a whole answer too. With `stream: false`
+  there was no limit. A field of a wrong type reads as missing, and an answer without choices is `generation_failed`. An
+  answer that breaks off is told from a server that cannot be reached.
+- An empty finish reason counts as none, so a stream that gives no other fails. It ended as `stop`.
+- A finished answer lets its request go, also when the server keeps the connection open. No text follows a cancel.
+- `prompt_tokens` is null without usage, no longer 0. An error's `message` is the detail alone, since OxidANT's loop adds
+  the words for its `code`: `HTTP 503: ` no longer stands there twice.
+- The shared contracts hold 16 more cases: six streams, four whole answers and six think splits.
+
+## 2026-12-25 — One WiX source builds the family's MSIs
+
+- `Invoke-MsiPackage` builds from `windows/scripts/wix/product.wxs` unless `-WxsFile` names another source. A project
+  passes its product's facts and, for what only it has, an extras file ([msi-packages.md](docs/msi-packages.md)).
+- A Python app's MSI comes from it too: `New-PythonAppMsi` takes the place of `New-PythonAppWxs`. A build now replaces an
+  installed one of the same version; before, both stayed installed. The upgrade code, folder, registry keys and `PATH`
+  entry are unchanged.
+- `-LicenseFile` takes `LICENSE` itself and turns it into the MSI's `License.rtf`, with the encoder CPack's MSIs use.
+- `WindowsAppFolder.Common` packs a finished app folder as an MSI and a signed MSIX. OmniAccelerANT's module did this for
+  one manufacturer.
+- `Install-Wix.ps1` installs the pinned WiX on a runner, and `Assert-MsiInstall -PreviousMsi` checks that an MSI replaces
+  another build. The new `msi-frame` job of `windows-x64.yml` uses both.
+- `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
+  the new one must replace. Only OmniAccelerANT tested that so far.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

@@ -1406,9 +1406,9 @@ Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
 BACKLOG CON231 step 2.
 
-The shared Python owner is `shared/python/ort_plugin_eps.py`, declared as the exact
-`ort-plugin-registration-python` asset. Give its consumer-manifest row a path inside
-the installed application package, then import that copy. The runtime-binding protocol
+The shared Python owner is `shared/python/ort_plugin_eps.py`. An installed package has no
+submodule, so the consumer's build copies the module into it, as OrchestrANT's `setup.py`
+does. The runtime-binding protocol
 keeps its library argument positional-only and marks the unused declaration with an
 underscore prefix, so strict dead-code checks can grade the shared copy without an exception.
 `register_plugin_library` uses the supplied ORT binding, not an implicit import; only a successful native call
@@ -1425,8 +1425,8 @@ provider list overrides providers already attached through session options. The
 warns about this precedence. MIGraphX registration itself queries HIP devices, so a
 GPU-less CPU path must not claim successful registration merely from module presence.
 
-The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
-`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+The native owner is `shared/native/ort_plugin_eps.hpp`, behind
+[one CMake target](../shared/native/README.md#using-them). Include the owning runtime's C API header and
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
@@ -1909,8 +1909,8 @@ cached template:
   `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
   AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
-  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
-  lacks, and AGP then tries to install it.
+  [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
+  `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
 - serious_python's downloads are skipped when their file exists. Otherwise their ETag check
   needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.

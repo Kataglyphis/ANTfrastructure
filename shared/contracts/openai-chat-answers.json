@@ -32,6 +32,18 @@
    "expect": {"error": "a bare string"}},
   {"name": "a body that is no JSON fails the answer",
    "body": "<html>502 Bad Gateway</html>",
-   "expect": {"error": "502 Bad Gateway"}}
+   "expect": {"error": "502 Bad Gateway"}},
+  {"name": "a plain-text error, as Ollama sends it",
+   "body": "{\"error\":\"model 'x' not found\"}",
+   "expect": {"error": "model 'x' not found"}},
+  {"name": "an answer that was only thinking has no text",
+   "body": "{\"choices\":[{\"message\":{\"content\":null,\"reasoning_content\":\"Okay\"},\"finish_reason\":\"length\"}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":128}}",
+   "expect": {"text": "", "thinking": "Okay", "finish": "length", "usage": [9, 128]}},
+  {"name": "a choice without a message has no text",
+   "body": "{\"choices\":[{\"finish_reason\":\"stop\"}]}",
+   "expect": {"text": "", "thinking": "", "finish": "stop", "usage": null}},
+  {"name": "a body over many lines is one answer",
+   "body": "{\n  \"choices\": [\n    {\"message\": {\"content\": \"Yes\"}, \"finish_reason\": \"stop\"}\n  ]\n}\n",
+   "expect": {"text": "Yes", "thinking": "", "finish": "stop", "usage": null}}
  ]
 }
