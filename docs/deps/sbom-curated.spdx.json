@@ -2485,7 +2485,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-sccache-Windows-lane-16ab13cf",
       "name": "sccache (Windows lane)",
-      "versionInfo": "0.21.0",
+      "versionInfo": "0.23.0",
       "downloadLocation": "https://github.com/mozilla/sccache",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
