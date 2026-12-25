@@ -38,6 +38,9 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | filed; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) open; another author's PR | IREE_VERSION at a release adding libbacktrace first | drop the second configure once it merges |
 | [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | wont-file; the cause is ours | n/a: our fix is -DPython_SOABI | pass -DPython_SOABI instead |
 | [142](#142-pytorch-amds-header-blanks-__noinline__) | ROCm/rocm-systems | the ROCm torch builds without HIP's blank `__noinline__` | `linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline` | workaround | GCC 16's `<format>` fails in 42 files of torch | filed; [ROCm/rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) open, [ROCm/rocm-systems#12596](https://github.com/ROCm/rocm-systems/issues/12596) open; by other authors | ROCM_VERSION at the first release with #12596 | follow #12596 |
+| [143](#143-to-145-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | faster attention with longer texts on the A100 cores | `linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch` | workaround | reading a question after 2048 tokens is about 40 % slower with Qwen3 4B | filed; [ggml-org/llama.cpp#32194](https://github.com/ggml-org/llama.cpp/issues/32194) open; by another author | LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194 | wait for #32194 |
+| [144](#143-to-145-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | every row's maximum set in the A100 attention | `linux/scripts/patches/llama-cpp/002-spacemit-attention-row-maxima.patch` | required | wrong answers from the A100 attention code | filed; [ggml-org/llama.cpp#35658](https://github.com/ggml-org/llama.cpp/issues/35658) open; by another author | LLAMA_CPP_SPACEMIT_COMMIT at a commit with #35658 | wait for #35658 |
+| [145](#143-to-145-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | `vfwmadot` written as its word | `linux/scripts/patches/llama-cpp/003-spacemit-vfwmadot-word.patch` | required | clang 23.1.7 rejects the instruction patch 143 uses | not-filed; only #32194's code needs it | LLAMA_CPP_SPACEMIT_COMMIT without vfwmadot, or a clang that knows it | report it on #32194 |
 
 <!-- generated:patch-register.linux-ml:end -->
 
@@ -189,3 +192,16 @@ stops the build when a ROCm bump no longer has the line.
 The image ships AMD's header as it is. Code built there includes `<format>` first, and `<stacktrace>` too in C++23.
 [rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) reports it, and
 [rocm-systems#12596](https://github.com/ROCm/rocm-systems/pull/12596) drops the line from the header.
+
+## 143 to 145. llama.cpp on SpacemiT's AI cores
+
+`03-media/build/llama-cpp/build-llama-cpp.sh` applies three patches from `linux/scripts/patches/llama-cpp`, in this order:
+
+- **143**, `001-spacemit-attention-longer-texts.patch`: the change of
+  [llama.cpp#32194](https://github.com/ggml-org/llama.cpp/pull/32194) to `ggml/src/ggml-cpu/spacemit`. The agent stays
+  fast when a long text precedes the question. By another author.
+- **144**, `002-spacemit-attention-row-maxima.patch`: `float M[QLEN] = { -INFINITY }` sets only the first row's
+  maximum; the other rows start at 0. [llama.cpp#35658](https://github.com/ggml-org/llama.cpp/pull/35658), by another
+  author, fixes the same line.
+- **145**, `003-spacemit-vfwmadot-word.patch`: patch 143 uses the instruction `vfwmadot`, which clang 23.1.7 does not
+  know although it has the extension `xsmtvdotii`. The patch writes the instruction as its 32-bit word.

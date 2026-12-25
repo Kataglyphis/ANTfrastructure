@@ -11,7 +11,7 @@ case "${1:-}" in
     echo ""
     echo "Stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn,"
     echo "        onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core,"
-    echo "        ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, sizes, media-inputs"
+    echo "        ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, llama-cpp, sizes, media-inputs"
     exit 0
     ;;
 esac
@@ -444,6 +444,20 @@ case "${STAGE}" in
     esac
     ;;
 
+  llama-cpp)
+    echo "=== llama.cpp stage integrity check ==="
+    case "${TARGET_ARCH:-${TARGETARCH:-}}" in
+      riscv64)
+        verify_file_exists "/opt/llama-cpp/bin/llama-server" "llama-server"
+        verify_file_exists "/opt/llama-cpp/bin/llama-bench" "llama-bench"
+        verify_file_exists "/opt/llama-cpp/licenses/LICENSE" "the llama.cpp licence"
+        ;;
+      *)
+        echo "Skipping llama.cpp check (riscv64 only, got ${TARGET_ARCH:-${TARGETARCH:-unknown}})"
+        ;;
+    esac
+    ;;
+
   sizes)
     report_prefix_sizes
     ;;
@@ -465,6 +479,9 @@ case "${STAGE}" in
         verify_dir_not_empty "/opt/armnn/lib" "Arm NN in media-inputs" || true
         verify_dir_not_empty "/opt/acl/lib" "ACL in media-inputs" || true
         ;;
+      riscv64)
+        verify_file_exists "/opt/llama-cpp/bin/llama-server" "llama-server in media-inputs" || true
+        ;;
     esac
     # This arm runs on every media build, so the size report needs no RUN line of its own.
     report_prefix_sizes
@@ -472,7 +489,7 @@ case "${STAGE}" in
 
   *)
     echo "ERROR: Unknown verification stage: ${STAGE}" >&2
-    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, armnn, sizes, media-inputs" >&2
+    echo "Known stages: onnxruntime-cpu, onnxruntime-genai, onnxruntime-gpu, onnxruntime-ep-amdgpu, onnxruntime-ep-qnn, onnxruntime-pkgconfig, litert, litert-headers, opencv, opencv-core, ffmpeg, gstreamer, libcamera, app-wheels, torch-chain-wheels, armnn, llama-cpp, sizes, media-inputs" >&2
     exit 1
     ;;
 esac

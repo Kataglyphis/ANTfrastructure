@@ -97,6 +97,23 @@ Measured 2026-09-26 with amd64 `:latest`'s `iree-compile`: without the features 
 fails on `__mulsf3`; with them the module holds 31 vector instructions in 153. Recorded
 (CON24) in [`image-decisions.md`](image-decisions.md) § Deliberate — not gaps.
 
+## llama.cpp on the K3's AI cores
+
+The riscv64 image holds `llama-server` and `llama-bench` in `/opt/llama-cpp/bin`; the directory is empty on the
+other architectures. ObservANT's agent runs its language model with them. SpacemiT's K3 has eight AI cores (A100)
+beside its eight X100 cores, and llama.cpp moves its worker threads there by itself.
+
+- `03-media/build/llama-cpp/build-llama-cpp.sh` builds the commit `LLAMA_CPP_SPACEMIT_COMMIT` names, with
+  [our three patches](upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores).
+- clang compiles it: binutils 2.46, which the chain's GCC uses, has none of SpacemiT's instructions.
+- The build fails when llama.cpp's configure step did not find the A100 cores' instructions (`IME2`).
+- The programs need a K3. On other riscv64 processors they stop with an illegal instruction.
+- SpacemiT's scratch memory makes them faster. llama.cpp loads `libspine_tcm.so` for it when `LD_LIBRARY_PATH`
+  leads there; the library is SpacemiT's, and the image does not carry it.
+
+Speeds, models and settings: OmniAccelerANT's
+[K3 benchmarks](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md).
+
 ## The gate
 
 `06-packaging/smoke-runtime-image.sh` reads `Tag_RISCV_arch` off the shipped

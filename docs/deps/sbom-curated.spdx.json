@@ -442,6 +442,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-llama.cpp-opt-llama-cpp-for-SpacemiT-s-AI-cores-1d9cb216",
+      "name": "llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64)",
+      "versionInfo": "e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8",
+      "downloadLocation": "https://github.com/ggml-org/llama.cpp",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-libcamera-a3693942",
       "name": "libcamera",
       "versionInfo": "v0.8.0",
@@ -3046,6 +3059,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Arm-Compute-Library-arm64-58a2fa34"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-llama.cpp-opt-llama-cpp-for-SpacemiT-s-AI-cores-1d9cb216"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

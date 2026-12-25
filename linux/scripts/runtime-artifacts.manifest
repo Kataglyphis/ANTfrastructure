@@ -18,6 +18,7 @@ ${GSTREAMER_PREFIX} | GStreamer + the source-built plugins
 /opt/armnn | ArmNN (arm64; empty dir elsewhere) — shipped since F7 2026-09-01
 /opt/acl | ARM Compute Library, ArmNN's backend
 /opt/openvino | OpenVINO with its CPU, GPU and NPU plugins, which FFmpeg and the plugin OpenVINO EP link (amd64; empty dir elsewhere)
+/opt/llama-cpp | llama.cpp for SpacemiT's AI cores, ObservANT's language model (riscv64; empty dir elsewhere)
 /opt/flutter | Flutter SDK; riscv64 takes it from its flutter stage (flutter-engine-src)
 /opt/vulkan | Vulkan SDK + loader/layers
 /opt/gcc-${GCC_VERSION} | the pinned GCC toolchain

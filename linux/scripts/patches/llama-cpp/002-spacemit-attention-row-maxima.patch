@@ -1,0 +1,16 @@
+diff --git a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
+index e2d54b69..fb12dfee 100644
+--- a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
++++ b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
+@@ -510,8 +510,9 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+                                                                   size_t              tcm_buffer_size) {
+     GGML_ASSERT(flash_attn_ext_supported_shape_vlen1024_vf16(DK, DV));
+     GGML_ASSERT(DK <= R::max_d && DV <= R::max_d);
+-    float S[QLEN] = { 0.0f };       // sum
+-    float M[QLEN] = { -INFINITY };  // maximum KQ value
++    float S[QLEN] = {};
++    float M[QLEN];
++    std::fill_n(M, QLEN, -INFINITY);
+ 
+     _Float16 *   kq16_buffer          = (_Float16 *) tcm_buffer;
+     _Float16 *   qv_buffer            = kq16_buffer + QLEN * DV;

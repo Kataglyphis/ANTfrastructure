@@ -286,6 +286,13 @@
               "spdx": "MIT"
             },
             {
+              "name": "llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64)",
+              "var": "LLAMA_CPP_SPACEMIT_COMMIT",
+              "url": "https://github.com/ggml-org/llama.cpp",
+              "license": "MIT; texts in /opt/llama-cpp/licenses",
+              "spdx": "MIT"
+            },
+            {
               "name": "libcamera",
               "var": "LIBCAMERA_VERSION",
               "url": "https://libcamera.org/",

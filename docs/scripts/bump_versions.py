@@ -438,6 +438,8 @@ MANUAL = [
     "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
     # Moves with ACL_VERSION by hand; the build refuses any other commit.
     "ACL_COMMIT",
+    # Moves with the three patches on top of it (upstream-patches-ml.md 143 to 145).
+    "LLAMA_CPP_SPACEMIT_COMMIT",
     # The hub's sccache build, which Linux installs until mozilla ships -iwithsysroot (shared/upstream/sccache).
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
     "SCCACHE_LINUX_DOWNLOAD_BASE", "SCCACHE_LINUX_VERSION", "SCCACHE_LINUX_X86_64_SHA256",
