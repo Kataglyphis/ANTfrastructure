@@ -39,6 +39,7 @@ docs/consumer-image-contract.md#amds-plugin-migraphx-ep | OmniAccelerANT
 docs/consumer-image-contract.md#run-it-locally-first | ANThology, AssetANT, Kataglyphis, ModelANT, OmniAccelerANT, OxidANT, jotrockenmitlocken
 docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm | OmniAccelerANT
 docs/cpp-and-python-tooling.md#dart-format-the-tracked-files-in-the-floors-style | ANThology, OmniAccelerANT, jotrockenmitlocken
+docs/cpp-and-python-tooling.md#whole-gates-for-a-project | AccelerANTgine
 docs/cross-build-verification.md#foreign-arch-execution-needs-qemu-binfmt--registered-without-sudo | OmniAccelerANT
 docs/data-repositories.md | ANThology, AssetANT, BeschleunigerBallett, ModelANT, OxidANT
 docs/data-repositories.md#the-hubs-fetcher | AccelerANTgine, OrchestrANT, OxidANT
@@ -78,6 +79,7 @@ docs/linux-build-basics.md#glibc-travels-and-a-newer-host-glibc-wins | OmniAccel
 docs/linux-build-basics.md#gstreamer-loads-from-the-package-alone | AccelerANTgine, OmniAccelerANT
 docs/linux-build-basics.md#linux-packages-that-run-outside-the-image | OxidANT
 docs/linux-build-basics.md#the-elf-closure-walker | OmniAccelerANT
+docs/linux-build-basics.md#the-elf-hardening-gate | AccelerANTgine
 docs/linux-build-basics.md#the-proof | OmniAccelerANT
 docs/linux-build-basics.md#what-a-package-carries | OmniAccelerANT
 docs/linux-containers-on-windows.md | BeschleunigerBallett, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient
@@ -108,6 +110,7 @@ docs/shared-script-libraries.md | AccelerANTgine
 docs/shared-script-libraries.md#linker-selectsh--an-opt-in-linker | OmniAccelerANT
 docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image | jotrockenmitlocken
 docs/shared-script-libraries.md#the-third-bucket-a-gate-that-could-not-run | AccelerANTgine
+docs/test-tiers.md#a-consumers-script-suites | AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OxidANT
 docs/third-party-licenses.md#documentation-image-pandoc_all | DocumANTation
 docs/third-party-licenses.md#the-msvc-runtime-notice | BeschleunigerBallett
 docs/upstream-windows-patches.md | DocumANTation
@@ -127,5 +130,6 @@ docs/windows-cross-builds.md | AccelerANTgine, BeschleunigerBallett, OxidANT
 docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml | BeschleunigerBallett
 docs/windows-gpu-test-runs.md | BeschleunigerBallett
 docs/windows-host-setup.md | OmniAccelerANT, OxidANT
+docs/windows-installed-package-check.md | AccelerANTgine, BeschleunigerBallett, OrchestrANT, OxidANT
 docs/windows-on-arm-dev-host.md | BeschleunigerBallett
 docs/writing-docs.md | DocumANTation, OxidANT
