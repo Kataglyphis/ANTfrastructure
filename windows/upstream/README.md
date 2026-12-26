@@ -29,8 +29,8 @@ directories hold the change, and its test or the facts:
 |---|---|---|---|
 | [`meson-clang-cl-compiler-cache`](meson-clang-cl-compiler-cache/0001-meson-clang-cl-compiler-cache.patch) | mesonbuild/meson | `bc776db` | proven on Windows |
 | [`gst-plugins-rs-basedepay-push-error`](gst-plugins-rs-basedepay-push-error/0001-gst-plugins-rs-basedepay-push-error.patch) | gstreamer/gst-plugins-rs | `7269798` | its test has not run yet |
-| [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | in its `PR.md` | cause proven, the diff not built |
-| [`libnice-stund-io-h`](libnice-stund-io-h/PR.md) | libnice/libnice | in its `PR.md` | cause proven, the diff not built |
+| [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | in its `PR.md` | proven on Windows |
+| [`libnice-stund-io-h`](libnice-stund-io-h/PR.md) | libnice/libnice | in its `PR.md` | proven on Windows |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`

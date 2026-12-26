@@ -119,7 +119,7 @@ What the check against upstream's current code found, per record.
   [`gstreamer-flex-nounistd-clang-cl`](../windows/upstream/gstreamer-flex-nounistd-clang-cl/PR.md).
 - <a id="wm17"></a>WM17, the plugins still off: `wasapi` links without `IID_IAudioClient` and its siblings, and
   `wasapi2` replaces it. SVT-JPEG-XS fails only because our ISA floor overrides its AVX-512 flag;
-  `-Dsvtjpegxs:c_args=` avoids that, but shipping one more codec library is the owner's choice. cairo 1.18.4 defines `__attribute__` away
+  with `-Dsvtjpegxs:c_args=` the plugin links, but shipping one more codec library is the owner's choice. cairo 1.18.4 defines `__attribute__` away
   under clang-cl; 1.18.6 fixes it ([cairo!612](https://gitlab.freedesktop.org/cairo/cairo/-/merge_requests/612)) and
   GStreamer still wraps 1.18.4. `nvcodec` and graphene's SSE code build now.
   [`windows-media-failures.md`](windows-media-failures.md)

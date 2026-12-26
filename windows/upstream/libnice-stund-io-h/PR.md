@@ -15,8 +15,8 @@ Facts for the text:
 
 ## Checked
 
-- libnice 0.1.23 in GStreamer 1.29.2, clang-cl 23.1.7: fails without `io.h`, compiles with it force-included.
-  The diff itself has not been built.
+- libnice 0.1.23 in GStreamer 1.29.2, clang-cl 23.1.7: fails without `io.h`, and `stund.exe` links with the diff alone.
+- Not rebuilt against `master`.
 - No MR found for it (GitLab API, `stund`).
 
 After GStreamer's wrap has it: drop `-FIio.h` and the shim (WM46).

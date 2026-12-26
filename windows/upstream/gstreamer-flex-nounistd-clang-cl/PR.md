@@ -14,8 +14,8 @@ Facts for the text:
 
 ## Checked
 
-- GStreamer 1.29.2, clang-cl 23.1.7: both files fail without `unistd.h`, and compile with `-DYY_NO_UNISTD_H`, which has the
-  effect of `--nounistd`. The diff itself has not been built.
+- GStreamer 1.29.2, clang-cl 23.1.7: both files fail without `unistd.h`, and compile with the diff alone.
+- Not rebuilt against `main`.
 - No MR found for it (GitLab API, `nounistd`).
 
 After the release that has it: drop `-DYY_NO_UNISTD_H` (WM13).
