@@ -89,6 +89,16 @@ for label in js js/common js/web; do
   done
 done
 
+for artifact in asyncify.mjs jspi.wasm; do
+  t_case "a missing $artifact stops the build before npm"
+  dir="$_work/no-$artifact"; _fixture "$dir"
+  rm -f "$dir/wasm/ort-wasm-simd-threaded.$artifact"; : > "$dir/calls"
+  _run "$dir"
+  t_assert_eq 1 "$_rc" "$_output"
+  t_assert_contains "$_output" "ort-wasm-simd-threaded.$artifact is missing"
+  t_assert_eq '' "$_calls" 'nothing is installed or built'
+done
+
 for verdict in absent copy-failed build-failed; do
   t_case "$verdict cannot report a successful JS build"
   dir="$_work/$verdict"; _fixture "$dir"

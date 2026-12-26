@@ -783,10 +783,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       the Samsung dispatch. Blocked on the archive: mirror it under `LITECORE_SHA256` or wait for
       Samsung, then set the switch to 1
       ([how](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
-- [ ] **Back to mozilla's sccache once it carries the three emcc fixes** [S, ★★]. The hub's build
-      (`shared/upstream/sccache/`) carries the three fixes emcc needs (mozilla/sccache#3119,
-      #3124, and #3308 with #3309 for `emcc`). When a mozilla release has all three, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
-      mozilla, move them back from `MANUAL` into `spec_sccache`, and empty `patches/`.
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
       width / 32: 4 lanes on arm64 NEON and riscv64, where every acceleration-structure build
@@ -3444,10 +3440,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
       with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
       `VulkanRenderer.cpp`, which imports it, had not changed; sccache returned v1's object. Configuring with
-      `-DCOMPILER_CACHE=` and rebuilding fixed it. Hub part done 2026-12-02: `sccache_module_buster` and
-      `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
-      consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
-      OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.
+      `-DCOMPILER_CACHE=` and rebuilding fixed it. The hub's extra cache key was removed
+      2026-12-26: no build used it, and sccache hashes the interface itself. The stale entry is on the shared WebDAV level.
       2026-12-07: not reproduced. On Linux, sccache 0.19.0+965c019 (the Windows lane's build that day) misses
       correctly under clang and clang-cl with CMake 4.4's modmap, for direct, re-exported and interface-held imports,
       direct mode off and on: it hashes every `-fmodule-file=` BMI. The key is not the cause; it needs the Windows run's
@@ -3490,8 +3484,8 @@ list groups them, so one bump removes all of its patches. Build without them bef
 
 The release exists, so the bump is ours to make:
 
-- [ ] **sccache 0.22.0 or later**: 30, 31 [S, ★★]. 0.23.0 is out, a security release. `0003` stays until mozilla/sccache#3308 and #3309 are released, and needs a re-diff: it does not apply on 0.23.0 (`src/compiler/compiler.rs`).
-- [ ] **LiteRT-LM 0.21.0**: WL12, WL29 [S, ★]. Its WORKSPACE names Highway 1.4.0.
+- [ ] **LiteRT-LM 0.21.0**: WL12 [S, ★]. Its WORKSPACE names Highway 1.4.0.
+- [ ] **LiteRT-LM's unused CMake pins** [S, ★]: `PROTOC_VERSION`, `PROTOBUF_VERSION`, `JRE_VERSION` and the ANTLR pin, with their forwarding, tests and the stale `versions.env` comments. Do it in a change that already edits `versions.env`, which rebuilds everything.
 - [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
 
@@ -3510,7 +3504,7 @@ Waiting for upstream:
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
 - [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
-- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO1, WO2, WO3, WO4. 1.32.0 lacks all three.
+- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO2, WO3, WO4. 1.32.0 lacks all three.
 
 ## Optional and later
 

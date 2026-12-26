@@ -31,7 +31,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Rules for agents, the family rules, the canonical commands | [`../AGENTS.md`](../AGENTS.md) |
-| The repositories, who uses whom, their layout, shared GitHub settings, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
+| The repositories, who uses whom, their layout, shared GitHub settings, merged branches, the README rule, contributing, licence, contact | [`repository-family.md`](repository-family.md) |
 | Writing a page, a rule, a failure entry or a README; the word budgets | [`writing-docs.md`](writing-docs.md) |
 | Family terms: admission, census, chain, closure, floor, lane, proof, ratchet, receipt | [`glossary.md`](glossary.md) |
 | Owner decisions with their dates and reasons | [`decisions.md`](decisions.md) |
@@ -108,6 +108,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |
 | No `wsl` call returns: `Restart-WslService.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md#no-wsl-call-returns) |
+| Container images of a WSL distro on their own vhdx: `New-WslImageDisk.ps1`, `image-disk.sh` | [`wsl-image-disk.md`](wsl-image-disk.md) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
 
 ### Windows image

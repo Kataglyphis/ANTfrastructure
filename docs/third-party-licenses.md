@@ -175,7 +175,7 @@ stating that a redistributed component was changed:
 
 ```json5
 "modified": {
-  "patches": ["windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"],
+  "patches": ["windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch"],
   "note": "The Windows build patches a GES symbol rename."
 }
 ```
@@ -798,7 +798,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Scoop package manager | latest | [scoop.sh](https://scoop.sh/) | Unlicense / MIT |
 | Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) | pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL's installers come through the asset mirror | [scoop.sh](https://scoop.sh/) | various (GPL, Apache 2.0, BSD, zlib) |
 | NSIS (C:\nsis: the final stage's pinned makensis, first on PATH; a setup built with it carries the stub of its compressor) | 3.13 | [nsis.sourceforge.io](https://nsis.sourceforge.io/) | zlib (NSIS and its zlib stub) + bzip2 1.0.6 (the bzip2 stub) + CPL-1.0 (the LZMA stub); COPYING ships in C:\nsis |
-| sccache (Windows lane) | 0.21.0 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
+| sccache (Windows lane) | 0.23.0 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | vcpkg | master | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | MIT |
 | vcpkg packages (zlib, protobuf — linked into builds) | vcpkg baseline | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | Zlib / BSD 3-Clause |
 
@@ -1101,7 +1101,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 ### GStreamer — Windows Image
 
 - **Licence, source and revision:** as [GStreamer — Linux Images](#gstreamer--linux-images)
-- **Patches applied:** `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`
+- **Patches applied:** `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`
 
 ### GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) — Windows Image
 
@@ -1205,7 +1205,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 This project patches the following upstreams before redistributing them. Both the Apache-2.0 and the GPL families require that modification be stated.
 
 - **MIGraphX — Linux Images** — The prepared Linux source build preserves negative zero-padding semantics and selects the pinned interpreter, paired Python config and extension ABI. Patches: `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `linux/scripts/patches/migraphx/002-select-pinned-python.patch`.
-- **GStreamer — Windows Image** — The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`.
+- **GStreamer — Windows Image** — The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`.
 - **FFmpeg — Windows Image** — The Windows build patches configure to allow MSYS2 builds. Patches: `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`.
 
 Each patch is in this repository at the path shown, and travels with the corresponding source above.

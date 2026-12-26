@@ -38,6 +38,8 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Apply     # stops WSL, defra
 `-Apply` refuses while a build or an image transfer runs in WSL. It compacts the list as it goes.
 Do not clear the sparse flag instead: that writes into every hole and needs new pieces itself.
 
+To keep the images' churn off this disk for good, give them [a disk of their own](wsl-image-disk.md).
+
 A big free area in the distro does not help. The distro mounts `/` with `discard`, so WSL hands freed blocks
 back to Windows. The next write needs new room, in pieces of 1 MB. Unpacking 31 GB of image layers took the
 list from 81 % to 97 % in twelve minutes. Plan about half a percent for each GB written.
@@ -70,7 +72,14 @@ in one piece. A few regions hold most of the records, so the script starts with 
 - **After a crash, run `-Rewrite` again.** It goes on from the copy beside the disk. Until then the file is
   called `ext4.vhdx.rewriting`, so WSL cannot start on a half written disk. Never rename it by hand.
 - **It needs room on the drive** for one region and 5 GB more.
-- **The list may rise for a while** when the free room on the drive is scattered itself. Let it go on.
+- **Join the free room of the drive first.** When it is scattered, the regions come back in as many pieces and the list rises
+  again. Measure it, and run `defrag C: /X` from an elevated shell if 10 GB lie in thousands of pieces:
+
+  ```powershell
+  fsutil file createnew C:\probe.bin 10737418240; (fsutil file queryextents C:\probe.bin).Count; del C:\probe.bin
+  ```
+
+  `defrag` makes several passes over hours. Stop it once 100 GB lie in a few thousand pieces.
 - **Other ways do not shorten the list.** `-Apply` joins pieces, but the list keeps its length. So does
   removing images, because their files lie between others.
 

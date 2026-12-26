@@ -44,11 +44,10 @@ says why each fix has the form it has:
 
 A fix that is already in upstream's shape comes first.
 
-1. The ready drafts: the GStreamer SSE and mediafoundation gates
-   ([drafts](../windows/upstream/README.md)).
-2. ORT `tunable.h`, once it reproduces on a stock MSVC host ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
-3. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
-4. The issue draft for the Windows container host's lost shutdown notification
+1. The [ready drafts](../windows/upstream/README.md). GStreamer: the SSE and mediafoundation gates.
+   Also distutils and meson, then `RtpBaseDepay2`.
+2. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
+3. The issue draft for the Windows container host's lost shutdown notification
    ([host](upstream-windows-host.md)).
 
 ## Drop on the next bump

@@ -1,0 +1,33 @@
+diff --git a/distutils/command/build_ext.py b/distutils/command/build_ext.py
+index 79f51e3..ad78d96 100644
+--- a/distutils/command/build_ext.py
++++ b/distutils/command/build_ext.py
+@@ -253,7 +253,7 @@ class build_ext(Command):
+             else:
+                 # win-amd64
+                 suffix = self.plat_name[4:]
+-            new_lib = os.path.join(sys.exec_prefix, 'PCbuild')
++            new_lib = os.path.join(sys.base_exec_prefix, 'PCbuild')
+             if suffix:
+                 new_lib = os.path.join(new_lib, suffix)
+             self.library_dirs.append(new_lib)
+diff --git a/distutils/tests/test_build_ext.py b/distutils/tests/test_build_ext.py
+index ae32672..7ca56bd 100644
+--- a/distutils/tests/test_build_ext.py
++++ b/distutils/tests/test_build_ext.py
+@@ -321,6 +321,15 @@ class TestBuildExt(TempdirManager):
+         cmd.finalize_options()
+         assert cmd.swig_opts == ['1', '2']
+ 
++    @pytest.mark.skipif('platform.system() != "Windows"')
++    def test_pcbuild_library_dir_in_venv(self, monkeypatch):
++        monkeypatch.setattr(sys, 'exec_prefix', r'C:\venv')
++        monkeypatch.setattr(sys, 'base_exec_prefix', r'C:\cpython')
++        cmd = self.build_ext(Distribution())
++        cmd.plat_name = 'win-amd64'
++        cmd.finalize_options()
++        assert r'C:\cpython\PCbuild\amd64' in cmd.library_dirs
++
+     def test_check_extensions_list(self):
+         dist = Distribution()
+         cmd = self.build_ext(dist)

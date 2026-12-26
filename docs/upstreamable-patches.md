@@ -29,12 +29,12 @@ Build scripts cite it. The pins are in `linux/scripts/01-core/versions.env`.
 
 Each is small and open upstream:
 
-1. GStreamer 5, 22, 52, 146 and 147, and cerbero 17 and 57.
-2. libcamera 4.
-3. GCC 1: reply on its `gcc-patches@` thread.
-4. LLVM 28: the owner writes the PR.
-5. sccache 33: the lost S3 writes, as an issue.
-6. llama.cpp 145: a report on its open pull request.
+1. cerbero 57: the [patch](../linux/upstream/cerbero-spandsp-mirror/0001-cerbero-spandsp-mirror.patch) is ready.
+2. GStreamer 5, 22, 52, 146 and 147.
+3. libcamera 4.
+4. GCC 1: reply on its `gcc-patches@` thread.
+5. LLVM 28: the owner writes the PR.
+6. sccache 33: the lost S3 writes, as an issue.
 
 Before filing, run [the checklist](patch-register.md#before-filing-anything). Upstream fixed
 entries 2, 10, 11 and 12 before we looked.
@@ -50,10 +50,6 @@ Build scripts cite these numbers; the detail is on the project pages.
 ### 13. LiteRT: the pip build script hardcodes what a cross build must override
 
 [Detail](upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override).
-
-### 17. cerbero: glib does not declare its libiconv dependency on Android
-
-[Detail](upstream-patches-gstreamer.md#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android).
 
 ### 22. gst-devtools: the SSIM validate plugin fails init outside gst-validate
 

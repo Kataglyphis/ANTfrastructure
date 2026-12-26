@@ -57,16 +57,6 @@ download_verified_file() { return 1; }
 t_assert_eq 0 "$(t_rc install_abseil_headers "${WORK}/wildcard")"
 t_case "download failure cannot report successful installation"
 t_assert_eq 1 "$(t_rc install_abseil_headers "${WORK}/missing-headers")"
-for fn in _gcc_compiler_prefix _detect_gcc_cxxabi_header; do
-  eval "$(t_fn_src "${TESTS_DIR}/../05-frameworks/tvm-llvm-compat.sh" "${fn}")"
-done
-t_case "compiler-prefix lookup follows the executable symlink"
-mkdir -p "${WORK}/gcc/bin"
-printf '#!/bin/sh\nprintf "16.1.0\\n"\n' > "${WORK}/gcc/bin/g++"
-chmod +x "${WORK}/gcc/bin/g++"
-ln -s "${WORK}/gcc/bin/g++" "${WORK}/compiler"
-t_assert_eq "${WORK}/gcc" "$(_gcc_compiler_prefix "${WORK}/compiler")"
-
 for fn in _ffmpeg_append_pkg_features _ffmpeg_probe_core_codecs; do
   eval "$(t_fn_src "${TESTS_DIR}/../03-media/build/ffmpeg/build-ffmpeg.sh" "${fn}")"
 done

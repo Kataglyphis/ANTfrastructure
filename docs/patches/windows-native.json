@@ -83,40 +83,19 @@
   "group": "windows-opencv",
   "lane": "windows",
   "repo": "opencv/opencv",
-  "change": "CMP0146 and CMP0148 set to `NEW`",
+  "change": "CMP0146 set to `NEW`",
   "paths": [
    "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
   ],
   "class": "workaround",
-  "importance": "CMake 4 deprecation noise; CMP0148 NEW is what needs the FindPythonInterp stub",
+  "importance": "CMake 4 deprecation noise",
   "status": {
    "state": "wont-file",
    "refs": [],
    "note": "patch 001, hunk 1"
   },
   "retired_by": "n/a: local policy, never retires",
-  "next": "drop the CMP0148 part with the stub (WN5)",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn5"
-  ]
- },
- {
-  "id": "WN5",
-  "group": "windows-opencv",
-  "lane": "windows",
-  "repo": "opencv/opencv",
-  "change": "a stub `FindPythonInterp.cmake`",
-  "paths": [
-   "windows/scripts/build/Build-OpencvFromSource.ps1::Initialize-OpencvPython"
-  ],
-  "class": "workaround",
-  "importance": "the configure misses FindPythonInterp once hunk 1 sets CMP0148 to NEW",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: the cause is ours",
-  "next": "drop the stub and hunk 1's CMP0148 change",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn5"
   ]
@@ -166,7 +145,7 @@
      "upstream": "open"
     }
    ],
-   "note": "WN2's PR; it leaves out bf16 and i8mm"
+   "note": "WN2's PR; it leaves out bf16"
   },
   "retired_by": "OPENCV_VERSION at the first release that passes clang-cl the flags",
   "next": "once it merges, drop the dotprod and fp16 overrides",
@@ -179,13 +158,12 @@
   "group": "windows-opencv",
   "lane": "windows",
   "repo": "opencv/opencv",
-  "change": "`/FIcstring` and `/D_USE_MATH_DEFINES` on the configure line",
+  "change": "`/D_USE_MATH_DEFINES` on the arm64 configure line",
   "paths": [
-   "windows/scripts/build/Build-OpencvFromSource.ps1::/FIcstring",
    "windows/scripts/build/Build-OpencvFromSource.ps1::_USE_MATH_DEFINES"
   ],
   "class": "workaround",
-  "importance": "carotene misses `M_PI` and sources miss `<cstring>`",
+  "importance": "carotene misses `M_PI`",
   "status": {
    "state": "wont-file",
    "refs": []
@@ -253,7 +231,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: the one-ORT rule",
+  "retired_by": "n/a: the one-ORT rule; the HAVE_ONNXRUNTIME part goes at the next OpenCV 5.x",
   "next": "keep local",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
@@ -495,7 +473,7 @@
   "group": "windows-iree",
   "lane": "windows",
   "repo": "iree-org/iree",
-  "change": "`CleanEggInfo` no longer deletes the egg-info",
+  "change": "`CleanEggInfo` of the compiler wheel no longer deletes the egg-info",
   "paths": [
    "windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo"
   ],
@@ -582,7 +560,7 @@
    "refs": []
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "keep local; report to MLIR if it recurs",
+  "next": "confirm with a Windows build, then propose the flags to IREE",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -600,11 +578,12 @@
   "class": "workaround",
   "importance": "lld-link misses `__udivti3`; DIA dies on `atlbase.h`",
   "status": {
-   "state": "wont-file",
-   "refs": []
+   "state": "not-filed",
+   "refs": [],
+   "note": "the `__udivti3` half is an IREE defect; the DIA half is local"
   },
   "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
+  "next": "build once without the linker flags, then a two-line IREE PR",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#iree-orgiree"
   ]
@@ -629,8 +608,8 @@
     }
    ]
   },
-  "retired_by": "TVM_COMMIT at a commit with #20545",
-  "next": "comment the `rocm.py` parts on #20545",
+  "retired_by": "n/a: TVM's ROCm code moved to apache/tvm-tirx, where nothing is filed",
+  "next": "re-derive both files at the next TVM bump",
   "evidence": [
    "docs/upstream-windows-native.md#wn26"
   ]
@@ -646,7 +625,7 @@
    "windows/scripts/modules/WindowsTvm.Common.psm1"
   ],
   "class": "policy",
-  "importance": "wheels carry no version; arm64 has no wheel",
+  "importance": "a shallow clone gives the wheel a dev version; the arm64 wheels are assembled by hand",
   "status": {
    "state": "wont-file",
    "refs": []
@@ -815,7 +794,7 @@
    "refs": []
   },
   "retired_by": "n/a: local policy, never retires",
-  "next": "keep local; give the base layer's graft a sha256",
+  "next": "keep; test the arm64 chain without the base layer's copy, else give it a sha256",
   "evidence": [
    "docs/upstream-windows-native.md#llvmllvm-project"
   ]
@@ -852,7 +831,7 @@
    "windows/scripts/build/Build-MigraphxFromSource.ps1::Write-SqliteCmakeProject"
   ],
   "class": "workaround",
-  "importance": "the sqlite dependency has no build on Windows",
+  "importance": "MIGraphX takes sqlite3 through rocm-recipes; we bypass that and need a build file",
   "status": {
    "state": "wont-file",
    "refs": []
@@ -971,7 +950,7 @@
    "refs": []
   },
   "retired_by": "n/a: our need comes from reusing the GIL build tree",
-  "next": "keep local",
+  "next": "test one rocm twin build without the append",
   "evidence": [
    "docs/upstream-windows-native.md#wn41"
   ]
@@ -1029,7 +1008,7 @@
    "windows/scripts/build/Install-LlamaCpp.ps1::Get-LlamaCppBackendSpec"
   ],
   "class": "policy",
-  "importance": "the HIP lane has no packaged llama.cpp",
+  "importance": "upstream's Windows ROCm zip is built for ROCm 10.0; we ship 10.2",
   "status": {
    "state": "wont-file",
    "refs": []
@@ -1180,11 +1159,15 @@
     {
      "ref": "python/cpython#109669",
      "upstream": "closed"
+    },
+    {
+     "ref": "pypa/setuptools#3325",
+     "upstream": "open"
     }
    ]
   },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
+  "retired_by": "n/a: the import-lib half once every sdist uses a fixed setuptools; the CRT half never",
+  "next": "post the import-lib fix in `windows/upstream/distutils-pcbuild-base-exec-prefix`",
   "evidence": [
    "docs/upstream-windows-native.md#wn50"
   ]

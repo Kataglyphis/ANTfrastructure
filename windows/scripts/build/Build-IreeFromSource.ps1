@@ -159,11 +159,10 @@ function Get-IreeCompilerRtCmakeArgs {
 # CleanEggInfo deletes the egg-info its own build just made on Windows paths; a configure rewrites setup.py, so every pass re-applies this.
 function Edit-IreeCleanEggInfo {
     param([Parameter(Mandatory)][string]$BuildDir)
-    foreach ($setupPy in @((Join-Path $BuildDir 'compiler\setup.py'), (Join-Path $BuildDir 'runtime\setup.py'))) {
-        if (Invoke-InlineRegexPatch -Path $setupPy -Pattern 'shutil\.rmtree\(d, ignore_errors=True\)' `
-                -Replacement 'print(f"kataglyphis: keeping fresh egg-info {d}")' -Quiet) {
-            Write-Host "Neutralized CleanEggInfo rmtree in $setupPy"
-        }
+    $setupPy = Join-Path $BuildDir 'compiler\setup.py'
+    if (Invoke-InlineRegexPatch -Path $setupPy -Pattern 'shutil\.rmtree\(d, ignore_errors=True\)' `
+            -Replacement 'print(f"kataglyphis: keeping fresh egg-info {d}")' -Quiet) {
+        Write-Host "Neutralized CleanEggInfo rmtree in $setupPy"
     }
 }
 

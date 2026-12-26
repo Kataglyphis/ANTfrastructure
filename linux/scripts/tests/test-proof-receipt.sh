@@ -331,7 +331,7 @@ _wrap "${MS}" pr-mutations
 t_assert_eq "proved=true" "$(cat "${W}/output")" "${out}"
 
 t_case "pr-mutations: a narrower receipt on a full-scope pull request does not skip the shards"
-MF="${W}/ci-full"; _selector_pr "${MF}" src/a.sh 'GUARD=on # edit' unknown.toml x
+MF="${W}/ci-full"; _selector_pr "${MF}" src/a.sh 'GUARD=on # edit' docs/scripts/mutation_new.py '# new'
 _hand_receipt "${MF}"
 t_assert_eq 0 "${rc}" "${out}"
 _wrap "${MF}" pr-mutations
