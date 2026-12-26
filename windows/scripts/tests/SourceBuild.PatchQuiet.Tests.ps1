@@ -41,11 +41,8 @@ Describe 'Source patches with caller-owned diagnostics' {
 }
 
 Describe 'Shared source patch consumers' {
-    It 'keeps keyword and Ninja patching idempotent with the original diagnostic and whitespace policy' {
+    It 'keeps Ninja patching idempotent with the original diagnostic and whitespace policy' {
         $cases = @(
-            @{ Name = 'keywords.cpp'; Input = "if (a or b and not c) word_or;`r`n";
-                Expected = "if (a || b && ! c) word_or;`r`n"; Message = 'Patched keyword alternatives in:';
-                Apply = { param($path) Edit-CppKeywordAlternatives -Path $path } },
             @{ Name = 'build.ninja'; Input = "  FLAGS = /WX  /O2`r`n  KEEP = a  b`r`n";
                 Expected = " FLAGS = /O2`r`n  KEEP = a  b`r`n"; Message = 'Patched build.ninja for clang-cl compatibility:';
                 Apply = { param($path) Update-NinjaFile -NinjaFile $path -StripPatterns @('/WX') } },
@@ -68,12 +65,10 @@ Describe 'Shared source patch consumers' {
     It 'keeps IREE egg-info files across repeated configure passes without warning on a no-op' {
         . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Build-IreeFromSource.ps1' -FunctionName Edit-IreeCleanEggInfo)
         Invoke-InTestDir { param($dir)
-            foreach ($part in 'compiler', 'runtime') {
-                $null = New-Item -ItemType Directory -Path (Join-Path $dir $part)
-                [IO.File]::WriteAllText((Join-Path $dir $part 'setup.py'), 'shutil.rmtree(d, ignore_errors=True)')
-            }
+            $null = New-Item -ItemType Directory -Path (Join-Path $dir 'compiler')
+            [IO.File]::WriteAllText((Join-Path $dir 'compiler/setup.py'), 'shutil.rmtree(d, ignore_errors=True)')
             $records = @(& { Edit-IreeCleanEggInfo -BuildDir $dir } *>&1)
-            Assert-Equal 2 $records.Count
+            Assert-Equal 1 $records.Count
             Assert-Equal 'print(f"kataglyphis: keeping fresh egg-info {d}")' ([IO.File]::ReadAllText((Join-Path $dir 'compiler/setup.py')))
             Assert-Equal 0 @(& { Edit-IreeCleanEggInfo -BuildDir $dir } *>&1).Count
         }
@@ -116,66 +111,6 @@ Describe 'Source patch mutation proofs' {
             $text = "#include <opencv2/core.hpp>`n#include <opencv2/imgproc.hpp>`ncontourArea();"
             $mutated = ConvertTo-MutGstOpenCv5Text -Text $text
             Assert-Throws { Assert-Equal 1 ([regex]::Matches($mutated, '#include <opencv2/geometry.hpp>')).Count } -MessagePattern 'Assert-Equal'
-        }
-    }
-}
-
-function Get-LitertLmPatchTransform {
-    param([string]$PathVariable, [string]$TransformCommand = '')
-    $tree = Get-TestScriptAst -ScriptPath 'windows/scripts/build/Build-LitertLmFromSource.ps1'
-    $sites = @(Get-TestAstCommands -Ast $tree -Name Edit-SourceFile | Where-Object {
-            (Get-TestCommandArguments -Command $_)['Path'] -eq $PathVariable -and
-            (-not $TransformCommand -or @(Get-TestAstCommands -Ast $_ -Name $TransformCommand).Count -gt 0)
-        })
-    Assert-Equal 1 $sites.Count
-    $arguments = Get-TestCommandArguments -Command $sites[0] -AsAst
-    Assert-True ($arguments.Transform -is [Management.Automation.Language.ScriptBlockExpressionAst])
-    $guard = ''
-    if ($arguments.ContainsKey('Guard')) {
-        Assert-True ($arguments.Guard -is [Management.Automation.Language.StringConstantExpressionAst])
-        $guard = $arguments.Guard.Value
-    }
-    [pscustomobject]@{ Transform = $arguments.Transform.ScriptBlock.GetScriptBlock(); Guard = $guard }
-}
-
-Describe 'LiteRT-LM source patch callbacks' {
-    It 'preserves the logging-target guard while converting only its compile and propagation settings' {
-        $patch = Get-LitertLmPatchTransform -PathVariable '$utilCmake'
-        $inputText = "add_litertlm_library(runtime_util_logging INTERFACE)`n" +
-            "target_include_directories(runtime_util_logging INTERFACE include)`n" +
-            'target_link_libraries(runtime_util_logging INTERFACE dependency)'
-        $expected = "add_litertlm_library(runtime_util_logging STATIC`n  logging.cc`n)`n" +
-            "target_include_directories(runtime_util_logging PUBLIC include)`n" +
-            'target_link_libraries(runtime_util_logging PUBLIC dependency)'
-        Assert-Equal $expected (& $patch.Transform $inputText)
-        Invoke-WithPatchFile -InitialText $inputText -Body { param($path)
-            Assert-True (Edit-SourceFile -Path $path -Guard $patch.Guard -Transform $patch.Transform -Quiet)
-            Assert-False (Edit-SourceFile -Path $path -Guard $patch.Guard -Transform $patch.Transform -Quiet)
-            Assert-Equal $expected ([IO.File]::ReadAllText($path))
-        }
-        $unrelated = $inputText.Replace('runtime_util_logging INTERFACE)', 'other_target INTERFACE)')
-        Invoke-WithPatchFile -InitialText $unrelated -Body { param($path)
-            Assert-False (Edit-SourceFile -Path $path -Guard $patch.Guard -Transform $patch.Transform -Quiet)
-            Assert-Equal $unrelated ([IO.File]::ReadAllText($path))
-        }
-    }
-
-    It 'forwards caller text and source directory through the shared engine edit cycle' {
-        $patch = Get-LitertLmPatchTransform -PathVariable '$engineCmake' -TransformCommand Add-LiteRtLmV014OrphanSources
-        $prelude = @'
-param([string]$SourceDir)
-function Add-LiteRtLmV014OrphanSources {
-    param([string]$EngineCmakeText, [string]$SourceDir)
-    "$EngineCmakeText|$SourceDir"
-}
-'@
-        Invoke-WithPatchFile -InitialText engine -Body { param($path, $dir)
-            $module = Import-FunctionModule -Dir $dir -Text ('function Invoke-EngineFixture {' + $patch.Transform.ToString() + '}') `
-                -Prelude $prelude -Prefix Fixture -ArgumentList @('fixture source with spaces')
-            try {
-                Assert-True (Edit-SourceFile -Path $path -Transform ${function:Invoke-FixtureEngineFixture} -Require -Quiet)
-                Assert-Equal 'engine|fixture source with spaces' ([IO.File]::ReadAllText($path))
-            } finally { Remove-Module $module -Force }
         }
     }
 }

@@ -445,9 +445,8 @@ two is expected. The configure log is teed to `onnx-genai-configure.log`, not di
 without a hash. Since v0.17.0 they are a NuGet restore into `<build>\__nuget\` (`cmake/nuget.cmake`)
 by the `nuget.exe` the base image's scoop installs, which configure now requires on `PATH`
 (`find_program(NUGET_PATH ... REQUIRED)`); `D3D12Core.dll` is staged from there, and the `_deps`
-match covers the older layout. The `RESTORE_PACKAGES` dependency-drop patch still matches nothing
-(upstream writes `add_dependencies(${ORTGENAI_COMPILE_TARGET} RESTORE_PACKAGES)`), so
-`Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
+match covers the older layout. GenAI depends on its
+`RESTORE_PACKAGES` target, so `Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
 gone. Hash-pinning these restores is an open follow-up.
 
 #### OpenCV 5.x
@@ -494,9 +493,6 @@ smoke-RUN gate.
   tools, `--help` OK.
 - Bazel is the only path Google CI-tests, so it survives version bumps. Its actions are cached on
   the host's dufs, as the wheel's are (§ The ai-edge-litert wheel).
-- The old CMake export-bridge path (`Build-LitertLmFromSource.ps1`, 5 condition-gated
-  self-retiring patches for v0.14's never-functional OSS CMake export, § Source Patch Policy #7) is
-  a **frozen fallback**.
 
 #### The ai-edge-litert wheel
 

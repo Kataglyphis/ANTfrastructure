@@ -7,6 +7,7 @@ foreach(
   RISCV64_SYSROOT
   RISCV64_CROSS_BIN
   RISCV64_CROSS_LLVM
+  RISCV64_CROSS_MARCH
   RISCV64_PKG_CONFIG_LIBDIR)
   if(NOT DEFINED ENV{${_rv_var}})
     message(
@@ -23,6 +24,9 @@ set(CMAKE_CXX_COMPILER "$ENV{RISCV64_CROSS_BIN}/riscv64-linux-gnu-clang++")
 set(CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS
     "$ENV{RISCV64_CROSS_LLVM}/bin/clang-scan-deps"
     CACHE FILEPATH "")
+# clang-scan-deps never runs the wrapper, so its baseline must stand on the command line too, or it refuses header modules.
+set(CMAKE_C_FLAGS_INIT "-march=$ENV{RISCV64_CROSS_MARCH} -mabi=lp64d")
+set(CMAKE_CXX_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")
 foreach(
   _rv_tool
   AR

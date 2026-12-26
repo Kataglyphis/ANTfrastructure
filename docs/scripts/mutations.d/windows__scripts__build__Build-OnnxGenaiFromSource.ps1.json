@@ -1,13 +1,5 @@
 [
  {
-  "id": "lib.genai-yvals-patch-unindented",
-  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "'#ifdef __clang__', '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)'",
-  "replace": "'#ifdef __clang__', '    #define _EMIT_STL_ERROR(NUMBER, MESSAGE)'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiClangStlPatch.Tests.ps1 -ResultFile logs/code-quality/genai-yvals-mutation.json",
-  "why": "an indented replacement no longer matches the patch's own check, which stopped the amd64 chain's GenAI build"
- },
- {
   "id": "lib.genai-guidance-off",
   "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
   "find": "    '-DUSE_GUIDANCE=ON'\n",
@@ -174,5 +166,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
   "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
+ },
+ {
+  "id": "lib.genai-extensions-cxx17",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "-Replacement 'set(CMAKE_CXX_STANDARD 20)' `",
+  "replace": "-Replacement 'set(CMAKE_CXX_STANDARD 23)' `",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiExtensionsCxx20.Tests.ps1 -ResultFile logs/code-quality/genai-extensions-mutation.json",
+  "why": "as C++17 the extensions include a coroutine header the STL refuses under clang (STL1009)"
  }
 ]

@@ -52,53 +52,23 @@ postconditions, without building OpenCV or proving compiler behavior.
    canonical form for both: inline `-replace` on invariant sub-sequences (`-showIncludes`,
    `/experimental:external`, `/Qspectre`).
 
-2. **Fetched third-party deps whose pinned version floats.** `Edit-CppKeywordAlternatives` walks the
-   CUTLASS headers ONNX Runtime's ExternalProject fetches at configure time, plus the
-   `_udiv128 → udiv128` substitution on `cutlass/uint128.h` (clang-cl lacks the MSVC-only
-   intrinsic). The fetched CUTLASS SHA follows the provider's `cutlass-src` ExternalProject
-   pointer, so a static `.patch` against a pinned tag would silently rot. The helper plus the
-   targeted inline regex are canonical.
+2. **Fetched third-party deps whose pinned version floats.** ONNX Runtime fetches CUTLASS at
+   configure time, and the build turns off the `_udiv128` branch in `cutlass/uint128.h` (clang-cl lacks
+   the MSVC-only intrinsic). The fetched CUTLASS SHA follows the provider's `cutlass-src` ExternalProject
+   pointer, so a static `.patch` against a pinned tag would silently rot. The
+   targeted inline regex is canonical.
 
 3. **Multi-file conditional substitutions.** LiteRT's `proto/CMakeLists.txt` disable loop
    (`Build-LitertFromSource.ps1`) walks ~17 files under `$tfliteSrc` and skips files whose content
    already lacks `protobuf_generate|protoc`. A static `.patch` against a pinned tag cannot express
    the per-file predicate and would cover only a fraction of the directories.
 
-4. **Installed toolchain headers, not the upstream source tree.** `Build-OnnxGenaiFromSource.ps1`
-   patches the installed MSVC STL `yvals_core.h`: it wraps the single `_EMIT_STL_ERROR` define in
-   `#ifdef __clang__`, which no-ops *every* STL error code (STL1009/1010/1011, etc.) under clang-cl,
-   so no per-header patch (e.g. for `<experimental/coroutine>`) is needed. The MSVC toolset version
-   floats (resolved via `Get-MsvcToolsRoot`), so a static `.patch` would fit one toolset only; a
-   drift assertion fails the build loudly if a future toolset changes the macro's format.
-
-5. **Binary byte-filter edits.** `onnxruntime.rc` non-ASCII byte stripping (`-le 127`) is a byte
-   filter, not expressible as a unified diff.
-
-6. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
+4. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
    left (checked). The last one, an inline removal of OpenCV's
    `add_extra_compiler_option(-include cstring)` from `cmake/OpenCVCompilerOptions.cmake`, is gone;
-   no build script edits that file. `Build-OpencvFromSource.ps1` passes `/FIcstring` in
-   `CMAKE_CXX_FLAGS` on the configure line instead.
+   no build script edits that file, and OpenCV builds without the forced header.
 
-7. **Upstream export-gap bridges (LiteRT-LM v0.14.0): FROZEN FALLBACK ONLY.** The primary LiteRT-LM
-   build is **Bazel** (`Build-LitertLmBazel.ps1`), the path Google CI-tests, which needs none of
-   these bridges; this item covers only the retired CMake fallback `Build-LitertLmFromSource.ps1`.
-   - Google ships LiteRT-LM tags whose CMake layer lags the source restructure. v0.14.0's was never
-     buildable anywhere: it references the deleted `constrained_decoding` component, pins a LiteRT
-     from *before* the `support/` tree its own shim headers `#include " from @litert"`, and
-     compiles none of the new `logits_processor`/support subsystems.
-   - The fallback bridges this with condition-gated blocks (`[LiteRTLM-winfix export-stubs]`,
-     `[LiteRTLM-winfix support-graft]`, the v0.14-orphans + v0.14-deps blocks): stub CMakeLists are
-     *generated*, the `support/` tree is *sparse-cloned from LiteRT at the version this container
-     already ships* (`LITERT_VERSION`), and orphaned sources are injected into the engine lib.
-   - A static `.patch` cannot express "graft a tree from another repo at a configurable tag" or
-     "only when the referenced dir is missing". Every block is gated on the breakage itself, so a
-     tag with a fixed export builds upstream's files untouched and the bridge self-retires.
-   - The Gemma constraint provider is upstream's prebuilt-only DLL component: its import lib is
-     linked on the exe, and the DLL is staged beside `litert_lm_main.exe` with `z.dll` +
-     `kissfft-float.dll` (found via `llvm-objdump -p` after the exe died 0xC0000135 without them).
-
-8. **OpenCV CMake hooks, not patches.** `windows/scripts/patches/opencv/cmake-hooks/` holds files
+5. **OpenCV CMake hooks, not patches.** `windows/scripts/patches/opencv/cmake-hooks/` holds files
    OpenCV itself includes through `OPENCV_CMAKE_HOOKS_DIR`, one `<HOOK_NAME>.cmake` per hook. OpenCV
    registers every `*.cmake` there under its basename, so nothing else may live in that directory
    (a test enforces it). A hook only adds to a target (today `opencv_gapi`'s `/DELAYLOAD`s for the
@@ -149,8 +119,7 @@ distribution for Windows Containers) and is split into staged images:
   - **media-litert** (`--target media-litert-built` + `Build-LitertAll.ps1`): LiteRT (pin
     `LITERT_VERSION`; CMake+Ninja; also the TFLite C-API lib `tensorflowlite_c`) → LiteRT-LM (pin
     `LITERT_LM_VERSION`; independent of ONNX; **Bazel** via `Build-LitertLmBazel.ps1` →
-    `litert_lm_main.exe`; the CMake export-bridge path `Build-LitertLmFromSource.ps1` is a frozen
-    fallback, § Source Patch Policy #7).
+    `litert_lm_main.exe`).
   - **media-tvm** (`--target media-tvm-built` + `Build-MediaTvmAll.ps1`): TVM → IREE (both
     LLVM-heavy ML compilers; each installs its Python wheels into the source-built CPython; IREE
     native tools land at `C:\runtime\iree`, `IREE_ROOT`/`IREE_BIN`).

@@ -23,6 +23,49 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — sccache 0.23.0, with three small emcc patches
+
+- Windows pins mozilla's 0.23.0. It is a security release: ten advisories, most of them in `sccache-dist`.
+- The hub's Linux build moves to v0.23.0. `0001` and `0002` are in it (mozilla/sccache#3119, #3124), so records 30 and 31 are gone.
+- The large `0003` gives way to three small patches. It had
+  missed `EMCC_CFLAGS` in the preprocessor cache key.
+- The owner closed mozilla/sccache#3308, #3309, #3333 and #3334: too narrow for upstream. The three patches stay ours (32), and
+  `sccache-launcher.sh` keeps sccache from running twice (34).
+
+## 2026-12-26 — GCC's header units follow their headers
+
+- `gcc_header_unit_launcher.py` builds its units again when a listed header changes. Until now a kept build directory
+  went on importing the old header, and GCC called a new function in it undeclared.
+
+## 2026-12-26 — Container images get a disk of their own on WSL
+
+- `New-WslImageDisk.ps1` creates a vhdx and `image-disk.sh` hooks it up for `~/.local/share/containerd`. It comes back at every
+  start of the distro, and containerd waits for it: `docs/wsl-image-disk.md`.
+- `Repair-WslDisk.ps1 -Rewrite` failed at 97 % because the free room of C: was scattered. After `defrag C: /X` it took the list
+  from 92 % to 50 % in 90 minutes. The page says how to measure that first.
+- The delete guard exempts `test-image-disk.sh`, whose fake `mkfs` it read as a real one.
+
+## 2026-12-26 — Dead workarounds are gone
+
+- FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.
+- TVM's `cxxabi.h` shim (46): no LLVM we use has that header, so it never fired.
+- GStreamer's GES `_commit` patch (WM11): GstValidate is off, so the code is never compiled. The second compile attempt stays.
+- LiteRT-LM's CMake lane (WL19 to WL42): nothing called it, Bazel builds LiteRT-LM. Two scripts, their patches and shims are deleted.
+- `onnxruntime.rc`'s byte filter (WO10): the file is plain ASCII at our pin.
+- The zbar and pkg-config redirects (58, 19): both primaries serve the recipe's sha256, and cerbero falls back to the freedesktop mirror.
+- LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
+- OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
+- The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
+- GenAI's edit of the installed STL (WO31): the onnxruntime-extensions build as C++20 instead, where `<coroutine>` accepts clang-cl.
+- FFmpeg's hand-written version files (WM38) stay: the image build without them ended with `Version: ..` in
+  `libavcodec.pc`. A test holds them now.
+- WO31 builds standalone on x64 with DirectML. The image build still has to prove CUDA, the Python bindings and arm64.
+
+## 2026-12-26 — riscv64 cross builds can scan for header modules
+
+- The CMake toolchain names the riscv64 baseline on the command line. `clang-scan-deps` never runs the compiler wrapper
+  that carried it, and refused BeschleunigerBallett's `vulkan.hpp` module.
+
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
 - The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.
@@ -135,6 +178,21 @@
 
 - New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
 - OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
+
+A second pass over the register removed what has no effect at our pins:
+
+- cerbero's glib and libiconv edit (17): we build for Android API 26, where the recipe declares the dependency itself.
+- The onnxruntime-web bundle filter (140): amd64 always builds every WASM variant. A missing one now stops the step.
+- The sccache key for C++ module interfaces (36): no build used it, and sccache hashes each interface.
+- LiteRT's proto stubs (WL1): 2.5.0 has no such files. GenAI's `RESTORE_PACKAGES` edit (WO26): the download ran anyway.
+- Unused parts of WN7 (an i8mm flag OpenCV does not have), WN21 (IREE's runtime `setup.py`), WM19
+  (`PYTHONHTTPSVERIFY`, which Python 3 ignores) and WM36 (awk and wildcard rules FFmpeg 9.1 no longer has).
+- CUDA's `nv/target` and `crt/host_config.h` stubs (part of WH15): 13.5 ships both. A missing header now stops the install.
+- llama.cpp's `vfwmadot` patch (145): the refreshed patch 143 encodes the instruction itself, to the same bytes.
+- OpenCV's `/FIcstring` (half of WN8): 5.1.0 with contrib builds without it. The CUDA modules still need an image build as proof.
+- ONNX Runtime's CUDA patches WO1, WO5, WO6 and WO19, and `/wd4067`: the CUDA plugin compiles without them, for sm75 and sm86
+  with sccache 0.23.0. The nvidia image build still has to prove sm87, sm89 and sm120.
+- The review read every record against upstream. 57 records got a new reason, status or next step.
 
 ## 2026-12-25 — The patch register matches upstream again
 
@@ -680,6 +738,12 @@
 - `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
   whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
   four times without a check.
+
+## 2026-12-24 — Agents delete merged branches without asking
+
+- `AGENTS.md` has the rule for every family repository, and `docs/repository-family.md` § Merged branches the
+  conditions. An agent still asks about every branch with unmerged work.
+- *Automatically delete head branches* is on in every active family repository.
 
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 

@@ -77,7 +77,7 @@ riscv64_cross_env() {
   llvm="$(riscv64_cross_llvm_dir)" || { warn "riscv64-cross: no LLVM with a riscv64 backend under /usr/lib/llvm-*"; return 1; }
   riscv64_cross_write_wrappers "${bin}" "${llvm}" "${sysroot}" || return 1
 
-  export RISCV64_SYSROOT="${sysroot}" RISCV64_CROSS_BIN="${bin}" RISCV64_CROSS_LLVM="${llvm}"
+  export RISCV64_SYSROOT="${sysroot}" RISCV64_CROSS_BIN="${bin}" RISCV64_CROSS_LLVM="${llvm}" RISCV64_CROSS_MARCH
   export RISCV64_CMAKE_TOOLCHAIN_FILE="${_RISCV64_CROSS_HUB_ROOT}/cmake/toolchains/riscv64-linux-gnu.cmake"
   RISCV64_PKG_CONFIG_LIBDIR="$(riscv64_cross_pkg_config_libdir "${sysroot}")"
   export RISCV64_PKG_CONFIG_LIBDIR

@@ -74,7 +74,6 @@ function Get-LitertEigenSourceArg {
     return "-DFETCHCONTENT_SOURCE_DIR_EIGEN=$($Destination -replace '\\', '/')"
 }
 
-# Export-LitertLmBridge.ps1 carries the same default: a LiteRT bump updates both.
 $LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.5.0'
 $litertInstallDir = Join-Path $InstallDir 'lib\litert'
 
@@ -83,25 +82,6 @@ Write-Host "=== LiteRT source build ($LiteRtVersion, Ninja+clang-cl) ==="
 Invoke-GitClone -RepoUrl 'https://github.com/google-ai-edge/LiteRT.git' -Tag "$LiteRtVersion" -SourceDir $SourceDir -Recursive | Out-Null
 
 $tfliteSrc = Join-Path $SourceDir 'tflite'
-
-# Inline, not a .patch: the set of proto CMakeLists changes between versions. See docs/windows-builds.md § Source Patch Policy
-[void](Invoke-SourceFilePatchSet -File @(Get-ChildItem -Path $tfliteSrc -Filter 'CMakeLists.txt' -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -match 'proto\\CMakeLists\.txt' }) -Patch {
-    param($file, $nextIndex)
-    $content = [System.IO.File]::ReadAllText($file.FullName)
-    if ($content -match 'protobuf_generate|protoc') {
-        $targetName = "proto_stub_$nextIndex"
-        $noopCmake = @"
-cmake_minimum_required(VERSION 3.10)
-project($targetName)
-add_library($targetName INTERFACE)
-"@
-        Set-Content -Path $file.FullName -Value $noopCmake -Encoding ASCII
-        Write-Host "Patched: $($file.FullName) (target=$targetName)"
-        return $true
-    }
-    return $false
-})
 
 # gst's tflite plugin needs tensorflowlite_c; upstream's tflite/c project re-adds the whole tree, so inject the target with tflite/c/CMakeLists.txt's sources.
 $mainCmake = Join-Path $tfliteSrc 'CMakeLists.txt'

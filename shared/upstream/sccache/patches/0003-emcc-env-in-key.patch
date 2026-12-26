@@ -1,0 +1,76 @@
+From 495660f407e859e422779c851c5e1e1a4b512185 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Wed, 23 Dec 2026 15:09:10 +0100
+Subject: [PATCH] emcc: hash EMCC_CFLAGS and EMCC_STRICT
+
+emcc adds both to its command line, so changing one could return the object
+that was cached without it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/compiler/c.rs                  |  1 +
+ src/compiler/preprocessor_cache.rs | 29 +++++++++++++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/src/compiler/c.rs b/src/compiler/c.rs
+index ddc12ca7..d0588dda 100644
+--- a/src/compiler/c.rs
++++ b/src/compiler/c.rs
+@@ -1623,6 +1623,7 @@ static CACHED_ENV_VARS: LazyLock<HashSet<&'static OsStr>> = LazyLock::new(|| {
+         "WATCHOS_DEPLOYMENT_TARGET",
+         "SDKROOT",
+         "CCC_OVERRIDE_OPTIONS",
++        "EMCC_CFLAGS",
+         crate::dtlto::INPUTS_DIGEST_VAR,
+     ]
+     .iter()
+diff --git a/src/compiler/preprocessor_cache.rs b/src/compiler/preprocessor_cache.rs
+index 22f1211b..349f61c4 100644
+--- a/src/compiler/preprocessor_cache.rs
++++ b/src/compiler/preprocessor_cache.rs
+@@ -387,6 +387,8 @@ static CACHED_ENV_VARS: LazyLock<HashSet<&'static OsStr>> = LazyLock::new(|| {
+         "CPLUS_INCLUDE_PATH",
+         "OBJC_INCLUDE_PATH",
+         "OBJCPLUS_INCLUDE_PATH",
++        "EMCC_CFLAGS",
++        "EMCC_STRICT",
+     ]
+     .iter()
+     .map(OsStr::new)
+@@ -1555,6 +1557,33 @@ mod test {
+         );
+     }
+ 
++    #[test]
++    fn test_preprocessor_cache_entry_hash_key_emcc_env_vars() {
++        let mut input = tempfile::NamedTempFile::new().unwrap();
++        std::io::Write::write_all(&mut input, b"int x;\n").unwrap();
++        let key = |env_vars: &[(OsString, OsString)]| {
++            preprocessor_cache_entry_hash_key(
++                "compiler-digest",
++                Language::C,
++                &[],
++                &[],
++                None,
++                env_vars,
++                input.path(),
++                false,
++                false,
++                PreprocessorCacheModeConfig::activated(),
++                &[],
++                false,
++            )
++            .unwrap()
++            .unwrap()
++        };
++        for var in ["EMCC_CFLAGS", "EMCC_STRICT"] {
++            assert_ne!(key(&[]), key(&[(var.into(), "something".into())]));
++        }
++    }
++
+     #[test]
+     fn test_preprocessor_cache_entry_hash_key_basedirs() {
+         #[cfg(target_os = "windows")]
+-- 
+2.56.1.windows.2
+

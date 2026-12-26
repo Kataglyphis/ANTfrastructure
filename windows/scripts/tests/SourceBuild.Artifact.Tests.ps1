@@ -65,27 +65,14 @@ Describe 'Remove-MakefileShowIncludes' {
     # AST-extracted from its only consumer: dot-sourcing Build-FfmpegFromSource.ps1 would start a build.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegFromSource.ps1' -FunctionName 'Remove-MakefileShowIncludes')
 
-    It 'strips /showIncludes and the awk dep pipeline, keeping unrelated lines' {
+    It 'strips -showIncludes and -options:strict, keeping unrelated lines' {
         Invoke-InTestDir { param($dir)
             $mk = Join-Path $dir 'library.mak'
-            Set-Content $mk "cc -showIncludes foo.c | awk '/including/' > foo.d`nother line" -Encoding ASCII
+            Set-Content $mk "cc -showIncludes -options:strict foo.c`nother line" -Encoding ASCII
             Remove-MakefileShowIncludes -Path $mk
             $out = Get-Content $mk -Raw
-            Assert-False ($out -match 'showIncludes') '/showIncludes removed'
+            Assert-False ($out -match 'showIncludes|options:strict') 'both cl.exe flags removed'
             Assert-Match 'other line' $out 'unrelated lines preserved'
-        }
-    }
-
-    It 'drops the wildcard-include line only with -StripWildcardInclude' {
-        Invoke-InTestDir { param($dir)
-            $a = Join-Path $dir 'a.mak'; $b = Join-Path $dir 'b.mak'
-            $line = '-include $(wildcard *.d) # dep tracking'
-            Set-Content $a $line -Encoding ASCII
-            Set-Content $b $line -Encoding ASCII
-            Remove-MakefileShowIncludes -Path $a
-            Remove-MakefileShowIncludes -Path $b -StripWildcardInclude
-            Assert-Match 'wildcard' (Get-Content $a -Raw) 'wildcard include kept without the switch (ffbuild/*.mak fragments)'
-            Assert-False ((Get-Content $b -Raw) -match 'wildcard') 'wildcard include dropped with the switch (top-level makefiles)'
         }
     }
 

@@ -34,9 +34,9 @@ Paths are under `windows/scripts/`.
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WH1](#wh1) | moby/buildkit | unlimited step logs, capped history, an explicit GC policy | `windows/scripts/host/Install-NewHost.ps1::BUILDKIT_STEP_LOG_MAX_SIZE=-1`, `windows/scripts/host/Set-BuildkitdGcpolicy.ps1`, `windows/buildkitd.toml` | policy | heavy steps' logs clip at 2 MiB; the cache grows unbounded | wont-file | n/a: documented BuildKit settings, not a defect | keep local |
-| [WH2](#wh2) | moby/buildkit | caches kept container-local: writes into a populated cache mount are lost | `windows/Dockerfile::os error 3`, `windows/Dockerfile.media-builder`, `windows/Dockerfile.cache-mount-clean` | workaround | cache writes vanish with `os error 3` on rename | not-filed; BuildKit, hcsshim or the bind filter | n/a: no upstream fix yet | reduce to plain file writes and renames, then file |
+| [WH2](#wh2) | moby/buildkit | caches kept container-local: renames into a populated cache mount fail | `windows/Dockerfile::os error 3`, `windows/Dockerfile.media-builder`, `windows/Dockerfile.cache-mount-clean` | workaround | renames fail with `os error 3` | not-filed; BuildKit, hcsshim or the bind filter | n/a: no upstream fix yet | reduce to plain file writes and renames, then file |
 | [WH3](#wh3) | moby/moby | site-packages merged in one RUN from bind mounts | `windows/Dockerfile.media-merge-builder::Merge-SitePackageTree` | workaround | a `COPY` over a lower layer's file stores its name lowercase | filed; [moby/moby#42925](https://github.com/moby/moby/issues/42925) open | n/a: no upstream fix yet | add our BuildKit case and a repro to moby#42925 |
-| [WH4](#wh4) | moby/buildkit | bind-mount shapes that avoid `CreateComputeSystem` failures | `windows/Dockerfile::No WORKDIR/VOLUME`, `windows/Dockerfile.toolchain-builder`, `windows/Dockerfile.media-merge-builder` | workaround | steps fail at `hcs::CreateComputeSystem` | not-filed | n/a: no upstream fix yet | one minimal Dockerfile per shape on a clean host, then file |
+| [WH4](#wh4) | moby/buildkit | bind-mount shapes that avoid `CreateComputeSystem` failures | `windows/Dockerfile::No WORKDIR/VOLUME`, `windows/Dockerfile.toolchain-builder`, `windows/Dockerfile.media-merge-builder` | workaround | a container bound over an image-held directory fails at `hcs::CreateComputeSystem` when host and image OS builds differ | not-filed | n/a: no upstream fix yet | one minimal Dockerfile per shape on a clean host, then file |
 | [WH5](#mobybuildkit-on-windows) | moby/buildkit | retries on `failed to mount {windows-layer}` | `windows/scripts/modules/WindowsBuildDriver.Common.psm1::failed to mount \{windows-layer` | workaround | a transient layer-mount failure fails the chain | wont-file | n/a: local policy, never retires | keep local |
 
 <!-- generated:patch-register.windows-buildkit:end -->
@@ -44,8 +44,7 @@ Paths are under `windows/scripts/`.
 ## The compiler toolchain
 
 The patched clang and lld are the [LLVM rows](upstream-windows-native.md#llvmllvm-project). The MSVC STL
-`yvals_core.h` edit is WO31 on [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md), which owns the
-GenAI build that makes it.
+stays as installed.
 
 <!-- generated:patch-register.windows-toolchain:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
@@ -54,7 +53,7 @@ GenAI build that makes it.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WH6](#the-compiler-toolchain) | VS Build Tools | ClangCL `LLVMInstallDir` forced; host CRT DLLs replaced on arm64 | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::LLVMInstallDir`, `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Copy-CpythonTargetCrt` | workaround | MSBuild picks VS's bundled clang; arm64 stages the wrong CRT | wont-file | n/a: local policy, never retires | keep local |
 | [WH7](#the-compiler-toolchain) | pypa/setuptools | clang-cl, lld-link and llvm-lib staged as `cl.exe`, `link.exe`, `lib.exe` | `windows/scripts/modules/WindowsSdistCompiler.Common.psm1`, `windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-LlvmLinkerShim` | workaround | sdists compile with VS's cl.exe | wont-file | n/a: local policy, never retires | keep local |
-| [WH8](#wh8) | mesonbuild/meson | a forwarding `clang-cl.exe` that runs sccache | `windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-SccacheCompilerShim` | optimisation | nothing breaks; meson's clang-cl compiles miss the cache | not-filed | n/a: no upstream fix yet | file issue: `ClangClCCompiler` gets no launcher list |
+| [WH8](#wh8) | mesonbuild/meson | a forwarding `clang-cl.exe` that runs sccache | `windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-SccacheCompilerShim` | optimisation | nothing breaks; meson's clang-cl compiles miss the cache | draft-ready | n/a: no upstream fix yet | the owner sends the patch in `windows/upstream/meson-clang-cl-compiler-cache` |
 | [WH9](#wh9) | microsoft/vcpkg | a clang-cl triplet with `CMAKE_RC_FLAGS=/DWIN32` | `windows/scripts/host/Install-Vcpkg.ps1::-DCMAKE_RC_FLAGS=/DWIN32` | workaround | the rc code-page flag reaches clang-cl and fails | wont-file | n/a: an override in our own triplet is vcpkg's intended way | keep local |
 
 <!-- generated:patch-register.windows-toolchain:end -->
@@ -73,7 +72,7 @@ left with sccache 0.18.0 and 0.19.0.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WH10](#wh10) | mozilla/sccache | wait for uploads to drain before `--stop-server` | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Wait-SccacheUploadDrain` | workaround | a stopping server drops pending uploads to the slower levels | filed; [mozilla/sccache#2819](https://github.com/mozilla/sccache/issues/2819) open, [mozilla/sccache#2898](https://github.com/mozilla/sccache/issues/2898) open | SCCACHE_WINDOWS_VERSION at the first release with #2898 | follow #2898 |
 | [WH11](#mozillasccache) | mozilla/sccache | failed S3 writes re-uploaded from the log | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Invoke-SccacheS3Reupload` | workaround | failed writes are only counted, so the shared level misses objects | not-filed | n/a: no upstream fix yet | file issue: failed background writes are only counted |
-| [WH12](#mozillasccache) | mozilla/sccache | a stall watchdog | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Start-SccacheStallGuard` | workaround | a hung server stalls a chain with no timeout | wont-file; [mozilla/sccache#2808](https://github.com/mozilla/sccache/issues/2808) closed | n/a: no sccache defect; #2808 was a broken cache mount | keep; drop after a chain survives a broken local tier |
+| [WH12](#mozillasccache) | mozilla/sccache | a stall watchdog | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Start-SccacheStallGuard` | workaround | a hung server stalls a chain with no timeout | wont-file; [mozilla/sccache#2808](https://github.com/mozilla/sccache/issues/2808) closed | n/a: #2808 was a broken cache mount, but a later arm64 hang is unexplained | keep; reduce that hang first |
 
 <!-- generated:patch-register.windows-sccache:end -->
 
@@ -87,11 +86,11 @@ comment still stops it ([the API generator](shared-script-libraries.md#the-api-g
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WH13](#wh13) | rust-lang/rustup | a local `file://` dist mirror; `RUSTUP_IO_THREADS=1` | `windows/scripts/host/Install-RustToolchain.ps1::RUSTUP_IO_THREADS`, `windows/scripts/modules/WindowsRustToolchain.Common.psm1` | workaround | rustup's downloader hangs in small containers | wont-file; [rust-lang/rustup#3966](https://github.com/rust-lang/rustup/issues/3966) closed | n/a: `RUSTUP_IO_THREADS` is the intended lever | keep local |
-| [WH14](#host-tools) | rust-lang/cargo | `cargo-retry.cmd` retries file-lock errors | `windows/scripts/cargo-retry.cmd` | workaround | a cargo file-lock error fails the step | wont-file | n/a: local policy, never retires | keep local |
-| [WH15](#wh15) | NVIDIA CUDA | the network installer with a component list; stub `nv/target` headers | `windows/scripts/host/Install-Cuda.ps1::nv/target.h` | workaround | the full installer exits silently in a container | wont-file | n/a: closed source, no public tracker | keep; make the header stubs throw |
+| [WH13](#wh13) | rust-lang/rustup | a local `file://` dist mirror; `RUSTUP_IO_THREADS=1` | `windows/scripts/host/Install-RustToolchain.ps1::RUSTUP_IO_THREADS`, `windows/scripts/modules/WindowsRustToolchain.Common.psm1` | workaround | rustup's downloader and threaded unpack can hang in small containers | wont-file; [rust-lang/rustup#3966](https://github.com/rust-lang/rustup/issues/3966) closed | n/a: `RUSTUP_IO_THREADS` is the intended lever | keep local |
+| [WH14](#host-tools) | rust-lang/cargo | `cargo-retry.cmd` retries file-lock errors | `windows/scripts/cargo-retry.cmd` | workaround | a cargo file-lock error fails the step | wont-file; [rust-lang/rust#148257](https://github.com/rust-lang/rust/issues/148257) open | n/a: goes once rust-lang/rust#148257 is fixed | keep local |
+| [WH15](#wh15) | NVIDIA CUDA | the network installer with a component list; a stub `nv/target.h` | `windows/scripts/host/Install-Cuda.ps1::nv/target.h` | workaround | the full installer exits silently in a container | wont-file | n/a: closed source, no public tracker | test an nvidia build without `nv/target.h` |
 | [WH17](#wh17) | github/codeql-action | SARIF rewritten to apply `paths-ignore` | `windows/scripts/modules/WindowsCodeQL.Common.psm1::Get-CodeScanningPathsIgnore` | workaround | traced C++ alerts land in ignored paths | wont-file; [github/codeql-action#3890](https://github.com/github/codeql-action/issues/3890) closed | n/a: CodeQL ignores `paths-ignore` for traced languages on purpose | keep local |
-| [WH18](#host-tools) | NSIS, WebAssembly/binaryen | a non-browser user agent; explicit wasm features | `windows/scripts/host/Install-Nsis.ps1::-UserAgent`, `windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag` | policy | the NSIS mirror refuses the default agent; wasm-opt guesses features | wont-file | n/a: local policy, never retires | keep local |
+| [WH18](#host-tools) | NSIS, WebAssembly/binaryen | a non-browser user agent; explicit wasm features | `windows/scripts/host/Install-Nsis.ps1::-UserAgent`, `windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag` | policy | SourceForge answers our helper's browser agent with HTML; wasm-opt rejects features outside its default set | wont-file | n/a: local policy, never retires | keep local |
 
 <!-- generated:patch-register.windows-host-tools:end -->
 

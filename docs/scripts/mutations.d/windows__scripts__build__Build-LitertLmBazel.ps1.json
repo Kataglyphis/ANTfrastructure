@@ -32,14 +32,6 @@
   "why": "an Android rule shape the script does not know must throw, never pass through as the silent no-op .Replace was"
  },
  {
-  "id": "windows-lane.litert-lm-android-bare-commented",
-  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
-  "find": "        foreach ($rule in $bare) { $Workspace = $Workspace.Replace($rule, \"# [bazel-port] $rule disabled (no android targets)\") }",
-  "replace": "        foreach ($rule in $bare) { }",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
-  "why": "a pre-0.20 tag's bare Android rules must be commented out, or bazel resolves the SDK workspace-relative"
- },
- {
   "id": "windows-lane.litert-lm-dawn-dll-every-lane",
   "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
   "find": "    if ($GpuType -ne 'rocm') { return @($dawn) }",

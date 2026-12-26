@@ -583,10 +583,6 @@ $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $
 
 function Invoke-OrtSourcePatches {
     param([string]$SourceDir, [string]$scriptAssetRoot)
-    # Inline patch (kept inline, NOT a .patch file): llvm-rc rejects non-ASCII bytes, and a byte filter is no diff.
-    $bytes = [System.IO.File]::ReadAllBytes("$SourceDir\onnxruntime\core\dll\onnxruntime.rc")
-    [System.IO.File]::WriteAllBytes("$SourceDir\onnxruntime\core\dll\onnxruntime.rc", [byte[]]@($bytes | Where-Object { $_ -le 127 }))
-
     # DirectML EP clang-cl fixes (llvm #57700): the .patch first, Invoke-OnnxDmlClangClPatch as the drift fallback.
     $null = Invoke-SourcePatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\003-dml-clangcl-compat.patch') -SourceDir $SourceDir `
         -FallbackNote 'falling back to inline regex patcher' `
@@ -693,11 +689,6 @@ class ScopedHandle {
 
     # CUTLASS's SHA follows ORT's pointer, so no static .patch; guarded like the CUDA branch above.
     if ($cudaUsable) {
-        # CUTLASS headers: clang-cl can't handle `not`/`and`/`or` keyword alternatives.
-        $cutlassInclude = "$buildDir\_deps\cutlass-src\include"
-        if (Test-Path $cutlassInclude) {
-            Get-ChildItem $cutlassInclude -Recurse -Filter '*.hpp' | ForEach-Object { Edit-CppKeywordAlternatives -Path $_.FullName }
-        }
         # Disable the MSVC-only _udiv128 guard for clang-cl, never rename the call: udiv128 would then call itself.
         $cut = "$buildDir\_deps\cutlass-src\include\cutlass\uint128.h"
         # The pattern prefixes its own replacement, so a resumed tree would re-append it.
@@ -737,36 +728,11 @@ function Get-OrtCudaArgs {
             -RelativePath 'cmake\onnxruntime_providers_cuda_plugin.cmake' -Pattern '\$<CXX_COMPILER_ID:MSVC>' -Replacement '$$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>' `
             -FallbackNote 'falling back to the inline frontend-variant rewrite' `
             -WarnMessage "onnxruntime_providers_cuda_plugin.cmake: no `$<CXX_COMPILER_ID:MSVC> force-include test found; clang-cl will receive -include. Verify $SourceDir\cmake\onnxruntime_providers_cuda_plugin.cmake."
-        # The CUDA includes define ERROR/VERBOSE despite -DNOGDI, which paste into a nonexistent Severity::k0.
-        $null = Invoke-OrtRegexPatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\004-tunable-severity-macro-collision.patch') -SourceDir $SourceDir `
-            -RelativePath 'onnxruntime\core\framework\tunable.h' -Pattern '(#include "core/framework/tuning_context\.h")' `
-            -Replacement ('$1' + "`n`n#ifdef ERROR`n#undef ERROR`n#endif`n#ifdef VERBOSE`n#undef VERBOSE`n#endif") `
-            -FallbackNote 'falling back to inline #undef insertion' `
-            -WarnMessage "tunable.h: tuning_context include anchor not found; LOGS_DEFAULT(ERROR) will fail as Severity::k0. Verify $(Join-Path $SourceDir 'onnxruntime\core\framework\tunable.h')."
-
-        # sccache's nvcc decomposition can drop HAS_SM80_OR_LATER in the host pass, and we always target sm80+.
-        $null = Invoke-OrtRegexPatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\005-xqa-host-stub-sccache.patch') -SourceDir $SourceDir `
-            -RelativePath 'onnxruntime\contrib_ops\cuda\bert\xqa\xqa_impl_gen.cuh' -Pattern '#elif defined\(HAS_SM80_OR_LATER\) \|\| !defined\(__CUDACC__\)' `
-            -Replacement '#else' -FallbackNote 'falling back to inline guard rewrite' `
-            -WarnMessage "xqa_impl_gen.cuh: host-stub guard anchor not found; XQA host stubs may fail as C2039 smemSize/kernelType. Verify $(Join-Path $SourceDir 'onnxruntime\contrib_ops\cuda\bert\xqa\xqa_impl_gen.cuh')."
-
-        # Undefined fused_moe/QkvToContext symbols point at the mozilla/sccache#2811 series, not at a bare-nvcc exception.
-
-            # clang-cl rejects the `and`/`or`/`not` keyword alternatives; .patch first, Edit-CppKeywordAlternatives on drift.
-            $null = Invoke-SourcePatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\001-softmax-clangcl-keywords.patch') -SourceDir $SourceDir `
-                -FallbackNote 'falling back to keyword-alternatives in softmax sources' `
-                -Fallback {
-                    foreach ($sf in @('softmax.cc', 'softmax.h')) {
-                        $sfp = Join-Path $SourceDir 'onnxruntime\core\providers\cuda\math' $sf
-                        if (Test-Path $sfp) { Edit-CppKeywordAlternatives -Path $sfp }
-                    }
-                    $true
-                }
 
         # The plugin replaces the in-tree CUDA EP under the same DLL and EP name; TensorRT is its own plugin stage.
         $gpuArgs += '-Donnxruntime_USE_CUDA=ON', '-Donnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON', '-Donnxruntime_USE_TENSORRT=OFF'
-        # nvcc's host is MSVC cl.exe, as nvcc rejects clang-cl; /wd4067 is ORT-specific.
-        $gpuArgs += Get-NvccCudaCmakeArgs -CudaRoot $cudaRoot -CudaStandard '17' -ExtraCudaFlags '-Xcompiler=/wd4067'
+        # nvcc's host is MSVC cl.exe, as nvcc rejects clang-cl.
+        $gpuArgs += Get-NvccCudaCmakeArgs -CudaRoot $cudaRoot -CudaStandard '17'
         $cudnnLibDir = Get-CudnnLibraryDir -CudnnRoot $cudnnRoot
         if (-not $cudnnLibDir) {
             throw "ONNX: cuDNN import lib dir not found under $cudnnRoot (lib\x64 natively, lib\arm64 on the cross lane) -- refusing to configure a CUDA build with no cuDNN."

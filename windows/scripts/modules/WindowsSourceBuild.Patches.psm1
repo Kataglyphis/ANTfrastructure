@@ -10,19 +10,6 @@ Set-StrictMode -Version Latest
 $sharedPath = Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1'
 Import-Module $sharedPath -ErrorAction Stop
 
-function Edit-CppKeywordAlternatives {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-    if (Edit-SourceFile -Path $Path -Quiet -Transform {
-            param($content)
-            $content -replace '\bor\b', '||' -replace '\band\b', '&&' -replace '\bnot\b', '!'
-        }) {
-        Write-Host "Patched keyword alternatives in: $Path"
-    }
-}
-
 function Update-NinjaFile {
     param(
         [Parameter(Mandatory)]
@@ -499,7 +486,6 @@ function Edit-SourceFile {
 
 Export-ModuleMember -Function @(
     'Invoke-OnnxDmlClangClPatch',
-    'Edit-CppKeywordAlternatives',
     'Update-NinjaFile',
     'Invoke-SourcePatch',
     'Invoke-RequiredSourcePatch', 'Invoke-SourcePatchWithFallback',

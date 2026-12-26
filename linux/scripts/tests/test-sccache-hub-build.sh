@@ -3,7 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-# test-deps: shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch
+# test-deps: shared/upstream/sccache/patches/0001-emcc-version-in-key.patch shared/upstream/sccache/patches/0002-emcc-separate-setting.patch shared/upstream/sccache/patches/0003-emcc-env-in-key.patch
 
 ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 PATCHES="${ROOT}/shared/upstream/sccache/patches"
@@ -36,32 +36,16 @@ for i in "${!patch_files[@]}"; do
   t_assert_contains "${words}" "-${id_words[$i]:-<none>}-" "label word $((i + 1)) names ${patch_files[$i]}"
 done
 
-t_case "-iwithsysroot is a clang preprocessor path argument, so its directory is part of the cache key"
-IWS="$(grep -l -e '-iwithsysroot' "${PATCHES}"/*.patch | head -n 1)"
-t_assert_contains "${IWS}" "iwithsysroot"
-t_assert_contains "$(grep -e '^+ *take_arg!("-iwithsysroot"' "${IWS}")" "PathBuf, CanBeSeparated, PreprocessorArgumentPath"
-t_assert_contains "$(grep -e '^+++ ' "${IWS}")" "src/compiler/clang.rs"
-t_assert_contains "$(grep -e '^+ *fn test_iwithsysroot' "${IWS}")" "test_iwithsysroot"
-
-t_case "clang gets no -fdiagnostics-color on a plain assembler input unless asked, so emcc's -Werror .s builds pass"
-ASM="$(grep -l -e 'test_compile_plain_assembler_no_color' "${PATCHES}"/*.patch | head -n 1)"
-t_assert_contains "${ASM}" "plainasm"
-t_assert_contains "$(grep -e '^+++ ' "${ASM}")" "src/compiler/gcc.rs"
-t_assert_contains "$(grep -e '^+ *ColorMode::Auto =>' "${ASM}")" "parsed_args.language != Language::Assembler"
-t_assert_contains "$(grep -e '^+ *ColorMode::On =>' "${ASM}")" "true"
-
-t_case "sccache in front of em++: detection never hands the server's start-up variables to a nested sccache, and emcc keys as itself"
-EMCC="$(grep -l -e 'test_detect_compiler_kind_emcc' "${PATCHES}"/*.patch | head -n 1)"
-t_assert_contains "${EMCC}" "emcc"
-t_assert_contains "$(grep -e '^+ *&\["SCCACHE_START_SERVER", "SCCACHE_STARTUP_NOTIFY"\]' "${EMCC}")" "SCCACHE_START_SERVER"
-t_assert_contains "$(grep -e '^+ *\.filter(|(k, _)| !SERVER_ONLY_ENV_VARS' "${EMCC}")" "SERVER_ONLY_ENV_VARS"
-t_assert_eq 4 "$(grep -c -e '^+ *let mut cmd = new_detection_command(' "${EMCC}")" "the -E probe, both assembler probes and MSVC's -showIncludes probe"
-t_assert_contains "$(grep -e '^+ *| "em++"' "${EMCC}")" "em++"
-t_assert_contains "$(grep -e '^+compiler_id=em++' "${EMCC}")" "em++"
-t_assert_contains "$(grep -e '^+ *"{} emscripten-{}",' "${EMCC}")" "emscripten-"
-t_assert_contains "$(grep -e '^+ *take_arg!("-s",' "${EMCC}")" "OsString, CanBeSeparated, PassThrough"
-t_assert_contains "$(grep -e '^+ *"EMCC_CFLAGS",' "${EMCC}")" "EMCC_CFLAGS"
-t_assert_contains "$(grep -e '^+ *fn test_detection_env_drops_server_only_vars' "${EMCC}")" "test_detection_env"
+t_case "each of the three emcc fixes is in its patch, code and test"
+VERSION="${PATCHES}/0001-emcc-version-in-key.patch"
+t_assert_contains "$(grep -e '^+compiler_version=__VERSION__ ' "${VERSION}")" "__EMSCRIPTEN_major__.__EMSCRIPTEN_minor__.__EMSCRIPTEN_tiny__"
+t_assert_contains "$(grep -e '^+fn test_emscripten_version_affects_cache' "${VERSION}")" "test_emscripten_version"
+SETTING="${PATCHES}/0002-emcc-separate-setting.patch"
+t_assert_contains "$(grep -e '^+ *&join_emcc_settings(arguments),' "${SETTING}")" "join_emcc_settings"
+t_assert_contains "$(grep -e '^+ *fn test_emcc_separate_setting' "${SETTING}")" "test_emcc_separate"
+ENV_KEY="${PATCHES}/0003-emcc-env-in-key.patch"
+t_assert_eq 2 "$(grep -c -e '^+ *"EMCC_CFLAGS",' "${ENV_KEY}")" "both cache keys hash EMCC_CFLAGS"
+t_assert_eq 1 "$(grep -c -e '^+ *"EMCC_STRICT",' "${ENV_KEY}")" "the preprocessor cache key hashes EMCC_STRICT"
 
 t_case "the Linux images install exactly this build: the hub's release base, at SCCACHE_BUILD_ID"
 t_assert_eq "https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v" "${SCCACHE_LINUX_DOWNLOAD_BASE:-}" "the Linux base is the hub's releases"

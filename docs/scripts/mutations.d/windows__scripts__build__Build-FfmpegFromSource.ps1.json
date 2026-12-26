@@ -126,5 +126,13 @@
   "replace": "if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "A configure that stops writing the line must fail here, not fall back to MSVC's tools."
+ },
+ {
+  "id": "windows-lane.ffmpeg-version-files",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "\nSet-FfmpegVersionFiles -FfmpegVersion $FfmpegVersion -srcDir $srcDir\n",
+  "replace": "\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegInstall.Tests.ps1 -ResultFile logs/test-results/ffmpeg-version-mutation.json",
+  "why": "Without the files every .pc says `Version: ..`, and only an hour-long image build shows it."
  }
 ]
