@@ -1,16 +1,4 @@
 {
- "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh": {
-  "baseline": 1.59,
-  "per_entry": 1.59
- },
- "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh": {
-  "baseline": 4.98,
-  "per_entry": 8.61
- },
- "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh": {
-  "baseline": 14.13,
-  "per_entry": 12.6
- },
  "bash linux/scripts/01-core/verify-arg-consistency.sh": {
   "baseline": 1.02,
   "per_entry": 0.93
@@ -4031,29 +4019,21 @@
   "baseline": 17.56,
   "per_entry": 2.89
  },
+ "env LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh": {
+  "baseline": 1.59,
+  "per_entry": 1.59
+ },
  "env LC_ALL=en_US.UTF-8 bash linux/scripts/tests/test-clang-job-policy.sh": {
   "baseline": 0.56,
   "per_entry": 0.64
  },
- "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json": {
-  "baseline": 19.29,
-  "per_entry": 12.91
+ "env SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh": {
+  "baseline": 4.98,
+  "per_entry": 8.61
  },
- "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json": {
-  "baseline": 5.98,
-  "per_entry": 41.28
- },
- "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json": {
-  "baseline": 2.25,
-  "per_entry": 2.47
- },
- "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.VhdxTable.Tests.ps1 -ResultFile logs/code-quality/vhdx-table-mutation.json": {
-  "baseline": 19.12,
-  "per_entry": 15.29
- },
- "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json": {
-  "baseline": 2.37,
-  "per_entry": 2.2
+ "env SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh": {
+  "baseline": 14.13,
+  "per_entry": 12.6
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1": {
   "baseline": 1.54,

@@ -34,10 +34,42 @@
  {
   "id": "packaging.gpu-hand-run-amd-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": " and WSL.exists():\n        raise",
-  "replace": " and WSL.is_dir():\n        raise",
-  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_machine_that_cannot_prove_the_package_is_refused_first",
-  "why": "an RX 9070 XT hangs at its first copy to the card under WSL, and the run never ends"
+  "find": "        run_limited(command, root, {**os.environ, **chosen}, CARD_TIMEOUT)\n",
+  "replace": "        pass\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download",
+  "why": "without the fixed librocdxg the card hangs at its first copy, and the whole check would hang with it for hours"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-hang-named",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        raise ValueError(f\"{card.name} hangs: one HIP copy took over {CARD_TIMEOUT} seconds. {cure}\") from error\n",
+  "replace": "        raise\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download",
+  "why": "a hang must name the library that cures it"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-chosen-card",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"ROCR_VISIBLE_DEVICES\": str(card.index)}",
+  "replace": "\"ROCR_VISIBLE_DEVICES\": \"0\"}",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_card_that_answers_still_needs_the_whole_check",
+  "why": "WSL lists the processor's own GPU first, and the receipt would be about that"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-image",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{variant.image_tag}",
+  "replace": "latest",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
+  "why": "the plain image has no HIP and no MIGraphX"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-check-sees-the-card",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "*VISIBLE.values(), \"ROCR_VISIBLE_DEVICES\", ",
+  "replace": "*VISIBLE.values(), ",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_sees_the_card_that_the_copy_reached",
+  "why": "the check in the image would see the processor's own GPU as well"
  },
  {
   "id": "packaging.gpu-hand-run-own-hub",
@@ -58,8 +90,8 @@
  {
   "id": "packaging.gpu-hand-run-chosen-gpu-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "(\"GPU_\", \"CUDA_VISIBLE_\")",
-  "replace": "(\"GPU_\",)",
+  "find": "HANDED = (*JOB, *VISIBLE.values(), ",
+  "replace": "HANDED = (*JOB, ",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
   "why": "under WSL only the named variables reach the image, so the choice would be lost"
  },
@@ -98,8 +130,8 @@
  {
   "id": "packaging.gpu-hand-run-no-token-wsl",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "name in JOB or name.startswith((\"GPU_\"",
-  "replace": "name.startswith((\"GITHUB_\", \"GPU_\"",
+  "find": "if name in HANDED or name",
+  "replace": "if name in HANDED or name.startswith(\"GITHUB_\") or name",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
   "why": "under WSL every variable of a job, and any token among them, would go into the container"
  },
@@ -158,5 +190,85 @@
   "replace": "\".nameWithOwner\")",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_linux_files_a_receipt_for_exactly_the_checked_bytes",
   "why": "with --root, gh would look for a repository in the folder where the command was typed"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-whole-copy",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        copied = Path(part) / \"libraries\"\n        copied.mkdir()\n",
+  "replace": "        copied = folder\n        copied.mkdir()\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_libraries_of_cuda_are_copied_once_and_only_whole",
+  "why": "half a copy would count at the next start, and the package would fail for a library that is missing"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-image",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    image = vendor_image(variant)\n",
+  "replace": "    image = image_reference()\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_libraries_of_cuda_are_copied_once_and_only_whole",
+  "why": "only the NVIDIA image holds CUDA and cuDNN"
+ },
+ {
+  "id": "packaging.gpu-hand-run-cuda-before-download",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        copy_cuda(package.variant)\n    host_of(package.variant)\n",
+  "replace": "        copy_cuda(package.variant)\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
+  "why": "a run without the libraries would download gigabytes first"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-false-hang",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"-e\", \"ROCR_DISABLE_WAIT_TIMEOUT=1\", ",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
+  "why": "ROCm 10.2 ends a healthy run whose model compiles after an idle half minute"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-own-runtime",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"-e\", \"ORT_DYLIB_PATH=\"",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
+  "why": "the image's ONNX Runtime would answer for the package's"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-mounted-library",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        words += [\"-v\", f\"{library}:/opt/rocm/lib/librocdxg.so.1:ro\"]\n",
+  "replace": "        pass\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
+  "why": "an image without the fix could not be used at all"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-no-processor-graphics",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "not card.processor if wanted",
+  "replace": "True if wanted",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_first_card_is_no_processor_graphics",
+  "why": "the processor's own GPU has no MIGraphX kernels, and WSL lists it first"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-pci-entry",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        mounts.append(f\"{work / 'pci'}:/sys/bus/pci/devices:ro\")\n",
+  "replace": "        pass\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_sees_the_card_that_the_copy_reached",
+  "why": "ONNX Runtime finds no AMD card under WSL without the entry"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-whole-limit",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{\"migraphx\": 4 * 3600}",
+  "replace": "{}",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_check_that_compiles_for_the_card_gets_more_time",
+  "why": "a cold compile of up to ten minutes comes twice, and longer on a busy machine"
+ },
+ {
+  "id": "packaging.gpu-hand-run-step-limit",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "{\"PROFILE_GPU_TIMEOUT\": str(STEP_TIMEOUT), **env, ",
+  "replace": "{**env, ",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_check_that_compiles_for_the_card_gets_more_time",
+  "why": "a script's own shorter limit would end a cold compile"
  }
 ]

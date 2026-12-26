@@ -169,4 +169,19 @@ t_assert_eq "$(printf '%s\n' /opt/rocm/{core-10.1/lib,extras-10/lib,lib})" "$(_p
   "the plugin MIGraphX EP (libmigraphx-ep.so) needs libmigraphx_c.so.3 at run time; the ASAN libraries are preloaded by hand"
 rm -rf "${_RT}"
 
+# test-deps: docs/linux-host-setup.md
+t_case "the host page installs the images' release: it reads the pins and names no release itself"
+_PAGE="$(cd "${TESTS_DIR}/../../.." && awk '/^### A4b/ {p = 1; next} /^### / {p = 0} p' docs/linux-host-setup.md)"
+_BASH="$(awk '/^```bash/ {p = 1; next} /^```/ {p = 0} p' <<< "${_PAGE}")"
+# _host <command>: runs it after the page's own line that reads the pins.
+_host() {
+  (cd "${TESTS_DIR}/../../.." && env -u ROCM_VERSION -u MIGRAPHX_VERSION bash -c "$(grep '^source ' <<< "${_BASH}")"$'\n'"$1" 2>&1)
+}
+t_assert_eq "amdrocm-runtime${_PINNED_ROCM} amdrocm-blas${_PINNED_ROCM}-gfx1201 amdrocm-dnn${_PINNED_ROCM}-gfx1201 $(_resolve | grep -- '-migraphx=')" \
+  "$(_host "$(sed -e ':a' -e '/\\$/{N;s/\\\n//;ba' -e '}' <<< "${_BASH}" | sed -n 's/^sudo apt install.* xvfb/echo/p')")" \
+  "MIGraphX's name and version come from the image's own rocm_packages"
+t_assert_eq "/opt/rocm/core-${_PINNED_ROCM}/lib"$'\n'"/opt/rocm/extras-${_PINNED_ROCM%%.*}/lib" \
+  "$(_host "$(grep '000-rocm.conf' <<< "${_BASH}" | sed 's/ | sudo.*//')")"
+t_assert_eq "" "$(grep -nE '(amdrocm[a-z-]*|core-|extras-|migraphx=)[0-9]' <<< "${_PAGE}")" "a release in the text stays behind at the next bump"
+
 t_summary
