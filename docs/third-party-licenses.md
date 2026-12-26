@@ -28,8 +28,8 @@ refreshed; linked destinations and linked output files refuse.
 builder's existing checksum and optional signature verification. The source archive
 is not shipped by this step. Keep corresponding sources separately.
 
-This stages two texts only. Consumers must
-still carry the texts into their packages and verify the finished payloads.
+This stages two texts only. Consumers
+carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
