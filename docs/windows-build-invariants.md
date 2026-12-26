@@ -997,10 +997,9 @@ live 2026-08-21: OxidANT's container scripts import it —
 Invoke-StevedoreBuild + rust-build/test-all — vendored into
 BeschleunigerBallett and OmniAccelerANT) plus `scripts/rust/` and
 `scripts/python/` are the shared build framework other Kataglyphis repos
-consume (this repo IS the upstream). One exception, by owner decision
-2026-10-05: `scripts/rust/Build-Windows.ps1` had no consumer and is gone.
-OxidANT owns its Windows Rust build, and the script's one shared piece,
-`Get-ANTfrastructurePin`, lives in `WindowsScripts.Shared.psm1`. Repo-internal reference audits will
+consume (this repo IS the upstream). Two unused files are gone
+by owner decision: `scripts/rust/Build-Windows.ps1` and `WindowsModuleCacheKey.Common.psm1`.
+`Get-ANTfrastructurePin` lives in `WindowsScripts.Shared.psm1`. Repo-internal reference audits will
 flag them as dead — they are library surface. Keep them lint-clean; do not
 rename exported functions without checking external consumers. Their
 build-cache cost is zero **only while every mount stays per-file** (§ A
