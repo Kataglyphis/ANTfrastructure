@@ -1,27 +1,5 @@
 [
  {
-  "id": "5",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/gstreamer",
-  "change": "the lame probe requires the library",
-  "paths": [
-   "linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch"
-  ],
-  "class": "required",
-  "importance": "a sysroot with `lame.h` but no `libmp3lame` fails at link",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "main still has it"
-  },
-  "retired_by": "GSTREAMER_VERSION at the first release with the fix",
-  "next": "test a media build without it; draft MR if it is needed",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library"
-  ]
- },
- {
   "id": "10",
   "group": "linux-gstreamer",
   "lane": "linux",

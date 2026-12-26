@@ -469,28 +469,6 @@
   ]
  },
  {
-  "id": "WN21",
-  "group": "windows-iree",
-  "lane": "windows",
-  "repo": "iree-org/iree",
-  "change": "`CleanEggInfo` of the compiler wheel no longer deletes the egg-info",
-  "paths": [
-   "windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo"
-  ],
-  "class": "workaround",
-  "importance": "the wheel build loses the egg-info it just made",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "one wheel build runs egg_info once; not reproducible outside"
-  },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "drop it after an IREE wheel build without it",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn21"
-  ]
- },
- {
   "id": "WN22",
   "group": "windows-iree",
   "lane": "windows",
@@ -576,16 +554,16 @@
    "windows/scripts/build/Build-IreeFromSource.ps1::-DLLVM_ENABLE_DIA_SDK=OFF"
   ],
   "class": "workaround",
-  "importance": "lld-link misses `__udivti3`; DIA dies on `atlbase.h`",
+  "importance": "lld-link misses `__udivti3` in `iree-profile.exe`; DIA dies on `atlbase.h`",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "the `__udivti3` half is an IREE defect; the DIA half is local"
+   "note": "covers `__udivti3`; the DIA half is local"
   },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "build once without the linker flags, then a two-line IREE PR",
+  "retired_by": "IREE_VERSION at a release with the fix; the DIA half never",
+  "next": "open the two-line PR in `windows/upstream`, then drop the linker flags",
   "evidence": [
-   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+   "docs/upstream-windows-opencv-iree.md#wn25"
   ]
  },
  {

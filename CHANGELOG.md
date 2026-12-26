@@ -55,6 +55,30 @@
   `wasm.cmake` is part of its cache key.
 - Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
 
+## 2026-12-26 — Windows patches tried one by one
+
+- Each patch was left out of a small build in the toolchain image (clang-cl 23.1.7), not in a full media image.
+- Gone: WN21 (IREE's egg-info; both Python builds pack a correct wheel without it), WL11 (protoc's Objective-C and Rust
+  generators; protobuf 6.31.1 builds and runs them) and WM26 (graphene's `sse2=false`).
+- WM13 shrinks. Our stub `unistd.h` had switched subprojects to their Unix branch, and five POSIX defines repaired that. One
+  define remains, and the forced `io.h` is now WM46.
+- `nvcodec` is on: GStreamer decodes and encodes on NVIDIA GPUs. opus gets its SIMD code on amd64 (WM27).
+- `svtjpegxs` is on for amd64: the wrapped SVT-JPEG-XS 0.9.0 (BSD-2-Clause-Patent). 30 frames of 720p go through encoder and
+  decoder at a quarter of the size and come back within 0.03 of 255 on average.
+- WN25 stays: without it `iree-profile.exe` misses `__udivti3`. A two-line IREE fix replaces it.
+- Three drafts wait in `windows/upstream`: IREE's 128-bit division, GStreamer's flex argument, libnice's `io.h`.
+- GStreamer compiles whole for amd64. For arm64 only the four OpenSSL links fail, because the probe skips the step that finds the
+  arm64 OpenSSL.
+- Not proven: GStreamer's libav, OpenCV, ONNX and LiteRT plugins without the defines, and any image with the changes.
+
+## 2026-12-26 — Two more dead patches go
+
+- Entry 4, libcamera's libtiff dependency: v0.8.0's `cam` and `qcam` name libtiff themselves. A riscv64 cross build of
+  `cam` with DNG output links without the patch; arm64 never had it.
+- Entry 5, GStreamer's lame probe: header and library come from the same `libmp3lame-dev`, on ports too, so a sysroot with only
+  the header does not occur.
+- Not proven: a full riscv64 media image without the two.
+
 ## 2026-12-26 — Every pin moves, and the patches the new releases carry go
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.

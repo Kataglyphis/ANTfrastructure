@@ -1977,6 +1977,19 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-SVT-JPEG-XS-GStreamer-svtjpegxs-plugin-amd64-b59f957a",
+      "name": "SVT-JPEG-XS (GStreamer svtjpegxs plugin, amd64)",
+      "versionInfo": "0.9.0, per GStreamer's wrap file",
+      "downloadLocation": "https://github.com/OpenVisualCloud/SVT-JPEG-XS",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-2-Clause-Patent",
+      "licenseConcluded": "BSD-2-Clause-Patent",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-GStreamer-meson-subprojects-glib-orc-libnice-x-217f040b",
       "name": "GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …)",
       "versionInfo": "per wrap files",
@@ -3661,6 +3674,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-libvpx-GStreamer-meson-port-a83b1423"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-SVT-JPEG-XS-GStreamer-svtjpegxs-plugin-amd64-b59f957a"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

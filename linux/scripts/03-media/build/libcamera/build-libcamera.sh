@@ -23,17 +23,6 @@ case "${1:-}" in
     ;;
 esac
 
-patch_libcamera_riscv64_cross_sources() {
-  local common_meson="${LIBCAMERA_SRC}/src/apps/common/meson.build"
-
-  [ -f "${common_meson}" ] || return 0
-
-  local _apply_patch="/opt/scripts/core/apply-patch.sh"
-  local _patch_file="/opt/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch"
-  bash "${_apply_patch}" "${_patch_file}" "${LIBCAMERA_SRC}" \
-    "libcamera riscv64 cross: add libtiff to apps_lib dependencies"
-}
-
 # Upstream compiles libyuv's RVV rows only under clang; see docs/riscv64-rva23-baseline.md#libyuv-rvv
 patch_libyuv_rvv_sources() {
   local _libyuv_src="${LIBCAMERA_SRC}/subprojects/libyuv"
@@ -194,11 +183,6 @@ if cross_build_is_active; then
   fi
   if [ -n "${cross_triplet}" ] && [ -d "/usr/include/${cross_triplet}" ]; then
     append_cross_idirafter "${cross_triplet}"
-  fi
-
-  if command -v cross_target_arch >/dev/null 2>&1 && [ "$(cross_target_arch)" = "riscv64" ]; then
-    # Upstream's apps_lib uses libtiff without depending on it; see docs/upstreamable-patches.md § 4.
-    patch_libcamera_riscv64_cross_sources
   fi
 fi
 

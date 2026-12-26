@@ -46,7 +46,7 @@ comes from its workspace manifest, not from the GStreamer tag.
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
 actual checkout, matching release tag and unchanged original notice bytes. Any
-other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
+other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile keeps the GStreamer directory and a mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Original context files stay
@@ -54,8 +54,8 @@ apart from `working-context/`, the build's wrap and manifests.
 Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
 The record verifies no signature, holds no complete corresponding source and maps no
-installed binary. Use the Cargo collector for the selected dependency graph, and verify
-the texts in finished packages separately.
+installed binary. Use the Cargo collector for the dependency graph, and verify
+finished packages separately.
 
 ## Transport image source originals into a consumer
 
@@ -74,20 +74,20 @@ Supply each selected prefix together with its version. GCC uses the reviewed
 SHA512 and canonical source URL. GStreamer reuses its producer's canonical policy,
 requiring the monorepo and exactly one Rust tree. Original hashes, record identity,
 working manifests, GTK4 package identity and tracked patch hashes must agree.
-Missing, unexpected, linked, hardlinked, empty or oversized selected inputs refuse;
+Missing, unexpected, linked, empty or oversized inputs refuse;
 a patch may be empty and remains bounded at 8 MiB. Existing destinations refuse.
-All selected inputs are validated before creating the output directory.
+Validation comes before the output directory.
 
 The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
 hub layout.
 
-This transport does not authenticate producer records, associate selected binaries
+This does not authenticate producer records, associate selected binaries
 with source, preserve complete corresponding sources or collect all native and
 Cargo dependencies. The consumer selects components for its actual payload and
-checks every selected original in its finished artifact. Use the shared exact-byte
-package verifier for raw originals; the text licence verifier normalizes text.
+checks every selected original in its finished artifact. Use the exact-byte
+verifier for raw originals; the text licence verifier normalizes.
 `verify-image-source-originals.py` validates that staged record, every selected
 file's hash/size and the exact staged tree, then compares the selected raw bytes
 and the record itself with the finished artifact. Supply `--originals DIR` and
@@ -103,14 +103,13 @@ prefix option `--allow-empty-source` for its one selected member. The source-ori
 checker emits these permissions only for recorded empty GStreamer `source.patch`
 files; other selected originals must remain nonempty.
 
-Keep the source-original checker beside its stager, both Python package verifiers
-and their shared native AppImage/platform companions. A passed receipt never certifies complete binary, licence or corresponding-source closure.
+Keep the checker beside its stager, both Python package verifiers and their shared
+native AppImage/platform companions. A passed receipt never certifies complete binary, licence or source closure.
 
 ## Maintaining this list
 
-Everything between the `generated:deps-table` markers is generated. The next
-`sync_versions.py --write` undoes a hand edit. The two sections after the end
-marker are hand-written. Sources:
+The text between the `generated:deps-table` markers is generated; a hand edit there
+is lost. The two sections after it are hand-written. Sources:
 
 | File | Holds |
 |---|---|
@@ -729,6 +728,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
 | libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause, ISC |
+| SVT-JPEG-XS (GStreamer svtjpegxs plugin, amd64) | 0.9.0, per GStreamer's wrap file | [github.com/OpenVisualCloud/SVT-JPEG-XS](https://github.com/OpenVisualCloud/SVT-JPEG-XS) | BSD-2-Clause Plus Patent |
 | GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) | per wrap files | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ / GPL (x264) / BSD (openh264) |
 | GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
 | Rust crates linked into gstrswebrtc.dll and gstrsrtp.dll (gstreamer-rs, gtk-rs-core, tokio, rustls, ring, …) | pinned by gst-plugins-rs's Cargo.lock at the GStreamer tag | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MIT / Apache 2.0 / ISC / BSD / Unicode-3.0 / CDLA-Permissive-2.0 (per crate, 337 crates on 2026-10-05) |

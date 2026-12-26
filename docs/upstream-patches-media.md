@@ -16,7 +16,6 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [4](#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it) | libcamera/libcamera | apps_lib declares its libtiff dependency | `linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch` | required | nothing in our build; only `lc-compliance` lacks libtiff, and the cross build has it off | not-filed; master still lacks it | LIBCAMERA_VERSION at the first release listing libtiff in apps_lib | test a riscv64 build without it |
 | [16](#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream) | libyuv/libyuv | libyuv's RVV rows build with GCC, not only clang | `linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::patch_libyuv_rvv_sources` | required | a GCC riscv64 build references RVV rows that compiled to nothing | fixed-upstream; libcamera's libyuv.wrap still pins the old revision | LIBCAMERA_VERSION once its libyuv.wrap passes the fix | ask libcamera to bump the wrap |
 | [63](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | ORT and TensorFlow paths passed through --extra-* | `linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime` | workaround | configure's bare require misses the chain's ONNX Runtime; the TensorFlow half is off by default | filed; [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495) open; someone else's PR, ORT part only | FFMPEG_VERSION at the first release with PR 26495 | test or comment on PR 26495 |
 | [64](#64-libvpl-cxx_lib-is-never-set) | intel/libvpl | CXX_LIB set to -lstdc++ for vpl.pc | `linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++` | workaround | a static link through vpl.pc misses -lstdc++ | filed; [intel/libvpl#200](https://github.com/intel/libvpl/issues/200) open, [intel/libvpl#197](https://github.com/intel/libvpl/issues/197) open | LIBVPL_VERSION at the release that sets CXX_LIB | address review feedback |
@@ -31,29 +30,6 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 | [98](#97-and-98-flet-and-python-build-standalone) | astral-sh/python-build-standalone | Tcl and Tk build-host run paths scrubbed | `linux/scripts/06-packaging/python-app-bundle.sh::python-relocate.py" scrub`, `linux/scripts/06-packaging/python-relocate.py::def scrub` | workaround | Tcl and Tk carry the build host's /tools/deps/lib as RUNPATH | filed; [astral-sh/python-build-standalone#805](https://github.com/astral-sh/python-build-standalone/issues/805) open | n/a: uv picks the standalone build; drop when #805 ships | watch #805 |
 
 <!-- generated:patch-register.linux-media:end -->
-
-## 4. libcamera: `apps_lib` uses libtiff but does not depend on it
-
-`linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, applied by
-`03-media/build/libcamera/build-libcamera.sh`.
-
-One line in `src/apps/common/meson.build` adds `libtiff` to the `dependencies` of the `apps_lib`
-static library. Upstream compiles `dng_writer.cpp` into `apps_lib` whenever libtiff is found, but
-never declares the dependency, so a consumer of the static library fails to link. The defect does not
-depend on the architecture. It is masked wherever the linker pulls libtiff in for another reason.
-
-```
-apps: add libtiff to apps_lib dependencies
-
-apps_lib compiles dng_writer.cpp whenever libtiff is found, but does not list
-libtiff in its dependencies. Linking against the static library then fails on
-the TIFF* symbols. It only builds where the linker happens to pull libtiff in
-for some other reason.
-```
-
-libcamera reviews on its mailing list. Checked upstream: `apps_lib` still lists neither libtiff nor
-libevent in `dependencies`, and nothing competes on patchwork
-([`meson.build:18`](https://git.libcamera.org/libcamera/libcamera.git/tree/src/apps/common/meson.build?id=8b48f90#n18)).
 
 ## 16. libyuv: the RVV rows are clang-gated (fixed upstream)
 

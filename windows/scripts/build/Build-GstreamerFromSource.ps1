@@ -458,18 +458,9 @@ Switch-BuildPhase '5. wrap prefetch + meson fixups'
 
 function Initialize-GstCompatibilityHeaders {
     param([string]$gstSrcDir)
-# ---- 5b. create stub unistd.h + fixed intrin.h for platform compat ----
+# ---- 5b. the io.h shim the cross lane force-includes ----
     $stubDir = Join-Path $env:TEMP_DIR 'includes'
     if (-not (Test-Path $stubDir)) { New-Item -Path $stubDir -ItemType Directory -Force | Out-Null }
-    # unistd.h: flex/bison generated files + POSIX compat on Windows
-    $stubFile = Join-Path $stubDir 'unistd.h'
-    if (-not (Test-Path $stubFile)) {
-        '#pragma once
-int _isatty(int);
-#define isatty _isatty
-#define fileno _fileno' | Out-File -FilePath $stubFile -Encoding ASCII
-        log "Created stub unistd.h at $stubFile"
-    }
     # Instead of a bare -FIio.h on cross: meson hands c_args to aarch64 .S files too, which cannot parse a C header.
     $ioShim = Join-Path $stubDir 'gst-io-shim.h'
     if (-not (Test-Path $ioShim)) {
@@ -790,7 +781,7 @@ $mesonCrossArgs = @('--cross-file', $crossFile, '--native-file', $nativeFile)
 
 function Get-GstMesonSetupArgs {
     param([string]$resolvedBuildDir, [string]$gstSrcDir, [string]$resolvedInstallDir, [string]$gstCrossArg, [string]$linkArgElems, [object[]]$requiredPlugins, $gpuEnv, [string[]]$mesonCrossArgs, [string[]]$MesonSetupArgs)
-# amd64 keeps the literal '-FIio.h' so its configure command line is byte-identical.
+    # Never add a stub unistd.h: it switches every subproject to its Unix branch (docs/upstream-windows-media.md, WM13).
     $ioFI = if ($script:GstCross) { '-FIgst-io-shim.h' } else { '-FIio.h' }
     # The amd64 floor (CON265); empty on arm64.
     $gstIsaArg = Get-WindowsTargetSimdFlags -Arch $script:GstTargetArch
@@ -818,26 +809,25 @@ function Get-GstMesonSetupArgs {
         '-Drtsp_server=enabled',
         '-Dtools=enabled',
         # tflite's has_header probe uses the C compiler for C++ sources; -Wno-undef: graphene tests __GNUC__ under -Werror; -fcommon: see docs/windows-builds.md § libffi's type exports.
-        "-Dc_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -Disatty=_isatty -Dfileno=_fileno -Dclose=_close -Dwrite=_write -DSTDOUT_FILENO=1 -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-undef -fcommon$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
+        "-Dc_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -DYY_NO_UNISTD_H -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-undef -fcommon$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
         "-Dcpp_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
         # mediafoundation (mfvideosrc) is what the Rust capture path uses; it needs the GUID libs above.
         '-Dgst-plugins-bad:mediafoundation=enabled',
         # wasapi v1 needs Core Audio GUIDs no SDK import lib carries; wasapi2 is built by default.
         '-Dgst-plugins-bad:wasapi=disabled',
-        # graphene's MSVC path calls SSE4.1 intrinsics without a target-feature guard, which clang-cl refuses.
-        '-Dgraphene:sse2=false',
-        # SVT-JPEG-XS does not compile under clang-cl.
-        '-Dgst-plugins-bad:svtjpegxs=disabled',
+        # x86-64 only. Its own c_args keep our ISA floor from overriding its AVX-512 flags (docs/upstream-windows-media.md#wm17).
+        "-Dgst-plugins-bad:svtjpegxs=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
+        '-Dsvtjpegxs:c_args=-fcommon',
         # cairo's win32 backend crashes clang-cl (LLVM 22), and cairo has no option to drop it, so every cairo requester is off.
         '-Dgst-plugins-good:cairo=disabled',
         '-Dgst-plugins-base:pango=disabled',
         '-Dgst-plugins-bad:analyticsoverlay=disabled',
         '-Dgst-plugins-bad:rsvg=disabled',
         '-Dgst-plugins-bad:ttml=disabled',
-        # x86 crashes clang-cl and aarch64 RTCD needs MSVC's __emit; intrinsics=enabled + rtcd=disabled is the recipe (docs/windows-cross-builds.md).
-        '-Dopus:intrinsics=disabled',
-        # gstnvdecoder.cpp needs gst-d3d11 headers clang-cl cannot find; the CUDA gst-lib is detected separately.
-        '-Dgst-plugins-bad:nvcodec=disabled',
+        # The ISA floor presumes SIMD, so no run-time detection; arm64 stays scalar until a device run (docs/windows-cross-builds.md).
+        "-Dopus:intrinsics=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
+        '-Dopus:rtcd=disabled',
+        '-Dgst-plugins-bad:nvcodec=enabled',
         # Wayland is Linux-only; without this, meson's wayland fallback logs ERROR: on Windows.
         '-Dgst-plugins-bad:wayland=disabled',
         # vulkan-windowing=auto still looks up wayland-protocols; x11 is the one value that skips that lookup.

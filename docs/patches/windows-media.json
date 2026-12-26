@@ -266,21 +266,43 @@
   "group": "windows-gstreamer",
   "lane": "windows",
   "repo": "gstreamer/gstreamer",
-  "change": "`-FIio.h`, POSIX-to-CRT defines, a stub `unistd.h`",
+  "change": "flex told not to include `unistd.h`: `-DYY_NO_UNISTD_H`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-DYY_NO_UNISTD_H"
+  ],
+  "class": "required",
+  "importance": "the generated parser fails on a missing `unistd.h`: flex gets `--nounistd` only under cl.exe",
+  "status": {
+   "state": "draft-ready",
+   "refs": [],
+   "note": "no MR covers it"
+  },
+  "retired_by": "GSTREAMER_VERSION at a release with the fix",
+  "next": "the owner sends the patch in `windows/upstream`",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm13"
+  ]
+ },
+ {
+  "id": "WM46",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "libnice/libnice",
+  "change": "`io.h` force-included, through a shim on arm64",
   "paths": [
    "windows/scripts/build/Build-GstreamerFromSource.ps1::Initialize-GstCompatibilityHeaders",
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Disatty=_isatty"
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-FIio.h"
   ],
-  "class": "workaround",
-  "importance": "flex gets `--nounistd` only under cl.exe, so clang-cl needs a `unistd.h`",
+  "class": "required",
+  "importance": "libnice's `stund.c` calls an undeclared `_close`",
   "status": {
-   "state": "wont-file",
+   "state": "draft-ready",
    "refs": []
   },
-  "retired_by": "n/a: local choice",
-  "next": "keep the stub; test a build without the defines",
+  "retired_by": "GSTREAMER_VERSION at a release whose libnice wrap has the fix",
+  "next": "the owner sends the patch in `windows/upstream`",
   "evidence": [
-   "docs/upstream-windows-media.md#gstreamergstreamer"
+   "docs/upstream-windows-media.md#wm46"
   ]
  },
  {
@@ -352,21 +374,22 @@
   "id": "WM17",
   "group": "windows-gstreamer",
   "lane": "windows",
-  "repo": "llvm/llvm-project",
-  "change": "`wasapi`, `cairo` and five more plugins disabled",
+  "repo": "cairo/cairo",
+  "change": "`wasapi` and the cairo users disabled, SVT-JPEG-XS without our ISA floor",
   "paths": [
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:wasapi=disabled",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dsvtjpegxs:c_args=-fcommon",
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled"
   ],
   "class": "workaround",
-  "importance": "each fails under clang-cl; cairo 1.18.4 breaks clang's headers",
+  "importance": "wasapi misses its GUIDs, our ISA floor overrides SVT-JPEG-XS' AVX-512 flags; cairo 1.18.4 breaks clang's headers",
   "status": {
    "state": "not-filed",
    "refs": [],
    "note": "cairo: fixed in 1.18.6 (cairo!612), GStreamer wraps 1.18.4"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "re-test the other plugins on LLVM 23, reduce, file",
+  "next": "take cairo 1.18.6 once GStreamer wraps it",
   "evidence": [
    "docs/upstream-windows-media.md#wm17"
   ]
@@ -554,51 +577,25 @@
   ]
  },
  {
-  "id": "WM26",
-  "group": "windows-meson-ports",
-  "lane": "windows",
-  "repo": "ebassi/graphene",
-  "change": "`graphene:sse2=false`",
-  "paths": [
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgraphene:sse2=false"
-  ],
-  "class": "workaround",
-  "importance": "unproven: SSE intrinsics on aarch64",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "ebassi/graphene#292",
-     "upstream": "open"
-    }
-   ],
-   "note": "clang-cl was assumed to have SSE4.1"
-  },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "address review feedback",
-  "evidence": [
-   "docs/upstream-windows-media.md#wm26"
-  ]
- },
- {
   "id": "WM27",
   "group": "windows-meson-ports",
   "lane": "windows",
   "repo": "xiph/opus",
-  "change": "`opus:intrinsics=disabled`",
+  "change": "`opus:intrinsics=disabled` on arm64; `opus:rtcd=disabled`",
   "paths": [
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dopus:intrinsics=disabled"
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dopus:intrinsics=",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dopus:rtcd=disabled"
   ],
   "class": "workaround",
-  "importance": "x86 crashes clang-cl; aarch64 RTCD needs MSVC's `__emit`",
+  "importance": "run-time detection needs MSVC's `__emit` on aarch64; arm64 opus runs scalar",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "test `intrinsics=enabled` with `rtcd=disabled`; Opus runs scalar today",
+  "next": "enable arm64 after a test on a Windows arm64 device",
   "evidence": [
-   "docs/upstream-windows-media.md#meson-subprojects-and-ports"
+   "docs/upstream-windows-media.md#wm27"
   ]
  },
  {

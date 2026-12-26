@@ -61,18 +61,6 @@ Describe 'Shared source patch consumers' {
             }
         }
     }
-
-    It 'keeps IREE egg-info files across repeated configure passes without warning on a no-op' {
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Build-IreeFromSource.ps1' -FunctionName Edit-IreeCleanEggInfo)
-        Invoke-InTestDir { param($dir)
-            $null = New-Item -ItemType Directory -Path (Join-Path $dir 'compiler')
-            [IO.File]::WriteAllText((Join-Path $dir 'compiler/setup.py'), 'shutil.rmtree(d, ignore_errors=True)')
-            $records = @(& { Edit-IreeCleanEggInfo -BuildDir $dir } *>&1)
-            Assert-Equal 1 $records.Count
-            Assert-Equal 'print(f"kataglyphis: keeping fresh egg-info {d}")' ([IO.File]::ReadAllText((Join-Path $dir 'compiler/setup.py')))
-            Assert-Equal 0 @(& { Edit-IreeCleanEggInfo -BuildDir $dir } *>&1).Count
-        }
-    }
 }
 
 Describe 'GStreamer OpenCV 5 source transformation' {
