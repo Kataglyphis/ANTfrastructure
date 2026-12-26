@@ -928,26 +928,26 @@ update`. The arches run side by side.
 
 ### A failed arch re-runs alone
 
-A child is judged by **what built it**, not by the run that pushed it. So a rerun for one failed arch
-does not rebuild and upload the others:
+A child is judged by what built it, so a rerun for one failed arch does not rebuild the others:
 
 - **The build key.** Each wrapper carries `org.kataglyphis.build-key` beside its run-id: a sha256 over
   every build-context file `Dockerfile.base`, `Dockerfile.package` and `Dockerfile.torch` bind-mount
   or `COPY` (listed by `linux/scripts/runtime-build-key.py`), `versions.env` and `tool-pins.env`, the
   arch's forwarded version args, the **digest** of its android parent and of riscv64's flutter image,
   and the wrapper knobs in `lib-runtime-reuse.sh` (`APP_REF` resolved to a commit, `BUILD_TYPE`, the
-  GPU pair, the wheels delivery, …). The helper fails closed: a source with a variable, a glob, a
-  whole-context bind or a missing file gives no key, and an arch without a key is never reused.
+  GPU pair, the wheels delivery, …). A source with a variable, a glob,
+  a whole-context bind or a missing file gives no key, and an arch without a key is never reused.
 - **The plan.** `build-runtime-manifest.sh` reads the published index first. A published arch
-  outside `--target-arches` joins this run's index only when its wrapper tag's key equals the key
-  this run computes for it; otherwise it is reported `stale` and the completeness gate refuses.
+  outside `--target-arches` joins this run's index only when its key equals the one
+  this run computes; otherwise it is `stale` and the completeness gate refuses.
   So `--target-arches riscv64 --from-stage runtime` completes a 3-arch `:latest` whose amd64 and
   arm64 children still match.
-- **Every gate reads every child.** Each reused child is pulled by its digest under its wrapper tag
-  after the build loop; the content gate, the boot smoke and the image-env gate run over it as over a
-  built one. Just before the index, `runtime_reuse_recheck` re-reads its key and digest from the
-  registry and refuses one that moved. The index lists it by that digest, never by its tag. The
+- **Every gate reads every child.** Each reused child is pulled by digest after the build
+  loop, and the content gate, the boot smoke and the image-env gate run over it. Just before the index, `runtime_reuse_recheck` re-reads its key and digest from the
+  registry and refuses one that moved. The index lists digests, never tags. The
   coherence gate still requires one run-id across the children this run built.
+- **Within one arch.** A rerun with the same `CROSS_RUN_ID` goes on from the package image the
+  stopped run finished, if both name the same android digest. `RUNTIME_NO_CACHE=1` builds it again.
 - **What it does not do.** A `--manifest-only` repair and a dry run never add older children. An
   upstream input that is not pinned (an apt update since the earlier build) is not in the key, so a
   reused child can carry an older package set than the rebuilt one; set `RUNTIME_REUSE_CHILDREN=0` to

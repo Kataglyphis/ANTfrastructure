@@ -13,6 +13,7 @@ GPUR HIP_PATH <unset>
 GPUR PATHROCM no
 GPUR ROCMDIR /opt/rocm
 GPUR HIPVERSION 7.16.26385-0000000
+GPUR ROCMCORE /opt/rocm
 GPUR HIPROCMPATH ${SDK}
 GPUR HIPCLANG ${SDK}/lib/llvm/bin
 GPUR HIPCC fail ld.lld: error: cannot open ${SDK}/lib/libamdhip64.so: No such file or directory
@@ -26,7 +27,8 @@ GPUR HIP_PATH /opt/rocm
 GPUR PATHROCM yes
 GPUR ROCMDIR /opt/rocm
 GPUR HIPVERSION 7.16.26385-0000000
-GPUR HIPROCMPATH /opt/rocm
+GPUR ROCMCORE /opt/rocm/core-10.1
+GPUR HIPROCMPATH /opt/rocm/core-10.1
 GPUR HIPCLANG /opt/rocm/core-10.1/lib/llvm/bin
 GPUR HIPCC ok
 GPUR MGXEP_ROOT /usr/local/lib/onnxruntime-ep-amdgpu
@@ -133,6 +135,10 @@ _finds rocm "${ROCM_FIXED}" 's/^GPUR ENABLE false true false$/GPUR ENABLE false 
   "BAD a non-rocm image advertises ORT_AMDGPU_EP_ROOT='/usr/local/lib/onnxruntime-ep-amdgpu'"
 
 t_case "each rocm root and tool is judged on its own"
+_finds rocm "${ROCM_FIXED}" 's|^GPUR HIPROCMPATH .*|GPUR HIPROCMPATH /opt/rocm/core-9.9|' "BAD the hipconfig on PATH names '/opt/rocm/core-9.9', not /opt/rocm"
+_finds rocm "${ROCM_FIXED}" 's|^GPUR ROCMCORE .*|GPUR ROCMCORE /usr|; s|^GPUR HIPROCMPATH .*|GPUR HIPROCMPATH /usr|' "BAD /opt/rocm/bin is in '/usr', not in /opt/rocm"
+_flat="$(_rocm "$(_edit "${ROCM_FIXED}" 's|/opt/rocm/core-10.1$|/opt/rocm|')")"
+t_assert_eq 0 "$(_bad "${_flat}")" "a ROCm without a core directory passes too: ${_flat}"
 _finds rocm "${ROCM_FIXED}" 's|^GPUR HIP_PATH .*|GPUR HIP_PATH /opt/rocm-10.1|' "BAD HIP_PATH is '/opt/rocm-10.1'"
 _finds rocm "${ROCM_FIXED}" 's|^GPUR ROCMDIR .*|GPUR ROCMDIR <absent>|' "BAD ENABLE_AMD=true but the image has no /opt/rocm"
 _finds rocm "${ROCM_FIXED}" '/^GPUR HIPVERSION/d' "BAD /opt/rocm/bin/hipconfig --version printed nothing"
@@ -265,7 +271,7 @@ t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/check-gpu-runtime.sh
 
 t_case "the probe emits every fact the verdicts read"
 p="$(gpu_runtime_probe_script)"
-for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME SMTEP_ROOT; do
+for k in ENABLE ROCM_PATH HIP_PATH PATHROCM ROCMDIR HIPVERSION ROCMCORE HIPROCMPATH HIPCLANG HIPCC LDSO TRTVER TRTRES TRTHDR TRTDEV CUDAEP_SO CUDAEP_EXPORTS CUDAEP_BRIDGE ORTINTREE ORTBUILD TRTEP_ROOT TRTEP_DEP ARCH QNNEP_ROOT QNNEP_BACKENDS OVEP_ROOT OVEP_RUNTIME SMTEP_ROOT; do
   t_assert_contains "${p}" "GPUR ${k}" "the probe prints GPUR ${k}"
 done
 for k in MGXEP QNNEP OVEP SMTEP TRTEP; do

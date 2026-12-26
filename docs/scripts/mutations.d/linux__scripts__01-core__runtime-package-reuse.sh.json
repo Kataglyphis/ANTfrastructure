@@ -1,0 +1,26 @@
+[
+ {
+  "id": "runtime-smoke.package-reuse-same-run",
+  "target": "linux/scripts/01-core/runtime-package-reuse.sh",
+  "find": "local)\" = \"${CROSS_RUN_ID}\" ]",
+  "replace": "local)\" != \"\" ]",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "a package image of another run may hold other sources"
+ },
+ {
+  "id": "runtime-smoke.package-reuse-same-android",
+  "target": "linux/scripts/01-core/runtime-package-reuse.sh",
+  "find": "\"${ANCESTRY_PARENT_DIGEST_KEY}\" local)\" = \"${pin}\" ]",
+  "replace": "\"${ANCESTRY_PARENT_DIGEST_KEY}\" local)\" != \"\" ]",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the wrapper would take its wheels from one android image and its files from another"
+ },
+ {
+  "id": "runtime-smoke.package-reuse-goes-on",
+  "target": "linux/scripts/01-core/runtime-package-reuse.sh",
+  "find": "  if _runtime_package_finished \"${arch}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "an interrupted run would build an hour of finished work again"
+ }
+]
