@@ -165,8 +165,10 @@ _cross_env="$(env RISCV64_SYSROOT="${_cross_sysroot}" \
     printf "plugins=%s\n" "${GST_PLUGIN_PATH}"
     printf "typelibs=%s\n" "${GI_TYPELIB_PATH}"
     printf "libs=%s\n" "${LD_LIBRARY_PATH}"
+    bash -c "printf \"march=%s\n\" \"\${RISCV64_CROSS_MARCH}\""
   ' _ "${LIB}" "${_tmp}/cross-pc/bin" "${_cross_llvm}")"; _rc=$?
 t_assert_eq 0 "${_rc}" "the fixture must reach the exported environment"
+t_assert_contains "${_cross_env}" "march=rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond" "CMake reads the baseline from the environment"
 t_assert_contains "${_cross_env}" 'path=' "host PKG_CONFIG_PATH must not outrank the target library directory"
 t_assert_eq "" "$(printf '%s\n' "${_cross_env}" | grep -Fx 'path=present' || true)" \
   "the image's native GStreamer .pc files must be hidden"
@@ -195,6 +197,11 @@ t_assert_contains "${_tc}" 'riscv64-linux-gnu-clang++"' "CMake must drive the cr
 # shellcheck disable=SC2016
 t_assert_contains "${_tc}" '"$ENV{RISCV64_CROSS_LLVM}/bin/clang-scan-deps"' \
   "the image's own scan-deps has no riscv64 backend, so module scanning would fail"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_C_FLAGS_INIT "-march=$ENV{RISCV64_CROSS_MARCH} -mabi=lp64d")' \
+  "scan-deps never runs the wrapper, so it would reject a header module built with the wrapper's baseline"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_CXX_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")' "C++ is what imports modules"
 t_assert_contains "${_tc}" "CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY" "an amd64 library must never satisfy a riscv64 link"
 t_assert_contains "${_tc}" "set(CMAKE_CROSSCOMPILING_EMULATOR" "try_run and test discovery need permission to execute"
 if command -v cmake >/dev/null 2>&1; then

@@ -235,6 +235,8 @@ The copy ran slower than in the probe because three jobs fetched the same blobs 
 - **CMake must not pick the image's tools.** The image's `clang-scan-deps` has no riscv64
   backend (C++ modules), and `riscv64-linux-gnu-ar` on `PATH` dangles; the toolchain file
   names the distro LLVM's `clang-scan-deps` and `llvm-*`.
+- **`clang-scan-deps` never runs the wrapper.** It reads the command line alone and misses the wrapper's `-march`.
+  A header module then fails with `was compiled with the target feature '-supm'`. The toolchain file sets the flags too.
 - **The reusable workflow's cache input is `cache-lane`, not `cache-key`.** A consumer's
   literal value under a key named `cache-key` (`riscv64-clang`, say) is a `generic-api-key`
   finding for gitleaks (entropy 3.5), so every caller's secret scan would go red.

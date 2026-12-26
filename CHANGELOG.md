@@ -61,6 +61,11 @@
   `libavcodec.pc`. A test holds them now.
 - WO31 builds standalone on x64 with DirectML. The image build still has to prove CUDA, the Python bindings and arm64.
 
+## 2026-12-26 — riscv64 cross builds can scan for header modules
+
+- The CMake toolchain names the riscv64 baseline on the command line. `clang-scan-deps` never runs the compiler wrapper
+  that carried it, and refused BeschleunigerBallett's `vulkan.hpp` module.
+
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
 - The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.

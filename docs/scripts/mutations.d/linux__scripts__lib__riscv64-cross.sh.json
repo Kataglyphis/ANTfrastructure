@@ -54,5 +54,13 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
   "why": "without a sysroot the lane would fail later and far from the cause, or compile against nothing it can run"
+ },
+ {
+  "id": "riscv64-cross.env-exports-march",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": " RISCV64_CROSS_LLVM=\"${llvm}\" RISCV64_CROSS_MARCH\n",
+  "replace": " RISCV64_CROSS_LLVM=\"${llvm}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "CMake would refuse the lane, or scan modules for another baseline than it compiles them"
  }
 ]
