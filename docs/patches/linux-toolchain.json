@@ -220,28 +220,6 @@
   ]
  },
  {
-  "id": "36",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "cache-key suffix for module interface units",
-  "paths": [
-   "linux/scripts/01-core/sccache-module-buster.sh"
-  ],
-  "class": "workaround",
-  "importance": "a stale module object could be served; never reproduced",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "cause unproven"
-  },
-  "retired_by": "n/a: nothing to report upstream",
-  "next": "keep",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
-  ]
- },
- {
   "id": "37",
   "group": "linux-toolchain",
   "lane": "linux",

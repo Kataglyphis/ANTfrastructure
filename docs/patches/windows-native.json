@@ -145,7 +145,7 @@
      "upstream": "open"
     }
    ],
-   "note": "WN2's PR; it leaves out bf16 and i8mm"
+   "note": "WN2's PR; it leaves out bf16"
   },
   "retired_by": "OPENCV_VERSION at the first release that passes clang-cl the flags",
   "next": "once it merges, drop the dotprod and fp16 overrides",
@@ -474,7 +474,7 @@
   "group": "windows-iree",
   "lane": "windows",
   "repo": "iree-org/iree",
-  "change": "`CleanEggInfo` no longer deletes the egg-info",
+  "change": "`CleanEggInfo` of the compiler wheel no longer deletes the egg-info",
   "paths": [
    "windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo"
   ],

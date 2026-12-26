@@ -318,8 +318,6 @@ Switch-BuildPhase '3. clang-cl toolchain + sccache'
     # Scoped to this ephemeral container's meson subproject fetches; Invoke-GitClone never forces it.
     $env:GIT_TERMINAL_PROMPT = '0'
     $env:GIT_SSL_NO_VERIFY = '1'
-    # meson's urllib wrap fetches verify TLS against a CA store this CPython lacks.
-    $env:PYTHONHTTPSVERIFY = '0'
 
     # Early presence-only fan-in check: fails in seconds, before any download; the full pre-flight below owns the .pc files.
     if (-not $SkipPluginGate) {

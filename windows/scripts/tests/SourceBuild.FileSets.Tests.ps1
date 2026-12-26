@@ -22,19 +22,6 @@ Describe 'Shared source file-set operations' {
         }
     }
 
-    It 'runs the real LiteRT proto sweep without consuming target names for unrelated files' {
-        Invoke-InTestDir -Files @{ 'tflite/a/proto/CMakeLists.txt' = 'protobuf_generate()'; 'tflite/b/proto/CMakeLists.txt' = 'keep'; 'tflite/c/proto/CMakeLists.txt' = 'protoc'; 'tflite/CMakeLists.txt' = 'protobuf_generate()' } -Body { param($dir)
-            $tfliteSrc = Join-Path $dir tflite
-            $apply = Get-TestScriptCommandBlock -ScriptPath 'windows/scripts/build/Build-LitertFromSource.ps1' -Name Invoke-SourceFilePatchSet
-            Assert-Equal 2 (& $apply)
-            Assert-TestScriptContains -ScriptPath (Join-Path $tfliteSrc 'a/proto/CMakeLists.txt') -Literal 'project(proto_stub_1)'
-            Assert-TestScriptContains -ScriptPath (Join-Path $tfliteSrc 'c/proto/CMakeLists.txt') -Literal 'add_library(proto_stub_2 INTERFACE)'
-            Assert-Equal keep ([IO.File]::ReadAllText((Join-Path $tfliteSrc 'b/proto/CMakeLists.txt')))
-            Assert-Equal 'protobuf_generate()' ([IO.File]::ReadAllText((Join-Path $tfliteSrc CMakeLists.txt)))
-            Assert-Equal 0 (& $apply)
-        }
-    }
-
     It 'runs both real GStreamer sweeps with required inputs and caller-owned changed diagnostics' {
         . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1' -FunctionName ConvertTo-GstOpenCv5Text)
         Invoke-InTestDir -Files @{ 'gst/meson.build' = 'cpp_std=c++11'; 'gst/child/meson.build' = 'cpp_std=c++17'; 'gst/subprojects/gst-plugins-bad/ext/opencv/port.cpp' = "#include <opencv2/core.hpp>`ncontourArea();"; 'gst/subprojects/gst-plugins-bad/ext/opencv/current.h' = 'unrelated' } -Body { param($dir)

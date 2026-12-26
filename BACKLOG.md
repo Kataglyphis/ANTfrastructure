@@ -3443,10 +3443,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
       with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
       `VulkanRenderer.cpp`, which imports it, had not changed; sccache returned v1's object. Configuring with
-      `-DCOMPILER_CACHE=` and rebuilding fixed it. Hub part done 2026-12-02: `sccache_module_buster` and
-      `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
-      consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
-      OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.
+      `-DCOMPILER_CACHE=` and rebuilding fixed it. The hub's extra cache key was removed
+      2026-12-26: no build used it, and sccache hashes the interface itself. The stale entry is on the shared WebDAV level.
       2026-12-07: not reproduced. On Linux, sccache 0.19.0+965c019 (the Windows lane's build that day) misses
       correctly under clang and clang-cl with CMake 4.4's modmap, for direct, re-exported and interface-held imports,
       direct mode off and on: it hashes every `-fmodule-file=` BMI. The key is not the cause; it needs the Windows run's

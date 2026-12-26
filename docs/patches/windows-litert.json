@@ -1,26 +1,5 @@
 [
  {
-  "id": "WL1",
-  "group": "windows-litert",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "tflite proto `CMakeLists.txt` become empty INTERFACE projects",
-  "paths": [
-   "windows/scripts/build/Build-LitertFromSource.ps1::proto_stub_"
-  ],
-  "class": "workaround",
-  "importance": "configure runs protoc generation it cannot do",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert"
-  ]
- },
- {
   "id": "WL2",
   "group": "windows-litert",
   "lane": "windows",

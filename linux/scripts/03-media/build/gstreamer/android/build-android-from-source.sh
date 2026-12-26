@@ -146,39 +146,6 @@ override_soundtouch_codeberg_checksum() {
     rm -f "${tmp}"
 }
 
-override_glib_libiconv_dep() {
-    # CERB-ICONV: see docs/upstreamable-patches.md § 17. cerbero: glib does not declare its libiconv dependency on Android
-    local recipe="recipes/glib.recipe"
-    [ -f "${recipe}" ] || {
-        echo "WARNING: recipes/glib.recipe missing - glib<-libiconv dep NOT declared (CERB-ICONV)" >&2
-        return 0
-    }
-    if grep -q "CERB-ICONV" "${recipe}"; then
-        echo "cerbero: glib <- libiconv dep already declared (CERB-ICONV)"
-        return 0
-    fi
-
-    cp "${recipe}" "${recipe}.cerb-iconv.bak"
-    sed -i \
-      -e "s|^\([[:space:]]*\)if self.config.target_platform == Platform.ANDROID and DistroVersion.get_android_api_version(self.config.target_distro_version) < 28:|\1if self.config.target_platform == Platform.ANDROID:  # CERB-ICONV: declare on every API level (link-order race)|" \
-      "${recipe}"
-
-    if ! grep -q "CERB-ICONV" "${recipe}"; then
-        mv -f "${recipe}.cerb-iconv.bak" "${recipe}"
-        echo "WARNING: glib's API<28 libiconv guard not found (upstream reformat?) - dep NOT declared (CERB-ICONV)" >&2
-        return 0
-    fi
-    # Recipes are exec'd python, so compile() catches a botched sed now instead of hours into the build.
-    if command -v python3 >/dev/null 2>&1 \
-       && ! python3 -c "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')" "${recipe}" 2>/dev/null; then
-        mv -f "${recipe}.cerb-iconv.bak" "${recipe}"
-        echo "WARNING: glib<-libiconv edit broke recipe syntax - reverted (CERB-ICONV)" >&2
-        return 0
-    fi
-    rm -f "${recipe}.cerb-iconv.bak"
-    echo "cerbero: glib <- libiconv dep -> $(grep -m1 "CERB-ICONV" "${recipe}" | sed 's/^[[:space:]]*//')"
-}
-
 # Concurrency: override with JOBS, or tune ANDROID_GSTREAMER_PER_JOB_MB.
 PER_JOB_MB="${ANDROID_GSTREAMER_PER_JOB_MB:-1500}"
 
@@ -230,7 +197,6 @@ patch_cerbero_system_m4_usage
 override_soundtouch_codeberg_checksum
 # SPANDSP-MIRROR: soft-switch.org now redirects to an unrelated site and serves HTML; GStreamer's mirror has the recipe's tarball.
 cerbero_redirect_source_host SPANDSP-MIRROR https://www.soft-switch.org/downloads/spandsp/ https://gstreamer.freedesktop.org/src/mirror/
-override_glib_libiconv_dep
 
 # Python venv
 HOST_PYTHON="$(resolve_host_python)"

@@ -383,10 +383,9 @@
   "group": "windows-gstreamer",
   "lane": "windows",
   "repo": "gstreamer/gstreamer",
-  "change": "TLS verification off for wrap fetches",
+  "change": "TLS verification off for git wrap fetches",
   "paths": [
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::GIT_SSL_NO_VERIFY",
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::PYTHONHTTPSVERIFY"
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::GIT_SSL_NO_VERIFY"
   ],
   "class": "workaround",
   "importance": "wrap fetches fail on the missing CA store",

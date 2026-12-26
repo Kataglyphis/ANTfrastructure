@@ -3487,10 +3487,6 @@
   "baseline": 0.83,
   "per_entry": 0.95
  },
- "bash linux/scripts/tests/test-sccache-module-buster.sh": {
-  "baseline": 0.38,
-  "per_entry": 0.34
- },
  "bash linux/scripts/tests/test-sccache-pinned-install.sh": {
   "baseline": 0.34,
   "per_entry": 0.32
@@ -4114,10 +4110,6 @@
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskCompact.Tests.ps1": {
   "baseline": 2.99,
   "per_entry": 3.2
- },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only ModuleCacheKey.Tests.ps1": {
-  "baseline": 1.31,
-  "per_entry": 1.32
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Msi.LicenseMapping.Tests.ps1": {
   "baseline": 1.17,

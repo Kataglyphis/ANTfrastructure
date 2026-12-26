@@ -79,19 +79,13 @@ function Assert-FfmpegPkgConfig {
 
 function Remove-MakefileShowIncludes {
     param(
-        [Parameter(Mandatory)][string]$Path,
-        [switch]$StripWildcardInclude
+        [Parameter(Mandatory)][string]$Path
     )
     if (-not (Test-Path $Path)) { return }
     $c = [System.IO.File]::ReadAllText($Path)
     $c = $c -replace '-showIncludes', ''
     # -options:strict is cl.exe-only: clang-cl reads it as -o, and once sccache reorders -Fo the object lands in an NTFS stream.
     $c = $c -replace '-options:strict\s*', ''
-    # These awk pipelines parse MSVC -showIncludes; clang-cl emits GNU-style deps instead.
-    $c = $c -replace '\|.*awk.*including.*>.*\.d["\s]', ''
-    $c = $c -replace '\s*\|\s*\$\(AWK\).*', ''
-    $c = $c -replace '\s*\|\s*awk.*', ''
-    if ($StripWildcardInclude) { $c = $c -replace '-include\s+\$\(wildcard\s+\*\.d\).*', '' }
     [System.IO.File]::WriteAllText($Path, $c)
 }
 
@@ -610,7 +604,7 @@ function Update-FfmpegGeneratedMakefiles {
         Remove-MakefileShowIncludes -Path $_.FullName
     }
     foreach ($fn in @('library.mak', 'subdir.mak', 'Makefile')) {
-        Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn) -StripWildcardInclude
+        Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn)
     }
     # Without AR and NM makedef runs MSVC's lib.exe and dumpbin.exe; it also exits 0 on an empty export list, so grep checks it.
     $configMak = Join-Path $ffbuildDir 'config.mak'

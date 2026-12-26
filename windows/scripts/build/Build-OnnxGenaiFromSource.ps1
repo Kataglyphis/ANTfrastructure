@@ -98,18 +98,7 @@ function Get-GenaiExtensionsCmakeArgs {
 function Install-GenaiSourcePatches {
     param([string]$SourceDir, [string]$AssetRoot)
 
-    # RESTORE_PACKAGES nuget-restores DXC only to regenerate shaders that ship as checked-in DXIL.
-    $genaiCml = Join-Path $SourceDir 'CMakeLists.txt'
-    Invoke-InlineRegexPatch -Path $genaiCml -Guard 'add_dependencies\(onnxruntime-genai RESTORE_PACKAGES\)' `
-        -Pattern 'add_dependencies\(onnxruntime-genai RESTORE_PACKAGES\)' -Replacement '# [genai DML] RESTORE_PACKAGES dep dropped: shaders are pre-generated, dxc.exe unused' `
-        -Description 'genai CMakeLists: drop RESTORE_PACKAGES dependency (pre-generated shaders)' `
-        -WarnMessage "genai CMakeLists: add_dependencies(onnxruntime-genai RESTORE_PACKAGES) not found -- genai layout may have changed; a USE_DML build may stall on the DXC nuget restore. Verify $genaiCml." | Out-Null
-    Invoke-InlineRegexPatch -Path $genaiCml -Guard 'RESTORE_PACKAGES ALL' `
-        -Pattern 'RESTORE_PACKAGES ALL' -Replacement 'RESTORE_PACKAGES' `
-        -Description 'genai CMakeLists: de-ALL RESTORE_PACKAGES so it is not in the default build' `
-        -WarnMessage "genai CMakeLists: 'RESTORE_PACKAGES ALL' not found -- verify the DXC restore target is not force-built. $genaiCml." | Out-Null
     Install-GenaiSnapshotCachePatch -SourceDir $SourceDir
-
 }
 
 function Install-GenaiSnapshotCachePatch {

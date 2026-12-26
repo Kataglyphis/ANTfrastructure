@@ -79,7 +79,6 @@ against `main` and the newer v0.20.0 release.
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WO26](#wo26) | microsoft/onnxruntime-genai | RESTORE_PACKAGES dropped from the build | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::RESTORE_PACKAGES` | workaround | a NuGet DXC restore regenerates shaders that ship pre-built | filed; [microsoft/onnxruntime-genai#3123](https://github.com/microsoft/onnxruntime-genai/issues/3123) open | ONNXRUNTIME_GENAI_VERSION at the first release with #3123 | address review feedback |
 | [WO27](#wo27) | microsoft/onnxruntime-genai | `snapshot_cache.emplace()` becomes an assignment | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Install-GenaiSnapshotCachePatch` | required | clang-cl rejects the zero-argument optional emplace | fixed-upstream; [microsoft/onnxruntime-genai#3116](https://github.com/microsoft/onnxruntime-genai/issues/3116) merged | ONNXRUNTIME_GENAI_VERSION at the first release with the assignment | drop after the bump |
 | [WO28](#wo28) | microsoft/onnxruntime-genai | generated setup.py depends on plain onnxruntime | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_onnxruntime_dependency` | policy | the wheel requires a PyPI ORT the bundle never stages | wont-file | n/a: the bundle ships one combined ORT wheel | keep |
 | [WO29](#wo29) | microsoft/onnxruntime-genai | ENABLE_TELEMETRY=OFF and `-Xcompiler=/wd4996` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::wd4996` | workaround | bundled zlib fails -Werror; CUDA 13 deprecations fail the build | wont-file; [microsoft/onnxruntime-genai#1877](https://github.com/microsoft/onnxruntime-genai/issues/1877) open | n/a: telemetry stays off by policy | keep; the deprecation is genai#1877 |
@@ -130,10 +129,6 @@ Each record links here; the links name the upstream code that was checked.
   [the section](#trees-ort-fetches).
 - <a id="wo22"></a><a id="wo23"></a><a id="wo24"></a><a id="wo25"></a>WO22 to WO25: local, see
   [the section](#plugin-execution-providers).
-- <a id="wo26"></a>WO26, `RESTORE_PACKAGES`: still an ALL target that fetches `dxc.exe` through NuGet, which
-  nothing uses. [onnxruntime-genai#3123](https://github.com/microsoft/onnxruntime-genai/pull/3123)
-  makes it an explicit target. Our anchor no longer matches `main`, which names `${ORTGENAI_COMPILE_TARGET}`
-  ([`CMakeLists.txt:410`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/CMakeLists.txt#L410-L427)).
 - <a id="wo27"></a>WO27, `snapshot_cache`: the assignment builds the same value as the `emplace()` it replaces. Merged
   upstream as [onnxruntime-genai#3116](https://github.com/microsoft/onnxruntime-genai/pull/3116); the pinned
   release still has the `emplace()`

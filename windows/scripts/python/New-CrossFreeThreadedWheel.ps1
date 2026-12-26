@@ -56,10 +56,8 @@ try {
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     Copy-Item -LiteralPath $wheel.FullName -Destination $OutDir
     Copy-Item -LiteralPath (Split-Path $target.LibDir -Parent) -Destination (Join-Path $OutDir 'python') -Recurse
-    foreach ($file in @((Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py'),
-            (Join-Path $PSScriptRoot '..\modules\WindowsPythonWheel.Common.psm1'), (Join-Path $PSScriptRoot 'Test-FreeThreadedWheel.ps1'))) {
-        Copy-Item -LiteralPath $file -Destination $OutDir
-    }
+    Copy-Item -Destination $OutDir -LiteralPath (Join-Path $PSScriptRoot '..\..\..\linux\scripts\02-toolchain\python\free-threaded-wheel.py'),
+        (Join-Path $PSScriptRoot '..\modules\WindowsPythonWheel.Common.psm1'), (Join-Path $PSScriptRoot 'Test-FreeThreadedWheel.ps1')
     Write-Host "free-threaded wheel: $($wheel.Name) gated for $tag; the device proves it from $OutDir"
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

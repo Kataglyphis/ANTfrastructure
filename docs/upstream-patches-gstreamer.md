@@ -34,7 +34,6 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [55](#55-and-56-gst-plugins-rs-dependencies) | gstreamer/gst-plugins-rs | csound-sys `[0i8; 64usize]` made untyped | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize` | workaround | csound-sys fails where `char` is unsigned | not-filed; gst-plugins-rs locks csound-sys 0.1.2 | GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0 | MR bumping csound |
 | [56](#55-and-56-gst-plugins-rs-dependencies) | rust-skia/rust-skia | skia plugin off on riscv64 | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia` | workaround | no skia plugin on riscv64 | wont-file; unchecked | n/a: nothing patched | optional issue |
 | [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
-| [17](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | gstreamer/cerbero | glib declares libiconv on Android at every API level | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_glib_libiconv_dep` | workaround | Android glib may fail on `undefined symbol: libiconv_open` | not-filed; main still has it | GSTREAMER_VERSION once `glib.recipe` declares the dependency | draft MR |
 | [18](#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream) | gstreamer/cerbero | soundtouch checksum re-pinned | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_soundtouch_codeberg_checksum` | workaround | the Android build fails the soundtouch checksum | fixed-upstream; [gstreamer/cerbero#587](https://gitlab.freedesktop.org/gstreamer/cerbero/-/issues/587) closed; not in 1.29.2 | GSTREAMER_VERSION past 1.29.2 | delete after the bump |
 | [57](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | spandsp fetched from the fdo mirror | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR` | workaround | spandsp's host answers 403 | not-filed | GSTREAMER_VERSION once the recipe names the mirror | MR moving the URL to the mirror |
 
@@ -147,30 +146,6 @@ and `libtool` build-tool recipes. Do not file it. cerbero builds its own tools o
 output does not depend on the host. We drop the recipe because the image already has a suitable
 `m4`. The upstream ask, if any, is a feature: let a build tool come from the system above a version
 floor.
-
-## 17. cerbero: glib does not declare its libiconv dependency on Android
-
-A named `sed` in `build-android-from-source.sh` (`override_glib_libiconv_dep`, marker `CERB-ICONV`). It
-restores the recipe from a backup and warns when upstream's text has moved.
-
-`recipes/glib.recipe` declares the libiconv dependency only below Android API 28. Other Android
-recipes install GNU libiconv's renaming `iconv.h` anyway, and nothing orders them against glib. When
-glib configures after that header appears, it links without `-liconv` and fails on
-`undefined symbol: libiconv_open`. fontconfig, libass and zbar always pull libiconv, and no MR
-addresses the race ([`glib.recipe:146`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/glib.recipe#L146)).
-
-```
-glib: declare the libiconv dependency on Android regardless of API level
-
-glib.recipe declares the libiconv dep only below API 28, but other Android
-recipes install GNU libiconv's renaming iconv.h anyway and nothing orders them
-against glib. When glib configures after that header appears it picks up the
-libiconv_* names but still links without -liconv, and fails with
-
-    undefined symbol: libiconv_open
-
-Declaring the dep unconditionally is deterministic and pulls in no new recipe.
-```
 
 ## 18. cerbero: the soundtouch tarball checksum is stale (fixed upstream)
 

@@ -445,9 +445,8 @@ two is expected. The configure log is teed to `onnx-genai-configure.log`, not di
 without a hash. Since v0.17.0 they are a NuGet restore into `<build>\__nuget\` (`cmake/nuget.cmake`)
 by the `nuget.exe` the base image's scoop installs, which configure now requires on `PATH`
 (`find_program(NUGET_PATH ... REQUIRED)`); `D3D12Core.dll` is staged from there, and the `_deps`
-match covers the older layout. The `RESTORE_PACKAGES` dependency-drop patch still matches nothing
-(upstream writes `add_dependencies(${ORTGENAI_COMPILE_TARGET} RESTORE_PACKAGES)`), so
-`Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
+match covers the older layout. GenAI depends on its
+`RESTORE_PACKAGES` target, so `Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
 gone. Hash-pinning these restores is an open follow-up.
 
 #### OpenCV 5.x

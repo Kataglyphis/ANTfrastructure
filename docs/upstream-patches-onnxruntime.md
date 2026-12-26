@@ -38,7 +38,6 @@ columns. Records 26, 104, 105, 111 and 112 are shared with the Windows lane.
 | [111](#110-and-111-genai-and-llguidance) | guidance-ai/llguidance | Cargo.lock bumps anyhow and crossbeam-epoch past two RustSec advisories | `shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch`, `linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh::0001-cargo-lock-security-bumps.patch`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::0001-cargo-lock` | required | the shipped GenAI links crates with known advisories | filed; [guidance-ai/llguidance#506](https://github.com/guidance-ai/llguidance/issues/506) open | ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance | address review feedback; ask GenAI to re-pin after the merge |
 | [112](#112-and-113-migraphx) | ROCm/AMDMIGraphX | explicit zero pads kept before MaxPool | `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch` | required | MaxPool after an explicit zero pad gives wrong results | fixed-upstream; [ROCm/AMDMIGraphX#5537](https://github.com/ROCm/AMDMIGraphX/issues/5537) merged; merged after the rocm-10.2 tag | ROCM_VERSION at the first release after rocm-10.2 with #5537 | drop at the ROCm bump; until then give the Windows copy the Linux test hunks |
 | [113](#112-and-113-migraphx) | ROCm/AMDMIGraphX | PythonModules.cmake takes the pinned Python and pybind11 | `linux/scripts/patches/migraphx/002-select-pinned-python.patch` | policy | MIGraphX's scan may pick another Python than the pin | wont-file | n/a: pin policy, never retires | keep |
-| [140](#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants) | microsoft/onnxruntime | onnxruntime-web build.ts drops the bundles of WASM variants we did not build | `linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets` | workaround | the web bundle build fails on a missing asyncify or JSPI WASM | wont-file; upstream builds every variant | n/a: needed while those WASM variants are skipped | keep; an upstream skip option would be a feature request |
 | [141](#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) | pytorch/cpuinfo | the L2 count takes the size from sysfs, as the fill does, and both writes check the bounds | `linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch` | required | an arm64 app on the x86_64 Android emulator dies when it loads libonnxruntime.so, and arm64 Linux with a CPU missing from /proc/cpuinfo overwrites its heap | filed; [pytorch/cpuinfo#418](https://github.com/pytorch/cpuinfo/issues/418) open, [pytorch/cpuinfo#398](https://github.com/pytorch/cpuinfo/issues/398) open, [pytorch/cpuinfo#457](https://github.com/pytorch/cpuinfo/issues/457) open; someone else's PRs; ours is #457 without its test, and that carries #418 | ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix | none until cpuinfo merges one |
 
 <!-- generated:patch-register.linux-onnxruntime:end -->
@@ -241,13 +240,6 @@ files nothing. llguidance's `Cargo.lock` still locks anyhow 1.0.98 and crossbeam
   the two copies differ in their test hunks, so unify them until then.
 - 113. `002-select-pinned-python.patch` replaces MIGraphX's version scan in `PythonModules.cmake` with
   the pinned Python and pybind11. That is our pin policy.
-
-## 140. onnxruntime-web: build.ts bundles for absent WASM variants
-
-`patch_web_build_targets` in `03-media/build/onnxruntime/build/50-build-js.sh` cuts the `ort.webgpu` and
-`ort.jspi` sections out of `js/web/script/build.ts` when the WASM build staged no asyncify or JSPI variant.
-Upstream's script bundles every variant and fails on a missing one. The edit follows our WASM build, not an
-upstream defect, so nothing is filed. A marker miss only warns, and the web build then fails on its own.
 
 ## 141. cpuinfo: an L2 cache that only sysfs knows
 

@@ -569,32 +569,6 @@
   ]
  },
  {
-  "id": "WO26",
-  "group": "windows-genai",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime-genai",
-  "change": "RESTORE_PACKAGES dropped from the build",
-  "paths": [
-   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::RESTORE_PACKAGES"
-  ],
-  "class": "workaround",
-  "importance": "a NuGet DXC restore regenerates shaders that ship pre-built",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "microsoft/onnxruntime-genai#3123",
-     "upstream": "open"
-    }
-   ]
-  },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3123",
-  "next": "address review feedback",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo26"
-  ]
- },
- {
   "id": "WO27",
   "group": "windows-genai",
   "lane": "windows",

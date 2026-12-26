@@ -428,28 +428,6 @@
   ]
  },
  {
-  "id": "140",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "microsoft/onnxruntime",
-  "change": "onnxruntime-web build.ts drops the bundles of WASM variants we did not build",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets"
-  ],
-  "class": "workaround",
-  "importance": "the web bundle build fails on a missing asyncify or JSPI WASM",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "upstream builds every variant"
-  },
-  "retired_by": "n/a: needed while those WASM variants are skipped",
-  "next": "keep; an upstream skip option would be a feature request",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants"
-  ]
- },
- {
   "id": "141",
   "group": "linux-onnxruntime",
   "lane": "linux",

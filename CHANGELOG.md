@@ -39,6 +39,15 @@
   `libavcodec.pc`. A test holds them now.
 - WO31 still needs an image build as proof.
 
+A second pass over the register removed what has no effect at our pins:
+
+- cerbero's glib and libiconv edit (17): we build for Android API 26, where the recipe declares the dependency itself.
+- The onnxruntime-web bundle filter (140): amd64 always builds every WASM variant. A missing one now stops the step.
+- The sccache key for C++ module interfaces (36): no build used it, and sccache hashes each interface.
+- LiteRT's proto stubs (WL1): 2.5.0 has no such files. GenAI's `RESTORE_PACKAGES` edit (WO26): the download ran anyway.
+- Unused parts of WN7 (an i8mm flag OpenCV does not have), WN21 (IREE's runtime `setup.py`), WM19
+  (`PYTHONHTTPSVERIFY`, which Python 3 ignores) and WM36 (awk and wildcard rules FFmpeg 9.1 no longer has).
+
 ## 2026-12-25 — The patch register matches upstream again
 
 - Every GitHub ref in `docs/patches/` was compared with upstream, and the GitLab, FFmpeg and forum refs by hand.
