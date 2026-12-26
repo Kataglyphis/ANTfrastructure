@@ -123,10 +123,11 @@
      "ref": "opencv/opencv#31835",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the requested change is pushed; one approval"
   },
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
-  "next": "address review feedback",
+  "next": "wait for the second review",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -199,10 +200,10 @@
      "upstream": "open"
     }
    ],
-   "note": "found by reading; no NDK build"
+   "note": "approved; found by reading, no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "address review feedback",
+  "next": "wait for the merge",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -481,10 +482,11 @@
      "ref": "iree-org/iree#25544",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the requested rework is pushed"
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "address review feedback",
+  "next": "wait for the second review",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
