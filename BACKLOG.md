@@ -628,7 +628,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
       gate the order ([the failure](docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
-      `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
+      `linux/upstream/flutter-unwinder-cherry-pick/` is posted and waits for the `cp:` labels.
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
       of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
       hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
@@ -3489,26 +3489,27 @@ list groups them, so one bump removes all of its patches. Build without them bef
 
 The release exists, so the bump is ours to make:
 
-- [ ] **sccache 0.22.0**: 30, 31 [S, ★★]. `0003` stays and needs a re-diff on 0.22.0, until mozilla/sccache#3308 and #3309 are released.
+- [ ] **sccache 0.22.0 or later**: 30, 31 [S, ★★]. 0.23.0 is out, a security release. `0003` stays until mozilla/sccache#3308 and #3309 are released, and needs a re-diff: it does not apply on 0.23.0 (`src/compiler/compiler.rs`).
 - [ ] **LiteRT-LM 0.21.0**: WL12, WL29 [S, ★]. Its WORKSPACE names Highway 1.4.0.
 - [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
 
 Waiting for upstream:
 
-- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, WM1, WM2, WM5, WM6, WM7.
+- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, 148, WM1, WM2, WM5, WM6, WM7.
 - [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
-- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534).
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534). The 3.16.0 pre-releases have both.
 - [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
 - [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
 - [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.
 - [b] **dartdoc 10.1.0**: 48.
-- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it.
+- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it; the beta 3.52.0-0.2.pre has it.
 - [b] **DeepStream with DeepStream#117**: 92. 9.2.0 lacks it.
 - [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
-- [b] **onnxruntime-genai after 0.20.0**: WO27.
+- [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
+- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO1, WO2, WO3, WO4. 1.32.0 lacks all three.
 
 ## Optional and later
 

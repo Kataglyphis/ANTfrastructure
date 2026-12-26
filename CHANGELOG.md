@@ -104,6 +104,19 @@
 - New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
 - OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
 
+## 2026-12-25 — The patch register matches upstream again
+
+- Every GitHub ref in `docs/patches/` was compared with upstream, and the GitLab, FFmpeg and forum refs by hand.
+- Merged upstream: microsoft/onnxruntime#34748 (100), #34747 (WO1) and #29741 (WO2, WO3, WO4), and
+  microsoft/onnxruntime-genai#3115 (3). They are `fixed-upstream`; no release has them yet.
+- mozilla/sccache#3307 left draft (26).
+- `next` and `note` follow the reviews. OpenCV has our build details on #31852 (WN6) and our answers on #31835 and
+  #31836 (66, WN2), and approved #31837 (70). IREE has the rework it asked for on #25544 (86). VulkanCapsViewer takes
+  no PR written with closed AI models (41).
+- WL19 names google-ai-edge/LiteRT-LM#5234, and the LiteRT page names #5235.
+- The Linux page's "What to send first" lists only what is still unsent. The consumer page drops the mlflow row.
+- sccache 0.23.0 is out. `0003-emcc-launcher-detection.patch` does not apply on it.
+
 ## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
 
 - 24 hours of language models on all eight A100 cores of the owner's K3: no stall, 50 °C at most, the live camera healthy
