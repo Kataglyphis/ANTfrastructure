@@ -193,6 +193,8 @@ reclaim_dangling() {
 # A compose volume holds a stack's data (models, chats); a compile-cache volume is the same promise as the cachemounts.
 volume_is_kept() {
   case "$1" in *sccache*|*ccache*|*cargo*|*uv-cache*|*-uv) return 0 ;; esac
+  # The local Forgejo mirror's repositories (forgejo-local-mirror.sh); its volume carries no compose label.
+  case "$1" in forgejo-bb-data) return 0 ;; esac
   # A build volume loses only its stale trees, in stale_build_trees; whole, it holds the warm incremental builds.
   case "$1" in *-build) return 0 ;; esac
   local labels
@@ -211,7 +213,7 @@ reclaim_volumes() {
   while IFS= read -r volume; do
     [ -n "${volume}" ] || continue
     if volume_is_kept "${volume}"; then
-      say "keeping volume ${volume}: compose data, a compile cache or a build volume"
+      say "keeping volume ${volume}: compose or Forgejo data, a compile cache or a build volume"
       continue
     fi
     act nerdctl volume rm "${volume}" || say "could not remove volume ${volume}; keeping it"

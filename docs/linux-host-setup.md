@@ -764,8 +764,8 @@ and stops once the floor is met:
    `cross-stage-contexts` and `runtime-build-contexts`. A finished or stopped
    chain leaves them behind.
 2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
-3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
-   data such as models and chats. It keeps every volume whose name marks a
+3. `volumes`: unused volumes. It keeps compose volumes, such as models and
+   chats, and `forgejo-bb-data`, the Forgejo mirror. It keeps every volume whose name marks a
    compile cache (`sccache`, `ccache`, `cargo`, `uv-cache`, a `-uv` suffix).
    It keeps every `-build` volume. A full disk never wipes them.
 4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
