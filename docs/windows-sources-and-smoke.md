@@ -18,11 +18,6 @@ Part of [Windows builds](windows-builds.md): the patch policy, the ONNX Runtime 
 
 Regex and callback edits share file reads and write/no-change verdicts in
 `WindowsSourceBuild.Patches`; their transformations and idempotence rules stay separate.
-`Add-SourceRegexGuard` shares ordered regex wrapping for LiteRT-LM preprocessor
-guards. Callers retain patterns, conditions, indentation and marker-based idempotence;
-the helper returns text and leaves file writes and diagnostics to the patch API.
-`Edit-SourceRegexText` owns ordered case-sensitive .NET substitutions, including match
-evaluators, while preserving replacement backreferences and exceptions.
 Callback edits also accept `-Guard` to skip before transformation when the input
 does not match, sharing input selection with their marker handling.
 `Edit-SourceFile` and `Invoke-InlineRegexPatch` accept `-Quiet` for callers that
@@ -32,10 +27,8 @@ postconditions still throw. `Invoke-InlineRegexPatch -IfPresent` skips only an
 absent optional input; present inputs retain required postconditions and failures.
 Defaults retain their existing warnings. GStreamer's
 zero-match C++ standard warning remains at the caller. C++ keyword conversion,
-Ninja cleanup, IREE egg-info edits and LiteRT-LM CMake edits use the same
+Ninja cleanup and IREE egg-info edits use the same
 write/no-change machinery.
-
-`Edit-SourceStaticLibraryReferences` sends LiteRT-LM import maps through the ordered file-patch set. Abseil retains its canonical `absl_` prefix and underscore-only names, protobuf keeps its leading-slash and lowercase/hyphen policy, and the remaining maps retain their broad GNU-name policy; each relative file keeps its own diagnostic. The suite checks these rules against fixture bytes and the builder callsites.
 
 `Assert-SourceFileContent`, also re-exported by `WindowsSourceBuild.Common`, verifies
 the written file with a caller predicate and diagnostic. The predicate must return
@@ -120,8 +113,8 @@ distribution for Windows Containers) and is split into staged images:
     Runtime take the chain's (§ FFmpeg, § OpenCV 5.x, § ONNX GenAI).
   - **media-litert** (`--target media-litert-built` + `Build-LitertAll.ps1`): LiteRT (pin
     `LITERT_VERSION`; CMake+Ninja; also the TFLite C-API lib `tensorflowlite_c`) → LiteRT-LM (pin
-    `LITERT_LM_VERSION`; independent of ONNX; **Bazel** via `Build-LitertLmBazel.ps1` →
-    `litert_lm_main.exe`).
+    `LITERT_LM_VERSION`; independent of ONNX; CMake+Ninja via `Build-LitertLmFromSource.ps1` →
+    `litert_lm_main.exe`). It has no GPU backend, but `--backend` defaults to `gpu`: pass `--backend=cpu`.
   - **media-tvm** (`--target media-tvm-built` + `Build-MediaTvmAll.ps1`): TVM → IREE (both
     LLVM-heavy ML compilers; each installs its Python wheels into the source-built CPython; IREE
     native tools land at `C:\runtime\iree`, `IREE_ROOT`/`IREE_BIN`).
@@ -208,7 +201,7 @@ The Windows lane source-builds the media stack with Ninja + clang-cl + lld-link;
 - **arm64** (`-TargetArch arm64`): all three media branches build (TVM/IREE
   runtime-only). What a branch cannot build for the target is decided INSIDE the branch and shipped
   as an empty, marker-carrying tree; the driver-level `$crossBlockedBranches` refusal list was
-  removed. What each branch skips or names ABSENT inside the bundle (LiteRT-LM, the
+  removed. What each branch skips or names ABSENT inside the bundle (the
   TVM/IREE compilers, the python packages that need the compilers) is owned by the status banner of
   `docs/windows-cross-builds.md`; do not restate it here, it moves.
 - **Assemblers are the one place the "clang-cl everywhere" rule does not hold on amd64.**
@@ -787,7 +780,7 @@ ASan and runtime-path scopes delegate restoration to `Invoke-WithProcessEnvironm
 no-options and no-runtime-directory calls still invoke the body without a scope.
 
 `Copy-SourceBuildFileTree` owns relative layout, parent creation and counted file
-copying for LiteRT headers and LiteRT-LM support staging. Selected files outside
+copying for the LiteRT headers. Selected files outside
 the source root and copy failures terminate. `Invoke-SourceFilePatchSet` owns ordered
 patch invocation, changed counts and optional per-change callbacks; each source
 builder keeps its file selection, transformations and minimum-count verdicts.

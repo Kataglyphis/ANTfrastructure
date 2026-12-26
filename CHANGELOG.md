@@ -23,6 +23,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — LiteRT-LM 0.21.0 builds with CMake, on arm64 too
+
+- Windows builds `litert_lm_main.exe` with upstream's CMake presets, clang-cl and sccache. The Bazel lane is gone.
+- WL12 to WL18 are gone with it: the Highway pin and its AVX-512 switch, the Dawn hash, the minizip mirror, the Android
+  edits, the `python3` shim and Bazel's clang-cl setup. Thirteen pins left `versions.env`.
+- The arm64 bundle carries LiteRT-LM for the first time.
+- **Lost:** LiteRT-LM's WebGPU backend, and on rocm its DLLs with DXC. Upstream's CMake build has no GPU backend yet,
+  so callers pass `--backend=cpu` to `litert_lm_main.exe`.
+- Every source it fetches is locked by commit in `shared/upstream/litert-lm/`. tokenizers-cpp gets a `Cargo.lock` (WL43).
+- The XNNPACK arm64 flags moved to `WindowsXnnpack.Common.psm1`, shared with the LiteRT build.
+
 ## 2026-12-26 — Dead workarounds are gone
 
 - FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.

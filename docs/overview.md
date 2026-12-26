@@ -79,10 +79,9 @@ Three build lanes ([Linux Image Chain](#linux-image-chain)).
   plugins, `gst-ptp-helper`; the contract has fourteen since CON183 on 2026-11-04, and the seven
   WebRTC ones run on an arm64 device since 2026-10-11), the same media/inference surface and the
   same six python wheels. The TVM/IREE **runtime** python packages are cross-built and assembled
-  on this lane (#133).
-- **amd64-only, a short closed list:** classic TensorRT (CUDA/cuDNN are cross-built since #176,
-  2026-09-20), the TVM and IREE **compilers** (target-arch LLVM), LiteRT-LM, the torch app
-  stage. The bundle names each with an `ABSENT-ON-ARM64.txt` / `COMPILER-ABSENT-ON-ARM64.txt`
+  on this lane.
+- **amd64-only, a short closed list:** classic TensorRT (CUDA and cuDNN are cross-built), the TVM and IREE **compilers** (target-arch LLVM), the torch app
+  stage. The bundle names each compiler with a `COMPILER-ABSENT-ON-ARM64.txt`
   marker, so a consumer never has to guess.
 
 > **Never publish the arm64 lane's output with `--platform windows/arm64`.** It is a cross build

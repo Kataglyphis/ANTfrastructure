@@ -35,6 +35,7 @@ linux/docker-compose.yml text eol=lf
 linux/**/*.txt text eol=lf
 linux/**/*.allow text eol=lf
 linux/**/*.lock text eol=lf
+shared/upstream/**/*.lock text eol=lf
 docs/**/*.md text eol=lf
 .github/workflows/*.yml text eol=lf
 linux/webserver/templates/docs-site.* text eol=lf

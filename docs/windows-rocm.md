@@ -1,18 +1,16 @@
 # ROCm on the Windows lane (`-Variant rocm`)
 
 `.\windows\Build-Buildkit.ps1 -Variant rocm` (amd64 only) builds the AMD image
-`:winamd64-rocm`. Since 2026-09-23 the ROCm layer sits in the **sdk slot**, like
-`Dockerfile.nvidia` on the GPU lane, so toolchain and media build on top of it and can
-turn on ROCm and AMD-GPU features. Every one of them is gated on
-`(Get-GpuEnvironment).HasRocm`: the cpu and nvidia lanes keep their flags and outputs.
+`:winamd64-rocm`. The ROCm layer sits in the **sdk slot**, like `Dockerfile.nvidia` on the
+GPU lane. Toolchain and media build on top of it and can turn on ROCm and AMD-GPU features.
+Every feature is gated on `(Get-GpuEnvironment).HasRocm`. The cpu and nvidia lanes keep
+their flags and outputs.
 
 **Nothing on this page has been seen executing on a GPU.** Microsoft supports
 DirectX acceleration only on supported Windows container bases; Server Core and
 Nano Server are excluded. Matching host/image builds alone do not establish GPU
-support. The earlier 26100/26200 experiment is historical, not a current host probe
-([windows-build-resources.md](windows-build-resources.md)). Every image check below
-is GPU-less: presence, linkage, listings, compile-only. HIP execution and the GPU
-checks described here still need the bare host.
+support ([windows-build-resources.md](windows-build-resources.md)). Every image check
+below is GPU-less. HIP execution and the GPU checks here still need the bare host.
 
 ## What the rocm lane enables
 
@@ -24,7 +22,6 @@ checks described here still need the bare host.
 | OpenCV 5.0.0 | OpenCL T-API (already on every lane); clBLAS/clFFT probes pinned off | OpenCL | TheRock's ICD loader + the registered `amdocl64.dll` ICD |
 | IREE | HIP HAL driver, `rocm` compiler target (gfx1201) | ROCm/HIP | at run time |
 | TVM | OpenCL runtime; ROCm codegen + runtime as a **spike** (`TVM_ROCM=1`), on a minimal LLVM of its own that carries AMDGPU | OpenCL, ROCm/HIP | spike: yes |
-| LiteRT-LM | GPU backend (WebGPU over Dawn on D3D12) | D3D12 | no |
 | ONNX Runtime | CPU + DirectML, plus the WebGPU static plugin as a **spike** (`ORT_WEBGPU=1`). ORT >= 1.23 has no ROCm EP | DirectML, WebGPU (Dawn on D3D12) | no |
 | PyTorch | torch 2.15.0+rocm10.2.0, torchvision 0.29.2+rocm10.2.0, built from source here for `ROCM_GFX_TARGETS` (gfx1200, gfx1201, gfx1036) | ROCm/HIP (AMD's runtime wheels) | no |
 | App venv LiteRT | `ai-edge-litert` with its WebGPU accelerator, built from source for the pinned Python (CON91; absent until that lands) | WebGPU (Dawn on D3D12) | no |
@@ -591,7 +588,9 @@ The cpu and nvidia lanes are configured exactly as before.
 
 **Run time.** FFmpeg never links `vulkan-1.dll`; it dlopens it (`libavutil/hwcontext_vulkan.c` `load_libvulkan`), and its Windows `dlopen` searches only the application directory and System32. In the rocm image that finds the sdk layer's System32 copy (§ The ROCm layer); with no Vulkan ICD in a container, device creation then fails. On a bare host it loads the driver's loader.
 
-**Smoke check** (`rocm-checks/FFmpeg.ps1`, no GPU). It requires that `-encoders`, `-filters` and `-hwaccels` list the 5 encoders, the 18 filters and `vulkan`; that `ffmpeg -h decoder=X` lists `vulkan` under "Supported hardware devices" for each of the 9 hwaccel decoders; that the configuration line has `--enable-vulkan`; and that no DLL or EXE in the FFmpeg bin imports `vulkan-1.dll`, statically or delay-loaded. An `avutil-<major>.dll` must be among the files read (hwcontext_vulkan lives there), so the import check cannot pass empty. It does NOT prove that a Vulkan device opens.
+**Smoke check** (`rocm-checks/FFmpeg.ps1`, no GPU). It requires that `-encoders`, `-filters` and `-hwaccels` list the 5 encoders, the 18 filters and `vulkan`; that `ffmpeg -h decoder=X` lists `vulkan` under "Supported hardware devices" for each of the 9 hwaccel decoders. The configuration line must have
+`--enable-vulkan`. No DLL or EXE in the FFmpeg bin may
+import `vulkan-1.dll`, statically or delay-loaded. An `avutil-<major>.dll` must be among the files read (hwcontext_vulkan lives there), so the import check cannot pass empty. It does NOT prove that a Vulkan device opens.
 
 **Unchanged by it.** A generic encoder lookup by codec id still resolves to `h264_amf`, `hevc_amf` and `av1_d3d12va`: the Vulkan encoders register after `*_d3d12va` and `*_amf` (allcodecs.c:861, 876, 891). `vulkan` is in no GPL, nonfree or version3 list (configure:2029-2070, 2192), so the licence stays `--enable-gpl --enable-version3`. The Vulkan-Headers are `Apache-2.0 OR MIT`, the SPIRV-Headers MIT, and glslc is a build-time tool only.
 
@@ -699,58 +698,6 @@ Until 2026-09-23 the minimal-LLVM branch ran only when PATH had no llvm-config. 
 | TVM RCCL | not in TheRock 10 for Windows |
 
 Evidence: the research JSON (component "Apache TVM + IREE"). Pinned sources are IREE e4a3b04 (v3.11.0) and TVM 994e0216.
-
-## LiteRT-LM GPU backend
-
-**What it enables.** Since LiteRT-LM 0.20, its WebGPU accelerator and TopK sampler are built from source. Both come from ML Drift (Apache-2.0, `google-ai-edge/ml-drift`) and LiteRT at `LITERT_REF`, at the commits LiteRT-LM's `WORKSPACE` pins. No closed Google binary is left in this backend.
-- **Every amd64 variant:** `litert_lm_main.exe` links the accelerator and the sampler statically (`//runtime/core:engine_advanced_impl`). It delay-loads Dawn, so `C:\runtime\lib\litert-lm\bin` carries the prebuilt `webgpu_dawn.dll`, checked against `LITERT_LM_WEBGPU_DAWN_SHA256`.
-- **`-Variant rocm` adds** the standalone DLLs other apps load, built from the same source, plus DXC:
-  - `libLiteRtWebGpuAccelerator.dll` (`@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator`);
-  - `libLiteRtTopKWebGpuSampler.dll` (`//runtime/components:libLiteRtTopKWebGpuSampler`);
-  - `libLiteRt.dll`, which the sampler imports;
-  - DXC's `dxcompiler.dll` and `dxil.dll`.
-
-DXC's licence texts go to `C:\runtime\lib\litert-lm\licenses\directx-shader-compiler\`.
-
-This feature does **not** use ROCm or HIP. For Windows, LiteRT has only the WebGPU accelerator: no HIP, Vulkan or OpenCL one (`litert/runtime/accelerators/gpu_registry.cc`). D3D12 is also the only GPU API that Windows containers accelerate. The standalone DLLs are on the rocm lane by owner decision, but they work on any vendor's GPU.
-
-**How.** `windows/scripts/build/Build-LitertLmBazel.ps1` does it. The rocm steps gate on `GPU_TYPE=rocm`, like `Get-GpuEnvironment`'s `HasRocm`:
-1. **[3/6], every lane:** `Edit-LitertLmAndroidRepository` accepts only 0.20's `maybe(android_sdk_repository, ...)` shape and throws on any other. `Set-LitertLmDawnSourcePin` adds a `patch_cmds` entry to `@litert`. LiteRT's `third_party/dawn/workspace.bzl` fetches the Dawn source unhashed. The entry writes `sha256 = LITERT_LM_DAWN_SOURCE_SHA256` into its `download_and_extract`. A `grep` then checks the line, so a moved anchor fails the fetch. On the rocm lane, LiteRT-LM's `WORKSPACE` must also pin the DXC zip at `LITERT_LM_DXC_ZIP_SHA256`.
-2. **[4/6]:** Every lane removes the five `ANDROID_*` variables `check_android_ndk_env` reads. `@androidsdk` is then rules_android's empty repository. On the rocm lane, the ROCm tree is hidden from Bazel before its server starts. Every env entry under `ROCM_PATH`/`HIP_PATH` is unset or filtered out of list variables. That covers PATH, `HIP_PATH`, `ROCM_PATH`, `HIP_DEVICE_LIB_PATH`, `LLVM_PATH`, and any list var. `HIP_PLATFORM` is unset too. The script restores the ROCm env in its `finally` block. Bazel does not go through `Invoke-CmakeConfigure`, so this is its equivalent of `CMAKE_IGNORE_PREFIX_PATH`.
-3. **[5/6]:** rocm adds three targets: `@directx_shader_compiler//:dxc_dlls` and the two DLL targets above. Bazel checks the DXC zip against LiteRT-LM's own `WORKSPACE` sha256. The clang-cl aquery gate covers every built target.
-4. **[6/6]:** the script copies these files into `C:\runtime\lib\litert-lm`:
-   - on every lane, `webgpu_dawn.dll` from `C:\llm\prebuilt\windows_x86_64` (git-LFS), checked against its versions.env SHA256 first;
-   - on rocm, the three source-built DLLs from `C:\llm\bazel-bin`;
-   - on rocm, the DXC DLLs and licences from `C:\bzl\external\directx_shader_compiler`.
-
-On cpu and nvidia, the Bazel command is `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3) --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3`, and the ROCm env is not touched. The Highway copt turns the AVX-512 targets off, see [windows-media-failures.md](windows-media-failures.md). The rules_rust flag reaches LiteRT-LM's Rust crates in the target configuration only.
-
-**Pins.** Three keys in `linux/scripts/01-core/versions.env`, all tied to `LITERT_LM_VERSION`:
-- `LITERT_LM_WEBGPU_DAWN_SHA256`: the git-LFS oid of `prebuilt/windows_x86_64/webgpu_dawn.dll` at the tag;
-- `LITERT_LM_DAWN_SOURCE_SHA256`: the sha256 of `https://github.com/google/dawn/archive/v<_DAWN_VERSION>.tar.gz`, where `_DAWN_VERSION` is read from LiteRT's `third_party/dawn/workspace.bzl` at the tag's `LITERT_REF`;
-- `LITERT_LM_DXC_ZIP_SHA256`: equal to the GitHub release digest of `dxc_2026_02_20.zip` in DXC v1.9.2602.
-
-`bump_versions.py` (`spec_litert_lm`, under `--write-all`) refreshes all three together with the version. They reach the branch through `Get-MediaBranchVersionArg media-litert` and the ARG+ENV in `media-litert-env`. They never reach the merge stage.
-
-**Smoke.** `windows/scripts/build/rocm-checks/LiteRtLm.ps1` runs from `Test-RocmImage.ps1` with `EXPECT_ROCM=1` and needs no GPU. It checks:
-- the files are present;
-- each DLL loads in a child pwsh whose PATH is only the bin dir plus System32;
-- each DLL's entry export resolves (`LiteRtAcceleratorImpl`, `LiteRtTopKWebGpuSampler_Create`, `LiteRtCreateEnvironment`, `wgpuCreateInstance`, `DxcCreateInstance`);
-- `--help` lists `--backend`.
-
-**Limits.**
-- **No GPU run has been proven.** Microsoft requires a supported base, process isolation and the DirectX device class; Server Core and Nano Server are excluded. Those flags and matching build numbers do not prove this image can use a GPU ([windows-build-resources.md](windows-build-resources.md)).
-- On the bare host, any D3D12 driver (AMD, NVIDIA or Intel) should work; upstream supports that path.
-- It is unverified whether Dawn accepts the WARP adapter a container can see.
-- Upstream `--backend` defaults to `gpu`. The cpu and nvidia images carry the accelerator and Dawn but not DXC, and their GPU path is unproven; pass `--backend=cpu` there.
-- Microsoft's DXC licence terms apply to redistributing `dxil.dll` and `dxcompiler.dll`.
-
-**Evidence** (all at the pinned versions):
-- LiteRT-LM v0.17.1: `README.md:141-144`; the `prebuilt/windows_x86_64` tree; `WORKSPACE:564-570` and `BUILD.directx_shader_compiler`; `runtime/components/sampler_factory.cc:469-482`; `runtime/engine/BUILD` (litert_lm_main exports `LiteRt*` via `windows_exported_symbols.def`); `runtime/engine/litert_lm_main.cc:55` (`--backend` default `gpu`).
-- LiteRT@9fe5be45 (LiteRT-LM's pin): `litert/runtime/accelerators/gpu_registry.cc`; `litert/c/litert_common.h` (`LITERT_HAS_WEBGPU_SUPPORT_DEFAULT 1`).
-- DXC: https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.9.2602 (asset digest `sha256:a1e89031…`).
-- https://developers.google.com/edge/litert/next/gpu
-- https://learn.microsoft.com/en-us/virtualization/windowscontainers/deploy-containers/gpu-acceleration
 
 ## PyTorch on the rocm lane (torch stage)
 
@@ -1238,28 +1185,19 @@ permission.
 
 The Vulkan loader is LunarG's signed build of the Khronos Vulkan-Loader, Apache-2.0 with
 MIT parts; its `VulkanRT-License.txt` ships in `C:\vulkan-loader`. The DXC `dxcompiler.dll` beside the
-chain ORT carries Microsoft's licence terms (`LICENSE-MS.txt`) next to NCSA, the same
-review question as the LiteRT-LM copy. `ai-edge-litert`'s wheel ships no licence or NOTICE
+chain ORT carries Microsoft's licence terms (`LICENSE-MS.txt`) next to NCSA, still to be
+reviewed. `ai-edge-litert`'s wheel ships no licence or NOTICE
 text of its own.
 
 ## Open points
 
 - **HIP inside a Windows container** is unproven and cannot be measured on this host
-  (build skew). GStreamer's `gsthip` cannot load in any Server Core container on any lane
-  at all: it links `gstgl`, which imports `OPENGL32.dll`.
+  (build skew). GStreamer's `gsthip` loads in no Server Core container. It links `gstgl`,
+  which imports `OPENGL32.dll`.
 - **GPU correctness:** upstream TheRock#8379 reports torch+ROCm returning zeros on the
   RX 9070 XT. Compare every GPU path against its CPU result on the bare host.
-- **The spikes build, but none has run.** By 2026-09-25 all three built in the image and
-  passed their GPU-less smoke checks: MIGraphX with `MLIR=OFF`, `BUILD_DEV=OFF`, gfx120X and
-  TheRock 10 (a configuration no upstream CI builds; one backported patch until 2.18.0), TVM's ROCm
-  runtime on its minimal LLVM with AMDGPU, and Dawn and Tint under the image's clang-cl.
-  No GPU has executed any of them.
-- **The 2026-09-23 additions have run in a container.** By 2026-09-25 the OpenCL ICD
-  registration, the Vulkan loader, FFmpeg's Vulkan build, the llama.cpp Vulkan zip, gfx1200
-  and `ai-edge-litert` were in the rocm image, and their GPU-less checks passed
-  (`GpuLoaders.ps1`, `FFmpeg.ps1`, `LlamaCpp.ps1`, `Torch.ps1`). Each section says what
-  its check cannot see.
-- **Found on every lane, not fixed here (owner decision):** LiteRT-LM is cloned by tag,
-  not by commit. OpenCV's configure-time ORT download, listed here until 2026-09-23, was
-  a Windows-lane defect (Linux pre-set `HAVE_ONNXRUNTIME` all along) and is fixed on every
-  Windows lane ([`onnxruntime-single-source.md`](onnxruntime-single-source.md)).
+- **The spikes build, but no GPU has run them.** They pass their GPU-less checks in the
+  image. No upstream CI builds our MIGraphX configuration. It is `MLIR=OFF`, `BUILD_DEV=OFF`, gfx120X
+  and TheRock 10. TVM's ROCm runtime sits on its minimal LLVM with AMDGPU. Dawn and Tint use clang-cl.
+- Each section says what its GPU-less check cannot see.
+- LiteRT-LM is cloned by tag, not by commit (owner decision). Its sources are locked.

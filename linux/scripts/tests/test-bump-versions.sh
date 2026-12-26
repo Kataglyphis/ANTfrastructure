@@ -211,22 +211,6 @@ _unverified="$(_bv boom-nowrite "${_fx}" --write)"
 t_assert_eq "1" "$(_rc_of "${_unverified}")" "a lookup failure under --write is not a clean 'already at latest'"
 t_assert_contains "${_unverified}" "is unverified for those keys." "the warning names what could not be checked"
 
-t_case "protoc_from_protobuf_cmake: the slaved PROTOC_VERSION reads all three protobuf.cmake shapes (offline)"
-_protoc="$(_bv_offline <<'PY'
-for label, text in (
-    ("0.18", 'set(LITERTLM_PROTOBUF_TAG "v36.1" CACHE STRING "Protobuf git tag")\n    GIT_TAG\n      ${LITERTLM_PROTOBUF_TAG}\n'),
-    ("0.17", "    GIT_REPOSITORY\n      https://github.com/protocolbuffers/protobuf\n    GIT_TAG\n      v35.1\n"),
-    ("0.14", "    GIT_TAG v6.31.1\n"),
-    ("none", "    GIT_TAG ${SOMETHING_ELSE}\n"),
-):
-    print(f"{label}={bv.protoc_from_protobuf_cmake(text)}")
-PY
-)"
-t_assert_contains "${_protoc}" "0.18=36.1" "LiteRT-LM 0.18's cache variable names protoc's own version"
-t_assert_contains "${_protoc}" "0.17=35.1" "a two-part GIT_TAG is protoc's own version"
-t_assert_contains "${_protoc}" "0.14=31.1" "a three-part runtime tag maps to protoc MINOR.PATCH"
-t_assert_contains "${_protoc}" "none=None" "an unreadable pin is None, never a guess"
-
 t_case "spec_llama_cpp_hip: newest bNNNN with a win-cpu AND a win-vulkan zip wins; source pin, both SHAs and LICENSE move; none = raise"
 _fx="$(_fixture llama <<'ENV'
 LLAMA_CPP_HIP_BUILD=100

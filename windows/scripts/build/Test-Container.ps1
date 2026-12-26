@@ -1279,10 +1279,9 @@ function Invoke-SmokeLitertSections {
         Assert-SmokeComponentDirectory -Path $include -Description 'LiteRT-LM include dir' -Artifact @(
             @{ Filter = '*.h'; Description = 'LiteRT-LM headers' }
         )
-        # LiteRT-LM ships an executable and DLLs, not a library set.
+        # LiteRT-LM ships one statically linked executable, not a library set.
         Assert-SmokeComponentDirectory -Path $bin -Description 'LiteRT-LM bin dir' -Artifact @(
             @{ Filter = '*.exe'; Description = 'LiteRT-LM executable' }
-            @{ Filter = '*.dll'; Description = 'LiteRT-LM runtime DLLs' }
         )
         Assert-LitertLmRunner -BinDir $bin
     }

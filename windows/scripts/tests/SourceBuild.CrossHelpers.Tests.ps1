@@ -97,7 +97,7 @@ Describe 'Write-AbsentOnCrossMarker' {
         # The marker names the target arch, so both are written on the arm64 lane.
         $script:marker = Invoke-WithEnv @{ WINDOWS_TARGET_ARCH = 'arm64' } {
             @{
-                Default = Write-AbsentOnCrossMarker -Root (Join-Path $script:tmp 'litert-lm') -Component 'LiteRT-LM' -Reason @('bazel has no windows-arm64 config') -EnsureDirs @('include', 'bin')
+                Default = Write-AbsentOnCrossMarker -Root (Join-Path $script:tmp 'demo') -Component 'Demo' -Reason @('demo has no windows-arm64 config') -EnsureDirs @('include', 'bin')
                 Named = Write-AbsentOnCrossMarker -Root (Join-Path $script:tmp 'tvm') -Component 'tvm_compiler.dll' -Reason @('needs target LLVM') -FileName 'COMPILER-ABSENT-ON-ARM64.txt'
             }
         }
@@ -105,12 +105,12 @@ Describe 'Write-AbsentOnCrossMarker' {
     AfterAll { Remove-TestDir -Path $script:tmp }
 
     It 'creates the root + ensured dirs and writes the arch-named marker with the reason lines' {
-        Assert-True (Test-Path (Join-Path $script:tmp 'litert-lm\include')) 'include dir ensured'
-        Assert-True (Test-Path (Join-Path $script:tmp 'litert-lm\bin')) 'bin dir ensured'
+        Assert-True (Test-Path (Join-Path $script:tmp 'demo\include')) 'include dir ensured'
+        Assert-True (Test-Path (Join-Path $script:tmp 'demo\bin')) 'bin dir ensured'
         Assert-Equal 'ABSENT-ON-ARM64.txt' (Split-Path $script:marker.Default -Leaf) 'default file name follows the target arch'
         $body = Get-Content $script:marker.Default
-        Assert-True ($body[0] -match 'LiteRT-LM is intentionally ABSENT from the Windows arm64 bundle') 'first line names component + arch'
-        Assert-True ($body -contains 'bazel has no windows-arm64 config') 'reason line present'
+        Assert-True ($body[0] -match 'Demo is intentionally ABSENT from the Windows arm64 bundle') 'first line names component + arch'
+        Assert-True ($body -contains 'demo has no windows-arm64 config') 'reason line present'
         Assert-True ($body[-1] -eq 'See docs/windows-cross-builds.md.') 'docs pointer last'
     }
 

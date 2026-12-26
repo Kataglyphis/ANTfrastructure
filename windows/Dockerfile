@@ -83,7 +83,7 @@ HEALTHCHECK --interval=5m --timeout=15s --start-period=60s --retries=3 `
 
 # One LABEL serves both lanes, so the description must be true on arm64 too.
 LABEL org.opencontainers.image.title="kataglyphis_beschleuniger" `
-      org.opencontainers.image.description="Windows developer image with ONNX Runtime, OpenCV, GStreamer, FFmpeg, LiteRT and the TVM/IREE runtimes on both lanes; TVM/IREE compilers and LiteRT-LM on amd64 only (named ABSENT inside the arm64 bundle -- see docs/windows-cross-builds.md)" `
+      org.opencontainers.image.description="Windows developer image with ONNX Runtime, OpenCV, GStreamer, FFmpeg, LiteRT, LiteRT-LM and the TVM/IREE runtimes on both lanes; TVM/IREE compilers on amd64 only (named ABSENT inside the arm64 bundle -- see docs/windows-cross-builds.md)" `
       org.opencontainers.image.version="latest" `
       org.opencontainers.image.revision="${VCS_REF}" `
       org.opencontainers.image.created="${BUILD_DATE}" `

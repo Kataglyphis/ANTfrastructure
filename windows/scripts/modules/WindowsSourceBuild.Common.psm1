@@ -524,6 +524,13 @@ function Get-CmakeCacheEntries {
     }
 }
 
+function Get-CmakeCacheMap {
+    param([AllowEmptyString()][string]$Text)
+    $map = [ordered]@{}
+    foreach ($entry in (Get-CmakeCacheEntries -Text $Text)) { if ($entry.Name) { $map[$entry.Name] = $entry.Value } }
+    return $map
+}
+
 # Test-SccacheRemoteConfigured lives in WindowsScripts.Shared.psm1 and is re-exported here.
 
 function Write-SccacheStats {
@@ -3227,6 +3234,7 @@ Export-ModuleMember -Function @(
     'Get-CMakeRocmIsolationArgs',
     'Assert-CmakeArgsConsumed',
     'Get-CmakeCacheEntries',
+    'Get-CmakeCacheMap',
     'Find-TextLineIndexes',
     'Test-SccacheRemoteConfigured',
     # Re-exported from WindowsScripts.Shared: scripts cannot see nested-module exports.
@@ -3286,13 +3294,10 @@ Export-ModuleMember -Function @(
     'Invoke-SourcePatchWithFallback',
     'Invoke-InlineRegexPatch',
     'Invoke-SourceFilePatchSet',
-    'Edit-SourceStaticLibraryReferences',
     'Assert-SourceFileContent',
     'Invoke-VerifiedSourceFilePatch',
     'Add-FileBlockOnce',
     'Edit-SourceFile',
-    'Add-SourceRegexGuard',
-    'Edit-SourceRegexText',
     'Invoke-NinjaBuildWithRetry',
     'Get-SevenZipSkippedLink',
     'Save-VerifiedSourceArchive',

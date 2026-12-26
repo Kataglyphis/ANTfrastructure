@@ -68,7 +68,6 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 - [Every BK chain ends with a mandatory smoke gate](#every-bk-chain-ends-with-a-mandatory-smoke-gate)
 - [Never rewrite upstream sources with a bare `string(REPLACE)`](#never-rewrite-upstream-sources-with-a-bare-stringreplace)
 - [AVX-512/AMX flags never go in global CXX flags](#avx-512amx-flags-never-go-in-global-cxx-flags)
-- [Highway's AVX-512 targets: the one disabled set](#highways-avx-512-targets-the-one-disabled-set)
 - [The mandatory GStreamer plugin set is a contract, never `auto`](#the-mandatory-gstreamer-plugin-set-is-a-contract-never-auto)
 - [A missing stage artifact is a THROW, not a warning](#a-missing-stage-artifact-is-a-throw-not-a-warning)
 - [The host gets artifacts, never CMake state](#the-host-gets-artifacts-never-cmake-state)
@@ -149,9 +148,9 @@ SHELL directives; `cmd.exe /c` may appear only inside
 
 ### Never cross a pwsh process boundary with an array parameter
 
-**Never cross a pwsh process boundary with an array parameter.** `& pwsh
+`& pwsh
 -File script.ps1 -Param 'a','b'` delivers ONE literal string INCLUDING the
-quote characters, not a two-element array. Cost (2026-08-18): the deadlock
+quote characters, not a two-element array. Cost: the deadlock
 repro's `-BuildArg` pair reached buildctl as one mangled undeclared ARG
 name, buildctl silently discarded it, and an 88-minute repro measured
 nothing while reporting success. Invoke repo scripts DIRECTLY (`&
@@ -370,10 +369,6 @@ a genuine non-source replace opts out with a `patch-assert-exempt` marker AND a 
 IREE's dispatched x86 AVX512-base target also needs explicit clang-cl `/clang:-mavx512{f,vl,cd,bw,dq}` options. The global `/clang:-march=x86-64-v3` takes precedence over upstream `/arch:AVX512` in either order. `Set-IreeX86KernelCmakeFlags` adds only that target's CLANG_CL branch before native and cross-host configuration; GNU and MSVC choices stay intact. A missing or changed source block fails; a repeat application preserves the bytes. Do not remove the global baseline, enable extra ISA features globally or disable the kernels to make the build pass.
 
 **AVX-512/AMX flags NEVER go in global CXX flags (final polarity, settled 2026-08-03).** Globally, clang may emit AVX-512 anywhere — the in-tree protoc AND `onnxruntime.dll`'s static initializers both crashed with `STATUS_ILLEGAL_INSTRUCTION` at run/load time on the AVX2-only build host (the import assert catches this). But entirely without the flags, MLAS's arch TUs fail to COMPILE (clang-cl gates intrinsics behind target features; MSVC doesn't). The settled design: `Build-OnnxFromSource.ps1` appends `Get-WindowsTargetKernelSimdFlags -Arch` per-TU (the name this line carried until 2026-08-24, `Get-WindowsX86Avx512Flags`, was a zero-caller compat shim until its deletion on 2026-08-26) to exactly the MLAS arch `FLAGS =` lines in build.ninja post-configure (runtime-dispatched kernels — the only code allowed to assume the features) and **asserts the tagged count against `Get-MlasKernelTuMinimum` — a THROW, not a log**. Two field lessons shape that floor: on aarch64 the x86 pattern matches nothing and a no-match patch *succeeds* (why the pattern is arch-parameterized), and on 2026-08-24 the amd64 lane broke with the floor PRESENT but too low — ORT v1.29.0 added six AVX-512 TUs outside `intrinsics/`, the stale pattern still matched 5 ≥ floor 4, and five kernels failed to compile. Floor rule: **it must be high enough that the previous broken state trips it** (now 8, against the 11 that v1.29.0 matched; the stale pattern's 5 fails loudly). When bumping `ONNXRUNTIME_VERSION`, re-measure BOTH arches' patterns against the new MLAS tree — the 1.29 bump re-measured only aarch64 and amd64 paid for it. Don't "simplify" in either direction.
-
-### Highway's AVX-512 targets: the one disabled set
-
-LiteRT's bazel build passes `--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)` on every lane. This is the one exception to "disable the kernels to make the build pass" above, decided by the owner: clang 23 cannot inline Highway 1.4.0's AVX-512 intrinsics in LiteRT's sources, and the build fails without it. Only this set, and only in `Get-LitertLmBazelArg`. The Highway pin and the x86-64-v3 floor stay. Why, and the trade-off: [the Highway entry](windows-media-failures.md#highway-under-clang-22-and-23-requires-target-feature-avx512f).
 
 ### The mandatory GStreamer plugin set is a contract, never `auto`
 

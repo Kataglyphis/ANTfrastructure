@@ -173,23 +173,13 @@ function Install-GenaiRustTarget {
     param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$AssetRoot)
     if (-not (Test-WindowsCrossTarget -Arch $TargetArch)) { return }
     Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $AssetRoot -Name 'WindowsRustToolchain.Common.psm1' -Directory modules, rustmods)
-    $triple = Get-RustTargetTriple -Arch $TargetArch
-    Write-Host (Install-RustTargetStdFromPinnedManifest -Triple $triple)
-    & rustup target add $triple | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: rustup target add $triple failed ($LASTEXITCODE)" }
+    Add-PinnedRustTarget -Triple (Get-RustTargetTriple -Arch $TargetArch) -Label 'GenAI llguidance'
 }
 
 # A statically linked llguidance leaves both strings: the C++ guard that exists only under USE_GUIDANCE and a Rust source path.
-function Get-GenaiCmakeCacheMap {
-    param([AllowEmptyString()][string]$Text)
-    $map = [ordered]@{}
-    foreach ($entry in (Get-CmakeCacheEntries -Text $Text)) { if ($entry.Name) { $map[$entry.Name] = $entry.Value } }
-    return $map
-}
-
 function Get-GenaiGuidanceFinding {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$CMakeCache, [Parameter(Mandatory)][string]$GenaiDll, [Parameter(Mandatory)][string]$TargetArch)
-    $cacheVars = Get-GenaiCmakeCacheMap -Text $CMakeCache
+    $cacheVars = Get-CmakeCacheMap -Text $CMakeCache
     if ($cacheVars['USE_GUIDANCE'] -ne 'ON') { "CMakeCache.txt has USE_GUIDANCE=$($cacheVars['USE_GUIDANCE']), not ON" }
     $triple = Get-RustTargetTriple -Arch $TargetArch
     if ($cacheVars['Rust_CARGO_TARGET'] -ne $triple) { "CMakeCache.txt has Rust_CARGO_TARGET=$($cacheVars['Rust_CARGO_TARGET']), not $triple" }
@@ -425,7 +415,7 @@ function Get-GenaiOrtConfigureFinding {
         if ($dirSeen.Count -eq 0) { "the configure log has no $($dirVar.Name) line" }
         $dirSeen | Where-Object { -not (& $isPath $_ $dirVar.Want) } | ForEach-Object { "ortlib.cmake set $($dirVar.Name) to '$_', not $($dirVar.Want)" }
     }
-    $cacheVars = Get-GenaiCmakeCacheMap -Text $CMakeCache
+    $cacheVars = Get-CmakeCacheMap -Text $CMakeCache
     $blocked = ConvertTo-OrtGatePath $FetchBlockDir
     $pins = [ordered]@{ ORT_HOME = $shim; FETCHCONTENT_SOURCE_DIR_ORTLIB = $blocked; FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME = $blocked }
     if ($cacheVars.Count -eq 0) { 'CMakeCache.txt is missing or has no entries, so ORT_HOME and the fetch block cannot be checked' }

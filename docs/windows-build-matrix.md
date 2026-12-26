@@ -37,7 +37,7 @@ in `linux/scripts/01-core/versions.env`.
 | ONNX GenAI (pin: `ONNXRUNTIME_GENAI_VERSION`) | CMake (Ninja) | clang-cl, lld-link | [details](#onnx-genai-pin-onnxruntime_genai_version) |
 | OpenCV 5.x | Ninja | clang-cl, lld-link | [details](#opencv-5x) |
 | LiteRT (pin: `LITERT_VERSION`) | Ninja | clang-cl, lld-link | [details](#litert-pin-litert_version) |
-| LiteRT-LM (pin: `LITERT_LM_VERSION`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#litert-lm-pin-litert_lm_version) |
+| LiteRT-LM (pin: `LITERT_LM_VERSION`) | CMake (Ninja) | clang-cl, lld-link, llvm-lib, proven by a `CMakeCache.txt` gate | [details](#litert-lm-pin-litert_lm_version) |
 | ai-edge-litert wheel (pins: `LITERT_VERSION`, `LITERT_WINDOWS_SOURCE_COMMIT`, `LITERT_BAZEL_WINDOWS_*`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#the-ai-edge-litert-wheel) |
 | TVM (pin: `TVM_REF`) | Ninja | clang-cl, lld-link | [details](#tvm-pin-tvm_ref) |
 | IREE (pin: `IREE_VERSION`) | Ninja | clang-cl, lld-link | Two configures on the arm64 cross lane (§ TVM and IREE in [`windows-cross-builds.md`](windows-cross-builds.md)) |
@@ -476,24 +476,21 @@ tflite plugin links.
 
 #### LiteRT-LM (pin: `LITERT_LM_VERSION`)
 
-On-device LLM inference, built by `Build-LitertLmBazel.ps1` → `litert_lm_main.exe`, through the
-smoke-RUN gate.
+On-device LLM inference on the CPU, on both lanes. `Build-LitertLmFromSource.ps1` builds
+`litert_lm_main.exe` with upstream's CMake presets, `windows-x64` and `windows-arm64`.
 
-- **Bazel**: the pinned `LITERT_LM_BAZEL_WINDOWS_VERSION`, which must equal the clone's
-  `.bazelversion`, plus Temurin JDK. `bazel build //runtime/engine:litert_lm_main --config=windows`
-  runs on Bazel's own clang-cl toolchain, the recipe of § The ai-edge-litert wheel. An aquery gate
-  after the build throws on any action that is not clang-cl, lld-link or llvm-lib.
-- `OPENVINO_NATIVE_DIR` names an empty dir, so LiteRT-LM's WORKSPACE no longer downloads the
-  unhashed 744 MB OpenVINO nightly, which `litert_lm_main` never uses.
-- Since 0.20 the exe links ML Drift's WebGPU accelerator and sampler, built from source on every
-  lane. LiteRT's Dawn source download is pinned by `LITERT_LM_DAWN_SOURCE_SHA256`
-  ([windows-rocm.md § LiteRT-LM GPU backend](windows-rocm.md#litert-lm-gpu-backend)).
-- `--output_user_root=C:\bzl-user` keeps bazel's install base out of the profile, so the cleanup
-  removes it with the rest.
-- Probe LM2: 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
-  tools, `--help` OK.
-- Bazel is the only path Google CI-tests, so it survives version bumps. Its actions are cached on
-  the host's dufs, as the wheel's are (§ The ai-edge-litert wheel).
+- **Compilers:** clang-cl, lld-link and llvm-lib in every nested project, for the Rust crates too. A gate
+  reads each `CMakeCache.txt` after the build and throws on any other tool.
+- **sccache:** C, C++ and Rust go through it. The same gate throws on a project without the launcher.
+- **Sources:** upstream names some by a movable tag. `shared/upstream/litert-lm/sources.lock` lists every
+  commit and the ANTLR jar's SHA256, and the build throws on any other. `tokenizers-cpp.Cargo.lock` pins
+  the crates of tokenizers-cpp, which ships no lock.
+- **arm64:** a first pass builds the host's `protoc` and `flatc`. `WindowsXnnpack.Common.psm1` then gives
+  XNNPACK's kernels their feature flags, as in the LiteRT build.
+- **No GPU backend.** Upstream's CMake build does not enable it yet. `--backend` defaults to `gpu`, so pass
+  `--backend=cpu`.
+- **At a version bump:** build once and take the new commits from the gate's message, and the new
+  `Cargo.lock` from the build tree.
 
 #### The ai-edge-litert wheel
 

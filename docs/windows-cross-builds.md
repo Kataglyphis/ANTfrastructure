@@ -63,9 +63,7 @@ produce, and which gates keep it honest.
 > **Absent by construction, each named inside the bundle** (`ABSENT-ON-ARM64.txt` /
 > `COMPILER-ABSENT-ON-ARM64.txt`): the TVM and IREE **compilers** and `iree.compiler` — they need
 > an LLVM cross-built for aarch64-windows, with no upstream precedent (PyPI ships `win_amd64`
-> only); **LiteRT-LM**, whose active Bazel path has no windows-arm64 config and default-links an
-> x86_64-only prebuilt (upstream's CMake path with its constraint-provider stub is an unattempted
-> port, backlog #133(d)); and the **torch app stage**, because
+> only); and the **torch app stage**, because
 > `uv sync` must execute the target interpreter. The optional
 > `gdkpixbuf` GStreamer plugin is absent on arm64 only since 2026-09-26: gdk-pixbuf runs
 > `glib-compile-resources` at build time, and a cross build has only the target's (amd64 lost
@@ -1040,12 +1038,12 @@ host `protoc`. `flatc` is built natively from the **same vendored tree** (the `f
 target, with a per-call `-TargetArch host` override at the choke point) — because generated code
 and schema compiler must come from the same flatbuffers version. `protoc` is the 21.9 GitHub
 release zip (since pinned as `LITERT_TFLITE_PROTOC_VERSION` in `versions.env`), its version derived from the
-**vendored** protobuf commit (`90b73ac3` = C++ runtime 3.21.9) — **not** the LM lane's
-`PROTOC_VERSION` (31.1 then, 36.1 today), whose generated code includes
+**vendored** protobuf commit (`90b73ac3` = C++ runtime 3.21.9) — **not** the
+protoc LiteRT-LM builds for itself, whose generated code includes
 `google/protobuf/runtime_version.h`, a header 3.21.9 does not ship. The vendored runtime picks
 the protoc family; nothing else may.
 
-**XNNPACK gets the MLAS-class per-TU treatment** (`Build-LitertFromSource.ps1`). 569 C
+**XNNPACK gets the MLAS-class per-TU treatment** (`WindowsXnnpack.Common.psm1`, shared with LiteRT-LM). 569 C
 microkernel TUs are tagged **per feature family** in `build.ninja` post-configure — families
 completed against upstream's `PROD_*` source lists: scalar `fp16arith`, `neonfp16`,
 `neonfp16arith`, `neondot`, `neondotfp16arith`, `neonbf16`, `neoni8mm`, `neoni8mmbf16`; SME
@@ -1091,10 +1089,8 @@ other half — "is `C:\temp` payload?" — is settled by #120: the **shipped** i
 is `C:\runtime\python`, and the host CPython stays build tooling.
 
 Since 2026-08-24 (#115) `media-litert` is a **real branch on this lane** — plain LiteRT
-cross-builds; see the machinery section above. Inside it, the LiteRT-**LM** stage self-skips
-(its two real Bazel blockers are recorded in the exclusion table) and stages the empty
-`litert-lm` stand-in tree itself — `Build-LitertAll.ps1`'s skip path — so the merge's
-unconditional `COPY` still finds every path it expects. **No branch is absent any more** (2026-08-24
+cross-builds; see the machinery section above. LiteRT-LM
+cross-builds in it too, since 0.21.0. **No branch is absent any more** (2026-08-24
 evening): `media-tvm` — which also carries **IREE** — cross-builds runtime-only (#116, see its own
 section), so the merge fans in three real images on both lanes. History of this paragraph, kept
 because it was wrong twice: the first version said TVM's codegen "cannot emit aarch64" (false — the
@@ -1108,7 +1104,7 @@ branches, then only `media-tvm`), providing the expected paths empty plus an `AB
 marker in each. **That stage is retired** (#116 made `media-tvm` real, runtime-only — see the next
 section): `$script:MergeRequiredBranches` is the same three-branch list on both lanes, and the
 surviving convention is that **a branch which cannot build a component ships its own empty,
-marker-carrying tree** — `Build-LitertAll.ps1` does exactly that for LiteRT-LM, and
+marker-carrying tree** —
 `Build-TvmFromSource.ps1` / `Build-IreeFromSource.ps1` drop `COMPILER-ABSENT-ON-ARM64.txt` next to
 their runtime installs. The merge's pointer contract is unchanged: `TVM_LIBRARY_PATH` / `IREE_BIN`
 must resolve on both lanes, and smoke section 19 asserts it (the first arm64 smoke run found
@@ -1682,7 +1678,7 @@ Components with no arm64 story, and what stands in their place.
 
 ### LiteRT-LM
 
-**Blocked upstream — and the 2026-08-23 correction recorded here over-corrected (corrected again 2026-08-24).** That correction called the prebuilt `libGemmaModelConstraintProvider.lib` "optional... never the obstacle". On the active **Bazel** path that is wrong: `gemma3_data_processor` puts the x86_64-only prebuilt in the **default** Windows dependency graph, severable only via the `litert_lm_fst_constraints_disabled` config_setting (`model_data_processor/BUILD:26-33`). Both blockers are real: no windows-arm64 configuration in `.bazelrc` AND the prebuilt in the default graph (the upstream stub belongs to the non-active CMake path). Plain **LiteRT** (not `-LM`) has neither problem — pure CMake, no prebuilt — and **#115 is done (2026-08-24): it cross-builds**; `media-litert` is a real branch on this lane and the `tflite` GStreamer plugin is back among the mandatory four. The host-tool requirement was met with a natively built `flatc` from the same vendored tree plus a pinned host `protoc` 21.9 (see the LiteRT machinery section). Only LiteRT-**LM** stays excluded; its stage self-skips and stages the empty `litert-lm` stand-in tree for the merge.
+**No longer excluded.** Upstream's CMake build has a `windows-arm64` preset since 0.21.0, and the lane uses it ([the build](windows-build-matrix.md#litert-lm-pin-litert_lm_version)).
 
 ### Flutter
 

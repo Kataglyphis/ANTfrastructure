@@ -35,17 +35,11 @@ Describe 'Get-BazelRemoteCacheArg' {
     }
 }
 
-Describe 'the LiteRT bazel builds use the cache, and the S3 seed leaves it out' {
+Describe 'the LiteRT wheel build uses the cache, and the S3 seed leaves it out' {
 
     It 'adds it to the one option list the wheel''s analysis, build and aquery share' {
         $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-LitertWheelBazel.ps1'))
         Assert-Match '(?s)\$opts = @\(Get-LitertWheelBazelArg [^\r\n]+\) \+\s+@\(Get-BazelRemoteCacheArg\)' $text
-    }
-
-    It 'adds it to the LiteRT-LM options its build and aquery share' {
-        $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-LitertLmBazel.ps1'))
-        Assert-Match '(?s)\$toolchainOpts = @\(\$toolchain\.Flags\)[^\r\n]+\+\s+@\(Get-BazelRemoteCacheArg\)' $text
-        Assert-Match '\$aqueryOpts = [^\r\n]+\$toolchainOpts' $text 'aquery reads the same options'
     }
 
     It 'keeps bazel/ out of the sccache bucket' {

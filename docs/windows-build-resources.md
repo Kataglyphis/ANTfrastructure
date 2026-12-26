@@ -995,15 +995,13 @@ credential cases.
 
 ### Bazel's cache
 
-**The two LiteRT bazel builds keep their actions on the host's dufs too (2026-10-15).**
-sccache never sees Bazel's compiles, and each build starts from an empty output base. Until
-now the LiteRT-LM build (5244 actions, ~400 s) and the ai-edge-litert wheel (5655 actions,
-~226 s) therefore ran in full in every variant: cpu, nvidia and rocm alike in the chain of
-2026-10-14.
+**The LiteRT wheel's bazel build keeps its actions on the host's dufs too (2026-10-15).**
+sccache never sees Bazel's compiles, and each build starts from an empty output base. Without
+the cache the ai-edge-litert wheel (5655 actions, ~226 s) runs in full in every variant.
 
 - **The option.** `Get-BazelRemoteCacheArg` (`WindowsBazel.Common`) adds
   `--remote_cache=<SCCACHE_WEBDAV_ENDPOINT>/bazel` and `--remote_download_outputs=all` to the
-  option list each build shares with its aquery. With no endpoint in the RUN it adds nothing.
+  option list the build shares with its aquery. With no endpoint in the RUN it adds nothing.
   With one that does not answer a HEAD within 3 s it adds nothing and warns. The build then
   runs as before.
 - **dufs as the cache.** dufs speaks Bazel's HTTP cache protocol as it is (checked
@@ -1018,17 +1016,12 @@ now the LiteRT-LM build (5244 actions, ~400 s) and the ai-edge-litert wheel (565
   leaves the directory out of the bucket, which only sccache reads. Bazel cannot speak S3, so
   this cache stays on each host.
 - **Tests.** `Bazel.RemoteCache.Tests.ps1`: no endpoint, a dead one, a live HTTP stub that
-  answers 404, and both scripts and the seed wired.
+  answers 404, and the script and the seed wired.
 - **Measured 2026-10-16** (nvidia; the first run filled 32,365 objects, 1.22 GB, into `bazel\`):
 
   | Build | Cold | Warm | From the cache |
   |---|---|---|---|
-  | LiteRT-LM (`litert_lm_main`) | 429 s | **204 s** | 3618 of 3619 actions |
   | ai-edge-litert wheel | 238 s | **23.5 s** | 3925 of 3925 actions |
-  | The stage's two RUNs together | 1379 s | **927 s** | |
-
-  LiteRT-LM's remaining 204 s are mostly the download of every output
-  (`--remote_download_outputs=all`), which its install step needs.
 
 ### What the published image carries
 
