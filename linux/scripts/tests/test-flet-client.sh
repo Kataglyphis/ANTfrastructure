@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# CON102's Flet client: the source pin, the core-only trim, the committed pub lock, the installer, its licence record and the image wiring; not covered: the real flutter build's NOTICES.Z, which a fake writes here.
+# CON102's Flet client: the source pin, the core-only trim, the committed pub lock per arch, the installer, its licence record and the image wiring; not covered: the real flutter build's NOTICES.Z, which a fake writes here.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
-FC="${SCRIPTS}/06-packaging/install-flet-client.sh"
-TRIM="${SCRIPTS}/06-packaging/flet-client-trim.py"
-LOCK="${SCRIPTS}/06-packaging/flet-client.pubspec.lock"
+PACKAGING="${SCRIPTS}/06-packaging"
+FC="${PACKAGING}/install-flet-client.sh"
+TRIM="${PACKAGING}/flet-client-trim.py"
 VENV="${SCRIPTS}/01-core/versions.env"
 PKGF="${SCRIPTS}/../Dockerfile.package"
 PY="${PREFLIGHT_PYTHON:-python3}"
@@ -100,12 +100,32 @@ t_assert_contains "${_OUT}" "main.dart imports ['flet_ads', 'flet_audio', 'flet_
 t_assert_contains "${_OUT}" "RC=1"
 t_assert_contains "$(cat "${_W}/skew/pubspec.yaml")" "flet_ads:" "a refused trim writes nothing"
 
-t_case "the committed lock holds core flet at FLET_BUILD_VERSION, every hosted package hashed, no extension"
-_LK="$(cat "${LOCK}")"
-t_assert_contains "${_LK}" $'  flet:\n    dependency: "direct main"\n    description:\n      path: "../packages/flet"'
-t_assert_contains "${_LK}" "    version: \"$(_pin FLET_BUILD_VERSION)\""
-t_assert_eq "$(grep -c '^    source: hosted$' "${LOCK}")" "$(grep -cE '^      sha256: "?[0-9a-f]{64}"?$' "${LOCK}")" "a sha256 per hosted package"
-t_assert_eq 0 "$(grep -cE '^  flet_(ads|audio|charts|map|video|webview|secure_storage):' "${LOCK}")" "no extension package"
+# _lock_read <lock>: each package whose own block lacks a source, a version or, when hosted, a sha256; then how many packages the lock holds.
+_lock_read() {
+  ${PY} -I -c 'import re, sys
+blocks = re.findall(r"^  (\w+):\n((?:    .*\n)+)", open(sys.argv[1], encoding="utf-8").read(), re.M)
+for name, block in blocks:
+    needs = [r"^    source: \w+$", r"^    version: \"[^\"]+\"$"]
+    if "    source: hosted\n" in block:
+        needs.append(r"^      sha256: \"?[0-9a-f]{64}\"?$")
+    if not all(re.search(need, block, re.M) for need in needs):
+        print("incomplete:", name)
+print("packages:", len(blocks))' "$1"
+}
+
+for _lock in flet-client.pubspec.lock flet-client.riscv64.pubspec.lock; do
+  t_case "${_lock} holds core flet at FLET_BUILD_VERSION, a sha256 in each hosted package's own block, no extension (mutation)"
+  t_needs "a POSIX Python" t_posix_python
+  t_assert_contains "$(cat "${PACKAGING}/${_lock}")" "  flet:
+    dependency: \"direct main\"
+    description:
+      path: \"../packages/flet\"
+      relative: true
+    source: path
+    version: \"$(_pin FLET_BUILD_VERSION)\""
+  t_assert_eq "packages: $(grep -cE '^  [a-z0-9_]+:$' "${PACKAGING}/${_lock}")" "$(_lock_read "${PACKAGING}/${_lock}")" "every package is complete"
+  t_assert_eq "  flet:   flet_integration_test:" "$(grep -oE '^  flet[a-z0-9_]*:$' "${PACKAGING}/${_lock}" | paste -sd ' ')" "Flet's own packages, no extension"
+done
 
 # --- install-flet-client.sh over a fixture archive behind a fake curl ---
 _FIX="${_W}/fix"
@@ -114,40 +134,37 @@ _client "${_W}/src/flet-1.1.4/client"
 printf 'Apache fixture\n' > "${_W}/src/flet-1.1.4/LICENSE"
 tar -czf "${_FIX}/v1.1.4.tar.gz" -C "${_W}/src" flet-1.1.4
 t_fake_curl "${_W}/fakebin"
-printf '{"frameworkVersion": "3.50.2"}\n' > "${_W}/flutter/bin/cache/flutter.version.json"
-# A flutter that logs its calls and leaves the outputs a real build would; with a storage mirror set, it also asks that mirror for the Dart SDK.
+_REV="$(printf 'e%.0s' $(seq 40))"
+printf '{"frameworkVersion": "3.50.2", "frameworkRevision": "%s"}\n' "${_REV}" > "${_W}/flutter/bin/cache/flutter.version.json"
+# A flutter that logs its calls, leaves the outputs a real build would, and fails the one call FAKE_FLUTTER_FAIL names.
 cat > "${_W}/flutter/bin/flutter" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_FLUTTER_LOG}"
 printf 'TAR_OPTIONS=%s\n' "${TAR_OPTIONS:-unset}" >> "${FAKE_FLUTTER_LOG}.tar"
-if [ -n "${FLUTTER_STORAGE_BASE_URL:-}" ]; then
-  printf 'storage=%s engine=%s\n' "${FLUTTER_STORAGE_BASE_URL:-unset}" "${FLUTTER_PREBUILT_ENGINE_VERSION:-unset}" >> "${FAKE_FLUTTER_LOG}"
-  if python3 -I -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=5).read()' \
-    "${FLUTTER_STORAGE_BASE_URL:-}/flutter_infra_release/flutter/${FLUTTER_PREBUILT_ENGINE_VERSION:-}/dart-sdk-linux-riscv64.zip" 2>/dev/null; then
-    printf 'served dart-sdk=ok\n' >> "${FAKE_FLUTTER_LOG}"
-  else
-    printf 'served dart-sdk=FAIL\n' >> "${FAKE_FLUTTER_LOG}"
-  fi
-fi
+if [ "$2 $3" = "${FAKE_FLUTTER_FAIL}" ]; then exit 1; fi
 case "$2 $3" in
+  "pub get") [ "${4:-}" = --enforce-lockfile ] || printf 'resolved afresh\n' > pubspec.lock ;;
   "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z ;;
   "build web") mkdir -p build/web && { [ -n "${FAKE_NO_WASM:-}" ] || printf wasm > build/web/main.dart.wasm; } && printf html > build/web/index.html ;;
 esac
 EOF
 chmod +x "${_W}/flutter/bin/flutter"
-printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%s\nFLUTTER_RISCV64_MAIN_COMMIT=%s\n' \
-  "$(sha256sum "${_FIX}/v1.1.4.tar.gz" | cut -d' ' -f1)" "$(_pin FLUTTER_RISCV64_MAIN_COMMIT)" > "${_W}/fc.env"
-t_fake_elf "${_W}/x86.elf" 62
-chmod +x "${_W}/x86.elf"
+printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%s\n' "$(sha256sum "${_FIX}/v1.1.4.tar.gz" | cut -d' ' -f1)" > "${_W}/fc.env"
+# One client ELF per image arch, by e_machine.
+for _elf in amd64:62 arm64:183 riscv64:243; do
+  t_fake_elf "${_W}/${_elf%:*}.elf" "${_elf#*:}"
+  chmod +x "${_W}/${_elf%:*}.elf"
+done
 
-# _fc_run <arch> [VAR=value...]: the installer into a throwaway prefix, with each extra assignment in its environment.
+# _fc_run <arch> [VAR=value...]: the installer into a throwaway prefix, with each extra assignment in its environment; RELOCK=<out> runs its relock.
 _fc_run() {
   local _arch="$1"
   shift
   rm -rf "${_W:?}/out" "${_W}/flutter.log" "${_W}/flutter.log.tar"
   env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
-    FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/x86.elf" FAKE_NO_WASM="${FAKE_NO_WASM:-}" FC_ARCH="${_arch}" RUNTIME_UID="$(id -u)" \
-    VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" "$@" bash "${FC}" 2>&1
+    FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/${_arch}.elf" FAKE_FLUTTER_FAIL="${FAKE_FLUTTER_FAIL:-}" FAKE_NO_WASM="${FAKE_NO_WASM:-}" \
+    FC_ARCH="${_arch}" RUNTIME_UID="$(id -u)" VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" \
+    "$@" bash "${FC}" ${RELOCK:+relock "${RELOCK}"} 2>&1
   echo "RC=$?"
 }
 
@@ -163,11 +180,36 @@ t_assert_eq "notices" "$(cat "${_W}/out/linux/licenses/flutter-NOTICES.Z")" "the
 t_assert_eq 2 "$(tail -n +2 "${_W}/out/linux/licenses/notices.tsv" | grep -c .)" "the manifest holds one row per text"
 t_assert_eq "$(sha256sum < "${_W}/out/linux/licenses/flet-LICENSE" | cut -d' ' -f1)" "$(head -n 2 "${_W}/out/linux/licenses/notices.tsv" | tail -n 1 | cut -f1)" "the manifest's first row is the LICENSE's sha256"
 t_assert_ok test -s "${_W}/out/web/main.dart.wasm"
-t_assert_ok cmp -s "${LOCK}" "${_W}/out/pubspec.lock"
 t_assert_eq "--suppress-analytics pub get --enforce-lockfile
 --suppress-analytics build linux --release
 --suppress-analytics build web --wasm --release" "$(cat "${_W}/flutter.log")" "pub may not re-resolve past the lock (mutation)"
 t_assert_eq "3 TAR_OPTIONS=--no-same-owner" "$(sort "${_W}/flutter.log.tar" | uniq -c | sed 's/^ *//')" "every flutter call extracts without restoring owners, which rootless BuildKit cannot map (mutation)"
+
+t_case "each arch builds against its own committed lock and stamps the Flutter it pins; relock resolves afresh and names that lock (mutation)"
+# riscv64 pins a commit of main, the others a release.
+for _row in amd64:flet-client.pubspec.lock:3.50.2 arm64:flet-client.pubspec.lock:3.50.2 "riscv64:flet-client.riscv64.pubspec.lock:${_REV}"; do
+  IFS=: read -r _arch _lock _stamp <<< "${_row}"
+  t_assert_contains "$(_fc_run "${_arch}")" "RC=0" "${_arch}"
+  t_assert_eq "flet=1.1.4 flutter=${_stamp} extensions=none" "$(cat "${_W}/out/BUILD")" "${_arch}'s stamp"
+  t_assert_ok cmp -s "${PACKAGING}/${_lock}" "${_W}/out/pubspec.lock"
+  t_assert_contains "$(RELOCK="${_W}/${_arch}.lock" _fc_run "${_arch}")" \
+    "OK: wrote ${_W}/${_arch}.lock for Flet 1.1.4 on Flutter ${_stamp}; commit it as ${_lock}"$'\nRC=0'
+  t_assert_eq "resolved afresh" "$(cat "${_W}/${_arch}.lock")"
+  t_assert_eq "--suppress-analytics pub get" "$(cat "${_W}/flutter.log")" "a relock enforces no lock and builds nothing"
+done
+
+t_case "a flutter call that fails, fails the install: no image goes on without its client (mutation)"
+for _call in "pub get" "build linux" "build web"; do
+  t_assert_contains "$(FAKE_FLUTTER_FAIL="${_call}" _fc_run riscv64)" "RC=1" "flutter ${_call}"
+  t_assert_ok test ! -e "${_W}/out"
+done
+
+t_case "a Flutter that does not say which one it is fails the install before the long builds (mutation)"
+mv "${_W}/flutter/bin/cache/flutter.version.json" "${_W}/version.json"
+printf '{}\n' > "${_W}/flutter/bin/cache/flutter.version.json"
+t_assert_contains "$(_fc_run riscv64)" "RC=1"
+t_assert_eq "--suppress-analytics pub get --enforce-lockfile" "$(cat "${_W}/flutter.log")" "nothing is built for an unknown Flutter"
+mv "${_W}/version.json" "${_W}/flutter/bin/cache/flutter.version.json"
 
 t_case "the licence record names the archive's LICENSE and the build's NOTICES.Z, and refuses either missing"
 _LR="${_W}/licrec"
@@ -200,9 +242,10 @@ t_assert_contains "${_OUT}" "RC=1"
 t_assert_ok test ! -e "${_W}/out/BUILD"
 
 t_case "a desktop client of another arch fails the install (mutation)"
-_OUT="$(_fc_run arm64)"
-t_assert_contains "${_OUT}" "ELF arch MISMATCH"
-t_assert_ok test ! -e "${_W}/out/BUILD"
+for _arch in arm64 riscv64; do
+  t_assert_contains "$(_fc_run "${_arch}" FAKE_FLET_ELF="${_W}/amd64.elf")" "ELF arch MISMATCH" "${_arch}"
+  t_assert_ok test ! -e "${_W}/out/BUILD"
+done
 
 # _ft_root <name> <the Dart SDK's snapshot> <the engine archive's>: a Flutter tree with an arm64 engine; "-" leaves the file out.
 _ft_root() {
@@ -214,82 +257,54 @@ _ft_root() {
   [ "$3" = - ] || cp "$3" "${root}/bin/cache/artifacts/engine/linux-arm64/${name}"
   printf '%s' "${root}"
 }
-_fc_arm64() { _fc_run arm64 FAKE_FLET_ELF="${_W}/arm.elf" FLUTTER_ROOT="$(_ft_root "$@")"; }
-t_fake_elf "${_W}/arm.elf" 183
-chmod +x "${_W}/arm.elf"
+_fc_arm64() { _fc_run arm64 FLUTTER_ROOT="$(_ft_root "$@")"; }
 
 t_case "an x86-64 frontend server in the arm64 engine archive gives way to the Dart SDK's own (mutation)"
-t_assert_contains "$(_fc_arm64 google "${_W}/arm.elf" "${_W}/x86.elf")" "RC=0"
-t_assert_ok cmp -s "${_W}/arm.elf" "${_W}/ft-google/bin/cache/artifacts/engine/linux-arm64/frontend_server_aot.dart.snapshot"
-t_assert_contains "$(_fc_arm64 right "${_W}/arm.elf" "${_W}/arm.elf")" "RC=0" "an archive that is right stays as it is"
-t_assert_contains "$(_fc_arm64 no-file "${_W}/arm.elf" -)" "RC=0" "an engine without the file needs nothing"
-_OUT="$(_fc_arm64 wrong-sdk "${_W}/x86.elf" "${_W}/x86.elf")"
+t_assert_contains "$(_fc_arm64 google "${_W}/arm64.elf" "${_W}/amd64.elf")" "RC=0"
+t_assert_ok cmp -s "${_W}/arm64.elf" "${_W}/ft-google/bin/cache/artifacts/engine/linux-arm64/frontend_server_aot.dart.snapshot"
+t_assert_contains "$(_fc_arm64 right "${_W}/arm64.elf" "${_W}/arm64.elf")" "RC=0" "an archive that is right stays as it is"
+t_assert_contains "$(_fc_arm64 no-file "${_W}/arm64.elf" -)" "RC=0" "an engine without the file needs nothing"
+_OUT="$(_fc_arm64 wrong-sdk "${_W}/amd64.elf" "${_W}/amd64.elf")"
 t_assert_contains "${_OUT}" "ELF arch MISMATCH" "a Dart SDK of another arch repairs nothing (mutation)"
 t_assert_contains "${_OUT}" "RC=1"
-t_assert_contains "$(_fc_arm64 no-sdk - "${_W}/x86.elf")" "RC=1" "a missing Dart SDK snapshot fails the install"
+t_assert_contains "$(_fc_arm64 no-sdk - "${_W}/amd64.elf")" "RC=1" "a missing Dart SDK snapshot fails the install"
 
 t_case "a source archive off its sha256 is refused before anything is built"
-printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%064d\nFLUTTER_RISCV64_MAIN_COMMIT=%s\n' 0 "$(_pin FLUTTER_RISCV64_MAIN_COMMIT)" > "${_W}/fc.env"
+printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%064d\n' 0 > "${_W}/fc.env"
 _OUT="$(_fc_run amd64)"
 t_assert_contains "${_OUT}" "RC=1"
 t_assert_ok test ! -e "${_W}/flutter.log"
-printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%s\nFLUTTER_RISCV64_MAIN_COMMIT=%s\n' \
-  "$(sha256sum "${_FIX}/v1.1.4.tar.gz" | cut -d' ' -f1)" "$(_pin FLUTTER_RISCV64_MAIN_COMMIT)" > "${_W}/fc.env"
 
-# The riscv64 engine store as the flutter stage publishes it: the pinned commit's directory with its Dart SDK.
-_RV_PIN="$(_pin FLUTTER_RISCV64_MAIN_COMMIT)"
-_RV_STORE="${_W}/store"
-mkdir -p "${_RV_STORE}/flutter_infra_release/flutter/${_RV_PIN}"
-printf 'dart\n' > "${_RV_STORE}/flutter_infra_release/flutter/${_RV_PIN}/dart-sdk-linux-riscv64.zip"
-t_fake_elf "${_W}/rv.elf" 243
-chmod +x "${_W}/rv.elf"
-
-t_case "riscv64 records why it has no client when the pinned engine is not in the image, and both ENV trees still exist"
-_OUT="$(_fc_run riscv64 FLET_ENGINE_STORE_ROOT="${_W}/no-store")"
-t_assert_contains "${_OUT}" "NOTE: no Flet client on riscv64: no riscv64 Flutter engine at ${_W}/no-store/flutter_infra_release/flutter/${_RV_PIN} (CON70)"
-t_assert_ok test -d "${_W}/out/linux"
-t_assert_ok test -d "${_W}/out/web"
-t_assert_contains "$(cat "${_W}/out/.flet-client-off")" "arch=riscv64"
-
-t_case "riscv64 refuses an engine store at another pin (mutation)"
-_OTHER="${_W}/other/flutter_infra_release/flutter/$(printf '%040d' 0)"
-mkdir -p "${_OTHER}"
-printf 'x\n' > "${_OTHER}/dart-sdk-linux-riscv64.zip"
-_OUT="$(_fc_run riscv64 FLET_ENGINE_STORE_ROOT="${_W}/other")"
-t_assert_contains "${_OUT}" "NOTE: no Flet client on riscv64: no riscv64 Flutter engine at ${_W}/other/flutter_infra_release/flutter/${_RV_PIN} (CON70)"
-t_assert_ok test ! -e "${_W}/flutter.log"
-
-t_case "riscv64 builds its client on the pinned engine, served on loopback, and the mirror stops after"
-t_needs "a POSIX Python and tar" t_posix_python
-_OUT="$(_fc_run riscv64 FLET_ENGINE_STORE_ROOT="${_RV_STORE}" FAKE_FLET_ELF="${_W}/rv.elf")"
-t_assert_contains "${_OUT}" "RC=0"
-t_assert_contains "${_OUT}" "OK: Flet client flet=1.1.4 flutter=3.50.2 extensions=none on riscv64"
-t_assert_eq "flet=1.1.4 flutter=3.50.2 extensions=none" "$(cat "${_W}/out/BUILD")"
-t_assert_eq 3 "$(grep -c " engine=${_RV_PIN}\$" "${_W}/flutter.log")" "every flutter call names the pinned engine"
-t_assert_eq 3 "$(grep -c '^served dart-sdk=ok$' "${_W}/flutter.log")" "the mirror serves the Dart SDK at the path the tool requests"
-_URL="$(sed -n 's/^storage=\([^ ]*\) .*/\1/p' "${_W}/flutter.log" | head -1)"
-t_assert_contains "${_URL}" "http://127.0.0.1:"
-t_assert_fails python3 -I -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)' "${_URL}"
-
-t_case "a riscv64 client built as another arch fails the install (mutation)"
-_OUT="$(_fc_run riscv64 FLET_ENGINE_STORE_ROOT="${_RV_STORE}")"
-t_assert_contains "${_OUT}" "ELF arch MISMATCH"
-t_assert_ok test ! -e "${_W}/out/BUILD"
-
-t_case "the package stage builds it after flet-build, its closure the four files, and names both trees"
+# _run_of <step>: the RUN under that label in Dockerfile.package, its mounts included.
+_run_of() { awk -v label="LABEL kataglyphis.step=$1" '$0 == label {on = 1; next} on {print} on && !/\\$/ {exit}' "${PKGF}"; }
 _PKG="$(cat "${PKGF}")"
+_CLIENT_RUN="$(_run_of flet-client)"
+
+t_case "the package stage builds the client with every file the installer reads beside itself, and names both trees (mutation)"
 t_assert_contains "${_PKG}" $'ENV FLET_VIEW_PATH=/opt/flet-client/linux\nENV FLET_WEB_PATH=/opt/flet-client/web\nLABEL kataglyphis.step=flet-client'
-for _f in install-flet-client.sh flet-client-trim.py flet-client.pubspec.lock flet-engine-mirror.py; do
-  t_assert_contains "${_PKG}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fc/${_f},ro" "${_f} is bind-mounted"
+_BESIDE="$(grep -oE '\$\{FC_HERE\}/[A-Za-z0-9._-]+' "${FC}" | cut -d/ -f2 | LC_ALL=C sort -u)"
+t_assert_eq "flet-client-trim.py flet-client.pubspec.lock flet-client.riscv64.pubspec.lock" "$(paste -sd ' ' <<< "${_BESIDE}")" "the trim and a lock per Flutter"
+for _f in install-flet-client.sh ${_BESIDE}; do
+  t_assert_contains "${_CLIENT_RUN}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fc/${_f},ro" "${_f} is bind-mounted"
 done
-t_assert_eq 1 "$(grep -c 'id=flet-client-pub-${TARGETARCH}' "${PKGF}")" "pub's downloads stay in a cache mount, out of the layer"
-# riscv64's engine store comes from its flutter stage; no stage brings it an SDK yet (CON70).
-t_assert_contains "${_PKG}" 'COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter'
-t_assert_contains "${_PKG}" 'FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src'
-t_assert_contains "${_PKG}" 'COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine'
-# BuildKit refuses a variable in COPY --from, so the selector ARG must be global (before the first FROM).
+t_assert_contains "${_CLIENT_RUN}" 'id=flet-client-pub-${TARGETARCH}' "pub's downloads stay in a cache mount, out of the layer"
+
+t_case "both RUNs that start flutter see the flutter stage's engine store and the mirror that serves it (mutation)"
+for _step in package-image flet-client; do
+  t_assert_contains "$(_run_of "${_step}")" "--mount=type=bind,from=flutter-engine-src,source=/opt/flutter-engine,target=/opt/flutter-engine,ro " "${_step}: the store"
+  t_assert_contains "$(_run_of "${_step}")" "--mount=type=bind,source=linux/scripts/06-packaging/flutter-storage-mirror.py,target=/tmp/flutter-storage-mirror.py,ro " "${_step}: the mirror"
+done
+t_assert_contains "${_CLIENT_RUN}" "python3 -I /tmp/flutter-storage-mirror.py /opt/flutter-engine -- bash /tmp/fc/install-flet-client.sh" "the client is built through the mirror"
+
+t_case "the image takes its SDK from the flutter stage, owned by the runtime uid, and leaves the engine store out (mutation)"
+t_assert_eq 'COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=flutter-engine-src /opt/flutter /opt/flutter' "$(grep -E '^(COPY|ADD) .*/opt/flutter$' "${PKGF}")" "the one COPY of the SDK"
+t_assert_eq 0 "$(grep -cE '^(COPY|ADD) .*/opt/flutter-engine' "${PKGF}" || true)" "the store would ship as dead weight"
+
+t_case "FLUTTER_ENGINE_FROM names the flutter stage, by default the artifact's SDK beside an empty store (mutation)"
+# BuildKit refuses a variable in COPY --from and in a mount's from, so a global ARG names the stage they read.
 t_assert_eq 1 "$(sed -n '1,/^FROM /p' "${PKGF}" | grep -c '^ARG FLUTTER_ENGINE_FROM=flutter-engine-none$')" "FLUTTER_ENGINE_FROM is a global ARG"
-t_assert_eq 0 "$(cat "${SCRIPTS}"/../Dockerfile* | grep -cE -e '--from=\$' || true)" "no Linux Dockerfile expands a variable in --from"
-t_assert_contains "${_PKG}" 'FROM artifact-source AS flutter-engine-none'
+t_assert_contains "${_PKG}" $'\nFROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src\n'
+t_assert_contains "${_PKG}" $'\nFROM artifact-source AS flutter-engine-none\nLABEL kataglyphis.step=flutter-engine-none-dir\nRUN mkdir -p /opt/flutter-engine\n'
+t_assert_eq 0 "$(cat "${SCRIPTS}"/../Dockerfile* | grep -cE -e '(--|,)from=\$' || true)" "no Linux Dockerfile expands a variable in a from"
 
 t_summary

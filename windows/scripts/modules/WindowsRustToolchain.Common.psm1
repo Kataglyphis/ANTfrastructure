@@ -57,4 +57,12 @@ function Install-RustTargetStdFromPinnedManifest {
     return "rust-std ${Triple}: fetched $upstream -> $local ($([math]::Round((Get-Item $local).Length / 1MB, 1)) MB); rustup verifies it against the pinned manifest hash"
 }
 
-Export-ModuleMember -Function Install-RustTargetStdFromPinnedManifest
+# rustup needs the pinned std on disk first; a missing target fails the stage.
+function Add-PinnedRustTarget {
+    param([Parameter(Mandatory)][string]$Triple, [Parameter(Mandatory)][string]$Label)
+    Write-Host (Install-RustTargetStdFromPinnedManifest -Triple $Triple)
+    & rustup target add $Triple | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "${Label}: rustup target add $Triple failed ($LASTEXITCODE)" }
+}
+
+Export-ModuleMember -Function Install-RustTargetStdFromPinnedManifest, Add-PinnedRustTarget

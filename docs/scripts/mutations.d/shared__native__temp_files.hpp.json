@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.temp-files-own-name",
+  "target": "shared/native/temp_files.hpp",
+  "find": "    name += \"-\" + std::to_string(number);\n",
+  "replace": "    name += \"-\" + std::to_string(number * 0);\n",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "Two suites on one host would truncate each other's file."
+ },
+ {
+  "id": "lib.temp-files-exact-contents",
+  "target": "shared/native/temp_files.hpp",
+  "find": "std::ofstream out(path, std::ios::binary | std::ios::trunc);\n    out.write(contents.data(), static_cast<std::streamsize>(contents.size()));",
+  "replace": "std::ofstream out(path, std::ios::binary | std::ios::trunc);\n    out << contents.data();",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "A model or an image holds zero bytes, and its text would end at the first one."
+ },
+ {
+  "id": "lib.temp-files-parent-folders",
+  "target": "shared/native/temp_files.hpp",
+  "find": "    std::filesystem::create_directories(path.parent_path(), error);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "A package tree's file would silently not be written."
+ },
+ {
+  "id": "lib.temp-files-file-removed",
+  "target": "shared/native/temp_files.hpp",
+  "find": "        std::filesystem::remove_all(path_, ignored);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "Every run would leave its models in the temp directory."
+ },
+ {
+  "id": "lib.temp-files-folder-removed",
+  "target": "shared/native/temp_files.hpp",
+  "find": "        std::filesystem::remove_all(path_, ignored);\n",
+  "replace": "        std::filesystem::remove(path_, ignored);\n",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "A folder with files in it would stay."
+ },
+ {
+  "id": "lib.temp-files-refused-folder",
+  "target": "shared/native/temp_files.hpp",
+  "find": "    return error ? std::filesystem::path() : folder;",
+  "replace": "    return folder;",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "A test could not tell that it has no folder and would write elsewhere."
+ },
+ {
+  "id": "lib.temp-files-one-owner",
+  "target": "shared/native/temp_files.hpp",
+  "find": "path_(std::exchange(other.path_, {}))",
+  "replace": "path_(other.path_)",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "A folder that a helper returns would already be gone when its caller reads it."
+ },
+ {
+  "id": "lib.temp-files-replaced-goes",
+  "target": "shared/native/temp_files.hpp",
+  "find": "        path_.swap(other.path_);\n",
+  "replace": "        path_ = std::exchange(other.path_, {});\n",
+  "test": "bash linux/scripts/tests/test-temp-files-native.sh",
+  "why": "An assignment would leave the folder it replaces behind for good."
+ }
+]

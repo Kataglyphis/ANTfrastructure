@@ -98,8 +98,8 @@
  {
   "id": "smoke.rocm-torch-no-rocm-dists",
   "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
-  "find": "want(not second, f\"no AMD runtime distribution in the venv:",
-  "replace": "want(True, f\"no AMD runtime distribution in the venv:",
+  "find": "want(not second, f\"no second GPU runtime distribution in the venv:",
+  "replace": "want(True, f\"no second GPU runtime distribution in the venv:",
   "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
   "why": "rocm-sdk or triton-rocm in the venv is pytorch.org's second ROCm coming back"
  },
@@ -166,5 +166,13 @@
   "replace": "    assert_rocm_torch\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "the probe still exists and parses, so a dropped call retires the check silently"
+ },
+ {
+  "id": "smoke.rocm-torch-no-cuda-dists",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "|cuda|nvidia(?!-ml-py))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "the CUDA stack of PyPI's torch would come back unseen"
  }
 ]

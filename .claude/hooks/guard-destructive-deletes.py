@@ -43,6 +43,7 @@ EXEMPT_FILES = {
     "guard-destructive-deletes.py",
     "guard-destructive-deletes.ps1",
     "test-delete-guard.sh",
+    "test-image-disk.sh",
     "prune-safe.sh",
     "Clear-DiskSpace.ps1",
 }

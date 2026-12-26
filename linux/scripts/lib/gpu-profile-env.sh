@@ -32,6 +32,19 @@ gpu_package_only() {
   printf '%s\n' "$2"
 }
 
+# gpu_package_format FILE: prints tar, deb or appimage, by the name of a file that exists.
+gpu_package_format() {
+  local format
+  case "${1,,}" in
+    *.tar.gz | *.tgz) format=tar ;;
+    *.deb) format=deb ;;
+    *.appimage) format=appimage ;;
+    *) printf '%s: neither a .deb, a .tar.gz nor an .AppImage\n' "$1" >&2; return 1 ;;
+  esac
+  [[ -f "$1" ]] || { printf '%s: no such package\n' "$1" >&2; return 1; }
+  printf '%s\n' "$format"
+}
+
 # gpu_package_image FILE WORK: sets GPU_PACKAGE_IMAGE, an AppImage that starts, and GPU_PACKAGE_ENV, the settings its launcher needs; a download without the executable bit stays as it is.
 gpu_package_image() {
   GPU_PACKAGE_IMAGE="$1"

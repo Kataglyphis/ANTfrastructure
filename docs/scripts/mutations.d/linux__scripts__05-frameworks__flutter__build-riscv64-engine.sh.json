@@ -1,0 +1,26 @@
+[
+ {
+  "id": "cross-build.riscv64-engine-lock-for-this-commit",
+  "target": "linux/scripts/05-frameworks/flutter/build-riscv64-engine.sh",
+  "find": "  [ \"$(re_lock_value \"${lock}\" commit)\" = \"${commit}\" ] || re_die \"${lock} is not for ${commit}; print a new one with relock-riscv64-engine.sh\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a lock for another commit names other bytes and another version"
+ },
+ {
+  "id": "cross-build.riscv64-engine-lock-before-the-long-part",
+  "target": "linux/scripts/05-frameworks/flutter/build-riscv64-engine.sh",
+  "find": "  re_publish_hosted \"${root}\" \"${lock}\" \"${storage}\"\n  re_depot_tools \"${root}\" \"${work}\"\n  re_gclient_sync \"${root}\" \"${jobs}\"\n",
+  "replace": "  re_depot_tools \"${root}\" \"${work}\"\n  re_gclient_sync \"${root}\" \"${jobs}\"\n  re_publish_hosted \"${root}\" \"${lock}\" \"${storage}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "a stale lock would show only after the sync of the whole engine tree"
+ },
+ {
+  "id": "cross-build.riscv64-engine-store-by-content-hash",
+  "target": "linux/scripts/05-frameworks/flutter/build-riscv64-engine.sh",
+  "find": "  re_publish \"${root}\" \"${storage}/flutter_infra_release/flutter/${engine}\"\n",
+  "replace": "  re_publish \"${root}\" \"${storage}/flutter_infra_release/flutter/${commit}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the flutter tool asks for its archives under the engine's content hash; under the commit it finds none of them"
+ }
+]

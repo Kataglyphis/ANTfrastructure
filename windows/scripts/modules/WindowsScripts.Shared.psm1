@@ -1249,10 +1249,11 @@ function New-TemporaryDirectory {
 
 Export-ModuleMember -Function New-TemporaryDirectory
 
+# Skips a document type and loads nothing from outside the file.
 function Read-SafeXmlDocument {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][ValidateSet('Ignore', 'Prohibit')][string]$DtdPolicy)
+    param([Parameter(Mandatory)][string]$Path)
     $settings = [Xml.XmlReaderSettings]::new()
-    $settings.DtdProcessing = [Xml.DtdProcessing]::$DtdPolicy
+    $settings.DtdProcessing = [Xml.DtdProcessing]::Ignore
     $settings.XmlResolver = $null
     $reader = [Xml.XmlReader]::Create($Path, $settings)
     try {

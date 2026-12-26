@@ -50,14 +50,6 @@ static const char* iree_hal_hip_dylib_names[] = {
           iree_string_view_t sep = iree_string_view_literal("/");
           status = iree_string_builder_append_string(&path_builder, path_entry);
 '@
-$script:IreeRocmCMake = @'
-set(IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH "" CACHE PATH
-    "Optional path to load device bitcode from (default to dynamic fetch)")
-set(_amd_device_bc_sha256 "336362416c68fdd8bb80328f65ca7ebaa0c119ea19c95df6df30c832a4df39b9")
-set(_amd_device_bc_stamp "${_amd_device_bc_url} : ${_amd_device_bc_sha256}")
-    file(DOWNLOAD "${_amd_device_bc_url}" "${_platform_lib_archive}"
-      EXPECTED_HASH SHA256=${_amd_device_bc_sha256})
-'@
 $script:TvmDeviceApi = @'
 #include <hip/hip_runtime_api.h>
 #include <hsa/hsa.h>
@@ -221,13 +213,23 @@ Describe 'Build-IreeFromSource: HIP dylib-name patch (IREE v3.11.0 dynamic_symbo
 Describe 'Build-TvmFromSource: rocm-lane plan and configure args' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:TvmScript -FunctionName 'Get-TvmRocmPlan', 'Get-TvmLlvmTargetList', 'Get-TvmRocmCmakeArgs', 'Test-TvmLlvmHasAmdgpu', 'Get-TvmLlvmChoice')
 
+    function Get-TvmNativePlan {
+        param([Parameter(Mandatory)]$GpuEnv, [AllowNull()][string]$Flag)
+        return Get-TvmRocmPlan -GpuEnv $GpuEnv -Cross $false -SpikeFlag $Flag
+    }
+
+    function Assert-TvmPlanCmakeArg {
+        param([Parameter(Mandatory)]$Plan, [string]$Expected = '', [Parameter(Mandatory)][string]$Because)
+        Assert-Equal $Expected (@(Get-TvmRocmCmakeArgs -Plan $Plan) -join '|') $Because
+    }
+
     function Assert-TvmUnacceleratedLaneCases {
         foreach ($case in @(@{ N = 'cpu'; E = $script:CpuEnv }, @{ N = 'nvidia'; E = $script:NvidiaEnv })) {
             foreach ($flag in @($null, '', '0', '1')) {
-                $plan = Get-TvmRocmPlan -GpuEnv $case.E -Cross $false -SpikeFlag $flag
+                $plan = Get-TvmNativePlan $case.E $flag
                 Assert-False $plan.OnLane "$($case.N)/TVM_ROCM=$flag on lane"
                 Assert-False $plan.HideRocmPath "$($case.N)/TVM_ROCM=$flag hides ROCM_PATH"
-                Assert-Equal 0 @(Get-TvmRocmCmakeArgs -Plan $plan).Count "$($case.N)/TVM_ROCM=$flag args"
+                Assert-TvmPlanCmakeArg -Plan $plan -Because "$($case.N)/TVM_ROCM=$flag args"
                 # PATH's llvm-config is linked unasked; without one (-StockLlvm) the historic list and log line.
                 $onPath = Get-TvmLlvmChoice -PathLlvmConfig $script:PatchedLlvm -Rocm $plan.Rocm -Cross $false -GetTargetsBuilt $script:NeverAsked
                 Assert-Equal "False|$($script:PatchedLlvm)|" (Format-TvmLlvmChoice $onPath) "$($case.N)/TVM_ROCM=$flag PATH llvm-config"
@@ -243,9 +245,9 @@ Describe 'Build-TvmFromSource: rocm-lane plan and configure args' {
 
     function Assert-TvmOpenClLaneCases {
         foreach ($flag in @($null, '', '0', 'yes')) {
-            $plan = Get-TvmRocmPlan -GpuEnv $script:RocmEnv -Cross $false -SpikeFlag $flag
+            $plan = Get-TvmNativePlan $script:RocmEnv $flag
             Assert-True ($plan.OnLane -and -not $plan.Rocm -and $plan.HideRocmPath) "TVM_ROCM=$flag"
-            Assert-Equal '-DUSE_OPENCL=ON' (@(Get-TvmRocmCmakeArgs -Plan $plan) -join '|') "TVM_ROCM=$flag args"
+            Assert-TvmPlanCmakeArg -Plan $plan -Expected '-DUSE_OPENCL=ON' -Because "TVM_ROCM=$flag args"
             Assert-Equal 'X86;AArch64;NVPTX' (Get-TvmLlvmTargetList -Rocm $plan.Rocm) "TVM_ROCM=$flag LLVM targets"
         }
     }
@@ -255,11 +257,11 @@ Describe 'Build-TvmFromSource: rocm-lane plan and configure args' {
     }
 
     function Assert-TvmRocmSpikeCase {
-        $plan = Get-TvmRocmPlan -GpuEnv $script:RocmEnv -Cross $false -SpikeFlag '1'
+        $plan = Get-TvmNativePlan $script:RocmEnv '1'
         Assert-True ($plan.Rocm -and -not $plan.HideRocmPath) 'spike on, ROCM_PATH visible'
         Assert-Equal 'X86;AArch64;NVPTX;AMDGPU' (Get-TvmLlvmTargetList -Rocm $plan.Rocm) 'LLVM targets'
-        Assert-Equal '-DUSE_OPENCL=ON|-DUSE_ROCM=C:/TheRock/build|-DROCM_HIPHCC_LIBRARY=C:/TheRock/build/lib/amdhip64.lib' `
-            (@(Get-TvmRocmCmakeArgs -Plan $plan) -join '|') 'spike args, forward slashes'
+        Assert-TvmPlanCmakeArg -Plan $plan -Because 'spike args, forward slashes' `
+            -Expected '-DUSE_OPENCL=ON|-DUSE_ROCM=C:/TheRock/build|-DROCM_HIPHCC_LIBRARY=C:/TheRock/build/lib/amdhip64.lib'
     }
 
     It 'adds AMDGPU, USE_ROCM and the pre-seeded HIP import lib with TVM_ROCM=1' {
@@ -475,9 +477,7 @@ Describe 'Build-IreeFromSource + Build-TvmFromSource: rocm-only steps sit behind
 
     It 'derives the lane, the LLVM TVM links and the targets it records from the helpers the tests cover' {
         foreach ($c in @(
-                @{ S = $script:IreeScript; V = '$ireeRocmArgs'; R = ('@(Get-IreeRocmCmakeArgs -GpuEnv $gpuEnv -Cross $ireeCross)|' +
-                        "Get-IreeRocmDeviceBitcodeArg -CMakeListsPath (Join-Path `$SourceDir 'compiler\plugins\target\ROCM\CMakeLists.txt') ``" + "`n" +
-                        "        -BitcodeDir (Join-Path `$gpuEnv.RocmRoot 'lib\llvm\amdgcn\bitcode')") }
+                @{ S = $script:IreeScript; V = '$ireeRocmArgs'; R = '@(Get-IreeRocmCmakeArgs -GpuEnv $gpuEnv -Cross $ireeCross)' }
                 @{ S = $script:IreeScript; V = '$ireeRocm'; R = '$ireeRocmArgs.Count -gt 0' }
                 @{ S = $script:TvmScript; V = '$tvmRocmPlan'; R = 'Get-TvmRocmPlan -GpuEnv $gpuEnv -Cross $tvmCross -SpikeFlag $env:TVM_ROCM' }
                 @{ S = $script:TvmScript; V = '$tvmLlvm'; R = 'Get-TvmLlvmChoice -PathLlvmConfig $pathLlvmConfig -Rocm $tvmRocmPlan.Rocm -Cross $tvmCross -GetTargetsBuilt ${function:Get-TvmLlvmTargetsBuilt}' }
@@ -521,12 +521,11 @@ Describe 'Build-IreeFromSource + Build-TvmFromSource: rocm-only steps sit behind
     }
 
     function Assert-IreeRocmGuardedSites {
-        foreach ($name in 'Invoke-IreeHipDylibNamePatch', 'Get-IreeRocmDeviceBitcodeArg') {
-            Assert-RocmGuardedSite @(Get-RocmStepSite -RelPath $script:IreeScript -Command $name) $name 'script-level' '$ireeRocm'
-        }
+        $name = 'Invoke-IreeHipDylibNamePatch'
+        Assert-RocmGuardedSite @(Get-RocmStepSite -RelPath $script:IreeScript -Command $name) $name 'script-level' '$ireeRocm'
     }
 
-    It 'patches IREE sources and points at the device bitcode only on the rocm lane' {
+    It 'patches IREE sources only on the rocm lane' {
         Assert-IreeRocmGuardedSites
     }
 }

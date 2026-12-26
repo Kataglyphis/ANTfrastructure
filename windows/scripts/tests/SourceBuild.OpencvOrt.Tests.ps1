@@ -64,7 +64,7 @@ $script:OrtNinjaOf = {
     $obj = 'modules\gapi\CMakeFiles\opencv_gapi.dir\src\backends\onnx'
     $src = 'C$:\temp\opencv-src\opencv_contrib\modules\gapi\src\backends\onnx'
     $compile = 'CXX_COMPILER__opencv_gapi_unscanned_Release'
-    $flags = '/FIcstring /O2 /Ob2 /DNDEBUG -std:c++17 -MD'
+    $flags = '/O2 /Ob2 /DNDEBUG -std:c++17 -MD'
     @"
 # CMAKE generated file: DO NOT EDIT!
 

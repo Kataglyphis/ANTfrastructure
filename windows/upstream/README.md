@@ -17,9 +17,17 @@ upstream has already fixed — is
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
-| [`onnxruntime-tunable-error-macro`](onnxruntime-tunable-error-macro/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
+| [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | GitHub PR | A |
+
+These two wait for the owner's own words, because meson and GStreamer take no AI-written text. The
+directories hold the change and its test only:
+
+| Patch | Upstream | Base | State |
+|---|---|---|---|
+| [`meson-clang-cl-compiler-cache`](meson-clang-cl-compiler-cache/0001-meson-clang-cl-compiler-cache.patch) | mesonbuild/meson | `bc776db` | proven on Windows |
+| [`gst-plugins-rs-basedepay-push-error`](gst-plugins-rs-basedepay-push-error/0001-gst-plugins-rs-basedepay-push-error.patch) | gstreamer/gst-plugins-rs | `7269798` | its test has not run yet |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`
@@ -34,8 +42,8 @@ MLAS force-include and NEON-alias fixes.
 
 | Directory | Upstream | Branch | Pull request |
 |---|---|---|---|
-| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747) |
-| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | `5.x` | [opencv#31834](https://github.com/opencv/opencv/pull/31834) |
+| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747), merged |
+| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | `5.x` | [opencv#31834](https://github.com/opencv/opencv/pull/31834), merged |
 | [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | `5.x` | [opencv#31836](https://github.com/opencv/opencv/pull/31836) |
 | [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | `main` | [iree#25531](https://github.com/iree-org/iree/pull/25531) |
 | [`iree-ukernel-i8mm-linkage`](iree-ukernel-i8mm-linkage/PR.md) | iree-org/iree | `main` | [iree#25532](https://github.com/iree-org/iree/pull/25532) |
@@ -47,13 +55,12 @@ MLAS force-include and NEON-alias fixes.
 
 | Directory | Why |
 |---|---|
-| [`onnxruntime-dml-clangcl-tokens`](onnxruntime-dml-clangcl-tokens/PR.md) | [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741) already carries byte-identical hunks |
+| [`onnxruntime-dml-clangcl-tokens`](onnxruntime-dml-clangcl-tokens/PR.md) | [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741) carries byte-identical hunks and is merged |
 | [`onnxruntime-dml-abstractoperatordesc`](onnxruntime-dml-abstractoperatordesc/PR.md) | same PR, same out-of-line shape, same stated reason |
 | [`gstreamer-vulkan-host-libdir`](gstreamer-vulkan-host-libdir/PR.md) | GStreamer `main` dropped the Windows SDK branch for meson's own `vulkan` dependency; the inline edit goes with the next `GSTREAMER_VERSION` bump |
 
 The two ORT entries are kept as the record of what `onnxruntime/003-dml-clangcl-compat.patch`
-carries and when it can be retired. The useful action there is a comment on
-#29741 confirming an independent reproduction — not a competing PR.
+carries. #29741 is merged, so that patch goes at the first ORT release with it.
 
 ## Five things that are easy to get wrong
 
@@ -71,8 +78,8 @@ carries and when it can be retired. The useful action there is a comment on
    any rebase (`git commit --amend -s`).
 5. **onnxruntime blocks commits on `lintrunner`.** The DML tree is exempt
    (`onnxruntime/core/providers/dml/.clang-format` sets `DisableFormat: true`),
-   but `softmax.cc` and `tunable.h` are not — run
-   `lintrunner --paths-cmd 'git diff --name-only HEAD~1'` before pushing those.
+   but `softmax.cc` is not — run
+   `lintrunner --paths-cmd 'git diff --name-only HEAD~1'` before pushing it.
 
 Microsoft (onnxruntime, hcsshim) and Google (IREE) each require a CLA, accepted
 once per organisation via the bot that comments on the PR.

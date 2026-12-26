@@ -34,8 +34,8 @@
  {
   "id": "gpu-runtime.debs-other-version-accepted",
   "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
-  "find": "        if fields.get(\"Package\") == package and fields.get(\"Version\") == version and \"SHA256\" in fields:\n",
-  "replace": "        if \"SHA256\" in fields:\n",
+  "find": "             if (fields.get(\"Package\"), fields.get(\"Version\"), fields.get(\"Architecture\")) == key and \"SHA256\" in fields}\n",
+  "replace": "             if fields.get(\"Package\") == key[0] and fields.get(\"Architecture\") == key[2] and \"SHA256\" in fields}\n",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "only the paragraph of the installed version names the installed .deb"
  },
@@ -46,5 +46,21 @@
   "replace": "    if False:\n        raise DebError(",
   "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
   "why": "an artifact from a GPU stage that never ran the recorder must fail, not read as an empty record"
+ },
+ {
+  "id": "gpu-runtime.debs-other-architecture-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "             if (fields.get(\"Package\"), fields.get(\"Version\"), fields.get(\"Architecture\")) == key and \"SHA256\" in fields}\n",
+  "replace": "             if fields.get(\"Package\") == key[0] and fields.get(\"Version\") == key[1] and \"SHA256\" in fields}\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "one call returns every architecture, and only the installed one names the installed .deb"
+ },
+ {
+  "id": "gpu-runtime.debs-one-apt-call",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "show([f\"{package}:{arch}={version}\" for package, version, arch in keys])",
+  "replace": "\"\\n\\n\".join(show([f\"{package}:{arch}={version}\"]) for package, version, arch in keys)",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "apt loads its whole index on every start, so one call per package adds minutes to the ROCm stage"
  }
 ]

@@ -8,27 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
-
-
-def fn(path: pathlib.Path, name: str) -> str:
-    harness = ROOT / "linux/scripts/tests/test-harness.sh"
-    result = subprocess.run(
-        [
-            "/bin/bash",
-            "-c",
-            'source "$1"; t_fn_src "$2" "$3"',
-            "_",
-            str(harness),
-            str(path),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=5,
-        check=True,
-    )
-    return result.stdout
+from bash_source import bash_function
 
 
 def gst_blocks(text: str, current: bool) -> list[str]:
@@ -101,16 +81,16 @@ def sources(root: pathlib.Path) -> dict[str, str]:
         ("torch", torch, "wheel_platform_tag"),
     ]:
         helper = (
-            fn(common, "wheel_platform_tag_with_fallback")
+            bash_function(common, "wheel_platform_tag_with_fallback")
             if "wheel_platform_tag_with_fallback() {" in common.read_text()
             else ""
         )
         definitions[key] = (
-            helper + "\n" + fn(path, name) + "\noperation() { " + name + "; }"
+            helper + "\n" + bash_function(path, name) + "\noperation() { " + name + "; }"
         )
     current = "media_gstreamer_foreign_target _gst_foreign_target" in setup.read_text()
     helper = (
-        fn(media, "media_gstreamer_foreign_target")
+        bash_function(media, "media_gstreamer_foreign_target")
         if "media_gstreamer_foreign_target() {" in media.read_text()
         else ""
     )

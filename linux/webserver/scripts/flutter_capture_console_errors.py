@@ -3,6 +3,7 @@
 
 import argparse
 import collections
+import contextlib
 import functools
 import http.server
 import os
@@ -60,6 +61,14 @@ def parse_args() -> argparse.Namespace:
         help="fail when the page requests this host or a subdomain of it, e.g. gstatic.com; repeat it",
     )
     parser.add_argument(
+        "--expect-error",
+        action="append",
+        dest="expected_errors",
+        default=[],
+        metavar="TEXT",
+        help="a console error that holds this text does not fail the run, e.g. a service this server lacks; repeat it",
+    )
+    parser.add_argument(
         "--screenshot-path",
         default="/tmp/flutter_web_screenshot.png",
         help="Where to write the captured screenshot",
@@ -83,9 +92,11 @@ class SpaHandler(http.server.SimpleHTTPRequestHandler):
 class E2ETestSuite:
     routes: list[str]
     forbidden_hosts: list[str]
+    expected_errors: list[str]
     third_party: collections.Counter[str]
     third_party_urls: set[str]
     http_errors: set[str]
+    open_requests: set[Request]
     build_dir: Path
     port: int
     chromium_bin: str
@@ -106,12 +117,15 @@ class E2ETestSuite:
         engine: str = "chromium",
         routes: list[str] | None = None,
         forbidden_hosts: list[str] | None = None,
+        expected_errors: list[str] | None = None,
     ) -> None:
         self.routes = routes or []
         self.forbidden_hosts = forbidden_hosts or []
+        self.expected_errors = expected_errors or []
         self.third_party = collections.Counter()
         self.third_party_urls = set()
         self.http_errors = set()
+        self.open_requests = set()
         self.build_dir = build_dir
         self.port = port
         self.chromium_bin = chromium_bin
@@ -152,6 +166,9 @@ class E2ETestSuite:
         )
         page.on("pageerror", lambda err: self.page_errors.append(str(err)))
         page.on("request", self.record_request)
+        page.on("request", lambda request: self.open_requests.add(request))
+        page.on("requestfinished", lambda request: self.open_requests.discard(request))
+        page.on("requestfailed", lambda request: self.open_requests.discard(request))
         page.on("response", self.record_response)
 
     def record_request(self, request: Request) -> None:
@@ -185,6 +202,25 @@ class E2ETestSuite:
             self.log_fail("Forbidden host contacted", host)
         return bool(forbidden)
 
+    def open_page(self, page: Page, url: str, timeout: float) -> None:
+        """Leaves the last page only once it has loaded: Firefox reports a download that the change cuts off as an error."""
+        if page.url != "about:blank":
+            self.wait_until_quiet(page)
+        self.open_requests.clear()
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+
+    def wait_until_quiet(self, page: Page, attempts: int = 60) -> None:
+        """Twice in a row no request is open and the page has read what it got; gives up after the attempts."""
+        quiet = 0
+        with contextlib.suppress(PlaywrightError):
+            page.wait_for_selector("flt-glass-pane, flt-renderer", state="attached", timeout=30000)
+            for _ in range(attempts):
+                page.wait_for_timeout(500)
+                page.evaluate("() => new Promise((done) => requestIdleCallback(done, {timeout: 5000}))")
+                quiet = 0 if self.open_requests else quiet + 1
+                if quiet == 2:
+                    return
+
     def wait_for_flutter(self, page: Page, timeout: float = 30000) -> None:
         page.wait_for_function(
             """
@@ -207,7 +243,7 @@ class E2ETestSuite:
 
         for route, name in routes:
             try:
-                page.goto(f"{base_url}{route}", wait_until="domcontentloaded", timeout=15000)
+                self.open_page(page, f"{base_url}{route}", timeout=15000)
                 time.sleep(2)
                 current_url = page.url
                 if route in current_url or (route == "/" and current_url.rstrip("/") == base_url):
@@ -226,7 +262,7 @@ class E2ETestSuite:
             (1920, 1080, "Full HD"),
         ]
 
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url, timeout=30000)
         self.wait_for_flutter(page)
 
         for width, height, name in viewports:
@@ -245,7 +281,7 @@ class E2ETestSuite:
 
     def test_assets_and_rendering(self, page: Page, base_url: str) -> None:
         print("\n🖼️  Asset & Rendering Tests")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url, timeout=30000)
         try:
             page.wait_for_function(
                 """
@@ -321,7 +357,7 @@ class E2ETestSuite:
 
     def test_performance(self, page: Page, base_url: str) -> None:
         print("\n⚡ Performance Metrics")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url, timeout=30000)
         self.wait_for_flutter(page)
 
         try:
@@ -367,7 +403,7 @@ class E2ETestSuite:
 
     def test_ui_interactions(self, page: Page, base_url: str) -> None:
         print("\n🎨 UI Interaction Tests")
-        page.goto(base_url, wait_until="domcontentloaded", timeout=30000)
+        self.open_page(page, base_url, timeout=30000)
 
         try:
             page.wait_for_function(
@@ -469,6 +505,8 @@ class E2ETestSuite:
             if log_type == "error":
                 if "404" in text:
                     print(f"  ℹ️  [{log_type}] {text[:200]} (expected - missing private content)")
+                elif any(expected in text for expected in self.expected_errors):
+                    print(f"  ℹ️  [{log_type}] {text[:200]} (expected - named by the caller)")
                 else:
                     print(f"  ❌ [{log_type}] {text[:200]}")
                     has_errors = True
@@ -580,5 +618,6 @@ if __name__ == "__main__":
         screenshot_path=arguments.screenshot_path,
         routes=arguments.routes,
         forbidden_hosts=arguments.forbidden_hosts,
+        expected_errors=arguments.expected_errors,
     )
     sys.exit(suite.run_all())

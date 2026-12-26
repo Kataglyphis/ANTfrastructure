@@ -24,14 +24,6 @@
   "why": "Flutter's default NDK is not the image's, so AGP tries to install it into the read-only SDK"
  },
  {
-  "id": "flet-build.skip-seeded-downloads",
-  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
-  "find": "name.startsWith(\"downloadDistArchive_\") || ",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-flet-build.sh",
-  "why": "serious_python's ETag check needs the network even when the seeded CPython tarball is there"
- },
- {
   "id": "flet-build.pyo3-needs-libpython",
   "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
   "find": "if not lib.is_file():",

@@ -8,6 +8,22 @@
   "why": "a dependency's targets in a subdirectory must be pinned too, or the link refuses the mix"
  },
  {
+  "id": "lib.msvc-runtime-collects-static",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "\"^(STATIC_LIBRARY|SHARED_LIBRARY",
+  "replace": "\"^(SHARED_LIBRARY",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "Abseil and FuzzTest are static libraries, so none of them would take the tree's runtime or its ASan"
+ },
+ {
+  "id": "lib.msvc-runtime-collects-executables",
+  "target": "cmake/MsvcRuntime.cmake",
+  "find": "|OBJECT_LIBRARY|EXECUTABLE)$\"",
+  "replace": "|OBJECT_LIBRARY)$\"",
+  "test": "bash linux/scripts/tests/test-cmake-msvc-runtime.sh",
+  "why": "a test program with another runtime than its libraries would reach the linker instead of the check"
+ },
+ {
   "id": "lib.msvc-runtime-pin-value",
   "target": "cmake/MsvcRuntime.cmake",
   "find": "PROPERTY MSVC_RUNTIME_LIBRARY \"${CMAKE_MSVC_RUNTIME_LIBRARY}\")",

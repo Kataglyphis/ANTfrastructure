@@ -42,15 +42,6 @@ function ConvertTo-MsysPath([string]$Path) {
     return '/' + $Path.Substring(0, 1).ToLower() + ($Path.Substring(2) -replace '\\', '/')
 }
 
-# makedef lists each DLL's exports with llvm-nm, which must be the one beside the clang-cl make resolves.
-function Get-FfmpegLlvmNm([string]$ClangClPath) {
-    $nm = Join-Path (Split-Path -Parent $ClangClPath) 'llvm-nm.exe'
-    if (-not (Test-Path -LiteralPath $nm -PathType Leaf)) {
-        throw "FFmpeg: no llvm-nm.exe beside $ClangClPath; makedef needs the compiler's own to list exports."
-    }
-    return $nm
-}
-
 function Assert-FfmpegPkgConfig {
     # Catches .pc files that look fine but are not (empty Version, MSYS prefix); kept out of Common.psm1, whose edits re-key every media branch.
     param(
@@ -88,19 +79,13 @@ function Assert-FfmpegPkgConfig {
 
 function Remove-MakefileShowIncludes {
     param(
-        [Parameter(Mandatory)][string]$Path,
-        [switch]$StripWildcardInclude
+        [Parameter(Mandatory)][string]$Path
     )
     if (-not (Test-Path $Path)) { return }
     $c = [System.IO.File]::ReadAllText($Path)
     $c = $c -replace '-showIncludes', ''
     # -options:strict is cl.exe-only: clang-cl reads it as -o, and once sccache reorders -Fo the object lands in an NTFS stream.
     $c = $c -replace '-options:strict\s*', ''
-    # These awk pipelines parse MSVC -showIncludes; clang-cl emits GNU-style deps instead.
-    $c = $c -replace '\|.*awk.*including.*>.*\.d["\s]', ''
-    $c = $c -replace '\s*\|\s*\$\(AWK\).*', ''
-    $c = $c -replace '\s*\|\s*awk.*', ''
-    if ($StripWildcardInclude) { $c = $c -replace '-include\s+\$\(wildcard\s+\*\.d\).*', '' }
     [System.IO.File]::WriteAllText($Path, $c)
 }
 
@@ -313,18 +298,13 @@ function Set-FfmpegVersionFiles {
     }
 
     # lib*.version: libversion.sh's awk writes them empty under Git-Bash, so write them here (LF, no BOM; make includes them).
-    $ffLibs = 'avutil', 'avcodec', 'avformat', 'avdevice', 'avfilter', 'swscale', 'swresample', 'postproc'
-    foreach ($ffLib in $ffLibs) {
+    foreach ($ffLib in 'avutil', 'avcodec', 'avformat', 'avdevice', 'avfilter', 'swscale', 'swresample', 'postproc') {
         $ffLibDir = Join-Path $srcDir "lib$ffLib"
         if (-not (Test-Path $ffLibDir)) { continue }
-        $ffLibText = ''
-        foreach ($h in @((Join-Path $ffLibDir 'version_major.h'), (Join-Path $ffLibDir 'version.h'))) {
-            if (Test-Path $h) { $ffLibText += [System.IO.File]::ReadAllText($h) + "`n" }
+        $ffLibText = (Get-ChildItem $ffLibDir -Filter 'version*.h' | Get-Content -Raw) -join "`n"
+        $ffMaj, $ffMin, $ffMic = 'MAJOR', 'MINOR', 'MICRO' | ForEach-Object {
+            [regex]::Match($ffLibText, "#define\s+LIB$($ffLib.ToUpper())_VERSION_$_\s+(\d+)").Groups[1].Value
         }
-        $ffLibUc = "LIB$($ffLib.ToUpper())"
-        $ffMaj = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MAJOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMin = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MINOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMic = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MICRO\s+(\d+)") { $Matches[1] } else { '' }
         if (-not ($ffMaj -and $ffMin -and $ffMic)) {
             throw "lib$ffLib version macros not found in version(.major).h (upstream layout changed?) - refusing to write a broken .version file"
         }
@@ -507,10 +487,6 @@ function Get-FfmpegConfigurePlan {
         # The amd64 floor (CON265); empty on arm64.
         $ffIsa = Get-WindowsTargetSimdFlags -Arch $ffTargetArch
         if ($ffIsa) { $confFlags += "--extra-cflags=$ffIsa" }
-        # Unset, makedef runs the first llvm-nm bash finds, and a DLL can end up exporting nothing.
-        $ffLlvmNm = Get-FfmpegLlvmNm (Get-Command clang-cl.exe -ErrorAction Stop).Source
-        $env:LLVM_NM = ConvertTo-MsysPath $ffLlvmNm
-        Write-Host "FFmpeg makedef: llvm-nm = $ffLlvmNm"
     } else {
         Write-Host 'FFmpeg toolchain: msvc (cl.exe + link.exe)'
         $confFlags += '--toolchain=msvc'
@@ -621,20 +597,22 @@ function Assert-FfmpegAccelerationConfigured {
 }
 
 function Update-FfmpegGeneratedMakefiles {
-    param([string]$srcDir, [string]$scriptAssetRoot)
+    param([string]$srcDir)
     # Inline, not .patch files: configure generates these per run. See docs/windows-builds.md § Source Patch Policy
     $ffbuildDir = Join-Path $srcDir 'ffbuild'
     Get-ChildItem -Path $ffbuildDir -Filter '*.mak' -ErrorAction SilentlyContinue | ForEach-Object {
         Remove-MakefileShowIncludes -Path $_.FullName
     }
     foreach ($fn in @('library.mak', 'subdir.mak', 'Makefile')) {
-        Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn) -StripWildcardInclude
+        Remove-MakefileShowIncludes -Path (Join-Path $srcDir $fn)
     }
-    # A full overwrite, not a .patch: a context diff of a full rewrite kept breaking on upstream drift.
-    $makedefSrc = Join-Path $scriptAssetRoot 'patches\ffmpeg\makedef'
-    $makedefDst = Join-Path $srcDir 'compat\windows\makedef'
-    Copy-Item $makedefSrc $makedefDst -Force
-    Write-Host "Replaced compat/windows/makedef (glob-expanding, response-file-aware)"
+    # Without AR and NM makedef runs MSVC's lib.exe and dumpbin.exe; it also exits 0 on an empty export list, so grep checks it.
+    $configMak = Join-Path $ffbuildDir 'config.mak'
+    $cm = [System.IO.File]::ReadAllText($configMak)
+    $makedefCmd = '(?m)^(SLIB_CREATE_DEF_CMD=)(.+> (\S+))$'
+    if ($cm -notmatch $makedefCmd) { throw 'FFmpeg: config.mak has no SLIB_CREATE_DEF_CMD to edit, so makedef would run MSVC''s lib.exe and dumpbin.exe' }
+    $cm = $cm -replace $makedefCmd, '$1AR=llvm-ar NM=llvm-nm $2 && grep -Hc "^ " $3 || { echo "makedef: no exports in $3"; false; }'
+    [System.IO.File]::WriteAllText($configMak, $cm)
 }
 
 function Invoke-FfmpegMakeInstall {
@@ -850,7 +828,7 @@ function Invoke-FfmpegPyavWheel {
         Write-Warning 'FFmpeg came from the prebuilt fallback (no headers/import libs) -- skipping the PyAV wheel build.'
         return
     }
-    $pyavVersion = Get-SourceBuildVersion -EnvironmentVariables @('PYAV_VERSION') -DefaultValue '19.0.2'
+    $pyavVersion = Get-SourceBuildVersion -EnvironmentVariables @('PYAV_VERSION') -DefaultValue '19.1.0'
     Write-Host "=== PyAV $pyavVersion wheel build (against $prefix) ==="
     $py = Get-SourceBuildPython
     Install-CpythonPip -Python $py
@@ -981,7 +959,7 @@ Invoke-FfmpegConfigure -confFlags $confFlags -scriptAssetRoot $scriptAssetRoot -
 Assert-FfmpegConfiguredFeatures -srcDir $srcDir -ffCross $ffCross -ffCodecs $ffCodecs -ffAmfPlan $ffAmfPlan -ffVulkanPlan $ffVulkanPlan -ffUseLauncher $ffUseLauncher
 
 Write-Host 'Building FFmpeg (this may take 30-60 minutes)...'
-Update-FfmpegGeneratedMakefiles -srcDir $srcDir -scriptAssetRoot $scriptAssetRoot
+Update-FfmpegGeneratedMakefiles -srcDir $srcDir
 
 Invoke-FfmpegMakeInstall -srcDir $srcDir -cygSrc $cygSrc -bashExe $bashExe -ffUseLauncher $ffUseLauncher -ffCcTargetFlag $ffCcTargetFlag -ffmpegDir $ffmpegDir
 

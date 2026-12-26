@@ -66,6 +66,16 @@ SHEBANG = re.compile(r"^#!.*\b(?:ba)?sh\b")
 PROSE = (".md", ".rst", ".adoc")
 # Vendored trees follow their upstream, so the scanners' third_party exclusion applies here too.
 VENDORED = "third_party/"
+# A rule several repositories bind has its one copy here; docs/shell-and-container-gates.md#pattern-limits-pattern-limits
+NAMED_PATTERNS = {
+    "cxx-throwing-filesystem": (
+        r"(std::filesystem|\bfs)::("
+        r"(exists|absolute|canonical|weakly_canonical|proximate|relative|is_directory|is_regular_file|is_empty"
+        r"|is_symlink|create_directory|create_directories|file_size|hard_link_count|last_write_time"
+        r"|remove|remove_all|read_symlink|status|symlink_status|space|(recursive_)?directory_iterator(\s+\w+)?)"
+        r"\([^,()]*\)|(current_path|temp_directory_path)\(\s*\))"
+    ),
+}
 
 
 def text_lines(root: str, rel: str) -> list[str] | None:
@@ -240,9 +250,22 @@ def declared_meta(row: dict[str, object]) -> tuple[str, str, str, str]:
             str(row.get("class", CODE)))
 
 
+def row_pattern(row: dict[str, object]) -> str:
+    """The regex of one pattern row: its own `pattern`, or the hub's rule under the name in `use`."""
+    name = row.get("name", "?")
+    if ("pattern" in row) == ("use" in row):
+        raise ValueError(f"metric {name!r} takes either `pattern` or `use`")
+    if "pattern" in row:
+        return str(row["pattern"])
+    rule = str(row["use"])
+    if rule not in NAMED_PATTERNS:
+        raise ValueError(f"metric {name!r}: the hub has no rule {rule!r}, only {', '.join(NAMED_PATTERNS)}")
+    return NAMED_PATTERNS[rule]
+
+
 def pattern_hits(ctx: Context, row: dict[str, object]) -> list[tuple[str, int, str]]:
     """(file, line number, line) of every match of one pattern row; verify_pattern_limits.py reads them too."""
-    rx = re.compile(str(row["pattern"]))
+    rx = re.compile(row_pattern(row))
     return [(rel, number, line)
             for rel in selected(ctx, row)
             for number, line in enumerate(text_lines(ctx.root, rel) or [], 1)
@@ -257,7 +280,7 @@ def pattern_metric(ctx: Context, row: dict[str, object]) -> Metric:
         hits = [(rel, number, normalise(line)) for rel, number, line in pattern_hits(ctx, row)]
     except (KeyError, ValueError, re.error) as exc:
         return failed(name, "matches", LOWER, CODE, "quality-report.toml", str(exc))
-    source = f"git ls-files {' '.join(strings(row, 'paths'))} | grep -E '{row['pattern']}'"
+    source = f"git ls-files {' '.join(strings(row, 'paths'))} | grep -E '{row_pattern(row)}'"
     return Metric(name, len(hits), unit, better, klass, source,
                   members=keyed([(rel, text) for rel, _n, text in hits]),
                   items=by_file_weight(hits))

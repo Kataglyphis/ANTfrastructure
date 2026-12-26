@@ -2,7 +2,12 @@
 #ifndef ANT_INFRASTRUCTURE_ORT_PLUGIN_EPS_HPP
 #define ANT_INFRASTRUCTURE_ORT_PLUGIN_EPS_HPP
 
-#include <cstdlib>
+#include "install_paths.hpp"
+#include "utf8_path.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -14,15 +19,6 @@
 #include <utility>
 #include <vector>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
-
 struct OrtEnv;
 struct OrtEpDevice;
 struct OrtSessionOptions;
@@ -33,33 +29,31 @@ namespace antfrastructure::ort_plugins {
 struct PluginLibrary
 {
     std::string_view name;
+    // Empty for a plugin that lies only beside ONNX Runtime.
     std::string_view root_variable;
     std::string_view linux_filename;
     std::string_view windows_filename;
 };
 
 inline constexpr PluginLibrary migraphx{ "MIGraphX", "ORT_AMDGPU_EP_ROOT", "libmigraphx-ep.so", "migraphx-ep.dll" };
+inline constexpr PluginLibrary cuda{ "CUDAExecutionProvider",
+    {},
+    "libonnxruntime_providers_cuda.so",
+    "onnxruntime_providers_cuda.dll" };
+// What ONNX Runtime writes when another library took the name; other errors hold the last two words too.
+inline constexpr std::string_view already_registered_error{ "EP library is already registered" };
+// What ONNX Runtime writes when the card has no CUDA kernel; the plugin leaves out the error's name.
+inline constexpr std::array<std::string_view, 2> cuda_no_kernel_errors{ "no kernel image is available",
+    "cudaErrorNoKernelImageForDevice" };
+
+inline auto lacks_cuda_kernel(std::string_view run_error) -> bool
+{
+    return std::any_of(cuda_no_kernel_errors.begin(), cuda_no_kernel_errors.end(), [&](std::string_view text) {
+        return run_error.find(text) != std::string_view::npos;
+    });
+}
 
 namespace detail {
-
-    inline auto environment_path(std::string_view name) -> std::filesystem::path
-    {
-#ifdef _WIN32
-        // clang-cl -Werror rejects the deprecated _wgetenv; the Win32 call reads the same block.
-        const std::wstring variable(name.begin(), name.end());
-        const DWORD size = ::GetEnvironmentVariableW(variable.c_str(), nullptr, 0);
-        if (size == 0) { return {}; }
-        std::wstring value(size, L'\0');
-        const DWORD written = ::GetEnvironmentVariableW(variable.c_str(), value.data(), size);
-        if (written == 0 || written >= size) { return {}; }
-        value.resize(written);
-        return std::filesystem::path{ value };
-#else
-        const std::string variable(name);
-        const auto *value = std::getenv(variable.c_str());
-        return value == nullptr ? std::filesystem::path{} : std::filesystem::path{ value };
-#endif
-    }
 
     inline auto canonical_module(const std::filesystem::path &candidate, bool advertised, std::string &error)
       -> std::optional<std::filesystem::path>
@@ -73,11 +67,11 @@ namespace detail {
                 && entry.type() != std::filesystem::file_type::symlink) {
                 return std::nullopt;
             }
-            error = "Cannot resolve plugin module " + candidate.string() + ": " + status.message();
+            error = "Cannot resolve plugin module " + utf8_paths::utf8_text(candidate) + ": " + status.message();
             return std::nullopt;
         }
         if (!std::filesystem::is_regular_file(resolved, status) || status) {
-            error = "Plugin module is not a regular file: " + resolved.string();
+            error = "Plugin module is not a regular file: " + utf8_paths::utf8_text(resolved);
             return std::nullopt;
         }
         return resolved;
@@ -90,28 +84,28 @@ inline auto plugin_library_path(const PluginLibrary &plugin,
   std::string &error) -> std::optional<std::filesystem::path>
 {
     error.clear();
-    const auto root = detail::environment_path(plugin.root_variable);
+    const auto root = install_paths::environment_path(plugin.root_variable).value_or(std::filesystem::path{});
     const bool advertised = !root.empty();
 #ifdef _WIN32
-    const auto filename = std::filesystem::path(plugin.windows_filename);
+    const auto filename = utf8_paths::path_from_utf8(plugin.windows_filename);
 #else
-    const auto filename = std::filesystem::path(plugin.linux_filename);
+    const auto filename = utf8_paths::path_from_utf8(plugin.linux_filename);
 #endif
     if (!advertised) {
         if (bundled_directory.empty()) { return std::nullopt; }
         if (!bundled_directory.is_absolute()) {
-            error = "Bundled ORT directory must be absolute: " + bundled_directory.string();
+            error = "Bundled ORT directory must be absolute: " + utf8_paths::utf8_text(bundled_directory);
             return std::nullopt;
         }
         return detail::canonical_module(bundled_directory / filename, false, error);
     }
     if (!root.is_absolute()) {
-        error = std::string(plugin.root_variable) + " must be an absolute directory: " + root.string();
+        error = std::string(plugin.root_variable) + " must be an absolute directory: " + utf8_paths::utf8_text(root);
         return std::nullopt;
     }
     std::error_code status;
     if (!std::filesystem::is_directory(root, status) || status) {
-        error = std::string(plugin.root_variable) + " is not a directory: " + root.string();
+        error = std::string(plugin.root_variable) + " is not a directory: " + utf8_paths::utf8_text(root);
         return std::nullopt;
     }
 #ifdef _WIN32
@@ -130,32 +124,13 @@ inline auto owning_library_directory(const void *address, std::string &error) ->
         error = "The owning ONNX Runtime API address is missing";
         return std::nullopt;
     }
-    std::filesystem::path library;
-#ifdef _WIN32
-    HMODULE module = nullptr;
-    if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-          reinterpret_cast<LPCWSTR>(address),
-          &module)) {
+    const auto library = install_paths::module_path(address);
+    if (!library) {
         error = "Cannot locate the owning ONNX Runtime module";
         return std::nullopt;
     }
-    std::vector<wchar_t> filename(32768);
-    const auto length = ::GetModuleFileNameW(module, filename.data(), static_cast<DWORD>(filename.size()));
-    if (length == 0 || length >= filename.size()) {
-        error = "Cannot read the owning ONNX Runtime module path";
-        return std::nullopt;
-    }
-    library = std::wstring(filename.data(), length);
-#else
-    Dl_info information{};
-    if (::dladdr(address, &information) == 0 || information.dli_fname == nullptr) {
-        error = "Cannot locate the owning ONNX Runtime module";
-        return std::nullopt;
-    }
-    library = information.dli_fname;
-#endif
     std::error_code status;
-    const auto resolved = std::filesystem::canonical(library, status);
+    const auto resolved = std::filesystem::canonical(*library, status);
     if (status) {
         error = "Cannot resolve the owning ONNX Runtime module: " + status.message();
         return std::nullopt;
@@ -206,6 +181,7 @@ template<typename Api> class PluginRegistry
             return false;
         }
         if (options == nullptr || api_.GetEpDevices == nullptr || api_.EpDevice_EpName == nullptr
+            || api_.EpDevice_EpMetadata == nullptr || api_.GetKeyValue == nullptr
             || api_.SessionOptionsAppendExecutionProvider_V2 == nullptr) {
             error = "The owning ONNX Runtime cannot attach plugin devices";
             return false;
@@ -265,7 +241,8 @@ template<typename Api> class PluginRegistry
         const auto previous = registered_.find(name);
         if (previous != registered_.end()) {
             if (previous->second == *path) { return true; }
-            error = name + " is already registered from " + previous->second.string() + ", refusing " + path->string();
+            error = name + " is already registered from " + utf8_paths::utf8_text(previous->second) + ", refusing "
+                    + utf8_paths::utf8_text(*path);
             return false;
         }
         if (reuse_existing) {
@@ -274,12 +251,25 @@ template<typename Api> class PluginRegistry
             if (existing != nullptr) { return true; }
         }
         if (!accept_status(api_.RegisterExecutionProviderLibrary(environment_, name.c_str(), path->c_str()), error)) {
-            return false;
+            // Registered by another library that lists no device: the caller's selection then says so.
+            return reuse_existing && error.find(already_registered_error) != std::string::npos;
         }
         registered_.emplace(name, *path);
         return true;
     }
 
+    // CUDA's plugin lists the cards in the system's order; an index means the number CUDA itself gives the card.
+    auto device_number(const OrtEpDevice *device, int place) const -> int
+    {
+        const auto *metadata = api_.EpDevice_EpMetadata(device);
+        const auto *number = metadata == nullptr ? nullptr : api_.GetKeyValue(metadata, "cuda_device_id");
+        if (number != nullptr) {
+            static_cast<void>(std::from_chars(number, number + std::string_view(number).size(), place));
+        }
+        return place;
+    }
+
+    // Without require_match any device of the name will do, and none is no error.
     auto select_device(std::string_view name, int index, std::string &error, bool require_match = true) const
       -> const OrtEpDevice *
     {
@@ -299,7 +289,9 @@ template<typename Api> class PluginRegistry
                 error = "ONNX Runtime returned an invalid plugin device";
                 return nullptr;
             }
-            if (name == ep_name && matching++ == index) { selected = device; }
+            if (name != ep_name) { continue; }
+            const bool requested = device_number(device, matching++) == index;
+            if (requested || !require_match) { selected = device; }
         }
         if (selected == nullptr && require_match) {
             error = std::string(name) + " device index " + std::to_string(index) + " is unavailable; found "

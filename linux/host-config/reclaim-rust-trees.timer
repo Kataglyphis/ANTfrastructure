@@ -1,0 +1,9 @@
+[Unit]
+Description=Hourly check: Rust build trees go early while the Windows drive is below its floor
+
+[Timer]
+# Half past, clear of the daily reclaim at 04:00 to 04:10: both take one lock, and the loser skips.
+OnCalendar=*-*-* *:30:00
+
+[Install]
+WantedBy=timers.target

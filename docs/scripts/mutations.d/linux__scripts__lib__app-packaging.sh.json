@@ -326,5 +326,13 @@
   "replace": "  app_packaging_assert_artifact \"out/${tar_name}\"\n",
   "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
   "why": "Without the report the caller would check the package of the format before."
+ },
+ {
+  "id": "packaging.flatpak-names-the-runtime-remote",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  flatpak build-bundle \"$@\" ${APP_PACKAGING_FLATPAK_RUNTIME_REPO:+\"--runtime-repo=$APP_PACKAGING_FLATPAK_RUNTIME_REPO\"}",
+  "replace": "  flatpak build-bundle \"$@\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
+  "why": "without it a machine that has no Flathub remote cannot install the bundle and flatpak offers no source for the runtime"
  }
 ]

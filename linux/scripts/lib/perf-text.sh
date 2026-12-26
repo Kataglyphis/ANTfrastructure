@@ -5,6 +5,18 @@ _PERF_TEXT_LOADED=1
 # shellcheck source=log-bootstrap.sh
 source "$(dirname "${BASH_SOURCE[0]}")/log-bootstrap.sh"
 
+# perf_text_contract: sets PERF_TEXT_PROMPT, _TOKENS, _REPLIES, _CHATS and the array PERF_TEXT_FOLLOW_UPS to the load every repository times.
+perf_text_contract() {
+  local values
+  values="$(python3 -I -c 'import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    text = json.load(fh)["text"]
+rows = [text["max_new_tokens"], text["timed_replies"], text["timed_chats"], text["prompt"], *text["follow_ups"]]
+sys.stdout.buffer.write("\n".join(map(str, rows)).encode())' "$(dirname "${BASH_SOURCE[0]}")/../../../shared/contracts/perf-host.json")" || return 1
+  # shellcheck disable=SC2034 # the consumer's perf-host.sh reads them.
+  { read -r PERF_TEXT_TOKENS; read -r PERF_TEXT_REPLIES; read -r PERF_TEXT_CHATS; read -r PERF_TEXT_PROMPT; mapfile -t PERF_TEXT_FOLLOW_UPS; } <<< "${values}"
+}
+
 # The line the family's text CLIs print to stderr; anything after the rate, such as `, finish eos`, is ignored.
 _PERF_TEXT_LINE='s/^[0-9]+ tokens, ([0-9.eE+-]+) ms to the first, ([0-9.eE+-]+) tokens\/s(,.*)?$/\1 \2/p'
 

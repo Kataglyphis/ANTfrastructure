@@ -192,6 +192,40 @@ _disk_guard_watch_once "${_wd}/bc" 40 "" 3 > "${_wd}/o.txt" 2>&1
 _assert_log_contains "${_wd}/o.txt" "[disk-watch] 500G free" "an in-stage sample must always be logged"
 t_assert_eq "99" "${_DISK_GUARD_TRIM_REMOVED}" "ample disk must not even enter the trim"
 
+_disk_guard_host_free_gb() { printf '%s' "${_host_free:-}"; }
+# <guest GB> <Windows drive GB>: one sample over fresh slugs.
+_sample_with_drive() {
+  _mkwd; _DISK_GUARD_TRIM_REMOVED=99 _guest_free="$1" _host_free="$2"
+  _disk_guard_free_gb() { echo "${_guest_free}"; }
+  _disk_guard_watch_once "${_wd}/bc" 40 "" 3 > "${_wd}/o.txt" 2>&1
+  _host_free=""
+}
+
+t_case "a short Windows drive trims too, although the guest still shows plenty"
+_sample_with_drive 188 25
+_assert_log_contains "${_wd}/o.txt" "[disk-watch] 188G free on ${_wd}/bc, 25G on the Windows drive below it"
+_assert_log_contains "${_wd}/o.txt" "188G free < 203G needed" "the 15G the drive lacks come on top of what the guest has"
+t_assert_eq "1" "${_DISK_GUARD_TRIM_REMOVED}" "the trim ran"
+
+t_case "a Windows drive with room changes nothing, and a tighter guest decides alone"
+_sample_with_drive 188 40
+t_assert_eq "99" "${_DISK_GUARD_TRIM_REMOVED}" "40G there is enough"
+_sample_with_drive 10 30
+_assert_log_contains "${_wd}/o.txt" "10G free < 40G needed"
+
+t_case "the Windows drive is read under WSL only, and where it is mounted"
+# <rc of the kernel check> <drive>
+_host_probe() (
+  kernel_rc="$1"; export CROSS_HOST_DRIVE="$2"
+  eval "$(t_fn_src "${TESTS_DIR}/../01-core/disk-guard.sh" _disk_guard_host_free_gb)"
+  _disk_guard_free_gb() { printf 'read %s' "$1"; }
+  grep() { return "${kernel_rc}"; }
+  _disk_guard_host_free_gb
+)
+t_assert_eq "read ${_wd}" "$(_host_probe 0 "${_wd}")"
+t_assert_eq "" "$(_host_probe 1 "${_wd}")" "another kernel has no such drive"
+t_assert_eq "" "$(_host_probe 0 "${_wd}/none")" "not mounted here"
+
 t_case "watch_once reclaims and RECORDS the reclaim when below threshold"
 _mkwd; _disk_guard_free_gb() { echo 10; }
 _disk_guard_watch_once "${_wd}/bc" 40 "" 3 > "${_wd}/o.txt" 2>&1

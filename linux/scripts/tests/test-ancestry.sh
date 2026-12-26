@@ -11,7 +11,7 @@ log()  { printf '[INFO] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 
 CROSS_STAGE_ORDER=(base compiler sdk flutter media android runtime)
-declare -A _PARENT=( [compiler]=base [sdk]=compiler [flutter]=sdk [media]=sdk [android]=media )
+declare -A _PARENT=( [compiler]=base [sdk]=compiler [flutter]=sdk [media]=sdk [android]=media [runtime]=android )
 declare -A _PARENT_ARCH=( [riscv64/media]=flutter )
 cross_stage_parent() {
   if [ -n "${2:-}" ] && [ -n "${_PARENT_ARCH[${2}/$1]+set}" ]; then printf '%s' "${_PARENT_ARCH[${2}/$1]}"; return 0; fi
@@ -19,6 +19,7 @@ cross_stage_parent() {
 }
 cross_stage_is_per_arch() { case "$1" in sdk|flutter|media|android) return 0 ;; *) return 1 ;; esac; }
 cross_stage_applicable_arches() { arch_list_to_words "${2:-}"; }
+cross_stage_applies() { if [ "$1" = flutter ] && [ "${2:-}" != riscv64 ]; then return 1; fi; return 0; }
 cross_stage_tag() {
   if cross_stage_is_per_arch "$1"; then printf 'repo/img:cross-%s-%s' "$1" "${2:-}"
   else printf 'repo/img:%s' "$1"; fi
@@ -144,6 +145,36 @@ t_case "an amd64 partial run from android keeps media on sdk"
 RECORDED="repo/img@sha256:same"; CURRENT="repo/img@sha256:same"
 t_assert_eq "1" "$(_link_count amd64 'sdk→media (amd64)')"
 t_assert_eq "0" "$(_link_count amd64 'flutter')"
+
+# The real graph, where flutter stands beside media, with only the flutter image out of date.
+_flutter_stale() {
+  unset '_PARENT_ARCH[riscv64/media]'
+  ancestry_recorded_parent() {
+    if [ "$1" = repo/img:cross-flutter-riscv64 ]; then printf 'repo/img@sha256:older'; else printf 'repo/img@sha256:same'; fi
+  }
+  ancestry_assert_chain "$@" 2>&1
+}
+
+t_case "a riscv64 run that starts behind flutter refuses a stale flutter image"
+for _from in media android runtime; do
+  out="$(_flutter_stale "${_from}" riscv64; echo "rc=$?")"
+  t_assert_contains "${out}" "sdk→flutter (riscv64)" "from ${_from}: the link is named"
+  t_assert_contains "${out}" "rc=1" "from ${_from}: the run stops"
+done
+
+t_case "a run that builds flutter, ends before runtime or has no riscv64 does not ask for it"
+for _run in 'sdk riscv64' 'flutter riscv64' 'media riscv64 android' 'runtime amd64,arm64'; do
+  read -r -a _args <<< "${_run}"
+  t_assert_eq "rc=0" "$(_flutter_stale "${_args[@]}" >/dev/null; echo "rc=$?")" "${_run}"
+done
+
+t_case "the chain tells the check where its run ends"
+t_assert_eq "media riscv64 android" "$(
+  eval "$(t_fn_src "${TESTS_DIR}/../build-cross-chain.sh" _chain_assert_ancestry)"
+  is_dry_run() { return 1; }
+  ancestry_assert_chain() { printf '%s' "$*"; }
+  FROM_STAGE=media TARGET_ARCHES=riscv64 TO_STAGE=android CROSS_NO_PUSH=0 CROSS_VERIFY_ANCESTRY=1 _chain_assert_ancestry
+)"
 
 # XC3: run-id annotation + generation coherence
 t_case "ancestry_run_id_annotation emits the run-id annotation fragment"

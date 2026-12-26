@@ -11,16 +11,17 @@
   "class": "required",
   "importance": "configure stops at Unsupported architecture on riscv64",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3115",
-     "upstream": "open"
+     "upstream": "merged"
     }
-   ]
+   ],
+   "note": "merged after v0.20.0"
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
-  "next": "address review feedback",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release after v0.20.0",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -64,12 +65,11 @@
   "class": "optimisation",
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branch `nvcc-long-std` on our sccache fork"
+   "state": "filed",
+   "refs": [{"ref": "mozilla/sccache#3307", "upstream": "open"}]
   },
-  "retired_by": "SCCACHE_SOURCE_REV once sccache's nvcc table knows --std",
-  "next": "the owner writes the PR, as sccache asks",
+  "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3307",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]
@@ -117,8 +117,8 @@
    "refs": [],
    "note": "the official wheel has only $ORIGIN"
   },
-  "retired_by": "n/a: the cause is our linker flags, not upstream",
-  "next": "find the empty entry in our flags",
+  "retired_by": "n/a: CMake ends each build-tree run path with an empty entry, and we copy plugins from the build tree",
+  "next": "install or fix the OpenVINO plugin instead of copying it, then drop the pass",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -135,17 +135,17 @@
   "class": "required",
   "importance": "nvcc fails under GCC 16 on uint32_t",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34748",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "not rebuilt with the fix on `main`"
+   "note": "merged after v1.32.0"
   },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
-  "next": "address review feedback",
+  "retired_by": "ONNXRUNTIME_VERSION at the first release with #34748",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -253,28 +253,6 @@
   ]
  },
  {
-  "id": "106",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
-  "change": "`-D__HIP_PLATFORM_AMD__=1` in CXXFLAGS",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::-D__HIP_PLATFORM_AMD__=1"
-  ],
-  "class": "workaround",
-  "importance": "HIP headers may miss the platform define",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "upstream's scripts set it too"
-  },
-  "retired_by": "n/a: upstream's own scripts set the same flag",
-  "next": "drop it after a build without it passes",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
-  ]
- },
- {
   "id": "107",
   "group": "linux-onnxruntime",
   "lane": "linux",
@@ -345,7 +323,7 @@
    "note": "SHA1 is the convention of the whole deps.txt"
   },
   "retired_by": "n/a: the one-ORT rule never retires",
-  "next": "keep; move the anchor at the v2.9.0 bump",
+  "next": "keep; the anchor moves with the first release after v2.9.0",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
   ]
@@ -447,28 +425,6 @@
   "next": "keep",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#112-and-113-migraphx"
-  ]
- },
- {
-  "id": "140",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "microsoft/onnxruntime",
-  "change": "onnxruntime-web build.ts drops the bundles of WASM variants we did not build",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets"
-  ],
-  "class": "workaround",
-  "importance": "the web bundle build fails on a missing asyncify or JSPI WASM",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "upstream builds every variant"
-  },
-  "retired_by": "n/a: needed while those WASM variants are skipped",
-  "next": "keep; an upstream skip option would be a feature request",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants"
   ]
  },
  {

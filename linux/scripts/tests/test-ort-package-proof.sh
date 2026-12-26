@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the ORT package path and alias rules on synthetic trees; wheel byte matching belongs to test-ort-appimage-payload.sh.
+# Checks the ORT package path and alias rules on synthetic trees; wheel byte matching belongs to test-verify-gpu-packages.sh.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -91,7 +91,7 @@ ln -s "$work/notices-outside" "$root/notices"
 t_assert_fails notices
 rm -rf "$work/notices-outside"
 
-# The wheel stager is a stub: which files and options it gets is this suite's question, the byte match test-ort-appimage-payload.sh's.
+# The wheel stager is a stub: which files and options it gets is this suite's question, the byte match test-verify-gpu-packages.sh's.
 mkdir "$work/bin"
 cat > "$work/bin/python3" <<'STUB'
 #!/usr/bin/env bash
@@ -191,6 +191,11 @@ rm "$lib/libonnxruntime_providers_shared.so"
 ln -s absent "$lib/libonnxruntime_providers_migraphx.so"
 t_assert_fails amd_tree
 unset TMPDIR
+
+t_case "the wheel proof is exact for NVIDIA with the caller's strip, and after the image's own strip for AMD"
+t_assert_eq '--require-unstripped --strip llvm-strip' "$(STRIP=llvm-strip ort_wheel_proof_args cuda | paste -sd' ')"
+t_assert_eq '--require-unstripped --strip strip' "$(STRIP='' ort_wheel_proof_args cuda | paste -sd' ')"
+t_assert_eq '--strip strip' "$(STRIP=llvm-strip ort_wheel_proof_args migraphx | paste -sd' ')"
 
 t_case 'packaged programs must be executable regular files inside their extraction root'
 t_needs "chmod's mode bits (Git Bash decides -x from the file's content)" t_posix_modes

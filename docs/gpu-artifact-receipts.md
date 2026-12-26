@@ -11,7 +11,7 @@ The caller profiles the extracted executable and owns artifact identity checks. 
 helper estimates disk use before extraction; it is not an enforced quota. MSI
 administrative extraction can execute custom actions, so use a trusted runner and
 trusted same-run packages. Extraction does not install the app or test installed
-behavior. `windows_gpu_process.py` terminates a timed-out Windows process tree.
+behavior. `windows_gpu_process.py` ends the process tree after a timeout or Ctrl+C.
 The Windows CI fixture checks a real MSI File table and synthetic MSIX archives;
 `pwsh -File windows/scripts/tests/Test-WindowsInstallerPayloadFixture.ps1 -IncludeRoundtrip` also
 builds and extracts a text-only MSI with WiX when that tool is available. Neither
@@ -27,11 +27,11 @@ the resulting receipt and pair it with a separate hardware GPU profile receipt.
 Before download it reserves 4 GiB after the reported compressed archive size; before
 extraction it reserves 2 GiB for the hosted runner and 2 GiB for installer work
 after the measured expanded package size. This estimate is not an extraction quota
-and does not guarantee an installer will fit. Local and self-hosted GPU checks retain
-their separate disk floor.
+and does not guarantee an installer will fit.
 
-The same `windows_clean_gpu_receipt.py` driver supports a trusted self-hosted GPU
-check with `--check gpu-model-inference --evidence-dir <absolute-empty-directory>`.
+[The hand command](gpu-hand-receipts.md#run-the-check-on-your-machine) uses the same
+`windows_clean_gpu_receipt.py` driver for the GPU check on the owner's machine, with
+`--check gpu-model-inference --evidence-dir <absolute-empty-directory>`.
 That directory must be outside `--work`; the PowerShell callback receives it as
 `GPU_EVIDENCE_DIR`, with `GPU_PACKAGE_DIR` and `GPU_VENDOR`. It must write at least
 one regular evidence file. The driver verifies the producer receipt before the
@@ -42,8 +42,8 @@ succeeds. This records the caller's check, not independent proof of GPU executio
 
 `shared/python/gpu_artifact_receipt.py` binds a flat set of named package files to
 a caller-supplied CI identity and a named passed check. It uses only the Python
-standard library and runs on Windows and Linux. It is a building block; it is not
-yet connected to any release workflow.
+standard library and runs on Windows and Linux.
+[gpu-hand-receipts.md](gpu-hand-receipts.md) shows the whole way from a build to a release.
 
 Both `create` and `verify` require the same arguments: `--directory`, `--receipt`,
 one `--file` per expected package, `--repository`, `--revision` (a full 40-digit
@@ -53,15 +53,16 @@ lowercase commit SHA), `--run-id`, `--run-attempt`, `--artifact-id`,
 positive decimal integers. The supported tuples are Linux x64 NVIDIA/AMD, Linux
 arm64 NVIDIA, and Windows x64 NVIDIA/AMD. The receipt must be outside the package
 directory; `create` refuses to overwrite an existing file.
-An optional `sha256:` prefix is accepted and normalized to the same bare digest.
+An optional `sha256:` prefix is normalized to the same bare digest.
 
 The directory must contain exactly the named regular files: extras, subdirectories,
-links, duplicate names and path components fail. The receipt records each file's
-SHA-256 separately from the Actions archive digest. `verify` compares the caller's
-expected identity and filenames against the receipt and rehashes the packages.
+links, duplicate names, path components and Windows device names (`com0`) fail. The
+receipt records each file's SHA-256 separately from the Actions archive digest.
+`verify` compares the caller's expected identity and filenames against the receipt and
+rehashes the packages.
 Malformed or duplicate JSON fields and a status other than `passed` fail.
 
-For a trusted Linux x64 NVIDIA job, for example, assemble the arguments from the
+For a trusted Linux x64 NVIDIA job, assemble the arguments from the
 workflow's own context and the upload action's outputs, then use them after the
 checks described below:
 
@@ -115,21 +116,20 @@ not guarantee a certificate. Windows ARM GPU tuples are rejected. This check doe
 not run Windows installers or verify GPU inference: separate trusted clean-host and
 hardware receipts are still required before staging.
 
-For Windows GPU artifacts, `Assert-PackageOrtFamily` in
-`WindowsPackageBinary.Common` requires exactly the named ORT-family DLLs in a
-declared bundle or ZIP, MSI, MSIX or NSIS setup directory. Unexpected, duplicate, nested or
-linked ORT-family files fail, including files outside that directory. MSI checks
-the installed file table and root-relative paths; an NSIS setup its `$INSTDIR`-relative listing. This census does not verify
-the files' bytes: use `Assert-PackageBinary` against wheel-proven inputs and
-verify their notices separately.
+Check each finished Windows GPU package with one call of `Assert-PackagePayload` from
+`WindowsPackageBinary.Common`:
 
-`Assert-PackageOrtProviderSet -Path <package> -Directory <dir> -Expected <names> -Label <name>`
-compares one package directory's ORT provider DLLs with a proven list. It reads the package
-through `Get-PackageOrtProviderNames`, with the same MSI root parameters. `-Expected` may hold the
-whole proven family: only `onnxruntime_providers_*.dll` names count, and order does not. A missing
-or an extra provider fails, and the message names both sets after the label. A proven list
-without a provider, a duplicate or a miscased provider name fails too. It does not verify the
-providers' bytes.
+```powershell
+Assert-PackagePayload -Path app-1.0.zip -Prefix 'app-1.0/' -File @{ 'bin/onnxruntime.dll' = $provenDll; 'bin/app.exe' = $exe }
+```
+
+`-File` maps each path in the program's folder to its proven source. Every file must be in the ZIP,
+MSIX or MSI unchanged. The package must hold no other ONNX Runtime or DirectML DLL in any folder.
+An MSI needs `-MsiRoot`, the Directory row of the program's folder. `-MsiRootName` also checks that
+folder's name. `Assert-PackageLicenses` checks the notices.
+
+`Assert-PackageOrtFamily` is the DLL half alone. It also reads a bundle folder and an NSIS setup.
+Unexpected, duplicate, nested or linked files fail.
 
 ## Stage checked bytes for a release
 
@@ -174,7 +174,8 @@ write a `clean-host-inference` receipt. All three DEB, tarball and AppImage chec
 and their commands are required in this mode; partial inputs fail before download.
 
 `gpu-package-check` applies the same pre/post protocol around a trusted Linux GPU
-profiling command, with the extracted packages in `GPU_PACKAGE_DIR`. The command
+profiling command, with the extracted packages in `GPU_PACKAGE_DIR`. The family has no runner with
+a GPU, so [the hand command](gpu-hand-receipts.md#run-the-check-on-your-machine) does this. The command
 must actually profile each expected package on the requested physical GPU; its
 exit status and the receipt alone cannot prove that it did. A caller must upload
 both receipts only after their corresponding checks succeed, and use the current
@@ -216,24 +217,24 @@ changes, and do not assign that value to another adapter.
 
 `shared/python/compare_detector_parity.py CPU.json GPU.json...` compares detections
 from the two-cats fixture. The inputs use schema version 1 with image dimensions
-and detection classes, scores and pixel boxes. It requires a credible CPU baseline
-and a one-to-one class, score and box match, with the CPU and between all other results. Empty, malformed
-and non-finite results fail. Callers must run the actual packaged detector twice, independently verify the
-CPU and GPU operator profiles, and pass results from those same runs. A match alone
-does not establish GPU execution or prove parity on other images.
+and detection classes, scores and pixel boxes. A program's report may hold them under `detected`.
+It requires a credible CPU baseline and a one-to-one class, score and box match between all
+results. Empty, malformed and non-finite results fail. Callers must run the packaged detector twice,
+verify the CPU and GPU operator profiles, and pass results from the same runs. A match alone proves
+neither GPU execution nor parity on other images.
 
 The CPU-only two-cats score oracle applies to the first result alone. `--pairwise` drops it there too, for
 results that a CPU baseline has already validated. Pairwise checks must not replace the default CPU-baseline
 checks.
 
-**The three-process run.** `shared/python/check_detector_parity.py` is the run a consumer's Windows GPU
-lane makes around the comparator: the packaged detector in three processes (CPU, the GPU, the GPU again),
-each writing an output, a repeat and one provider profile; `verify_ort_profile.py --min-runs 2` on each
-profile; and the comparator over all six outputs. Each child gets a clean environment (no inherited `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or
-`GST_` variable), the package's own `onnxruntime.dll`, which must be a regular file in the stage, and
-on DirectML the adapter index that `verify-dxgi-adapter.py` checked. The photo must match its SHA-256.
-A consumer's `scripts/windows/check_gpu_detector_parity.py` keeps only the launcher command and its
-model check, and calls `check_parity(hub, stage, device, index, work, launch, run)`.
+**The three-process run.** `shared/python/check_detector_parity.py` runs the packaged detector on Windows in
+three processes (CPU, the GPU, the GPU again). Each writes an output, a repeat and one provider profile, and has
+three minutes. `verify_ort_profile.py --min-runs 2` reads each profile and the comparator all six outputs. A child
+inherits no `KATAGLYPHIS_`, `ORT_`, `MIGRAPHX_` or `GST_` variable and gets the package's own `onnxruntime.dll`,
+which must be a regular file in the stage. The photo must match its SHA-256, the model files OxidANT's
+`models.lock`, and a DirectML index an adapter that `verify-dxgi-adapter.py` accepts.
+A consumer's `scripts/windows/check_gpu_detector_parity.py` describes its `Product` (executable, command line,
+place of OxidANT's sources) and ends in `main(product, repo)`.
 `linux/scripts/tests/test-detector-parity.sh` runs both with a fake detector as a real subprocess.
 
 ### Tensor diagnosis
@@ -410,36 +411,21 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 
 ### On Linux
 
-Run natively, not under WSL, where an RX 9070 XT hangs at its first HIP copy (BACKLOG CON202). These
-scripts run the finished packages on the CPU and the GPU; only self-hosted jobs call them, and no such
-runner exists yet, so a first run may find faults in the scripts themselves.
+[The hand command](gpu-hand-receipts.md#run-the-check-on-your-machine) downloads a run's packages, runs them on the
+CPU and the GPU and writes a receipt. With `--no-submit` it files nothing.
+[Under WSL](gpu-hand-receipts.md#under-wsl) it runs them in an image of the family, for NVIDIA and AMD.
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in
 [`linux-host-setup.md` § A4b](linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins)),
 `gh`, `python3`, `dpkg-deb` and `xvfb-run`, and your user in the `render` and `video` groups. With a
-second GPU, keep the card you mean to test selected: an enabled `gfx1036` iGPU has no MIGraphX
-kernels, so disable it in the firmware or set `HIP_VISIBLE_DEVICES`.
+second GPU, choose the card with `--device-index`. An enabled `gfx1036` iGPU has no MIGraphX kernels.
 
-Clone each repository with `git clone --branch develop`, then `git submodule update --init` without
-`--recursive`, which fails on the depth of the nested submodules. Take the newest green run:
+Clone the repository with `git clone --branch develop`, then `git submodule update --init` without
+`--recursive`, which fails on the depth of the nested submodules. Its own page names what else its check needs.
 
-```bash
-id=$(gh run list -R Kataglyphis/REPO --workflow WORKFLOW --branch develop --status success --limit 1 \
-  --json databaseId --jq '.[0].databaseId')
-gh run download "$id" -R Kataglyphis/REPO -n ARTIFACT -D ~/gpu/REPO
-```
-
-| REPO | WORKFLOW | ARTIFACT | Command, with `amd`/`migraphx` or `nvidia`/`cuda` |
-| --- | --- | --- | --- |
-| OxidANT | `linux-x64-amd-gpu.yml`, `linux-nvidia-gpu.yml` | `oxidant-gpu-amd-linux-x64`, `oxidant-gpu-nvidia-linux-x64` | `scripts/linux/profile-gpu-packages.sh ~/gpu/OxidANT migraphx two_cats.jpg` |
-| AccelerANTgine | `linux-gpu-candidate.yml` | `accelerantgine-gpu-amd-linux-x64` | `python3 -I third_party/ANTfrastructure/linux/scripts/lib/fetch-data-lock.py --lock models/models.lock`, then `scripts/linux/profile-gpu-candidate.sh ~/gpu/AccelerANTgine models/deim_dfine_n_coco.onnx migraphx` |
-| OrchestrANT | `linux-gpu-inventory.yml` | `orchestrant-gpu-amd-linux-x64` | `scripts/linux/profile-gpu-candidate.sh ~/gpu/OrchestrANT amd x64` |
-| OmniAccelerANT | `linux-gpu-candidates.yml` | `omni-accelerant-gpu-amd-linux-x64-default` | `PROFILE_EVIDENCE_DIR=~/gpu/omni-evidence scripts/linux/profile-gpu-packages.sh ~/gpu/OmniAccelerANT amd x64 migraphx` |
-
-The NVIDIA artifacts swap `amd` for `nvidia`. `two_cats.jpg` is ModelANT's `contracts/fixtures/two_cats.jpg`.
-A GPU run that compiles the detector's kernels from a cold comgr cache takes about six minutes on a gfx1201;
-OmniAccelerANT's launch budget is 900 s (`PROFILE_GPU_TIMEOUT`), and its AppImage lane is cold on every run
+A GPU run that compiles the detector's kernels from a cold comgr cache takes six to nine minutes on a gfx1201.
+OmniAccelerANT's limit for one start is 45 minutes (`PROFILE_GPU_TIMEOUT`), and its AppImage lane is cold on every run
 ([failure-modes](linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes)). On 2026-11-07 all
 four AMD packages passed on an RX 9070 XT.
 
@@ -476,6 +462,11 @@ separates evidence; it does not authenticate an artifact or verify GPU execution
 
 Rules for the reusable GPU workflows, their artifacts and the GPU diagnostics. Each item is one rule.
 
+- No job waits for a runner with a GPU. A run on the owner's machine is the proof.
+- Only `gpu-promote.yml` gives a GPU package its release name. It needs three receipts for one upload: the build's, the clean host's and the owner's.
+- A receipt from the owner's machine counts only if the owner started the run that filed it. Nobody else may rerun it.
+- Read the run attempt in the name itself. After a rerun of the failed jobs, a job output or matrix still has the old one.
+- `.github/gpu-packages.json` alone names a repository's candidates, released packages and checks.
 - The reusable Python Linux GPU lane checks the consumer pin before pulling, forwards the default-off host-runtime input only to packaging, and isolates unverified outputs.
 - Its optional nondefault invocation scope requires attempt-scoped GPU uploads, uses a case-sensitive plan and the pinned validator before the build, and scopes both package and always-uploaded test-report names. CPU/default plans remain checkout-free.
 - Its optional attempt-scoped GPU artifacts use the current run attempt and never overwrite. CPU and default GPU names remain unchanged.

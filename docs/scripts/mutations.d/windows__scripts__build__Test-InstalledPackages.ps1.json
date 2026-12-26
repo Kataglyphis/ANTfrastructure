@@ -38,5 +38,13 @@
   "replace": " | Where-Object Extension -In '.msi', '.msix')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-setups-too.json",
   "why": "a product's setup would ship without ever having been installed"
+ },
+ {
+  "id": "windows-lane.installed-packages-upgrade",
+  "target": "windows/scripts/build/Test-InstalledPackages.ps1",
+  "find": " -PreviousMsi $previous",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Script.Tests.ps1 -ResultFile logs/code-quality/installed-packages-upgrade.json",
+  "why": "the lane would report an upgrade of the released MSI that it never did"
  }
 ]

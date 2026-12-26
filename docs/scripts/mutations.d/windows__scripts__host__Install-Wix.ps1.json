@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.wix-install-eula-major",
+  "target": "windows/scripts/host/Install-Wix.ps1",
+  "find": "if ($version -notmatch '^7\\.') { throw \"WiX $version needs the owner's decision on its EULA; only wix7's was accepted\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Wix.Install.Tests.ps1 -ResultFile logs/code-quality/wix-install-eula-major.json",
+  "why": "a new WiX major has an EULA that nobody accepted"
+ }
+]

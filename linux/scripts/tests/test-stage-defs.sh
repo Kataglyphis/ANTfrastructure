@@ -184,8 +184,4 @@ t_assert_eq "sdk media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64,riscv64
 t_assert_eq "sdk flutter media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64,riscv64; _chain_arch_pipeline_stages | paste -sd " " -')"
 t_assert_eq "sdk media android" "$(_graph_sub 'TARGET_ARCHES=amd64,arm64; _chain_arch_pipeline_stages | paste -sd " " -')"
 
-t_case "a failed parent pull fails cross_stage_ensure_parent_available; a good pull passes"
-t_assert_fails _graph_sub 'log() { :; }; warn() { :; }; run() { return 1; }; cross_stage_ensure_parent_available runtime amd64'
-t_assert_ok _graph_sub 'log() { :; }; warn() { :; }; run() { return 0; }; cross_stage_ensure_parent_available runtime amd64'
-
 t_summary

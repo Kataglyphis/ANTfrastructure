@@ -1,0 +1,54 @@
+# Ruff settings of the family's Python packages, extended in place and never copied: shared/config/README.md#the-ruff-base
+line-length = 88
+
+[lint]
+# Every rule is on; this list is the whole exception.
+select = ["ALL"]
+ignore = [
+    # ruff format and these two undo each other.
+    "COM812",
+    "ISC001",
+    # Each excludes a rule that is on: D211 and D212.
+    "D203",
+    "D213",
+    # The formatter wraps code; only docstrings and comments stay longer.
+    "E501",
+    # A program goes on without an optional library that fails to load.
+    "BLE001",
+    # Model code takes many arguments and plain numbers such as a batch size.
+    "PLR0913",
+    "PLR2004",
+]
+unfixable = []
+explicit-preview-rules = true
+
+[lint.per-file-ignores]
+# File names only: Ruff starts a pattern with a folder at this file's own folder.
+"__init__.py" = ["F401", "D104"]
+
+[lint.isort]
+lines-after-imports = 2
+force-single-line = false
+combine-as-imports = true
+
+[lint.pylint]
+max-args = 7
+max-branches = 15
+max-statements = 60
+max-returns = 6
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.flake8-annotations]
+allow-star-arg-any = false
+suppress-none-returning = false
+
+[lint.flake8-type-checking]
+strict = true
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+docstring-code-format = true

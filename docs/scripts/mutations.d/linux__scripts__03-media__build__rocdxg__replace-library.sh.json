@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.rocdxg-keeps-every-symbol",
+  "target": "linux/scripts/03-media/build/rocdxg/replace-library.sh",
+  "find": "[ -z \"${missing}\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-rocdxg-replace.sh",
+  "why": "ROCm loads the library by symbol name, so a missing one shows only on a GPU"
+ },
+ {
+  "id": "lib.rocdxg-keeps-the-soname",
+  "target": "linux/scripts/03-media/build/rocdxg/replace-library.sh",
+  "find": "[ \"$(soname \"${built}\")\" = \"$(soname \"${shipped}\")\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-rocdxg-replace.sh",
+  "why": "the ROCm runtime links the library by its soname"
+ },
+ {
+  "id": "lib.rocdxg-reads-the-shipped-symbols",
+  "target": "linux/scripts/03-media/build/rocdxg/replace-library.sh",
+  "find": "[ -n \"${shipped_exports}\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-rocdxg-replace.sh",
+  "why": "an unreadable shipped library exports nothing, and then no symbol is missing"
+ }
+]

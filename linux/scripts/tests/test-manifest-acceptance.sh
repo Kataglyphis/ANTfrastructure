@@ -55,7 +55,8 @@ t_case "failed acceptance fails publication and never promotes"
 FAIL_ACCEPTANCE=1 assert_stopped_before scenario PROMOTE
 
 acceptance_route() (
-  eval "$(t_fn_src "${SUBJECT}" _manifest_accept_and_promote)"
+  eval "$(t_fn_src "${SUBJECT}" _manifest_accept_and_promote)"$'\n'"$(t_fn_src "${SUBJECT}" _manifest_addon_images)"$'\n'"$(t_fn_src "${SUBJECT}" _manifest_addon_image)"
+  eval "$(grep '^: "${CROSS_SLIM_IMAGE:=' "${SUBJECT}")"
   python3() {
     case "$2" in
       resolve) printf 'ghcr.io/kataglyphis/example@sha256:abc' ;;
@@ -65,9 +66,16 @@ acceptance_route() (
         ;;
     esac
   }
-  bash() { printf 'DISPATCH %s\n' "$*"; return "${FAIL_DISPATCH:-0}"; }
+  bash() {
+    case "$1" in
+      */build-addon-image.sh) shift; printf 'ADDON %s\n' "$*"; return "${FAIL_ADDON:-0}" ;;
+    esac
+    printf 'DISPATCH %s\n' "$*"
+    return "${FAIL_DISPATCH:-0}"
+  }
   warn() { printf 'WARN %s\n' "$*"; }
-  REPO_ROOT=/fixture CROSS_RUN_ID=test-run IMAGE_NAME=ghcr.io/kataglyphis/example:latest \
+  REPO_ROOT=/fixture CROSS_RUN_ID=test-run IMAGE_NAME="ghcr.io/kataglyphis/example:${TAG:-latest}" \
+    IMAGE_REGISTRY_PREFIX=ghcr.io/kataglyphis/example TARGET_ARCHES=amd64,arm64,riscv64 \
     _manifest_accept_and_promote candidate
 )
 
@@ -82,10 +90,28 @@ t_assert_contains "${out}" 'DISPATCH /fixture/linux/scripts/dispatch-consumer-la
 t_assert_eq 1 "$(printf '%s\n' "${out}" | tail -n 1 | grep -c '^DISPATCH ' || true)"
 
 t_case "a failed promotion blocks consumer dispatch under a conditional caller"
-FAIL_PROMOTE=7 assert_stopped_before acceptance_route '^DISPATCH ' '^WARN '
+FAIL_PROMOTE=7 assert_stopped_before acceptance_route '^DISPATCH ' '^WARN ' '^ADDON '
 
 t_case "a refused dispatch warns and leaves the promotion standing"
 FAIL_DISPATCH=1 t_capture_command out status acceptance_route
 t_assert_eq 0 "${status}"
 t_assert_contains "${out}" 'WARN some consumer lanes were not dispatched'
+
+_steps() { grep -oE '^(ADDON .*|DISPATCH|WARN)' <<< "$1"; }
+
+t_case "a promoted :latest rebuilds the Android add-on before the lanes that run in it start"
+t_assert_eq $'ADDON --addon android --push\nDISPATCH' "$(_steps "$(acceptance_route)")"
+
+t_case "the knobs add the other add-ons, gates after slim, and turn Android off"
+t_assert_eq $'ADDON --addon slim --arches amd64,arm64,riscv64 --push\nADDON --addon gates --push\nADDON --addon esp --push\nDISPATCH' \
+  "$(_steps "$(CROSS_SLIM_IMAGE=1 CROSS_GATES_IMAGE=1 CROSS_ESP_IMAGE=1 CROSS_ANDROID_IMAGE=0 acceptance_route)")"
+
+t_case "a variant's tag builds no add-on, since add-ons derive from :latest"
+t_assert_eq DISPATCH "$(_steps "$(TAG=latest-nvidia acceptance_route)")"
+
+t_case "a failed add-on still tells the consumers, then fails the run and says what stands"
+FAIL_ADDON=5 t_capture_command out status acceptance_route
+t_assert_eq 5 "${status}"
+t_assert_eq $'ADDON --addon android --push\nDISPATCH\nWARN' "$(_steps "${out}")"
+t_assert_contains "${out}" 'example:latest is promoted, but an add-on image was not built (rc 5)'
 t_summary

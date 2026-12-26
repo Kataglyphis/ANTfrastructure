@@ -74,11 +74,23 @@ still means exactly the requested set.
 ## Submodule digests move in one daily pull request
 
 The shared preset groups the submodule digests of a repository. Every `third_party/*` gitlink
-but the hub pin joins one group. The App opens that group before 6 am, so a repository gets one
-such pull request a day. The hub pin is matched by its URL and stays out of the group. It keeps its
+but the hub pin joins one group. The App works on that group between 1 and 5 am UTC.
+A repository gets one such pull request a day. It does not move at other hours. Each push to develop
+would start all its workflows again.
+
+The hub pin is matched by its URL and stays out of the group. It keeps its
 own pull request, which merges itself on a green tier 1. A submodule outside `third_party/` keeps
 one pull request each. `test-renovate-submodule-group.sh` applies the preset's rules to sample
 digests.
+
+## Four C++ dependencies stay submodules
+
+AccelerANTgine and BeschleunigerBallett both hold FuzzTest, Google Benchmark, spdlog and nlohmann/json
+as submodules. One pin in `cmake/FamilyDependencies.cmake` would serve both, as for Abseil. But these
+four follow a development branch. From a CMake file Renovate reads
+[release tags only](dependency-fleet-and-sources.md#the-forms-the-preset-reads), so they would move by
+hand. Three parts of those builds also read the folders before CMake could fetch them. They are the
+FuzzTest flags, the header units and the licence lists.
 
 Each section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
 

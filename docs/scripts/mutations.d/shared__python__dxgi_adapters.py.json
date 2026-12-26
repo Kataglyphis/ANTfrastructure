@@ -1,0 +1,82 @@
+[
+ {
+  "id": "intel-gpu.dxgi-vendor-id",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "\"intel\": 0x8086}",
+  "replace": "\"intel\": 0x8087}",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "Intel's PCI vendor id is 0x8086; a wrong id refuses every Intel adapter and accepts none"
+ },
+ {
+  "id": "gpu-runtime.dxgi-software-adapter-refused",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "    return not desc.flags & SOFTWARE_FLAG and desc.vendor in",
+  "replace": "    return desc.vendor in",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "a software adapter runs no model on a GPU, whatever vendor id it reports"
+ },
+ {
+  "id": "gpu-runtime.dxgi-allowed-vendors",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "{VENDORS[name] for name in vendors}",
+  "replace": "VENDORS.values()",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "each caller names its vendors; a package without an Intel build must never pick an Intel card"
+ },
+ {
+  "id": "gpu-runtime.dxgi-most-memory",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "    index, desc = max(cards, key=lambda card: card[1].vram)\n",
+  "replace": "    index, desc = cards[0]\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "the integrated card often has the lower index, and a model belongs on the discrete one"
+ },
+ {
+  "id": "gpu-runtime.dxgi-lowest-index-on-a-tie",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "max(cards, key=lambda card: card[1].vram)",
+  "replace": "max(cards, key=lambda card: (card[1].vram, card[0]))",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "two equal cards must give the same index at every start, and the C selector takes the first"
+ },
+ {
+  "id": "gpu-runtime.dxgi-partial-list",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "    if status & 0xFFFFFFFF == NOT_FOUND:\n",
+  "replace": "    if status:\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "any other status is an error in the middle of the list, and a choice from the part before it can be the wrong card"
+ },
+ {
+  "id": "gpu-runtime.dxgi-adapter-limit",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "            if len(found) == MAX_ADAPTERS:\n",
+  "replace": "            if len(found) == 2 * MAX_ADAPTERS + 1:\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "a driver that never ends its list would keep the program busy for ever"
+ },
+ {
+  "id": "gpu-runtime.dxgi-null-object",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "    if not obj.value:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "a call through a null COM object ends the process instead of raising"
+ },
+ {
+  "id": "gpu-runtime.dxgi-release",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "        _method(obj, RELEASE, wintypes.ULONG)(obj)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "an unreleased adapter keeps the driver's objects for the life of the program"
+ },
+ {
+  "id": "gpu-runtime.dxgi-system-folder-only",
+  "target": "shared/python/dxgi_adapters.py",
+  "find": "WinDLL(\"dxgi.dll\", winmode=LOAD_LIBRARY_SEARCH_SYSTEM32)",
+  "replace": "WinDLL(\"dxgi.dll\", winmode=0)",
+  "test": "bash linux/scripts/tests/test-dxgi-adapters.sh",
+  "why": "the default search order lets a planted dxgi.dll beside the program run in it"
+ }
+]

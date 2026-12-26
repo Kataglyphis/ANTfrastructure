@@ -44,30 +44,17 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > "${RUNNER_TEMP}/receipt.sh" && bash "${RUNNER_TEMP}/receipt.sh" preflight || echo 'proved=false' >> "${GITHUB_OUTPUT}"
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
-      - name: Read pinned Python version
-        if: steps.receipt.outputs.proved != 'true'
-        id: python
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
-          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
-          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
-          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
-          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         if: steps.receipt.outputs.proved != 'true'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ steps.python.outputs.version }}
+        id: python
+        uses: ./.github/actions/setup-pinned-python
       # The Python lint and type gates resolve their pinned Ruff and ty through uvx.
       - name: Install uv (provides uvx for the python-lint gate)
         if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
-          version: ${{ steps.python.outputs.uv }}
+          version: ${{ steps.python.outputs.uv-version }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
@@ -129,27 +116,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
-      - name: Read pinned Python version
-        id: python
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
-          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
-          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
-          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
-          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ steps.python.outputs.version }}
+        id: python
+        uses: ./.github/actions/setup-pinned-python
       # Same setup as preflight: without pytest and PyYAML the baselines fail unmutated.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
-          version: ${{ steps.python.outputs.uv }}
+          version: ${{ steps.python.outputs.uv-version }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # The shard's ELF and deb tests read these GL dispatch libraries from the host.
@@ -177,27 +152,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
-      - name: Read pinned Python version
-        id: python
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
-          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
-          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
-          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
-          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ steps.python.outputs.version }}
+        id: python
+        uses: ./.github/actions/setup-pinned-python
       # The shards' setup, so an integration suite sees the runner preflight saw.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
-          version: ${{ steps.python.outputs.uv }}
+          version: ${{ steps.python.outputs.uv-version }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       - name: Install the host GL dispatch libraries
@@ -245,23 +208,10 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > "${RUNNER_TEMP}/receipt.sh" && bash "${RUNNER_TEMP}/receipt.sh" pr-mutations || echo 'proved=false' >> "${GITHUB_OUTPUT}"
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
-      - name: Read pinned Python version
-        if: steps.receipt.outputs.proved != 'true'
-        id: python
-        run: |
-          set -euo pipefail
-          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
-          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
-          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
-          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
-          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         if: steps.receipt.outputs.proved != 'true'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ steps.python.outputs.version }}
+        id: python
+        uses: ./.github/actions/setup-pinned-python
       # A failed selection prints scope=full, like a core file or an unknown path: the shards then prove every entry.
       - name: Mutation scope of the pull request
         id: scope
@@ -276,7 +226,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
-          version: ${{ steps.python.outputs.uv }}
+          version: ${{ steps.python.outputs.uv-version }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing

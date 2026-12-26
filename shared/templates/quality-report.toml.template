@@ -1,5 +1,11 @@
-# Repo specifics for the hub's quality-report.sh and agents-drift gate.
+# Repo specifics for the hub's lint gates, quality-report.sh and agents-drift gate.
 schema_version = 1
+
+# The flags of run-lint-gates.sh for the git hooks, the CI lane and a call by hand, keys in the hub's
+# docs/shared-script-libraries.md#the-lint-gates-table. The ratchets need their <gate>.allow files.
+[lint-gates]
+ratchets = true
+agents-drift = true
 
 # The file that lists every docs/ page the site publishes: the README, which the site's start page
 # and sidebar come from.

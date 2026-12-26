@@ -1,4 +1,4 @@
-"""Hand-counted fixtures for the report-only Rust, Dart, C/C++ and Python unit readers in lang_units.py."""
+"""Hand-counted fixtures for the report-only Rust, Dart, C/C++, JavaScript, CMake and Python unit readers in lang_units.py."""
 
 from __future__ import annotations
 
@@ -94,6 +94,37 @@ int after(int x) {
   return x;
 }
 """
+JAVASCRIPT = """const brace = /[/{]+\\/{/g;
+const half = total / 2; const rest = "{" / 2;
+export async function load(url) {
+  // } in a comment
+  return `
+{ ${url.replace(/}/g, `}${"}"}`)} }`;
+}
+const pick = async (a, b) => {
+  return a;
+};
+let one = x => {
+  return x;
+}
+class Panel {
+  #open = false;
+  render(node) {
+    if (node) { return "}"; }
+  }
+}
+module.exports = { run: function (a) {
+  return a;
+} };
+"""
+CMAKE = """#[=[ function(gone) ]] is still a comment
+]=]
+set(TEXT [==[ endfunction() ]] ]==])
+function(add_rows name) # endfunction()
+  message("a \\" quoted endfunction() ${name}")
+  string(REPLACE \\" x out "${name}")
+endfunction()
+"""
 PYTHON = '''import os
 
 
@@ -132,11 +163,25 @@ class BraceLanguages(unittest.TestCase):
         self.assertEqual([("path", 1, 4), ("size", 7, 3), ("Baz", 10, 3), ("kind", 13, 3),
                           ("after", 17, 3)], lang_units.functions(CPP_COLONS, "c-cpp"))
 
+    def test_javascript(self) -> None:
+        self.assertEqual([("load", 3, 5), ("pick", 8, 3), ("one", 11, 3), ("render", 16, 3), ("run", 20, 3)],
+                         lang_units.functions(JAVASCRIPT, "javascript"))
+
+    def test_a_javascript_slash_after_a_value_divides(self) -> None:
+        masked = lang_units.mask(JAVASCRIPT, "javascript").split("\n")
+        self.assertEqual("const half = total / 2; const rest =     / 2;", masked[1])
+
+    def test_cmake_brackets_and_escapes(self) -> None:
+        masked = lang_units.mask(CMAKE, "cmake").split("\n")
+        self.assertEqual(["", "", "set(TEXT )", "function(add_rows name)", "message( )", "string(REPLACE x out )",
+                          "endfunction()", ""], [" ".join(line.split()) for line in masked])
+
     def test_mask_keeps_lines(self) -> None:
-        for text, lang in ((RUST, "rust"), (DART, "dart"), (CPP, "c-cpp")):
-            masked = lang_units.mask(text, lang)
-            self.assertEqual(len(text), len(masked))
-            self.assertEqual(text.count("\n"), masked.count("\n"))
+        for text, lang in ((RUST, "rust"), (DART, "dart"), (CPP, "c-cpp"), (JAVASCRIPT, "javascript"), (CMAKE, "cmake")):
+            for quotes in (False, True):
+                masked = lang_units.mask(text, lang, quotes=quotes)
+                self.assertEqual(len(text), len(masked))
+                self.assertEqual(text.count("\n"), masked.count("\n"))
 
     def test_strings_masked_keeps_comments(self) -> None:
         rust = 'let r = r#"in raw"#; // kept\n/* block kept */ let s = "in plain";\n'
@@ -145,6 +190,18 @@ class BraceLanguages(unittest.TestCase):
         self.assertEqual(["let r =", "; // kept", "/* block kept */ let s =", ";"],
                          [part.strip() for line in lines[:2] for part in line.split("  ") if part.strip()])
         self.assertEqual(['x = ""' + " " * 6 + "# kept", ""],lang_units.strings_masked('x = "gone"  # kept\n', "python"))
+
+
+class DuplicateUnits(unittest.TestCase):
+    """What the weekly reuse report compares: a literal stays one token, a comment cuts no block."""
+
+    def test_quotes_keep_a_literal_as_one_token(self) -> None:
+        self.assertEqual('x = ""  + "" ; ' + " " * 7, lang_units.mask('x = "a" + "b"; // "c" ', "javascript", quotes=True))
+
+    def test_chunks_cut_at_blank_lines_and_not_at_comments(self) -> None:
+        raw = ["a;", "// why", "b;", "", "f() {", "}", "c;"]
+        masked = ["a;", "", "b;", "", "f() {", "}", "c;"]
+        self.assertEqual([(1, "a;\n\nb;"), (5, "f() {\n}"), (7, "c;")], lang_units.chunks(masked, {5: 6}, raw))
 
 
 class TestBodies(unittest.TestCase):

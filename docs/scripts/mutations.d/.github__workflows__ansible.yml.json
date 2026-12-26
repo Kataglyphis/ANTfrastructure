@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.pinned-python-is-the-hubs-only-way",
+  "target": ".github/workflows/ansible.yml",
+  "find": "        uses: ./.github/actions/setup-pinned-python",
+  "replace": "        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+  "test": "bash linux/scripts/tests/test-setup-pinned-python.sh",
+  "why": "a workflow with a version of its own stays behind when the family moves to a new Python"
+ }
+]

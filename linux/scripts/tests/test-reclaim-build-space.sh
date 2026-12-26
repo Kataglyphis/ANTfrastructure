@@ -26,7 +26,7 @@ cat > "${work}/bin/curl" <<'EOF'
 [ "${FAKE_REGISTRY_DOWN}" != 1 ] || exit 7
 case "$*" in
   *ghcr.io/token*) printf '{"token":"t"}' ;;
-  *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\n' ;; *) exit 22 ;; esac ;;
+  *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\r\n' ;; *) printf 'HTTP/2 404\r\ncontent-length: 70\r\n'; exit 22 ;; esac ;;
 esac
 EOF
 # The build-space step's own calls; the shared fake answers containers, mounts and volumes.
@@ -34,7 +34,7 @@ cat > "${work}/bin/nerdctl-more" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   "images -q --filter dangling=true") printf 'aaa\n' ;;
-  "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
+  "volume ls -q --filter dangling=true") [ -z "${FAKE_NO_DANGLING}" ] || { echo 'level=fatal msg="invalid filter"' >&2; exit 1; }; printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\nforgejo-bb-data\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
   "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
 esac
@@ -163,6 +163,11 @@ t_assert_contains "${out}" "keeping every build tree"
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old tree stays"
 t_assert_eq yes "$(exists "${work}/ctx/old")" "the floor-driven steps stay skipped"
 
+t_case "a nerdctl that refuses to list unused volumes is named, and the later steps still run"
+run_reclaim 10 FAKE_NO_DANGLING=1
+t_assert_contains "${out}" 'SKIPPED the volumes, nerdctl does not list the unused ones: level=fatal msg="invalid filter"'
+t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
+
 t_case "below the floor every step runs and only the allowed items go"
 run_reclaim 10 FAKE_PUBLISHED=sha256:pub
 t_assert_eq no "$(exists "${work}/ctx/old")" "an old handoff goes"
@@ -172,12 +177,14 @@ t_assert_grep "${calls}" '^nerdctl volume rm anon1$'
 t_assert_grep "${calls}" '^nerdctl volume rm ox-target$'
 t_assert_no_grep "${calls}" 'volume rm lane-var-cache-sccache'
 t_assert_no_grep "${calls}" 'volume rm llm_open-webui-data'
+t_assert_no_grep "${calls}" 'volume rm forgejo-bb-data'
 for kept in bb-build bb-sccache ox-cargo-home bb-cargo repo-uv-cache; do
   t_assert_no_grep "${calls}" "volume rm ${kept}\$"
 done
 t_assert_grep "${calls}" '^prune-safe keep=120 dup=0 dry=$'
 t_assert_grep "${calls}" '^nerdctl rmi ghcr.io/o/p:latest$'
 t_assert_no_grep "${calls}" 'rmi ghcr.io/o/p:base'
+t_assert_contains "${out}" "keeping ghcr.io/o/p:base: ghcr.io does not serve sha256:local"
 t_assert_no_grep "${calls}" 'rmi docker.io'
 t_assert_no_grep "${calls}" 'rmi .*<none>'
 t_assert_eq no "$(exists "${work}/cache/old-slug")" "an unwritten export goes"

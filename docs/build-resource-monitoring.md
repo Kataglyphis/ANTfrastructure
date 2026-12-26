@@ -42,11 +42,11 @@ while a step runs: `base`, `package`, `smoke`, `wrapper`, `wrapper-build`, and
 any other step it times. The background pusher does the same with `<arch>.push`.
 The marker is removed when the step ends, whether it passed or failed.
 
-After the arch loop `build-runtime-manifest.sh` keeps naming its work. Each gate
-holds `<arch>.<script>` (`arm64/verify-shipped-wrapper`), and `runtime_step_phase`
-holds `index.<step>` for what no arch owns: `binfmt`, `input-preflight`, `reuse-plan`,
-`reuse-pull`, `push-wait`, `manifest`, `acceptance`, `freshness` and `drop-pushed`.
-It runs its command unguarded, so a body keeps the caller's errexit; a lane that
+`build-runtime-manifest.sh` names its own work too. Each gate holds `<arch>.<script>`
+(`arm64/verify-shipped-wrapper`) while it runs, beside a build or after the arch loop.
+`runtime_step_phase` holds `index.<step>` for what no arch owns: `binfmt`, `input-preflight`, `reuse-plan`,
+`early-gates`, `reuse-pull`, `push-wait`, `manifest`, `acceptance`, `freshness` and `drop-pushed`.
+It runs its command unguarded, so a body keeps the caller's errexit. A lane that
 errexit stops leaves its last marker behind, as a killed lane does.
 
 While any marker exists, the `stage` column lists every one of them as
@@ -116,6 +116,23 @@ with `--near-oom-mb` (default 4096) and `--low-disk-gb` (default 20; the chain o
 
 > The CSV is **rewritten** on each start, so give each build a distinct
 > `--run-id` (the orchestrator passes `CROSS_RUN_ID`) to preserve history.
+
+## A CUDA build that is already running
+
+ONNX Runtime's CUDA step sizes its jobs for four `cicc` at 3.5 GB each. Most of its files target one GPU
+architecture and need one `cicc`, so a 52 GB host runs two jobs and leaves its cores idle. Start the helper beside
+the chain:
+
+```bash
+bash linux/scripts/run-user-unit.sh --unit lend-jobs --max 3d --dir "$PWD" -- \
+  bash linux/scripts/lend-make-jobs.sh --while-unit <the chain's unit> --extra 4
+```
+
+It writes extra tokens into the job queue of the running `make`, so nothing restarts and no build input changes. It
+takes a job back below 20 GB of available memory (`--low-gb`), lends only from 32 GB on (`--high-gb`), and returns
+every job when it stops. `make` reports a wrong token count if it ends while jobs are lent; that message is harmless.
+
+On WSL the limits must leave room for Windows: the VM returns memory late.
 
 ## Mining a build log for the actual failure
 

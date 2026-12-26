@@ -82,10 +82,10 @@ inputs:
 outputs:
   outcome:
     description: >-
-      'success' or 'failure' of the upload step itself. A caller only ever reads
+      'success' or 'failure' of the last upload. A caller only ever reads
       'failure' from a step with `if: always()`, because this action fails the
       job on that value.
-    value: ${{ steps.ftp.outcome }}
+    value: ${{ steps.ftp.outcome == 'failure' && steps.ftp-again.outcome || steps.ftp.outcome }}
   file-count:
     description: 'Files found under local-dir before the sync (excludes .git and the sync-state file).'
     value: ${{ steps.prep.outputs.file-count }}
@@ -192,9 +192,32 @@ runs:
         printf '%s file(s) to publish from %s\n' "${count}" "${dir}"
         ls -la "${dir}"
 
-    # The family's only pin of this library; continue-on-error tolerates nothing, the next step re-raises. See docs/ftp-deploys.md § Inputs
+    # The family's only pin of this library, here and in the second try; continue-on-error tolerates nothing, the next step re-raises. See docs/ftp-deploys.md § Inputs
     - name: 📂 Sync files to domain
       id: ftp
+      continue-on-error: true
+      uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
+      with:
+        server: ${{ inputs.server }}
+        username: ${{ inputs.username }}
+        password: ${{ inputs.password }}
+        local-dir: ${{ steps.prep.outputs.local-dir }}
+        server-dir: ${{ steps.prep.outputs.server-dir }}
+        protocol: ${{ inputs.protocol }}
+        port: ${{ inputs.port }}
+        dry-run: ${{ inputs.dry-run }}
+        log-level: ${{ inputs.log-level }}
+        timeout: ${{ inputs.timeout }}
+
+    - name: Wait before the second upload
+      if: steps.ftp.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+
+    # Once more, because the connection is often lost for a moment; a wrong password fails here again.
+    - name: 📂 Sync files to domain, second try
+      id: ftp-again
+      if: steps.ftp.outcome == 'failure'
       continue-on-error: true
       uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
       with:
@@ -212,7 +235,7 @@ runs:
     - name: Re-raise a failed publish
       shell: bash
       env:
-        FTP_OUTCOME: ${{ steps.ftp.outcome }}
+        FTP_OUTCOME: ${{ steps.ftp.outcome == 'failure' && steps.ftp-again.outcome || steps.ftp.outcome }}
       run: |
         set -euo pipefail
         # An outcome this step does not understand is its own failure, not a failed publish.

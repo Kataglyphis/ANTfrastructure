@@ -18,24 +18,47 @@
 // Readers that neither throw nor hang: exceptions are off in every consumer, and a device opens but never ends.
 namespace antfrastructure::file_read {
 
-/// True for a last component Windows opens as a device: con, prn, aux, nul, com0-9, lpt0-9, by stem in any case.
+namespace detail {
+
+    /// A character as device names compare: lower case, a superscript 1 to 3 as its digit, '?' for the rest of Unicode.
+    inline auto device_character(std::uint32_t code) -> char
+    {
+        if (code == 0xB9U) { return '1'; }
+        if (code == 0xB2U) { return '2'; }
+        if (code == 0xB3U) { return '3'; }
+        if (code > 0x7FU) { return '?'; }
+        const auto ascii = static_cast<char>(code);
+        return ascii >= 'A' && ascii <= 'Z' ? static_cast<char>(ascii - 'A' + 'a') : ascii;
+    }
+
+    /// The part of a path's last component that names a device: up to the first dot, without trailing spaces.
+    template<typename Char> auto device_stem(const std::basic_string<Char> &native) -> std::string
+    {
+        using Unit = std::make_unsigned_t<Char>;
+        std::size_t start = 0;
+        for (std::size_t i = 0; i < native.size(); ++i) {
+            if (native[i] == '/' || native[i] == '\\') { start = i + 1; }
+        }
+        std::string stem;
+        for (std::size_t i = start; i < native.size() && native[i] != '.'; ++i) {
+            const auto code = static_cast<std::uint32_t>(static_cast<Unit>(native[i]));
+            // UTF-8 spells a superscript digit as 0xC2 and the byte a wide path holds alone.
+            if constexpr (sizeof(Char) == 1) {
+                if (code == 0xC2U) { continue; }
+            }
+            stem.push_back(device_character(code));
+        }
+        while (!stem.empty() && stem.back() == ' ') { stem.pop_back(); }
+        return stem;
+    }
+
+}// namespace detail
+
+/// True for a last component Windows opens as a device: con, prn, aux, nul, conin$, conout$, com0-9, lpt0-9, by stem.
 inline auto is_windows_reserved_device_name(const std::filesystem::path &path) -> bool
 {
-    const auto &native = path.native();
-    std::size_t start = 0;
-    for (std::size_t i = 0; i < native.size(); ++i) {
-        if (native[i] == '/' || native[i] == '\\') { start = i + 1; }
-    }
-    std::string stem;
-    for (std::size_t i = start; i < native.size() && native[i] != '.'; ++i) {
-        using Unit = std::make_unsigned_t<std::filesystem::path::value_type>;
-        const auto code = static_cast<std::uint32_t>(static_cast<Unit>(native[i]));
-        if (code > 0x7FU) { return false; }
-        const auto ascii = static_cast<char>(code);
-        stem.push_back(ascii >= 'A' && ascii <= 'Z' ? static_cast<char>(ascii - 'A' + 'a') : ascii);
-    }
-    while (!stem.empty() && (stem.back() == ' ' || stem.back() == '.')) { stem.pop_back(); }
-    static constexpr std::array<std::string_view, 4> kDevices{ "con", "prn", "aux", "nul" };
+    const std::string stem = detail::device_stem(path.native());
+    static constexpr std::array<std::string_view, 6> kDevices{ "con", "prn", "aux", "nul", "conin$", "conout$" };
     for (const auto device : kDevices) {
         if (stem == device) { return true; }
     }

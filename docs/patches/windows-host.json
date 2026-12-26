@@ -27,14 +27,14 @@
   "group": "windows-buildkit",
   "lane": "windows",
   "repo": "moby/buildkit",
-  "change": "caches kept container-local: writes into a populated cache mount are lost",
+  "change": "caches kept container-local: renames into a populated cache mount fail",
   "paths": [
    "windows/Dockerfile::os error 3",
    "windows/Dockerfile.media-builder",
    "windows/Dockerfile.cache-mount-clean"
   ],
   "class": "workaround",
-  "importance": "cache writes vanish with `os error 3` on rename",
+  "importance": "renames fail with `os error 3`",
   "status": {
    "state": "not-filed",
    "refs": [],
@@ -84,7 +84,7 @@
    "windows/Dockerfile.media-merge-builder"
   ],
   "class": "workaround",
-  "importance": "steps fail at `hcs::CreateComputeSystem`",
+  "importance": "a container bound over an image-held directory fails at `hcs::CreateComputeSystem` when host and image OS builds differ",
   "status": {
    "state": "not-filed",
    "refs": []
@@ -172,11 +172,11 @@
   "class": "optimisation",
   "importance": "nothing breaks; meson's clang-cl compiles miss the cache",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": []
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file issue: `ClangClCCompiler` gets no launcher list",
+  "next": "the owner sends the patch in `windows/upstream/meson-clang-cl-compiler-cache`",
   "evidence": [
    "docs/upstream-windows-host.md#wh8"
   ]
@@ -273,8 +273,8 @@
     }
    ]
   },
-  "retired_by": "n/a: no sccache defect; #2808 was a broken cache mount",
-  "next": "keep; drop after a chain survives a broken local tier",
+  "retired_by": "n/a: #2808 was a broken cache mount, but a later arm64 hang is unexplained",
+  "next": "keep; reduce that hang first",
   "evidence": [
    "docs/upstream-windows-host.md#mozillasccache"
   ]
@@ -290,7 +290,7 @@
    "windows/scripts/modules/WindowsRustToolchain.Common.psm1"
   ],
   "class": "workaround",
-  "importance": "rustup's downloader hangs in small containers",
+  "importance": "rustup's downloader and threaded unpack can hang in small containers",
   "status": {
    "state": "wont-file",
    "refs": [
@@ -319,9 +319,14 @@
   "importance": "a cargo file-lock error fails the step",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [
+    {
+     "ref": "rust-lang/rust#148257",
+     "upstream": "open"
+    }
+   ]
   },
-  "retired_by": "n/a: local policy, never retires",
+  "retired_by": "n/a: goes once rust-lang/rust#148257 is fixed",
   "next": "keep local",
   "evidence": [
    "docs/upstream-windows-host.md#host-tools"
@@ -332,7 +337,7 @@
   "group": "windows-host-tools",
   "lane": "windows",
   "repo": "NVIDIA CUDA",
-  "change": "the network installer with a component list; stub `nv/target` headers",
+  "change": "the network installer with a component list; a stub `nv/target.h`",
   "paths": [
    "windows/scripts/host/Install-Cuda.ps1::nv/target.h"
   ],
@@ -343,31 +348,9 @@
    "refs": []
   },
   "retired_by": "n/a: closed source, no public tracker",
-  "next": "keep; make the header stubs throw",
+  "next": "test an nvidia build without `nv/target.h`",
   "evidence": [
    "docs/upstream-windows-host.md#wh15"
-  ]
- },
- {
-  "id": "WH16",
-  "group": "windows-host-tools",
-  "lane": "windows",
-  "repo": "dart-lang/dartdoc",
-  "change": "a pub-activated `dartdoc` replaces the SDK's",
-  "paths": [
-   "windows/scripts/modules/WindowsFlutter.Common.psm1::Invoke-FlutterApiDocs"
-  ],
-  "class": "workaround",
-  "importance": "the SDK's dartdoc 9.0.4 crashes on Flutter apps",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [],
-   "note": "fixed in dartdoc 9.0.9"
-  },
-  "retired_by": "n/a: drops when the Flutter SDK bundles dartdoc 9.0.9 or later",
-  "next": "pin it to `DARTDOC_VERSION`",
-  "evidence": [
-   "docs/upstream-windows-host.md#host-tools"
   ]
  },
  {
@@ -407,7 +390,7 @@
    "windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag"
   ],
   "class": "policy",
-  "importance": "the NSIS mirror refuses the default agent; wasm-opt guesses features",
+  "importance": "SourceForge answers our helper's browser agent with HTML; wasm-opt rejects features outside its default set",
   "status": {
    "state": "wont-file",
    "refs": []

@@ -36,17 +36,25 @@ FOLLOWS: dict[str, str] = {
     **{f"ORT_TENSORRT_EP_{dep}": "ORT_TENSORRT_EP_COMMIT"
        for dep in ("PROTOBUF_VERSION", "ONNX_COMMIT", "GSL_VERSION", "FLATBUFFERS_VERSION")},
     **{f"ORT_OPENVINO_EP_{dep}_VERSION": "ORT_OPENVINO_EP_VERSION" for dep in ("GSL", "JSON", "GOOGLETEST")},
+    "ORT_SPACEMIT_EP_KERNEL_COMMIT": "ORT_SPACEMIT_EP_COMMIT",
+    "SPACEMIT_TOOLCHAIN_VERSION": "ORT_SPACEMIT_EP_COMMIT",
+    "SPERT_MIMALLOC_VERSION": "ORT_SPACEMIT_EP_COMMIT",
     "INTEL_NPU_DRIVER_BUILD": "INTEL_NPU_DRIVER_VERSION",
     "ESP_IDF_COMMIT": "ESP_IDF_VERSION",
 }
 
 # Pins with no feed a spec could read, each moved by hand on its own.
 STANDALONE: dict[str, str] = {
+    "ROCDXG_ROCM_VERSION": "checked by hand at each ROCM_VERSION move: the rebuild goes once that release has the fix",
+    "ROCDXG_SOURCE_COMMIT": "the commit of ROCDXG_ROCM_VERSION's tag in ROCm/rocm-systems",
+    "ROCDXG_WINDOWS_SDK_VERSION": "headers for that one rebuild; any release that compiles will do",
     "ORT_AMDGPU_EP_COMMIT": "the plugin's main commit; upstream tags no releases",
     "ORT_TENSORRT_EP_COMMIT": "the plugin's newest main commit; upstream tags no releases",
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
+    "ORT_SPACEMIT_EP_COMMIT": "the commit measured on a K3, moved with its kernels, compiler and spacemit-ep-deps.txt",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
+    "LLAMA_CPP_SPACEMIT_COMMIT": "upstream's master, moved with the three patches on top of it",
     "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
 }
 

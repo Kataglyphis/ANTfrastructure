@@ -35,7 +35,7 @@ class NsisSetupTests(unittest.TestCase):
         self.extra: list[str] = []
         self.dropped: set[str] = set()
         self.rogue = False
-        self.calls: list[list[str]] = []
+        self.extracted: list[list[str]] = []
         patcher = mock.patch("subprocess.run", side_effect=self.run_7z)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -46,15 +46,17 @@ class NsisSetupTests(unittest.TestCase):
         return path
 
     def run_7z(self, args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        self.calls.append(args)
         if "-tNsis" not in args:
             raise AssertionError(f"an NSIS setup must be read as NSIS: {args}")
-        names = args[args.index("--") + 2:]
+        if len(subprocess.list2cmdline(args)) > 32_767:
+            raise OSError(206, "The filename or extension is too long")
         if args[1] == "l":
             listing = "----------\n" + "".join(f"Path = {name}\nSize = \n" for name in [*self.members, *self.extra])
             return subprocess.CompletedProcess(args, 0, stdout=listing)
         if args[1] == "x":
             output = Path(next(arg[2:] for arg in args if arg.startswith("-o")))
+            names = Path(next(arg[3:] for arg in args if arg.startswith("-i@"))).read_text(encoding="utf-8").splitlines()
+            self.extracted.append(names)
             for name in names:
                 if name in self.dropped:
                     continue
@@ -73,9 +75,15 @@ class NsisSetupTests(unittest.TestCase):
     def test_license_text_is_read_from_the_installed_path_only(self) -> None:
         rules = [("share/LICENSE", b"MIT terms"), ("share/*", b"MIT terms")]
         self.assertEqual([], license_verifier.check_package(self.setup, rules))
-        extract = [call for call in self.calls if call[1] == "x"]
-        self.assertEqual([["share\\LICENSE"]], [call[call.index("--") + 2:] for call in extract], "only the selected member is extracted")
+        self.assertEqual([["share\\LICENSE"]], self.extracted, "only the selected member is extracted")
         self.assertEqual(["share/LICENSE"], license_verifier.check_package(self.setup, [("share/LICENSE", b"GPL terms")]))
+
+    def test_hundreds_of_texts_fit_windows_command_line(self) -> None:
+        texts = {f"licenses\\cargo\\some-crate-{index}\\LICENSE-APACHE": b"Apache" for index in range(900)}
+        self.members |= texts
+        rules = [(name.replace("\\", "/"), data) for name, data in texts.items()]
+        self.assertEqual([], license_verifier.check_package(self.setup, rules))
+        self.assertEqual([list(texts)], self.extracted)
 
     def test_installer_internals_never_match(self) -> None:
         self.assertEqual(["*System.dll"], license_verifier.check_package(self.setup, [("*System.dll", b"plugin")]))

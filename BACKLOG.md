@@ -628,7 +628,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
       gate the order ([the failure](docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
-      `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
+      `linux/upstream/flutter-unwinder-cherry-pick/` is posted and waits for the `cp:` labels.
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
       of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
       hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
@@ -659,14 +659,12 @@ owner carries the breakage that costs.
       `FLET_BUILD_VERSION` in the package stage, all extensions dropped, its pub packages locked by
       `flet-client.pubspec.lock`, on amd64 and arm64. `FLET_VIEW_PATH` and `FLET_WEB_PATH` name it, and
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
-      a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. Left:
-      1. A chain: row `flet-client` OK on amd64 and arm64, and the time arm64's two builds take under QEMU.
-      2. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
+      a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. The chain of 2026-12-22 built both on
+      all three arches, and row `flet-client` passed on each; arm64's step took 12 min under QEMU. Left:
+      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
          Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
-      3. riscv64 waits on CON70's engine, built from the pinned Flutter main commit.
 - [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
-      Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
-      on CON70's engine.
+      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
       to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
@@ -785,10 +783,6 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       the Samsung dispatch. Blocked on the archive: mirror it under `LITECORE_SHA256` or wait for
       Samsung, then set the switch to 1
       ([how](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
-- [ ] **Back to mozilla's sccache once it carries the three emcc fixes** [S, ★★]. The hub's build
-      (`shared/upstream/sccache/`) carries the three fixes emcc needs (mozilla/sccache#3119,
-      #3124 and the `emcc` patch, drafted but not filed). When a mozilla release has all three, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
-      mozilla, move them back from `MANUAL` into `spec_sccache`, and empty `patches/`.
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
       width / 32: 4 lanes on arm64 NEON and riscv64, where every acceleration-structure build
@@ -841,9 +835,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       runs and its sysconfig `AR` exists. Left:
       1. `:latest-rocm` `05518138…` is on 3.15.0: OrchestrANT run 41491524238's x64 job pulled that digest and installed
          `onnxruntime_migraphx-1.31.0-cp315` with `ORT-CENSUS PASS`. Left: relocation. That job still takes the standalone
-         Python (OrchestrANT `linux-gpu-inventory.yml:115`); prove the image's interpreter relocates by the normal consumer
-         bundle path, and recheck OrchestrANT's notice inventory against its native closure. Do not suppress the notice
-         check. That job turns the free-threaded wheel off, so it does not read the twins.
+         Python (`app-python-runtime` in OrchestrANT's `linux-gpu-inventory.yml`); prove the image's interpreter
+         relocates by the normal consumer bundle path, and recheck OrchestrANT's notice inventory against its native
+         closure. Do not suppress the notice check. That job turns the free-threaded wheel off, so it does not read the twins.
       2. Retain explicit per-ABI wheel/store verdicts on foreign arches; the x64 consumer runs
          do not prove every arm64/riscv64 wheel or free-threaded leg.
       3. PGO on arm64 needs a native arm64 toolchain build; cross arches currently get LTO alone.
@@ -1355,7 +1349,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       redistributable license and a row in `docs/third-party-licenses.md`. Done when a bundle on a clean host runs an
       explicit DNNL session with its operators on that provider, which is also the AI-fleet goal's open DNNL proof on
       amd64. Listing the provider proves nothing; arm64 does not build it.
-      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`); the next `:latest` build has to show the proof above.
+      Scripts ready 2026-12-01 (`lib/dnnl-runtime.sh`). The amd64 image of 2026-12-22 holds `libdnnl.so.3`, but a C++ program
+      could not load the provider and crashed after it. The package stage fixes both
+      ([why](docs/ort-run-paths.md#the-openmp-runtime-stays-loaded)), and AccelerANTgine's two DNNL tests pass. Left: the bundle on
+      a clean host, and oneDNN linked with `-z nodelete` at the next media build.
 
 - [ ] **CON194 — eliminate build-directory TCL RPATHs from Python runtimes used in GPU images** [M, ★★].
       **In source 2026-12-07** ([python-app-bundles.md](docs/python-app-bundles.md#build-host-run-paths)):
@@ -1640,8 +1637,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `rocr::core::BusyWaitSignal::WaitRelaxed` in `libhsa-runtime64`. `HSA_ENABLE_SDMA=0`, `HSA_ENABLE_INTERRUPT=0`,
       both together, `HSA_ENABLE_PEER_SDMA=0`, `HIP_FORCE_DEV_KERNARG=0`, `DEBUG_HIP_DYNAMIC_QUEUES=0`,
       `GPU_MAX_HW_QUEUES=1` and `HIP_HOST_COHERENT=1` change nothing. Windows driver `32.0.32015.7029`, reached over
-      Remote Desktop. The cause in the driver or `librocdxg` is unknown, and this says nothing about native Linux. So
-      this card cannot prove a Linux AMD package under WSL. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
+      Remote Desktop. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
       `fcb936f` turn the hang into an error after 30 seconds, with one copy in a child process; `auto` in OrchestrANT and
       OxidANT moves on to the CPU. AccelerANTgine and OrchestrANT copy to the selected device index, OxidANT to device 0,
       which is the only index it gives MIGraphX. All three were run on the card. Omni `6e2738cb` pins both.
@@ -1651,6 +1647,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      **2026-12-25:** the hang was AMD's `librocdxg`, which mapped system memory for the first adapter only. Rebuilt
+      with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
+      ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
+      and the full model on `gfx1036`.
+      **2026-12-26:** OmniAccelerANT's package passed its check on the RX 9070 XT under WSL with that library.
+      `gpu_hand_run.py` does the same steps ([how](docs/gpu-hand-receipts.md#under-wsl)), but has not run on a card yet.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
@@ -2287,10 +2289,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
-      builds its registration so that CUDA is one more row.
-      (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
-      `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
-      until one does.
+      builds its registration so that CUDA is one more row. OxidANT registers it since its #191. The shared C++ and
+      Rust helpers name it since 2026-12-25, which AccelerANTgine's C++ needs for its own move.
+      (g) **The runner. Settled 2026-12-25:** no repository waits for one. The by-hand run is the acceptance and
+      files a receipt ([how](docs/gpu-hand-receipts.md)).
       (h) **Stale text.** `docs/linux-accelerator-images.md` 322-330 still has the runtime gate checking that ORT
       lists `MIGraphXExecutionProvider` and `TensorrtExecutionProvider`, and its line 189 uses `${ORT_GPU_DIR}`,
       which nothing defines; `docs/consumer-image-contract.md` 1114-1116 points every GPU consumer at
@@ -2321,9 +2323,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (i) **Seen in `:latest-rocm`, 2026-11-12** (OxidANT's AMD candidate lane, the first consumer build on the
       plugin-only image). Run 43303579930 stopped at the wheel proof (`expected one wheel matching every native
       library; found 0`): the image strips the CPU core, so `stage-ort-wheel-licenses.py --require-unstripped`
-      holds for the NVIDIA prefix only; OxidANT 6c1e85d asks for exact bytes on NVIDIA alone. If
-      `verify-ort-appimage-payload.sh` asks for exact bytes too, an AMD AppImage fails there next (seen 2026-11-26 in
-      AccelerANTgine's AMD candidate; fixed the same day: `ort_wheel_proof_args` compares AMD after the image's strip).
+      holds for the NVIDIA prefix only. Since 2026-11-26 `ort_wheel_proof_args` compares AMD after the image's strip.
       Run 43314831939 then built and tested and stopped at the bundle census: `UNRESOLVED /lib/libmigraphx-ep.so --
       no libonnxruntime.so.1 on its ld.so search path`. The image's module has no run path, and
       `ort_assert_plugin_module` forbids a package to patch one in. Owner, 2026-11-12: the census takes the
@@ -2331,17 +2331,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       packages: `check-ort-provenance.sh --library-path`
       ([contract](docs/consumer-image-contract.md#prove-your-bundle-ships-the-images-onnx-runtime)). The Python
       half (`python-app-bundle.sh` passed no path, its module sat in `capi`, which no launcher path named, and
-      its closure stopped first) is fixed in source 2026-11-27 under the first (j). With the option the census passed on the real package
-      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993). That run then stopped where (i)
-      expected: `verify-ort-appimage-payload.sh` passes `--require-unstripped` for `amd` too, and the core an AMD
-      AppImage carries is the wheel's library stripped (`found 0`); the tarball and the DEB had passed without the
-      flag. Fix: exact bytes for `nvidia` only, with a stripped-core case in `test-ort-appimage-payload.sh`. That
-      suite runs its AMD leg on x86-64 alone, so the change and its recipe need an x86-64 host; the hub's push hook
-      on arm64 cannot prove them. Until then OxidANT's and AccelerANTgine's AMD AppImage checks stop there, and
-      OmniAccelerANT proves the extracted AppImage with its own check.
-      (j) **Stand-ins the consumers carry until the hub owns them.** The hub owns both pairs now, (c). Left to move:
-      OxidANT's `stage_amdgpu_ep_notices` and `verify_amdgpu_ep_notices` (its #147, which waits for the next
-      `:latest`).
+      its closure stopped first) is fixed in source 2026-11-27 under (j). With the option the census passed on the real package
+      (`ORT census PASS ... (library path lib/glibc:lib)`, run 43345664993).
       (k) **An empty RUNPATH entry in AMD's module, seen 2026-11-27.** Both modules above end their RUNPATH with
       `:` (`…:/usr/local/lib/onnxruntime-cpu/lib:/opt/rocm/core/lib:`); glibc reads an empty entry as the current
       directory, ahead of the ld.so cache, for `libmigraphx_c.so.3` and `libamdhip64.so.7` on a host whose ROCm is
@@ -2435,45 +2426,60 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON366 — `/opt/android/litert` is no SDK** [M, ★]. Found 2026-12-22 in the cross image: `ninja install` puts four
       command-line tools there and no library or header, so an app cannot link LiteRT through `LITERT_ROOT_ANDROID`. The
       smoke test asks only for the directory. Done when the tree holds what an app links, or the name goes.
+- [ ] **CON369 — `riscv64-sysroot.sh` stops rewriting the std module map** [S, ★]. Opened 2026-12-23: `rebase_module_maps`
+  repairs a map that the published riscv64 image links into GCC's libsubdir. Done when a `:latest` built with the
+  corrected `swap-native-gcc.sh` is promoted, and the function is gone with its tests and recipes.
 - [ ] **CON367 — cpuinfo ends two `/proc/cpuinfo` texts one byte too late** [S, ★]. Found 2026-12-22: ONNX Runtime's pinned
       cpuinfo writes past its buffer for a `Hardware` value of 64 or a `Revision` of 9 characters. The fix is
       `pytorch/cpuinfo#414`, still open. No board of ours has such a value; take it with the next cpuinfo patch or pin.
 
 ## Open — Linux arm64 and riscv64
 
+SpacemiT K3 (owner request 2026-12-23): its eight A100 cores run AI models faster than the eight X100 cores that `:latest`
+uses today. All numbers are from the owner's board:
+[k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md) and
+[camera-performance.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/camera-performance.md).
+
+- [ ] **CON370 — SpacemiT's ONNX Runtime plugin: the published image and the consumers** [M, ★★★].
+      The media stage `onnxruntime-ep-spacemit` builds
+      [the plugin](docs/riscv64-rva23-baseline.md#the-onnx-runtime-plugin-for-the-k3s-ai-cores) since 2026-12-25. The
+      owner decided that day to ship it with SpacemiT's finished `libspert.so.1`, off by default. A hand build of the same
+      commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
+      `libspine_tcm.so`, at the same accuracy. Left:
+      1. A chain run that publishes the image.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. The day of full load it needs before it is a default passed on
+         2026-12-26.
+      Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
+- [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
+      The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
+      publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
+      taking the image's programs instead of building its own.
+- [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
+      ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
+      with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
+
+- [ ] **CON375 — the K3's video encoder in the riscv64 image** [S, ★★].
+      ObservANT encodes each viewer's video in software. With three GStreamer patches `webrtcsink` uses the K3's video unit
+      instead, and a viewer costs 0.3 of a core instead of 0.9 (measured with the patched plugin in the published image,
+      [records 146 to 148](docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3)).
+      Next: a chain run publishes the image. Then OmniAccelerANT's `viewer.sh` measures ObservANT's package on a K3. The two
+      unfiled patches stay ours: GStreamer refuses merge requests and texts written with AI, so only the owner can propose
+      them there, in their own words. Done when that package shows the lower cost.
+
 - [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
-      **Local state 2026-12-08:** hold `f61227dac` sits on the local stack, nothing is pushed. The push waits for a green `develop` and the chain proof. The chain run starts when the BACKLOG's code items are done (owner rule, 2026-12-08). The installer keeps the peer's design with its own mirror, `flet-engine-mirror.py`, and `FLUTTER_SDK_FROM` is replaced by an artifact-source copy (owner decision, 2026-12-08).
-      Owner decision 2026-12-07 lifts the block: Flutter main cross-builds a riscv64 Linux engine from
-      x64 (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`; the tool side is #178711). Stable
-      3.50.2 lacks it, and Google hosts no riscv64 artifacts. riscv64 uses main until stable holds it;
-      the other arches stay on `FLUTTER_VERSION`.
-      **In source 2026-12-07:** `FLUTTER_RISCV64_MAIN_COMMIT` (main `d2ed487e`, which contains the merge)
-      and `FLUTTER_RISCV64_SUPPORT_COMMIT`, both `bump:hold`. `bump_versions.py`'s report row says
-      when a stable release descends from the merge, the switch-back signal. Left:
-      **In code 2026-12-08:** the builder (`05-frameworks/flutter/build-riscv64-engine.sh`), its static
-      smoke and a unit suite; the stage body in `linux/Dockerfile.flutter`. The chain edge
-      `sdk → flutter → media` is in code for riscv64 only; the local default handoff refuses riscv64 until a
-      flutter parent proof exists. Not run: an engine build, a chain build, a QEMU run. Step 2 in code:
-      riscv64 Flet is not exempt, and it is unproven until a chain run. The DEPS fetch exception is
-      decided in docs/decisions.md; its row is `linux/scripts/engine-deps.allow`, read by
-      `verify_engine_deps_pins.py`, which is not in preflight: nine CIPD entries are not tags (an owner
-      decision is open). Fixed locally in `a3891b3c7`: `check_flutter`'s riscv64 arm now probes the SDK like the other arches
-      (commit pin, offline, RISC-V Dart SDK, ownership), unproven until a chain run. It calls
-      `/opt/flutter/bin/flutter` by path: riscv64 gets no `/etc/profile.d/flutter.sh`.
-      1. The engine build: a gclient checkout of the pinned commit (DEPS fixes the rest), and
-         `et build -c ci/linux_release_riscv64` on amd64. Its config asks for `--rbe`, which needs
-         Google's remote build, so a local build drops it. The PR also names a SwiftShader patch for a
-         build on riscv64 itself. Decided by the owner: its own chain stage, in `:latest` after smoke. Pin every
-         fetch that DEPS does not.
-      2. A riscv64 `flutter` tool on that commit, pointed at the local engine, then
-         `install-flet-client.sh` on riscv64 (in code since step 2: it builds from the store, and records `.flet-client-off` only without one) and OmniAccelerANT's lane.
-      3. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET)
-         and row `flet-client`'s riscv64 exemption. Not before: flet without a client fails on riscv64.
-      Owner decision 2026-12-08: the riscv64 default Media refusal and the riscv64/media flutter edge stay;
-      riscv64 media is built FROM flutter. PR #622 (open, not merged) would withdraw both, so it does not
-      carry this decision. The flutter engine itself has not been built. **2026-12-10:** the debug gn step passes `--full-dart-sdk`, and a warm checkout skips the engine's hooks. On the cache, gn and every debug target are proven; the compile and the chain are not.
+      Owner decisions: riscv64 ships Flutter and Flet's client like the other arches, without an exemption, and
+      `:latest` waits for them (2026-12-22). riscv64 uses Flutter main until a stable release holds the engine
+      (flutter/flutter#178712, merged 2026-11-07 as `6c68490f`); the other arches stay on `FLUTTER_VERSION`
+      (2026-12-07). `bump_versions.py`'s report row says when. Media and android keep `sdk` as their parent (2026-12-08).
+      In source since 2026-12-22 (CHANGELOG): the engine stage, the SDK and store in the package stage, riscv64's Flet
+      lock and the smoke gate on the real package. How it works:
+      [the riscv64 Flutter engine](docs/consumer-image-contract.md#the-riscv64-flutter-engine). Riscv64's image passed
+      the final gates on 2026-12-23. Left:
+      1. OmniAccelerANT's riscv64 lane.
+      2. Then lift riscv64's `frontend` extra exemption (OrchestrANT's markers, APP-PARITY, VENV-SET).
+      3. Add `verify_engine_deps_pins.py` to preflight. It passes on the real snapshot.
 
 - [ ] **CON110 — OrchestrANT's riscv64 free-threaded leg needs a seeded cache** [M, ★]. The seed's second pass on X.Yt
       and the torch stage's `ar` fix are in source since 2026-10-20 (CHANGELOG); from that seed OrchestrANT de144d10's `3.14t`
@@ -2490,7 +2496,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 
 - [ ] **CON145 — `cxxbridge` in the Linux and Windows images** [S, ★★]. Found 2026-10-21 with
       BeschleunigerBallett 7f54642c, whose configure ran an unpinned `cargo install cxxbridge-cmd` at build time.
-      `CXXBRIDGE_CMD_VERSION=1.0.205` matches OxidANT's lock; the two must match. **Windows:** `:winamd64`, `:winarm64`,
+      `CXXBRIDGE_CMD_VERSION` follows the `cxx` in OxidANT's lock (`spec_cxxbridge`). **Windows:** `:winamd64`, `:winarm64`,
       `:winamd64-nvidia` and `:winamd64-rocm` of 2026-10-28/29 carry that ARG in their history, and
       `Test-Container.ps1:455` asserts the binary. **BB deleted that helper on 2026-11-19:** nothing read its result, and
       Corrosion takes a `cxxbridge` at the lock's `cxx` version or builds exactly that one. Left:
@@ -2617,7 +2623,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       - No LiteRT QNN dispatch (#155: five upstream defects, documented 2026-08-31 at the
         pinned v2.2.0; upstream main still fetches QAIRT unhashed, so a pin bump alone
         would not fix it).
-      - Absent by construction: the TVM/IREE compilers, LiteRT-LM, the torch
+      - Absent by construction: the TVM/IREE compilers, the torch
         stage (its cp313 win-arm64 wheel stack - torch 2.14.0+cpu, torchvision,
         the first-touch deps - ships in the wheel store since 2026-10-03, SHA-
         pinned; upstream builds no cp314 wheel the bundle's own interpreter
@@ -2760,29 +2766,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
 ## Open — hub tooling and the dev host
 
-- [ ] **CON361 — profile-guided Release builds in the CMake product driver** [M, ★★; owner decisions 2026-12-22].
-      AccelerANTgine's PGO before CON350 ran the program without arguments, wrote a profile nobody read, and changed no
-      build. The owner chose real PGO, trained in its own workflow:
-      1. The hub's CMake learns `KATAGLYPHIS_PGO=GENERATE|USE`. For clang-cl, GENERATE adds `-fprofile-generate` and links
-         `clang_rt.profile`, and USE adds `-fprofile-use=<KATAGLYPHIS_PGO_PROFILE>`.
-      2. The driver gets a `Pgo` section and two modes. `-PgoTrain` builds the training configuration instrumented,
-         runs the training command with one profile per process, and merges the profiles into one `.profdata`. Without
-         it, the Release configuration builds with `-fprofile-use` when `Pgo.Profile` exists, and logs a warning when
-         it does not.
-      3. AccelerANTgine adds a training workflow, on request and nightly. It runs the perf suite (detector, session
-         and tiny text benchmarks) and uploads the `.profdata`. `windows-x64.yml` hands the newest such artifact to its
-         build.
-      Done when a Release build reads a profile from the training workflow, the log names the profile it used, and
-      recipes prove the warning without a profile and the refusal of `-PgoTrain` on a cross build.
-      Status 2026-12-22: the hub side is #1014, AccelerANTgine's training workflow its #74. Left: a Release build that
-      reads the profile of the first nightly training run.
-
-- [ ] **CON365 — remove the older Windows licence checks** [S, ★]. Opened 2026-12-22: `Assert-PackageLicenses -Text`
-      replaces `Assert-PackageLicense`, `Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses`,
-      `Assert-OrtWheelLicensesInPackage`, `Get-WixSourceFileId` and its own `-Pattern` form. The five products still call
-      some of them. Read the MSI tables with `Database.Export` in the same step: 8340 file rows take 0.3 seconds there
-      and 14 one by one (measured on `windows-2025`, 2026-12-22). Done when all five have moved their pin and their
-      calls, and the functions, their tests and their recipes are gone.
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`
       (`"'$($Value.Replace("'", "''"))'"`), so every line from 14 to the end is one 570-line unit, and a new test there
@@ -2961,7 +2944,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       | merge (arm64) | psutil sdist | 24 s | no sccache mounts; the shim copies clang-cl | sccache shim plus mounts |
       | base | `cargo install` tools, vcpkg zlib | not measured (cache hits) | sccache is not installed yet in that stage | low value |
 
-      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
+      Not sccache, but cached: the LiteRT wheel uses Bazel's own remote cache (WebDAV only, no S3 level).
       In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
       GenAI's `.cu` files (the CUDA launcher every configure gets), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
       dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
@@ -3140,10 +3123,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
          written setup. OxidANT's `Test-NsisSetup.ps1` installs, upgrades, runs and uninstalls the x64 setup on the bare
          runner; the hub's device job does the arm64 one through `installed-run-command`. The release collects
          `*-setup.exe`. Left: the green Windows round, and OxidANT's MSI and MSIX payloads still lack the MSVC notice.
-      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (the hub takes
-         `WindowsAppInstallers.Common` with `Manufacturer` as a parameter, a runner action installs pinned WiX and
-         NSIS, and ObservANT's hooks add a local-subnet firewall rule and an all-users Startup shortcut that the
-         uninstaller removes), then the CMake repos.
+      8. Then OrchestrANT (format `nsis` in the Python packager), OmniAccelerANT (its installer module is in the hub
+         as `WindowsAppFolder.Common`, and `Install-Wix.ps1` installs the pinned WiX on a runner; left: the pinned
+         NSIS there, and ObservANT's hooks, which add a local-subnet firewall rule and an all-users Startup shortcut
+         that the uninstaller removes), then the CMake repos.
       Open for the owner: nothing. The owner answered all five questions on 2026-11-24 (see Decided):
       - ~~whether the x64 setup refuses to run on ARM64 or only warns~~: it refuses.
       - ~~whether test-signed setups go into a Release~~: yes, at once, against the recommendation.
@@ -3422,7 +3405,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       Split from CON310. In the hub since 2026-12-07: `Copy-ChainGenAiBeside -Provider cuda` adds
       `onnxruntime-genai-cuda.dll`, `-Provider dml` adds `D3D12Core.dll`, and each throws when the chain GenAI lacks
       it. `ort-package-proof.sh` no longer grades `libonnxruntime-genai-cuda.so` as an ORT library
-      ([the staging helpers](docs/onnxruntime-single-source.md)). Done when OmniAccelerANT's GPU candidates stage them
+      ([the staging helpers](docs/onnxruntime-single-source.md)). Measured 2026-12-25 on an RTX 2080: OmniAccelerANT's
+      NVIDIA package decodes on `cuda` once it carries the CUDA library and OxidANT registers the CUDA plugin (OxidANT
+      #199). Its DirectML package decodes on `dml` as it is: without `D3D12Core.dll` GenAI takes Windows' own Direct3D 12,
+      and only the test model had to change (`tiny-genai-model.py --shared-buffer`). So a package needs no `D3D12Core.dll`.
+      Done when OmniAccelerANT's NVIDIA candidates stage the CUDA library
       and a GPU receipt (TP-W1.5) carries a GenAI decode on the GPU. Linux AMD has no GenAI route: OxidANT's
       `genai::Provider` is `cpu`, `cuda` or `dml` (OxidANT BACKLOG, *GenAI on MIGraphX*).
 - [ ] **CON333 — the shipped GenAI's llguidance carries anyhow 1.0.98 and crossbeam-epoch 0.9.18 until the next image
@@ -3453,10 +3440,8 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `Build-Windows-Container.ps1 -FreshContainer` build had 25 C/C++ cache misses and crashed every engine start
       with an ASan heap-buffer-overflow in `UploadQueue::UploadQueue`. `UploadQueue.ixx` had grown, but
       `VulkanRenderer.cpp`, which imports it, had not changed; sccache returned v1's object. Configuring with
-      `-DCOMPILER_CACHE=` and rebuilding fixed it. Hub part done 2026-12-02: `sccache_module_buster` and
-      `Get-ModuleInterfaceBuster` (`docs/build-cache-tiers.md` § Module interfaces and the cache key). Left: each
-      consumer's build driver exports `SCCACHE_C_CUSTOM_CACHE_BUSTER` from it (BeschleunigerBallett, OxidANT,
-      OmniAccelerANT), and the v1 to v2 rebuild with the buster passes ASan. The stale entry is on the shared WebDAV level.
+      `-DCOMPILER_CACHE=` and rebuilding fixed it. The hub's extra cache key was removed
+      2026-12-26: no build used it, and sccache hashes the interface itself. The stale entry is on the shared WebDAV level.
       2026-12-07: not reproduced. On Linux, sccache 0.19.0+965c019 (the Windows lane's build that day) misses
       correctly under clang and clang-cl with CMake 4.4's modmap, for direct, re-exported and interface-held imports,
       direct mode off and on: it hashes every `-fmodule-file=` BMI. The key is not the cause; it needs the Windows run's
@@ -3476,12 +3461,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.10 stays until then.
+Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
 
 - [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
 - [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
 - [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
-- [ ] **Gradle runtime download** [S]. `downloadDistArchive_<abi>` always requests the upstream URL, so a cached 3.15 tarball would fail on a 404. Patch the cached copy so an existing tarball skips the request. Verify this in the first APK build.
 - [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
 - [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
 - [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
@@ -3518,10 +3502,41 @@ BeschleunigerBallett's `buildIntegrityAppSuite.cpp` search for.
       `code_quality_gate_cmake_format` and in `Invoke-CmakeFormatStep`, the second path in
       `Test-CmakeUvProjectWiring.ps1`, and what a search for `cmakelang` and `cmake-format` still finds. S ★
 
+## Local patches that go at a version bump (2026-12-23)
+
+Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin; this
+list groups them, so one bump removes all of its patches. Build without them before deleting.
+
+The release exists, so the bump is ours to make:
+
+- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
+
+Waiting for upstream:
+
+- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, 148, WM1, WM2, WM5, WM6, WM7.
+- [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534). The 3.16.0 pre-releases have both.
+- [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
+- [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
+- [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.
+- [b] **dartdoc 10.1.0**: 48.
+- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it; the beta 3.52.0-0.2.pre has it.
+- [b] **DeepStream with DeepStream#117**: 92. 9.2.0 lacks it.
+- [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
+- [b] **ROCm after 10.2**: 112.
+- [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
+- [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
+- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO2, WO3, WO4. 1.32.0 lacks all three.
+
 ## Optional and later
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
+- [ ] **CON376 — the build writes the crate list of GStreamer's Rust plugins** [M, ★]. The license catalogue keeps
+      that list by hand. `stage-cargo-licenses.py` cannot write it yet: it refuses the 29 crates from git, whose license
+      files are symlinks (a Windows checkout may turn them into files that hold only a path), and crates without a text.
+      Linux builds the two plugins with Meson's features, Windows with Cargo's defaults, so each needs its own list.
+      Try it inside an image build first, because a refusal there stops the media stage.
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
@@ -3533,6 +3548,7 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
       other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
       exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-12-26:** FreeType is used under the FreeType License, libnice under LGPL-2.1.
       **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
       texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
       MSVC runtime still needs someone who can judge it; until then the question stays open here.

@@ -21,6 +21,8 @@ auto expect(bool holds, const std::string &what) -> int
     return holds ? 0 : 1;
 }
 
+auto utf8(const char *text) -> fs::path { return fs::u8path(text); }
+
 auto write(const fs::path &relative, const std::string &bytes) -> fs::path
 {
     const auto path = scratch / relative;
@@ -28,9 +30,18 @@ auto write(const fs::path &relative, const std::string &bytes) -> fs::path
     return path;
 }
 
+// Each platform's paths hold one of the two encodings, so the driver spells both.
+auto device_stems() -> int
+{
+    using reader::detail::device_stem;
+    return expect(device_stem(std::string("a/COM\xC2\xB9.txt")) == "com1", "UTF-8 holds a superscript in two bytes")
+           + expect(device_stem(std::wstring(L"a/COM\x00B9.txt")) == "com1", "a wide path holds it in one unit")
+           + expect(device_stem(std::wstring(L"com\x00C2\x00B9")) != "com1", "U+00C2 is a letter in a wide path");
+}
+
 auto devices() -> int
 {
-    int failures = 0;
+    int failures = device_stems();
     for (const char *device : { "con",
            "CON",
            "Con.TXT",
@@ -40,13 +51,35 @@ auto devices() -> int
            "nul",
            "prn",
            "aux",
+           "conin$",
+           "CONOUT$",
            "com0",
            "COM9",
-           "lpt3" }) {
-        failures += expect(reader::is_windows_reserved_device_name(device), std::string(device) + " is a device");
+           "lpt0",
+           "lpt3",
+           "com\xC2\xB9",
+           "LPT\xC2\xB2.png",
+           "lpt\xC2\xB3" }) {
+        failures += expect(reader::is_windows_reserved_device_name(utf8(device)), std::string(device) + " is a device");
     }
-    for (const char *ordinary : { "console", "connect.spv", "acon", "my.con", "com", "com10", "lpt", "", "a/b.spv" }) {
-        failures += expect(!reader::is_windows_reserved_device_name(ordinary), std::string(ordinary) + " is a file");
+    for (const char *ordinary : { "console",
+           "connect.spv",
+           "acon",
+           "my.con",
+           "con/model.gltf",
+           " con",
+           "nul_texture.png",
+           "conin",
+           "com",
+           "comx",
+           "com10",
+           "com\xC2\xBC",
+           "com\xC3\x82\xC2\xB9",
+           "lpt",
+           "",
+           "a/b.spv" }) {
+        failures +=
+          expect(!reader::is_windows_reserved_device_name(utf8(ordinary)), std::string(ordinary) + " is a file");
     }
     return failures;
 }
@@ -56,7 +89,8 @@ auto missing() -> int
     const auto path = scratch / "absent.txt";
     return expect(!reader::read_text(path).has_value(), "no text from a missing file")
            + expect(!reader::read_bytes(path).has_value(), "no bytes from a missing file")
-           + expect(!reader::file_exists(path), "a missing file does not exist");
+           + expect(!reader::file_exists(path), "a missing file does not exist")
+           + expect(!reader::file_exists(scratch / std::string(300, 'a')), "a name too long to ask for does not exist");
 }
 
 auto directory() -> int
@@ -68,8 +102,13 @@ auto directory() -> int
 
 auto device() -> int
 {
-    return expect(!reader::read_text("/dev/zero").has_value(), "a character device is refused, not read forever")
-           + expect(!reader::read_bytes("/dev/zero").has_value(), "the byte reader refuses it too");
+#if defined(_WIN32)
+    const fs::path endless = "NUL";
+#else
+    const fs::path endless = "/dev/zero";
+#endif
+    return expect(!reader::read_text(endless).has_value(), "a character device is refused, not read forever")
+           + expect(!reader::read_bytes(endless).has_value(), "the byte reader refuses it too");
 }
 
 auto exact() -> int

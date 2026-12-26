@@ -94,8 +94,16 @@ auto scenario(const std::string &name) -> int
     if (name == "self") {
         const int affinity = usable::affinity_count();
         const int process = usable::process_usable();
-        return expect(affinity >= 1, "the mask holds a CPU")
-               + expect(process >= 1 && process <= affinity, "the quota only lowers the mask");
+        int failures = expect(affinity >= 1, "the mask holds a CPU")
+                       + expect(process >= 1 && process <= affinity, "the quota only lowers the mask");
+#if defined(_WIN32)
+        DWORD_PTR mask = 0;
+        DWORD_PTR system = 0;
+        ::GetProcessAffinityMask(::GetCurrentProcess(), &mask, &system);
+        ::SetProcessAffinityMask(::GetCurrentProcess(), mask & (~mask + 1));
+        failures += expect(usable::affinity_count() == 1, "a process held to one CPU counts one, not the hardware's");
+#endif
+        return failures;
     }
     return 2;
 }

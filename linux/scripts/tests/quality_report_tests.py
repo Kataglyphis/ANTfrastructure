@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ import quality_report
 import quality_report_compare as compare
 import quality_report_github as github
 from quality_report_model import CODE, HIGHER, LOWER, Item, Metric
+from quality_report_text import row_pattern
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
@@ -113,6 +115,33 @@ class Grading(unittest.TestCase):
         busy.items = [Item("a.sh", 3, 1, "small"), Item("b.sh", 9, 7, "large")]
         text = compare.queue([busy], "fixture")
         self.assertLess(text.index("- b.sh:9 large"), text.index("- a.sh:3 small"))
+
+
+class NamedPatterns(unittest.TestCase):
+    def test_a_throwing_filesystem_call_is_found_in_every_form(self) -> None:
+        for line in ("std::filesystem::create_directories(dir);", "if (fs::exists(path)) {",
+                     "std::filesystem::recursive_directory_iterator it(root);",
+                     "for (const auto &entry : std::filesystem::directory_iterator(root)) {",
+                     "auto cwd = std::filesystem::current_path();",
+                     "auto when = std::filesystem::last_write_time(path);"):
+            with self.subTest(line):
+                self.assertRegex(line, row_pattern({"use": "cxx-throwing-filesystem"}))
+
+    def test_a_filesystem_call_with_an_error_code_passes(self) -> None:
+        for line in ("std::filesystem::create_directories(dir, ec);",
+                     "std::filesystem::directory_iterator it(root, ec);",
+                     "auto cwd = std::filesystem::current_path(ec);",
+                     "const std::filesystem::directory_iterator end;", "vfs::exists(path);"):
+            with self.subTest(line):
+                self.assertIsNone(re.search(row_pattern({"use": "cxx-throwing-filesystem"}), line))
+
+    def test_a_row_takes_one_regex_or_one_known_rule(self) -> None:
+        self.assertEqual(row_pattern({"pattern": "x"}), "x")
+        refused: list[dict[str, object]] = [{}, {"pattern": "x", "use": "cxx-throwing-filesystem"},
+                                            {"use": "cxx-throwing-filesytem"}]
+        for row in refused:
+            with self.subTest(row), self.assertRaises(ValueError):
+                row_pattern(row)
 
 
 class Checkouts(unittest.TestCase):
@@ -231,6 +260,15 @@ class Checkouts(unittest.TestCase):
         assert isinstance(rust, list) and isinstance(noqa, list)
         self.assertIn("dead_code", " ".join(map(str, rust)))
         self.assertIn("E501", " ".join(map(str, noqa)))
+
+    def test_a_named_rule_is_counted_like_a_regex(self) -> None:
+        call = "std::filesystem::create_directories(dir"
+        root = repo(self.tmp, "c", {"Src/engine/load.cpp": f"{call});\n{call}, ec);\n", "quality-report.toml":
+                                    '[[metric]]\nname = "throwing"\nkind = "pattern"\nuse = "cxx-throwing-filesystem"\n'})
+        run(root, self.hub)
+        found = self.measured(root)["throwing"]
+        self.assertEqual((found["value"], found["members"]), (1, [f"Src/engine/load.cpp|{call});|0"]))
+        self.assertIn(row_pattern({"use": "cxx-throwing-filesystem"}), str(found["source"]))
 
     def test_agents_drift_is_measured_with_its_rows(self) -> None:
         files = {"AGENTS.md": "# AGENTS.md\n", "l.txt": "", "d/p.md": "# page\n",

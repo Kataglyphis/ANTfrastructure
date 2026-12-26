@@ -118,6 +118,26 @@ function New-TestMsi {
     }
 }
 
+function New-TestMsiFromFolder {
+    <#
+    .SYNOPSIS
+        Packs the files below Root into the MSI Path; the Directory row APPDIR is Root itself.
+    #>
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Path)
+    $top = Get-Item -LiteralPath $Root
+    $ids = @{ $top.FullName = 'APPDIR' }
+    $folders = [ordered]@{ APPDIR = 'TARGETDIR', $top.Name }
+    foreach ($folder in Get-ChildItem -LiteralPath $top.FullName -Recurse -Directory) {
+        $ids[$folder.FullName] = "d$($ids.Count)"
+        $folders[$ids[$folder.FullName]] = $ids[$folder.Parent.FullName], $folder.Name
+    }
+    $files = @(Get-ChildItem -LiteralPath $top.FullName -Recurse -File)
+    $items = @(for ($i = 0; $i -lt $files.Count; $i++) {
+            @{ Id = "f$i"; Name = $files[$i].Name; Dir = $ids[$files[$i].DirectoryName]; Source = $files[$i].FullName }
+        })
+    New-TestMsi -Path $Path -Item $items -Directory $folders -Cabinet (New-TestMsiCabinet -Directory "$Path.cab" -Item $items)
+}
+
 function Set-TestMsiCabinet {
     <#
     .SYNOPSIS
@@ -130,4 +150,4 @@ function Set-TestMsiCabinet {
     }
 }
 
-Export-ModuleMember -Function Invoke-TestMsiStatement, New-TestMsiCabinet, New-TestMsi, Set-TestMsiCabinet
+Export-ModuleMember -Function Invoke-TestMsiStatement, New-TestMsiCabinet, New-TestMsi, New-TestMsiFromFolder, Set-TestMsiCabinet

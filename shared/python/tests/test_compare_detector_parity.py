@@ -54,6 +54,14 @@ class DetectionParityTest(unittest.TestCase):
         result = self.run_compare()
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_a_report_may_hold_the_result(self) -> None:
+        self.gpu.write_text(json.dumps({"ok": True, "detected": self.reference}))
+        result = self.run_compare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for wrong in ({**self.reference, "width": 99}, {}, None):
+            self.gpu.write_text(json.dumps({"ok": True, "detected": wrong}))
+            self.assertEqual(self.run_compare().returncode, 1, wrong)
+
     def test_mismatches_and_empty_results_fail(self) -> None:
         for kind in (
             "empty",

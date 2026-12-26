@@ -67,7 +67,7 @@ Describe 'New-PortableBundle: an NSIS setup is an installer' {
 }
 
 Describe 'Package gates read an NSIS setup' {
-    It 'requires the MSVC notice and checks the ORT provider and family layout from the listing' {
+    It 'requires the MSVC notice and checks the ORT family layout from the listing' {
         Invoke-InTestDir { param($dir)
             $setup = Join-Path $dir 'demo-setup.exe'
             $null = New-Item -ItemType File -Path $setup
@@ -80,12 +80,8 @@ Describe 'Package gates read an NSIS setup' {
 
             $ort = 'bin\onnxruntime.dll', 'bin\DirectML.dll', 'bin\onnxruntime_providers_shared.dll', 'bin\onnxruntime_providers_cuda.dll'
             Invoke-WithFakeNsisListing -Member $ort {
-                Assert-Equal 'onnxruntime_providers_cuda.dll,onnxruntime_providers_shared.dll' ((Get-PackageOrtProviderNames -Path $setup -Directory 'bin') -join ',')
                 Assert-PackageOrtFamily -Path $setup -Directory 'bin' -Name 'onnxruntime.dll', 'DirectML.dll', 'onnxruntime_providers_shared.dll', 'onnxruntime_providers_cuda.dll'
                 Assert-Throws { Assert-PackageOrtFamily -Path $setup -Directory 'bin' -Name 'onnxruntime.dll', 'DirectML.dll' } -MessagePattern 'unexpected or duplicate'
-            }
-            Invoke-WithFakeNsisListing -Member 'BIN\onnxruntime_providers_cuda.dll' {
-                Assert-Throws { Get-PackageOrtProviderNames -Path $setup -Directory 'bin' } -MessagePattern 'aliased or non-file provider'
             }
             Invoke-WithFakeNsisListing -Member 'bin\onnxruntime.dll', 'bin\nested\DirectML.dll' {
                 Assert-Throws { Assert-PackageOrtFamily -Path $setup -Directory 'bin' -Name 'onnxruntime.dll', 'DirectML.dll' } -MessagePattern 'unexpected, nested or linked'

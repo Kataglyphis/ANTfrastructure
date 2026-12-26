@@ -70,5 +70,45 @@
   "replace": "        kept = code_lines(lines)",
   "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
   "why": "a shellcheck directive is a comment and must still count"
+ },
+ {
+  "id": "quality-report.throwing-filesystem-iterator-declaration",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "directory_iterator(\\s+\\w+)?)",
+  "replace": "directory_iterator)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_a_throwing_filesystem_call_is_found_in_every_form",
+  "why": "`recursive_directory_iterator it(root)` throws, and a consumer's tree walk is written that way"
+ },
+ {
+  "id": "quality-report.throwing-filesystem-error-code-flagged",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "r\"\\([^,()]*\\)|",
+  "replace": "r\"\\([^()]*\\)|",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_a_filesystem_call_with_an_error_code_passes",
+  "why": "the overload with an error_code is the one the rule asks for"
+ },
+ {
+  "id": "quality-report.throwing-filesystem-current-path-getter",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "temp_directory_path)\\(\\s*\\))",
+  "replace": "temp_directory_path)\\([^()]*\\))",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_a_filesystem_call_with_an_error_code_passes",
+  "why": "`current_path(ec)` is the getter that does not throw"
+ },
+ {
+  "id": "quality-report.named-rule-beside-a-regex",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "    if (\"pattern\" in row) == (\"use\" in row):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_a_row_takes_one_regex_or_one_known_rule",
+  "why": "a row with both would silently bind the regex and not the rule it names"
+ },
+ {
+  "id": "quality-report.named-rule-unknown-matches-nothing",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "    if rule not in NAMED_PATTERNS:\n        raise ValueError(f\"metric {name!r}: the hub has no rule {rule!r}, only {', '.join(NAMED_PATTERNS)}\")\n    return NAMED_PATTERNS[rule]",
+  "replace": "    return NAMED_PATTERNS.get(rule, \"(?!)\")",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_a_row_takes_one_regex_or_one_known_rule",
+  "why": "a misspelled rule that matches nothing would pass every tree"
  }
 ]

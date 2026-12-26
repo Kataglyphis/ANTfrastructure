@@ -156,6 +156,16 @@ write_clang_gcc_toolchain_cfg() {
     done < <({ printf '%s\n' "${dir}"; find -L "${link_dirs[@]}" -maxdepth 1 -samefile "${real}" -printf '%h\n' 2>/dev/null || true; } | sort -u)
 }
 
+# GNU OpenMP's idle threads outlive the plugin that loaded it, so nothing may unmap it. See docs/ort-run-paths.md#the-openmp-runtime-stays-loaded
+keep_openmp_loaded() {
+    local lib="${GCC_PREFIX:?GCC_PREFIX is required}/lib64/libgomp.so.1" tool="${1:-/opt/scripts/06-packaging/elf-nodelete.py}"
+    if [ ! -e "${lib}" ]; then
+        echo "KEEP: ${GCC_PREFIX} ships no libgomp"
+        return 0
+    fi
+    python3 -I "${tool}" "${lib}"
+}
+
 # <env file> <version key> <sha key>: "<version> <sha>", or an error naming both keys.
 _pwsh_pins() {
     local version sha

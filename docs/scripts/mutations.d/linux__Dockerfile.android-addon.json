@@ -26,7 +26,7 @@
  {
   "id": "android-env.root-not-copied",
   "target": "linux/Dockerfile.android-addon",
-  "find": "COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk",
+  "find": "COPY --link --chmod=a+rX --from=android-payload /opt/android-sdk /opt/android-sdk",
   "replace": "COPY --link --from=android-payload /opt/android /opt/android-sdk-unused",
   "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
   "why": "ANDROID_HOME must name a tree this Dockerfile actually stages; an ENV pointing at a path no COPY creates is the lie class the repo keeps re-fixing"
@@ -46,5 +46,13 @@
   "replace": "USER root\nRUN bash /tmp/smoke/smoke-android-image.sh",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "The Android smoke must prove that uid 1001 can run the Android tools, as an Android lane runs them."
+ },
+ {
+  "id": "android-env.addon-opens-the-sdk",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "COPY --link --chmod=a+rX --from=android-payload /opt/android-sdk /opt/android-sdk",
+  "replace": "COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "the published artifact lets only root run most SDK tools, and the add-on is built from it"
  }
 ]

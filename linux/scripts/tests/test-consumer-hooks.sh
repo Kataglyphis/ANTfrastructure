@@ -26,6 +26,7 @@ export HOOK_TEST_ARGV="${_work}/calls.log" HOOK_TEST_GATE_RC=0 HOOK_TEST_STALE_R
 _REAL=(shared/linux/templates/git-hooks/pre-commit shared/linux/templates/git-hooks/pre-push
   linux/scripts/run-lint-gates.sh linux/scripts/01-core/gates.sh linux/scripts/01-core/python-probe.sh
   linux/scripts/gate_scope.py linux/scripts/quality_allow.py linux/scripts/verify_large_files.py
+  linux/scripts/lint_gates_table.py linux/scripts/quality_report_model.py
   docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py docs/scripts/mutation_shards.py
   docs/scripts/mutation_push.py docs/scripts/mutation_scope.py docs/scripts/mutation_workspace.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh
   linux/scripts/lib/consumer-hook-container.sh linux/scripts/lib/log-bootstrap.sh linux/scripts/01-core/logging.sh)
@@ -113,6 +114,12 @@ _stage() {
   git -C "$1" add -f "$2"
 }
 
+# <dir>: stage a binary over the large-file limit.
+_stage_blob() {
+  head -c 1048576 /dev/zero > "$1/blob.bin"
+  git -C "$1" add blob.bin
+}
+
 # <dir> <want rc> [<file> <text>]: commit what is staged, and that file, through the commit hook; hold its verdict.
 _commit() {
   [ "$#" -lt 4 ] || _stage "$1" "$3" "$4"
@@ -151,8 +158,7 @@ _section_commit() {
   t_assert_eq 1 "$((SECONDS < 60))" "a commit hook that takes a minute teaches --no-verify; took ${SECONDS}s"
 
   t_case "a staged 1 MB binary stops the commit, and the freeze file of the ratchet lets it through"
-  head -c 1048576 /dev/zero > "${d}/blob.bin"
-  git -C "${d}" add blob.bin
+  _stage_blob "${d}"
   head="$(git -C "${d}" rev-parse HEAD)"
   _run "${d}" commit -q -m blob
   t_assert_eq 1 "${_rc}" "${_out}"
@@ -200,8 +206,7 @@ _section_commit() {
 
   t_case "a repo without a wrapper falls back to the bare aggregator, which runs no ratchet check"
   bare="$(_consumer bare)"
-  head -c 1048576 /dev/zero > "${bare}/blob.bin"
-  git -C "${bare}" add blob.bin
+  _stage_blob "${bare}"
   _run "${bare}" commit -q -m blob
   t_assert_eq 0 "${_rc}" "the large-file check is opt-in with --ratchets, which only a wrapper passes: ${_out}"
   t_assert_contains "${_out}" "linux/scripts/run-lint-gates.sh $(_git_root "${bare}") --staged"
@@ -377,6 +382,21 @@ _section_commit_container() {
   _commit "${d}" 1 README.md "hub outside"
   t_assert_contains "${_out}" "pre-commit: the hub at "
   t_assert_no_grep "${HOOK_TEST_ARGV}" '^container '
+}
+
+_section_table() {
+  local d fixture
+
+  t_case "without a wrapper a [lint-gates] table gives both hooks the gates CI runs, on the host and in the container"
+  for fixture in _consumer _consumer_in_container; do
+    d="$("${fixture}" bare)"
+    _push "${d}" 0 quality-report.toml $'[lint-gates]\nratchets = true'
+    t_assert_contains "${_out}" "LINT GATES OK (14 gate(s))" "a push passed here without the ratchets, and CI refused it"
+    t_assert_grep "${HOOK_TEST_ARGV}" '^--against-hub --root '
+    _stage_blob "${d}"
+    _commit "${d}" 1
+    t_assert_contains "${_out}" "STAGED CHECKS FAILED (1 of 3): large files"
+  done
 }
 
 # <dir> <what> <path>: hook_repo_relative run from <dir>, in a subshell so the library's loggers stay out of this suite.
@@ -571,5 +591,5 @@ _section_notice() {
 }
 
 _hub_copy "${_work}/hub"
-t_sections _section_commit _section_eol _section_push _section_container _section_commit_container _section_paths _section_extension _section_image_runner _section_handover _section_notice -- "$@"
+t_sections _section_commit _section_eol _section_push _section_container _section_commit_container _section_table _section_paths _section_extension _section_image_runner _section_handover _section_notice -- "$@"
 t_summary

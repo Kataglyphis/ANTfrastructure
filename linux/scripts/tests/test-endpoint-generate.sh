@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The endpoint generate in node against a fake fetch: the contract's requests, whole answers and streams replayed, the body, every refusal, the HTTP and network errors, cancel, the time budget, the timeout and the gen backend agentRun calls. See docs/docs-sites.md#generating-text-over-an-endpoint
+# The endpoint generate in node against a fake fetch: the contract's requests, whole answers and streams replayed, a server that does not stream, the body, the limits, the figures, every refusal, the HTTP and network errors, silence, cancel, the time budget and the gen backend agentRun calls. See docs/docs-sites.md#generating-text-over-an-endpoint
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -13,6 +13,7 @@ t_skip_unless "node" node --version
 cat > "${w}/endpoint.test.mjs" <<'EOF'
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { mock } from 'node:test';
 import assert from 'node:assert/strict';
 const [modulePath, contracts] = process.argv.slice(3);
 const E = await import(pathToFileURL(modulePath).href);
@@ -20,7 +21,7 @@ const load = (name) => JSON.parse(readFileSync(`${contracts}/${name}`, 'utf8'));
 const tools = load('openai-tool-calls.json');
 const lines = load('openai-stream-lines.json').cases;
 const answers = load('openai-chat-answers.json').cases;
-// A short request timeout, so a mutant that loses the line it waits for fails in seconds, not minutes.
+// A short wait for the server, so a mutant that loses the line it waits for fails in seconds, not minutes.
 const endpoint = { url: 'http://llm.test/', model: 'qwen3', timeoutMillis: 3000 };
 const ask = [{ role: 'user', content: 'Show me README.md.' }];
 const pick = (got, keys) => Object.fromEntries(keys.map((k) => [k, got[k]]));
@@ -34,28 +35,44 @@ const replay = (cases, run, keys) => {
 };
 const readLines = (ls) => { const r = new E.StreamReader(); for (const l of ls) r.push(l); return r.result(); };
 
-// A server: the lines go out in uneven slices, CRLF ended, so a reader that splits per chunk breaks; `stall` keeps it open.
-function fake({ body = null, lines: ls = null, status = 200, stall = false, refuse = null } = {}) {
-  const calls = [];
-  const fetch = async (url, init) => {
-    calls.push({ url, init, body: JSON.parse(init.body) });
-    if (refuse) throw refuse;
-    if (init.signal.aborted) throw new DOMException('aborted', 'AbortError');
-    const text = body ?? ls.map((l) => `${l}\r\n`).join('');
-    const bytes = new TextEncoder().encode(text);
-    const stream = new ReadableStream({
-      start(controller) {
-        init.signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
-        for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7));
-        if (!stall) controller.close();
-      },
-    });
-    return new Response(stream, { status });
-  };
-  return { fetch, calls };
+// A server: the lines go out in uneven slices, CRLF ended, so a reader that splits per chunk breaks; `stall` keeps it open, `mute` holds its answer back.
+function fake({ body = null, lines: ls = [], status = 200, slice = 7, stall = false, mute = false, refuse = null } = {}) {
+  const server = { calls: [] };
+  server.fetch = (url, init) => new Promise((resolve, reject) => {
+    server.calls.push({ url, init, body: JSON.parse(init.body) });
+    let feed;
+    const stream = new ReadableStream({ start(controller) { feed = controller; } });
+    const gone = () => { const why = new DOMException('aborted', 'AbortError'); reject(why); feed.error(why); };
+    if (refuse) { reject(refuse); return; }
+    if (init.signal.aborted) { gone(); return; }
+    init.signal.addEventListener('abort', gone);
+    const send = (text) => { const bytes = new TextEncoder().encode(text); for (let i = 0; i < bytes.length; i += slice) feed.enqueue(bytes.slice(i, i + slice)); };
+    const answer = () => resolve(new Response(stream, { status }));
+    Object.assign(server, { send, answer, end: () => feed.close(), fail: (why) => feed.error(why) });
+    send(body ?? ls.map((l) => `${l}\r\n`).join(''));
+    if (!stall) feed.close();
+    if (!mute) answer();
+  });
+  server.aborted = () => server.calls[0].init.signal.aborted;
+  return server;
 }
 const run = (server, extra = {}) => E.generate({ endpoint, messages: ask, options: { max_new_tokens: 8 }, fetch: server.fetch, ...extra });
 const rejects = async (code, promise, why) => assert.rejects(promise, (error) => error.code === code, why);
+// What a run showed before it failed, and the failure's `code`, `message` and `status`.
+const refusal = async (server, extra = {}) => {
+  const shown = [];
+  const error = await run(server, { ...extra, onText: (t) => shown.push(t) }).then(() => assert.fail('it answered'), (e) => e);
+  return { shown: shown.join(''), code: error.code, message: error.message, ...(error.status ? { status: error.status } : {}) };
+};
+const says = (content, finish = null) => `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: finish }] })}`;
+const settled = () => new Promise((resolve) => { setImmediate(resolve); });
+const pass = async (millis) => { await settled(); mock.timers.tick(millis); await settled(); };
+// The case moves the clock itself, so minutes of silence take no time.
+const timed = (test) => async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try { await test(); } finally { mock.timers.reset(); }
+};
+const figures = (got) => [got.prompt_tokens, got.completion_tokens, got.time_to_first_token_ms, got.decode_tokens_per_s];
 
 export default {
   async requests() {
@@ -94,8 +111,11 @@ export default {
     assert.deepEqual([filtered.finish_reason, filtered.raw_finish_reason], ['stop', 'content_filter']);
     const cutShort = await run(fake({ lines: lines.find((c) => c.name === 'finish reason length').lines }));
     assert.equal(cutShort.finish_reason, 'length');
-    await rejects('generation_failed', run(fake({ lines: ['data: {"error":{"message":"model gone"}}'] })), 'an error chunk');
-    await rejects('stream_line_too_long', run(fake({ body: `data: ${'x'.repeat(E.STREAM_LINE_LIMIT + 1)}` })), 'an endless line');
+    const bytewise = await run(fake({ lines: [says('été 🐈'), '', says('', 'stop')], slice: 1 }));
+    assert.equal(bytewise.text, 'été 🐈', 'a character split over two reads stays whole');
+    const open = fake({ lines: lines[0].lines, stall: true });
+    assert.equal((await run(open)).text, 'Paris', '[DONE] ends the answer though the connection stays open');
+    assert.equal(open.aborted(), true, 'a finished answer lets the connection go');
   },
   async whole() {
     for (const c of [...tools.answers, ...answers]) {
@@ -109,13 +129,87 @@ export default {
     await run(server, { stream: false });
     assert.equal(server.calls[0].body.stream, false);
     assert.equal(server.calls[0].body.stream_options, undefined, 'a whole answer asks for no stream options');
+    assert.equal((await run(fake({ lines: lines[0].lines }), { stream: false })).text, 'Paris', 'the reply says whether it is a stream, not the request');
   },
+  async unstreamed() {
+    const twice = { choices: [{ message: { content: 'Twice.' }, finish_reason: 'length' }], usage: { prompt_tokens: 9, completion_tokens: 3 } };
+    // Each look at the clock is a millisecond later, so a rate read from the one piece would show.
+    let at = 0;
+    for (const body of [JSON.stringify(twice), JSON.stringify(twice, null, 2)]) {
+      const shown = [];
+      const server = fake({ body });
+      const got = await run(server, { now: () => (at += 1), onText: (t) => shown.push(t) });
+      assert.deepEqual([server.calls[0].body.stream, shown, got.finish_reason, ...figures(got)], [true, ['Twice.'], 'length', 9, 3, 1, null], 'one piece without a decode rate');
+    }
+    const bare = await run(fake({ body: '{"choices":[{"message":{"content":"Yes"}}]}' }));
+    assert.deepEqual([bare.text, bare.finish_reason, bare.raw_finish_reason, bare.prompt_tokens, bare.completion_tokens], ['Yes', 'stop', null, null, null], 'it came whole, and without usage it claims no counts');
+    const noReply = "the endpoint's answer is no chat reply";
+    const empty = `${noReply}: it is empty`;
+    const broken = [['<html>\n</html>\n', `${noReply}: <html>\n</html>`], ['x'.repeat(5000), `${noReply}: ${'x'.repeat(2000)}`], ['', empty], [' \r\n', empty],
+      ['{"error":{"message":"model gone"}}', 'model gone'], ['{"error":"model gone"}', 'model gone'],
+      ...['{"choices":[]}', '{"id":"x"}', '{"choices":[7]}', '{"choices":"none"}'].map((b) => [b, `the endpoint's answer has no choices: ${b}`])];
+    for (const [body, message] of broken) assert.deepEqual(await refusal(fake({ body })), { shown: '', code: 'generation_failed', message }, body.slice(0, 40));
+    assert.equal((await refusal({ fetch: async () => new Response(null, { status: 204 }) })).message, empty, 'a response without a body');
+    const endless = fake({ body: 'x\n'.repeat(E.STREAM_LINE_LIMIT / 2 + 1), slice: 1 << 16, stall: true });
+    const large = { shown: '', code: 'stream_line_too_long', message: 'the endpoint sent an answer over 1 MiB that is no stream, and this client holds no more' };
+    assert.deepEqual(await refusal(endless), large, 'lines that never become a stream are given up at the limit');
+    assert.equal(endless.aborted(), true);
+    // An answer over many lines has the room of one line; an é is one character and two bytes.
+    const spread = (content) => JSON.stringify({ choices: [{ message: { content } }] }, null, 1);
+    const room = E.STREAM_LINE_LIMIT - spread('').length;
+    for (const stream of [true, false]) {
+      assert.equal((await run(fake({ body: spread('x'.repeat(room)), slice: 1 << 16 }), { stream })).text.length, room, 'an answer at the limit');
+      for (const over of ['x'.repeat(room + 1), 'é'.repeat(room / 2 + 1)]) assert.deepEqual(await refusal(fake({ body: spread(over), slice: 1 << 16 }), { stream }), large);
+    }
+  },
+  async fields() {
+    const nothing = { text: '', thinking: '', finish: null, usage: null, done: false, tool_calls: [] };
+    for (const chunk of ['{"choices":[7],"usage":[3]}', '{"choices":{"delta":{"content":"Hi"}},"usage":"none"}', '{"choices":[{"delta":"Hi","finish_reason":5}]}',
+      '{"choices":[{"delta":{"content":["Hi"],"reasoning":7,"tool_calls":"none"}}],"error":null}', '{"choices":[{"delta":{},"finish_reason":""}]}', '{"choices":[{"delta":null}]}']) {
+      assert.deepEqual(readLines([`data: ${chunk}`]), nothing, chunk);
+    }
+    assert.throws(() => readLines(['data: {"choices":[{"delta":{"tool_calls":[null]}}]}']), { code: 'generation_failed', message: 'tool call null has no name' });
+    const later = readLines([says('Hi', 'length'), 'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":1}}', says('')]);
+    assert.deepEqual([later.finish, later.usage], ['length', [9, 1]], 'a later chunk without them keeps the reason and the counts');
+    const whole = (choice) => pick(E.readAnswer(`{"choices":[${choice}]}`), ['text', 'finish']);
+    for (const content of ['7', '[]']) assert.deepEqual(whole(`{"message":{"content":${content}},"finish_reason":""}`), { text: '', finish: null }, content);
+    for (const [data, words] of [['', 'it is empty'], ['{"choices":[{"delta"', '{"choices":[{"delta"'], ['42', '42']]) {
+      assert.throws(() => readLines([`data: ${data}`]), { code: 'generation_failed', message: `an unreadable stream chunk: ${words}` }, data);
+    }
+  },
+  async limits() {
+    const room = E.STREAM_LINE_LIMIT - says('', 'stop').length;
+    const sent = (body) => fake({ body, slice: 1 << 16 });
+    // As natively, the line end is no part of the line.
+    for (const end of ['', '\n', '\r\n']) assert.equal((await run(sent(`${says('x'.repeat(room), 'stop')}${end}`))).text.length, room, `a line at the limit, ended by ${JSON.stringify(end)}`);
+    const refused = { shown: 'Tw', code: 'stream_line_too_long', message: 'the endpoint sent a line over 1 MiB, the limit this client and the native one keep' };
+    // An é is one character and two bytes.
+    for (const over of ['x'.repeat(room + 1), 'é'.repeat(Math.ceil((room + 1) / 2))]) assert.deepEqual(await refusal(sent(`${says('Tw')}\n${says(over, 'stop')}\n`)), refused);
+  },
+  figures: timed(async () => {
+    const server = fake({ stall: true });
+    const answer = run(server, { now: Date.now });
+    await pass(200);
+    server.send(`${says('Twi')}\n\n`);
+    await pass(500);
+    server.send(`${says('ce.', 'stop')}\n\ndata: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":6}}\n\ndata: [DONE]\n\n`);
+    assert.deepEqual(figures(await answer), [9, 6, 200, 10]);
+    const uncounted = await run(fake({ lines: ['data: {"choices":[{"delta":{"reasoning":"hm"}}]}', says('Twi'), says('ce.', 'length')] }));
+    assert.deepEqual([uncounted.prompt_tokens, uncounted.completion_tokens], [null, 3], 'without usage the pieces are counted, thinking too');
+  }),
   async body() {
     const server = fake({ lines: lines[0].lines });
     await E.generate({ endpoint: { ...endpoint, apiKey: 'k', headers: { 'X-Lane': 'a' }, requestExtra: { num_ctx: 4096, max_tokens: 1, chat_template_kwargs: { enable_thinking: false } } },
       messages: ask, tools: tools.requests[0].tools, options: { max_new_tokens: 8, seed: 3, stop: ['\n'], json_schema: '{"type":"object"}' }, fetch: server.fetch });
     const { url, init, body } = server.calls[0];
     assert.equal(url, 'http://llm.test/v1/chat/completions');
+    const slashes = fake({ lines: lines[0].lines });
+    await run(slashes, { endpoint: { ...endpoint, url: 'http://llm.test//' } });
+    assert.equal(slashes.calls[0].url, url, 'a base URL may end in slashes');
+    assert.deepEqual(slashes.calls[0].init.headers, { 'Content-Type': 'application/json' }, 'no key sends no Authorization');
+    const capitals = fake({ lines: lines[0].lines });
+    await run(capitals, { endpoint: { ...endpoint, url: 'HTTP://llm.test' } });
+    assert.equal(capitals.calls[0].url, 'HTTP://llm.test/v1/chat/completions', 'a scheme may stand in capitals');
     assert.equal(init.method, 'POST');
     assert.deepEqual(init.headers, { 'Content-Type': 'application/json', 'X-Lane': 'a', Authorization: 'Bearer k' });
     const sent = { model: 'qwen3', max_tokens: 8, temperature: 0, num_ctx: 4096, seed: 3, stop: ['\n'], tool_choice: 'auto', stream_options: { include_usage: true },
@@ -141,16 +235,48 @@ export default {
     assert.equal(server.calls.length, 0, 'a refusal sends nothing');
   },
   async errors() {
-    const down = await run(fake({ body: '<html>503 overloaded</html>', status: 503 })).catch((e) => e);
-    assert.deepEqual({ code: down.code, status: down.status, body: down.message.includes('503 overloaded') }, { code: 'endpoint_status', status: 503, body: true });
-    await rejects('endpoint_unreachable', run(fake({ refuse: new TypeError('Failed to fetch') })), 'no server');
-    // A refused answer must not leave the server generating it: the request is aborted.
-    for (const sent of [{ lines: [lines[0].lines[0], 'data: {"error":{"message":"model gone"}}'] }, { body: `data: ${'x'.repeat(E.STREAM_LINE_LIMIT + 1)}` }]) {
-      const server = fake({ ...sent, stall: true });
-      await assert.rejects(run(server));
-      assert.equal(server.calls[0].init.signal.aborted, true, 'a refused stream is aborted');
+    const json = '{"error":{"message":"model \'x\' not found"}}';
+    for (const [status, body, message] of [[503, 'the model is loading\n', 'the model is loading'], [404, json, json], [502, '', 'its body is empty']]) {
+      assert.deepEqual(await refusal(fake({ body, status })), { shown: '', code: 'endpoint_status', message, status });
     }
+    assert.deepEqual(await refusal(fake({ refuse: new TypeError('Failed to fetch') })), { shown: '', code: 'endpoint_unreachable', message: 'http://llm.test/: Failed to fetch' });
+    assert.deepEqual(await refusal(fake({ lines: [says('Tw')] })), { shown: 'Tw', code: 'generation_failed', message: 'the stream ended without a finish reason' });
+    // A refused answer must not leave the server generating it: the request is aborted, though the server goes on.
+    const gone = { shown: 'Tw', code: 'generation_failed', message: 'model gone' };
+    for (const [sent, refused] of [[{ lines: [says('Tw'), 'data: {"error":{"message":"model gone"}}'] }, gone], [{ lines: [says('Tw'), 'data: {"error":"model gone"}'] }, gone],
+      [{ body: `${'x'.repeat(1999)}é and the rest`, status: 500 }, { shown: '', code: 'endpoint_status', message: `${'x'.repeat(1999)}\ufffd`, status: 500 }],
+      [{ body: `data: ${'x'.repeat(E.STREAM_LINE_LIMIT + 1)}`, slice: 1 << 16 }, { shown: '', code: 'stream_line_too_long' }]]) {
+      const server = fake({ ...sent, stall: true });
+      const got = await refusal(server);
+      assert.deepEqual(pick(got, Object.keys(refused)), refused);
+      assert.equal(server.aborted(), true, 'a refused answer is aborted');
+    }
+    const cut = fake({ lines: [says('Tw')], stall: true });
+    const half = refusal(cut);
+    await settled();
+    cut.fail(new TypeError('network error'));
+    assert.deepEqual(await half, { shown: 'Tw', code: 'endpoint_unreachable', message: 'http://llm.test/ broke off its answer: network error' });
   },
+  silence: timed(async () => {
+    const patient = { endpoint: { url: 'http://llm.test/', model: 'qwen3' } };
+    // Every byte starts the wait again: this answer takes 25 minutes.
+    const slow = fake({ stall: true, mute: true });
+    const answer = run(slow, patient);
+    await pass(299999);
+    slow.answer();
+    for (const line of lines[0].lines) { await pass(299999); slow.send(`${line}\n`); await settled(); }
+    assert.equal((await answer).text, 'Paris');
+    for (const [sent, shown] of [[{ mute: true }, ''], [{ lines: [says('Tw')] }, 'Tw'], [{ body: 'the model', status: 503 }, '']]) {
+      const server = fake({ ...sent, stall: true });
+      let over = false;
+      const given = refusal(server, patient).finally(() => { over = true; });
+      await pass(299999);
+      assert.equal(over, false, 'the wait is not over yet');
+      await pass(1);
+      assert.deepEqual(await given, { shown, code: 'endpoint_timed_out', message: 'http://llm.test/ sent nothing for 300 s' }, JSON.stringify(sent));
+      assert.equal(server.aborted(), true, 'a silent server is given up');
+    }
+  }),
   async cancel() {
     const stop = new AbortController();
     const got = await run(fake({ lines: lines[0].lines.slice(0, 1), stall: true }), { signal: stop.signal, onText: () => stop.abort() });
@@ -159,13 +285,26 @@ export default {
     early.abort();
     const server = fake({ lines: lines[0].lines });
     assert.equal((await run(server, { signal: early.signal })).finish_reason, 'cancelled', 'cancelled before it began');
+    const waiting = new AbortController();
+    const mute = fake({ mute: true });
+    const unanswered = run(mute, { signal: waiting.signal });
+    await settled();
+    waiting.abort();
+    assert.deepEqual([(await unanswered).finish_reason, mute.aborted()], ['cancelled', true], 'cancelled while the server is silent');
+    const halt = new AbortController();
+    const shown = [];
+    await run(fake({ lines: lines[0].lines, slice: 1 << 16 }), { signal: halt.signal, onText: (t) => { shown.push(t); halt.abort(); } });
+    assert.deepEqual(shown, ['Pa'], 'no text follows a cancel, though it had arrived');
   },
   async deadline() {
     const got = await run(fake({ lines: lines[0].lines.slice(0, 1), stall: true }), { options: { max_new_tokens: 8, max_millis: 30 } });
     assert.deepEqual([got.text, got.finish_reason], ['Pa', 'length'], 'the time budget ends it as length');
     const called = await run(fake({ lines: tools.stream[0].lines.slice(0, 4), stall: true }), { options: { max_new_tokens: 8, max_millis: 30 } });
     assert.equal(called.finish_reason, 'tool_calls', 'a reason the server gave stands');
-    await rejects('endpoint_timed_out', E.generate({ endpoint: { ...endpoint, timeoutMillis: 30 }, messages: ask, options: { max_new_tokens: 8 }, fetch: fake({ lines: [], stall: true }).fetch }));
+    // A timer past its range runs at once, which would end this answer at its first word.
+    const ample = fake({ lines: lines[0].lines.slice(0, 1), stall: true });
+    setTimeout(() => ample.send(`${lines[0].lines.slice(1).join('\n')}\n`), 30);
+    assert.equal((await run(ample, { options: { max_new_tokens: 8, max_millis: Number.MAX_SAFE_INTEGER } })).finish_reason, 'stop', 'a budget longer than any timer');
   },
   async backend() {
     const server = fake({ lines: tools.stream[0].lines });
@@ -181,7 +320,7 @@ export default {
 };
 EOF
 
-names="requests answers chunks streamed whole body refusals errors cancel deadline backend"
+names="requests answers chunks streamed whole unstreamed fields limits figures body refusals errors silence cancel deadline backend"
 t_node_cases "the endpoint generate in node" "${names}" "${w}/endpoint.test.mjs" "${ENDPOINT_GEN}" "${CONTRACTS}"
 
 t_summary

@@ -14,5 +14,13 @@
   "replace": "param([Parameter(Mandatory)][string[]]$Lines)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.Cross.Tests.ps1 -ResultFile logs/code-quality/requirement-groups-mutation.json",
   "why": "a requirements export carries blank lines, which a mandatory string array would refuse"
+ },
+ {
+  "id": "windows-lane.python-msi-any-language",
+  "target": "windows/scripts/modules/WindowsPythonApp.Common.psm1",
+  "find": "Language = '0'; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.Msi.Tests.ps1 -ResultFile logs/code-quality/python-msi-any-language.json",
+  "why": "installed Python apps are language-neutral, and an MSI of one language does not replace them"
  }
 ]

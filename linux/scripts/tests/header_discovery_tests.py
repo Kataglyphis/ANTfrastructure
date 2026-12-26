@@ -8,12 +8,12 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Sequence
-from functools import lru_cache
 from itertools import product
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 SCRIPTS = Path(sys.argv.pop(1)).resolve()
 SUBJECTS = {
     "litert": ("03-media/build/litert/build-litert.sh", "_install_manual_flatbuffers"),
@@ -57,27 +57,9 @@ source "$HELPER"
 """
 
 
-@lru_cache
-def extract(file: Path, name: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-
-
 def sources(work: Path, subject: str, availability: str) -> str:
     for key, (relative, name) in SUBJECTS.items():
-        source = extract(SCRIPTS / relative, name)
+        source = bash_function(SCRIPTS / relative, name)
         source = re.sub(
             r"/usr/include|/usr/local|/usr/lib|/tmp/tensorrt|/usr",
             lambda match: str(work / "system" / match[0].lstrip("/")),

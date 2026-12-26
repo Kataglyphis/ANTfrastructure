@@ -17,6 +17,7 @@ import time
 
 SETUP_TIMEOUT = 7200
 RUN_TIMEOUT = 600
+SHARED_LOAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../shared/contracts/perf-host.json")
 
 
 def pin_cpus(count: int) -> list[int]:
@@ -46,9 +47,15 @@ def keys_of(command: dict[str, object]) -> list[str]:
     return [str(key) for key in keys]
 
 
+def detector_runs() -> str:
+    """How many detections a command times, the same in every repository."""
+    with open(SHARED_LOAD, encoding="utf-8") as fh:
+        return str(json.load(fh)["detector"]["timed_runs"])
+
+
 def one_run(command: dict[str, object], index: int) -> dict[str, float] | str:
     """One timed invocation: its values by key, or the reason it is not collected."""
-    env = {**os.environ, "QUALITY_PERF_RUN": str(index)}
+    env = {**os.environ, "QUALITY_PERF_RUN": str(index), "QUALITY_PERF_DETECTOR_RUNS": detector_runs()}
     done = subprocess.run(["bash", "-c", str(command["run"])], stdout=subprocess.PIPE, text=True,
                           env=env, timeout=RUN_TIMEOUT, check=False)
     if done.returncode != 0:

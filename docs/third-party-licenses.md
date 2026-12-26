@@ -6,14 +6,12 @@ components. This page lists the major ones, their versions and their licenses.
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
 `org.opencontainers.image.licenses="MIT"` label on the published images. Each
-upstream component below keeps its own terms.
+component below keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
 binds the selected Python package version and configured CMake origin before
-checking the original notice hash. The original-text fixture and its source
-metadata move with a reviewed pybind11 pin; this checks one notice's provenance,
-not the complete linked binary's licence closure.
+checking the original notice hash.
 
 ## GCC runtime original texts
 
@@ -21,51 +19,43 @@ Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
 The selected sources must be nonempty regular files matching the same
-members of that invocation's source archive. Missing, rewritten or linked inputs,
-invalid output paths and raw extraction, hashing, installation or metadata failures
-abort before cleanup can report success. Existing ordinary notice files may be
+members of that invocation's source archive. A missing, rewritten or linked input,
+an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
 
 `source.sha512` names the original tarball and its measured SHA512;
 `source.url` retains its canonical release URL. These records do not replace the
 builder's existing checksum and optional signature verification. The source archive
-is not shipped by this step. Preserve corresponding sources and modifications
-separately where required.
+is not shipped by this step. Keep corresponding sources separately.
 
-This stages two original texts, not the complete GCC, static/header or native
-dependency licence closure. Consumers must still associate the selected runtimes,
-carry the texts into their packages and verify the actual finished payloads.
+This stages two original texts, not the licences of everything GCC links. Consumers must
+still carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
 The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
-monorepo checkout. `monorepo/` contains the release's root `LICENSE`, six selected
-subprojects' `COPYING` files, its Rust wrap and static-linking guidance. The texts
-have different exact byte values; a generic LGPL copy does not replace them.
+monorepo checkout. `monorepo/` has the release's root `LICENSE`, six selected
+subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
-records the native standalone source. Each retains the three root Rust license
-files, GTK4's own MPL text and both Cargo manifests. The GTK4 package's version
-comes from its workspace manifest; the GStreamer release tag is a separate value.
+records the native standalone source. Each has the three root Rust license
+files, GTK4's MPL text and both Cargo manifests. The GTK4 package's version
+comes from its workspace manifest, not from the GStreamer tag.
 
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
-actual checkout, matching release tag and unchanged original notice bytes. Missing,
-empty, linked, rewritten or oversized inputs, reused or linked outputs, and failed
-staging abort the setup, including conditional callers. Preserve both companions
-when copying setup, together with `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
+actual checkout, matching release tag and unchanged original notice bytes. Any
+other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Reviewed original context files remain
 separate from `working-context/`, which retains the actual build's wrap/manifests.
-This permits existing Cargo workspace exclusions while checking the actual GTK4
-package identity, version and license expression. Updating `GSTREAMER_VERSION` requires
+Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
-The record does not verify a signature, include untracked or complete corresponding
-sources, map every installed binary, or collect all wrapped/native/Cargo licences.
-Use the existing Cargo collector for the actual selected dependency graph and
-verify original texts in finished packages separately.
+The record verifies no signature, holds no complete corresponding source and maps no
+installed binary. Use the Cargo collector for the selected dependency graph, and verify
+the texts in finished packages separately.
 
 ## Transport image source originals into a consumer
 
@@ -91,8 +81,7 @@ All selected inputs are validated before creating the output directory.
 The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
-hub layout. Synthetic tests share the real-Git fixture and cover both producer and
-transport failures, not a built image.
+hub layout.
 
 This transport does not authenticate producer records, associate selected binaries
 with source, preserve complete corresponding sources or collect all native and
@@ -112,21 +101,16 @@ The generic byte reader still rejects empty source files by default. Its explici
 unselected allowances refuse. The native binary AppImage wrapper accepts the
 prefix option `--allow-empty-source` for its one selected member. The source-original
 checker emits these permissions only for recorded empty GStreamer `source.patch`
-files; other selected originals must remain nonempty. Missing or changed empty
-members still fail, and child-verifier failures remain fatal with their status.
+files; other selected originals must remain nonempty.
 
 Keep the source-original checker beside its stager, both Python package verifiers
-and their shared native AppImage/platform companions. Synthetic ZIP/TAR/DEB and
-controlled AppImage/Flatpak transports prove selected bytes and failures, not an
-actual application build. The existing conditional Flatpak test also exercises a
-real bundle when both tools are installed. A passed transport or finished-file
-receipt never certifies complete binary, licence or corresponding-source closure.
+and their shared native AppImage/platform companions. A passed receipt never certifies complete binary, licence or corresponding-source closure.
 
 ## Maintaining this list
 
-Everything between the `generated:deps-table` markers is **generated**. Editing
-it by hand is lost on the next `sync_versions.py --write`; the two sections after
-the end marker are hand-written. The sources are:
+Everything between the `generated:deps-table` markers is generated. The next
+`sync_versions.py --write` undoes a hand edit. The two sections after the end
+marker are hand-written. Sources:
 
 | File | Holds |
 |---|---|
@@ -153,6 +137,7 @@ Add one object to the right `subsections[].entries[]` array in `deps.json`:
   "url": "https://github.com/example/libfoo",
   "license": "LGPLv2.1+",                 // free text, for humans
   "spdx": "LGPL-2.1-or-later"             // REQUIRED -- machine-readable
+  // "component": "gstreamer"             // instead of spdx: an id of the native license catalogue
 }
 ```
 
@@ -178,9 +163,8 @@ binary. The gate refuses a copyleft component without one:
 }
 ```
 
-`build_flags` matters more than it looks: FFmpeg is LGPL by default and becomes
-**GPLv3** because this project builds it `--enable-gpl --enable-version3`. The
-flags are the reason for the obligation, so they are recorded next to it.
+`build_flags` can change the licence: FFmpeg is LGPL by default and GPLv3 here,
+because this project builds it `--enable-gpl --enable-version3`.
 
 ### If this repo patches it
 
@@ -189,7 +173,7 @@ stating that a redistributed component was changed:
 
 ```json5
 "modified": {
-  "patches": ["windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"],
+  "patches": ["windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch"],
   "note": "The Windows build patches a GES symbol rename."
 }
 ```
@@ -215,7 +199,7 @@ PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
 
 ### What this list is NOT
 
-It is the **curated** half: components this project chooses and builds. It does
+It is the curated half: components this project chooses and builds. It does
 not enumerate transitive dependencies — the apt closure, cargo crates, Python
 wheels. Those come from an image scan; see [`sbom.md`](sbom.md) for how the two
 halves fit together and why neither is sufficient alone.
@@ -259,17 +243,13 @@ Repeated rules extract all selected files in each cabinet together into temporar
 storage. Selected members must be unique, safe MSI file identifiers no larger
 than 16 MiB; ambiguous or aliased entries fail.
 Gzip-compressed notice members such
-as Flutter `NOTICES.Z` are checked after decompression. The test suite plants
-missing, altered, empty and corrupt inputs. This checks only the rules supplied:
+as Flutter `NOTICES.Z` are checked after decompression.
+This checks only the rules supplied:
 it does not discover linked libraries, prove provenance, or establish
 that all legal obligations have been satisfied. Compare an inventory of the actual
 shipped dependencies and their exact source/build provenance before declaring the
 third-party notices complete. An unrelated wheel's notices do not prove a separately
 built native library's coverage.
-
-The older Windows functions take one text or one file name each: `Assert-PackageLicense`,
-`Assert-MsiPackageLicense`, `Assert-MsiPackageLicenses` and `Assert-OrtWheelLicensesInPackage`.
-Do not add calls; they go once every product has moved.
 
 For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
 returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
@@ -281,12 +261,9 @@ For a binary that has already been proven against its source, import
 Parallel `-Member` and `-SourcePath` arrays check several files together, staging
 each MSI cabinet once; the arrays must have the same nonzero length.
 The member is an exact ZIP/MSIX/wheel archive path, or an MSI File-table ID; for MSI
-the helper uses `Get-MsiCabinetPattern` to select its embedded cabinet. WiX
-callers can obtain the ID with `Get-WixSourceFileId`. The verifier streams SHA-256
+the helper uses `Get-MsiCabinetPattern` to select its embedded cabinet. The verifier streams SHA-256
 and file length, rejects missing, duplicate, aliased or changed members, and does
-not normalize binary bytes. It stages the selected MSI cabinet in temporary disk
-space and requires 7-Zip. This proves equality with the supplied source only; it
-neither proves that source's wheel provenance nor discovers additional files.
+not normalize binary bytes. It requires 7-Zip.
 The standalone `linux/scripts/verify_package_binary.py` accepts repeated exact
 `--require MEMBER=SOURCE` rules for extracted directories, TAR, DEB, ZIP, MSIX,
 wheels, MSI and NSIS setups (installed paths, read as above). MSI rules use `cabinet.cab::file-id`; the selected files must be
@@ -314,17 +291,15 @@ These checks establish selected regular-file byte equality. They do not prove
 producer authenticity, executable permissions, loader behavior, integrity of
 unselected archive members or complete native dependency licence obligations.
 
-`WindowsOrtLicense.Common.psm1` provides `Copy-OrtWheelLicenses` and
-`Assert-OrtWheelLicensesInPackage`: the former requires the actual DLL's SHA256
+`Copy-OrtWheelLicenses` in `WindowsOrtLicense.Common.psm1` requires the actual DLL's SHA256
 to match exactly one wheel's DLL before copying its original `LICENSE` and
-`ThirdPartyNotices.txt`; the latter checks those texts in an archive or MSI.
-Copies also require `WindowsOrtProvenance.Common.psm1`,
-`WindowsMsiLicense.Common.psm1`, `WindowsPythonWheel.Common.psm1` and their companions. Missing or ambiguous
+`ThirdPartyNotices.txt`. Copies also require `WindowsOrtProvenance.Common.psm1`,
+`WindowsPythonWheel.Common.psm1` and their companions. Missing or ambiguous
 matches and missing, empty or duplicate texts fail. Optional `-ProviderDll` and
 `-DirectMlDll` arguments also match the selected provider and DirectML bytes
 against that same wheel; other shipped dependencies need separate proof.
 The shared Windows Python app packager applies the same check when its runtime
-contains ONNX Runtime: it compares the installed texts to the matched wheel and
+contains ONNX Runtime. It compares the installed texts to the matched wheel and
 checks their real runtime paths in ZIP, MSI and MSIX. Apps without that runtime
 do not require an ORT wheel.
 
@@ -333,15 +308,15 @@ the target-filtered normal Cargo dependency graph after the locked dependencies
 are available offline; copies must carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `--root-package`, `--target`,
 `--policy` and a new `--output-dir`. Its version-1 JSON policy maps
 `packages["name@version"].files` to `root` (`package` or `workspace`), `path`,
-`sha256` and `provenance`; an SPDX `AND` expression also needs an explicitly
-reviewed matching `reviewed_expression`. Missing, empty, symlinked or
-hash-mismatched sources fail, and a notice alone cannot stand in for a license.
+`sha256` and `provenance`. A `workspace` path starts at `--policy-root` (default: the workspace). An SPDX
+`AND` expression needs a matching `reviewed_expression`. Missing, empty, symlinked or
+hash-mismatched sources fail, and so does a notice without a license.
 A `package` text keeps its path under `<name@version>/package/`; a `workspace` text
 lands as `<name@version>/workspace/<file name>`, so two workspace texts of one
 package need distinct names (a Windows installer path must stay under 260 characters).
 The optional `--graph-scope tree-normal-build` runs live `cargo tree` for the
-specified root and target and includes normal and build edges; pass exactly the
-same feature flags as the build. Every selected name and version must resolve to
+root and target and includes normal and build edges; pass the build's own
+feature flags. Every selected name and version must resolve to
 one metadata source. The manifest records both the selected IDs and the
 conservative metadata graph, feature flags, Cargo version, compiler host,
 package sources and file hashes. Resolve the graph on each relevant build host;
@@ -358,9 +333,7 @@ shortest path from the root over the scope's edges
 (`app@1.0.0 -> crate@1.2.0 -> wgpu@0.20.0`). `--max-runtime-packages N` counts what
 live `cargo tree --edges normal` lists for the root, target and feature flags, the
 root and proc macros included and build dependencies not, and fails above N with the
-count; it refuses `--metadata`. The conservative metadata graph holds more than that:
-for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+count; it refuses `--metadata`. The conservative metadata graph holds more than that.
 Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
@@ -386,9 +359,6 @@ ELF bytes. Supply every `--library` inside `--destination`; linked roots/files,
 escaping parents and duplicate destinations refuse before any output. All libraries
 and original texts must first match one wheel. The shell API is
 `stage_ort_wheel_originals BUNDLE`; it retains the separate image plugin untouched.
-It validates a complete same-directory temporary and unchanged input before replacing
-each file. Copy or replacement failure is fatal and cleans unpublished temporaries;
-there is no whole-bundle rollback, concurrent-writer protocol or build authentication.
 A failed bundle remains unaccepted. Re-run strict finished-package checks with
 `--require-unstripped`; this staging operation does not establish GPU inference.
 
@@ -397,27 +367,20 @@ selection and the check of both texts in any finished package. Its relative layo
 includes `stage-ort-wheel-licenses.py`, `ort_census_probe.py`,
 `verify-package-licenses.sh`, `appimage-verification.sh`, `../01-core/platform.sh` and
 `../verify_package_license.py`. Set `ORT_CHAIN_WHEEL_DIR` for a different wheel
-store or `STRIP` for the target architecture's strip tool. Already staged texts
+store or `STRIP` for the target architecture's strip tool. Staged texts
 must still match exactly on repeated runs.
 
-`linux/scripts/06-packaging/verify-ort-appimage-payload.sh` extracts the finished
-native GPU AppImage's ONNX Runtime files and original texts, then matches them to
-one wheel. NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
-core, so the core must match the wheel's after `strip --strip-all`. It checks the selected NVIDIA or AMD
-provider, rejects unsupported architectures and scans the whole payload for host
-GPU SDK libraries. The proof itself is `ort_package_verify_gpu_tree` in
-`linux/scripts/06-packaging/ort-package-proof.sh`, which consumers call on
-their tarball and DEB trees. Run it after AppImage generation:
-the generator can alter ELF files after an install-tree check has passed. It does
-not prove GPU execution or account for other dependencies.
-Some NVIDIA bundles ship only the bare `libonnxruntime.so` that ort dlopens. They pass
-`--nvidia-core libonnxruntime.so` first. The versioned soname stays the default. No other name is
-accepted. `--plugin-notices DIR` (relative, like the other directories) also proves the texts of AMD's plugin.
+`linux/scripts/06-packaging/verify-gpu-packages.sh` matches the ONNX Runtime files and original texts of finished
+GPU packages to one wheel ([Check a whole candidate](linux-gpu-package-checks.md#check-a-whole-candidate)).
+NVIDIA's files must match exactly and unstripped. On AMD the image strips its CPU
+core, so the core must match the wheel's after `strip --strip-all`. The command also proves AMD's plugin with its
+texts, and refuses host GPU SDK libraries anywhere in the package. Run it after AppImage generation,
+which can alter ELF files. It proves neither GPU execution nor other dependencies.
 
 ### A plugin EP's own texts
 
-No wheel carries a plugin EP, so its notices come from its image root. Each root sits under
-`/usr/local/lib` (`onnxruntime-ep-amdgpu`, `onnxruntime-ep-qnn`, `onnxruntime-ep-tensorrt`) and holds the
+No wheel carries a plugin EP, so its notices come from its image root,
+`/usr/local/lib/onnxruntime-ep-*`, which holds the
 module in `lib/`. Beside it, `licenses/` holds the texts of the plugin and of everything its build linked.
 `provenance.txt` names the source it was built from. The media stage refuses a root without the last two.
 `ort-runtime-bundle.sh` copies both into a package and proves the copy:
@@ -430,17 +393,15 @@ verify_plugin_ep_notices "$(ort_amdgpu_ep_root)" "$extracted/opt/app/licenses/on
 
 - The stage writes `DIR/licenses/` and `DIR/provenance.txt`, the root's own layout, and then runs
   the verify. Name `DIR` after the root, as above.
-- It refuses before writing when the root has no licence text or a link under `licenses/`. A missing,
-  empty or linked `provenance.txt` refuses too. It never reuses an existing `DIR`. A failed `mkdir` or
-  copy keeps its own status.
-- The verify takes a staged bundle or an extracted package. `DIR` holds those two entries and nothing
-  else, with no link. Every text is the root's byte for byte.
+- It refuses before writing when the root has no licence text or a link under `licenses/`, or a missing,
+  empty or linked `provenance.txt`. It never reuses an existing `DIR`.
+- The verify takes a staged bundle or an extracted package. `DIR` holds only those two entries and no
+  link. Every text is the root's, byte for byte.
 - `ort_amdgpu_ep_root` is `ORT_AMDGPU_EP_ROOT`, or the image's prefix when that is unset or empty.
 
-A native AMD package uses the AMD pair above instead. It reads the same layout and adds the module
+A native AMD package uses the AMD pair above instead. It adds the module
 and containment checks. [linux-build-basics.md](linux-build-basics.md#onnx-runtime-providers-and-host-sdk-paths)
-says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. Neither helper proves what the module
-links; the texts are what its build recorded.
+says which helper a package calls. `python-app-bundle.sh` stages these texts for a ROCm bundle. The texts are what the module's build recorded.
 
 ### GPU runtime provenance
 
@@ -458,8 +419,8 @@ last copy, once per enabled stack. It writes `/usr/share/doc/kataglyphis-gpu-run
 - `notices.tsv` and `notices/<package>/`: a copy of each licence, EULA, notice and copyright file
   the packages own, with its hash.
 - `debs.tsv`: the SHA256 of each package's `.deb`. The GPU layer records it while the vendor's
-  index is still there. Both GPU Dockerfiles run
-  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) before they drop the repos,
+  index is still there. Both GPU stages run
+  [`gpu_vendor_debs.py`](../linux/scripts/06-packaging/gpu_vendor_debs.py) before their repos go,
   bound alone. It takes the hash from the signed index that apt checked the download against. A
   package dpkg installed from a staged file, such as the TensorRT local repo, takes that file's hash.
   A package with neither fails the RUN. So do two indexes that disagree.
@@ -531,18 +492,18 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | Ubuntu | 26.04 | [ubuntu.com](https://ubuntu.com/) | GPLv2 / various (individual packages) |
-| CMake | 4.5.1 | [cmake.org](https://cmake.org/) | BSD 3-Clause |
-| Node.js | 26.14.0 | [nodejs.org](https://nodejs.org/) | MIT |
-| uv | 0.13.13 | [github.com/astral-sh/uv](https://github.com/astral-sh/uv) | Apache 2.0 / MIT |
-| Vulkan SDK | 1.4.363.1 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 |
+| CMake | 4.5.2 | [cmake.org](https://cmake.org/) | BSD 3-Clause |
+| Node.js | 26.15.1 | [nodejs.org](https://nodejs.org/) | MIT |
+| uv | 0.14.0 | [github.com/astral-sh/uv](https://github.com/astral-sh/uv) | Apache 2.0 / MIT |
+| Vulkan SDK | 1.4.370.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 |
 
 ### Compiler Toolchain (`Dockerfile.toolchain`)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | GCC (host + cross) | 16.2.0 | [gcc.gnu.org](https://gcc.gnu.org/) | GPLv3+ with GCC Runtime Library Exception |
-| LLVM / Clang | 23.1.7 | [llvm.org](https://llvm.org/) | Apache 2.0 with LLVM Exceptions |
-| Python | 3.15.2 | [python.org](https://python.org/) | PSF License |
+| LLVM / Clang | 23.1.8 | [llvm.org](https://llvm.org/) | Apache 2.0 with LLVM Exceptions |
+| Python | 3.15.3 | [python.org](https://python.org/) | PSF License |
 | Rust toolchain | latest stable | [rust-lang.org](https://rust-lang.org/) | MIT / Apache 2.0 |
 
 ### SDK Layer (`Dockerfile.sdk`)
@@ -555,35 +516,38 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT |
+| ONNX Runtime | v1.32.0 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT; parts Apache 2.0, BSD, MPL-2.0 |
 | oneDNN (libdnnl.so.3 beside the DNNL EP; amd64) | ONNX Runtime cmake/deps.txt | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
-| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT |
+| ONNX Runtime GenAI | v0.20.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
-| Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends) | 2.52.1.261105 | [softwarecenter.qualcomm.com](https://softwarecenter.qualcomm.com/) | Qualcomm AI Runtime Community License (object-code distribution as part of a product only) |
-| ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64) | 2.7.0 | [github.com/onnxruntime/onnxruntime-qnn](https://github.com/onnxruntime/onnxruntime-qnn) | MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses |
-| ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 6403f3cefe22c78313df90eca6b01fde54afa1ed | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |
-| OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64) | 2026.5.0 | [github.com/openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Apache 2.0; its third-party texts ship in /opt/openvino/licenses |
+| Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends) | 2.53.0.261127 | [softwarecenter.qualcomm.com](https://softwarecenter.qualcomm.com/) | Qualcomm AI Runtime Community License (object-code distribution as part of a product only) |
+| ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64) | 2.9.0 | [github.com/onnxruntime/onnxruntime-qnn](https://github.com/onnxruntime/onnxruntime-qnn) | MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses |
+| ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 8b41c41d6d40fbfff475048c787aa98820237f2a | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |
+| OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64) | 2026.5.1 | [github.com/openvinotoolkit/openvino](https://github.com/openvinotoolkit/openvino) | Apache 2.0; its third-party texts ship in /opt/openvino/licenses |
 | ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64) | 1.9.0 | [github.com/onnxruntime/onnxruntime-ep-openvino](https://github.com/onnxruntime/onnxruntime-ep-openvino) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-openvino/licenses |
-| Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
+| SpacemiT's ONNX Runtime plugin EP (/usr/local/lib/onnxruntime-ep-spacemit; riscv64) | 0d2b4f00c76037bc94d0fe1eb2eefaf14f5cb3ed | [github.com/spacemit-com/spacemit-ep](https://github.com/spacemit-com/spacemit-ep) | MIT, Apache 2.0, BSL 1.0; texts beside it |
+| SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64) | — | [github.com/spacemit-com/spine-runtime](https://github.com/spacemit-com/spine-runtime) | MIT, with mimalloc |
+| Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.18.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64) | 1.39.1 | [github.com/intel/linux-npu-driver](https://github.com/intel/linux-npu-driver) | MIT (driver); Apache 2.0 (compiler) |
-| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
-| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
-| GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
+| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
+| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
+| GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
 | librice / rice-proto (webrtcbin2) | v0.4.3 | [github.com/ystreet/librice](https://github.com/ystreet/librice) | Apache 2.0 |
-| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
+| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
 | FFmpeg codec libraries (x264, x265, libvpx, aom, dav1d, SVT-AV1, opus, LAME, vorbis, libass, twolame) | Ubuntu apt | [ffmpeg.org/legal.html](https://ffmpeg.org/legal.html) | GPL / LGPL / various |
 | VVdeC (VVC/H.266 decoder) | v3.3.0 | [github.com/fraunhoferhhi/vvdec](https://github.com/fraunhoferhhi/vvdec) | BSD-3-Clause-Clear |
 | ArmNN (arm64) | v26.12 | [github.com/ARM-software/armnn](https://github.com/ARM-software/armnn) | MIT |
 | Arm Compute Library (arm64) | v53.3.3 | [github.com/ARM-software/ComputeLibrary](https://github.com/ARM-software/ComputeLibrary) | MIT |
+| llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64) | e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; texts in /opt/llama-cpp/licenses |
 | libcamera | v0.8.0 | [libcamera.org](https://libcamera.org/) | LGPLv2.1+ |
 | Abseil | 20260817.0 | [github.com/abseil/abseil-cpp](https://github.com/abseil/abseil-cpp) | Apache 2.0 |
 | FreeType | 2.15.0 | [freetype.org](https://freetype.org/) | GPLv2 / FTL |
 | nv-codec-headers | n13.1.15.0 | [git.videolan.org/git/ffmpeg/nv-codec-headers.git](https://git.videolan.org/git/ffmpeg/nv-codec-headers.git) | MIT |
 | GObject-Introspection | 1.86.0 | [gitlab.gnome.org/GNOME/gobject-introspection](https://gitlab.gnome.org/GNOME/gobject-introspection) | LGPLv2+ |
-| IREE | v3.14.0 | [iree.dev](https://iree.dev/) | Apache 2.0 with LLVM Exception |
-| PyAV | 19.0.2 | [github.com/PyAV-Org/PyAV](https://github.com/PyAV-Org/PyAV) | BSD 3-Clause |
+| IREE | v3.15.0 | [iree.dev](https://iree.dev/) | Apache 2.0 with LLVM Exception |
+| PyAV | 19.1.0 | [github.com/PyAV-Org/PyAV](https://github.com/PyAV-Org/PyAV) | BSD 3-Clause |
 
 ### Android Layer (`Dockerfile.android`)
 
@@ -600,7 +564,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| CUDA Toolkit | 13.5.0 | [developer.nvidia.com/cuda-toolkit](https://developer.nvidia.com/cuda-toolkit) | NVIDIA EULA |
+| CUDA Toolkit | 13.5.1 | [developer.nvidia.com/cuda-toolkit](https://developer.nvidia.com/cuda-toolkit) | NVIDIA EULA |
 | cuDNN | 9.29.0.40 | [developer.nvidia.com/cudnn](https://developer.nvidia.com/cudnn) | NVIDIA cuDNN EULA |
 | TensorRT | 11.5.0.63 | [developer.nvidia.com/tensorrt](https://developer.nvidia.com/tensorrt) | NVIDIA TensorRT EULA |
 
@@ -608,8 +572,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| DeepStream runtime (NVIDIA's prebuilt deepstream-binaries-x86 .deb: nvvideoconvert, nvv4l2decoder, the tiler, libnvbufsurface and the nvds libraries) | 9.1.0 | [github.com/NVIDIA/DeepStream/releases/tag/v9.1.0](https://github.com/NVIDIA/DeepStream/releases/tag/v9.1.0) | NVIDIA SDK License Agreement + DeepStream supplement (LicenseAgreement.pdf, shipped in the tree) |
-| DeepStream sources (gst-plugins, gst-utils, utils; built against /opt/gstreamer) | 9.1.0 | [github.com/NVIDIA/DeepStream](https://github.com/NVIDIA/DeepStream) | Apache 2.0 |
+| DeepStream runtime (NVIDIA's prebuilt deepstream-binaries-x86 .deb: nvvideoconvert, nvv4l2decoder, the tiler, libnvbufsurface and the nvds libraries) | 9.2.0 | [github.com/NVIDIA/DeepStream/releases/tag/v9.1.0](https://github.com/NVIDIA/DeepStream/releases/tag/v9.1.0) | NVIDIA SDK License Agreement + DeepStream supplement (LicenseAgreement.pdf, shipped in the tree) |
+| DeepStream sources (gst-plugins, gst-utils, utils; built against /opt/gstreamer) | 9.2.0 | [github.com/NVIDIA/DeepStream](https://github.com/NVIDIA/DeepStream) | Apache 2.0 |
 | TensorRT 10 (DeepStream's private copy beside TENSORRT_VERSION) | 10.16.1.11 | [developer.nvidia.com/tensorrt](https://developer.nvidia.com/tensorrt) | NVIDIA TensorRT EULA |
 | civetweb (nvds_rest_server) | v1.16 | [github.com/civetweb/civetweb](https://github.com/civetweb/civetweb) | MIT |
 | prometheus-cpp (nvds_rest_server) | v1.2.4 | [github.com/jupp0r/prometheus-cpp](https://github.com/jupp0r/prometheus-cpp) | MIT |
@@ -645,38 +609,39 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| PyTorch | v2.15.0 | [pytorch.org](https://pytorch.org/) | BSD-3-Clause |
+| PyTorch | v2.16.0 | [pytorch.org](https://pytorch.org/) | BSD-3-Clause |
 | TorchVision | v0.29.2 | [github.com/pytorch/vision](https://github.com/pytorch/vision) | BSD-3-Clause |
-| Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
-| flet-cli (`flet-build`, amd64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
-| Flet desktop and web client (built from client/, amd64 and arm64) | 1.1.4 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| Flutter SDK | 3.50.4 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
+| Flutter SDK (riscv64, main) | d2ed487e5b1552fb14459160f83229151411779a | [github.com/flutter/flutter](https://github.com/flutter/flutter) | BSD 3-Clause |
+| flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
+| Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
-| Flet's CPython for Android (amd64 image) | 3.14.10 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
+| Flet's CPython for Android (amd64 image) | 3.14.11 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
 | libffi (CPython for Android build) | libffi-3.4.4-3 | [sourceware.org/libffi](https://sourceware.org/libffi/) | MIT |
 | SQLite (CPython for Android build) | sqlite-3.45.3-3 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | xz / liblzma (CPython for Android build) | xz-5.4.6-1 | [tukaani.org/xz](https://tukaani.org/xz/) | 0BSD (liblzma; the xz tools are not built) |
 | OpenSSL (CPython for Android build) | openssl-3.0.15-4 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
-| dart-bridge for Android (amd64 image) | 1.11.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
-| python-build-standalone CPython (flet-build's host Python, amd64) | 20261026 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
+| dart-bridge for Android (amd64 image) | 1.12.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
+| python-build-standalone CPython (flet-build's host Python, amd64) | 20261215 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
 
 ### Test runtimes (`Dockerfile.package`)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Chrome for Testing (amd64, arm64) | 158.0.8127.107 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | Google Chrome Terms of Service (the zip's ABOUT names chrome://terms); Chromium's notices at chrome://credits |
-| chromedriver (amd64, arm64) | 158.0.8127.107 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | BSD 3-Clause (LICENSE.chromedriver and THIRD_PARTY_NOTICES.chromedriver in the zip) |
+| Chrome for Testing (amd64, arm64) | 159.0.8154.112 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | Google Chrome Terms of Service (the zip's ABOUT names chrome://terms); Chromium's notices at chrome://credits |
+| chromedriver (amd64, arm64) | 159.0.8154.112 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | BSD 3-Clause (LICENSE.chromedriver and THIRD_PARTY_NOTICES.chromedriver in the zip) |
 | Android Emulator (amd64) | 37.2.12 | [developer.android.com/studio/run/emulator](https://developer.android.com/studio/run/emulator) | Android SDK License; Apache 2.0 (LICENSE), a QEMU derivative (GPLv2), per-component NOTICE.csv |
 | Android 15 (API 35) system image, Google APIs x86_64 (amd64) | 9 | [developer.android.com/studio/run/managing-avds](https://developer.android.com/studio/run/managing-avds) | Android SDK License; AOSP components under their own licences (NOTICE.txt in the image), the kernel GPLv2 |
-| Slang (`slangc`; riscv64 built from source) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
+| Slang (`slangc`; riscv64 built from source) | 2026.24.2 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
 | googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
 | espup (`/opt/esp32`, amd64, arm64) | v0.19.0 | [github.com/esp-rs/espup](https://github.com/esp-rs/espup) | MIT or Apache 2.0 |
-| espflash (`/opt/esp32/bin`, amd64, arm64) | v4.6.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |
+| espflash (`/opt/esp32/bin`, amd64, arm64) | v4.7.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |
 | Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) | 1.100.0.0 | [github.com/esp-rs/rust-build](https://github.com/esp-rs/rust-build) | Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception |
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
-| cargo-expand | 1.0.129 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
-| cxxbridge (crate cxxbridge-cmd) | 1.0.205 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
+| cargo-expand | 1.0.131 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
 | mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64) | Ubuntu apt | [www.mingw-w64.org](https://www.mingw-w64.org/) | GCC: GPLv3+ with the GCC runtime exception; mingw-w64 runtime: ZPL 2.1 and public domain |
@@ -690,21 +655,21 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
 | brotli (`/opt/venv`, fontTools' WOFF2 codec) | 1.2.1 | [github.com/google/brotli](https://github.com/google/brotli) | MIT |
 | patchelf (`/opt/venv`, auditwheel's dependency) | 0.19.3.0 | [github.com/NixOS/patchelf](https://github.com/NixOS/patchelf) | GPLv3+ |
-| Playwright for Python (`/opt/venv`, amd64, arm64) | 1.65.3 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
-| Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1572 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
-| GenieX CLI (Linux arm64 CPU build) | 0.12.2 | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
+| Playwright for Python (`/opt/venv`, amd64, arm64) | 1.66.1 | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
+| Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64) | 1589 | [github.com/microsoft/playwright/tree/main/browser_patches/firefox](https://github.com/microsoft/playwright/tree/main/browser_patches/firefox) | MPL 2.0, with Playwright's patches |
+| GenieX CLI (Linux arm64 CPU build) | 0.14.0 | [github.com/qualcomm/GenieX](https://github.com/qualcomm/GenieX) | BSD 3-Clause |
 
 ### LLM Stack (`llm-stack/Dockerfile`)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Ollama | 0.40.21 | [github.com/ollama/ollama](https://github.com/ollama/ollama) | MIT |
+| Ollama | 0.40.26 | [github.com/ollama/ollama](https://github.com/ollama/ollama) | MIT |
 
 ### Build Tooling (build-time only, not in runtime images)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| dartdoc (on-demand API documentation tool) | 9.0.11 | [github.com/dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | BSD 3-Clause |
+| dartdoc (on-demand API documentation tool) | 10.0.0 | [github.com/dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | BSD 3-Clause |
 | Emscripten / emsdk (ONNX Runtime WASM build) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA |
 | ccache | Ubuntu apt | [ccache.dev](https://ccache.dev/) | GPLv3+ |
 | sccache | Ubuntu apt | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
@@ -732,29 +697,29 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | Windows Server Core | 2025 | [www.microsoft.com](https://www.microsoft.com/) | Microsoft EULA |
 | Visual Studio Build Tools | 18 | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Microsoft EULA |
-| Python (source-built, ClangCL) | 3.15.2 | [python.org](https://python.org/) | PSF License |
+| Python (source-built, ClangCL) | 3.15.3 | [python.org](https://python.org/) | PSF License |
 | CPython bundled externals (OpenSSL, SQLite, libffi, xz, bzip2, zlib, tcl/tk, expat, mpdecimal) | bundled with Python | [github.com/python/cpython-source-deps](https://github.com/python/cpython-source-deps) | various (Apache 2.0, MIT, PD, …) |
-| CMake | 4.5.1 | [cmake.org](https://cmake.org/) | BSD 3-Clause |
-| Vulkan SDK | 1.4.363.1 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 |
+| CMake | 4.5.2 | [cmake.org](https://cmake.org/) | BSD 3-Clause |
+| Vulkan SDK | 1.4.370.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 |
 | Rust toolchain | latest stable | [rust-lang.org](https://rust-lang.org/) | MIT / Apache 2.0 |
 | WiX Toolset | latest | [wixtoolset.org](https://wixtoolset.org/) | MS-RL |
-| Flutter SDK | 3.50.2 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
+| Flutter SDK | 3.50.4 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
 
 ### GPU Layer
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| CUDA | 13.5.0 | [developer.nvidia.com/cuda-toolkit](https://developer.nvidia.com/cuda-toolkit) | NVIDIA EULA |
+| CUDA | 13.5.1 | [developer.nvidia.com/cuda-toolkit](https://developer.nvidia.com/cuda-toolkit) | NVIDIA EULA |
 | cuDNN | 9.29.0.40 | [developer.nvidia.com/cudnn](https://developer.nvidia.com/cudnn) | NVIDIA cuDNN EULA |
 | TensorRT | 11.5.0.63 | [developer.nvidia.com/tensorrt](https://developer.nvidia.com/tensorrt) | NVIDIA TensorRT EULA |
-| ONNX Runtime plugin EP for NVIDIA TensorRT (onnxruntime_ep_tensorrt.dll, C:\runtime\lib\onnxruntime-ep-tensorrt; nvidia variant, amd64) | 6403f3cefe22c78313df90eca6b01fde54afa1ed | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in C:\runtime\lib\onnxruntime-ep-tensorrt\licenses |
+| ONNX Runtime plugin EP for NVIDIA TensorRT (onnxruntime_ep_tensorrt.dll, C:\runtime\lib\onnxruntime-ep-tensorrt; nvidia variant, amd64) | 8b41c41d6d40fbfff475048c787aa98820237f2a | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in C:\runtime\lib\onnxruntime-ep-tensorrt\licenses |
 | Protocol Buffers + utf8_range (static, in onnxruntime_ep_tensorrt.dll) | 21.12 | [github.com/protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | BSD 3-Clause + MIT (the bundled utf8_range) |
 | ONNX (static, in onnxruntime_ep_tensorrt.dll) | e709452ef2bbc1d113faf678c24e6d3467696e83 | [github.com/onnx/onnx](https://github.com/onnx/onnx) | Apache 2.0 |
 | Microsoft GSL (header-only, in onnxruntime_ep_tensorrt.dll) | 4.0.0 | [github.com/microsoft/GSL](https://github.com/microsoft/GSL) | MIT |
 | FlatBuffers (static, in onnxruntime_ep_tensorrt.dll) | 23.5.26 | [github.com/google/flatbuffers](https://github.com/google/flatbuffers) | Apache 2.0 |
 | AMD ROCm for Windows (TheRock tarball, C:\TheRock\build; rocm variant only) | 10.2.0 | [github.com/ROCm/TheRock](https://github.com/ROCm/TheRock) | per component: MIT (rocBLAS, hipBLASLt, MIOpen, rocFFT, rocRAND, rocSPARSE, hipcc, ...), BSD (rocSOLVER, hipCUB), Apache-2.0 (rocThrust, LLVM WITH LLVM-exception); the notices in share\doc ship with the tree. The HIP and OpenCL runtime DLLs carry no licence file and link AMD's prebuilt PAL: redistribution in a PUBLIC image is an owner decision |
-| Khronos Vulkan loader (LunarG VulkanRT Components: vulkan-1.dll in System32 on the rocm variant; the pinned copy and its licence in C:\vulkan-loader, on PATH in the default and nvidia images; the arm64 bundle's copy and licence in C:\runtime\lavapipe) | 1.4.363.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 (Khronos Vulkan-Loader) with MIT components (cJSON, Dave Gamble; joseph werle); VulkanRT-License.txt ships in C:\vulkan-loader |
-| Mesa lavapipe (the CPU Vulkan ICD: lvp_icd.x86_64/aarch64.json + vulkan_lvp.dll in C:\runtime\lavapipe; mmozeiko/build-mesa, SHA256-pinned) | 26.3.1 | [github.com/mmozeiko/build-mesa](https://github.com/mmozeiko/build-mesa) | MIT (Mesa 3D; the 7z carries no licence text, so this release repository and mesa3d.org are the pointer) |
+| Khronos Vulkan loader (LunarG VulkanRT Components: vulkan-1.dll in System32 on the rocm variant; the pinned copy and its licence in C:\vulkan-loader, on PATH in the default and nvidia images; the arm64 bundle's copy and licence in C:\runtime\lavapipe) | 1.4.370.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache 2.0 (Khronos Vulkan-Loader) with MIT components (cJSON, Dave Gamble; joseph werle); VulkanRT-License.txt ships in C:\vulkan-loader |
+| Mesa lavapipe (the CPU Vulkan ICD: lvp_icd.x86_64/aarch64.json + vulkan_lvp.dll in C:\runtime\lavapipe; mmozeiko/build-mesa, SHA256-pinned) | 26.3.3 | [github.com/mmozeiko/build-mesa](https://github.com/mmozeiko/build-mesa) | MIT (Mesa 3D; the 7z carries no licence text, so this release repository and mesa3d.org are the pointer) |
 | PyTorch + TorchVision for ROCm (built from upstream source against TheRock's ROCm 10.2.0 SDK, kernels for gfx1201, gfx1200 and gfx1036, on AMD's rocm[libraries] runtime; rocm variant only) | torch 2.15.0+rocm10.2.0 and torchvision 0.29.2+rocm10.2.0 from the v2.15.0 / v0.29.2 tags (commits pinned as TORCH_ROCM_WINDOWS_*_COMMIT), with AMD's rocm-sdk runtime and device wheels for gfx1201, gfx1200 and gfx1036 (URL + SHA256 pinned as TORCH_ROCM_WINDOWS_*) | [github.com/pytorch/pytorch](https://github.com/pytorch/pytorch) | BSD 3-Clause (PyTorch, TorchVision); the bundled ROCm runtime as above (MIT/BSD/Apache-2.0 plus the HIP runtime without a licence file) |
 | LiteRT Python (ai-edge-litert wheel: libLiteRt.dll, libLiteRtWebGpuAccelerator.dll and the _pywrap_* extensions, in the torch app venv on every amd64 variant: built from source for PYTHON_VERSION, CON91) | LITERT_VERSION from source for PYTHON_VERSION's cpXY (CON91); its libLiteRtWebGpuAccelerator.dll from the same-version PyPI wheel, pinned as LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256 | [github.com/google-ai-edge/LiteRT](https://github.com/google-ai-edge/LiteRT) | Apache 2.0 (the wheel's METADATA, and since 2.3.0 LiteRT's LICENSE in its dist-info; no NOTICE text). libLiteRtWebGpuAccelerator.dll is a closed Google binary: LiteRT's Apache-2.0 wrapper around ML Drift, which LiteRT's WORKSPACE declares with no public URL; it imports only system DLLs, so Dawn/Tint (BSD 3-Clause) are linked in statically |
 
@@ -762,47 +727,38 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
-| libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
+| libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause, ISC |
 | GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) | per wrap files | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ / GPL (x264) / BSD (openh264) |
-| GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
+| GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
 | Rust crates linked into gstrswebrtc.dll and gstrsrtp.dll (gstreamer-rs, gtk-rs-core, tokio, rustls, ring, …) | pinned by gst-plugins-rs's Cargo.lock at the GStreamer tag | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MIT / Apache 2.0 / ISC / BSD / Unicode-3.0 / CDLA-Permissive-2.0 (per crate, 337 crates on 2026-10-05) |
-| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT |
+| ONNX Runtime | v1.32.0 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT; parts Apache 2.0, BSD, MPL-2.0 |
 | XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64) | pinned by ONNX Runtime's cmake/deps.txt | [github.com/google/XNNPACK](https://github.com/google/XNNPACK) | BSD 3-Clause (XNNPACK) + BSD 2-Clause (pthreadpool) + MIT (FP16, FXdiv) |
 | oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64) | v3.0.1 | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; its LICENSE and THIRD-PARTY-PROGRAMS (Xbyak and others) ship in %ONNX_ROOT%\licenses\onednn and the wheel's ThirdPartyNotices.txt |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
-| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT |
-| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
-| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
+| ONNX Runtime GenAI | v0.20.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
+| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
+| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
-| LiteRT-LM | 0.20.1 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
-| Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE) | 1.4.0 | [github.com/google/highway](https://github.com/google/highway) | Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken) |
+| LiteRT-LM | 0.21.0 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
 | Apache TVM | v0.27.0 | [tvm.apache.org](https://tvm.apache.org/) | Apache 2.0 |
 | AMD AMF SDK headers (FFmpeg --enable-amf; rocm variant only) | v1.5.3 | [github.com/GPUOpen-LibrariesAndSDKs/AMF](https://github.com/GPUOpen-LibrariesAndSDKs/AMF) | MIT |
-| Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
-| Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only) | 1.4.363.1 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache-2.0 OR MIT (Vulkan-Headers; no election recorded, so both are listed) and MIT (SPIRV-Headers); glslc is build-time only |
-
-### LiteRT-LM GPU Backend
-
-| Software | Version | Repository | License |
-| --- | --- | --- | --- |
-| LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll) | 0.20.1 | [github.com/google-ai-edge/ml-drift](https://github.com/google-ai-edge/ml-drift) | Apache 2.0 (ML Drift, LiteRT and LiteRT-LM, all built from source at the commits LiteRT-LM's WORKSPACE pins) + BSD 3-Clause (statically linked protobuf; Dawn's headers) |
-| Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant) | as prebuilt in LiteRT-LM (sha256-pinned) | [dawn.googlesource.com/dawn](https://dawn.googlesource.com/dawn) | BSD 3-Clause (Dawn/Tint) + Apache 2.0 (statically linked abseil, SPIRV-Tools) |
-| DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only) | per LiteRT-LM WORKSPACE (sha256-pinned) | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM; the package's ReleaseNotes apply it to every file but d3d12shader.h, which is MIT and not shipped) + Microsoft Software License Terms (LICENSE-MS.txt is in the zip without naming the files it covers, so it is read as applying until reviewed); all three texts ship in C:\runtime\lib\litert-lm\licenses |
+| Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64) | 2.18.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
+| Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only) | 1.4.370.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache-2.0 OR MIT (Vulkan-Headers; no election recorded, so both are listed) and MIT (SPIRV-Headers); glslc is build-time only |
 
 ### ONNX Runtime WebGPU EP (rocm variant only)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Dawn WebGPU + Tint (statically linked into the chain onnxruntime.dll and onnxruntime_pybind11_state.pyd: C:\runtime\lib\onnxruntime-source and every chain onnxruntime wheel) | v20260916.214021 | [github.com/google/dawn](https://github.com/google/dawn) | BSD 3-Clause (Dawn/Tint; the text ships in the wheel's onnxruntime\ThirdPartyNotices.txt as ORT's own 'dawn' entry) + Apache 2.0 (SPIRV-Tools: Dawn configures it, and the header-only SPIRV-Headers, whenever DAWN_USE_BUILT_DXC is ON; listed until a link map shows the D3D12-only, SPIR-V-off build leaves it out). jinja2 and markupsafe (BSD 3-Clause) run at build time only, as Dawn's code generator, and are not shipped |
-| DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\capi of every chain wheel) | v1.10.2611 | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed, as for the LiteRT-LM copy); all three texts ship in C:\runtime\lib\onnxruntime-source\licenses\directx-shader-compiler and are appended to the wheel's onnxruntime\ThirdPartyNotices.txt |
+| Dawn WebGPU + Tint (statically linked into the chain onnxruntime.dll and onnxruntime_pybind11_state.pyd: C:\runtime\lib\onnxruntime-source and every chain onnxruntime wheel) | v20261013.193955 | [github.com/google/dawn](https://github.com/google/dawn) | BSD 3-Clause (Dawn/Tint; the text ships in the wheel's onnxruntime\ThirdPartyNotices.txt as ORT's own 'dawn' entry) + Apache 2.0 (SPIRV-Tools: Dawn configures it, and the header-only SPIRV-Headers, whenever DAWN_USE_BUILT_DXC is ON; listed until a link map shows the D3D12-only, SPIR-V-off build leaves it out). jinja2 and markupsafe (BSD 3-Clause) run at build time only, as Dawn's code generator, and are not shipped |
+| DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\capi of every chain wheel) | v1.10.2611 | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed); all three texts ship in C:\runtime\lib\onnxruntime-source\licenses\directx-shader-compiler and are appended to the wheel's onnxruntime\ThirdPartyNotices.txt |
 
 ### llama.cpp HIP and Vulkan (rocm variant only)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13043 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
-| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13043 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
+| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13722 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
+| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13722 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
 | LLVM OpenMP runtime (libomp.dll, bundled in both llama.cpp zips: CPU and Vulkan) | as bundled in the pinned llama.cpp zips (sha256-pinned; the two copies are byte-identical) | [github.com/llvm/llvm-project/tree/main/openmp](https://github.com/llvm/llvm-project/tree/main/openmp) | Apache 2.0 with LLVM Exceptions (older code also under the legacy NCSA/MIT terms); LICENSE-LLVM-OpenMP ships beside each copy, in C:\runtime\opt\llama.cpp-hip and C:\runtime\opt\llama.cpp-vulkan |
 
 ### MIGraphX + ORT plugin EP (rocm variant only)
@@ -815,7 +771,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | msgpack-c (header-only, in migraphx.dll) | 3.3.0 | [github.com/msgpack/msgpack-c](https://github.com/msgpack/msgpack-c) | Boost 1.0 (its bundled Boost Predef/Preprocessor too) |
 | SQLite amalgamation (static, in migraphx.dll) | 3500400 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | nlohmann/json (header-only, in migraphx.dll; TheRock's copy) | as shipped in TheRock | [github.com/nlohmann/json](https://github.com/nlohmann/json) | MIT (TheRock ships no licence file for it, so the header's own copyright + SPDX notice is staged instead) |
-| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
+| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
 | fmt (static, in migraphx-ep.dll) | 12.1.0 | [github.com/fmtlib/fmt](https://github.com/fmtlib/fmt) | MIT |
 | Microsoft GSL (header-only, in migraphx-ep.dll) | 4.2.1 | [github.com/microsoft/GSL](https://github.com/microsoft/GSL) | MIT |
 | range-v3 (header-only, in migraphx-ep.dll) | 0.12.0 | [github.com/ericniebler/range-v3](https://github.com/ericniebler/range-v3) | Boost 1.0 (its LICENSE.txt also carries the libc++ and SGI/HP notices of adapted code) |
@@ -831,7 +787,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Scoop package manager | latest | [scoop.sh](https://scoop.sh/) | Unlicense / MIT |
 | Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) | pinned in versions.env, each download SHA256-checked (windows/scripts/host/scoop-pins.json); OpenSSL's installers come through the asset mirror | [scoop.sh](https://scoop.sh/) | various (GPL, Apache 2.0, BSD, zlib) |
 | NSIS (C:\nsis: the final stage's pinned makensis, first on PATH; a setup built with it carries the stub of its compressor) | 3.13 | [nsis.sourceforge.io](https://nsis.sourceforge.io/) | zlib (NSIS and its zlib stub) + bzip2 1.0.6 (the bzip2 stub) + CPL-1.0 (the LZMA stub); COPYING ships in C:\nsis |
-| sccache (Windows lane) | 0.21.0 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
+| sccache (Windows lane) | 0.23.0 | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | vcpkg | master | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | MIT |
 | vcpkg packages (zlib, protobuf — linked into builds) | vcpkg baseline | [github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg) | Zlib / BSD 3-Clause |
 
@@ -843,7 +799,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | Ubuntu | 26.04 | [ubuntu.com](https://ubuntu.com/) | GPLv2 / various (individual packages) |
-| Pandoc | 3.14 | [github.com/jgm/pandoc](https://github.com/jgm/pandoc) | GPLv2+ |
+| Pandoc | 3.15 | [github.com/jgm/pandoc](https://github.com/jgm/pandoc) | GPLv2+ |
 | TeX Live (texlive-full) | Ubuntu apt | [tug.org/texlive](https://tug.org/texlive/) | Collection; per package LPPL / GPL / X11 / modified BSD |
 | Latin Modern fonts (lmodern) | Ubuntu apt | [www.gust.org.pl/projects/e-foundry/latin-modern](http://www.gust.org.pl/projects/e-foundry/latin-modern) | GUST Font License (LPPL-style) |
 | Ghostscript | Ubuntu apt | [www.ghostscript.com](https://www.ghostscript.com/) | AGPLv3+ |
@@ -854,7 +810,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | Python | Ubuntu apt (python3-full) | [python.org](https://python.org/) | PSF License |
-| uv | 0.13.13 | [github.com/astral-sh/uv](https://github.com/astral-sh/uv) | Apache 2.0 / MIT |
+| uv | 0.14.0 | [github.com/astral-sh/uv](https://github.com/astral-sh/uv) | Apache 2.0 / MIT |
 | Pygments | pinned by uv.lock | [pygments.org](https://pygments.org/) | BSD 2-Clause |
 
 ### Base Utilities (`third_party/DocumANTation/Dockerfile`)
@@ -892,8 +848,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Ruff | 0.17.7 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
-| ty | 0.0.115 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
+| Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
+| ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
@@ -943,21 +899,35 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** 16.2.0
 - Built unmodified from the GNU release tarball. The Runtime Library Exception covers programs COMPILED with GCC; it does not cover shipping GCC itself, which the runtime image does.
 
+### ONNX Runtime — Linux Images
+
+- **Licence:** MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception
+- **Source:** <https://github.com/microsoft/onnxruntime>
+- **Revision:** v1.32.0
+- cmake/deps.txt pins Eigen (MPL-2.0).
+
+### ONNX Runtime GenAI — Linux Images
+
+- **Licence:** MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)
+- **Source:** <https://github.com/microsoft/onnxruntime-genai>
+- **Revision:** v0.20.0
+- UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt.
+
 ### GStreamer — Linux Images
 
-- **Licence:** LGPL-2.0-or-later
+- **Licence:** LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND LGPL-2.0-only AND BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC AND Apache-2.0 AND LicenseRef-Ooura-Bessel
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
 - **Revision:** 1.29.2
 
 ### GStreamer Rust plugins (gst-plugins-rs) — Linux Images
 
-- **Licence:** MPL-2.0
+- **Licence:** MPL-2.0 AND MIT AND Apache-2.0 AND ISC AND CDLA-Permissive-2.0 AND Unicode-3.0 AND Unicode-DFS-2016 AND BSD-2-Clause-Views AND BSD-2-Clause AND BSD-3-Clause
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs>
 - **Revision:** 1.29.2
 
 ### FFmpeg — Linux Images
 
-- **Licence:** GPL-3.0-or-later
+- **Licence:** GPL-3.0-or-later AND IJG-short AND MIT AND ISC AND BSD-2-Clause AND BSD-3-Clause AND BSD-1-Clause AND Zlib AND BSL-1.0 AND LicenseRef-SoX
 - **Source:** <https://git.ffmpeg.org/ffmpeg.git>
 - **Revision:** n9.1
 - **Build configuration:** `--enable-gpl --enable-version3 --enable-libx264 --enable-libx265`
@@ -1013,12 +983,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://github.com/zeromq/libzmq>
 - **Revision:** 4.3.5
 
-### Flet desktop and web client (built from client/, amd64 and arm64) — Linux Images
+### Flet desktop and web client (built from client/) — Linux Images
 
 - **Licence:** Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0
 - **Source:** <https://pub.dev/>
 - **Revision:** —
-- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
 
 ### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
 
@@ -1087,7 +1057,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** MPL-2.0
 - **Source:** <https://github.com/microsoft/playwright>
-- **Revision:** 1.65.3
+- **Revision:** 1.66.1
 - browser_patches/firefox/UPSTREAM_CONFIG.sh at the release tag names the Firefox commit; the directory holds Playwright's patches on it.
 
 ### ccache — Linux Images
@@ -1120,29 +1090,34 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### GStreamer — Windows Image
 
-- **Licence:** LGPL-2.0-or-later
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
-- **Revision:** 1.29.2
-- **Patches applied:** `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`
+- **Licence, source and revision:** as [GStreamer — Linux Images](#gstreamer--linux-images)
+- **Patches applied:** `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`
 
 ### GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) — Windows Image
 
 - **Licence:** LGPL-2.0-or-later AND GPL-2.0-or-later AND BSD-2-Clause
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/tree/main/subprojects>
-- **Revision:** pinned by the GStreamer release's wrap files
-- x264 is GPL, so its presence is what makes this subproject set copyleft.
+- **Revision:** the release's wrap files
+- x264 is GPL and makes this set copyleft.
 
 ### GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) — Windows Image
 
-- **Licence:** MPL-2.0
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs>
-- **Revision:** 1.29.2
-- Built unmodified from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked).
+- **Licence, source and revision:** as [GStreamer Rust plugins (gst-plugins-rs) — Linux Images](#gstreamer-rust-plugins-gst-plugins-rs--linux-images)
+- Built from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked) and the three patches of windows/scripts/patches/gst-plugins-rs.
+
+### ONNX Runtime — Windows Image
+
+- **Licence, source and revision:** as [ONNX Runtime — Linux Images](#onnx-runtime--linux-images)
+- cmake/deps.txt pins Eigen (MPL-2.0).
+
+### ONNX Runtime GenAI — Windows Image
+
+- **Licence, source and revision:** as [ONNX Runtime GenAI — Linux Images](#onnx-runtime-genai--linux-images)
+- UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt.
 
 ### FFmpeg — Windows Image
 
-- **Licence:** GPL-3.0-or-later
-- **Source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
+- **Licence, source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
 - **Patches applied:** `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`
 
 ### Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) — Windows Image
@@ -1170,7 +1145,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** GPL-2.0-or-later
 - **Source:** <https://github.com/jgm/pandoc>
-- **Revision:** 3.14
+- **Revision:** 3.15
 
 ### TeX Live (texlive-full) — Documentation Image
 
@@ -1226,7 +1201,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 This project patches the following upstreams before redistributing them. Both the Apache-2.0 and the GPL families require that modification be stated.
 
 - **MIGraphX — Linux Images** — The prepared Linux source build preserves negative zero-padding semantics and selects the pinned interpreter, paired Python config and extension ABI. Patches: `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `linux/scripts/patches/migraphx/002-select-pinned-python.patch`.
-- **GStreamer — Windows Image** — The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`.
+- **GStreamer — Windows Image** — The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`.
 - **FFmpeg — Windows Image** — The Windows build patches configure to allow MSYS2 builds. Patches: `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`.
 
 Each patch is in this repository at the path shown, and travels with the corresponding source above.
@@ -1257,11 +1232,11 @@ Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 `licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
-because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, reached Bing's start page on
-2026-11-05. The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
+because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
+The owner approved the wording on 2026-11-23: it names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
-page the user accepts; a ZIP or MSIX only carries it, and whether a carried notice meets the terms'
-"agree to terms" condition is not settled by Microsoft's text. Downloading the runtime at install time
+page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
+that meets the "agree to terms" condition. Downloading the runtime at install time
 instead of shipping it avoids that question.
 
 - **CPack** (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both

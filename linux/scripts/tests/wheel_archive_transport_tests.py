@@ -8,7 +8,8 @@ import sys
 import tempfile
 from typing import Any
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 WORKER = r"""
 set -u
 WORK="$1" caller="$2" MODE="$3" context="$4" strict="$5"
@@ -60,45 +61,16 @@ printf 'TAIL:%s\n' "$status"
 
 
 def definitions(paths: dict[str, pathlib.Path]) -> str:
-    harness = ROOT / "linux/scripts/tests/test-harness.sh"
-    chunks = []
-    for leaf, name in [
-        ("litert-wheel.sh", "_litert_fix_pywrap_ext_name"),
-        ("repair-wheels.sh", "_repair_wheel_uv"),
-        ("repair-wheels.sh", "strip_cross_wheels"),
-    ]:
-        result = subprocess.run(
-            [
-                "/bin/bash",
-                "-c",
-                'source "$1"; t_fn_src "$2" "$3"',
-                "_",
-                str(harness),
-                str(paths[leaf]),
-                name,
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
+    chunks = [
+        bash_function(paths[leaf], name)
+        for leaf, name in (
+            ("litert-wheel.sh", "_litert_fix_pywrap_ext_name"),
+            ("repair-wheels.sh", "_repair_wheel_uv"),
+            ("repair-wheels.sh", "strip_cross_wheels"),
         )
-        chunks.append(result.stdout)
+    ]
     if "wheel_archive_run() {" in paths["common.sh"].read_text():
-        result = subprocess.run(
-            [
-                "/bin/bash",
-                "-c",
-                'source "$1"; t_fn_src "$2" wheel_archive_run',
-                "_",
-                str(harness),
-                str(paths["common.sh"]),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=5,
-        )
-        chunks.append(result.stdout)
+        chunks.append(bash_function(paths["common.sh"], "wheel_archive_run"))
     return "\n".join(chunks)
 
 

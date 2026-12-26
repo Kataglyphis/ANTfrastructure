@@ -174,5 +174,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
   "why": "the media smoke must check the plugin, not only define the check"
+ },
+ {
+  "id": "packaging.web-runtime-unreadable-fails",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  if [ -n \"${locked}\" ]; then fail ",
+  "replace": "  if [ -n \"${locked}\" ]; then pass ",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the smoke runs as root, so only the mode can show that the image's user is locked out"
  }
 ]

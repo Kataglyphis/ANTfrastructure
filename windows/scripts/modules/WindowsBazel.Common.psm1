@@ -114,34 +114,6 @@ function Assert-BazelActionCompiler {
     return $actions.Count
 }
 
-function Get-BazelRocmEnvScrub {
-    <#
-    .SYNOPSIS
-        rocm lane: name -> value ($null unsets) for env entries into the ROCm tree and HIP_PLATFORM, hiding TheRock from bazel.
-    #>
-    param([string]$GpuType, [Parameter(Mandatory)][System.Collections.IDictionary]$Environment)
-    $scrub = @{}
-    if ($GpuType -ne 'rocm') { return $scrub }
-    $norm = { param([string]$p) $p.Trim().Replace('/', '\').TrimEnd('\') }
-    $roots = @(foreach ($name in @($Environment.Keys)) {
-            $value = [string]$Environment[$name]
-            if ($name -in 'ROCM_PATH', 'HIP_PATH' -and $value.Trim()) { & $norm $value }
-        })
-    $inRocm = { param([string]$entry)
-        $e = & $norm $entry
-        foreach ($r in $roots) { if ($e -ieq $r -or $e.StartsWith("$r\", [StringComparison]::OrdinalIgnoreCase)) { return $true } }
-        return $false
-    }
-    foreach ($name in @($Environment.Keys)) {
-        if ($name -ieq 'HIP_PLATFORM') { $scrub[$name] = $null; continue }
-        $entries = @(([string]$Environment[$name]) -split ';')
-        $kept = @($entries | Where-Object { -not (& $inRocm $_) })
-        if ($kept.Count -eq $entries.Count) { continue }
-        $scrub[$name] = if (@($kept | Where-Object { $_.Trim() }).Count -eq 0) { $null } else { $kept -join ';' }
-    }
-    return $scrub
-}
-
 function Set-BazelProcessEnv {
     <#
     .SYNOPSIS
@@ -232,5 +204,5 @@ function Get-BazelRemoteCacheArg {
     return @("--remote_cache=$cache", '--remote_download_outputs=all')
 }
 
-Export-ModuleMember -Function Get-UrlWithRetry, Get-PinnedTool, Get-BazelPin, Get-BazelClangClArg, Assert-BazelActionCompiler, Get-BazelRocmEnvScrub,
+Export-ModuleMember -Function Get-UrlWithRetry, Get-PinnedTool, Get-BazelPin, Get-BazelClangClArg, Assert-BazelActionCompiler,
     Set-BazelProcessEnv, Invoke-BazelLogged, Get-TreeGb, Remove-BazelBuildTree, Get-BazelRemoteCacheArg

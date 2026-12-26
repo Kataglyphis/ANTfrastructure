@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 import verify_code_dupes as dupes
@@ -18,7 +19,7 @@ import verify_code_dupes as dupes
 gate_scope = dupes.gate_scope
 
 SCRIPT_PATHS = (":(glob)**/*.sh", ":(glob)**/*.ps1", ":(glob)**/*.psm1")
-SYNC_PREFIX = "  OK      "
+SYNC_PREFIX, DRIFT_PREFIX, MISSING_PREFIX = "  OK      ", "  DRIFTED ", "  MISSING "
 Overlap = tuple[int, int, dupes.Unit, dupes.Unit]
 
 
@@ -27,9 +28,17 @@ class HubReuseError(Exception):
 
 
 def _shared_check(root: Path, hub: Path) -> set[str]:
-    """Use the canonical drift gate before excluding declared, synchronized copies."""
+    """The declared copies to leave out; one that differs from this hub's is an error."""
+    synced, drifted, details = declared_copies(root, hub)
+    if drifted:
+        raise HubReuseError(f"shared-config check failed:\n{details}")
+    return synced
+
+
+def declared_copies(root: Path, hub: Path) -> tuple[set[str], set[str], str]:
+    """The canonical drift gate's answer: the copies equal to this hub's, those that differ, and its words."""
     if not (root / ".antfrastructure-shared.manifest").is_file():
-        return set()
+        return set(), set(), ""
     bash = hub / "shared/config/sync-shared-config.sh"
     pwsh = hub / "shared/config/Sync-SharedConfig.ps1"
     commands = (("bash", ["bash", str(bash), "--repo-root", str(root), "--check"]),
@@ -49,19 +58,21 @@ def _shared_check(root: Path, hub: Path) -> set[str]:
                                     encoding="utf-8", check=False)
         except OSError:
             continue
-        if result.returncode:
-            details = (result.stdout + result.stderr).strip()
+        details = (result.stdout + result.stderr).strip()
+        synced, drifted, missing = (_declared_paths(result.stdout, prefix)
+                                    for prefix in (SYNC_PREFIX, DRIFT_PREFIX, MISSING_PREFIX))
+        if missing or (result.returncode and not drifted):
             raise HubReuseError(f"shared-config check failed ({result.returncode}):\n{details}")
-        return _synced_paths(result.stdout)
+        return synced, drifted, details
     raise HubReuseError("the shared-config manifest needs bash or pwsh for drift validation")
 
 
-def _synced_paths(output: str) -> set[str]:
+def _declared_paths(output: str, prefix: str) -> set[str]:
     paths = set()
     for line in output.splitlines():
-        if not line.startswith(SYNC_PREFIX):
+        if not line.startswith(prefix):
             continue
-        rel = line[len(SYNC_PREFIX):].strip().replace("\\", "/")
+        rel = line[len(prefix):].strip().replace("\\", "/")
         parts = PurePosixPath(rel).parts
         if not rel or rel.startswith("/") or ".." in parts or re.match(r"^[A-Za-z]:", rel):
             raise HubReuseError(f"shared-config checker returned an unsafe path: {rel!r}")
@@ -69,8 +80,10 @@ def _synced_paths(output: str) -> set[str]:
     return paths
 
 
-def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
-    rels = gate_scope.tracked(root, SCRIPT_PATHS, exclude=tuple(dupes.SKIP_DIRS))
+def tracked_files(root: Path, synced: set[str], globs: tuple[str, ...],
+                  kind_of: Callable[[str], str | None]) -> list[tuple[Path, str]]:
+    """(path, kind) of the checkout's own tracked files; kind_of answers None for a name to leave out."""
+    rels = gate_scope.tracked(root, globs, exclude=tuple(dupes.SKIP_DIRS))
     files = []
     for rel in rels:
         parts = PurePosixPath(rel).parts
@@ -79,14 +92,23 @@ def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
         if any(marker.casefold() in parts[-1].casefold()
                for marker in dupes.SKIP_NAME_MARKERS):
             continue
-        kind = dupes.file_kind(parts[-1])
-        if kind not in ("shell", "ps"):
+        kind = kind_of(parts[-1])
+        if kind is None:
             continue
         path = root / rel
         if not path.resolve().is_relative_to(root):
             raise HubReuseError(f"tracked script resolves outside its checkout: {rel}")
         files.append((path, kind))
     return files
+
+
+def _script_kind(name: str) -> str | None:
+    kind = dupes.file_kind(name)
+    return kind if kind in ("shell", "ps") else None
+
+
+def _scripts(root: Path, synced: set[str]) -> list[tuple[Path, str]]:
+    return tracked_files(root, synced, SCRIPT_PATHS, _script_kind)
 
 
 def _matches(consumer: dupes.Owners, consumer_lines: dupes.UnitLines,

@@ -25,6 +25,7 @@ err() { printf 'ERR %s\n' "$*"; return 8; }
 is_dry_run() { [ "$policy" = dry ]; }
 _chain_runtime_lane_need_gb() { printf '%s' "$CROSS_RUNTIME_LANE_GB"; }
 _disk_guard_protected_slugs() { printf protected; }
+_disk_guard_host_free_gb() { printf '%s' "${HOST_DRIVE_GB:-}"; }
 _disk_guard_stage_tags() { printf tags; }
 _disk_guard_watch_loop() { printf 'WATCH %s\n' "$*" > "$fixture/watch"; }
 _disk_guard_reclaim_begin() { printf 'BEGIN\n'; }
@@ -82,6 +83,15 @@ _jobs() {
   out="$(RUNTIME_BUILD_JOBS="$3" TARGET_ARCHES="$4" t_run_fixture_worker "${WORK}/worker.sh" "${CORE}" "${CHAIN}" runtime 10 "$1" "$2" "${WORK}" 2>&1)"
   printf '%s' "${out##*JOBS=}"
 }
+# <Windows drive GB>: the gate's words at a need of 10 G with 20 G free in the guest.
+_gate_with_drive() { HOST_DRIVE_GB="$1" t_run_fixture_worker "${WORK}/worker.sh" "${CORE}" "${CHAIN}" runtime 10 20 normal "${WORK}" 2>&1; }
+t_case "the lane gate names a Windows drive with less than the need, and starts: the disk file may hold unused room"
+t_assert_contains "$(_gate_with_drive 9)" "the Windows drive below WSL has 9G free and this lane needs ~10G"
+t_assert_contains "$(_gate_with_drive 9)" "STATUS=0"
+for drive in '' 10; do
+  _gate_with_drive "${drive}" > "${WORK}/gate.txt"
+  t_assert_no_grep "${WORK}/gate.txt" "Windows drive" "'${drive}': none there, or enough"
+done
 t_case "RUNTIME_BUILD_JOBS: each build past the first needs another CROSS_DISK_GUARD_GB, so the free space sizes the builds"
 t_assert_eq "2 STATUS=0" "$(_jobs 20 normal 3 amd64,arm64,riscv64)" "20 G free: 10 for the lane, 10 for a second build, none left for a third"
 t_assert_eq "3 STATUS=0" "$(_jobs 30 normal 3 amd64,arm64,riscv64)"

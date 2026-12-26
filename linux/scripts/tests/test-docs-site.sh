@@ -319,7 +319,7 @@ t_assert_contains "$prepare" 'submodules: ${{ inputs.submodules }}'
 t_case "build-docs.yml: the live check runs after the publish, only when a live-url and isolated apps are given"
 live_job="$(_job live-check)"
 t_assert_contains "${live_job}" "    needs: publish"
-t_assert_contains "${live_job}" "if: inputs.live-url != '' && inputs.isolated-apps != ''"
+t_assert_contains "${live_job}" "!cancelled() && needs.publish.result == 'success' && inputs.live-url != '' && inputs.isolated-apps != ''"
 # shellcheck disable=SC2016
 t_assert_contains "${live_job}" 'name: docs-site-${{ inputs.site-name }}'
 t_assert_contains "${live_job}" "extra-args: -e DOCS_LIVE_URL -e DOCS_ISOLATED_APPS"

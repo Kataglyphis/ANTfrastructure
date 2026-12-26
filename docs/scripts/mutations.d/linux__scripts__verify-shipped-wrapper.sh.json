@@ -6,5 +6,21 @@
   "replace": "    if false; then\n",
   "test": "bash linux/scripts/tests/test-verify-shipped-wrapper.sh",
   "why": "a libavcodec cut short in extraction has no section table, so it would read as stripped; does not prove the strip of any other library"
+ },
+ {
+  "id": "runtime-gates.cleanup-ignores-term",
+  "target": "linux/scripts/verify-shipped-wrapper.sh",
+  "find": "trap 'trap \"\" TERM; ",
+  "replace": "trap '",
+  "test": "bash linux/scripts/tests/test-verify-shipped-wrapper.sh",
+  "why": "a TERM during the cleanup left the created container behind"
+ },
+ {
+  "id": "runtime-gates.cleanup-drops-the-extraction",
+  "target": "linux/scripts/verify-shipped-wrapper.sh",
+  "find": " \"${_xdir:-}\"; [ -n",
+  "replace": "; [ -n",
+  "test": "bash linux/scripts/tests/test-verify-shipped-wrapper.sh",
+  "why": "a gate that is stopped while it extracts left the file in TMPDIR"
  }
 ]

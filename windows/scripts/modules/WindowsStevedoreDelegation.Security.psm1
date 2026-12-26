@@ -259,4 +259,11 @@ function Read-DelegatedMaintenanceManifest {
     return $manifest
 }
 
+function Register-DelegatedMaintenanceTask {
+    param($Folder, [string]$Name, $Definition, [string]$Sddl, [int]$Flags = 18)
+    $task = $Folder.RegisterTaskDefinition($Name, $Definition, $Flags, 'SYSTEM', $null, 5, $Sddl)
+    $task.SetSecurityDescriptor($Sddl, 16)
+    return $task
+}
+
 Export-ModuleMember -Function *-DelegatedMaintenance*

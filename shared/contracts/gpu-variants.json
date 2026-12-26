@@ -1,0 +1,11 @@
+{
+ "_comment": "The GPU variants the family's images can build packages for. Each repository names the ones it ships. Read it with shared/python/gpu_variants.py, linux/scripts/lib/gpu-variants.sh or WindowsGpuVariants.Common.",
+ "schema_version": 1,
+ "variants": [
+  {"platform": "linux", "arch": "x64", "vendor": "nvidia", "image_tag": "latest-nvidia", "provider": "cuda"},
+  {"platform": "linux", "arch": "arm64", "vendor": "nvidia", "image_tag": "latest-nvidia", "provider": "cuda"},
+  {"platform": "linux", "arch": "x64", "vendor": "amd", "image_tag": "latest-rocm", "provider": "migraphx"},
+  {"platform": "windows", "arch": "x64", "vendor": "nvidia", "image_tag": "winamd64-nvidia", "provider": "cuda"},
+  {"platform": "windows", "arch": "x64", "vendor": "amd", "image_tag": "winamd64-rocm", "provider": "directml"}
+ ]
+}

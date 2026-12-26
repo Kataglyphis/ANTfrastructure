@@ -235,7 +235,7 @@ build_litert() {
     run_cmake_build_with_fallback "$(litert_build_subdir)" "${NPROC}"
 }
 
-# tensorflow/lite -> tflite/; since v2.3.0 a real tensorflow/lite holding only bazel BUILD files stands in its place.
+# The pip wheel script reads tensorflow/lite, which LiteRT keeps in tflite/; since v2.3.0 a real tensorflow/lite holding only bazel BUILD files stands in its place.
 _litert_link_tensorflow_lite() {
     local link="${LITERT_SRC}/tensorflow/lite" stray
     mkdir -p "${LITERT_SRC}/tensorflow"
@@ -247,12 +247,6 @@ _litert_link_tensorflow_lite() {
     ln -snf "${LITERT_SRC}/tflite" "${link}"
 }
 
-# The C API CMakeLists expects tensorflow/lite under TF_SOURCE_DIR, but LiteRT keeps it in tflite/.
-_tflite_c_prepare_symlink() {
-    info Creating tensorflow/lite symlink for C API build compatibility...
-    _litert_link_tensorflow_lite
-}
-
 _tflite_c_cmake_args() {
     local -n _tca_args="$1"
     _tca_args=(
@@ -260,7 +254,6 @@ _tflite_c_cmake_args() {
         "-DCMAKE_INSTALL_PREFIX=${LITERT_PREFIX}"
         "-DCMAKE_INSTALL_LIBDIR=lib"
         "-DTFLITE_C_BUILD_SHARED_LIBS=ON"
-        "-DTF_SOURCE_DIR=${LITERT_SRC}"
         "-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
         "-DCMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
     )
@@ -317,8 +310,6 @@ build_tflite_c_api() {
         return 0
     fi
 
-    _tflite_c_prepare_symlink
-
     local c_api_build="${LITERT_SRC}/tflite_c_build"
     mkdir -p "${c_api_build}"
     cd "${c_api_build}"
@@ -328,10 +319,7 @@ build_tflite_c_api() {
 
     info Configuring TFLite C API...
     info C API source: ${c_api_src}
-    info TF_SOURCE_DIR: ${LITERT_SRC}
-    info Expected tensorflow/lite at: ${LITERT_SRC}/tensorflow/lite
     info "TFLite C API CMake args: ${cmake_args[*]}"
-    ls -la "${LITERT_SRC}/tensorflow/lite" 2>/dev/null || warn tensorflow/lite symlink may not exist
 
     if ! cmake "${c_api_src}" "${cmake_args[@]}"; then
         err TFLite C API cmake configure failed!

@@ -83,6 +83,14 @@ function Install-CudaWindowsArm64Redist {
     Write-Host ("arm64 CUDA payload staged into {0} (lib\arm64, bin\arm64)" -f $CudaRoot)
 }
 
+# Fatal here: a missing header would fail downstream CUDA builds hours later.
+function Assert-CudaHeaders {
+    param([Parameter(Mandatory)][string]$IncludeDir)
+    $missing = 'cccl\cub\cub.cuh', 'nv\target', 'crt\host_config.h' | Where-Object { -not (Test-Path -LiteralPath "$IncludeDir\$_") }
+    if ($missing) { throw "The CUDA installer did not deliver $($missing -join ', ') under $IncludeDir" }
+    Write-Host 'CUDA headers verified present (CCCL, nv/target, crt/host_config.h).'
+}
+
 function Assert-CudnnInstallation {
     param([Parameter(Mandatory)][string]$Root)
     Write-Host 'Verifying cuDNN installation...'
@@ -166,17 +174,9 @@ Write-Host "Set CUDA_ROOT to: $effectiveCudaRoot"
 Get-ChildItem -Path "$effectiveCudaRoot\bin" -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { Write-Host "  CUDA bin: $_" }
 
 $cudaIncludeDir = "$effectiveCudaRoot\include"
-$ccclDir = Join-Path $cudaIncludeDir 'cccl'
-if (Test-Path (Join-Path $ccclDir 'cub\cub.cuh')) {
-    Write-Host 'CCCL headers verified present (cub/cub.cuh found).'
-} else {
-    # Fatal: CCCL is why NVIDIA's installer is used at all.
-    throw "CCCL cub/cub.cuh not found under $ccclDir -- the full CUDA installer did not deliver CCCL; downstream CUB/Thrust builds would fail hours later."
-}
+Assert-CudaHeaders -IncludeDir $cudaIncludeDir
 
-# A host-only stub only when the installer's nv/target.h is missing entirely.
-$nvDir = Join-Path $cudaIncludeDir 'nv'
-if (-not (Test-Path $nvDir)) { New-Item -Path $nvDir -ItemType Directory -Force | Out-Null }
+# A host-only stub for sources that include nv/target.h, which CUDA does not ship.
 $nvTargetLines = @(
     '#pragma once',
     '#define NV_IS_DEVICE 0',
@@ -189,21 +189,10 @@ $nvTargetLines = @(
     '#define NV_PROVIDES_SM_90 0',
     '#define NV_PROVIDES_SM_61 0'
 )
-foreach ($targetFile in @((Join-Path $nvDir 'target.h'), (Join-Path $nvDir 'target'))) {
-    if (-not (Test-Path $targetFile)) {
-        Set-Content -Path $targetFile -Value $nvTargetLines -Encoding ASCII
-        Write-Host "Created stub: $targetFile (host-only fallback)"
-    } else {
-        Write-Host "Using installer-provided: $targetFile"
-    }
-}
-
-# CRT stubs (only if missing -- full installer should have them)
-if (-not (Test-Path (Join-Path $cudaIncludeDir 'crt\host_config.h'))) {
-    $crtDir = Join-Path $cudaIncludeDir 'crt'
-    if (-not (Test-Path $crtDir)) { New-Item -Path $crtDir -ItemType Directory -Force | Out-Null }
-    Set-Content -Path (Join-Path $crtDir 'host_config.h') -Value '#pragma once' -Encoding ASCII
-    Write-Host 'Created stub: crt/host_config.h'
+$targetFile = Join-Path $cudaIncludeDir 'nv\target.h'
+if (-not (Test-Path $targetFile)) {
+    Set-Content -Path $targetFile -Value $nvTargetLines -Encoding ASCII
+    Write-Host "Created stub: $targetFile (host-only fallback)"
 }
 
 if ($TargetArch -ne 'amd64') {

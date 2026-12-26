@@ -64,10 +64,10 @@ function Invoke-OrtFixtureClone {
 
 function Get-OrtSourceFixtureRelease {
     return @(
-        @{ Version = '1.31.1'; VersionFile = 'VERSION_NUMBER'; VersionKey = 'ONNXRUNTIME_VERSION'
-            Pin = 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'; Commit = '6af1a932e2286d5c58166085d24c68783033edee'; Stage = 'media-core-built-onnx' },
-        @{ Version = '0.19.0'; VersionFile = 'VERSION_INFO'; VersionKey = 'ONNXRUNTIME_GENAI_VERSION'
-            Pin = 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT'; Commit = 'd01b2441a72d4e3223415b9b08474c6e65fbc028'; Stage = 'media-core-built' }
+        @{ Version = '1.32.0'; VersionFile = 'VERSION_NUMBER'; VersionKey = 'ONNXRUNTIME_VERSION'
+            Pin = 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'; Commit = 'fab30a46491a40f5e4c968b80e8a59acbbb91b53'; Stage = 'media-core-built-onnx' },
+        @{ Version = '0.20.0'; VersionFile = 'VERSION_INFO'; VersionKey = 'ONNXRUNTIME_GENAI_VERSION'
+            Pin = 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT'; Commit = '68745efd083d0cb03b94e7c3f175a918abf428f6'; Stage = 'media-core-built' }
     )
 }
 

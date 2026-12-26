@@ -390,5 +390,13 @@
   "replace": "  if false; then\n    printf \"LINKED",
   "test": "bash linux/scripts/tests/test-ort-census.sh",
   "why": "the browser-private copy is registered for the browser alone; a library that resolves to it gets a foreign ORT"
+ },
+ {
+  "id": "lib.spacemit-ep-census-contract",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": " \\\n    'spacemit-ep|libonnxruntime_ep_spacemit.so|/usr/local/lib/onnxruntime-ep-spacemit/ort-provenance/spacemit-ep.json'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "an unregistered ORT consumer fails the census as UNREGISTERED"
  }
 ]

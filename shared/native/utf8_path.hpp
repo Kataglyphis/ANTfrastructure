@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(_WIN32)
@@ -43,6 +44,21 @@ inline auto utf8_bytes(const std::filesystem::path &path) -> std::vector<std::ui
     bytes.reserve(text.size());
     for (const auto unit : text) { bytes.push_back(static_cast<std::uint8_t>(unit)); }
     return bytes;
+}
+
+/// A path from UTF-8 text, such as GLFW, GLib or a flag gives; on Windows path(std::string) reads it as ANSI instead.
+inline auto path_from_utf8(std::string_view text) -> std::filesystem::path
+{
+#if defined(_WIN32)
+    // The STL throws on a byte that is no UTF-8, which aborts without exceptions; here it becomes U+FFFD.
+    const int length = static_cast<int>(text.size());
+    const int wide_length = ::MultiByteToWideChar(CP_UTF8, 0, text.data(), length, nullptr, 0);
+    std::wstring wide(static_cast<std::size_t>(wide_length), L'\0');
+    ::MultiByteToWideChar(CP_UTF8, 0, text.data(), length, wide.data(), wide_length);
+    return std::filesystem::path(wide);
+#else
+    return std::filesystem::path(text);
+#endif
 }
 
 /// The narrow name a char-only API opens, the ANSI code page on Windows; none when that code page cannot hold it.

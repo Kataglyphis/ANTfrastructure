@@ -17,7 +17,7 @@ import sys
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple, TypeVar
 
-from strict_json import load_path
+from mutation_manifest import load
 
 E = TypeVar("E", bound=Mapping[str, object])
 _COST_LINE = re.compile(
@@ -129,7 +129,7 @@ def table(seen: Mapping[str, Sequence[Cost]], commands: Iterable[str]) -> dict[s
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--from-log", action="append", required=True, help="a gate log holding cost lines (repeatable)")
-    ap.add_argument("--manifest", required=True, help="keep only the commands this manifest runs")
+    ap.add_argument("--manifest", required=True, help="keep only the commands this manifest runs: a file or the hub's folder")
     ap.add_argument("--write", required=True, help="the cost table to write")
     args = ap.parse_args()
     seen: dict[str, list[Cost]] = {}
@@ -137,7 +137,7 @@ def main() -> int:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for cmd, rows in read_cost_lines(fh).items():
                 seen.setdefault(cmd, []).extend(rows)
-    commands = {str(e["test"]) for e in load_path(args.manifest)}
+    commands = {str(e["test"]) for e in load(args.manifest)}
     rows = table(seen, commands)
     # LF on every host, or a refresh from a Windows clone rewrites every line of the committed table.
     with open(args.write, "w", encoding="utf-8", newline="\n") as fh:

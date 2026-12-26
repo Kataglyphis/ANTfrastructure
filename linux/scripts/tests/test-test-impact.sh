@@ -191,7 +191,7 @@ _section_budget() {
   t_case "RUN_TESTS_BUDGET runs the cheapest selected suites and names the ones left to CI"
   _fixture; _change linux/scripts/alpha.sh
   mkdir -p "${W}/docs/scripts"
-  cp "${TESTS_DIR}/../../../docs/scripts/"{mutation_shards,strict_json}.py "${W}/docs/scripts/"
+  cp "${TESTS_DIR}/../../../docs/scripts/"{mutation_shards,mutation_manifest,strict_json}.py "${W}/docs/scripts/"
   printf '{"bash linux/scripts/tests/test-a.sh": {"baseline": 30, "per_entry": 1}, "X=1 bash linux/scripts/tests/test-e.sh -k x": {"baseline": 4, "per_entry": 1}, "bash linux/scripts/tests/test-b.sh": {"baseline": 5, "per_entry": 1}}\n' \
     > "${W}/docs/scripts/mutation-costs.json"
   _run RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit RUN_TESTS_BUDGET=10

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.doxygen-project-version",
+  "target": "cmake/Doxyfile.base.in",
+  "find": "PROJECT_NUMBER      = \"@PROJECT_VERSION@\"\n",
+  "replace": "PROJECT_NUMBER      = 1.3\n",
+  "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
+  "why": "AccelerANTgine's documentation carried version 1.3 while the project stood at 0.0.5."
+ },
+ {
+  "id": "lib.doxygen-no-latex",
+  "target": "cmake/Doxyfile.base.in",
+  "find": "GENERATE_LATEX      = NO\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
+  "why": "LaTeX is on by default and costs a third of the run, for files nothing reads."
+ }
+]

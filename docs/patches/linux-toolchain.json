@@ -53,7 +53,7 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "llvm/llvm-project",
-  "change": "AArch64 isel abort at 256-bit llvmpipe vectors; nothing changed locally",
+  "change": "AArch64 isel abort at 256-bit llvmpipe vectors; no local fix, the width comes from entry 95",
   "paths": [
    "linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH"
   ],
@@ -64,64 +64,10 @@
    "refs": [],
    "note": "unreduced"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "capture the IR with `GALLIVM_DEBUG=dumpbc`, reproduce with `llc`",
+  "retired_by": "n/a: goes with entry 95, once Ubuntu ships Mesa 26.3",
+  "next": "drop with entry 95; capture the IR only if it aborts at the default width",
   "evidence": [
    "docs/upstream-patches-toolchain.md#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors"
-  ]
- },
- {
-  "id": "30",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "`-iwithsysroot` read as a preprocessor path",
-  "paths": [
-   "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch"
-  ],
-  "class": "required",
-  "importance": "every emcc compile is non-cacheable",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "mozilla/sccache#3119",
-     "upstream": "merged"
-    }
-   ],
-   "note": "not in our pin"
-  },
-  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
-  "next": "drop at the re-pin",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
-  ]
- },
- {
-  "id": "31",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "no colour flag on a plain `.s`",
-  "paths": [
-   "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch"
-  ],
-  "class": "required",
-  "importance": "every cold-cache emcc configure fails under `-Werror`",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "mozilla/sccache#3124",
-     "upstream": "merged"
-    }
-   ],
-   "note": "not in our pin"
-  },
-  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
-  "next": "drop at the re-pin",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
  },
  {
@@ -129,19 +75,21 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "mozilla/sccache",
-  "change": "emcc and em++ launcher detection",
+  "change": "three emcc fixes: version and environment in the key, separate settings",
   "paths": [
-   "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch"
+   "shared/upstream/sccache/patches/0001-emcc-version-in-key.patch",
+   "shared/upstream/sccache/patches/0002-emcc-separate-setting.patch",
+   "shared/upstream/sccache/patches/0003-emcc-env-in-key.patch"
   ],
   "class": "required",
-  "importance": "every em++ compile fails with `Compiler not supported`",
+  "importance": "an emsdk bump can hit old objects, and `-s NAME=VALUE` compiles go uncached",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "branches `detection-probe-env` and `emcc-support` on our sccache fork"
+   "state": "wont-file",
+   "refs": [{"ref": "mozilla/sccache#3308", "upstream": "closed"}, {"ref": "mozilla/sccache#3333", "upstream": "closed"}, {"ref": "mozilla/sccache#3334", "upstream": "closed"}],
+   "note": "too narrow for upstream"
   },
-  "retired_by": "SCCACHE_SOURCE_REV once both PRs merge",
-  "next": "the owner writes both PRs, the probe environment first",
+  "retired_by": "n/a: ours to keep",
+  "next": "re-apply at each sccache bump",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -182,15 +130,15 @@
   "paths": [
    "linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER"
   ],
-  "class": "policy",
+  "class": "workaround",
   "importance": "em++ compiles deadlock the jobserver",
   "status": {
    "state": "wont-file",
-   "refs": [],
-   "note": "our configuration"
+   "refs": [{"ref": "mozilla/sccache#3309", "upstream": "closed"}],
+   "note": "sccache set twice is our configuration"
   },
-  "retired_by": "n/a: our launcher setup, never retires",
-  "next": "a sentence in the emcc PR",
+  "retired_by": "n/a: the cause is ours",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -217,28 +165,6 @@
   },
   "retired_by": "SCCACHE_SOURCE_REV once #1102 is fixed",
   "next": "keep the probe",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
-  ]
- },
- {
-  "id": "36",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "cache-key suffix for module interface units",
-  "paths": [
-   "linux/scripts/01-core/sccache-module-buster.sh"
-  ],
-  "class": "workaround",
-  "importance": "a stale module object could be served; never reproduced",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "cause unproven"
-  },
-  "retired_by": "n/a: nothing to report upstream",
-  "next": "keep",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -271,55 +197,6 @@
   "next": "address feedback on #105 and #12491",
   "evidence": [
    "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
-  ]
- },
- {
-  "id": "38",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "LunarG Vulkan SDK",
-  "change": "compiler shims append `-Wno-error`",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir"
-  ],
-  "class": "workaround",
-  "importance": "GCC 16 warnings fail `-Werror` SDK components",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "SDK 1.4.363.1 on x86-64 with GCC 16.2.0: all 21 components build without them"
-  },
-  "retired_by": "n/a: the warnings are uncaptured",
-  "next": "remove the shims and let a chain build confirm",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
-  ]
- },
- {
-  "id": "39",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "KhronosGroup/SPIRV-Tools",
-  "change": "`-DSPIRV_WERROR=OFF`",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF"
-  ],
-  "class": "workaround",
-  "importance": "GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror`",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "KhronosGroup/SPIRV-Tools#6807",
-     "upstream": "merged"
-    }
-   ],
-   "note": "in SDK 1.4.363.0, at or below our pin"
-  },
-  "retired_by": "VULKAN_VERSION 1.4.363.0, already reached",
-  "next": "remove -DSPIRV_WERROR=OFF",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
  },
  {
@@ -366,10 +243,11 @@
      "ref": "SaschaWillems/VulkanCapsViewer#292",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the maintainer takes no PR written with closed AI models"
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "address review feedback",
+  "next": "wait for the maintainer; #292 was redone with an open-weight model",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -418,7 +296,7 @@
    "note": "the prompt is intended"
   },
   "retired_by": "n/a: the cause is ours",
-  "next": "pass `--skip-deps` instead",
+  "next": "pass `--skip-deps` instead, after adding the packages `install_vulkan_prereqs` lacks",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -442,9 +320,9 @@
      "upstream": "merged"
     }
    ],
-   "note": "unreleased"
+   "note": "in slang 2026.24.2"
   },
-  "retired_by": "SLANG_VERSION at the first release with `[vk::invariant]`",
+  "retired_by": "SLANG_VERSION 2026.24.2 or later",
   "next": "drop the pass once consumers use the attribute",
   "evidence": [
    "docs/upstream-patches-toolchain.md#44-slang-invariant-on-position"
@@ -473,27 +351,6 @@
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
   "next": "address review feedback",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#45-and-46-tvm"
-  ]
- },
- {
-  "id": "46",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "apache/tvm",
-  "change": "`cxxabi.h` shim prefers GCC's header",
-  "paths": [
-   "linux/scripts/05-frameworks/tvm-llvm-compat.sh::cxxabi"
-  ],
-  "class": "workaround",
-  "importance": "probably nothing; it may never fire",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local shim",
-  "next": "confirm it fires, or delete it",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]
@@ -601,7 +458,7 @@
      "upstream": "merged"
     }
    ],
-   "note": "not in stable; cherry-pick requested"
+   "note": "in the 3.52 beta, not in stable 3.50.4; cherry-pick requested"
   },
   "retired_by": "FLUTTER_VERSION at the first stable with #196451",
   "next": "drop after the stable bump",
@@ -619,7 +476,7 @@
    "linux/Dockerfile.toolchain::preserve-env"
   ],
   "class": "workaround",
-  "importance": "`sudo --preserve-env` misbehaves in the image",
+  "importance": "sudo-rs ignores a bare `--preserve-env` with a warning; the list form works",
   "status": {
    "state": "filed",
    "refs": [
@@ -630,7 +487,7 @@
    ]
   },
   "retired_by": "n/a: sudo-rs comes from Ubuntu, not a pin of ours",
-  "next": "re-test; at most a +1 on #1299",
+  "next": "drop the wrapper together with entry 43",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

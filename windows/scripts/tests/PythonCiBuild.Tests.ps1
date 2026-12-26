@@ -18,7 +18,7 @@ function script:New-CiBuildFixture([string]$Dir, [string]$Settings = '') {
     if ($Settings) { $files['repo/scripts/windows/python-ci.psd1'] = $Settings + "`r`n" }
     Write-TestFileTree -Root $Dir -Files $files
     foreach ($stub in @(@{ n = 'static'; p = 'PythonVersion, PackageName, RepoRoot, ExtraPaths, BanditExcludes' },
-            @{ n = 'packaging'; p = 'PythonVersion, RepoRoot, TargetArch, FreeThreadedWheel' },
+            @{ n = 'packaging'; p = 'PythonVersion, RepoRoot, TargetArch, FreeThreadedWheel, BinaryWheelSource' },
             @{ n = 'wheeltests'; p = 'PythonVersion, RepoRoot, TargetArch, FreeThreadedWheel' })) {
         $params = ($stub.p -split ', ' | ForEach-Object { "[string[]]`$$_" }) -join ', '
         Set-Content -LiteralPath (Join-Path $fake "$($stub.n).ps1") -Encoding utf8 -Value @(
@@ -52,7 +52,8 @@ Describe 'Invoke-PythonCiBuild.ps1' {
     It 'takes every value from python-ci.psd1: legs, a free-threaded leg''s extras, the static paths and the data locks' {
         Invoke-InTestDir { param($d)
             New-CiBuildFixture $d -Settings "@{ PackageName = 'demo_pkg'; PythonVersions = @('3.13', 'pinnedt'); FreeThreadedExtras = 'tests'; TestPaths = 'tests/unit, tests/integration'
-                ExtraPaths = @('bench', 'examples'); BanditExcludes = 'tests,vendor'; DataLocks = @('models/models.lock') }"
+                ExtraPaths = @('bench', 'examples'); BanditExcludes = 'tests,vendor'; DataLocks = @('models/models.lock')
+                BinaryWheelSource = 'checkout' }"
             $r = Invoke-CiBuildFixture -Dir $d
             Assert-Equal 0 $r.Code $r.Text
             $calls = $r.Calls -join '|'
@@ -61,13 +62,13 @@ Describe 'Invoke-PythonCiBuild.ps1' {
                     "uv venv --python 9.87t --clear $(Join-Path '<d>' '.venv-9.87t')|uv $($sync -f '--extra tests')",
                     'uv run pytest tests/unit tests/integration -v --cov=demo_pkg --cov-report=term-missing --cov-report=html:logs/test-results/coverage-html-9.87t',
                     'static BanditExcludes=tests,vendor ExtraPaths=bench+examples PackageName=demo_pkg RepoRoot=<d>',
-                    'packaging RepoRoot=<d>')) {
+                    'packaging BinaryWheelSource=checkout RepoRoot=<d>')) {
                 Assert-True $calls.Contains($want) "missing: $want"
             }
             $fetcher = [regex]::Escape((Join-Path (Get-RepoRoot) 'linux' 'scripts' 'lib' 'fetch-data-lock.py'))
             $lock = [regex]::Escape((Join-Path '<d>' 'models' 'models.lock'))
             Assert-Match "\|python -I $fetcher --lock $lock\|packaging " $calls 'the hub''s fetcher takes the lock before packaging'
-            Assert-Match '\|packaging RepoRoot=<d>\|wheeltests RepoRoot=<d>$' $calls 'the installed-wheel tests last, on what packaging left'
+            Assert-Match '\|packaging BinaryWheelSource=checkout RepoRoot=<d>\|wheeltests RepoRoot=<d>$' $calls 'the installed-wheel tests last, on what packaging left'
             Assert-Equal 2 @($r.Calls | Where-Object { $_ -match '^uv run pytest (?:.* )?-v --cov=' }).Count 'one pytest run per leg'
             Assert-Equal '' (@($r.Summary.failedSteps) -join ',') 'nothing failed'
         }
@@ -79,7 +80,7 @@ Describe 'Invoke-PythonCiBuild.ps1' {
             $r = Invoke-CiBuildFixture -Dir $d -Arguments @('-PackageName', 'other')
             Assert-Equal 0 $r.Code $r.Text
             Assert-Match 'uv run pytest -v --cov=other ' ($r.Calls -join '|')
-            Assert-Match '\|static PackageName=other RepoRoot=<d>\|' ($r.Calls -join '|')
+            Assert-Match '\|static PackageName=other RepoRoot=<d>\|packaging RepoRoot=<d>\|' ($r.Calls -join '|') 'an unset value keeps the child''s default'
             foreach ($bad in "@{ PackageNmae = 'x' }", "@{ RepoRoot = 'C:\elsewhere' }") {
                 Set-Content -LiteralPath (Join-Path $d 'repo' 'scripts' 'windows' 'python-ci.psd1') -Value $bad
                 $r = Invoke-CiBuildFixture -Dir $d
@@ -89,12 +90,17 @@ Describe 'Invoke-PythonCiBuild.ps1' {
         }
     }
 
-    It 'gates on a failed leg and on static analysis, but not on a demo or an experimental free-threaded leg' {
+    It 'gates on a failed leg and on static analysis, but not on the benchmarks or an experimental free-threaded leg' {
         Invoke-InTestDir { param($d)
             New-CiBuildFixture $d -Settings "@{ PythonVersions = 'pinned pinnedt' }"
-            $r = Invoke-CiBuildFixture -Dir $d -Fail 'report-9\.87t\.xml|bench/demo_cprofile'
+            $r = Invoke-CiBuildFixture -Dir $d
+            Assert-Match 'No bench/ directory; benchmark suite skipped' $r.Text
+            Assert-True (-not @($r.Calls -match 'bench')) 'nothing runs from a bench/ that is not there'
+            $null = New-Item -ItemType Directory -Path (Join-Path $d 'repo' 'bench')
+            $r = Invoke-CiBuildFixture -Dir $d -Fail 'report-9\.87t\.xml|bench/'
             Assert-Equal 0 $r.Code $r.Text
-            Assert-Match 'demo_cprofile\.py skipped \(exit 1\)' $r.Text
+            Assert-Equal 1 @($r.Calls -eq 'uv run pytest bench/').Count 'the whole folder, on the leg whose tests pass'
+            Assert-Match 'pytest bench/ exited 1; the Linux lane gates on it' $r.Text
             Assert-Match 'Python 9\.87t - Tests' $r.Text 'the experimental leg is reported'
             Assert-Equal 'demo-dist' ([regex]::Match(($r.Calls -join '|'), '--cov=([^ ]+)').Groups[1].Value) 'the package name from pyproject.toml'
             foreach ($case in @(@{ fail = 'report-9\.87\.xml'; step = 'Python 9.87 - Tests' }, @{ fail = '^static$'; step = 'Static Analysis' },

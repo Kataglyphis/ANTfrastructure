@@ -435,6 +435,10 @@ t_case "android-sdk.sh actually calls the helper"
 t_assert_ok grep -qx -e cross_ensure_installed_foreign_arch_sources \
   "${TESTS_DIR}/../02-toolchain/android-sdk.sh"
 
+t_case "android-sdk.sh names libc6:i386's own dependency in the same install"
+t_assert_ok grep -qE -e '^  libc6:i386 libc-gconv-modules-extra:i386 .*\\$' \
+  "${TESTS_DIR}/../02-toolchain/android-sdk.sh"
+
 # The per-arch file and mirror come from one table for both archive families.
 t_case "cross_apt_sources_file_for_arch names the file after the archive family"
 t_assert_eq "${_ENSURE_DIR}/ubuntu-ports-arm64.sources" "$(cross_apt_sources_file_for_arch arm64)"

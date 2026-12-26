@@ -39,6 +39,8 @@ copy_path() {
   mkdir -p "$(dirname "${dst}")"
   # -T: cp -a into an existing directory would nest instead of overlay.
   cp -aT "${src}" "${dst}"
+  # An npm package can carry files that only their owner may read, and the image's user is not root.
+  [ -L "${dst}" ] || chmod -R a+rX "${dst}"
 }
 
 copy_glob() {

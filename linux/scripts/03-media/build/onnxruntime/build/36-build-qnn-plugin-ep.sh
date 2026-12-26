@@ -98,18 +98,7 @@ qnnep_ort_core_archive() {
 qnnep_source_url() { printf 'https://github.com/onnxruntime/onnxruntime-qnn/archive/refs/tags/v%s.tar.gz' "$1"; }
 
 # <so>: every NEEDED name is the chain's, a QAIRT backend beside it or the target's C/C++ runtime; ldd cannot run a cross-built module.
-qnnep_closure_ok() {
-  local so="$1" rc=0 n
-  while IFS= read -r n; do
-    case "${n}" in
-      libonnxruntime*) [ -e "${QNNEP_ORT_DIR}/lib/${n}" ] || { printf 'ERROR: %s needs %s, which the chain prefix %s does not hold\n' "${so}" "${n}" "${QNNEP_ORT_DIR}" >&2; rc=1; } ;;
-      libQnn*) [ -e "${so%/*}/${n}" ] || { printf 'ERROR: %s needs %s, not staged beside it\n' "${so}" "${n}" >&2; rc=1; } ;;
-      libc.so* | libm.so* | libdl.so* | librt.so* | libpthread.so* | libgcc_s.so* | libstdc++.so* | libatomic.so* | ld-linux*) ;;
-      *) printf 'ERROR: %s needs %s, which is neither the chain, QAIRT nor the C/C++ runtime\n' "${so}" "${n}" >&2; rc=1 ;;
-    esac
-  done < <(readelf -d -W "${so}" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
-  return "${rc}"
-}
+qnnep_closure_ok() { plugin_ep_needed_ok "$1" "${QNNEP_ORT_DIR}" libQnn QAIRT; }
 
 # <so>: the two plugin exports and the NEEDED walk above.
 qnnep_verify_library() { plugin_ep_verify_library "$1" qnnep_closure_ok; }

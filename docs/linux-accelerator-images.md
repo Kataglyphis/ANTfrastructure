@@ -441,23 +441,24 @@ published `:latest-nvidia` passed as an image without TensorRT, and failed the S
 ## A card without a CUDA kernel
 
 `CUDA_ARCHITECTURES` decides which cards run; no PTX falls back, so any other card fails. ONNX
-Runtime still creates its CUDA session on such a card, and the first node then stops with
-`cudaErrorNoKernelImageForDevice`, too late for a caller to choose the CPU. So every consumer
-that creates a CUDA session first runs one kernel on the selected card: a 59-byte model with one
-float `Relu`, ONNX Runtime's own CUDA code rather than a vendor library that carries its own kernels.
+Runtime still creates its CUDA session there, and the first node then stops with
+`CUDA error: no kernel image is available for execution on the device`, too late to choose the CPU.
+So every consumer first runs one kernel on the selected card: a 59-byte model with one float `Relu`,
+ONNX Runtime's own CUDA code rather than a vendor library with its own kernels.
 
 | Consumer | Probe | On no kernel |
 | --- | --- | --- |
 | OxidANT | `crates/inference/src/person_detection/cuda_probe.rs` | `cuda` fails with `ProviderUnavailable`, `auto` moves on |
 | OrchestrANT | `orchestrant/yolo/cuda_probe.py` | `--device cuda` fails, `auto` moves on |
 | AccelerANTgine | `Src/cuda_probe.hpp` | `initialize` returns `ProviderUnavailable`; it has no `auto` |
-| OmniAccelerANT | through its OxidANT and AccelerANTgine pins | as those two |
+| OmniAccelerANT | through its OxidANT pin | as OxidANT |
 
 The failure names the card and its compute capability, read from the driver, and the way to the
-CPU. Only that error code stops anything: every other probe failure, such as no GPU or no CUDA
-library, is left to the real session to report. The behaviour needs no list of architectures, so
-it stays right when `CUDA_ARCHITECTURES` changes. Three languages keep three small copies, as they
-do for the MIGraphX probe, since no runtime code crosses them; the model bytes are:
+CPU. Only a missing kernel stops anything: the real session reports every other failure, such as no
+GPU or no CUDA library. The plugin's error lacks the name `cudaErrorNoKernelImageForDevice`, which the
+built-in provider wrote. [`ort-plugins.json`](../shared/contracts/ort-plugins.json) holds the texts to
+look for, which `lacks_cuda_kernel` in each `ort_plugin_eps` helper knows. The probe needs no list of
+architectures. Each language keeps its own copy; the model bytes are:
 
 ```text
 08083a330a0c0a0178120179220452656c751201705a0f0a0178120a0a08080112040a020801620f0a0179120a0a08080112040a0208014202100d
@@ -704,7 +705,7 @@ NVIDIA's SBSA container (`DEEPSTREAM_SBSA_IMAGE`, pinned by digest; read 2026-11
    unless a host injects NVDEC.
 6. The Jetson `.deb`'s files carry no RUNPATH (L4T puts its tegra dir on `ld.so.conf`) and NEED
    bare CUDA names (`libcufft.so`, `libcublas.so`, `libnppial.so`, `libnppist.so`); the build
-   stage sets `RUNPATH=$ORIGIN:…/deepstream-9.1/lib` on every file without one (`$ORIGIN` first:
+   stage sets `RUNPATH=$ORIGIN:…/deepstream-9.2/lib` on every file without one (`$ORIGIN` first:
    `libnvdsgst_deepstream_bins.so` NEEDs nine sibling plugins, as amd64's `-rpath=$ORIGIN` reaches)
    and rewrites each bare NEEDED to the SONAME of the CUDA dev link (`libcufft.so.12`,
    `libcublas.so.13`, …), read from the target view or, since the staged arm64 runtime holds only
@@ -725,10 +726,10 @@ licence the container carries beside them; the owner approved staging them on 20
 
 | Path | What |
 | --- | --- |
-| `/opt/nvidia/deepstream/deepstream-9.1/` | the runtime `.deb`'s tree, plus the components built from `DEEPSTREAM_COMMIT` installed into it, as NVIDIA's `build/build.sh` does |
+| `/opt/nvidia/deepstream/deepstream-9.2/` | the runtime `.deb`'s tree, plus the components built from `DEEPSTREAM_COMMIT` installed into it, as NVIDIA's `build/build.sh` does |
 | `/opt/nvidia/deepstream/deepstream` | a link to it, which some upstream Makefiles and configs name |
-| `…/deepstream-9.1/sources/includes/` | the SDK headers, for building custom plugins; a custom `nvinfer` parser also needs TensorRT 10's headers, which do not ship ([§ Redistribution](#redistribution)) |
-| `…/deepstream-9.1/LicenseAgreement.pdf` | NVIDIA's licence, as the `.deb` ships it |
+| `…/deepstream-9.2/sources/includes/` | the SDK headers, for building custom plugins; a custom `nvinfer` parser also needs TensorRT 10's headers, which do not ship ([§ Redistribution](#redistribution)) |
+| `…/deepstream-9.2/LicenseAgreement.pdf` | NVIDIA's licence, as the `.deb` ships it |
 | `/opt/nvidia/deepstream/tensorrt-10.16.1.11/` | DeepStream's own TensorRT 10: its runtime `.so` files and their docs (§ TensorRT 10 beside 11) |
 | `/opt/gstreamer/lib/multiarch/gstreamer-1.0/deepstream` | a link to `…/lib/gst-plugins` in the directory `GST_PLUGIN_PATH` names on every arch (the cross-built arm64 GStreamer has no `lib/<triplet>`); the registry scan follows it |
 | `/etc/ld.so.conf.d/010-deepstream-tensorrt.conf` | the TensorRT 10 lib dir, the only DeepStream path on the loader path |
@@ -736,11 +737,11 @@ licence the container carries beside them; the owner approved staging them on 20
 | `/usr/lib/<triplet>/libv4l/plugins/libcuvidv4l2_plugin.so` | a link to NVIDIA's NVDEC plugin, so the distro `libv4l2` loads it (§ [NVDEC through the distro libv4l2](#nvdec-through-the-distro-libv4l2)) |
 | `ENV USE_NEW_NVSTREAMMUX=yes` | the new `nvstreammux`; the legacy one fails on GStreamer ≥ 1.28 (§ [nvstreammux: the new one only](#nvstreammux-the-new-one-only)) |
 
-`deepstream-9.1/lib` is deliberately **not** on the loader path. `libnvv4l2.so` there
+`deepstream-9.2/lib` is deliberately **not** on the loader path. `libnvv4l2.so` there
 carries the SONAME `libv4l2.so.0`, so `ldconfig` would hand NVIDIA's copy to every V4L2
 user in the image (NVIDIA's `install.sh` does exactly that, with an `update-alternatives`
 entry). The libraries find each other through their `RUNPATH`
-(`/opt/nvidia/deepstream/deepstream-9.1/lib`); measured 2026-10-01, every element resolves
+(`/opt/nvidia/deepstream/deepstream-9.2/lib`); measured 2026-10-01, every element resolves
 that way with `LD_LIBRARY_PATH` unset.
 
 The script is `linux/scripts/05-frameworks/deepstream.sh` (`build` in the media stage,
@@ -754,7 +755,7 @@ build only), and the source commits.
 - **The driver's own libraries**: `libcuda.so.1` and `libnvidia-ml.so.1` come from the host,
   injected by `nvidia-container-toolkit` (`--gpus all`, or `--device nvidia.com/gpu=all`
   through CDI; rootless nerdctl: [`linux-host-setup.md` § B2c](linux-host-setup.md#b2c-a-gpu-container-on-an-x86-desktop-with-rootless-nerdctl)).
-  NVIDIA states driver 595.58.03 or newer for DeepStream 9.1.
+  NVIDIA states driver 595.58.03 or newer for DeepStream 9.2.
 - **The image's `cuda-compat` libcuda (615.71.09) can take over.** The CDI spec of
   `nvidia-container-toolkit` 1.20.1 runs `nvidia-cdi-hook enable-cuda-compat
   --host-driver-version=595.58.03`. In the container it left an
@@ -776,7 +777,7 @@ the image's environment, which sets
 `USE_NEW_NVSTREAMMUX=yes` (§ [nvstreammux: the new one only](#nvstreammux-the-new-one-only)):
 
 ```bash
-cd /opt/nvidia/deepstream/deepstream-9.1/samples/configs/deepstream-app
+cd /opt/nvidia/deepstream/deepstream-9.2/samples/configs/deepstream-app
 gst-launch-1.0 -e filesrc location=../../streams/sample_720p.h264 ! h264parse ! nvv4l2decoder \
   ! mux.sink_0 nvstreammux name=mux batch-size=1 \
   ! nvinfer config-file-path=config_infer_primary.txt ! fakesink
@@ -962,7 +963,7 @@ ONNX Runtime and OpenCV too (CON217).
 
 ### TensorRT 10 beside 11
 
-DeepStream 9.1 needs TensorRT 10, and the variant ships TensorRT 11:
+DeepStream 9.2 needs TensorRT 10, and the variant ships TensorRT 11:
 
 - NVIDIA's prebuilt `libnvds_nvmultiobjecttracker.so`, `libnvds_inferutils.so` and
   `libnvds_utils.so` link `libnvinfer.so.10` (and `libnvonnxparser.so.10`).
@@ -1023,8 +1024,8 @@ Each of these is a measured failure of NVIDIA's own `build/build.sh` flow in thi
   include path for its CUDA file; the build hands nvcc `/opt/gstreamer`'s through
   `NVCC_CFLAGS`, which that Makefile appends to.
 - **Only plugins in `lib/gst-plugins/`.** Upstream installs `libpostprocess_impl.so` and
-  `libcustom2d_preprocess.so` there. The registry scan `dlclose()`s them, which unloads
-  libraries that registered static quark strings, and the next plugin segfaults in
+  `libcustom2d_preprocess.so` there. The registry scan `dlclose()`s them. `libpostprocess_impl.so`
+  registers a static quark string, so the next plugin can segfault in
   `g_quark_from_static_string` (seen with `nvmultistreamtiler`, from a clean registry). The
   build moves them to `lib/`. NVIDIA's configs still name the old place: measured 2026-10-12,
   the sample data's `config_preprocess.txt` stops with `Could not parse custom lib path` until
@@ -1949,17 +1950,7 @@ ORT's MIGraphX EP, GStreamer's `hip` plugin, torch and every HIP build use the s
 ([§ The rocm image ships one ROCm, ours](#the-rocm-image-ships-one-rocm-ours)), so
 `torch.utils.cpp_extension.ROCM_HOME` and the HIP torch runs on agree.
 
-**A GPU run on a Windows host** (2026-10-21, Rancher Desktop's WSL VM). WSL has no `/dev/kfd`;
-ROCm reaches the GPU through `/dev/dxg` and `librocdxg`, which `/opt/rocm` ships. Run with
-`--device /dev/dxg -v /usr/lib/wsl:/usr/lib/wsl:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib`, as uid 1001:
-
-| Check | Result |
-| --- | --- |
-| `rocminfo` | the Ryzen 9 9950X's iGPU (gfx1036). The RX 9070 XT (gfx1201) is not enumerated over DXG on this host |
-| A HIP program from `hipcc`, roots set | builds and runs on gfx1036: 64 of 64 values right |
-| The same, roots unset (as published) | does not link |
-| The smoke's Add graph through ORT's MIGraphX EP | MIGraphX compiles and serves it, roots set or not |
-| torch 2.14.1+rocm7.14 (the image then took pytorch.org's wheels) | sees the iGPU, then `hipErrorInvalidImage`: its wheels carry no gfx1036 kernels. The chain torch builds them |
+**A GPU run on a Windows host** goes through WSL: [linux-amd-wsl.md](linux-amd-wsl.md).
 
 ### The rocm image ships one ROCm, ours
 
@@ -1989,15 +1980,15 @@ download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a secon
   are off. Each is a later step.
 - The HIP device passes go through sccache (`compiler_cache_gpu_launcher HIP`). torchvision's
   few kernels build without a launcher, because `cpp_extension` drops it for a HIP torch.
-- OrchestrANT's `pytorch-rocm10` extra is a CPU stand-in, so the app still locks. The wrapper
-  keeps the extra for its other packages and holds its torch out with `--no-install-package`.
+- OrchestrANT's `pytorch-rocm10` extra locks PyPI's CUDA torch. The wrapper keeps the
+  extra's other packages and holds out that torch and its CUDA stack.
 
 | Gate | Runs in | Fails when |
 | --- | --- | --- |
 | `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+rocm<ROCM_VERSION>` wheel; a `Requires-Dist` on `rocm*`, `triton*` or `mkl*`; a ROCm or MKL library inside a wheel |
 | `repair-wheels.sh` | media final | it skips auditwheel for a `+rocm` wheel: a repair would copy `/opt/rocm`'s libraries into it |
-| `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*` or `triton*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
-| `check-gpu-runtime.sh` | the wrapper smoke | `hipcc`'s clang is not `/opt/rocm`'s |
+| `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*`, `triton*`, `cuda*` or `nvidia*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
+| `check-gpu-runtime.sh` | the wrapper smoke | `hipconfig` or `hipcc`'s clang is not `/opt/rocm`'s |
 
 The Windows lane builds its own torch against its own pinned SDK:
 [`windows-rocm.md`](windows-rocm.md).
@@ -2020,9 +2011,9 @@ the ROCm one:
   torch's OpenMP pool. `openblas_select_openmp` (`platform.sh`) sets the alternative and fails
   when `libopenblas.so.0` still resolves elsewhere. The build stage runs it.
 - The torch is not auditwheel-repaired, so it needs the distro's `libopenblas0-openmp` at run time.
-  `openblas_torch_runtime_install` (`platform.sh`) installs it and selects it. It does this only
-  when one of the wheel stores it is given holds a `+openblas` torch. Two places call it:
-  media final, before the free-threaded proof loads the twin, and `setup-torch-venv.sh`.
+  `openblas_torch_runtime_install` (`platform.sh`) installs and selects it beside a `+openblas` torch,
+  in media final before the free-threaded proof and in `setup-torch-venv.sh`. For a `+rocm` twin
+  media final adds `libopenblas0`, Debian's default build.
 - The wrapper keeps the `pytorch-cpu` extra and holds its torch out with
   `--no-install-package`, as on rocm.
 

@@ -27,7 +27,7 @@ if [ "${_dirty}" -gt 0 ]; then
   echo "pre-push: ${_dirty} uncommitted path(s): every check reads this working tree, not the pushed commits"
 fi
 
-# The repo's own wrapper carries its flags; the bare aggregator knows none of them.
+# A wrapper may name its own flags; the bare aggregator reads them from quality-report.toml's [lint-gates].
 _container=scripts/linux/run-in-container.sh
 if [ -f scripts/linux/run-lint-gates.sh ]; then
   _gates=(scripts/linux/run-lint-gates.sh)

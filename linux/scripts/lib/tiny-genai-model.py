@@ -156,24 +156,33 @@ def hidden_graph() -> bytes:
     ))
 
 
-def model_bytes(hidden_states: bool = False) -> bytes:
-    """The decoder: logits pick each token's successor; the KV cache grows by one embedding per token."""
+def cache_graph(shared_buffer: bool) -> bytes:
+    """The KV cache: it grows by one embedding per token, or keeps the fixed size of the buffer past and present share."""
+    names = ("0.key", "0.value")
+    if shared_buffer:
+        return b"".join(_len(1, _node("Identity", [f"past_key_values.{name}"], f"present.{name}")) for name in names)
+    kv = struct.pack(f"<{VOCAB * HEAD_SIZE}f", *(row / VOCAB for row in range(VOCAB) for _ in range(HEAD_SIZE)))
+    return b"".join((
+        _len(1, _node("Gather", ["kv_table", "input_ids"], "kv_new")),
+        _len(1, _node("Unsqueeze", ["kv_new", "head_axis"], "kv_heads")),
+        *(_len(1, _node("Concat", [f"past_key_values.{name}", "kv_heads"], f"present.{name}", axis=2)) for name in names),
+        _len(5, _tensor("kv_table", [VOCAB, HEAD_SIZE], FLOAT, kv)),
+        _len(5, _tensor("head_axis", [1], INT64, struct.pack("<q", 1))),
+    ))
+
+
+def model_bytes(hidden_states: bool = False, shared_buffer: bool = False) -> bytes:
+    """The decoder: logits pick each token's successor, whatever the cache holds."""
     logits = bytearray()
     for row in range(VOCAB):
         logits += struct.pack(f"<{VOCAB}f", *(10.0 if col == successor(row) else 0.0 for col in range(VOCAB)))
-    kv = struct.pack(f"<{VOCAB * HEAD_SIZE}f", *(row / VOCAB for row in range(VOCAB) for _ in range(HEAD_SIZE)))
     past = ["batch", 1, "past_sequence", HEAD_SIZE]
-    present = ["batch", 1, "total_sequence", HEAD_SIZE]
+    present = ["batch", 1, "past_sequence" if shared_buffer else "total_sequence", HEAD_SIZE]
     graph = b"".join((
         _len(1, _node("Gather", ["successor_logits", "input_ids"], "logits")),
-        _len(1, _node("Gather", ["kv_table", "input_ids"], "kv_new")),
-        _len(1, _node("Unsqueeze", ["kv_new", "head_axis"], "kv_heads")),
-        _len(1, _node("Concat", ["past_key_values.0.key", "kv_heads"], "present.0.key", axis=2)),
-        _len(1, _node("Concat", ["past_key_values.0.value", "kv_heads"], "present.0.value", axis=2)),
+        cache_graph(shared_buffer),
         _len(2, "tiny_genai"),
         _len(5, _tensor("successor_logits", [VOCAB, VOCAB], FLOAT, bytes(logits))),
-        _len(5, _tensor("kv_table", [VOCAB, HEAD_SIZE], FLOAT, kv)),
-        _len(5, _tensor("head_axis", [1], INT64, struct.pack("<q", 1))),
         _len(11, _value_info("input_ids", INT64, ["batch", "sequence"])),
         _len(11, _value_info("attention_mask", INT64, ["batch", "total_sequence"])),
         _len(11, _value_info("past_key_values.0.key", FLOAT, past)),
@@ -195,7 +204,7 @@ def byte_symbols() -> list[str]:
     return [symbols.get(b) or next(extra) for b in range(BYTE_TOKENS)]
 
 
-def genai_config(context: int, hidden_states: bool = False) -> dict[str, object]:
+def genai_config(context: int, hidden_states: bool = False, shared_buffer: bool = False) -> dict[str, object]:
     """GenAI's config for the decoder, greedy by default."""
     decoder = {
         "filename": "model.onnx",
@@ -211,7 +220,7 @@ def genai_config(context: int, hidden_states: bool = False) -> dict[str, object]
     model = {"type": "llama", "bos_token_id": EOS_ID, "eos_token_id": EOS_ID, "pad_token_id": EOS_ID,
              "vocab_size": VOCAB, "context_length": context, "decoder": decoder}
     search = {"do_sample": False, "num_beams": 1, "num_return_sequences": 1, "min_length": 0,
-              "max_length": context, "past_present_share_buffer": False, "top_k": 1, "top_p": 1.0,
+              "max_length": context, "past_present_share_buffer": shared_buffer, "top_k": 1, "top_p": 1.0,
               "temperature": 1.0, "repetition_penalty": 1.0, "length_penalty": 1.0,
               "no_repeat_ngram_size": 0, "diversity_penalty": 0.0, "early_stopping": True}
     return {"model": model, "search": search}
@@ -236,7 +245,7 @@ def tokenizer() -> tuple[dict[str, object], dict[str, object]]:
     return tok, config
 
 
-def write(out: Path, hidden_states: bool = False) -> dict[str, object]:
+def write(out: Path, hidden_states: bool = False, shared_buffer: bool = False) -> dict[str, object]:
     """Write the model directory and return the oracle every binding test reads."""
     out.mkdir(parents=True, exist_ok=True)
     prompt_ids = list(PROMPT.encode())
@@ -250,11 +259,11 @@ def write(out: Path, hidden_states: bool = False) -> dict[str, object]:
               "tool_cases": tool_cases()}
     if hidden_states:
         oracle["embedding"] = unit_mean([hidden_row(byte) for byte in PROMPT.encode()])
-    files = {"genai_config.json": genai_config(CONTEXT, hidden_states), "tokenizer.json": tok,
+    files = {"genai_config.json": genai_config(CONTEXT, hidden_states, shared_buffer), "tokenizer.json": tok,
              "tokenizer_config.json": tok_config, "fixture.json": oracle}
     for name, data in files.items():
         (out / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    (out / "model.onnx").write_bytes(model_bytes(hidden_states))
+    (out / "model.onnx").write_bytes(model_bytes(hidden_states, shared_buffer))
     return oracle
 
 
@@ -300,8 +309,9 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path, help="model directory to write")
     parser.add_argument("--check", action="store_true", help="then greedy-decode it with onnxruntime_genai")
     parser.add_argument("--hidden-states", action="store_true", help="add the hidden_states output embeddings read")
+    parser.add_argument("--shared-buffer", action="store_true", help="share one cache buffer, which DirectML requires")
     args = parser.parse_args()
-    oracle = write(args.out, args.hidden_states)
+    oracle = write(args.out, args.hidden_states, args.shared_buffer)
     if not args.check:
         print(json.dumps(oracle))
         return 0

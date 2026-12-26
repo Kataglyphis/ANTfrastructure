@@ -7,121 +7,17 @@ import io
 import json
 import re
 import zipfile
-from collections.abc import Callable
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
 SpecResult = tuple[str, dict[str, str]]
 
 
-def derive_protoc_from_litert_lm(litert_lm_version: str) -> str | None:
-    """The slaved PROTOC_VERSION for a LiteRT-LM tag, from its pinned protobuf runtime (v6.31.1 -> '31.1'); None if unrecognizable."""
-    url = (
-        "https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/"
-        f"v{litert_lm_version.lstrip('v')}/cmake/packages/protobuf/protobuf.cmake"
-    )
-    try:
-        text = bv.http_text(url)
-    except Exception:  # noqa: BLE001 — advisory only, never abort the sweep
-        return None
-    return bv.protoc_from_protobuf_cmake(text)
-
-
-def protoc_held_note(cur: str, env: dict[str, str]) -> str:
-    """The held PROTOC_VERSION row's check against the protoc the pinned LiteRT-LM derives."""
-    derived = bv.derive_protoc_from_litert_lm(env.get("LITERT_LM_VERSION", ""))
-    if not derived:
-        return ""
-    ok = "matches" if derived == cur else f"MISMATCH — set PROTOC_VERSION={derived}"
-    return f"; slaved pin derived from LiteRT-LM's protobuf.cmake: {derived} ({ok})"
-
-
 def held_note(key: str, cur: str, latest: str, env: dict[str, str]) -> str:
-    """The note a held row carries: PROTOC's derived pin, or the stable release that ends Flutter main's riscv64 pin."""
+    """The note a held row carries: the stable release that ends Flutter main's riscv64 pin."""
     if key == "FLUTTER_RISCV64_MAIN_COMMIT" and latest.startswith("stable-"):
         return f"; Flutter {latest[7:]} holds the riscv64 engine: build riscv64 on FLUTTER_VERSION and drop FLUTTER_RISCV64_MAIN_COMMIT"
-    return protoc_held_note(cur, env) if key == "PROTOC_VERSION" else ""
-
-
-def litert_protoc_hint(latest: str) -> str:
-    """PROTOC_VERSION is slaved to LiteRT-LM; the note a newer LiteRT-LM row carries."""
-    hint = "PROTOC_VERSION is SLAVED to this pin (bump:hold) — re-derive when bumping"
-    derived = bv.derive_protoc_from_litert_lm(latest)
-    return hint + (f"; the new tag's protobuf.cmake wants protoc {derived}" if derived else "")
-
-
-def protoc_from_protobuf_cmake(text: str) -> str | None:
-    """protoc for a protobuf.cmake: LITERTLM_PROTOBUF_TAG "v36.1" (0.18+) or GIT_TAG v35.1 is protoc itself; a 3-part runtime tag v6.31.1 maps to 31.1."""
-    m = (re.search(r'LITERTLM_PROTOBUF_TAG\s+"v?(\d+)\.(\d+)(?:\.(\d+))?"', text)
-         or re.search(r"GIT_TAG\s+v?(\d+)\.(\d+)(?:\.(\d+))?\b", text))
-    if not m:
-        return None
-    if m.group(3):
-        return f"{m.group(2)}.{m.group(3)}"
-    return f"{m.group(1)}.{m.group(2)}"
-
-
-# Build-LitertLmBazel.ps1's prebuilt Dawn DLL: key -> the tag paths it may sit at, in order.
-_LITERT_LM_GPU_DLL_PINS = (
-    ("LITERT_LM_WEBGPU_DAWN_SHA256", ("prebuilt/windows_x86_64/webgpu_dawn.dll",)),
-)
-
-
-def _first_lfs_pointer(tag_text: Callable[[str], str], paths: tuple[str, ...]) -> tuple[str, str]:
-    """(path, text) of the first path the tag serves; a 404 tries the next, and none raises with every URL tried."""
-    missing = []
-    for path in paths:
-        try:
-            return path, tag_text(path)
-        except bv.FetchError as e:
-            if e.status != 404:
-                raise
-            missing.append(str(e))
-    raise RuntimeError("LiteRT-LM tag serves none of the known locations: " + "; ".join(missing))
-
-
-def litert_lm_dawn_source_url(workspace: str, litert_text: Callable[[str, str], str]) -> str:
-    """The Dawn archive LiteRT's dawn repo rule fetches unhashed, at the LITERT_REF LiteRT-LM's WORKSPACE pins."""
-    ref = re.search(r'^LITERT_REF\s*=\s*"([0-9a-f]{40})"', workspace, re.MULTILINE)
-    if not ref:
-        raise RuntimeError("WORKSPACE has no LITERT_REF commit")
-    bzl = litert_text(ref.group(1), "third_party/dawn/workspace.bzl")
-    version = re.search(r'^_DAWN_VERSION\s*=\s*"([0-9.]+)"', bzl, re.MULTILINE)
-    if not version:
-        raise RuntimeError(f"LiteRT {ref.group(1)} third_party/dawn/workspace.bzl has no _DAWN_VERSION")
-    if '"https://github.com/google/dawn/archive/v%s.tar.gz" % _DAWN_VERSION' not in bzl:
-        raise RuntimeError(f"LiteRT {ref.group(1)} no longer fetches Dawn's GitHub archive: re-derive LITERT_LM_DAWN_SOURCE_SHA256 by hand")
-    return f"https://github.com/google/dawn/archive/v{version.group(1)}.tar.gz"
-
-
-def litert_lm_gpu_pins(tag_text: Callable[[str], str], litert_text: Callable[[str, str], str]) -> dict[str, str]:
-    """LiteRT-LM's GPU pins at a tag: the Dawn DLL's git-LFS oid, the Dawn source archive's sha256, WORKSPACE's DXC zip sha256."""
-    pins = {}
-    for key, paths in bv._LITERT_LM_GPU_DLL_PINS:
-        path, text = _first_lfs_pointer(tag_text, paths)
-        m = re.search(r"^oid sha256:([0-9a-f]{64})$", text, re.MULTILINE)
-        if not m:
-            raise RuntimeError(f"no git-LFS pointer for {path}")
-        pins[key] = m.group(1)
-    workspace = tag_text("WORKSPACE")
-    m = re.search(r'name\s*=\s*"directx_shader_compiler"[^)]*?sha256\s*=\s*"([0-9a-fA-F]{64})"', workspace)
-    if not m:
-        raise RuntimeError("WORKSPACE has no sha256-pinned directx_shader_compiler http_archive")
-    pins["LITERT_LM_DXC_ZIP_SHA256"] = m.group(1).lower()
-    pins["LITERT_LM_DAWN_SOURCE_SHA256"] = bv.sha256_of_url(litert_lm_dawn_source_url(workspace, litert_text))
-    return pins
-
-
-def spec_litert_lm(cur: str) -> SpecResult:
-    """LITERT_LM_VERSION drags its three Dawn and DXC pins with it (versions.env)."""
-    v = bv.gh_latest("google-ai-edge/LiteRT-LM").lstrip("v")
-    extras = {}
-    if v != cur and bv.WRITE_MODE:
-        base = f"https://raw.githubusercontent.com/google-ai-edge/LiteRT-LM/v{v}/"
-        extras = bv.litert_lm_gpu_pins(
-            lambda path: bv.http_text(base + path),
-            lambda ref, path: bv.http_text(f"https://raw.githubusercontent.com/google-ai-edge/LiteRT/{ref}/{path}"))
-    return v, extras
+    return ""
 
 
 # Key specs: each returns (new_version, {paired_env_key: value}) or raises.
@@ -615,12 +511,12 @@ def spec_appimagetool(cur: str) -> SpecResult:
 
 def spec_ubuntu_digest(cur: str) -> SpecResult:
     env = bv.read_env()
-    return bv.dockerhub_manifest_digest("library/ubuntu", env["UBUNTU_VERSION"]), {}
+    return bv.manifest_digest(f"ubuntu:{env['UBUNTU_VERSION']}"), {}
 
 
 def spec_windows_digest(cur: str) -> SpecResult:
     env = bv.read_env()
-    return bv.mcr_manifest_digest("windows/servercore", f"ltsc{env['WINDOWS_LTSC']}"), {}
+    return bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{env['WINDOWS_LTSC']}"), {}
 
 
 _NDK_REPOSITORY_XML = "https://dl.google.com/android/repository/repository2-3.xml"
@@ -677,7 +573,7 @@ _ADOPTIUM_LATEST = "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?os
 
 
 def temurin_jdk_zip_url(v: str) -> str:
-    """The zip Build-LitertLmBazel.ps1 builds from TEMURIN_JDK_WINDOWS_VERSION (21.0.5+11)."""
+    """The zip Build-LitertLmFromSource.ps1 builds from TEMURIN_JDK_WINDOWS_VERSION (21.0.5+11)."""
     major = v.split(".")[0]
     return (f"https://github.com/adoptium/temurin{major}-binaries/releases/download/jdk-{v.replace('+', '%2B')}/"
             f"OpenJDK{major}U-jdk_x64_windows_hotspot_{v.replace('+', '_')}.zip")

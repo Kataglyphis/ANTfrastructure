@@ -342,5 +342,13 @@
   "replace": "AS base\n",
   "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
   "why": "without the ARG a fresh media build replays every RUN from cache"
+ },
+ {
+  "id": "lib.spacemit-ep-media-merge",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime-ep-spacemit /usr/local/lib/onnxruntime-ep-spacemit /usr/local/lib/onnxruntime-ep-spacemit\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "a plugin not merged into the media image never ships"
  }
 ]

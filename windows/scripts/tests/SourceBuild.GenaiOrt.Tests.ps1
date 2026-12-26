@@ -6,7 +6,7 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsScripts.
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
 
 $script:GenaiOrtScript = 'windows\scripts\build\Build-OnnxGenaiFromSource.ps1'
-$script:GenaiOrtFns = @('Get-GenaiCmakeCacheMap', 'New-GenaiOrtHome', 'Get-GenaiOrtCmakeArgs', 'Get-GenaiOrtConfigureFinding',
+$script:GenaiOrtFns = @('New-GenaiOrtHome', 'Get-GenaiOrtCmakeArgs', 'Get-GenaiOrtConfigureFinding',
     'Get-GenaiOrtNinjaFinding', 'Get-GenaiOrtTreeFinding')
 $script:GenaiShim = 'C:/temp/onnx-genai-src/ort-home'
 $script:GenaiBlock = 'C:/temp/onnx-genai-src/ort-fetch-blocked'
@@ -386,8 +386,9 @@ Describe 'GenAI ORT: wiring in Build-OnnxGenaiFromSource.ps1' {
         Assert-Equal 1 $reads.Count 'one record-reading loop'
         Assert-True ((Test-TestAstUnconditional -Node $reads[0]) -and $reads[0].Extent.StartOffset -gt $configure[0].Extent.EndOffset) 'read unconditionally, after configure'
         Assert-Equal "@(`$genaiCfgLog, (Join-Path `$genaiBuildDir 'CMakeCache.txt'), (Join-Path `$genaiBuildDir 'build.ninja'))" $reads[0].Condition.Extent.Text
-        foreach ($p in @(@('ConfigureLog', 'onnx-genai-configure.log'), @('CMakeCache', 'CMakeCache.txt'), @('BuildNinja', 'build.ninja'))) {
-            Assert-Equal "`$genaiRecord['$($p[1])']" (Get-GenaiScriptArgument -Call $gateCall -Param $p[0]) "-$($p[0])"
+        $records = @{ ConfigureLog = 'onnx-genai-configure.log'; CMakeCache = 'CMakeCache.txt'; BuildNinja = 'build.ninja' }
+        foreach ($name in $records.Keys) {
+            Assert-Equal "`$genaiRecord['$($records[$name])']" (Get-GenaiScriptArgument -Call $gateCall -Param $name) "-$name"
         }
         foreach ($p in 'OrtHome', 'FetchBlockDir') { Assert-Equal (Get-GenaiScriptArgument -Call $argsCall -Param $p) (Get-GenaiScriptArgument -Call $gateCall -Param $p) "-$p shared by args and gate" }
     }

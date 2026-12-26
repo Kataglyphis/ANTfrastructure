@@ -19,29 +19,23 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [1](#1-libstdc--nostdinc-for-srcc23) | gcc-mirror/gcc | libstdc++ `src/c++23` gets `-nostdinc++` | `linux/scripts/02-toolchain/build-gcc.sh::_c23_mkin` | required | a Canadian cross ships an empty C++23 `std` module | filed; [https://inbox.sourceware.org/gcc-patches/20260619094949.412620-1-erik@riscstar.com/](https://inbox.sourceware.org/gcc-patches/20260619094949.412620-1-erik@riscstar.com/) open; someone else's patch, no replies | GCC_VERSION at the first release with the flag | reply on the thread with our numbers |
 | [28](#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it) | llvm/llvm-project | lldb's `SymbolFileCTF` uses zlib without linking it | `linux/scripts/02-toolchain/llvm-cross.sh::llvm_cross_stage_zlib_headers` | workaround | the cross lldb CTF plugin cannot find `zlib.h` | draft-ready; branch `lldb-ctf-zlib` on our llvm-project fork | LLVM_RELEASE at the first release with the `LINK_LIBS` fix | the owner writes the PR, as LLVM asks |
-| [29](#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors) | llvm/llvm-project | AArch64 isel abort at 256-bit llvmpipe vectors; nothing changed locally | `linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH` | workaround | consumers see an intermittent arm64 llvmpipe abort | not-filed; unreduced | n/a: no upstream fix yet | capture the IR with `GALLIVM_DEBUG=dumpbc`, reproduce with `llc` |
-| [30](#30-to-36-sccache) | mozilla/sccache | `-iwithsysroot` read as a preprocessor path | `shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch` | required | every emcc compile is non-cacheable | fixed-upstream; [mozilla/sccache#3119](https://github.com/mozilla/sccache/issues/3119) merged; not in our pin | SCCACHE_SOURCE_REV at or after b12d0face | drop at the re-pin |
-| [31](#30-to-36-sccache) | mozilla/sccache | no colour flag on a plain `.s` | `shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch` | required | every cold-cache emcc configure fails under `-Werror` | fixed-upstream; [mozilla/sccache#3124](https://github.com/mozilla/sccache/issues/3124) merged; not in our pin | SCCACHE_SOURCE_REV at or after b12d0face | drop at the re-pin |
-| [32](#30-to-36-sccache) | mozilla/sccache | emcc and em++ launcher detection | `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch` | required | every em++ compile fails with `Compiler not supported` | draft-ready; branches `detection-probe-env` and `emcc-support` on our sccache fork | SCCACHE_SOURCE_REV once both PRs merge | the owner writes both PRs, the probe environment first |
+| [29](#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors) | llvm/llvm-project | AArch64 isel abort at 256-bit llvmpipe vectors; no local fix, the width comes from entry 95 | `linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH` | workaround | consumers see an intermittent arm64 llvmpipe abort | not-filed; unreduced | n/a: goes with entry 95, once Ubuntu ships Mesa 26.3 | drop with entry 95; capture the IR only if it aborts at the default width |
+| [32](#30-to-36-sccache) | mozilla/sccache | three emcc fixes: version and environment in the key, separate settings | `shared/upstream/sccache/patches/0001-emcc-version-in-key.patch`, `shared/upstream/sccache/patches/0002-emcc-separate-setting.patch`, `shared/upstream/sccache/patches/0003-emcc-env-in-key.patch` | required | an emsdk bump can hit old objects, and `-s NAME=VALUE` compiles go uncached | wont-file; [mozilla/sccache#3308](https://github.com/mozilla/sccache/issues/3308) closed, [mozilla/sccache#3333](https://github.com/mozilla/sccache/issues/3333) closed, [mozilla/sccache#3334](https://github.com/mozilla/sccache/issues/3334) closed; too narrow for upstream | n/a: ours to keep | re-apply at each sccache bump |
 | [33](#30-to-36-sccache) | mozilla/sccache | failed S3 writes re-uploaded; stale-socket and dead-level checks | `linux/scripts/01-core/sccache-s3-level.sh::sccache_start_server` | workaround | failed S3 writes are lost and one dead level stops the server | not-filed; [mozilla/sccache#3095](https://github.com/mozilla/sccache/issues/3095) closed; sccache#3142 closed #3095; the write retry is not filed | n/a: no upstream fix yet | file the write-retry issue |
-| [34](#30-to-36-sccache) | mozilla/sccache | `EM_COMPILER_WRAPPER` cleared for a wrapped emcc | `linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER` | policy | em++ compiles deadlock the jobserver | wont-file; our configuration | n/a: our launcher setup, never retires | a sentence in the emcc PR |
+| [34](#30-to-36-sccache) | mozilla/sccache | `EM_COMPILER_WRAPPER` cleared for a wrapped emcc | `linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER` | workaround | em++ compiles deadlock the jobserver | wont-file; [mozilla/sccache#3309](https://github.com/mozilla/sccache/issues/3309) closed; sccache set twice is our configuration | n/a: the cause is ours | keep |
 | [35](#30-to-36-sccache) | mozilla/sccache | `-B` compiler resolution avoided by a probe | `linux/scripts/02-toolchain/probe-sccache.sh` | workaround | sccache fails on a compiler it cannot identify | filed; [mozilla/sccache#1102](https://github.com/mozilla/sccache/issues/1102) open | SCCACHE_SOURCE_REV once #1102 is fixed | keep the probe |
-| [36](#30-to-36-sccache) | mozilla/sccache | cache-key suffix for module interface units | `linux/scripts/01-core/sccache-module-buster.sh` | workaround | a stale module object could be served; never reproduced | wont-file; cause unproven | n/a: nothing to report upstream | keep |
 | [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | google/XNNPACK | pthreadpool and XNNPACK `FORCE` their own ccache launcher | `linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin` | workaround | fetched ORT, LiteRT and torch trees skip our compiler cache | filed; [google/pthreadpool#105](https://github.com/google/pthreadpool/issues/105) open, [google/XNNPACK#12491](https://github.com/google/XNNPACK/issues/12491) open | n/a: the trees come at ORT, LiteRT and torch pins | address feedback on #105 and #12491 |
-| [38](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | compiler shims append `-Wno-error` | `linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir` | workaround | GCC 16 warnings fail `-Werror` SDK components | not-filed; SDK 1.4.363.1 on x86-64 with GCC 16.2.0: all 21 components build without them | n/a: the warnings are uncaptured | remove the shims and let a chain build confirm |
-| [39](#38-to-43-vulkan-sdk-components) | KhronosGroup/SPIRV-Tools | `-DSPIRV_WERROR=OFF` | `linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF` | workaround | GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror` | fixed-upstream; [KhronosGroup/SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/issues/6807) merged; in SDK 1.4.363.0, at or below our pin | VULKAN_VERSION 1.4.363.0, already reached | remove -DSPIRV_WERROR=OFF |
 | [40](#38-to-43-vulkan-sdk-components) | shader-slang/slang-rhi | empty `SLANG_RHI_DAWN_URL` with WGPU off | `linux/scripts/02-toolchain/vulkan.sh::SLANG_RHI_DAWN_URL` | workaround | riscv64 stops at `Unsupported processor architecture` | filed; [shader-slang/slang-rhi#1052](https://github.com/shader-slang/slang-rhi/issues/1052) open | VULKAN_VERSION once its slang-rhi guards the Dawn block | address review feedback |
-| [41](#38-to-43-vulkan-sdk-components) | SaschaWillems/VulkanCapsViewer | `VULKAN_LOADER_INSTALL_DIR` passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR` | workaround | the viewer links the host's `/lib/libvulkan.so` | filed; [SaschaWillems/VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/issues/292) open | VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)` | address review feedback |
+| [41](#38-to-43-vulkan-sdk-components) | SaschaWillems/VulkanCapsViewer | `VULKAN_LOADER_INSTALL_DIR` passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR` | workaround | the viewer links the host's `/lib/libvulkan.so` | filed; [SaschaWillems/VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/issues/292) open; the maintainer takes no PR written with closed AI models | VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)` | wait for the maintainer; #292 was redone with an open-weight model |
 | [42](#38-to-43-vulkan-sdk-components) | shader-slang/slang | extra `copy-gfx-slang-modules` target | `linux/scripts/02-toolchain/vulkan.sh::copy-gfx-slang-modules` | workaround | the SDK ships without the `.slang` modules | fixed-upstream; [shader-slang/slang#15206](https://github.com/shader-slang/slang/issues/15206) merged; in v2026.24.1, not in SDK 1.4.370.0 | VULKAN_VERSION at the first SDK with slang v2026.24.1 | drop the target at that SDK |
-| [43](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | global apt `assume-yes` for `./vulkansdk` | `linux/scripts/02-toolchain/vulkan.sh::90assume-yes` | policy | `./vulkansdk` aborts at the apt prompt | wont-file; the prompt is intended | n/a: the cause is ours | pass `--skip-deps` instead |
-| [44](#44-slang-invariant-on-position) | shader-slang/slang | `Invariant` added on `Position` after compile | `linux/scripts/lib/slang-compile.sh::Invariant` | workaround | vertex shaders lack an invariant `Position` | fixed-upstream; [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged; unreleased | SLANG_VERSION at the first release with `[vk::invariant]` | drop the pass once consumers use the attribute |
+| [43](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | global apt `assume-yes` for `./vulkansdk` | `linux/scripts/02-toolchain/vulkan.sh::90assume-yes` | policy | `./vulkansdk` aborts at the apt prompt | wont-file; the prompt is intended | n/a: the cause is ours | pass `--skip-deps` instead, after adding the packages `install_vulkan_prereqs` lacks |
+| [44](#44-slang-invariant-on-position) | shader-slang/slang | `Invariant` added on `Position` after compile | `linux/scripts/lib/slang-compile.sh::Invariant` | workaround | vertex shaders lack an invariant `Position` | fixed-upstream; [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged; in slang 2026.24.2 | SLANG_VERSION 2026.24.2 or later | drop the pass once consumers use the attribute |
 | [45](#45-and-46-tvm) | apache/tvm-tirx | FindLLVM cross fallback, static pick, `llvm::` kept local | `linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_dylib_fallback` | workaround | the cross build runs the target `llvm-config`; Torch-ROCm crashes | filed; [apache/tvm-tirx#298](https://github.com/apache/tvm-tirx/issues/298) open; covers the cross fallback only | TVM_COMMIT once tvm-tirx carries the fix | address review feedback |
-| [46](#45-and-46-tvm) | apache/tvm | `cxxabi.h` shim prefers GCC's header | `linux/scripts/05-frameworks/tvm-llvm-compat.sh::cxxabi` | workaround | probably nothing; it may never fire | wont-file | n/a: local shim | confirm it fires, or delete it |
 | [47](#47-to-51-small-host-tools) | cheshirekow/cmake_format | vendored `re.Scanner` for Python 3.15 | `linux/scripts/lib/cmakelang-py315.py` | workaround | cmake-format fails on Python 3.15 | wont-file; [cheshirekow/cmake_format#356](https://github.com/cheshirekow/cmake_format/issues/356) closed; unmaintained; the same fix closed unmerged | n/a: upstream is unmaintained | keep |
 | [48](#47-to-51-small-host-tools) | dart-lang/dartdoc | theme follows `prefers-color-scheme` | `linux/scripts/lib/dartdoc-build.sh::prefers-color-scheme` | workaround | the API docs ignore the reader's dark mode | fixed-upstream; [dart-lang/dartdoc#4360](https://github.com/dart-lang/dartdoc/issues/4360) merged, [dart-lang/dartdoc#4069](https://github.com/dart-lang/dartdoc/issues/4069) open; in 10.1.0-wip, not in 10.0.0 | DARTDOC_VERSION 10.1.0 or later | drop the injection at 10.1.0 |
 | [49](#47-to-51-small-host-tools) | flutter/flutter | engine `compiler_prefix = "ccache "` replaced | `linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh::compiler_prefix` | workaround | the riscv64 engine compiles through ccache, not our launcher | filed; [flutter/flutter#199150](https://github.com/flutter/flutter/issues/199150) open | FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument | PR once the issue is answered |
-| [50](#47-to-51-small-host-tools) | flutter/flutter | GCC's `libgcc_s` ahead of the engine's `_Unwind_*` exports | `linux/scripts/06-packaging/bundle-loader.sh::gcc-unwinder` | workaround | Flutter apps cannot catch another library's C++ exceptions | fixed-upstream; [flutter/flutter#196451](https://github.com/flutter/flutter/issues/196451) merged; not in stable; cherry-pick requested | FLUTTER_VERSION at the first stable with #196451 | drop after the stable bump |
-| [51](#47-to-51-small-host-tools) | trifectatechfoundation/sudo-rs | `sudo` wrapper strips `--preserve-env*` | `linux/Dockerfile.toolchain::preserve-env` | workaround | `sudo --preserve-env` misbehaves in the image | filed; [trifectatechfoundation/sudo-rs#1299](https://github.com/trifectatechfoundation/sudo-rs/issues/1299) open | n/a: sudo-rs comes from Ubuntu, not a pin of ours | re-test; at most a +1 on #1299 |
+| [50](#47-to-51-small-host-tools) | flutter/flutter | GCC's `libgcc_s` ahead of the engine's `_Unwind_*` exports | `linux/scripts/06-packaging/bundle-loader.sh::gcc-unwinder` | workaround | Flutter apps cannot catch another library's C++ exceptions | fixed-upstream; [flutter/flutter#196451](https://github.com/flutter/flutter/issues/196451) merged; in the 3.52 beta, not in stable 3.50.4; cherry-pick requested | FLUTTER_VERSION at the first stable with #196451 | drop after the stable bump |
+| [51](#47-to-51-small-host-tools) | trifectatechfoundation/sudo-rs | `sudo` wrapper strips `--preserve-env*` | `linux/Dockerfile.toolchain::preserve-env` | workaround | sudo-rs ignores a bare `--preserve-env` with a warning; the list form works | filed; [trifectatechfoundation/sudo-rs#1299](https://github.com/trifectatechfoundation/sudo-rs/issues/1299) open | n/a: sudo-rs comes from Ubuntu, not a pin of ours | drop the wrapper together with entry 43 |
 
 <!-- generated:patch-register.linux-toolchain:end -->
 
@@ -107,12 +101,10 @@ Capture the llvmpipe IR with `GALLIVM_DEBUG=dumpbc` at width 256 and reproduce w
 
 ## 30 to 36. sccache
 
-Entries 30, 31 and 32 are the three patches of the hub's sccache build; their fixes, proof and the
-way back to mozilla's release are on [the sccache build page](../shared/upstream/sccache/README.md).
-Patch `0003` touches two concerns, so it goes as two PRs: the probe environment, then emcc support.
-Both are rebased on `main` as the branches `detection-probe-env` and `emcc-support` of our fork.
-sccache wants the PR text in the contributor's own words, so the owner writes it.
-Upstream merged `0001` and `0002` as mozilla/sccache#3119 and #3124 after our pinned revision.
+Entry 32 is the hub's sccache build: three small patches for Emscripten only. They stay
+ours: the owner closed sccache#3308, #3333 and #3334 as too narrow for upstream. What each fixes and the
+proof are on [the sccache build page](../shared/upstream/sccache/README.md).
+Entries 30 and 31 retired with v0.23.0, which has both fixes (mozilla/sccache#3119 and #3124).
 `main` still does not know emcc, and its probe still inherits `SCCACHE_START_SERVER`
 ([`compiler.rs:1934`](https://github.com/mozilla/sccache/blob/14f2903/src/compiler/compiler.rs#L1934),
 [`cmdline.rs:204`](https://github.com/mozilla/sccache/blob/14f2903/src/cmdline.rs#L204)).
@@ -127,11 +119,9 @@ Upstream merged `0001` and `0002` as mozilla/sccache#3119 and #3124 after our pi
   [sccache#3142](https://github.com/mozilla/sccache/pull/3142); a write-only retry is not filed.
 - 34. `01-core/sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for a wrapped emcc. Otherwise the
   em++ compiles hold every job token while emcc's inner calls wait for one. The nested sccache is our
-  configuration, so this is at most a sentence in the emcc PR.
+  configuration; sccache#3309 proposed the same in sccache and is closed: it stays ours.
 - 35. mozilla/sccache#1102: sccache mishandles `-B`. `02-toolchain/probe-sccache.sh` detects the
   broken shape and avoids it; there is no patch.
-- 36. `01-core/sccache-module-buster.sh` adds a cache-key suffix for module interface units. The
-  stale object never reproduced, so there is nothing to report.
 
 ## 37. pthreadpool and XNNPACK force their own ccache launcher
 
@@ -149,12 +139,10 @@ the parent already chose survives
 
 `02-toolchain/vulkan.sh` builds the SDK with LunarG's `./vulkansdk` and carries these changes:
 
-- 38. Compiler shims append `-Wno-error` to every call. On x86-64 with GCC 16.2.0 all 21 components of
-  SDK 1.4.363.1 build without them; a chain build has to confirm the removal.
-- 39. `-DSPIRV_WERROR=OFF`: GCC 16 reported `-Warray-bounds` in SPIRV-Tools' `source/util/timer.h`.
-  SPIRV-Tools silences it by pragma since
-  [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807), in SDK 1.4.363.0, so the
-  flag can go after a `-Werror` run. The DXC row's `LLVM_ENABLE_WERROR=OFF` repeats DXC's default and can go.
+- 38 and 39. Retired: the compiler shims that appended `-Wno-error`, and `-DSPIRV_WERROR=OFF`. Both came
+  in for GCC 16's `-Warray-bounds` in SPIRV-Tools' `source/util/timer.h`, silenced since
+  [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807). SDK 1.4.363.1 has it in
+  SPIRV-Tools and in DXC's own copy, and on x86-64 all its components build without the two.
 - 40. slang-rhi runs its Dawn URL block even when WGPU is off and stops at
   `Unsupported processor architecture` on riscv64. We pass `-DSLANG_RHI_DAWN_URL=`.
   [slang-rhi#1052](https://github.com/shader-slang/slang-rhi/pull/1052) guards the block with the WGPU switch
@@ -164,6 +152,7 @@ the parent already chose survives
   [VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/pull/292) falls back to
   `find_package(Vulkan)`
   ([`CMakeLists.txt:90`](https://github.com/SaschaWillems/VulkanCapsViewer/blob/0f95d9518f82/CMakeLists.txt#L90)).
+  The maintainer takes no PR written with closed AI models. One written by hand or with an open-weight model is fine.
 - 42. A plain slang install does not copy the `.slang` modules, so we build
   `copy-gfx-slang-modules` too. slang installs the modules from the source tree since
   [slang#15206](https://github.com/shader-slang/slang/pull/15206), in v2026.24.1 but not in
@@ -175,8 +164,8 @@ the parent already chose survives
 ## 44. slang: `Invariant` on `Position`
 
 `lib/slang-compile.sh` patches every Output `BuiltIn Position` in the SPIR-V to `Invariant`,
-because slangc could not emit the decoration. slang#15222 adds `[vk::invariant]` on master; the newest
-release does not carry it yet. Drop the pass when consumers can use the attribute.
+because slangc could not emit the decoration. slang#15222 adds `[vk::invariant]`, released in 2026.24.2.
+Drop the pass when the consumers' shaders use the attribute.
 
 ## 45 and 46. TVM
 
@@ -187,7 +176,7 @@ version script keeps `llvm::` symbols local, because inline LLVM members escaped
 crashed under Torch-ROCm. FindLLVM moved to apache/tvm-tirx with the defect intact;
 [tvm-tirx#298](https://github.com/apache/tvm-tirx/pull/298) links the imported target there
 ([`FindLLVM.cmake:118`](https://github.com/apache/tvm-tirx/blob/31c158a/cmake/utils/FindLLVM.cmake#L118-L122)).
-`tvm-llvm-compat.sh` (46) prefers GCC's `cxxabi.h`; it probably never fires with our LLVM.
+46 is retired: the `cxxabi.h` shim never fired, because no LLVM we use ships that header.
 
 ## 47 to 51. Small host tools
 

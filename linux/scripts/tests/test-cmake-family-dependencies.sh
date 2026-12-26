@@ -26,12 +26,11 @@ t_case 'cmake is here: the cases below run its script mode'
 t_assert_ok cmake --version
 
 t_case 'every pin names its origin, and only the named packages are declared'
-t_assert_rc 0 declares GNU 'abseil-cpp;googletest;GSL;Corrosion'
-t_assert_eq 4 "$(grep -c '^declared ' "${work}/out")"
+t_assert_rc 0 declares GNU 'abseil-cpp;googletest;Corrosion'
+t_assert_eq 3 "$(grep -c '^declared ' "${work}/out")"
 t_assert_grep "${work}/out" '^declared abseil-cpp;GIT_REPOSITORY;https://github.com/abseil/abseil-cpp.git;GIT_TAG;[0-9.]*;GIT_SHALLOW;1;SYSTEM$'
-t_assert_grep "${work}/out" '^declared GSL;GIT_REPOSITORY;https://github.com/microsoft/GSL.git;GIT_TAG;v[0-9.]*$'
 t_assert_grep "${work}/out" '^declared Corrosion;GIT_REPOSITORY;https://github.com/corrosion-rs/corrosion.git;GIT_TAG;[0-9a-f]{40}$'
-t_assert_rc 0 declares GNU GSL
+t_assert_rc 0 declares GNU Corrosion
 t_assert_eq 1 "$(grep -c '^declared ' "${work}/out")"
 
 t_case 'the googletest archive is checked against a SHA256'
@@ -43,8 +42,8 @@ t_assert_rc 0 declares MSVC abseil-cpp
 t_assert_grep "${work}/out" 'GIT_SHALLOW;1$'
 
 t_case 'an unknown name or no name fails the configure'
-t_assert_rc 1 declares GNU 'GSL;gls'
-t_assert_grep "${work}/out" "pins no 'gls'"
+t_assert_rc 1 declares GNU 'Corrosion;corosion'
+t_assert_grep "${work}/out" "pins no 'corosion'"
 t_assert_rc 1 declares GNU ''
 t_assert_grep "${work}/out" 'name at least one package'
 

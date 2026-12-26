@@ -410,28 +410,82 @@ Describe 'WindowsSlang.Common' {
       }
     }
 
-    It 'takes the spirv-val beside slangc, and none when neither it nor PATH has one' {
-      $validator = New-Item -ItemType File -Force -Path (Join-Path $script:root 'spirv-val-sdk/spirv-val.exe')
-      InModuleScope WindowsSlang.Common -Parameters @{ Validator = $validator.FullName; Root = $script:root } -ScriptBlock {
-        Resolve-SpirvVal -Slangc (Join-Path (Split-Path $Validator -Parent) 'slangc.exe') | Should -Be $Validator
-        Mock Get-Command { $null }
-        Resolve-SpirvVal -Slangc (Join-Path $Root 'slangc.exe') | Should -BeNullOrEmpty
+    It 'takes the spirv-val beside slangc, then the SDK''s, and none when neither they nor PATH have one' {
+      $beside = New-Item -ItemType File -Force -Path (Join-Path $script:root 'spirv-val-beside/spirv-val.exe')
+      $sdk = New-Item -ItemType File -Force -Path (Join-Path $script:root 'spirv-val-sdk/Bin/spirv-val.exe')
+      $saved = $env:VULKAN_SDK
+      try {
+        InModuleScope WindowsSlang.Common -Parameters @{ Beside = $beside.FullName; Sdk = $sdk.FullName; Root = $script:root } -ScriptBlock {
+          $env:VULKAN_SDK = Split-Path (Split-Path $Sdk -Parent) -Parent
+          Resolve-SpirvVal -Slangc (Join-Path (Split-Path $Beside -Parent) 'slangc.exe') | Should -Be $Beside
+          Resolve-SpirvVal -Slangc (Join-Path $Root 'slangc.exe') | Should -Be $Sdk
+          $env:VULKAN_SDK = $null
+          Mock Get-Command { $null }
+          Resolve-SpirvVal -Slangc (Join-Path $Root 'slangc.exe') | Should -BeNullOrEmpty
+        }
+      } finally {
+        $env:VULKAN_SDK = $saved
       }
     }
   }
 
   Context 'Resolve-Slangc' {
-    It 'prefers VULKAN_SDK\Bin\slangc.exe over PATH' {
-      $sdk = Join-Path $script:root 'sdk'
-      New-Item -ItemType Directory -Force -Path (Join-Path $sdk 'Bin') | Out-Null
-      Set-Content -Path (Join-Path $sdk 'Bin\slangc.exe') -Value 'not a real binary'
+    BeforeAll {
+      # A release archive with the given files, and a download that serves it.
+      function New-SlangReleaseFixture {
+        param([string]$Name, [string[]]$File)
+        $tree = New-SlangFixtureDirectory -Workspace $script:root -Name "$Name-tree"
+        foreach ($relative in $File) { $null = New-Item -ItemType File -Force -Path (Join-Path $tree $relative) -Value $Name }
+        $zip = Join-Path $script:root "$Name.zip"
+        [IO.Compression.ZipFile]::CreateFromDirectory($tree, $zip)
+        return [pscustomobject]@{ Zip = $zip; Cache = New-SlangFixtureDirectory -Workspace $script:root -Name "$Name-cache" }
+      }
+      $script:savedSlangc = $env:SLANGC
+      $script:savedSdk = $env:VULKAN_SDK
+    }
 
-      $saved = $env:VULKAN_SDK
-      try {
-        $env:VULKAN_SDK = $sdk
-        Resolve-Slangc | Should -Be (Join-Path $sdk 'Bin\slangc.exe')
-      } finally {
-        $env:VULKAN_SDK = $saved
+    AfterEach {
+      $env:SLANGC = $script:savedSlangc
+      $env:VULKAN_SDK = $script:savedSdk
+    }
+
+    It 'takes SLANGC, and refuses one that names no file' {
+      $env:SLANGC = (New-Item -ItemType File -Force -Path (Join-Path $script:root 'own/slangc.exe')).FullName
+      Resolve-Slangc | Should -Be $env:SLANGC
+      $env:SLANGC = Join-Path $script:root 'own/absent.exe'
+      { Resolve-Slangc } | Should -Throw '*SLANGC names no file*'
+    }
+
+    It 'takes the pinned release even where the Vulkan SDK has a slangc' {
+      $null = New-Item -ItemType File -Force -Path (Join-Path $script:root 'sdk/Bin/slangc.exe')
+      $env:SLANGC = $null
+      $env:VULKAN_SDK = Join-Path $script:root 'sdk'
+      Mock -ModuleName WindowsSlang.Common Install-PinnedSlang { 'the pinned slangc' }
+      Resolve-Slangc | Should -Be 'the pinned slangc'
+    }
+
+    It 'fetches the pinned release with its hash once, and refuses an archive without slangc' {
+      $release = @{
+        Whole = New-SlangReleaseFixture -Name 'whole' -File 'bin/slangc.exe', 'bin/slang-compiler.dll'
+        Hollow = New-SlangReleaseFixture -Name 'hollow' -File 'bin/slang-compiler.dll'
+      }
+      InModuleScope WindowsSlang.Common -Parameters @{ Release = $release } -ScriptBlock {
+        $version = Get-ANTfrastructurePin -Name 'SLANG_VERSION'
+        $sha256 = Get-ANTfrastructurePin -Name 'SLANG_WINDOWS_X86_64_SHA256'
+        $sha256 | Should -Match '^[0-9a-f]{64}$'
+        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Whole.Zip -Destination $DestinationPath }
+        $first = Install-PinnedSlang -CacheRoot $Release.Whole.Cache
+        Get-Content -LiteralPath $first | Should -Be 'whole'
+        Test-Path -LiteralPath (Join-Path (Split-Path $first -Parent) 'slang-compiler.dll') | Should -BeTrue
+        Install-PinnedSlang -CacheRoot $Release.Whole.Cache | Should -Be $first
+        Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter {
+          $ExpectedSha256 -eq $sha256 -and $Url -like "*/v$version/slang-$version-windows-x86_64.zip"
+        }
+        @(Get-ChildItem -LiteralPath $Release.Whole.Cache).Count | Should -Be 1
+
+        Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Hollow.Zip -Destination $DestinationPath }
+        { Install-PinnedSlang -CacheRoot $Release.Hollow.Cache } | Should -Throw '*holds no bin*slangc.exe*'
+        @(Get-ChildItem -LiteralPath $Release.Hollow.Cache).Count | Should -Be 0
       }
     }
   }

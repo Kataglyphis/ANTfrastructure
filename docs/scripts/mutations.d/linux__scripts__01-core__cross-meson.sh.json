@@ -14,5 +14,13 @@
   "replace": "  _ensure_meson_cache_native_file || return 0\n",
   "test": "bash linux/scripts/tests/test-meson-files.sh",
   "why": "a native Meson build swallowed a dead sccache and compiled uncached"
+ },
+ {
+  "id": "gst.meson-rust-entry-names-target",
+  "target": "linux/scripts/01-core/cross-meson.sh",
+  "find": "    rust_binary_line=\"rust = ['${rustc_bin}', '--target', '${rust_target}']\"\n",
+  "replace": "    rust_binary_line=\"rust = '${rustc_bin}'\"\n",
+  "test": "bash linux/scripts/tests/test-meson-files.sh",
+  "why": "gst-plugins-rs hands cargo the triple it finds in Meson's rustc command, and builds for the host without one"
  }
 ]

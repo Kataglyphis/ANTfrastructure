@@ -62,6 +62,23 @@ for on in 'on: workflow_call' $'on:\n  schedule:\n    - cron: "7 1 * * *"' 'on: 
   t_assert_eq "" "$(_findings concurrency "$(_tree "${on}")")" "${on}"
 done
 
+PINS='  pins:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/submodule-pins.yml@develop'
+KEEPS=$'concurrency:\n  group: pins\n  cancel-in-progress: ${{ github.ref != format(\'refs/heads/{0}\', github.event.repository.default_branch) }}'
+
+# _pins <on: block> [top-level block] [more job lines]: the concurrency findings of a submodule-pins caller.
+_pins() { _findings concurrency "$(_tree "$1" "${2:-}" "${PINS}${3:-}")"; }
+
+t_case "a submodule-pins caller that cancels its run on develop is a finding, at the top or on the job"
+t_assert_eq "9 cancel-in-progress" "$(_pins "${PUSH}" "${GROUP}")" "top-level"
+t_assert_eq "13 cancel-in-progress" \
+  "$(_pins "${PUSH}" '' $'\n    concurrency:\n      group: pins\n      cancel-in-progress: true')" "on the job"
+
+t_case "a caller that keeps develop's run, never cancels, or runs on pull requests alone passes"
+t_assert_eq "" "$(_pins "${PUSH}" "${KEEPS}")" "the family's form"
+t_assert_eq "" "$(_pins "${PUSH}" "${GROUP/true/false}")" "false"
+t_assert_eq "" "$(_pins "${PR}" "${GROUP}")" "no run on develop to cancel"
+
 t_case "a composite action has no triggers, so neither check grades it"
 d="$(_tree "${PUSH}" "${GROUP}")"
 mkdir -p "${d}/.github/actions/probe"
@@ -75,6 +92,8 @@ t_assert_eq "1" "$(t_rc env WORKFLOW_CONVENTIONS_GATE=0 "${_PY}" "${CONV}" "${d}
 _out="$(t_out env WORKFLOW_CONVENTIONS_GATE=0 "${_PY}" "${CONV}" "${d}")"
 t_assert_contains "${_out}" "FAIL: .github/workflows/ci.yml:2 [push-scope]"
 t_assert_contains "${_out}" "FAIL: .github/workflows/ci.yml:2 [concurrency]"
+t_assert_contains "$(t_out "${_PY}" "${CONV}" "$(_tree "${PUSH}" "${GROUP}" "${PINS}")")" \
+  "FAIL: .github/workflows/ci.yml:9 [concurrency]" "the pins finding fails the gate too"
 clean="$(_tree "${PUSH}" "${GROUP}")"
 t_assert_eq "0" "$(t_rc "${_PY}" "${CONV}" "${clean}")" "a tier-1 workflow is green, or the red above proves only breakage"
 

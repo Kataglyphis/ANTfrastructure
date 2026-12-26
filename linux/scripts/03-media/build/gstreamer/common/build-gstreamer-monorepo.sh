@@ -464,10 +464,6 @@ _gst_monorepo_meson_setup_run() {
     # No `meson subprojects update`: it moves git-backed wraps from the pinned tag to a branch revision.
     touch builddir/.subprojects_updated
   fi
-  if command -v patch_gstreamer_sources >/dev/null 2>&1; then
-    # Wrapped subprojects such as gst-plugins-rs only exist once meson setup has populated them.
-    patch_gstreamer_sources "$(pwd)"
-  fi
   prebuild_gstreamer_riscv_targets
 }
 

@@ -1,4 +1,4 @@
-"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter, pwsh or the Windows lane, and the coverage line.
+"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter, pwsh, Gradle or the Windows lane, and the coverage line.
 
 Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that needs a
 WebGPU adapter without the marker line: that suite runs here and fails the push on a host without one.
@@ -24,8 +24,10 @@ _WEBGPU_MARKER = re.compile(r"^# mutation-gate: needs a WebGPU adapter$", re.MUL
 # pwsh as its own word, bare or quoted in an argv list; a script named like test-pwsh.sh is not it.
 _PWSH_WORD = re.compile(r"(?<![\w./-])pwsh(?![\w.-])")
 _PWSH_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bcommand -v pwsh\b")
+_GRADLE_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bgradle --version\b")
 NEEDS_WEBGPU = "needs a WebGPU adapter"
 NEEDS_PWSH = "needs pwsh, which this host lacks"
+NEEDS_GRADLE = "needs gradle, which this host lacks"
 OVER_BUDGET = "over this host's push budget"
 COSTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutation-costs.json")
 _LANE_MARKER = re.compile(r"^# mutation-gate: runs on the Windows lane$", re.MULTILINE)
@@ -111,9 +113,14 @@ def needs_webgpu(test: str, root: str) -> bool:
     return _names_marked(test, root, _WEBGPU_MARKER)
 
 
-def split_webgpu(entries: Sequence[E], root: str) -> tuple[list[E], list[E]]:
-    """(entries to prove here, entries CI proves), keeping manifest order."""
-    verdict = {cmd: needs_webgpu(cmd, root) for cmd in {str(e["test"]) for e in entries}}
+def needs_gradle(test: str, root: str) -> bool:
+    """Whether a script the test command names demands Gradle, on a host that has none."""
+    return shutil.which("gradle") is None and _names_marked(test, root, _GRADLE_MARKER)
+
+
+def split_by(needs: Callable[[str, str], bool], entries: Sequence[E], root: str) -> tuple[list[E], list[E]]:
+    """(entries to prove here, entries CI proves because their test needs what this host lacks), keeping manifest order."""
+    verdict = {cmd: needs(cmd, root) for cmd in {str(e["test"]) for e in entries}}
     return ([e for e in entries if not verdict[str(e["test"])]],
             [e for e in entries if verdict[str(e["test"])]])
 
@@ -170,11 +177,13 @@ def set_aside(entries: Sequence[E], root: str, refuse: Callable[[list[E]], tuple
     """(entries to prove here, entries CI proves, refuse's code); pwsh ones leave before the parse check, which needs pwsh."""
     here, pwsh = split_pwsh(entries, root, host_has_pwsh)
     runnable, refused_rc = refuse(here)
-    runnable, webgpu = split_webgpu(runnable, root)
+    runnable, webgpu = split_by(needs_webgpu, runnable, root)
+    runnable, gradle = split_by(needs_gradle, runnable, root)
     runnable, over = split_budget(runnable, budget)
-    for line in delegated_lines(webgpu, NEEDS_WEBGPU) + delegated_lines(pwsh, NEEDS_PWSH) + delegated_lines(over, OVER_BUDGET):
+    for line in (delegated_lines(webgpu, NEEDS_WEBGPU) + delegated_lines(pwsh, NEEDS_PWSH)
+                 + delegated_lines(gradle, NEEDS_GRADLE) + delegated_lines(over, OVER_BUDGET)):
         say(line)
-    return runnable, webgpu + pwsh + over, refused_rc
+    return runnable, webgpu + pwsh + gradle + over, refused_rc
 
 
 def delegated_lines(delegated: Sequence[E], why: str = NEEDS_WEBGPU) -> list[str]:
@@ -183,7 +192,9 @@ def delegated_lines(delegated: Sequence[E], why: str = NEEDS_WEBGPU) -> list[str
         return []
     counts = Counter(str(e["test"]) for e in delegated)
     lines = [f"  delegated {n} entr(ies) to CI, {why}: {cmd}" for cmd, n in sorted(counts.items())]
-    lines.append('  by hand: bash linux/scripts/run-in-ci-image.sh "$PWD" -- python3 docs/scripts/verify_mutations.py '
+    # No image of the family carries Gradle's command.
+    image = "" if why == NEEDS_GRADLE else 'bash linux/scripts/run-in-ci-image.sh "$PWD" -- '
+    lines.append('  by hand: ' + image + 'python3 docs/scripts/verify_mutations.py '
                  + " ".join(f"--only {e['id']}" for e in delegated[:3])
                  + (" ..." if len(delegated) > 3 else ""))
     return lines

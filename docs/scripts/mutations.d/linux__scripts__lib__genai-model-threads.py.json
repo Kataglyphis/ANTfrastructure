@@ -16,51 +16,19 @@
   "why": "auto is the family's rule, the usable CPUs but one and at most eight, so a Pi perf copy does not oversubscribe its four cores (CON218)"
  },
  {
-  "id": "quality-report.perf-genai-threads-own-cgroup-only",
-  "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "    for text in cpu_max:\n",
-  "replace": "    for text in cpu_max[:1]:\n",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_usable",
-  "why": "a parent's cpu.max limits the process too, so reading only the own cgroup oversubscribes a limited slice"
- },
- {
-  "id": "quality-report.perf-genai-threads-fixed-period",
-  "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "Fraction(int(quota), int(period))",
-  "replace": "Fraction(int(quota), 100000)",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_usable",
-  "why": "the period is each cgroup's own; a fixed 100 ms one misreads every other quota"
- },
- {
-  "id": "quality-report.perf-genai-threads-zero-cpus",
-  "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "    return max(1, math.floor(limit))\n",
-  "replace": "    return math.floor(limit)\n",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_usable",
-  "why": "a quota under one CPU still leaves one usable CPU"
- },
- {
-  "id": "quality-report.perf-genai-threads-walk-stops",
-  "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "    for depth in range(len(parts), -1, -1):\n",
-  "replace": "    for depth in range(len(parts), len(parts) - 1, -1):\n",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_cgroup",
-  "why": "the reader must return every cpu.max up to the root, or the parent's quota never reaches the rule"
- },
- {
-  "id": "quality-report.perf-genai-threads-outside-namespace",
-  "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "        parts = []\n",
-  "replace": "        pass\n",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_cgroup",
-  "why": "a cgroup outside the namespace shows as ../..; followed, it reads files beside the cgroup root"
- },
- {
   "id": "quality-report.perf-genai-threads-auto-ignores-quota",
   "target": "linux/scripts/lib/genai-model-threads.py",
-  "find": "        usable = usable_cpus(affinity_count(), cgroup_cpu_max())\n",
-  "replace": "        usable = affinity_count()\n",
-  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_auto_honours",
-  "why": "auto must honour the cgroup quota, or a perf copy in a limited container oversubscribes it"
+  "find": "        usable = usable_cpus()\n",
+  "replace": "        usable = 8\n",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_auto_counts",
+  "why": "auto must follow the shared rule, or a perf copy in a limited container oversubscribes it"
+ },
+ {
+  "id": "quality-report.perf-genai-threads-isolated-start",
+  "target": "linux/scripts/lib/genai-model-threads.py",
+  "find": "sys.path.insert(0, str(Path(__file__).resolve().parents[3] / \"shared/python\"))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_copy_fixes",
+  "why": "consumers start the script with -I, so without its own import path the perf setup stops"
  }
 ]

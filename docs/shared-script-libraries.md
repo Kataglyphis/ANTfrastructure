@@ -685,9 +685,8 @@ The four bundle packagers then set `APP_PACKAGING_ARTIFACT` (the file) and
 Bundle DEBs use `dpkg-deb --root-owner-group` so payload ownership is root even when the
 staging tree is owned by the unprivileged build user; an unsupported dpkg fails the build.
 Two entry
-points were added on 2026-09-15 for a consumer that packages a **CMake install
-tree** rather than a Flutter bundle; the finish-args block and the CON2 probe
-landed on 2026-09-17:
+points serve a consumer that packages a **CMake install tree** rather than a
+Flutter bundle:
 
 * **`app_packaging_ensure_flatpak_runtime [arch] [runtime] [sdk] [version]`** —
   flathub plus the runtime/SDK pair, for a run that is **not** inside the family
@@ -698,10 +697,9 @@ landed on 2026-09-17:
   installation first, system as the fallback, for the remote and for both refs —
   an unprivileged user cannot write the system installation, and pulling a
   second copy of a ref the machine already has system-wide costs 1-2 GB.
-  `app_packaging_setup_dependencies_for_container` now probes **both scopes**
-  before installing too (CON2, 2026-09-17): the CI image installs the pair
-  system-wide as root while the container runs as uid 1001, so its unconditional
-  `--user install` was pulling that second copy on every flatpak-packaging run.
+  `app_packaging_setup_dependencies_for_container` probes **both scopes** too
+  (CON2): the CI image installs the pair system-wide as root, and the container
+  runs as uid 1001.
 * **`app_packaging_flatpak_finish_args`** — the manifest's `finish-args`, one per line
   (`..._block` indents them for YAML, the CMake manifest writes JSON). Network, Wayland, X11 fallback and DRI come first.
   `KATAGLYPHIS_FLATPAK_FINISH_ARGS`, space-separated, appends and never replaces.
@@ -712,15 +710,13 @@ landed on 2026-09-17:
   `cmake --install` into a container-native staging prefix, rename the
   PROJECT-named `.desktop`/`.png`/`.appdata.xml` to the APP ID, write the
   manifest, build, and copy only the finished bundle into `<out_dir>`. `<out_dir>`
-  is routinely the build directory on a mounted workspace, which is exactly why
-  nothing but the bundle is written there.
+  is routinely the build directory on a mounted workspace, so nothing but the
+  bundle is written there.
 
 `app_packaging_require_flatpak_tools`, which both packagers call first, requires
-**three** binaries: `flatpak`, `flatpak-builder` and — since 2026-09-15 —
-`ostree`. The verdict above is `ostree refs`, but Debian's and Ubuntu's `flatpak`
-package depends on libostree and **not** on the ostree CLI, so a box with the two
-obvious tools installed passed the check and then reported `is not in <repo>`
-over an export that had succeeded. Each missing tool is reported with what the
+**three** binaries: `flatpak`, `flatpak-builder` and `ostree`. The verdict above
+is `ostree refs`, and Debian's and Ubuntu's `flatpak` package does not bring the
+ostree CLI. Each missing tool is reported with what the
 packaging step wanted it for, and all of them at once: one `apt-get` installs the
 set.
 
@@ -728,6 +724,13 @@ set.
 flatpak/flatpak-builder/ostree/cmake, including the two cases the exit code
 cannot see: a non-zero `flatpak-builder` whose app **is** committed still ships,
 and a zero exit with an empty repo fails.
+
+`06-packaging/verify-flatpak-install.sh BUNDLE APP_ID START...` checks a finished
+Flatpak. It installs the bundle for this user, starts the app once per START and
+removes it again. A START is one argument for the app, such as
+`--version`, or `--command=PROGRAM` for another program of the bundle. Every start runs
+in an empty folder and has two minutes. The container must be privileged, because
+Flatpak sandboxes with bubblewrap.
 
 ## `app-packaging-artifacts.sh` — one finished artifact per format
 
@@ -953,9 +956,10 @@ download.
 
 ## `container-guard.sh`
 
-A host toolchain is not CI's. So a consumer's build, test or package script refuses a
-host run. `require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which
-`run-in-ci-image.sh` sets. Otherwise it prints one line with the command to use and exits 2.
+A consumer's build, test and package scripts refuse a host run, whose toolchain is not CI's.
+`require_container_run` passes only with `KATAGLYPHIS_IN_CONTAINER=1`, which `run-in-ci-image.sh`
+sets. Otherwise it prints the command to use and exits 2. A suite hands its scripts to
+[`t_assert_container_only`](#libtest-harnesssh), which starts each and wants that refusal.
 
 ```bash
 antfrastructure_source linux/scripts/lib/container-guard.sh
@@ -1121,7 +1125,7 @@ process writes them. Measured on 6002 synthetic 23 KB pages and 32 cores: 2.20 s
 `DARTDOC_BUILD_IMAGES_DIR`, guide source or theme sheet fails the build instead
 of being skipped: a docs site quietly missing its theme and half its pages is
 worse than a build that stops and says so. The same rule governs the CI
-ownership fix — the container writes `doc/` as root over a bind mount, and a
+ownership fix. The container writes `doc/` as root over a bind mount, and a
 `chown` that fails leaves a tree the host user cannot rebuild.
 
 ### The API generator
@@ -1133,11 +1137,9 @@ and an explicit `DARTDOC_BUILD_DOC_CMD` bypasses resolution. The SDK, app depend
 caller's global tool cache are untouched. This follows the host-tool bootstrap convention;
 the Dart executable still comes from the image.
 
-The image's bundled dartdoc 9.0.6 crashes while stripping dependency `@docImport` comments
-(`RangeError (end)`, offset 80 in a 79-character comment). Upstream
-[9.0.8 fixes the offset drift](https://github.com/dart-lang/dartdoc/blob/main/CHANGELOG.md#908).
-On 2026-10-22, the exact published image reproduced that crash on ANThology; the pinned tool
-completed its full themed site and the link gate found zero issues across 1179 documents.
+The pin is needed while the image's bundled dartdoc lacks
+[dartdoc#4294](https://github.com/dart-lang/dartdoc/pull/4294): it stops with `Bad state: No element`
+when a doc comment names the bare prefix of a prefixed `@docImport`.
 `tests/test-dartdoc-tool.sh` checks pin, cache, caller override and error propagation with
 recording executables; it does not substitute for that real documentation build.
 
@@ -1248,8 +1250,8 @@ ORT's license texts and a manifest. Builds, files and refusals:
 
 ### `lib/tiny-genai-model.py`
 
-`python3 -I tiny-genai-model.py --out DIR [--check] [--hidden-states]`: a GenAI model of a few hundred KB whose greedy
-output is known, so a binding test needs no model file. `fixture.json` beside it is the oracle the
+`python3 -I tiny-genai-model.py --out DIR [--check] [--hidden-states] [--shared-buffer]`: a small GenAI
+model whose greedy output is known, so a binding test needs no model file. `fixture.json` beside it is the oracle the
 tests read; `--check` decodes it through the installed `onnxruntime_genai` and exits 2 where there is
 none. The model, and what the stdlib suite cannot prove:
 [`language-ai.md` § *The test model*](language-ai.md#the-test-model).
@@ -1264,10 +1266,10 @@ It brings `t_case`, `t_assert_eq`, `t_assert_contains`, `t_assert_ok`, `t_assert
 `t_summary` removes every `t_mktemp` path. `t_logged` writes a command's output to a file,
 and `t_fn_src` prints one function's source.
 A suite runs under `set -u`, or under `set -euo pipefail` when each command that may fail sits
-inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` sets the exit
-code, `0` only when at least one assertion ran and none failed. It prints the same
-`N assertion(s) passed` line the consumers' own `passed` counters did. Like every `lib/` module it
-loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`, `warn` and `err` are there too.
+inside an assertion. Every assertion returns 0 and only counts a failure. `t_summary` prints
+`N assertion(s) passed` and sets the exit code, `0` only when at least one assertion ran and none
+failed. Like every `lib/` module it loads `01-core/logging.sh` through `log-bootstrap.sh`, so `info`,
+`warn` and `err` are there too.
 
 | A consumer's own helper | The harness |
 | --- | --- |
@@ -1507,7 +1509,8 @@ same `KATAGLYPHIS_IN_CONTAINER=1`; this is for everything that is not a workflow
 Prints `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_LINUX_TAG}` (or `…_WINDOWS_TAG` with
 `--windows`, `…_WINDOWS_ARM64_TAG` with `--windows-arm64` for the arm64 cross
 bundle) on stdout and nothing else, so it is safe in a command substitution. `--addon <name>`
-prints an [add-on's](addon-images.md#a-ci-lane-in-an-add-on) ref.
+prints an [add-on's](addon-images.md#a-ci-lane-in-an-add-on) ref. `--repository` prints
+`${IMAGE_REGISTRY_PREFIX}` alone, for a lane that adds another tag or a digest.
 
 ```bash
 docker run --rm -v "$PWD:/workspace" -w /workspace \
@@ -1515,10 +1518,9 @@ docker run --rm -v "$PWD:/workspace" -w /workspace \
 ```
 
 Workflow steps do **not** need it: the four container composite actions carry the
-same value as their `image:` input default. It is for the callers that cannot omit
-an input because they are not calling an action — a raw `docker run`, a local
-repro, a lane driver. It takes **no** consumer root: it reads only this repo's
-`01-core`, whatever tree is being built. Its PowerShell twin is `Get-CiImageReference`
+same value as their `image:` input default. It is for callers that use no action: a raw
+`docker run`, a local repro, a lane driver. It takes **no** consumer root: it reads only
+this repo's `01-core`. Its PowerShell twin is `Get-CiImageReference`
 (`WindowsContainerImage.Common.psm1`). `tests/test-ci-image-ref.sh` holds the
 script to the same strings as `verify_ci_image_refs.py`, which grades the four
 action defaults (and the Windows pair's `image-arm64`);
@@ -1537,17 +1539,15 @@ root, minus the excluded top-level directories. Its third argument decides what 
 
 The python gate can allow it because it passes **explicit absolute paths**: with no
 paths there is no argument list to fall back from, so there is nothing to run and
-nothing to mis-grade. That distinction is not cosmetic — ANThology is a pure Dart
-package and OxidANT a Rust crate, neither has a single `.py`, and refusing an empty
-Python scope made both lanes exit 1 on every push for a reason nothing in either tree
-could change. A permanently red lane is a tolerated failure by construction.
+nothing to mis-grade. The difference counts: a pure Dart package has no `.py`, and
+refusing an empty Python scope kept its lane red on every push for a reason nothing in
+its tree could change.
 
 ### `run-lint-gates.sh` — the gates over a consumer tree, plus the opt-in ratchets
 
 ```bash
 bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"
-bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --exclude vendor
-bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets --code-dupes-report
+bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --exclude vendor --ratchets
 ```
 
 shellcheck, actionlint (+ the CI image-ref check), gitleaks, ruff (error tier),
@@ -1556,17 +1556,14 @@ the shared-config drift check, the consumer pin-forwarding check, the
 [README badges](readme-and-docs-gates.md#readme-badges-readme-badges), the
 [consumer lanes](shell-and-container-gates.md#consumer-lanes-consumer-lanes), the
 [doc prose](readme-and-docs-gates.md#doc-prose-doc-prose), the [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits) and mutation
-staleness, in one command, every gate running even after one fails. Three consumers had grown their own copy
-— two of them as `run:` blocks inside a workflow, so the gate blocking their
-deploy could not be reproduced locally at all.
+staleness, in one command, every gate running even after one fails.
 
-What the copies carried and this keeps: the `git ls-files` scope (a `**/*.sh`
-glob does not recurse without `globstar`, so it graded the directories somebody
-remembered), the empty-list guards (`lint-shell.sh` with zero file arguments
-falls back to **ANTfrastructure's own** tree and exits 0), and the gitleaks
-self-test — a clean-tree positive control plus a planted-PAT canary matched **by
-path**, which is what tells "the gate ran and found nothing" from "the gate never
-started" and proves the scan root was honoured.
+Every scope comes from `git ls-files`, since a `**/*.sh` glob does not recurse without
+`globstar`. An empty list fails, since `lint-shell.sh` with zero file arguments falls back to
+**ANTfrastructure's own** tree and exits 0. The gitleaks self-test scans a clean tree and a
+planted token, matched **by path**: that tells "found nothing" from "never started".
+
+The flags come from the repository's own [table](#the-lint-gates-table), or from the command line.
 
 `--exclude <dir>` (default `third_party`) drops a vendored top-level directory
 from every scope while KEEPING the tracked plain files directly inside it: those
@@ -1581,10 +1578,6 @@ fresh CI checkout agree. Deleted files, symbolic links, gitlinks and nested
 repositories are not scanned. A tree with no file to scan fails the gate.
 The copy goes under `TMPDIR`, since `mktemp -d` makes it. Where `/tmp` is RAM, large
 tracked assets fill memory. Point `TMPDIR` at a disk there.
-
-The pin *preconditions* the copies carried ("does the pinned `lint-secrets.sh`
-understand a scan root yet?") are gone by construction: this script ships in the
-same commit as the gates it calls.
 
 **Shell line endings** runs `verify-shell-eol.sh <consumer-root>`, the hub's own
 [`crlf-guard`](gate-reports.md#crlf-guard-the-worked-example): no tracked shell script
@@ -1624,8 +1617,7 @@ checkout and `CI` is not set: it names the config line of
 
 **`--agents-drift`** (opt-in) adds
 [`verify_agents_drift.py`](readme-and-docs-gates.md#agents-drift-agents-drift) over the consumer:
-only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it, so only the
-four AI consumers turn it on.
+only a repo with the six-section `AGENTS.md` and a `quality-report.toml` passes it.
 
 **`--ratchets`** (opt-in, 2026-09-14) adds the eight measurement gates that take
 `--root` — `verify_code_size`, `verify_code_complexity`, `verify_dead_functions`,
@@ -1637,8 +1629,8 @@ describes: the freeze files are read from `<consumer-root>/<gate>.allow`
 `dead-functions.allow`, `comment-size.allow`, `masked-assignments.allow`,
 `trailing-conditional.allow`, `shellcheck-warnings.allow`; `verify_stdout_returns`
 has none). It is opt-in because a tree with no freeze files is red on its first
-run — that first report is what seeds them. Seed, commit, then keep the flag on
-in the wrapper and the workflow.
+run — that first report is what seeds them. Seed, commit, then turn it on in
+[the table](#the-lint-gates-table).
 
 `--code-dupes-report` writes an advisory duplication measurement to ignored
 `logs/code-quality/code-dupes.txt`; the reusable workflow enables and uploads it by
@@ -1646,17 +1638,13 @@ default. `--code-dupes` is a separate fatal gate once copied blocks are removed.
 Neither switch changes the eight `--ratchets` gates or authorizes a new freeze
 budget. `--allow-empty-shell` is an explicit option for repositories with no
 tracked shell files; the default still refuses an empty shell scope.
-The workflow's `workflow-conventions` input (default empty) sets
-`WORKFLOW_CONVENTIONS_GATE` for the run, so a consumer measured clean of a
-convention such as `sha-pin` arms it without changing any other caller's verdict
+The table's `workflow-conventions` arms conventions such as `sha-pin` for a consumer
+measured clean of them, and changes no other caller's verdict
 ([the conventions](gate-history.md#six-fleet-workflow-conventions-workflow-lint)).
 
-The step also runs **`docs/scripts/verify_doc_links.py --root`** (2026-09-15),
-which is the ninth gate and the odd one out: it has no freeze file, so there is
-nothing to seed and it is safe the very first time the flag goes on. It grades
-every tracked Markdown page in the consumer — which is what puts a consumer's
-own `README.md` into the cross-reference graph at all — and it runs even when
-the tree carries no shell, because a Dart or Python repo still has pages.
+The step also runs **`docs/scripts/verify_doc_links.py --root`** over every tracked
+Markdown page of the consumer. It has no freeze file, so there is nothing to seed, and
+it runs even when the tree carries no shell.
 **`verify_doc_dupes.py --against-hub --root`** (2026-10-19) runs beside it: a consumer
 page that restates a hub page fails, once the consumer seeds `doc-dupes-hub.allow`
 ([how it decides](readme-and-docs-gates.md#consumer-pages-against-the-hub-doc-dupes---against-hub)).
@@ -1675,6 +1663,33 @@ The Python gates run under `PREFLIGHT_PYTHON` when it is set (the same contract
 `preflight.sh` and `lint-workflows.sh` document) and probe the interpreter first:
 on a Windows host plain `python3` is the Microsoft Store stub, and the probe
 names the fix instead of letting a gate die inside its Python step.
+
+### The `[lint-gates]` table
+
+A repository writes its flags once, in its `quality-report.toml`:
+
+```toml
+[lint-gates]
+ratchets = true
+agents-drift = true
+workflow-conventions = ["sha-pin"]
+```
+
+A call without flags reads them there. So the [git hooks](adopting-in-a-new-project.md#the-git-hooks-by-reference),
+the reusable `lint-gates.yml` and a call by hand run the same gates.
+
+- The flags `ratchets`, `agents-drift`, `code-dupes` and `allow-empty-shell` take true or false.
+- `exclude` lists top-level directories and replaces the default, `["third_party"]`.
+- `workflow-conventions` lists the names for `WORKFLOW_CONVENTIONS_GATE`. A value set outside wins,
+  and `0` turns them off.
+
+An unknown key, a wrong value or a misspelled name like `[lint_gates]` stops the run with exit
+code 2. One of these flags on the command line replaces the whole table, and the run says so. `--staged`,
+`--index` and `--code-dupes-report` do not.
+
+`lint-gates.yml` fails when its caller passes one of these inputs beside a table, or when the
+pinned hub is too old to read it. `submodules`, `hub-checkout`, `script-suites`, `code-dupes-report`
+and `runner` stay inputs.
 
 ### The staged checks (`--staged`)
 
@@ -1992,7 +2007,7 @@ own semantics. Their optional `-Quiet` mode leaves logging and aggregate change
 counts with the caller while preserving missing-input errors, transform failures
 and regex postconditions. Existing calls keep their default warning behavior.
 
-GStreamer, IREE, LiteRT-LM, C++ keyword conversion and Ninja cleanup use this common cycle.
+GStreamer, IREE, C++ keyword conversion and Ninja cleanup use this common cycle.
 The GStreamer OpenCV 5 transformation is a pure text function so fixtures can check
 header insertion and Windows CRT substitutions without running a source build.
 `Get-TestCommandArguments -AsAst` exposes typed argument nodes so fixtures can
@@ -2987,7 +3002,7 @@ The helper to use for each recurring job in the build scripts, instead of a loca
 | Media file selection | `03-media/core/common.sh` → `_media_first_existing_file <caller-slot> <argc> <argv...> <candidates...>`; callers keep their own `source` command so dynamic bindings stay visible. |
 | CC validation | `validate-compilers.sh` → `_validate_cc_target()` (dumpmachine/ELF/cc1/link smoke). |
 | Cross-chain tags | `tag-naming.sh` → `cross_base_tag()`, `cross_compiler_tag()`, `cross_sdk_tag()`, `cross_media_tag()`, `cross_android_tag()`, `cross_stage_repo()` (nvidia's private stage package), the runtime tag functions. Never construct tags by hand. |
-| Stage graph | `stage-defs.sh` → `CROSS_STAGE_ORDER` (base→compiler→sdk→media→android→runtime), `RUNTIME_STAGE_ORDER` (base→package→wrapper). Pin init: `cross_stage_init_pins()`. Validation: `cross_stage_validate_graph()`. Cross→runtime handoff: `cross_stage_ensure_parent_available()`. |
+| Stage graph | `stage-defs.sh` → `CROSS_STAGE_ORDER` (base→compiler→sdk→media→android→runtime), `RUNTIME_STAGE_ORDER` (base→package→wrapper). Pin init: `cross_stage_init_pins()`. Validation: `cross_stage_validate_graph()`. |
 | Chain verification | `chain-verify.sh` → `verify_cross_chain_staleness()`, `describe_cross_chain()`. Informational: it prints digests and gates nothing. |
 | Stage ancestry (gating) | `ancestry.sh` → `ancestry_output_annotations()`, `ancestry_recorded_parent()`, `ancestry_assert_chain()`. Every pushed cross stage records the parent ref it was built FROM as the OCI manifest annotation `org.kataglyphis.parent-digest`; a run with `--from-stage` after `base` walks that chain and HARD-FAILS when a parent was re-pushed after the child that would be inherited. Read path: `manifest-annotation.py` (annotations live in the base64 `Raw` field of `manifest inspect --verbose`). Absent annotation = warn (predates the mechanism); present + mismatch = fail. Escape hatch: `--no-verify-ancestry` / `CROSS_VERIFY_ANCESTRY=0`. |
 | Cross-stage build | `cross-stage-build.sh` → `cross_stage_run()`, `cross_stage_build_and_push()`, `cross_stage_build_local()`, `cross_stage_resolve_parent_pin()`, `cross_stage_assemble_runtime_helper_args()`. |

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/runtime-flow-fixtures.sh"
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 LIB="${SCRIPTS}/lib-runtime-preflight.sh"
 PLAN="${SCRIPTS}/06-packaging/package-apt-plan.sh"
@@ -169,7 +170,7 @@ t_assert_contains "$(tail -n 3 "${SCRIPTS}/06-packaging/setup-package-image.sh")
 fi'
 
 t_case "the manifest lane runs the preflight after binfmt and before the first push or build, and stops on its failure"
-_fn="$(t_fn_src "${BRM}" _manifest_build_and_smoke)" || exit 1
+_fn="$(t_fn_src "${BRM}" _manifest_gates_finish && t_fn_src "${BRM}" _manifest_build_and_smoke)" || exit 1
 _build() (
   set +e
   eval "${_fn}"
@@ -179,9 +180,8 @@ _build() (
   runtime_push_queue_start() { echo queue; }
   run_parallel_arch_loop() { echo build; }
   runtime_reuse_pull() { :; }
-  arch_loop_flag_prefix() { :; }
   arch_list_to_words() { :; }
-  runtime_push_queue_finish() { :; }
+  runtime_test_quiet_lane
   # shellcheck disable=SC2034 # The extracted production function reads these fixture globals.
   RUNTIME_IMAGE_SMOKE=0 TARGET_ARCHES=amd64 MAX_PARALLEL_ARCHS=1
   _manifest_build_and_smoke; echo "rc=$?"

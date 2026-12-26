@@ -102,5 +102,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
   "why": "a caller that never loaded common.sh used to get ccache by name, with no warning of the missing wiring"
+ },
+ {
+  "id": "lib.cmake-configure-cached-extra-last",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  cmake \"${_ccc_args[@]}\" \"$@\" || return $?",
+  "replace": "  cmake \"$@\" \"${_ccc_args[@]}\" || return $?",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "the caller's compiler must win over the chain's"
  }
 ]

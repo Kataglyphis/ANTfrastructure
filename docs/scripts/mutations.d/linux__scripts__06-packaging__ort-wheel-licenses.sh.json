@@ -22,5 +22,29 @@
   "replace": "stage_ort_wheel_originals() { stage_ort_wheel_licenses \"$1\"; }",
   "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
   "why": "The shared original-byte API must actually restore the native core rather than only stage its matching notices."
+ },
+ {
+  "id": "package.ort-genai-gpu-flavour",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "libonnxruntime-genai.so* | libonnxruntime-genai-*.so* |",
+  "replace": "libonnxruntime-genai.so* |",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A CUDA package carries GenAI's CUDA library, which no ONNX Runtime wheel holds."
+ },
+ {
+  "id": "package.ort-stage-skips-genai",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "    ! ort_library_without_wheel \"${library##*/}\" || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "GenAI's and extensions' libraries must not be looked up in an ONNX Runtime wheel."
+ },
+ {
+  "id": "lib.spacemit-ep-no-wheel",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": " | libonnxruntime_ep_*.so*) return 0",
+  "replace": ") return 0",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "a package with SpacemiT's plugin would stop at a wheel that does not exist"
  }
 ]

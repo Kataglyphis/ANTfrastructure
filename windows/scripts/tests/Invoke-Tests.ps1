@@ -188,7 +188,7 @@ function Get-CoverageTargets {
 # NOT covered: Pester's instrumentation internals; this verifies the saved module report and measured command counts.
 function Get-CoberturaModuleFailure {
     param([Parameter(Mandatory)][string]$ReportPath, [Parameter(Mandatory)][string]$ExpectedClass)
-    try { $document = Read-SafeXmlDocument -Path $ReportPath -DtdPolicy Ignore }
+    try { $document = Read-SafeXmlDocument -Path $ReportPath }
     catch { return "invalid Cobertura XML: $($_.Exception.Message)" }
     if ($document.DocumentElement.Name -ne 'coverage') { return 'Cobertura report has no coverage root' }
     $classes = @($document.SelectNodes('/coverage/packages/package/classes/class'))

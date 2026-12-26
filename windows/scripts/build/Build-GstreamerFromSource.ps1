@@ -318,8 +318,6 @@ Switch-BuildPhase '3. clang-cl toolchain + sccache'
     # Scoped to this ephemeral container's meson subproject fetches; Invoke-GitClone never forces it.
     $env:GIT_TERMINAL_PROMPT = '0'
     $env:GIT_SSL_NO_VERIFY = '1'
-    # meson's urllib wrap fetches verify TLS against a CA store this CPython lacks.
-    $env:PYTHONHTTPSVERIFY = '0'
 
     # Early presence-only fan-in check: fails in seconds, before any download; the full pre-flight below owns the .pc files.
     if (-not $SkipPluginGate) {
@@ -506,7 +504,7 @@ function Get-GstCompilerRtLinkPath {
             # SELF-HEAL: the source-built toolchain ships host builtins only, when the toolchain stage has not staged them.
             $rtHostLib = @(Find-InstalledCompilerRtLibrary -LlvmRoot $llvmRoot -LibraryName 'clang_rt.builtins-x86_64.lib')
             if ($rtHostLib.Count -gt 0) {
-                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.7'
+                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.8'
                 $rtUrl = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$rtVer/clang%2Bllvm-$rtVer-aarch64-pc-windows-msvc.tar.xz"
                 try {
                     log "Fetching aarch64 compiler-rt (LLVM $rtVer) - the patched toolchain ships x86_64 builtins only"
@@ -997,7 +995,7 @@ if ($gpuEnv.HasRocm) {
 }
 
 function Invoke-GstCompile {
-    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir, [string]$gstSrcDir, [string]$scriptAssetRoot)
+    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir)
 Switch-BuildPhase '7. compile'
     # Explicit -j, or ninja ignores MEMORY_LIMIT_GB; the stall guard stops a wedged sccache hanging the merge.
     $gstJobs = Get-BuildJobCount -MemGBPerJob 2
@@ -1014,22 +1012,7 @@ Switch-BuildPhase '7. compile'
         }
         if ($LASTEXITCODE -eq 0) { $compileSucceeded = $true; break }
         if ($cAttempt -eq 1) {
-            log 'Compile attempt 1 failed; patching _commit conflict in GES and retrying...'
-            # Dormant insurance, not dead code: -FIio.h's CRT `_commit` can collide with ges-validate.c's own.
-            $gesValidate = Join-Path $gstSrcDir 'subprojects/gst-editing-services/ges/ges-validate.c'
-            $gesPatch = Join-Path $scriptAssetRoot 'patches\gstreamer\001-ges-commit-rename.patch'
-            if ((Test-Path $gesValidate) -and (Test-Path $gesPatch)) {
-                try {
-                    Invoke-SourcePatch -PatchFile $gesPatch -SourceDir $gstSrcDir -IgnoreWhitespace
-                    log "Patched: ges-validate.c (_commit -> ges__commit)"
-                } catch {
-                    # Fallback to the previous inline form if the .patch context has drifted.
-                    log "GES .patch did not apply cleanly, falling back to inline #define"
-                    [void](Add-FileBlockOnce -Path $gesValidate -Prepend -Marker '#define _commit ges__commit' `
-                            -Content "#define _commit ges__commit`n" `
-                            -Description 'ges-validate.c: _commit -> ges__commit (inline fallback)')
-                }
-            }
+            log 'Compile attempt 1 failed; retrying...'
         }
     }
     if (-not $compileSucceeded) { throw 'meson compile failed after 2 attempts' }
@@ -1460,7 +1443,7 @@ function Add-GstOrtPkgConfig {
         $ortInclude = Join-Path $ortRoot 'include'
         if (-not (Test-Path (Join-Path $ortLib 'onnxruntime.lib'))) { throw "onnxruntime.lib not found in $ortLib — cannot describe ONNX Runtime to pkg-config." }
         # Same env-name order as Build-OnnxFromSource.ps1, or a standalone run writes a stale version into the .pc.
-        $ortVersion = Get-SourceBuildVersion -Value '' -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.31.1' -StripVPrefix
+        $ortVersion = Get-SourceBuildVersion -Value '' -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.32.0' -StripVPrefix
         # Some layouts put ORT's headers under include\onnxruntime\core\session too.
         $ortIncludes = @($ortInclude, (Join-Path $ortInclude 'onnxruntime'),
             (Join-Path $ortInclude 'onnxruntime\core\session')) | Where-Object { Test-Path $_ }
@@ -1715,7 +1698,7 @@ try {
 
     Assert-GstConfiguredSources -gpuEnv $gpuEnv -resolvedBuildDir $resolvedBuildDir -gstSrcDir $gstSrcDir
 
-    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir -gstSrcDir $gstSrcDir -scriptAssetRoot $scriptAssetRoot
+    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir
 
     Invoke-GstInstall -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedInstallDir $resolvedInstallDir -gpuEnv $gpuEnv -rocmScrub $rocmScrub
 

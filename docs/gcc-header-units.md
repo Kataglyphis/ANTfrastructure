@@ -49,7 +49,7 @@ A module interface that `#include`s `<vulkan/vulkan.hpp>` merges that header int
 
 Give each value with `=`, as in `--drop-flag-prefix=-flto`: a value that starts with `-` reads as a flag otherwise. A `-D` macro whose name starts with a define prefix leaves the header-unit flags. A flag that starts with a flag prefix leaves them too, and so does an include directory (`-I`, `-isystem`, `-iquote` or `-idirafter`) that starts with an include prefix, such as the googletest directories of the test units. A canonical flag is replaced in the header-unit flags: `-fPIE=-fPIC` lets executables and libraries share units. The module compile keeps its own flags. Every option also leaves the key. Use them only for settings that no listed header depends on, such as per-target paths, `-flto`, or a test framework's include directories.
 
-The root holds `<key>/built.txt`, one `<header> <gcm>` line per unit. It also holds `rss.log`, with one line per module compile: peak MB, exit code and source name.
+The root holds `<key>/built.txt`, one `<header> <gcm>` line per unit, and `<key>/headers.txt`, the map and each header's SHA-256 when the units were built. It also holds `rss.log`, with one line per module compile: peak MB, exit code and source name.
 
 ## Pitfalls
 
@@ -58,7 +58,7 @@ The root holds `<key>/built.txt`, one `<header> <gcm>` line per unit. It also ho
 - A flag prefix drops every flag it starts: `-flto` also drops `-flto=auto`. Name flags in full. A broad prefix such as `-f` drops flags that the headers may need.
 - Header units compile with `-w`. The project's `-Werror` must not fail on SDK headers. The module and TU compiles keep their own warnings.
 - A unit compiles with only the units listed before it, so list a header after the headers it includes.
-- Changing a `path`, or the order of the map, rebuilds the units. Changing a `name` or `kind` does not: remove the root.
+- A change of the map or of a listed header rebuilds the units. A change in a file that a listed header includes does not: remove the root.
 - The root and the header paths must not contain whitespace. The mapper file is whitespace-separated.
 - A header with an implementation section, such as VMA with `VMA_IMPLEMENTATION`, must not be in the map. A header unit carries no implementation: the importing TU compiles none of its functions, and the link fails with undefined references. Compile the implementation in a target without module scanning.
 - The macros of a header unit reach the textual code around them in the importing TU. GCC 16.2 then reports the SDK's C-style casts as `-Werror=old-style-cast` where that code expands them, as in VMA's implementation. The declarations compile clean.

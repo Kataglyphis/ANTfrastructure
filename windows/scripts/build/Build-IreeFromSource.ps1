@@ -144,17 +144,6 @@ function Invoke-IreeHipDylibNamePatch {
     }
 }
 
-# IREE's own fetch is another ROCm release's ocml/ockl, hashed outside versions.env; the pinned TheRock tree ships our ROCm's.
-function Get-IreeRocmDeviceBitcodeArg {
-    param([Parameter(Mandatory)][string]$CMakeListsPath, [Parameter(Mandatory)][string]$BitcodeDir)
-    if ([System.IO.File]::ReadAllText($CMakeListsPath) -notmatch 'set\(IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH\s') {
-        throw "IREE's rocm plugin no longer takes IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH ($CMakeListsPath) -- re-derive where it reads ocml/ockl from"
-    }
-    $missing = @('ocml.bc', 'ockl.bc' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $BitcodeDir $_) -PathType Leaf) })
-    if ($missing) { throw "IREE rocm target: $($missing -join ', ') missing under $BitcodeDir -- the rocm layer ships no device bitcode" }
-    return "-DIREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH=$($BitcodeDir -replace '\\', '/')"
-}
-
 # v3.12.0's profile statistics sink divides 128-bit integers (__udivti3), which lld-link finds only in compiler-rt's builtins.
 function Get-IreeCompilerRtCmakeArgs {
     param([Parameter(Mandatory)][string]$Arch)
@@ -170,11 +159,10 @@ function Get-IreeCompilerRtCmakeArgs {
 # CleanEggInfo deletes the egg-info its own build just made on Windows paths; a configure rewrites setup.py, so every pass re-applies this.
 function Edit-IreeCleanEggInfo {
     param([Parameter(Mandatory)][string]$BuildDir)
-    foreach ($setupPy in @((Join-Path $BuildDir 'compiler\setup.py'), (Join-Path $BuildDir 'runtime\setup.py'))) {
-        if (Invoke-InlineRegexPatch -Path $setupPy -Pattern 'shutil\.rmtree\(d, ignore_errors=True\)' `
-                -Replacement 'print(f"kataglyphis: keeping fresh egg-info {d}")' -Quiet) {
-            Write-Host "Neutralized CleanEggInfo rmtree in $setupPy"
-        }
+    $setupPy = Join-Path $BuildDir 'compiler\setup.py'
+    if (Invoke-InlineRegexPatch -Path $setupPy -Pattern 'shutil\.rmtree\(d, ignore_errors=True\)' `
+            -Replacement 'print(f"kataglyphis: keeping fresh egg-info {d}")' -Quiet) {
+        Write-Host "Neutralized CleanEggInfo rmtree in $setupPy"
     }
 }
 
@@ -543,7 +531,7 @@ function Get-IreeFreeThreadedTwinPackage {
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
-$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.14.0'
+$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.15.0'
 
 function Get-IreePythonCmakeArgs {
     param([Parameter(Mandatory)]$Plan, [bool]$Cross, [Parameter(Mandatory)]$BuildPython)
@@ -586,8 +574,6 @@ $ireeRocm = $ireeRocmArgs.Count -gt 0
 if ($ireeRocm) {
     Write-Host 'ROCm lane -> enabling IREE HIP HAL driver + rocm target backend (vendored HIP headers; no TheRock at build time)'
     Invoke-IreeHipDylibNamePatch -Path (Join-Path $SourceDir 'runtime\src\iree\hal\drivers\hip\dynamic_symbols.c')
-    $ireeRocmArgs += Get-IreeRocmDeviceBitcodeArg -CMakeListsPath (Join-Path $SourceDir 'compiler\plugins\target\ROCM\CMakeLists.txt') `
-        -BitcodeDir (Join-Path $gpuEnv.RocmRoot 'lib\llvm\amdgcn\bitcode')
 }
 
 $ireeEhscInclude = (Join-Path $scriptAssetRoot 'patches\iree\enable-ehsc.cmake') -replace '\\', '/'

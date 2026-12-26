@@ -64,30 +64,6 @@
   "why": "a binaryen tag without a release (version_134) must not win, or the digest lookup 404s and the sweep fails"
  },
  {
-  "id": "version-bump.litert-lm-only-404-moves-on",
-  "target": "docs/scripts/bump_tools.py",
-  "find": "            if e.status != 404:\n                raise\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
-  "why": "an outage at a known LiteRT-LM location must propagate, not read as a file the tag stopped shipping"
- },
- {
-  "id": "version-bump.litert-lm-dawn-archive-guard",
-  "target": "docs/scripts/bump_tools.py",
-  "find": "    if '\"https://github.com/google/dawn/archive/v%s.tar.gz\" % _DAWN_VERSION' not in bzl:",
-  "replace": "    if False:",
-  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
-  "why": "a LiteRT whose Dawn rule fetches elsewhere must fail the bump, never hash a guessed archive URL"
- },
- {
-  "id": "version-bump.litert-lm-dawn-source-pin-refreshed",
-  "target": "docs/scripts/bump_tools.py",
-  "find": "    pins[\"LITERT_LM_DAWN_SOURCE_SHA256\"] = bv.sha256_of_url(litert_lm_dawn_source_url(workspace, litert_text))\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
-  "why": "LITERT_LM_VERSION must drag the Dawn source sha256 with it, or the next tag's build refuses a Dawn archive the pin no longer names"
- },
- {
   "id": "version-bump.approve-lifts-python-minor",
   "target": "docs/scripts/bump_tools.py",
   "find": "minor = r\"\\d+\\.\\d+\" if bv.approved(\"PYTHON_VERSION\") else ",

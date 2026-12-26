@@ -150,5 +150,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
   "why": "without its stamp a fetched scene is refused as not fetched on the next configure"
+ },
+ {
+  "id": "data-lock.refused-response-closed",
+  "target": "linux/scripts/lib/fetch-data-lock.py",
+  "find": "                exc.close()\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "an open 503 answer turned a consumer's skipped test into a red one"
+ },
+ {
+  "id": "data-lock.list-one-suffix",
+  "target": "linux/scripts/lib/fetch-data-lock.py",
+  "find": "    if not found or (len(found) > 1 and not first):",
+  "replace": "    if not found:",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "two models in one lock would package whichever comes first, unasked"
+ },
+ {
+  "id": "data-lock.only-beats-skip-suffix",
+  "target": "linux/scripts/lib/fetch-data-lock.py",
+  "find": "            if (key not in only) if only else (skip_suffix and key.endswith(skip_suffix)):",
+  "replace": "            if (only and key not in only) or (skip_suffix and key.endswith(skip_suffix)):",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "the archive that a caller names would stay out without a word"
+ },
+ {
+  "id": "data-lock.list-of-nothing",
+  "target": "linux/scripts/lib/fetch-data-lock.py",
+  "find": "    if not names:\n        raise FetchError(f\"{lock} pins no file\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "an empty lock would list no file and exit 0, and a package would ship without its model"
  }
 ]

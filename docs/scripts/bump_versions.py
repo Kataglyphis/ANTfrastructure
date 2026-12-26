@@ -33,18 +33,16 @@ from bump_fetch import (  # noqa: F401  re-exported: tests and the spec modules 
     _vkey,
     artifact_exists,
     asset_sha256,
-    dockerhub_manifest_digest,
     gh_archive_sha256,
     gh_asset_digest,
     gh_latest,
     http_bytes,
-    http_header,
     http_json,
     http_text,
     ls_remote_branch_commit,
     ls_remote_tag_commit,
     ls_remote_tags,
-    mcr_manifest_digest,
+    manifest_digest,
     nvidia_redist_latest,
     sha256_of_gz_stream,
     sha256_of_url,
@@ -80,6 +78,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_cargo_tarpaulin,
     spec_cuda,
     spec_cudnn,
+    spec_cxxbridge,
     spec_dav1d,
     spec_deepstream,
     spec_deepstream_trt,
@@ -140,24 +139,17 @@ from bump_specs_windows import (  # noqa: F401  re-exported: tests and the spec 
     vulkan_rt_zip_url,
 )
 from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
-    _LITERT_LM_GPU_DLL_PINS,
-    _first_lfs_pointer,
     _same_major_node,
     android_cmdline_tools_builds,
     android_ndk_stable_versions,
     binaryen_assets,
     binaryen_release,
-    derive_protoc_from_litert_lm,
     flet_manifest_extras,
     flet_release_date,
     held_note,
     litecore_version_from_litert,
-    litert_lm_dawn_source_url,
-    litert_lm_gpu_pins,
-    litert_protoc_hint,
     node_pins,
     playwright_firefox_revision,
-    protoc_from_protobuf_cmake,
     qairt_version_from_litert,
     spec_abseil,
     spec_actionlint,
@@ -176,7 +168,6 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_gstreamer,
     spec_hadolint,
     spec_litecore,
-    spec_litert_lm,
     spec_llvm_commit,
     spec_node,
     spec_nuget,
@@ -352,6 +343,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("CARGO_TARPAULIN_VERSION", spec_cargo_tarpaulin, "linux package image cargo QA layer"),
     ("CARGO_MUTANTS_VERSION", spec_cargo_mutants, "linux package image cargo QA layer (amd64)"),
     ("WASM_PACK_VERSION", spec_wasm_pack, "linux package image web-lane layer"),
+    ("CXXBRIDGE_CMD_VERSION", spec_cxxbridge, "linux package image web-lane layer + windows base rust layer (follows OxidANT's lock)"),
     ("LAVAPIPE_VERSION", spec_lavapipe, "windows lavapipe ICD (amd64 + arm64)"),
     ("FLUTTER_VERSION", spec_flutter, "linux sdk flutter layer"),
     # Commits of tags Renovate moves: the sweep runs after Renovate in the same call.
@@ -371,7 +363,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("FFMPEG_TAG_COMMIT", spec_ffmpeg_tag_commit, "linux media + windows media-core FFmpeg source builds (with FFMPEG_VERSION)"),
     ("ANDROID_NDK_VERSION", spec_android_ndk, "linux android stage (every android library)"),
     ("ANDROID_SDK_VERSION", spec_android_sdk, "linux android stage (sdkmanager bootstrap) + package stage android layer"),
-    ("TEMURIN_JDK_WINDOWS_VERSION", spec_temurin_jdk_windows, "windows rocm media-builder LiteRT-LM bazel tool cache (same major only)"),
+    ("TEMURIN_JDK_WINDOWS_VERSION", spec_temurin_jdk_windows, "windows media-litert LiteRT-LM build (same major only)"),
     ("LITECORE_VERSION", spec_litecore, "linux android litert stage"),
     ("QNN_SDK_VERSION", spec_qnn_sdk, "linux media arm64 (onnxruntime, genai, tvm, app wheelhouse)"),
     ("WIX_VERSION", spec_wix, "windows base scoop layer"),
@@ -390,9 +382,8 @@ SAFE: list[tuple[str, Spec, str]] = [
 
 
 REPORT: list[tuple[str, Spec]] = [
-    # What a datasource cannot do: paired extras, artifact gating, and the held PROTOC and Flutter-main rows' notes.
-    ("LITERT_LM_VERSION", spec_litert_lm),
-    ("PROTOC_VERSION", _r("protocolbuffers/protobuf")),
+    # What a datasource cannot do: paired extras, artifact gating, and the held Flutter-main row's note.
+    ("LITERT_LM_VERSION", _r("google-ai-edge/LiteRT-LM")),
     ("FLUTTER_RISCV64_MAIN_COMMIT", spec_flutter_riscv64_main),
     # TF stopped publishing the libtensorflow C tarball, so gate on the artifact, not the tag.
     ("TENSORFLOW_C_VERSION", spec_tensorflow_c),
@@ -438,7 +429,9 @@ MANUAL = [
     "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
     # Moves with ACL_VERSION by hand; the build refuses any other commit.
     "ACL_COMMIT",
-    # The hub's sccache build, which Linux installs until mozilla ships -iwithsysroot (shared/upstream/sccache).
+    # Moves with the three patches on top of it (upstream-patches-ml.md 143 to 145).
+    "LLAMA_CPP_SPACEMIT_COMMIT",
+    # The hub's sccache build, which Linux installs for its emcc patches (shared/upstream/sccache).
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
     "SCCACHE_LINUX_DOWNLOAD_BASE", "SCCACHE_LINUX_VERSION", "SCCACHE_LINUX_X86_64_SHA256",
     "SCCACHE_LINUX_AARCH64_SHA256", "SCCACHE_LINUX_RISCV64_SHA256",
@@ -462,7 +455,7 @@ MANUAL = [
     # The uv that writes flet-build.requirements.txt: a hand pin; the lock step refuses any other uv (CON305).
     "FLET_LOCK_UV_VERSION",
     "OPENCV_VERSION", "FFMPEG_VERSION",
-    "JRE_VERSION", "LIBFFI_MESON_VERSION",
+    "LIBFFI_MESON_VERSION",
     # The libvpx release GStreamer's vpx.wrap ports at LIBVPX_MESON_COMMIT, moved with GSTREAMER_VERSION.
     "LIBVPX_VERSION",
     # Deliberate pins and non-versions
@@ -489,11 +482,6 @@ MANUAL = [
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1200_SHA256",
     "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_URL", "TORCH_ROCM_WINDOWS_SDK_DEVICE_GFX1036_SHA256",
-    # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
-    "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
-    "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
-    # Set-LitertLmHighwayPin's replacement for LiteRT-LM's Highway pin: re-check it, with its tarball digest, at each LITERT_LM_VERSION.
-    "LITERT_LM_HIGHWAY_VERSION", "LITERT_LM_HIGHWAY_SHA256",
     # The oldest wslc the Windows drivers are proven on: raised by hand after a proof, never to the newest release.
     "WSLC_MIN_VERSION",
     # The source-built ai-edge-litert's accelerator carrier: URL + PyPI's digest, and the DLL's own (recipe in versions.env).
@@ -611,7 +599,7 @@ def _report_row(
     marker = "BUMP (--write-all)" if write_all else "BUMP (approved)" if approved(key) else "NEWER AVAILABLE"
     print(f"{key:32} {cur:22} {latest:22} {marker}")
     if key == "LITERT_LM_VERSION":
-        print(f"  NOTE: {litert_protoc_hint(latest)}")
+        print("  NOTE: re-derive shared/upstream/litert-lm/ (sources.lock, tokenizers-cpp.Cargo.lock) at the new tag")
     if write_all or (WRITE_MODE and approved(key)):
         # Extras land with the version, or the download gate refuses the stale hash mid-build.
         _record(key, latest, extras, updates)

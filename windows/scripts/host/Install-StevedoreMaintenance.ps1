@@ -130,8 +130,7 @@ function Register-InstallTask {
             $approval = if ($oneShot) { $OneShotApprovalSha256 } else { '' }
             $taskSddl = if ($oneShot) { Get-DelegatedMaintenanceSddl $ReaderSid -Task -OneShot } else { $folderSddl }
             $definition = New-DelegatedMaintenanceTask $Service $Layout.Root -ReportOnly:($name -ceq 'InspectBuildStorage') -OneShotApprovalSha256 $approval
-            $task = $folder.RegisterTaskDefinition($name, $definition, 18, 'SYSTEM', $null, 5, $taskSddl)
-            $task.SetSecurityDescriptor($taskSddl, 16)
+            $task = Register-DelegatedMaintenanceTask $folder $name $definition $taskSddl
             Assert-DelegatedMaintenanceTask $task $definition $ReaderSid -OneShot:$oneShot
             $task
         }

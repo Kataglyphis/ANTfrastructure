@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lib/perf-text.sh over a stub CLI that replays a plan; a real model run is each consumer's perf-host.sh.
+# lib/perf-text.sh over a stub CLI that replays a plan, and the shared load; a real model run is each consumer's perf-host.sh.
 set -u
 TESTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/lib/perf-text.sh
@@ -68,5 +68,19 @@ for args in "" "5" "0 ${WORK}/cli" "x ${WORK}/cli"; do
   t_assert_contains "$(cat "${WORK}/err")" "usage: perf_text_median RUNS COMMAND..."
   t_assert_fails test -e "${PLAN}.calls"
 done
+
+t_case "Bash gets the shared load; a changed value needs new baselines in every repository (docs/fleet-health.md#the-shared-load)"
+perf_text_contract
+t_assert_eq 0 "$?" "exit code"
+t_assert_eq "Tell a short story about two cats on a sofa." "${PERF_TEXT_PROMPT}"
+t_assert_eq "48 tokens, 5 replies, 3 chats" "${PERF_TEXT_TOKENS} tokens, ${PERF_TEXT_REPLIES} replies, ${PERF_TEXT_CHATS} chats"
+t_assert_eq "Give the grey cat a name.|What does the black cat do when the grey one sleeps?|Where do they go when it rains?|End the story in one sentence.|" \
+  "$(printf '%s|' "${PERF_TEXT_FOLLOW_UPS[@]}")"
+t_assert_eq 30 "$(t_json "${_HUB}/shared/contracts/perf-host.json" 'm["detector"]["timed_runs"]')" "timed detections"
+
+t_case "a hub without the shared load fails the metric"
+mkdir -p "${WORK}/hub/linux/scripts/lib"
+cp "${TESTS}/../lib/perf-text.sh" "${TESTS}/../lib/log-bootstrap.sh" "${WORK}/hub/linux/scripts/lib/"
+t_assert_eq 1 "$(t_rc bash -c "source '${WORK}/hub/linux/scripts/lib/perf-text.sh' && perf_text_contract")" "exit code"
 
 t_summary

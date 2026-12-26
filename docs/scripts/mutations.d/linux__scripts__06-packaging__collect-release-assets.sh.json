@@ -238,5 +238,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
   "why": "A release missing an offered file stops before it is published."
+ },
+ {
+  "id": "release.collect-zip-root",
+  "target": "linux/scripts/06-packaging/collect-release-assets.sh",
+  "find": "    make_zip \"$folder\" \"$root\" \"${OUT}/${name}\"",
+  "replace": "    make_zip \"$folder\" \"\" \"${OUT}/${name}\"",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a portable zip would spill its hundred files into the folder it is unpacked in"
  }
 ]

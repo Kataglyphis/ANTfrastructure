@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping, Sequence
@@ -21,6 +22,8 @@ LEGACY = os.path.join(HERE, "mutations.json")
 FRAGMENTS_REL = "docs/scripts/mutations.d"
 LEGACY_REL = "docs/scripts/mutations.json"
 SUFFIX = ".json"
+# On Windows cmd reads the command, and there a setting is no prefix, mkdir knows no -p and the other words are unknown.
+NOT_IN_CMD = re.compile(r"\s*(?:[A-Za-z_]\w*=|(?:mkdir|rmdir|export|source|if|for|\.|!)(?=\s))")
 
 
 def fragment_name(target: str) -> str:
@@ -54,6 +57,15 @@ def _checked(name: str, entries: list[dict[str, Any]], where: str) -> list[dict[
     return entries
 
 
+def _startable(entries: list[dict[str, Any]], where: str) -> list[dict[str, Any]]:
+    """A recipe that cmd cannot start would fail its baseline on every Windows host."""
+    for entry in entries:
+        if word := NOT_IN_CMD.match(str(entry.get("test", ""))):
+            raise SystemExit(f"{where}: recipe {entry.get('id')} starts its test with {word[0].strip()!r}, which no Windows host "
+                             "can start; begin with the program, or with env for a setting")
+    return entries
+
+
 def fragment_files(directory: str) -> list[str]:
     """Fragment names in load order; anything else in the directory is refused so a stray file is never skipped."""
     names = sorted(os.listdir(directory))
@@ -70,7 +82,7 @@ def load(path: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for name in fragment_files(path):
         where = os.path.join(path, name)
-        out.extend(_checked(name, _as_list(load_path(where), where), where))
+        out.extend(_startable(_checked(name, _as_list(load_path(where), where), where), where))
     return out
 
 

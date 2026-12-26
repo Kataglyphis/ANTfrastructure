@@ -72,6 +72,21 @@ def _git(root: Path, *args: str) -> None:
                    capture_output=True, text=True, encoding="utf-8")
 
 
+def _declared_copy(hub: Path, consumer: Path) -> Path:
+    """One shared file that the consumer declares, equal to the hub's, with the hub's own checkers."""
+    template = "shared/linux/templates/renovate-git-mode.sh"
+    for rel in ("shared/config/sync-shared-config.sh", "shared/config/Sync-SharedConfig.ps1",
+                "shared/config/shared-assets.manifest", template):
+        target = hub / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, target)
+    _write(consumer, ".antfrastructure-shared.manifest", "renovate-git-mode-sh scripts/lib/renovate-git-mode.sh\n")
+    copied = consumer / "scripts/lib/renovate-git-mode.sh"
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / template, copied)
+    return copied
+
+
 class HubReuseTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -141,34 +156,28 @@ class HubReuseTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("0 overlapping unit pair(s)", result.stdout)
 
-    def _declared_copy(self) -> Path:
-        assets = ("shared/config/sync-shared-config.sh",
-                  "shared/config/shared-assets.manifest",
-                  "shared/linux/templates/renovate-git-mode.sh")
-        for rel in assets:
-            target = self.hub / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / rel, target)
-        _write(self.consumer, ".antfrastructure-shared.manifest",
-               "renovate-git-mode-sh scripts/lib/renovate-git-mode.sh\n")
-        return _write(self.consumer, "scripts/lib/renovate-git-mode.sh",
-                      (ROOT / assets[-1]).read_text(encoding="utf-8"))
-
     def test_declared_synced_bootstrap_is_excluded(self) -> None:
-        self._declared_copy()
+        _declared_copy(self.hub, self.consumer)
         result = self.scan()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("1 declared synced copy/copies skipped", result.stdout)
         self.assertIn("0 overlapping unit pair(s)", result.stdout)
 
     def test_drifted_bootstrap_fails_even_in_report_mode(self) -> None:
-        copied = self._declared_copy()
+        copied = _declared_copy(self.hub, self.consumer)
         copied.write_text(copied.read_text(encoding="utf-8") + "# drift\n",
                           encoding="utf-8")
         result = self.scan("--report-only")
         self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertIn("shared-config check failed", result.stderr)
         self.assertIn("DRIFTED", result.stderr)
+
+    def test_a_declared_copy_that_is_gone_fails(self) -> None:
+        _declared_copy(self.hub, self.consumer).unlink()
+        _write(self.consumer, "scripts/local.sh", "#!/usr/bin/env bash\n")
+        result = self.scan("--report-only")
+        self.assertEqual(2, result.returncode, result.stdout + result.stderr)
+        self.assertIn("MISSING", result.stderr)
 
     def test_windows_uses_native_powershell_for_copy_drift(self) -> None:
         _write(self.consumer, ".antfrastructure-shared.manifest", "fixture scripts/lib/fixture.sh\n")

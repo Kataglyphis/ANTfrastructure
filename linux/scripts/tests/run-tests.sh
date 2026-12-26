@@ -6,6 +6,20 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/lib-ordered-jobs.sh
 source "${TESTS_DIR}/../lib-ordered-jobs.sh"
 
+# --root <repo> [--lane]: the script suites of a repository that mounts the hub. See docs/test-tiers.md#a-consumers-script-suites
+ROOT=""
+LANE=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --root) [ -d "${2:-}" ] || { echo "run-tests: --root needs a repository, not '${2:-}'" >&2; exit 2; }
+      ROOT="$(cd "$2" && pwd)"; shift 2 ;;
+    --lane) LANE=1; shift ;;
+    *) echo "usage: run-tests.sh [--root <repo> [--lane]]" >&2; exit 2 ;;
+  esac
+done
+# The selector reads only the hub's tree, and the checkout to guard is the one under test.
+if [ -n "${ROOT}" ]; then unset RUN_TESTS_RANGE RUN_TESTS_BUDGET; cd "${ROOT}" || exit 2; fi
+
 # A fixture that misses its temp repo acts on the checkout the run started in: docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
 _repo_state() {
   printf '%s|%s|%s' "$(git config --bool core.bare 2>/dev/null)" "$(git symbolic-ref -q HEAD 2>/dev/null)" "$(git rev-parse -q --verify HEAD 2>/dev/null)"
@@ -17,6 +31,12 @@ SUITES=0
 TOTAL_ASSERTS=0
 # Only a Git Bash host may skip (t_skip_unless, exit 77); on Linux, where CI runs, every suite must run.
 case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) SKIP_OK=1 ;; *) SKIP_OK=0 ;; esac
+# Git Bash lacks what a consumer's suites build packages with; they run in the CI image there, as the push hook's gates do.
+if [ "${SKIP_OK}" -eq 1 ] && [ -n "${ROOT}" ] && [ -f scripts/linux/run-in-container.sh ]; then
+  set -- --root .
+  [ "${LANE}" -eq 0 ] || set -- "$@" --lane
+  exec bash scripts/linux/run-in-container.sh bash "${TESTS_DIR#"${ROOT}/"}/run-tests.sh" "$@"
+fi
 # Windows' python writes its code page, not UTF-8, into a pipe; the suites compare UTF-8 text.
 [ "${SKIP_OK}" -eq 0 ] || export PYTHONUTF8="${PYTHONUTF8:-1}"
 # RUN_TESTS_JOBS: suites at once, default one per CPU; 1 runs them in turn.
@@ -55,7 +75,14 @@ for _name in ${RUN_TESTS_ONLY:-}; do PICKED["${_name}"]=1; done
 unset RUN_TESTS_RANGE RUN_TESTS_TIER RUN_TESTS_ONLY RUN_TESTS_BUDGET
 
 SUITE_NAMES=()
-for suite in "${TESTS_DIR}"/test-*.sh; do
+if [ -n "${ROOT}" ]; then
+  # shellcheck source=linux/scripts/lib/suite-inventory.sh
+  source "${TESTS_DIR}/../lib/suite-inventory.sh"
+  suite_inventory "${ROOT}" "${LANE}" || FAILED+=("suite inventory")
+else
+  SUITES_HERE=("${TESTS_DIR}"/test-*.sh)
+fi
+for suite in "${SUITES_HERE[@]}"; do
   [ -f "${suite}" ] || continue
   [ "$(basename "${suite}")" = "test-harness.sh" ] && continue   # the harness, not a suite
   [ "${#PICKED[@]}" -eq 0 ] || [ -n "${PICKED[$(basename "${suite}")]:-}" ] || continue
@@ -65,8 +92,12 @@ for suite in "${TESTS_DIR}"/test-*.sh; do
     [ "${_tier}" = "${TIER}" ] || continue
   fi
   mkdir "${_RUN_TMP}/${#SUITE_NAMES[@]}" || exit 2
-  # A suite that skips the harness still runs subjects that write `git config --global`.
-  oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" bash "${suite}"
+  _run=(bash)
+  # shellcheck disable=SC2206 # PREFLIGHT_PYTHON may be a command line
+  [ "${suite}" = "${suite%.py}" ] || _run=(${PREFLIGHT_PYTHON:-python3} -I)
+  # A suite that skips the harness still runs subjects that write `git config --global`, and commits that start git's maintenance.
+  printf '[maintenance]\n\tauto = false\n' > "${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig"
+  oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" "${_run[@]}" "${suite}"
   SUITE_NAMES+=("$(basename "${suite}")")
 done
 

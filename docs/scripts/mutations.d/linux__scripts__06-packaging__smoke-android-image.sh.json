@@ -30,5 +30,21 @@
   "replace": "\n",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a defined but uncalled check asserts nothing"
+ },
+ {
+  "id": "packaging.android-abi-python-tree-names-its-abi",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "tree=\"${path#\"${ANDROID_PAYLOAD_DIR}\"/python/}\"; tree=\"${tree%%/*}\" ;;",
+  "replace": ": ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "flet's emulator Python is x86_64 by design; one ABI for the whole payload refused every correct add-on"
+ },
+ {
+  "id": "packaging.android-abi-trees-counted-apart",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "key = (abi_tree(path), got)",
+  "replace": "key = (\"\", got)",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "one sample per machine would let a wrong object hide behind a Python tree"
  }
 ]

@@ -8,6 +8,8 @@ source "${_APP_PACKAGING_DIR}/app-packaging-license.sh" || return $?
 # shellcheck source=./app-packaging-entrypoint.sh
 source "${_APP_PACKAGING_DIR}/app-packaging-entrypoint.sh" || return $?
 declare -F app_packaging_detect_bundle_binary >/dev/null || { echo 'Error: app-packaging-entrypoint.sh lacks app_packaging_detect_bundle_binary' >&2; return 1; }
+# shellcheck source=./app-packaging-metadata.sh
+source "${_APP_PACKAGING_DIR}/app-packaging-metadata.sh" || return $?
 _APP_PACKAGING_SH_LOADED=1
 # shellcheck source=./log-bootstrap.sh
 source "${_APP_PACKAGING_DIR}/log-bootstrap.sh"
@@ -485,7 +487,8 @@ EOF
 
   app_packaging_write_deb_control "$deb_root/DEBIAN/control" "$package_name" "$version" "$arch" \
     "${APP_PACKAGING_MAINTAINER:-Unknown <dev@localhost>}" "${APP_PACKAGING_DEB_DEPENDS:-libc6, libstdc++6, libgtk-3-0}" \
-    "$app_name" "${APP_PACKAGING_DESCRIPTION:-${app_name} desktop application.}"
+    "${APP_PACKAGING_SUMMARY:-$app_name}" "${APP_PACKAGING_DESCRIPTION:-${app_name} desktop application.}"
+  app_packaging_stage_deb_metadata "$deb_root" "$package_name" "$version" "$app_id" "${APP_PACKAGING_MAINTAINER:-Unknown <dev@localhost>}" || return $?
 
   chmod 0755 "$deb_root/DEBIAN"
   if ! dpkg-deb --root-owner-group -Zgzip --build "$deb_root" "${out_dir}/${output_name}"; then
@@ -495,17 +498,12 @@ EOF
 }
 
 _app_packaging_bundle_appimage() {
-  local arch appdir output_name appimagetool_cmd runtime_file
+  local arch appdir output_name
   arch="$(app_packaging_map_arch_to_appimage "$matrix_arch")"
   # Container-native: appimagetool chmods its AppDir, which a bind-mounted drive refuses.
   appdir="${KATAGLYPHIS_PACKAGING_WORKDIR:-/tmp/packaging-work}/${package_name}.AppDir"
   output_name="${package_name}-${version}-${arch}.AppImage"
   artifact="${out_dir}/${output_name}"
-
-  if ! appimagetool_cmd="$(app_packaging_resolve_appimagetool)"; then
-    return 1
-  fi
-  runtime_file="$(app_packaging_appimage_runtime_file)"
 
   rm -rf "$appdir"
   _app_packaging_copy_bundle "$bundle_dir" "$appdir/usr/lib/$package_name"
@@ -522,11 +520,8 @@ EOF
     "$appdir/${app_id}.desktop" "$app_id" "$app_name" "AppRun" "$icon_name" \
     "$icon_file" "$appdir/${icon_name}.png"
 
-  if ! APPIMAGE_EXTRACT_AND_RUN=1 NO_APPSTREAM=1 ARCH="$arch" \
-      "$appimagetool_cmd" ${runtime_file:+--runtime-file "$runtime_file"} "$appdir" "${out_dir}/${output_name}"; then
-    echo "Error: appimagetool failed for ${out_dir}/${output_name}" >&2
-    return 1
-  fi
+  app_packaging_stage_metainfo "$appdir/usr/share/metainfo/${app_id}.metainfo.xml" "$app_id" "${app_id}.desktop" "$version" || return $?
+  app_packaging_build_appimage "$appdir" "${out_dir}/${output_name}" "$package_name" "$arch"
 }
 
 # KATAGLYPHIS_FLATPAK_FINISH_ARGS is appended, never replacing the four that keep network/wayland/dri.
@@ -548,8 +543,13 @@ app_packaging_flatpak_finish_args_block() {
   app_packaging_flatpak_finish_args | sed 's/^/  - /'
 }
 
+# <repo> <file> <app id> [branch]: with APP_PACKAGING_FLATPAK_RUNTIME_REPO a machine without that remote is offered it.
+app_packaging_flatpak_build_bundle() {
+  flatpak build-bundle "$@" ${APP_PACKAGING_FLATPAK_RUNTIME_REPO:+"--runtime-repo=$APP_PACKAGING_FLATPAK_RUNTIME_REPO"}
+}
+
 _app_packaging_bundle_flatpak() {
-  local manifest_dir manifest_file repo_dir build_dir output_name flatpak_arch
+  local manifest_dir manifest_file repo_dir build_dir output_name flatpak_arch install_metainfo=''
   # Everything flatpak touches needs fchmod, so stage container-native; only the bundle goes to out/.
   local flatpak_work="${KATAGLYPHIS_FLATPAK_WORKDIR:-/tmp/flatpak-work}"
   manifest_dir="${flatpak_work}/manifest"
@@ -570,6 +570,10 @@ _app_packaging_bundle_flatpak() {
   _app_packaging_stage_desktop_icon \
     "$manifest_dir/files/${app_id}.desktop" "$app_id" "$app_name" "$package_name" "$app_id" \
     "$icon_file" "$manifest_dir/files/${app_id}.png"
+  app_packaging_stage_metainfo "$manifest_dir/files/${app_id}.metainfo.xml" "$app_id" "${app_id}.desktop" "$version" || return $?
+  if [[ -n "${APP_PACKAGING_METAINFO_FILE:-}" ]]; then
+    install_metainfo=$'\n'"      - install -Dm644 ${app_id}.metainfo.xml /app/share/metainfo/${app_id}.metainfo.xml"
+  fi
 
   # The bundle stays whole: a Flutter runner finds data/ beside /proc/self/exe, as in the AppImage.
   cat > "$manifest_file" <<EOF
@@ -588,7 +592,7 @@ modules:
       - find . -mindepth 1 -maxdepth 1 ! -name '${app_id}.*' -exec cp -a {} /app/lib/${package_name}/ ';'
       - ln -s ../lib/${package_name}/${binary_name} /app/bin/${package_name}
       - install -Dm644 ${app_id}.desktop /app/share/applications/${app_id}.desktop
-      - install -Dm644 ${app_id}.png /app/share/icons/hicolor/$(app_packaging_icon_size "$icon_file")/apps/${app_id}.png
+      - install -Dm644 ${app_id}.png /app/share/icons/hicolor/$(app_packaging_icon_size "$icon_file")/apps/${app_id}.png${install_metainfo}
     sources:
       - type: dir
         path: files
@@ -607,7 +611,7 @@ EOF
   # build-bundle chmods its output, which a bind-mounted drive refuses; stage it, then copy out.
   local staged_bundle
   staged_bundle="${flatpak_work}/$(basename "$output_name")"
-  if ! flatpak build-bundle "$repo_dir" "$staged_bundle" "$app_id"; then
+  if ! app_packaging_flatpak_build_bundle "$repo_dir" "$staged_bundle" "$app_id"; then
     return 1
   fi
   mkdir -p "$(dirname "$output_name")"
@@ -776,7 +780,7 @@ app_packaging_package_cmake_install_flatpak() {
   # build-bundle chmods its output, which a bind-mounted drive refuses; stage it, then copy out.
   local out_name="${project_name}-${version_suffix}-linux.flatpak"
   local staged_bundle="${stage_root}/${out_name}"
-  if ! flatpak build-bundle "$repo_dir" "$staged_bundle" "$app_id" "$branch"; then
+  if ! app_packaging_flatpak_build_bundle "$repo_dir" "$staged_bundle" "$app_id" "$branch"; then
     return 1
   fi
   cp -f "$staged_bundle" "${out_dir}/${out_name}"

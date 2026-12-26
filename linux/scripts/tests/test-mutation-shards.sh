@@ -81,6 +81,9 @@ t_assert_eq "{'bash t0.sh': {'baseline': 2.0, 'per_entry': 2.0}, 'bash t1.sh --f
 printf '[{"id":"a","target":"x","find":"a","replace":"b","test":"bash t0.sh","why":"w"}]\n' > "${_work}/m.json"
 t_assert_ok "${PY}" "${SCRIPTS}/mutation_shards.py" --from-log "${_work}/gate.log" --manifest "${_work}/m.json" --write "${_work}/costs.json"
 t_assert_eq '{"bash t0.sh": {"baseline": 2.0, "per_entry": 2.0}}' "$("${PY}" -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "${_work}/costs.json")"
+mkdir "${_work}/m.d" && cp "${_work}/m.json" "${_work}/m.d/x.json"
+t_assert_ok "${PY}" "${SCRIPTS}/mutation_shards.py" --from-log "${_work}/gate.log" --manifest "${_work}/m.d" --write "${_work}/costs-dir.json"
+t_assert_eq "$(cat "${_work}/costs.json")" "$(cat "${_work}/costs-dir.json" 2>&1)" "the hub's folder of fragments gives the same table as one file"
 printf 'no cost lines\n' > "${_work}/empty.log"
 t_assert_rc 1 "${PY}" "${SCRIPTS}/mutation_shards.py" --from-log "${_work}/empty.log" --manifest "${_work}/m.json" --write "${_work}/none.json"
 

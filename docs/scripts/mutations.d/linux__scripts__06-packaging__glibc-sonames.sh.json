@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.glibc-sonames-needs-libc",
+  "target": "linux/scripts/06-packaging/glibc-sonames.sh",
+  "find": "if [ \"${_glibc_libc}\" = false ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "an empty or damaged list would ship a package without its C library, or with the image's under the host's loader"
+ },
+ {
+  "id": "packaging.glibc-sonames-last-line",
+  "target": "linux/scripts/06-packaging/glibc-sonames.sh",
+  "find": "while IFS= read -r _glibc_line || [ -n \"${_glibc_line}\" ]; do",
+  "replace": "while IFS= read -r _glibc_line; do",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "a list that ends without a newline would lose its last library"
+ }
+]

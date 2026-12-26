@@ -13,7 +13,6 @@ import platform
 import shutil
 import subprocess
 import sys
-import tomllib
 
 import quality_report_artifacts as artifacts
 import quality_report_compare as compare
@@ -21,7 +20,7 @@ import quality_report_github as github
 import quality_report_perf as perf
 import quality_report_text as text
 import quality_report_tree as tree
-from quality_report_model import COLLECTED, SCHEMA_VERSION, Metric, git
+from quality_report_model import COLLECTED, SCHEMA_VERSION, Metric, git, load_config
 
 HUB = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXIT = {"ok": 0, "regressed": 1, "incomplete": 2}
@@ -46,21 +45,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.update_baseline and not args.perf_host:
         ap.error("--update-baseline needs --perf-host")
     return args
-
-
-def load_config(root: str) -> tuple[dict[str, object], list[str]]:
-    """quality-report.toml, or empty declarations when the repo has none; malformed is a problem."""
-    path = os.path.join(root, "quality-report.toml")
-    if not os.path.isfile(path):
-        return {}, []
-    try:
-        with open(path, "rb") as fh:
-            config = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        return {}, [f"quality-report.toml is malformed: {exc}"]
-    if config.get("schema_version", 1) != 1:
-        return {}, ["quality-report.toml schema_version must be 1"]
-    return config, []
 
 
 def tool_versions(root: str) -> dict[str, str]:

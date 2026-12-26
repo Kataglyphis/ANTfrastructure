@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.lend-make-jobs-limit",
+  "target": "linux/scripts/lend-make-jobs.sh",
+  "find": " && [ \"${lent}\" -lt \"${extra}\" ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lend-make-jobs.sh",
+  "why": "without the limit the helper lends a job at every look until the host runs out of memory"
+ },
+ {
+  "id": "host.lend-make-jobs-take-back",
+  "target": "linux/scripts/lend-make-jobs.sh",
+  "find": "[ \"${lent}\" -eq 0 ] || take_one\n",
+  "replace": ":\n",
+  "test": "bash linux/scripts/tests/test-lend-make-jobs.sh",
+  "why": "lent jobs that are never taken back leave a short host to the OOM killer"
+ },
+ {
+  "id": "host.lend-make-jobs-give-back",
+  "target": "linux/scripts/lend-make-jobs.sh",
+  "find": "trap give_back EXIT\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lend-make-jobs.sh",
+  "why": "a restarted helper would lend on top of the jobs its predecessor left behind"
+ },
+ {
+  "id": "host.lend-make-jobs-gpu-only",
+  "target": "linux/scripts/lend-make-jobs.sh",
+  "find": " == */onnxruntime/build*gpu* ]]",
+  "replace": " == */onnxruntime/build* ]]",
+  "test": "bash linux/scripts/tests/test-lend-make-jobs.sh",
+  "why": "the CPU build already sizes its jobs by core count, so more only cost memory"
+ },
+ {
+  "id": "host.lend-make-jobs-top-make-only",
+  "target": "linux/scripts/lend-make-jobs.sh",
+  "find": "-j[0-9]+\\ $ ]]",
+  "replace": "-j[0-9]+\\ $ || \"${command}\" == *make* ]]",
+  "test": "bash linux/scripts/tests/test-lend-make-jobs.sh",
+  "why": "a child make is not the owner of the shared queue"
+ }
+]

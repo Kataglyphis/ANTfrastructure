@@ -16,30 +16,6 @@
   "why": "an arm64 image could ship an x86-64 client that fails only when a consumer opens a window"
  },
  {
-  "id": "flet-build.engine-mirror-storage-url",
-  "target": "linux/scripts/06-packaging/install-flet-client.sh",
-  "find": "export FLUTTER_STORAGE_BASE_URL=\"http://127.0.0.1:${port}\" ",
-  "replace": "export ",
-  "test": "bash linux/scripts/tests/test-flet-client.sh",
-  "why": "without FLUTTER_STORAGE_BASE_URL the flutter tool fetches its engine from Google, which hosts no riscv64 artifacts"
- },
- {
-  "id": "flet-build.engine-store-gates-the-record",
-  "target": "linux/scripts/06-packaging/install-flet-client.sh",
-  "find": "  if [ \"$1\" = riscv64 ] && [ ! -f \"$(fc_engine_store)/dart-sdk-linux-riscv64.zip\" ]; then\n",
-  "replace": "  if false; then\n",
-  "test": "bash linux/scripts/tests/test-flet-client.sh",
-  "why": "a riscv64 image without the pinned engine in its store would build a client against an engine it does not have"
- },
- {
-  "id": "flet-build.riscv64-client-on-the-mirror",
-  "target": "linux/scripts/06-packaging/install-flet-client.sh",
-  "find": "    fc_with_engine \"${work}\" \"${arch}\"\n",
-  "replace": "    fc_build \"${work}\" \"${arch}\"\n",
-  "test": "bash linux/scripts/tests/test-flet-client.sh",
-  "why": "a riscv64 client built outside the loopback mirror asks for an engine the image does not serve"
- },
- {
   "id": "flet-build.client-tar-no-same-owner",
   "target": "linux/scripts/06-packaging/install-flet-client.sh",
   "find": "TAR_OPTIONS=\"--no-same-owner${TAR_OPTIONS:+ ${TAR_OPTIONS}}\" \"${FLUTTER_ROOT}/bin/flutter\"",
@@ -62,5 +38,53 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "a Dart SDK of another arch would be copied over the archive's file and pass"
+ },
+ {
+  "id": "flet-build.client-riscv64-lock",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    riscv64) printf '%s' \"${FC_HERE}/flet-client.riscv64.pubspec.lock\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's newer Flutter pins other SDK packages, so pub refuses the lock of the other arches"
+ },
+ {
+  "id": "flet-build.client-riscv64-stamp",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  [ \"$1\" != riscv64 ] || key=frameworkRevision\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the contract row compares riscv64's stamp with the pinned commit; a release name there turns the final gate red"
+ },
+ {
+  "id": "flet-build.client-failure-fails-the-install",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  fc_build \"${work}\" \"${arch}\"\n",
+  "replace": "  fc_build \"${work}\" \"${arch}\" || return 0\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an image without a client would go on to the final gate, hours later"
+ },
+ {
+  "id": "flet-build.client-relock-names-its-lock",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "commit it as $(basename \"$(fc_lock \"${arch}\")\")\"",
+  "replace": "commit it as flet-client.pubspec.lock\"",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's fresh lock committed over the other arches' one breaks their next client build"
+ },
+ {
+  "id": "flet-build.client-relock-resolves-afresh",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  fc_flutter \"${work}\" pub get\n",
+  "replace": "  fc_flutter \"${work}\" pub get --enforce-lockfile\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "with the lock enforced, relock returns the old one and a new Flutter's pins never arrive"
+ },
+ {
+  "id": "flet-build.client-stamp-known",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  version=\"$(fc_flutter_version \"${arch}\")\" || return 1\n",
+  "replace": "  version=\"$(fc_flutter_version \"${arch}\")\" || true\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a client stamped with no Flutter version is noticed only by the final gate, after the long builds"
  }
 ]

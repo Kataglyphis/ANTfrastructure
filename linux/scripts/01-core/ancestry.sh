@@ -227,9 +227,23 @@ _ancestry_assert_branch() {
   return "${rc}"
 }
 
-# ancestry_assert_chain <from_stage> <arches_csv>: 1 on a stale ancestor; a from-base run checks nothing.
+# flutter is on no parent line, yet runtime's package stage reads its image; 0 when this run inherits that image.
+_ancestry_inherits_flutter() {
+  local from_stage="$1" to_stage="$2" arch="$3" s
+  [ "${to_stage}" = "runtime" ] || return 1
+  cross_stage_applies flutter "${arch}" || return 1
+  for s in "${CROSS_STAGE_ORDER[@]}"; do
+    case "${s}" in
+      "${from_stage}") return 1 ;;
+      flutter) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# ancestry_assert_chain <from_stage> <arches_csv> [to_stage]: 1 on a stale ancestor; a from-base run checks nothing.
 ancestry_assert_chain() {
-  local from_stage="$1" arches_csv="$2"
+  local from_stage="$1" arches_csv="$2" to_stage="${3:-runtime}"
   local start_parent arch rc=0
 
   [ -z "$(cross_stage_parent "${from_stage}")" ] && return 0   # from base: no prior stages to verify
@@ -241,6 +255,9 @@ ancestry_assert_chain() {
   for arch in $(cross_stage_applicable_arches "${from_stage}" "${arches_csv}"); do
     start_parent="$(cross_stage_parent "${from_stage}" "${arch}")"
     _ancestry_assert_branch "${start_parent}" "${arch}" || rc=1
+    if _ancestry_inherits_flutter "${from_stage}" "${to_stage}" "${arch}"; then
+      _ancestry_assert_branch flutter "${arch}" || rc=1
+    fi
   done
 
   if [ "${rc}" -ne 0 ]; then

@@ -1,0 +1,123 @@
+From 6714c4f033ceb225fa3909535c4344a548e95767 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Fri, 25 Dec 2026 22:27:41 +0100
+Subject: [PATCH] emcc: make Emscripten's version part of the cache key
+
+em++ is the same script in every Emscripten release, so after an update
+sccache could return an object that the previous release had built.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/compiler/compiler.rs |  6 ++++
+ tests/system.rs          | 71 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 77 insertions(+)
+
+diff --git a/src/compiler/compiler.rs b/src/compiler/compiler.rs
+index f2fafbd1..da48ca0b 100644
+--- a/src/compiler/compiler.rs
++++ b/src/compiler/compiler.rs
+@@ -2061,6 +2061,8 @@ where
+     // difference between clang and clang-cl.
+     // NVHPC needs a custom version line since `__VERSION__` evaluates
+     // to the EDG version.
++    // Emscripten's em++ is the same script in every release, so its version line
++    // needs Emscripten's version as well.
+     //
+     // We prefix the information we need with `compiler_id` and `compiler_version`
+     // so that we can support compilers that insert pre-amble code even in `-E` mode
+@@ -2100,6 +2102,10 @@ compiler_id=tasking_vx
+ #else
+ compiler_id=unknown
+ #endif
++#ifdef __EMSCRIPTEN__
++#include <emscripten/version.h>
++compiler_version=__VERSION__ __EMSCRIPTEN_major__.__EMSCRIPTEN_minor__.__EMSCRIPTEN_tiny__
++#endif
+ compiler_version=__VERSION__
+ "
+     .to_vec();
+diff --git a/tests/system.rs b/tests/system.rs
+index 9a7f83d9..676d2786 100644
+--- a/tests/system.rs
++++ b/tests/system.rs
+@@ -1814,6 +1814,77 @@ fn test_assembler_affects_cache(preprocessor_cache_mode: bool) {
+     stop_local_daemon();
+ }
+ 
++/// emcc is the same script in every Emscripten release, so only the version in
++/// its headers tells two releases apart.
++#[test_case(true ; "with preprocessor cache")]
++#[test_case(false ; "without preprocessor cache")]
++#[cfg(all(unix, not(target_os = "macos")))]
++fn test_emscripten_version_affects_cache(preprocessor_cache_mode: bool) {
++    use std::os::unix::fs::PermissionsExt;
++
++    let _ = env_logger::try_init();
++    let tempdir = tempfile::Builder::new()
++        .prefix("sccache_system_test")
++        .tempdir()
++        .unwrap();
++
++    let clang = match find_compilers().into_iter().find(|c| c.name == "clang") {
++        Some(compiler) => compiler,
++        None => {
++            warn!("No clang found, skipping test");
++            return;
++        }
++    };
++
++    copy_to_tempdir(&[INPUT], tempdir.path());
++    let sccache_cfg = sccache_client_cfg(tempdir.path(), preprocessor_cache_mode);
++    write_json_cfg(tempdir.path(), "sccache-cfg.json", &sccache_cfg);
++    stop_local_daemon();
++    start_local_daemon(
++        &tempdir.path().join("sccache-cfg.json"),
++        &tempdir.path().join("sccache-cached-cfg"),
++    );
++
++    for tiny in [22, 23] {
++        let sdk = tempdir.path().join(tiny.to_string());
++        fs::create_dir_all(sdk.join("emscripten")).unwrap();
++        fs::write(
++            sdk.join("emscripten/version.h"),
++            format!(
++                "#define __EMSCRIPTEN_major__ 4\n\
++                 #define __EMSCRIPTEN_minor__ 0\n\
++                 #define __EMSCRIPTEN_tiny__ {tiny}\n"
++            ),
++        )
++        .unwrap();
++        let emcc = sdk.join("emcc");
++        fs::write(
++            &emcc,
++            format!(
++                "#!/bin/sh\nexec {} -D__EMSCRIPTEN__ -isystem \"${{0%/*}}\" \"$@\"\n",
++                clang.exe.display()
++            ),
++        )
++        .unwrap();
++        fs::set_permissions(&emcc, std::fs::Permissions::from_mode(0o755)).unwrap();
++
++        zero_stats();
++        Compiler {
++            name: "clang",
++            exe: emcc.into(),
++            env_vars: vec![],
++        }
++        .compile(tempdir.path(), INPUT, OUTPUT)
++        .assert()
++        .success();
++        get_stats(|info| {
++            assert_eq!(0, info.stats.cache_hits.all());
++            assert_eq!(1, info.stats.cache_misses.all());
++        });
++    }
++    stop_local_daemon();
++}
++
+ #[test_case(true ; "with preprocessor cache")]
+ #[test_case(false ; "without preprocessor cache")]
+ #[cfg(all(unix, not(target_os = "macos")))]
+-- 
+2.56.1.windows.2
+

@@ -449,7 +449,7 @@ them last. Restarting the daemon is the BKD1 remedy above wearing a disk costume
 The second arm64 package stage of the nvidia chain failed DeepStream's soname
 closure with 105 rows and `FOREIGN-TRT … libnvinfer.so.11`. Two causes, both the Jetson route's:
 the Jetson `.deb`'s libraries carry no RUNPATH, because L4T puts `/usr/lib/aarch64-linux-gnu/tegra`
-on `ld.so.conf`, while the amd64 `.deb`'s carry `RUNPATH=…/deepstream-9.1/lib:/usr/local/cuda/lib64`
+on `ld.so.conf`, while the amd64 `.deb`'s carry `RUNPATH=…/deepstream-9.2/lib:/usr/local/cuda/lib64`
 and the image keeps DeepStream's lib dir off `ld.so.conf` (`libnvv4l2.so` carries the SONAME
 `libv4l2.so.0`); and the cross components linked TensorRT 11, because the sysflags'
 `-L/usr/lib/aarch64-linux-gnu` (TensorRT 11's dev links) preceded the SDK's `-L` on the compiler
@@ -655,9 +655,11 @@ none, so apt moves all libc6 arches to the new version together. Guarded by
 run showed a substring check over the file still passes with the call deleted,
 because the helper's name appears in a comment.
 
-**Retry after a drift.** Nothing in the image needs rebuilding. Wait for the
-mirror to catch up and re-run the stage (`--from-stage android`, ancestry
-checked) — the failed run left no partial tags (0/7 cache stages exported).
+The reverse drift, ports ahead of the archive, reads `libc6:i386 : Depends:
+libc-gconv-modules-extra:i386 ... not going to be installed`. The install names
+that package itself; apt stays on the older version.
+
+**Retry.** Re-run the stage (`--from-stage android`).
 
 ### Windows CPython zlib-ng loses AVX-512 features
 
@@ -1342,7 +1344,7 @@ fresh `TMPDIR` for its isolated extraction, so every AppImage run compiles the d
 Measured with the extracted AppImage run directly: a fresh `TMPDIR` took 370 s and wrote 275 cache
 entries, the default `/tmp` took 84 s and wrote none. The 180 s launch timeout could never cover it.
 
-**Fix.** OmniAccelerANT 179d532: the launch budget is 900 s (`PROFILE_GPU_TIMEOUT` overrides it). A lane
+**Fix.** OmniAccelerANT allows 45 minutes per start (`PROFILE_GPU_TIMEOUT` overrides it). A lane
 that wants the cache has to keep `TMPDIR` stable between runs; the isolation stays.
 
 ### An exception through std::call_once segfaults in libunwind

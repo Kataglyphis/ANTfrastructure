@@ -179,9 +179,15 @@ class ReceiptTest(unittest.TestCase):
     def test_windows_device_aliases_are_not_portable(self) -> None:
         for stem in (
             "CON",
+            "PRN",
+            "AUX",
             "NUL",
             "CONIN$",
             "CONOUT$",
+            "COM0",
+            "COM9",
+            "LPT0",
+            "LPT9",
             "COM¹",
             "COM²",
             "COM³",
@@ -192,8 +198,9 @@ class ReceiptTest(unittest.TestCase):
             with self.subTest(stem=stem):
                 self.assertFalse(RECEIPT.valid_filename(stem + ".zip"))
                 self.assertFalse(RECEIPT.valid_filename(stem.lower() + " .zip"))
-        self.assertTrue(RECEIPT.valid_filename("COM10.zip"))
-        self.assertTrue(RECEIPT.valid_filename("connector.zip"))
+        for name in ("COM.zip", "COM10.zip", "COMX.zip", "LPT¼.zip", "connector.zip"):
+            with self.subTest(name=name):
+                self.assertTrue(RECEIPT.valid_filename(name))
 
     def test_rejects_malformed_inputs_and_unsupported_tuples(self) -> None:
         for field, value in (

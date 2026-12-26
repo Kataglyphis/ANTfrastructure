@@ -208,6 +208,8 @@ CROSS_TRIM_KEEP_SLUGS
 # riscv64 venv parity: the docs-extra fallback fails the assemble step by
 # default; APP_EXTRAS_REQUIRED=0 downgrades it to a warning.
 APP_EXTRAS_REQUIRED
+# The Windows drive that holds WSL's disk file, as a mount point (01-core/disk-guard.sh, default /mnt/c; a path that is not there reads none).
+CROSS_HOST_DRIVE
 # In-stage disk watchdog sampling interval, seconds (build-cross-chain.sh).
 CROSS_DISK_WATCH_SECS
 
@@ -400,6 +402,17 @@ APP_PACKAGING_APP_ID_PREFIX
 APP_PACKAGING_COMMENT
 APP_PACKAGING_DESCRIPTION
 APP_PACKAGING_MAINTAINER
+# The optional package metadata of app-packaging-metadata.sh, the same contract: docs/app-package-metadata.md.
+APP_PACKAGING_APPIMAGE_UPDATE_INFO
+APP_PACKAGING_DEB_CHANGELOG
+APP_PACKAGING_DEB_COPYRIGHT_FILE
+APP_PACKAGING_DEB_INSTALLED_SIZE
+APP_PACKAGING_DEB_RECOMMENDS
+APP_PACKAGING_HOMEPAGE
+APP_PACKAGING_METAINFO_FILE
+APP_PACKAGING_SUMMARY
+# The reproducible-builds standard's name for the caller's build time.
+SOURCE_DATE_EPOCH
 # Operator switches for the same library: where it stages (a bind-mounted host
 # drive refuses the chmods flatpak-builder and dpkg-deb need), how loud it is,
 # and extra flatpak finish-args a consumer needs (--device=all for V4L2,

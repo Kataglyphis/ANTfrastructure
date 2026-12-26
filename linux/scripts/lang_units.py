@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Report-only units (Rust, Dart, C/C++ function extents; Python duplicate units); blind to macros, #if-split headers, K&R C and Dart arrow bodies.
+"""Report-only units (Rust, Dart, C/C++ and JavaScript function extents; Python duplicate units); blind to macros, #if-split headers, K&R C and Dart arrow bodies.
 
 docs/gate-reports.md#extra-language-readers-report-only
 """
@@ -32,14 +32,25 @@ OPENERS = {
         r"(?P<line>//)|(?P<nested>/\*)"
         r"""|(?P<draw>(?<![\w$])r(?P<quote>'''|\"\"\"|'|"))"""
         r"""|(?P<dstr>'''|\"\"\"|'|")"""),
+    # A slash starts a regex only after punctuation, a new line or `return`; elsewhere it divides.
+    "javascript": re.compile(
+        r"(?P<line>//)|(?P<block>/\*)|(?P<jstr>['\"])|(?P<tmpl>`)"
+        r"|(?P<jre>(?:(?<=[=(,:;!&|?{}\[\n])|(?<=\breturn))[ \t]*/(?![/*]))"),
+    "cmake": re.compile(
+        r"(?P<cmblock>\#\[(?P<level>=*)\[)|(?P<line>\#)|(?P<cmraw>\[(?P<depth>=*)\[)"
+        r'|(?P<cmesc>\\.)|(?P<rstr>")'),
 }
 _DART_INNER = re.compile(OPENERS["dart"].pattern + r"|(?P<brace>[{}])")
+_JS_INNER = re.compile(OPENERS["javascript"].pattern + r"|(?P<brace>[{}])")
+_JS_REGEX = re.compile(r"[ \t]*/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*")
 _C_CHAR = re.compile(r"(?:u8|[uUL])?'(?:\\.|[^\\'\n])*'")
 _RUST_CHAR = re.compile(r"b?'(?:\\(?:u\{[0-9A-Fa-f]{1,6}\}|x[0-9A-Fa-f]{2}|.)|[^\\'\n])'")
 _NOT_BLANK = re.compile(r"[^\n]")
 _STRUCTURE = re.compile(r"[{}();]")
 FN_RUST = re.compile(r"\bfn\s+([A-Za-z_]\w*)")
 GETTER = re.compile(r"\bget\s+([A-Za-z_$][\w$]*)\s*$")
+JS_ASSIGNED = re.compile(r"([A-Za-z_$][\w$]*)\s*[=:]\s*(?:async\b\s*)?"
+                         r"(?:function\b[^()]*\([^()]*\)|(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>)\s*$")
 NAME_BEFORE = re.compile(r"(operator\s*(?:\(\s*\)|[^\s(\w]+)|~?[A-Za-z_$][\w$]*"
                          r"(?:\s*(?:::|\.)\s*~?[A-Za-z_$][\w$]*)*)\s*$")
 # What may follow a parameter list before the body: qualifiers, a return type, async markers or an initialiser list.
@@ -108,11 +119,11 @@ def _char_end(text: str, m: re.Match[str], literal: re.Pattern[str]) -> int:
     return lit.end() if lit else m.end()
 
 
-def _interp_end(text: str, k: int) -> int:
-    """Index past the `}` closing a Dart `${...}` that opened before `k`, nested strings included."""
+def _interp_end(text: str, k: int, inner: re.Pattern[str]) -> int:
+    """Index past the `}` closing a `${...}` that opened before `k`, nested strings included."""
     depth = 0
     while True:
-        m = _DART_INNER.search(text, k)
+        m = inner.search(text, k)
         if m is None:
             return len(text)
         if m.lastgroup != "brace":
@@ -125,17 +136,18 @@ def _interp_end(text: str, k: int) -> int:
             return m.end()
 
 
-def _dart_string_end(text: str, m: re.Match[str]) -> int:
+def _interpolated_end(text: str, m: re.Match[str], multiline: bool, inner: re.Pattern[str]) -> int:
+    """The end of a string that holds `${...}`: every Dart string and JavaScript's template."""
     quote, k = m.group(), m.end()
     while k < len(text):
         if text[k] == "\\":
             k += 2
         elif text.startswith(quote, k):
             return k + len(quote)
-        elif text[k] == "\n" and len(quote) == 1:
+        elif text[k] == "\n" and not multiline:
             return k
         elif text.startswith("${", k):
-            k = _interp_end(text, k + 2)
+            k = _interp_end(text, k + 2, inner)
         else:
             k += 1
     return len(text)
@@ -151,7 +163,7 @@ def _dart_raw_end(text: str, m: re.Match[str]) -> int:
 
 
 # Opener groups that start a comment or a preprocessor line rather than a literal.
-COMMENTS = {"line", "block", "nested", "directive"}
+COMMENTS = {"line", "block", "nested", "directive", "cmblock"}
 _ENDS: dict[str, Callable[[str, re.Match[str]], int]] = {
     "line": _line_end,
     "block": lambda t, m: _block_end(t, m, False),
@@ -164,7 +176,13 @@ _ENDS: dict[str, Callable[[str, re.Match[str]], int]] = {
     "rstr": lambda t, m: _quoted_end(t, m.end(), '"', True),
     "rchr": lambda t, m: _char_end(t, m, _RUST_CHAR),
     "draw": _dart_raw_end,
-    "dstr": _dart_string_end,
+    "dstr": lambda t, m: _interpolated_end(t, m, len(m.group()) == 3, _DART_INNER),
+    "jstr": lambda t, m: _quoted_end(t, m.end(), m.group(), False),
+    "tmpl": lambda t, m: _interpolated_end(t, m, True, _JS_INNER),
+    "jre": lambda t, m: _char_end(t, m, _JS_REGEX),
+    "cmblock": lambda t, m: _raw_end(t, m.end(), "]" + m.group("level") + "]"),
+    "cmraw": lambda t, m: _raw_end(t, m.end(), "]" + m.group("depth") + "]"),
+    "cmesc": lambda _t, m: m.end(),
 }
 
 
@@ -173,14 +191,16 @@ def literal_end(text: str, m: re.Match[str]) -> int:
     return _ENDS[str(m.lastgroup)](text, m)
 
 
-def mask(text: str, lang: str, keep_comments: bool = False) -> str:
-    """Comments and literals blanked to spaces with newlines kept, so braces and line numbers stay code-true."""
+def mask(text: str, lang: str, keep_comments: bool = False, quotes: bool = False) -> str:
+    """Comments and literals blanked to spaces with newlines kept, so braces and line numbers stay code-true; `quotes` leaves `""` for a literal."""
     opener, out, pos = OPENERS[lang], [], 0
     while (m := opener.search(text, pos)) is not None:
         end = max(literal_end(text, m), m.end())
         out.append(text[pos:m.start()])
         span = text[m.start():end]
-        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(" ", span))
+        # A template that opens with a new line has no room for the two quotes.
+        stub = '""' if quotes and _NOT_BLANK.match(span, 1) and m.lastgroup not in COMMENTS else ""
+        out.append(span if keep_comments and m.lastgroup in COMMENTS else stub + _NOT_BLANK.sub(" ", span[len(stub):]))
         pos = end
     out.append(text[pos:])
     return "".join(out)
@@ -237,8 +257,9 @@ def _rust_name(header: str) -> tuple[str, int] | None:
     return (m.group(1), m.start(1)) if m else None
 
 
-def _dart_name(header: str) -> tuple[str, int] | None:
-    m = GETTER.search(header)
+def _name_by(pattern: re.Pattern[str], header: str) -> tuple[str, int] | None:
+    """The name before the body as `pattern` finds it, else a signature's."""
+    m = pattern.search(header)
     return (m.group(1), m.start(1)) if m else c_like_name(header)
 
 
@@ -250,9 +271,10 @@ def _c_member_init(header: str) -> bool:
 
 
 NAMERS: dict[str, Callable[[str], tuple[str, int] | None]] = {
-    "rust": _rust_name, "dart": _dart_name, "c-cpp": c_like_name}
+    "rust": _rust_name, "dart": lambda h: _name_by(GETTER, h), "c-cpp": c_like_name,
+    "javascript": lambda h: _name_by(JS_ASSIGNED, h)}
 MEMBER_INIT: dict[str, Callable[[str], bool]] = {
-    "rust": lambda _h: False, "dart": lambda _h: False, "c-cpp": _c_member_init}
+    "rust": lambda _h: False, "dart": lambda _h: False, "c-cpp": _c_member_init, "javascript": lambda _h: False}
 
 
 class _Walk:
@@ -368,6 +390,27 @@ def _outer_defs(node: ast.AST) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDe
             yield from _outer_defs(child)
 
 
+def chunks(lines: list[str], spans: dict[int, int], raw: list[str]) -> list[tuple[int, str]]:
+    """One unit per span of first and last line; the rest is cut at the blank lines of `raw`, where a masked comment is not blank."""
+    units: list[tuple[int, str]] = []
+    loose: list[str] = []
+    row = 1
+    while row <= len(lines):
+        if loose and (row in spans or not raw[row - 1].strip()):
+            units.append((row - len(loose), "\n".join(loose)))
+            loose = []
+        if row in spans:
+            units.append((row, "\n".join(lines[row - 1:spans[row]])))
+            row = spans[row] + 1
+            continue
+        if raw[row - 1].strip():
+            loose.append(lines[row - 1])
+        row += 1
+    if loose:
+        units.append((row - len(loose), "\n".join(loose)))
+    return units
+
+
 def py_units(path: Path) -> list[tuple[int, str]]:
     """Outermost functions with their decorators, the rest chunked on blank lines; an unparsable file has none."""
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -378,20 +421,4 @@ def py_units(path: Path) -> list[tuple[int, str]]:
         return []
     spans = {min([d.lineno for d in n.decorator_list] + [n.lineno]): n.end_lineno or n.lineno
              for n in _outer_defs(tree)}
-    units: list[tuple[int, str]] = []
-    loose: list[str] = []
-    row = 1
-    while row <= len(lines):
-        if loose and (row in spans or not lines[row - 1].strip()):
-            units.append((row - len(loose), "\n".join(loose)))
-            loose = []
-        if row in spans:
-            units.append((row, "\n".join(lines[row - 1:spans[row]])))
-            row = spans[row] + 1
-            continue
-        if lines[row - 1].strip():
-            loose.append(lines[row - 1])
-        row += 1
-    if loose:
-        units.append((row - len(loose), "\n".join(loose)))
-    return units
+    return chunks(lines, spans, lines)

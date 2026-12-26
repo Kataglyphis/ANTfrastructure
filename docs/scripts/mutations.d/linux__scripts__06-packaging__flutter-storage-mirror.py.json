@@ -1,0 +1,82 @@
+[
+ {
+  "id": "flutter.storage-mirror-url",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "\"FLUTTER_STORAGE_BASE_URL\": url",
+  "replace": "\"FLUTTER_STORAGE_URL\": url",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "without FLUTTER_STORAGE_BASE_URL the flutter tool fetches its engine from Google, which hosts no riscv64 artifacts"
+ },
+ {
+  "id": "flutter.storage-mirror-environment",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "env={**os.environ, ",
+  "replace": "env={",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "the client build reads PUB_CACHE, TMPDIR and its download cache from the RUN's environment"
+ },
+ {
+  "id": "flutter.storage-mirror-exit-code",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "            return subprocess.call(command, env=",
+  "replace": "            return 0 * subprocess.call(command, env=",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "a flutter build that failed would pass the RUN"
+ },
+ {
+  "id": "flutter.storage-mirror-empty-store-exit-code",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "        return subprocess.call(command)\n",
+  "replace": "        return 0 * subprocess.call(command)\n",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "amd64 and arm64 take this path; a flutter build that failed there would pass the RUN"
+ },
+ {
+  "id": "flutter.storage-mirror-empty-store",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "    if not os.listdir(store):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "a mirror over the empty store of amd64 and arm64 answers every download with a 404"
+ },
+ {
+  "id": "flutter.storage-mirror-missing-store",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "    if not os.listdir(store):\n",
+  "replace": "    if not os.path.isdir(store) or not os.listdir(store):\n",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "a forgotten store mount would send riscv64 to Google's host instead of naming itself"
+ },
+ {
+  "id": "flutter.storage-mirror-loopback",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "((\"127.0.0.1\", 0), handler)",
+  "replace": "((\"0.0.0.0\", 0), handler)",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "the store is for the one command, not for the build host's network"
+ },
+ {
+  "id": "flutter.storage-mirror-free-port",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "((\"127.0.0.1\", 0), handler)",
+  "replace": "((\"127.0.0.1\", 47613), handler)",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "lanes that build at the same time may share one network; a fixed port fails the second one"
+ },
+ {
+  "id": "flutter.storage-mirror-quiet",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "    def log_message(self, ",
+  "replace": "    def log_request_line(self, ",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "a log line per download buries the tail that says why flutter failed"
+ },
+ {
+  "id": "flutter.storage-mirror-ends-with-the-command",
+  "target": "linux/scripts/06-packaging/flutter-storage-mirror.py",
+  "find": "            server.shutdown()\n",
+  "replace": "            server.shutdown()\n            subprocess.Popen([\"sleep\", \"10\"], pass_fds=[server.fileno()])\n",
+  "test": "bash linux/scripts/tests/test-flutter-storage-mirror.sh",
+  "why": "a process left behind keeps the port open after the command is done"
+ }
+]

@@ -32,11 +32,12 @@ More commands: [`linux-cross-builds.md`](docs/linux-cross-builds.md#the-command-
 
 ## Rules for every family repository
 
-Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
+A consumer's `AGENTS.md` links here.
 
 - Branch from `develop`; open pull requests against it. CI has three tiers: a PR or push runs
   cheap gates and one build, nightly runs the heavy lanes, `main` releases
   ([the rule](docs/branch-and-release-strategy.md#the-rule)). Only the owner fast-forwards `main`.
+- Delete [merged branches](docs/repository-family.md#merged-branches); ask before deleting others.
 - Write commit messages as `type(scope): what changed`, with `feat`, `fix`, `docs`, `refactor`,
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
@@ -47,8 +48,7 @@ Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
 - Reuse the hub before writing a helper. Search the repo and its submodules, extend the canonical
   implementation, and pass project values as parameters
   ([adoption](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality)).
-- Search with `rg`, not `grep -r` or `findstr`: it skips ignored trees and binaries. Add `-uu` to
-  search them. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
+- Search with `rg`, not `grep -r` or `findstr`. Add `-uu` for ignored trees and binaries. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
 - Run PowerShell in `pwsh` 7, never Windows PowerShell 5.1; run Bash scripts on Windows in Git Bash.
 - Upgrade dependencies through Renovate. The GitHub App opens the pull requests; a pin it proposed
   is merged, not re-applied. The local CLI reports, and applies only what the owner asks for in that
@@ -138,6 +138,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 
 - A variant chain is the only way to build a GPU image. Set `CROSS_VARIANT`, and run chains one at a
   time ([a variant chain](docs/linux-cross-builds.md#a-variant-chain-starts-at-gpu--and-inherits-the-shared-sdk)).
+- Builds never wait for uploads: use [`family-run.sh`](docs/family-run.md).
 - Stop a chain with `stop-cross-chain.sh`, never `pkill`: `pkill` orphans the children.
 - Never edit a file in a running chain's closure or its orchestrator's script.
 - Only `build-cross-chain.sh` and `build-cross-stage.sh` take `--log-dir`; pipe the rest through `tee`.
@@ -345,7 +346,8 @@ The commit hook, the push hook, `make preflight` and CI nightly on `develop` run
   ([ratchet](docs/code-quality-tooling.md#shellcheck-warning-ratchet-shellcheck-warnings)).
 - Reconcile Linux host drift through `linux/host-config/`, never by editing `~/.config` alone
   ([Phase B](docs/linux-host-setup.md#phase-b--container-runtime-host-config)).
-- Reclaim disk with `reclaim-build-space.sh` or `prune-safe.sh`, never `nerdctl builder prune -f`
+- Reclaim disk [yourself](docs/automatic-reclaim.md#an-agent-reclaims-the-space-itself) with
+  `reclaim-build-space.sh` or `prune-safe.sh`, never `nerdctl builder prune -f`
   ([B7](docs/linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)).
 - Remove QA environments only with `cleanup-qa-venvs.py` and a reviewed list
   ([QA environments](docs/local-proof-workflows.md#unused-qa-environments)).

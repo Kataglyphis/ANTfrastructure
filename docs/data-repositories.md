@@ -53,7 +53,7 @@ One line per file, `#` for comments, whitespace-separated:
 
 ## The hub's fetcher
 
-`linux/scripts/lib/fetch-data-lock.py --lock FILE [--dest DIR] [--extract] [--only NAME]...
+`linux/scripts/lib/fetch-data-lock.py --lock FILE [--dest DIR] [--extract] [--only NAME]... [--skip-suffix=END]
 [--cache DIR]` is stdlib Python, so every lane on both systems runs the same code;
 `cmake/KataglyphisFetchData.cmake`'s `kataglyphis_fetch_data(LOCK <file> [DEST <dir>] [EXTRACT]
 [ONLY <name>...])` runs it at configure or in `cmake -P`, and stops on any failure.
@@ -85,7 +85,7 @@ to date.
 | OmniAccelerANT | OxidANT's | OxidANT's two, from `bundle-runtime-closure.sh`, `ci/lane-native-linux.sh`, `observant/package-observant.sh` and `Package-ObservANT.ps1` |
 | OrchestrANT | `resources/models/models.lock` | `ci_packaging.sh`, `Build-WindowsArm64.ps1`, and `Invoke-PythonCiBuild.ps1` through `python-ci.psd1`'s `DataLocks` (10de713, 93eb0d1) |
 | BeschleunigerBallett | `Resources/assets.lock` | `cmake/FetchAssets.cmake`: `kataglyphis_fetch_data(LOCK Resources/assets.lock DEST Resources/Models EXTRACT ONLY crytek-sponza Dinosaurs)`, at every configure or as `cmake -P` (b82a5aa1) |
-| AccelerANTgine | `models/models.lock` | by hand, as `models/README.md` says (fa5ca49) |
+| AccelerANTgine | `models/models.lock` | `ci-build-and-test.sh`, `ci-profile-bench.sh` and `ci-release.sh`; a developer runs it by hand, as `models/README.md` says |
 
 **A fetched scene directory holds a stamp with two fields**: the archive's hash and the number
 of files it extracted. A matching hash alone is not enough. On 2026-10-17 a rebase deleted the
@@ -95,6 +95,24 @@ over an empty directory. Checking out a commit that still tracked the scenes doe
 **A package fetches before it bundles.** OrchestrANT's `ci_packaging.sh` and both Windows
 build scripts run the fetcher before the hub copies `packaging/app.json`'s `data`. BeschleunigerBallett's
 configure fetches before the install rules run.
+
+## Names from the lock
+
+A script that packages a model asks the lock for the file name and does not repeat it, so a new model changes one line.
+`fetch-data-lock.py --lock FILE --list` prints the names and fetches nothing. `--suffix .onnx` prints the one with this ending,
+and `--first` takes the first of several.
+
+PowerShell has a reader of its own. A caller in a Windows container has no Bash, and a test job may lack the fetcher's Python.
+`Get-DataLockFile` (`WindowsDataLock.Common`) returns names:
+
+| Call | Result |
+| --- | --- |
+| `Get-DataLockFile -Lock FILE` | every file that the lock pins |
+| with `-Suffix .onnx` | the one file with this ending; none or several throw |
+| with `-Suffix .onnx -First` | the first of several |
+| with `-Suffix .onnx -Companion .LICENSE, .NOTICE` | the model and its texts; a text that the lock does not pin throws |
+
+A row that the fetcher refuses throws here too.
 
 ## Checking packaged files
 

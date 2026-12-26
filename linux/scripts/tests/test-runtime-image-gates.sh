@@ -49,7 +49,7 @@ _gate() {
     '"$(_extract _rt_healthcheck_cmd)"'
     '"$(_extract _boot_verdict)"'
     '"$(_extract "$1")"'
-    '"${fn}"' img amd64
+    '"${fn}"' img '"${GATE_ARCH:-amd64}"'
     printf "FAILURES=%s\n" "${FAILURES}"' 2>&1
 }
 
@@ -92,7 +92,7 @@ _assert_functional_output check_gstreamer_mandatory_plugins 1 'FAIL GStreamer ma
 # The three ratchet cases differ only in the summary line and what must appear.
 _ratchet_says() {
   local summary="$1" want="$2" why="$3"
-  t_assert_contains "$(_gate check_app_wheel_smoke "" "${summary}" 0)" "${want}" "${why}"
+  t_assert_contains "$(GATE_ARCH="${4:-}" _gate check_app_wheel_smoke "" "${summary}" 0)" "${want}" "${why}"
 }
 
 source "${TESTS_DIR}/runtime-boot-cases.sh"

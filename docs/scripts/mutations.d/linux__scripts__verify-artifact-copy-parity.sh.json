@@ -10,9 +10,33 @@
  {
   "id": "artifact-parity.relocation-fails",
   "target": "linux/scripts/verify-artifact-copy-parity.sh",
-  "find": "    echo \"FAIL: ${failures} undocumented artifact COPY relocation(s).\"\n    exit 1\n",
-  "replace": "    echo \"FAIL: ${failures} undocumented artifact COPY relocation(s).\"\n    true\n",
+  "find": "    echo \"FAIL: ${failures} artifact COPY(s) with an undocumented relocation or the wrong stage.\"\n    exit 1\n",
+  "replace": "    echo \"FAIL: ${failures} artifact COPY(s) with an undocumented relocation or the wrong stage.\"\n    true\n",
   "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
   "why": "an artifact copied to another path than it was built at ships where nothing looks for it"
+ },
+ {
+  "id": "artifact-parity.source-stage",
+  "target": "linux/scripts/verify-artifact-copy-parity.sh",
+  "find": "    if [ \"${stage}\" != \"${OTHER_SOURCE[${src}]:-artifact-source}\" ]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
+  "why": "riscv64's artifact holds an empty /opt/flutter; copied from there again, the image ships no SDK and only the final gate of a whole chain says so"
+ },
+ {
+  "id": "artifact-parity.flutter-stage-declared",
+  "target": "linux/scripts/verify-artifact-copy-parity.sh",
+  "find": "declare -A OTHER_SOURCE=([/opt/flutter]=flutter-engine-src)\n",
+  "replace": "declare -A OTHER_SOURCE=()\n",
+  "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
+  "why": "without the entry the gate sends the next reader back to the COPY that leaves riscv64 without Flutter"
+ },
+ {
+  "id": "artifact-parity.flutter-stage-read",
+  "target": "linux/scripts/verify-artifact-copy-parity.sh",
+  "find": "--from=(artifact-source|flutter-engine-src)(",
+  "replace": "--from=(artifact-source)(",
+  "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
+  "why": "a COPY from the flutter image that the gate does not see can bring any tree in unjudged"
  }
 ]

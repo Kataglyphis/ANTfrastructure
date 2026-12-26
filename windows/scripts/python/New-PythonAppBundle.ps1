@@ -80,12 +80,24 @@ function Copy-PythonAppBundleLock {
     }
 }
 
+# The chain's Windows builds and python.org's own dependencies differ in version, so each has its evidence.
+function Copy-PythonAppBundleLicense {
+    param($Item, [string]$RepoRoot, [string]$Bundle, [string]$Python, [string]$CatalogueReader)
+    & $Python -I $CatalogueReader (Resolve-PythonAppPath $RepoRoot $Item['catalogue']) (Join-Path $Bundle $Item['to']) --platform windows --platform windows-python |
+        ForEach-Object { Write-Host "  $($Item['catalogue']): $($Item['to'])/$_" }
+    if ($LASTEXITCODE -ne 0) { throw "$($Item['catalogue']): the license texts of its components were not copied (exit $LASTEXITCODE)" }
+}
+
 function Copy-PythonAppBundleData {
-    param($App, [string]$RepoRoot, [string]$Bundle)
+    param($App, [string]$RepoRoot, [string]$Bundle, [string]$Python, [string]$CatalogueReader)
     foreach ($item in @($App['data'])) {
         if (-not $item) { continue }
         if ($item.ContainsKey('lock')) {
             Copy-PythonAppBundleLock -Item $item -RepoRoot $RepoRoot -Bundle $Bundle
+            continue
+        }
+        if ($item.ContainsKey('catalogue')) {
+            Copy-PythonAppBundleLicense -Item $item -RepoRoot $RepoRoot -Bundle $Bundle -Python $Python -CatalogueReader $CatalogueReader
             continue
         }
         $to = Join-Path $Bundle $item['to']
@@ -157,7 +169,8 @@ Write-Host '== launchers'
 $wanted = @(New-PythonAppBundleLaunchers -App $app -SitePackages $sitePackages -Bundle $bundle -WorkDir $WorkDir -Arch $arch -IconResource $launcherIcon)
 
 Write-Host '== data'
-Copy-PythonAppBundleData -App $app -RepoRoot $RepoRoot -Bundle $bundle
+$catalogueReader = Join-Path $PSScriptRoot '..\..\..\linux\scripts\06-packaging\third_party_notices_catalogue.py'
+Copy-PythonAppBundleData -App $app -RepoRoot $RepoRoot -Bundle $bundle -Python $hostPython -CatalogueReader $catalogueReader
 
 Write-Host '== VC++ runtime closure'
 $vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $VcRuntimeDir)

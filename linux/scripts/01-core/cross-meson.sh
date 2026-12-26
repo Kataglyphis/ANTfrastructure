@@ -9,28 +9,6 @@ fi
 [ -z "${_CROSS_MESON_LOADED:-}" ] || return 0
 _CROSS_MESON_LOADED=1
 
-make_meson_cross_rust_wrapper() {
-  local wrapper_path="$1"
-  local rustc_bin="$2"
-  local rust_target="$3"
-
-  if [ -z "${wrapper_path}" ] || [ -z "${rustc_bin}" ] || [ -z "${rust_target}" ]; then
-    return 1
-  fi
-
-  mkdir -p "$(dirname "${wrapper_path}")"
-
-  local template="${_CROSS_ENV_DIR:-${BASH_SOURCE[0]%/*}}/meson-rust-wrapper.sh"
-  if [ ! -f "${template}" ]; then
-    err "meson-rust-wrapper template not found: ${template}"
-  fi
-  sed -e "s|__RUSTC_BIN__|${rustc_bin}|g" \
-      -e "s|__RUST_TARGET__|${rust_target}|g" \
-      "${template}" > "${wrapper_path}"
-
-  chmod +x "${wrapper_path}"
-  printf '%s' "${wrapper_path}"
-}
 append_cmake_cross_archiver_args() {
   local -n _cmcaa_out=$1
   local archiver_tool_name="${2:-}"
@@ -154,7 +132,7 @@ EOF
 ensure_meson_cross_file() {
   local path; path="${1:-${TMPDIR:-/tmp}/meson-cross-$(cross_target_arch).ini}"
   local triplet pkg_config_libdir exe_wrapper exe_wrapper_line wrapper_candidate
-  local rust_target rustc_bin rust_binary_line rust_wrapper rust_wrapper_dir
+  local rust_target rustc_bin rust_binary_line
 
   cross_build_enabled || return 0
   setup_linux_cross_env
@@ -179,11 +157,9 @@ ensure_meson_cross_file() {
     exe_wrapper_line="exe_wrapper = '${exe_wrapper}'"
   fi
 
-  # Meson's Rust sanity check cannot infer the target, so the wrapper adds --target when absent.
+  # A list, so gst-plugins-rs finds the triple in Meson's own rustc command and hands it to cargo.
   if [ -n "${rust_target}" ]; then
-    rust_wrapper_dir="${MESON_RUST_TOOLCHAIN_DIR:-${TMPDIR:-/tmp}/meson-rust-toolchain}"
-    rust_wrapper="$(make_meson_cross_rust_wrapper "${rust_wrapper_dir}/rustc-$(cross_target_arch)" "${rustc_bin}" "${rust_target}")"
-    rust_binary_line="rust = '${rust_wrapper}'"
+    rust_binary_line="rust = ['${rustc_bin}', '--target', '${rust_target}']"
   else
     rust_binary_line="rust = '${rustc_bin}'"
   fi

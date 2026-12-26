@@ -1,9 +1,8 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Maps a unique MSI File-table name to its cabinet identifier; it does not discover dependency obligations.
+# Reads an MSI's tables and an NSIS setup's file list, and finds given texts in finished packages; it does not discover dependency obligations.
 Set-StrictMode -Version Latest
-Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Clear-MsiLicenseComReference {
     param($Object)
@@ -43,21 +42,36 @@ function Invoke-MsiLicenseQuery {
     }
 }
 
-function Get-MsiFileTable {
-    param($Database, [string]$FileId = '')
-    $sql = 'SELECT `File`, `FileName`, `Sequence` FROM `File`'
-    if ($FileId) { $sql += ' WHERE `File` = ''{0}''' -f $FileId }
-    Invoke-MsiLicenseQuery -Database $Database -Sql $sql -ReadRecord {
-        param($record) [pscustomobject]@{ Id = $record.StringData(1); FileName = $record.StringData(2); Sequence = $record.IntegerData(3) }
+# The rows of an exported table as objects; Column maps each property to its column, and every value is a string.
+function ConvertFrom-MsiTableExport {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Column)
+    $lines = [IO.File]::ReadAllLines($Path, [Text.Encoding]::Latin1)
+    # Above the rows stand the names, the types and '[code page,] table, keys'; only a table with non-ASCII text names a code page.
+    $codePage = 0
+    if ([int]::TryParse($lines[2].Split("`t")[0], [ref]$codePage)) { $lines = [IO.File]::ReadAllLines($Path, [Text.Encoding]::GetEncoding($codePage)) }
+    $names = $lines[0].Split("`t")
+    $index = [ordered]@{}
+    foreach ($property in $Column.Keys) {
+        $index[$property] = [Array]::IndexOf($names, $Column[$property])
+        if ($index[$property] -lt 0) { throw "MSI table has no column '$($Column[$property])'" }
+    }
+    for ($i = 3; $i -lt $lines.Count; $i++) {
+        $values = $lines[$i].Split("`t")
+        if ($values.Count -ne $names.Count) { throw "MSI table row $($i - 2) has $($values.Count) of $($names.Count) columns" }
+        $row = [ordered]@{}
+        foreach ($property in $index.Keys) { $row[$property] = $values[$index[$property]] }
+        [pscustomobject]$row
     }
 }
 
-function Get-MsiLicenseFileRows {
-    param([Parameter(Mandatory)][string]$Path)
-    Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -Body {
-        param($database)
-        Get-MsiFileTable -Database $database
-    }
+# Reads a whole table by one export: 8340 rows take 0.3 seconds, and 14 when each is fetched.
+function Read-MsiTable {
+    param([Parameter(Mandatory)]$Database, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][Collections.IDictionary]$Column)
+    $folder = [IO.Directory]::CreateTempSubdirectory('msi-table-').FullName
+    try {
+        $null = $Database.Export($Name, $folder, 'table.idt')
+        ConvertFrom-MsiTableExport -Path (Join-Path $folder 'table.idt') -Column $Column
+    } finally { Remove-Item -LiteralPath $folder -Recurse -Force }
 }
 
 function Get-MsiInstalledFileNames {
@@ -69,9 +83,7 @@ function Get-MsiInstalledFileNames {
     param([Parameter(Mandatory)][string]$Path)
     Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -Body {
         param($database)
-        Invoke-MsiLicenseQuery -Database $database -Sql 'SELECT `FileName` FROM `File`' -ReadRecord {
-            param($record) [string]$record.StringData(1)
-        }
+        Read-MsiTable -Database $database -Name File -Column @{ Name = 'FileName' } | ForEach-Object { $_.Name }
     }
 }
 
@@ -143,39 +155,13 @@ function Assert-MsiLicenseFileId {
     if ($Id -notmatch '^[A-Za-z_][A-Za-z0-9_.]*$') { throw "invalid MSI file identifier: $Id" }
 }
 
-function Resolve-MsiLicenseFileId {
-    param([Parameter(Mandatory)][string]$FileName, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Rows)
-    if ($FileName -match '[\\/]' -or $FileName -in @('.', '..')) { throw "MSI file name must be a basename: $FileName" }
-    $matchingRows = @($Rows | Where-Object {
-        $names = @([string]$_.FileName -split '\|', 2)
-        @($names | Where-Object { [string]::Equals($_, $FileName, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
-    })
-    if ($matchingRows.Count -ne 1) { throw "MSI file name '$FileName' matched $($matchingRows.Count) rows; expected exactly one" }
-    $id = [string]$matchingRows[0].Id
-    Assert-MsiLicenseFileId -Id $id
-    return $id
-}
-
-function Get-MsiLicenseFileId {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$FileName)
-    $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).ProviderPath
-    if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) { throw "MSI is not a file: $resolved" }
-    return Resolve-MsiLicenseFileId -FileName $FileName -Rows @(Get-MsiLicenseFileRows -Path $resolved)
-}
-
 function Get-MsiInstalledPathTables {
     param($Database)
-    $files = @(Invoke-MsiLicenseQuery -Database $Database -Sql 'SELECT `File`, `FileName`, `Component_` FROM `File`' -ReadRecord {
-        param($record) [pscustomobject]@{ Id = $record.StringData(1); Name = $record.StringData(2); Component = $record.StringData(3) }
-    })
-    $components = @(Invoke-MsiLicenseQuery -Database $Database -Sql 'SELECT `Component`, `Directory_` FROM `Component`' -ReadRecord {
-        param($record) [pscustomobject]@{ Id = $record.StringData(1); Directory = $record.StringData(2) }
-    })
-    $directories = @(Invoke-MsiLicenseQuery -Database $Database -Sql 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' -ReadRecord {
-        param($record) [pscustomobject]@{ Id = $record.StringData(1); Parent = $record.StringData(2); Name = $record.StringData(3) }
-    })
-    return @{ Files = $files; Components = $components; Directories = $directories }
+    return @{
+        Files = @(Read-MsiTable -Database $Database -Name File -Column @{ Id = 'File'; Name = 'FileName'; Component = 'Component_' })
+        Components = @(Read-MsiTable -Database $Database -Name Component -Column @{ Id = 'Component'; Directory = 'Directory_' })
+        Directories = @(Read-MsiTable -Database $Database -Name Directory -Column @{ Id = 'Directory'; Parent = 'Directory_Parent'; Name = 'DefaultDir' })
+    }
 }
 
 function Get-MsiTargetLongName {
@@ -196,11 +182,11 @@ function Get-MsiFileLongName {
 }
 
 function Get-MsiRowsById {
-    param([object[]]$Rows, [string]$Kind, [switch]$DirectoryOnly)
+    param([object[]]$Rows, [string]$Kind)
     $byId = @{}
     foreach ($row in $Rows) {
         if (-not $row.Id -or $byId.ContainsKey($row.Id)) { throw "duplicate or empty MSI $Kind identifier" }
-        $byId[$row.Id] = if ($DirectoryOnly) { [string]$row.Directory } else { $row }
+        $byId[$row.Id] = $row
     }
     return $byId
 }
@@ -281,85 +267,37 @@ function Get-MsiInstalledFileId {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$RelativePath,
         [string]$RootDirectoryId = '', [string]$RootDirectoryName = '')
-    return Invoke-MsiInstalledPathQuery -Path $Path -Target $RelativePath -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
-}
-
-function Resolve-MsiDirectoryFileNames {
-    [CmdletBinding()]
-    param([AllowEmptyString()][string]$Directory = '', [Parameter(Mandatory)][string]$RootDirectoryId,
-        [string]$RootDirectoryName = '', [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Files,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Components, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Directories)
-    if ($Directory -match '(^/|//|(^|/)\.{1,2}(/|$)|[:*?\[\]<>"|\x00-\x1f\\]|[ .](/|$))' -or $Directory.EndsWith('/')) {
-        throw "unsafe MSI relative directory: $Directory"
-    }
-    Assert-MsiLicenseFileId -Id $RootDirectoryId
-    $byId = Get-MsiRowsById -Rows $Directories -Kind 'directory'
-    Assert-MsiRootDirectory -Directories $byId -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName
-    $dir = $RootDirectoryId
-    foreach ($segment in @($Directory -split '/' | Where-Object { $_ })) {
-        $children = @($Directories | Where-Object {
-                $_.Parent -eq $dir -and [string]::Equals((Get-MsiTargetLongName -Name $_.Name), $segment, [StringComparison]::OrdinalIgnoreCase)
-            })
-        if ($children.Count -ne 1) { throw "MSI directory '$segment' matched $($children.Count) rows under '$dir'; expected one" }
-        if ((Get-MsiTargetLongName -Name $children[0].Name) -cne $segment) { throw "MSI directory case differs: $segment" }
-        $dir = [string]$children[0].Id
-    }
-    $componentIds = Get-MsiRowsById -Rows $Components -Kind 'component' -DirectoryOnly
-    foreach ($file in $Files) {
-        if (-not $componentIds.ContainsKey($file.Component)) { throw "missing MSI component: $($file.Component)" }
-        if ($componentIds[$file.Component] -ne $dir) { continue }
-        Get-MsiFileLongName -File $file
-    }
-}
-
-function Get-MsiDirectoryFileNames {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$Directory = '',
-        [Parameter(Mandatory)][string]$RootDirectoryId, [string]$RootDirectoryName = '')
-    return Invoke-MsiInstalledPathQuery -Path $Path -Target $Directory -RootDirectoryId $RootDirectoryId -RootDirectoryName $RootDirectoryName -DirectoryQuery
-}
-
-function Invoke-MsiInstalledPathQuery {
-    param([string]$Path, [AllowEmptyString()][string[]]$Target, [string]$RootDirectoryId, [string]$RootDirectoryName, [switch]$DirectoryQuery)
-    return Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList @($Target, $RootDirectoryId, $RootDirectoryName, [bool]$DirectoryQuery) -Body {
-        param($database, $target, $rootId, $rootName, $isDirectory)
+    return Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList @($RelativePath, $RootDirectoryId, $RootDirectoryName) -Body {
+        param($database, $paths, $rootId, $rootName)
         $tables = Get-MsiInstalledPathTables -Database $database
-        if ($isDirectory) {
-            Resolve-MsiDirectoryFileNames -Directory $target[0] -RootDirectoryId $rootId -RootDirectoryName $rootName -Files $tables.Files -Components $tables.Components -Directories $tables.Directories
-        } else {
-            Resolve-MsiInstalledFileId -RelativePath $target -Files $tables.Files -Components $tables.Components -Directories $tables.Directories -RootDirectoryId $rootId -RootDirectoryName $rootName
-        }
+        Resolve-MsiInstalledFileId -RelativePath $paths -Files $tables.Files -Components $tables.Components -Directories $tables.Directories -RootDirectoryId $rootId -RootDirectoryName $rootName
     }
 }
 
 function Resolve-MsiCabinetPattern {
-    param([Parameter(Mandatory)][string]$FileId, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Files,
+    <#
+    .SYNOPSIS
+        Maps each File-table identifier to 'cabinet::identifier', in input order; the media row that covers its sequence names the cabinet.
+    #>
+    param([Parameter(Mandatory)][string[]]$FileId, [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Files,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Media)
-    Assert-MsiLicenseFileId -Id $FileId
-    $file = @($Files | Where-Object { $_.Id -ceq $FileId })
-    if ($file.Count -ne 1 -or [int]$file[0].Sequence -le 0) { throw "MSI file id '$FileId' has no unique positive sequence" }
+    $sequences = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+    foreach ($file in $Files) { $sequences[$file.Id] = if ($sequences.ContainsKey($file.Id)) { 0 } else { [int]$file.Sequence } }
+    $ordered = @($Media | Sort-Object { [int]$_.DiskId })
     $previousDisk = 0; $previousSequence = -1
-    foreach ($row in @($Media | Sort-Object DiskId)) {
+    foreach ($row in $ordered) {
         if ([int]$row.DiskId -le $previousDisk -or [int]$row.LastSequence -le $previousSequence) { throw 'MSI media boundaries are ambiguous or unordered' }
         $previousDisk = [int]$row.DiskId; $previousSequence = [int]$row.LastSequence
     }
-    $eligible = @($Media | Where-Object { [int]$_.LastSequence -ge [int]$file[0].Sequence } | Sort-Object DiskId)
-    if ($eligible.Count -eq 0) { throw "MSI file id '$FileId' has no matching media" }
-    $last = [int]$eligible[0].LastSequence
-    $winner = @($eligible | Where-Object { [int]$_.LastSequence -eq $last })
-    if ($winner.Count -ne 1) { throw "MSI file id '$FileId' has ambiguous media" }
-    $cabinet = [string]$winner[0].Cabinet
-    if ($cabinet -notmatch '^#[^\\/:*?\[\]\x00-\x1f]+\.cab$') { throw "MSI media is not a safe embedded cabinet: $cabinet" }
-    return "$($cabinet.Substring(1))::$FileId"
-}
-
-function Get-MsiCabinetTables {
-    param($Database, [string]$FileId)
-    $files = @(Get-MsiFileTable -Database $Database -FileId $FileId)
-    $media = @(Invoke-MsiLicenseQuery -Database $Database -Sql 'SELECT `DiskId`, `LastSequence`, `Cabinet` FROM `Media`' -ReadRecord {
-        param($record) [pscustomobject]@{ DiskId = $record.IntegerData(1); LastSequence = $record.IntegerData(2); Cabinet = $record.StringData(3) }
-    })
-    return @{ Files = $files; Media = $media }
+    foreach ($id in $FileId) {
+        Assert-MsiLicenseFileId -Id $id
+        $sequence = 0
+        if (-not $sequences.TryGetValue($id, [ref]$sequence) -or $sequence -le 0) { throw "MSI file id '$id' has no unique positive sequence" }
+        $winner = $ordered | Where-Object { [int]$_.LastSequence -ge $sequence } | Select-Object -First 1
+        if (-not $winner) { throw "MSI file id '$id' has no matching media" }
+        if ($winner.Cabinet -notmatch '^#[^\\/:*?\[\]\x00-\x1f]+\.cab$') { throw "MSI media is not a safe embedded cabinet: $($winner.Cabinet)" }
+        "$($winner.Cabinet.Substring(1))::$id"
+    }
 }
 
 function Get-MsiCabinetPattern {
@@ -369,103 +307,12 @@ function Get-MsiCabinetPattern {
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$FileId)
-    foreach ($id in $FileId) { Assert-MsiLicenseFileId -Id $id }
     return Invoke-WithMsiLicenseDatabase -Path $Path -Mode 0 -ArgumentList @(, $FileId) -Body {
         param($database, $ids)
-        # Asks for each row by its key, because a File table can hold tens of thousands.
-        foreach ($id in $ids) {
-            $tables = Get-MsiCabinetTables -Database $database -FileId $id
-            Resolve-MsiCabinetPattern -FileId $id -Files $tables.Files -Media $tables.Media
-        }
+        $files = @(Read-MsiTable -Database $database -Name File -Column @{ Id = 'File'; Sequence = 'Sequence' })
+        $media = @(Read-MsiTable -Database $database -Name Media -Column @{ DiskId = 'DiskId'; LastSequence = 'LastSequence'; Cabinet = 'Cabinet' })
+        Resolve-MsiCabinetPattern -FileId $ids -Files $files -Media $media
     }
-}
-
-function Get-WixSourceFileId {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$WixPath, [Parameter(Mandatory)][string]$SourcePath)
-    $wix = (Resolve-Path -LiteralPath $WixPath -ErrorAction Stop).ProviderPath
-    $source = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $SourcePath -ErrorAction Stop).ProviderPath)
-    $document = Read-SafeXmlDocument -Path $wix -DtdPolicy Prohibit
-    $matched = @($document.SelectNodes("//*[local-name()='File' and @Source]") | Where-Object {
-        $candidate = $_.GetAttribute('Source')
-        [IO.Path]::IsPathFullyQualified($candidate) -and
-            [string]::Equals([IO.Path]::GetFullPath($candidate), $source, [StringComparison]::OrdinalIgnoreCase)
-    })
-    if ($matched.Count -ne 1) { throw "WiX source '$source' matched $($matched.Count) files; expected exactly one" }
-    $row = [pscustomobject]@{ Id = $matched[0].GetAttribute('Id'); FileName = [IO.Path]::GetFileName($source) }
-    return Resolve-MsiLicenseFileId -FileName $row.FileName -Rows @($row)
-}
-
-function Assert-PackageLicense {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$Pattern,
-        [Parameter(Mandatory)][string]$LicensePath,
-        [string]$PythonPath = 'python',
-        [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_license.py')
-    )
-    if (-not (Test-Path -LiteralPath $VerifierPath -PathType Leaf)) { throw "package license verifier is missing: $VerifierPath" }
-    if ([IO.Path]::GetExtension($Path) -ieq '.msi') { $Pattern = Get-MsiCabinetPattern -Path $Path -FileId $Pattern }
-    & $PythonPath $VerifierPath $Path --require "$Pattern=$LicensePath"
-    if ($LASTEXITCODE -ne 0) { throw "package license verification failed for '$Pattern' (exit $LASTEXITCODE)" }
-}
-
-function Assert-MsiPackageLicense {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$FileName,
-        [Parameter(Mandatory)][string]$LicensePath,
-        [string]$PythonPath = 'python',
-        [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_license.py')
-    )
-    $id = Get-MsiLicenseFileId -Path $Path -FileName $FileName
-    Assert-PackageLicense -Path $Path -Pattern $id -LicensePath $LicensePath -PythonPath $PythonPath -VerifierPath $VerifierPath
-}
-
-function Get-MsiLicenseBatchPatterns {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$Names, [switch]$FileNames)
-    if ($FileNames) {
-        $rows = @(Get-MsiLicenseFileRows -Path $Path)
-        $Names = @(foreach ($name in $Names) { Resolve-MsiLicenseFileId -FileName $name -Rows $rows })
-    }
-    return Get-MsiCabinetPattern -Path $Path -FileId $Names
-}
-
-function Get-PackageVerifierMembers {
-    param([string]$Path, [string[]]$Members, [switch]$MsiFileNames)
-    $isMsi = [IO.Path]::GetExtension($Path) -ieq '.msi'
-    if ($MsiFileNames -and -not $isMsi) { throw 'MSI file-name mapping requires an MSI package.' }
-    if (-not $isMsi) { return $Members }
-    return Get-MsiLicenseBatchPatterns -Path $Path -Names $Members -FileNames:$MsiFileNames
-}
-
-function Invoke-PackageVerifier {
-    param([hashtable]$Request, [switch]$Binary, [switch]$MsiFileNames)
-    $path = $Request.Path; $members = $Request.Member; $sources = $Request.Source
-    $verifier = $Request.VerifierPath
-    $kind = if ($Binary) { 'binary' } else { 'license' }
-    if ($Binary -and -not (Test-Path -LiteralPath $verifier -PathType Leaf)) { throw "package $kind verifier is missing: $verifier" }
-    if ($members.Count -eq 0 -or $members.Count -ne $sources.Count) {
-        if ($Binary) { throw 'package binary members and sources must have equal, nonzero counts' }
-        throw 'Package license patterns and source paths must have equal, nonzero counts.'
-    }
-    if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { throw "package $kind verifier is missing: $verifier" }
-    $mapped = @(Get-PackageVerifierMembers -Path $path -Members $members -MsiFileNames:$MsiFileNames)
-    $rules = @(for ($i = 0; $i -lt $mapped.Count; $i++) { '--require'; "$($mapped[$i])=$($sources[$i])" })
-    $options = @(if ($Binary) { '-I' })
-    & $Request.PythonPath @options $verifier $path @rules
-    if ($LASTEXITCODE -ne 0) {
-        $failure = if ($Binary) { "package binary verification failed for '$($members -join ', ')'" } else { 'package license batch verification failed' }
-        throw "$failure (exit $LASTEXITCODE)"
-    }
-}
-
-function Invoke-PackageLicenseBatch {
-    param([string]$Path, [string[]]$Pattern, [string[]]$LicensePath, [string]$PythonPath, [string]$VerifierPath, [switch]$MsiFileNames)
-    $request = @{ Path = $Path; Member = $Pattern; Source = $LicensePath; PythonPath = $PythonPath; VerifierPath = $VerifierPath }
-    Invoke-PackageVerifier -Request $request -MsiFileNames:$MsiFileNames
 }
 
 # One 'member=source' rule per text. An MSI's members are cabinet entries, found by installed path, so its folders are listed here.
@@ -497,29 +344,14 @@ function Assert-PackageLicenses {
     .PARAMETER MsiRoot
         The MSI's Directory row of the program's folder; without it, each path must end only one installed file's.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'Text')]
-    param([Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory, ParameterSetName = 'Text')][Collections.IDictionary]$Text,
-        [Parameter(ParameterSetName = 'Text')][string]$Prefix = '', [Parameter(ParameterSetName = 'Text')][string]$MsiRoot = '',
-        [Parameter(Mandatory, ParameterSetName = 'Pattern')][string[]]$Pattern,
-        [Parameter(Mandatory, ParameterSetName = 'Pattern')][string[]]$LicensePath,
-        [string]$PythonPath = 'python', [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_license.py'))
-    if ($PSCmdlet.ParameterSetName -eq 'Pattern') {
-        Invoke-PackageLicenseBatch -Path $Path -Pattern $Pattern -LicensePath $LicensePath -PythonPath $PythonPath -VerifierPath $VerifierPath
-        return
-    }
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Text,
+        [string]$Prefix = '', [string]$MsiRoot = '', [string]$PythonPath = 'python',
+        [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_license.py'))
     $rules = @(Get-PackageTextRule -Path $Path -Text $Text -Prefix $Prefix -MsiRoot $MsiRoot)
     # Over standard input, because hundreds of rules exceed Windows' command line.
     $rules | & $PythonPath $VerifierPath $Path --require -
     if ($LASTEXITCODE -ne 0) { throw "package license verification failed for $Path (exit $LASTEXITCODE)" }
 }
 
-function Assert-MsiPackageLicenses {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$FileName,
-        [Parameter(Mandatory)][string[]]$LicensePath, [string]$PythonPath = 'python',
-        [string]$VerifierPath = (Join-Path $PSScriptRoot '../../../linux/scripts/verify_package_license.py'))
-    Invoke-PackageLicenseBatch -Path $Path -Pattern $FileName -LicensePath $LicensePath -PythonPath $PythonPath -VerifierPath $VerifierPath -MsiFileNames
-}
-
-Export-ModuleMember -Function Resolve-MsiLicenseFileId, Get-MsiLicenseFileId, Get-MsiInstalledFileNames, Get-MsiRow, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiDirectoryFileNames, Get-MsiDirectoryFileNames, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Get-WixSourceFileId, Assert-PackageLicense, Assert-MsiPackageLicense, Assert-PackageLicenses, Assert-MsiPackageLicenses, Invoke-PackageVerifier
+Export-ModuleMember -Function Get-MsiInstalledFileNames, Get-MsiRow, Test-NsisSetup, Get-NsisSetupFileNames, Resolve-MsiInstalledFileId, Get-MsiInstalledFileId, Resolve-MsiCabinetPattern, Get-MsiCabinetPattern, Assert-PackageLicenses

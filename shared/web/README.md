@@ -21,6 +21,8 @@ here and run `sync-shared-config.sh --repo-root <app> --write` in each app
 | `javascript/cookies.js` | Shows the notice until its button sets `cookie-consent=true` for 400 days (`Max-Age`, `path=/`); `Secure` only on https, since a plain-http LAN page drops a Secure cookie |
 | `javascript/init.js` | Fills both messages. It is a file, so the page needs no inline script |
 | `javascript/ort-web-loader.mjs` | Picks the staged ORT Web build a browser can run, checks and loads that build's files only, and returns its provenance. An ES module for the worker that runs ORT, not part of the shell: [docs-sites.md § Loading ORT Web in an app](../../docs/docs-sites.md#loading-ort-web-in-an-app) |
+| `javascript/ort-web-generate.mjs` | Generates text with a GenAI model on ORT Web, in the same worker: [docs-sites.md § Generating text with ORT Web](../../docs/docs-sites.md#generating-text-with-ort-web) |
+| `javascript/endpoint-generate.mjs` | Gives the same answers from an OpenAI-compatible endpoint: [docs-sites.md § Generating text over an endpoint](../../docs/docs-sites.md#generating-text-over-an-endpoint) |
 
 ## The theme's two files
 

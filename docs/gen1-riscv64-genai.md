@@ -430,17 +430,13 @@ the tier is **skipped and says so** (`GENAI-GEN SKIP:`).
 It may only ever be raised when an arch **gains** a component, never to turn a
 red run green.
 
-| arch | floor | last printed | why not tighter |
-|---|---|---|---|
-| amd64 | 15 | 15 | at the observed value already |
-| arm64 | 14 | 15 (2026-09-03) | **one** sample; 15 would leave zero slack |
-| riscv64 | 13 | 14 (2026-09-03) | raised 12 → 13, keeping one wheel of slack |
+| arch | floor | why not higher |
+|---|---|---|
+| amd64 | 15 | all 15 checks |
+| arm64 | 15 | all 15 checks |
+| riscv64 | 14 | no IREE compiler there |
 
-The per-arch counts only started being printed in the 2026-09-03 run, so every
-arch has a single observation. A floor set to exactly one observed count fails
-the next run if any single wheel is legitimately optional on that arch — which
-is why arm64 was left alone and riscv64 stopped a wheel short of what it printed.
-Raise arm64 to 15, and riscv64 to 14, once a **second** run confirms the count.
+A lost wheel fails the next run. Lower a floor only when the app drops one of its checks.
 
 Since OrchestrANT's 2026-11-01 smoke, its `onnxruntime-genai` check decodes the model
 `ORCHESTRANT_SMOKE_GENAI_MODEL` names against that directory's `fixture.json` and only warns

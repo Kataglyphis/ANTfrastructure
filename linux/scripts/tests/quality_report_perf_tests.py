@@ -24,6 +24,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import quality_report
 import quality_report_perf as perf
+import quality_report_perf_run as perf_run
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
@@ -274,6 +275,14 @@ class Answers(PerfHost):
         self.assertIn("not a positive number", out)
 
 
+class SharedLoad(unittest.TestCase):
+    def test_a_command_gets_the_number_of_timed_detections(self) -> None:
+        load = json.loads(HUB.joinpath("shared", "contracts", "perf-host.json").read_text(encoding="utf-8"))
+        command: dict[str, object] = {"name": "detector", "keys": ["runs"],
+                                      "run": """printf '{"runs": %s}' "$QUALITY_PERF_DETECTOR_RUNS" """}
+        self.assertEqual(perf_run.one_run(command, 0), {"runs": float(load["detector"]["timed_runs"])})
+
+
 class GenaiThreads(unittest.TestCase):
     def test_copy_fixes_the_decoder_thread_count(self) -> None:
         base = Path(tempfile.mkdtemp(prefix="genai-threads-"))
@@ -284,7 +293,7 @@ class GenaiThreads(unittest.TestCase):
         model.joinpath("genai_config.json").write_text(json.dumps(config), encoding="utf-8")
         model.joinpath("model.onnx").write_text("weights", encoding="utf-8")
         out = base.joinpath("out")
-        subprocess.run([sys.executable, str(SCRIPTS.joinpath("lib", "genai-model-threads.py")), "--model", str(model),
+        subprocess.run([sys.executable, "-I", str(SCRIPTS.joinpath("lib", "genai-model-threads.py")), "--model", str(model),
                         "--out", str(out), "--threads", "7"], check=True)
         options = json.loads(out.joinpath("genai_config.json").read_text(encoding="utf-8"))
         self.assertEqual(options["model"]["decoder"]["session_options"], {"log_id": "x", "intra_op_num_threads": 7})
@@ -299,36 +308,9 @@ class GenaiThreads(unittest.TestCase):
         spec.loader.exec_module(tool)
         return tool
 
-    def test_usable_cpus_replays_the_shared_cases(self) -> None:
+    def test_auto_counts_the_usable_cpus_of_the_shared_rule(self) -> None:
         tool = self.load_tool()
-        doc = json.loads(HUB.joinpath("shared", "contracts", "usable-cpus.json").read_text(encoding="utf-8"))
-        for case in doc["cases"]:
-            with self.subTest(case["name"]):
-                self.assertEqual(tool.usable_cpus(case["affinity"], case["cpu_max"]), case["expect"]["usable"])
-
-    def test_cgroup_cpu_max_walks_from_the_own_cgroup_to_the_root(self) -> None:
-        tool = self.load_tool()
-        base = Path(tempfile.mkdtemp(prefix="usable-cpus-"))
-        self.addCleanup(shutil.rmtree, base, ignore_errors=True)
-        root, proc = base.joinpath("cgroup"), base.joinpath("proc-cgroup")
-        root.joinpath("a", "b").mkdir(parents=True)
-        root.joinpath("a", "b", "cpu.max").write_text("max 100000\n", encoding="utf-8")
-        root.joinpath("a", "cpu.max").write_text("200000 100000\n", encoding="utf-8")
-        cases = {"0::/a/b\n": ["max 100000", "200000 100000", None],
-                 "12:cpu:/x\n0::/a\n": ["200000 100000", None],
-                 "0::/\n": [None],
-                 "0::/../../a\n": [None],
-                 "12:cpu:/x\n": []}
-        for text, want in cases.items():
-            with self.subTest(text):
-                proc.write_text(text, encoding="utf-8")
-                self.assertEqual(tool.cgroup_cpu_max(root, proc), want)
-        self.assertEqual(tool.cgroup_cpu_max(root, base.joinpath("missing")), [])
-
-    def test_auto_honours_the_cgroup_quota(self) -> None:
-        tool = self.load_tool()
-        with mock.patch.object(tool, "affinity_count", return_value=8), \
-                mock.patch.object(tool, "cgroup_cpu_max", return_value=["max 100000", "300000 100000", None]):
+        with mock.patch.object(tool, "usable_cpus", return_value=3):
             self.assertEqual(tool.family_threads(), 2)
             self.assertEqual(tool.thread_count("auto"), 2)
 

@@ -1,5 +1,13 @@
 [
  {
+  "id": "packaging.gpu-receipt-is-no-proof",
+  "target": "shared/python/gpu_artifact_receipt.py",
+  "find": "set(data[\"identity\"]) != set(keys):",
+  "replace": "not set(keys) >= set(data[\"identity\"]):",
+  "test": "python3 shared/python/tests/test_gpu_producer_proof.py",
+  "why": "a proof from before the upload names no artifact, so it must not pass for a receipt"
+ },
+ {
   "id": "packaging.gpu-receipt-file-hash",
   "target": "shared/python/gpu_artifact_receipt.py",
   "find": "if data[\"files\"] != hashes:",
@@ -18,9 +26,17 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
-  "replace": "for digit in \"\"",
+  "find": "for digit in \"0123456789\u00b9\u00b2\u00b3\"",
+  "replace": "for digit in \"0123456789\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
+ },
+ {
+  "id": "packaging.gpu-receipt-windows-port-zero",
+  "target": "shared/python/gpu_artifact_receipt.py",
+  "find": "for digit in \"0123456789\u00b9\u00b2\u00b3\"",
+  "replace": "for digit in \"123456789\u00b9\u00b2\u00b3\"",
+  "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
+  "why": "Windows reserves COM0 and LPT0 as well"
  }
 ]

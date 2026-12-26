@@ -101,8 +101,9 @@ fb_install_cli() {
   got="$("${FLET_HOME}/venv/bin/python" -I -c 'import importlib.metadata as m; print(m.version("flet-cli"))')"
   [ "${got}" = "${FLET_BUILD_VERSION}" ] || { echo "ERROR: flet-cli ${got} installed, the pin says ${FLET_BUILD_VERSION}" >&2; return 1; }
   install -m 644 "${FB_HERE}/flet-build-shim.py" "${FLET_HOME}/flet-build-shim.py"
-  printf '{"flutter_version": "%s", "jdk_major": "%s", "compile_sdk": "%s", "build_tools": "%s", "wheelhouse": "%s"}\n' \
-    "${FLUTTER_VERSION:?}" "$(fb_jdk_major)" "${ANDROID_COMPILE_SDK}" "${ANDROID_BUILD_TOOLS}" "${FLET_HOME}/wheels" \
+  printf '{"flutter_version": "%s", "compile_sdk": "%s", "build_tools": "%s", "wheelhouse": "%s", "python_dist": "%s", "bridge_dist": "%s"}\n' \
+    "${FLUTTER_VERSION:?}" "${ANDROID_COMPILE_SDK}" "${ANDROID_BUILD_TOOLS}" "${FLET_HOME}/wheels" \
+    "${FLET_CACHE_DIR}/python-build/v${FLET_PYTHON_VERSION}" "${FLET_CACHE_DIR}/dart-bridge/v${FLET_DART_BRIDGE_VERSION}" \
     > "${FLET_HOME}/flet-build.json"
   mkdir -p "${FLET_BIN_DIR}"
   printf '#!/bin/sh\nexec %s -I %s "$@"\n' "${FLET_HOME}/venv/bin/python" "${FLET_HOME}/flet-build-shim.py" > "${FLET_BIN_DIR}/flet-build"

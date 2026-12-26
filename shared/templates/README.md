@@ -9,7 +9,7 @@ Copy-and-edit starting points that are not language-specific. Language bootstrap
 | `AGENTS.md.template` | `<repo>/AGENTS.md` | Fill in sections 1 and 3 to 6; leave section 2 as links. At most 1500 words. |
 | `README.md.template` | `<repo>/README.md` | Replace `PROJECT`, and fill the badge block with `readme_badge_table.py --root . --write`. |
 | `BACKLOG.md.template` | `<repo>/BACKLOG.md` | Replace `PROJECT`. Keep the file when nothing is open: "No open work." tells the loop's planner the queue is drained. |
-| `quality-report.toml.template` | `<repo>/quality-report.toml` | Name the docs build list, and optionally the `[agents]` pages. |
+| `quality-report.toml.template` | `<repo>/quality-report.toml` | Set the [lint gates' flags](../../docs/shared-script-libraries.md#the-lint-gates-table), name the docs build list, and optionally the `[agents]` pages. |
 
 ## The README
 
@@ -36,8 +36,8 @@ The family rules sit once, in the hub's
 [`AGENTS.md` § Rules for every family repository](../../AGENTS.md#rules-for-every-family-repository).
 The template links them in one line.
 
-Turn the gate on with `agents-drift: true` in the `lint-gates.yml` call. Pass `--agents-drift` to
-the local lint wrapper too. The gate holds the file to the six headings. It checks that sections 1
+Turn the gate on with `agents-drift = true` in the `[lint-gates]` table. The template of
+`quality-report.toml` does. The gate holds the file to the six headings. It checks that sections 1
 and 5, or the pages `[agents]` names, list every unit, workflow and console script
 ([§ Agents drift](../../docs/readme-and-docs-gates.md#agents-drift-agents-drift)).
 

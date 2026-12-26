@@ -19,25 +19,32 @@
 #include <windows.h>
 #else
 #include <cstdlib>
+#include <dlfcn.h>
 #endif
 
 namespace antfrastructure::install_paths {
+
+#if defined(_WIN32)
+namespace detail {
+
+    /// The file of a loaded module, the program's own for nullptr; the buffer holds the longest path Windows has.
+    inline auto module_file(HMODULE module) -> std::optional<std::filesystem::path>
+    {
+        std::wstring name(32768, L'\0');
+        const DWORD length = ::GetModuleFileNameW(module, name.data(), static_cast<DWORD>(name.size()));
+        if (length == 0 || length >= name.size()) { return std::nullopt; }
+        name.resize(length);
+        return std::filesystem::path(name);
+    }
+
+}// namespace detail
+#endif
 
 /// The running program's own file, or nothing where the platform cannot name it.
 inline auto executable_path() -> std::optional<std::filesystem::path>
 {
 #if defined(_WIN32)
-    std::wstring buffer(MAX_PATH, L'\0');
-    while (buffer.size() <= 32768) {
-        const DWORD length = ::GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-        if (length == 0) { return std::nullopt; }
-        if (length < buffer.size()) {
-            buffer.resize(length);
-            return std::filesystem::path(buffer);
-        }
-        buffer.resize(buffer.size() * 2);
-    }
-    return std::nullopt;
+    return detail::module_file(nullptr);
 #elif defined(__linux__)
     std::error_code error;
     std::filesystem::path executable = std::filesystem::read_symlink("/proc/self/exe", error);
@@ -48,13 +55,34 @@ inline auto executable_path() -> std::optional<std::filesystem::path>
 #endif
 }
 
-/// The folder of the running program's file; a Linux package starts it, or its bundled loader, in `lib/<name>/`.
-inline auto executable_directory() -> std::optional<std::filesystem::path>
+/// A file's folder; a bare name has none, or its caller would search the working directory.
+inline auto directory_of(const std::optional<std::filesystem::path> &file) -> std::optional<std::filesystem::path>
 {
-    const auto executable = executable_path();
-    if (!executable.has_value()) { return std::nullopt; }
-    return executable->parent_path();
+    if (!file.has_value() || !file->has_parent_path()) { return std::nullopt; }
+    return file->parent_path();
 }
+
+/// The folder of the running program's file; a Linux package starts it, or its bundled loader, in `lib/<name>/`.
+inline auto executable_directory() -> std::optional<std::filesystem::path> { return directory_of(executable_path()); }
+
+/// The file of the loaded module that holds `address`, as the loader names it; for a Linux program that is argv[0].
+inline auto module_path(const void *address) -> std::optional<std::filesystem::path>
+{
+#if defined(_WIN32)
+    constexpr DWORD by_address = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    HMODULE module = nullptr;
+    if (::GetModuleHandleExW(by_address, static_cast<LPCWSTR>(address), &module) == 0) { return std::nullopt; }
+    return detail::module_file(module);
+#else
+    Dl_info information{};
+    if (::dladdr(address, &information) == 0 || information.dli_fname == nullptr) { return std::nullopt; }
+    return std::filesystem::path(information.dli_fname);
+#endif
+}
+
+/// The folder of that file, which a library's own data lies beside; a link in it stays unresolved.
+inline auto module_directory(const void *address) -> std::optional<std::filesystem::path>
+{ return directory_of(module_path(address)); }
 
 /// `bin/..` for every package, the program's own folder for a flat copy, `lib/<name>/../..` for a Linux bundle.
 inline auto executable_root_candidates(const std::filesystem::path &executable_dir)

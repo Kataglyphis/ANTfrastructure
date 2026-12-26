@@ -27,14 +27,14 @@ _rt_image_config_value() {
   inspect_image_config "import sys,json; print(json.load(sys.stdin)[0].get('Config',{}).get('$1',''))"
 }
 
-# Leading -e/--network pairs go to nerdctl run; reads the caller's ${image_tag}/${target_arch}.
+# Leading -e/--network pairs go to nerdctl run; reads the caller's ${image_tag}/${target_arch}. --init, as bash ignores a stopped gate's TERM when it is the first process.
 _rt_run() {
   local -a _opts=()
   while [ "${1:-}" = "-e" ] || [ "${1:-}" = "--network" ]; do
     _opts+=("$1" "$2")
     shift 2
   done
-  "${NERDCTL_BIN}" run --rm --platform "linux/${target_arch}" \
+  "${NERDCTL_BIN}" run --rm --init --platform "linux/${target_arch}" \
     ${_opts[@]+"${_opts[@]}"} "${image_tag}" "$@"
 }
 
@@ -241,8 +241,8 @@ check_app_wheel_smoke() {
       local _wheel_floor _wheel_out _wheel_ok tiny_py="${_SCRIPT_DIR}/../lib/tiny-genai-model.py" tiny_src=""
       case "${target_arch}" in
         amd64)   _wheel_floor=15 ;;
-        arm64)   _wheel_floor=14 ;;
-        riscv64) _wheel_floor=13 ;;
+        arm64)   _wheel_floor=15 ;;
+        riscv64) _wheel_floor=14 ;;
         *)       _wheel_floor=0  ;;
       esac
       # The GenAI check decodes the model ORCHESTRANT_SMOKE_GENAI_MODEL names against its fixture.json; without one it only warns.
@@ -477,11 +477,6 @@ if [ -x "${JAVA_HOME:-/nonexistent}/bin/javac" ]; then
 else
   printf 'FACT javac no\n'
 fi
-if [ -x /opt/flutter/bin/flutter ]; then
-  printf 'FACT flutter-sdk yes\n'
-else
-  printf 'FACT flutter-sdk no\n'
-fi
 _n=0
 _ex=""
 while IFS= read -r _p; do
@@ -575,7 +570,7 @@ printf 'ENV ort-lib-path %s\nENV cargo-net-offline %s\n' "${ORT_LIB_PATH-<unset>
 printf 'FACT ort-lib-real %s\n' "$(readlink -e -- "${ORT_LIB_LOCATION:-/nonexistent}" 2>/dev/null || true)"
 printf 'FACT ort-dylib-real %s\n' "$(readlink -e -- "${ORT_DYLIB_PATH:-/nonexistent}" 2>/dev/null || true)"
 printf 'FACT ort-link-lib %s\n' "$(if [ -e "${ORT_LIB_LOCATION:-/nonexistent}/libonnxruntime.so" ]; then echo yes; else echo no; fi)"
-printf 'FACT ort-probe yes\n'
+printf 'FACT ort-loaded-from %s\nFACT ort-probe yes\n' "$(ldd "${OPENCV_PREFIX:-/opt/opencv5}/lib/libopencv_dnn.so" 2>/dev/null | sed -n 's|^.*=> \(/.*\)/libonnxruntime\.so\.1 .*$|\1|p')"
 PROBE
 }
 
@@ -987,7 +982,7 @@ du -sh /opt 2>/dev/null | sed "s/^/    /"' || echo "  (size probe unavailable)"
 }
 
 # Arch-parity table conformance, not a cross-arch diff. See docs/cross-build-verification.md#in-image-smoke-tests-need-a-built-image-not-part-of-preflight
-_PARITY_PREFIXES="OrchestrANT cmake ffmpeg gcc gstreamer libcamera opencv5 python scripts venv vulkan"
+_PARITY_PREFIXES="OrchestrANT cmake ffmpeg flet-client flutter gcc gstreamer libcamera opencv5 python scripts venv vulkan"
 # Wheel names in dist-info form ('-' and '.' normalised to '_').
 _PARITY_WHEELS="torch torchvision ai_edge_litert iree_base_compiler iree_base_runtime onnxruntime_genai"
 
@@ -1842,8 +1837,7 @@ check_healthcheck_exec() {
 
 # Warn only: same gst-plugins-rs webrtc lane as the known webrtcbin2 gap, but keep it visible.
 check_webrtc_signalling() {
-  local image_tag="$1"
-  local target_arch="$2"
+  local image_tag="$1" target_arch="$2"
     echo "--- Functional: WebRTC signalling-server binary (informational) ---"
     if _rt_run \
          bash -lc 's="$(command -v gst-webrtc-signalling-server || echo /opt/gstreamer/bin/gst-webrtc-signalling-server)"; [ -x "$s" ] && "$s" --help >/dev/null 2>&1'; then
@@ -2031,7 +2025,6 @@ cxx="$(command -v g++ || command -v c++ || true)"
 [ -n "$cc" ] || { echo "no gcc/cc on PATH"; exit 3; }
 d="$(mktemp -d)"; rc=0
 report(){ if [ "$2" = 0 ]; then echo "  OK  $1"; else echo "  XX  $1"; sed "s/^/       /" "$d/e" 2>/dev/null | head -4; rc=1; fi; }
-# C: hello (compile+link+RUN, verify stdout)
 printf "#include <stdio.h>\nint main(void){puts(\"c-ok\");return 0;}\n" > "$d/c.c"
 { "$cc" -O2 "$d/c.c" -o "$d/c" 2>"$d/e" && [ "$("$d/c")" = c-ok ]; }; report "C   hello (stdout=c-ok)" $?
 printf "#include <pthread.h>\nstatic void* w(void*a){*(int*)a=42;return 0;}\nint main(void){pthread_t t;int v=0;pthread_create(&t,0,w,&v);pthread_join(t,0);return v==42?0:1;}\n" > "$d/th.c"
@@ -2044,14 +2037,15 @@ printf "#include <stdio.h>\nint main(void){long long v=0;__atomic_fetch_add(&v,4
 # C: a scrubbed-env harness has no LIBRARY_PATH; riscv64 then lost -lgcc_s_asneeded and -latomic_asneeded
 { env -u LIBRARY_PATH "$cc" -O2 "$d/a.c" -o "$d/a0" -latomic 2>"$d/e" && "$d/a0"; }; report "C   link without LIBRARY_PATH (-latomic)" $?
 if [ -n "$cxx" ]; then
-# C++: hello (compile+link+RUN libstdc++, verify stdout)
 printf "#include <iostream>\nint main(){std::cout<<\"cxx-ok\"<<std::endl;return 0;}\n" > "$d/x.cpp"
 { "$cxx" -O2 "$d/x.cpp" -o "$d/x" 2>"$d/e" && [ "$("$d/x")" = cxx-ok ]; }; report "C++ hello (stdout=cxx-ok)" $?
 { env -u LIBRARY_PATH "$cxx" -O2 "$d/x.cpp" -o "$d/x0" 2>"$d/e" && [ "$("$d/x0")" = cxx-ok ]; }; report "C++ link without LIBRARY_PATH" $?
+# C++: CMake reads the std module from the map the driver names and counts its source paths from that folder
+map="$("$cxx" -print-file-name=libstdc++.modules.json)"; src="$(sed -n "s/.*\"source-path\": \"\([^\"]*\)\".*/\1/p" "$map" 2>/dev/null | head -n 1)"
+{ echo "$map names \"$src\"" > "$d/e"; [ -n "$src" ] && [ -f "${map%/*}/$src" ]; }; report "C++ std module map names a file that exists" $?
 # C++: exceptions + STL -- regression guard for the -idirafter wrapper fix
 printf "#include <vector>\n#include <string>\n#include <stdexcept>\n#include <algorithm>\nint main(){std::vector<std::string> v{\"c\",\"a\",\"b\"};std::sort(v.begin(),v.end());std::string j;for(auto&s:v)j+=s;try{throw std::runtime_error(\"x\");}catch(const std::exception&e){j+=e.what();}return j==\"abcx\"?0:1;}\n" > "$d/e.cpp"
 { "$cxx" -O2 "$d/e.cpp" -o "$d/ex" 2>"$d/e" && "$d/ex"; }; report "C++ exceptions+STL (throw/catch/sort)" $?
-# C++: std::thread
 printf "#include <thread>\n#include <atomic>\nint main(){std::atomic<int> n{0};std::thread t([&]{n=42;});t.join();return n==42?0:1;}\n" > "$d/t.cpp"
 { "$cxx" -O2 "$d/t.cpp" -o "$d/tt" -pthread 2>"$d/e" && "$d/tt"; }; report "C++ std::thread" $?
 printf "int sq(int x){return x*x;}\nint main(){return sq(7)==49?0:1;}\n" > "$d/l.cpp"
@@ -2154,6 +2148,7 @@ main() {
     check_torchless_sentinel "${image_tag}" "${target_arch}"
     check_app_wheel_smoke "${image_tag}" "${target_arch}"
     check_onnx_execution_provider "${image_tag}" "${target_arch}"
+    check_ort_dnnl_from_cpp "${image_tag}" "${target_arch}"
     check_webgpu_factories "${image_tag}" "${target_arch}"
     check_ml_version_pins "${image_tag}" "${target_arch}"
     check_genai_binding "${image_tag}" "${target_arch}"

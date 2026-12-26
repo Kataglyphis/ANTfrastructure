@@ -34,13 +34,6 @@ function(kataglyphis_declare_dependencies)
         EXCLUDE_FROM_ALL
         SYSTEM
       )
-    elseif(_name STREQUAL "GSL")
-      FetchContent_Declare(
-        GSL
-        GIT_REPOSITORY https://github.com/microsoft/GSL.git
-        # renovate: datasource=github-tags depName=microsoft/GSL
-        GIT_TAG v5.0.1
-      )
     elseif(_name STREQUAL "Corrosion")
       # A commit, not v0.6.1: that tag lacks the CARGO_HOME and cxxbridge-cmd fixes; move to the first tag after it.
       FetchContent_Declare(

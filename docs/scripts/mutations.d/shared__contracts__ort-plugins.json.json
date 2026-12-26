@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.ort-plugins-cuda-module",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"linux\": \"libonnxruntime_providers_cuda.so\"",
+  "replace": "\"linux\": \"libcuda-ep.so\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The C++ registry's file name is the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-spacemit-root",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"root_variable\": \"ORT_SPACEMIT_EP_ROOT\"",
+  "replace": "\"root_variable\": \"ORT_K3_EP_ROOT\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The Rust binding's root variable is the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-migraphx-name",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"name\": \"MIGraphX\"",
+  "replace": "\"name\": \"MIGraphXExecutionProvider\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "The Python helper registers under the contract's name."
+ },
+ {
+  "id": "lib.ort-plugins-no-kernel-text-native",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"no kernel image is available\"",
+  "replace": "\"no kernel image\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The C++ helper's texts are the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-no-kernel-name-rust",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"cudaErrorNoKernelImageForDevice\"",
+  "replace": "\"cudaErrorNoKernelImage\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The Rust helper's texts are the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-no-kernel-text-python",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"no kernel image is available\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "The Python helper's texts are the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-taken-name-native",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"EP library is already registered\"",
+  "replace": "\"already registered\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The Native helper's text for a taken name is the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-taken-name-rust",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"EP library is already registered\"",
+  "replace": "\"already registered\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The Rust helper's text for a taken name is the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-taken-name-python",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"EP library is already registered\"",
+  "replace": "\"already registered\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
+  "why": "The Python helper's text for a taken name is the contract's."
+ }
+]

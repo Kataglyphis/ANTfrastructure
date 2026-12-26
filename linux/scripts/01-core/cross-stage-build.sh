@@ -634,6 +634,17 @@ cross_no_push_android_pins() {
   done
 }
 
+# <pin map> <varname fn>: exports this run's digest of each target arch under the name the runtime lane reads.
+_cross_stage_export_runtime_pins() {
+  local varname_fn="$2" arch
+  declare -p "$1" &>/dev/null || return 0
+  local -n _cserp_map="$1"
+  for arch in $(arch_list_to_words "${TARGET_ARCHES}"); do
+    [ -n "${_cserp_map[$arch]:-}" ] || continue
+    export "$("${varname_fn}" "${arch}")=${_cserp_map[$arch]}"
+  done
+}
+
 # The one place the orchestrator's state becomes build-runtime-manifest.sh's arguments.
 cross_stage_assemble_runtime_helper_args() {
   local -n _arha_out=${1}
@@ -643,16 +654,9 @@ cross_stage_assemble_runtime_helper_args() {
     --artifact-image-prefix "$(cross_android_tag_prefix)"
     --artifact-build-mode cross
   )
-  # Exported, not flags: the child inherits this run's android digests and skips the mutable tag.
-  if declare -p ANDROID_PIN &>/dev/null; then
-    local -n _arha_android_pin=ANDROID_PIN
-    local _arha_arch _arha_var
-    for _arha_arch in $(arch_list_to_words "${TARGET_ARCHES}"); do
-      [ -n "${_arha_android_pin[$_arha_arch]:-}" ] || continue
-      _arha_var="$(runtime_android_pin_varname "${_arha_arch}")"
-      export "${_arha_var}=${_arha_android_pin[$_arha_arch]}"
-    done
-  fi
+  # Exported, not flags: the child inherits this run's digests and skips the mutable tags.
+  _cross_stage_export_runtime_pins ANDROID_PIN runtime_android_pin_varname
+  _cross_stage_export_runtime_pins FLUTTER_PIN runtime_flutter_pin_varname
   # `nerdctl manifest create` resolves members from the registry, which --no-push never fills; CROSS_RUNTIME_SKIP_MANIFEST=1 pushes the children and leaves the index alone (a new arch joins the published set in a later merge).
   if [ "${CROSS_NO_PUSH:-0}" = "1" ]; then
     _arha_out+=(--skip-manifest)

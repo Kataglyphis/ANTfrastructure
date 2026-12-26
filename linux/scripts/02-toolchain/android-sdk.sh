@@ -62,6 +62,11 @@ verify_sdk_license() {
   return 1
 }
 
+# The CLI lets only the owner run most tools, and the lanes run as uid 1001: docs/addon-images.md#an-android-tool-is-there-but-uid-1001-cannot-run-it
+open_sdk_to_every_user() {
+  chmod -R a+rX "${ANDROID_HOME}"
+}
+
 # Record why the payload is absent, so smoke-android.sh reads the decision instead of re-deriving it.
 if ! android_require_amd64_build_host "Android SDK/NDK installation"; then
   mkdir -p /opt/android
@@ -96,8 +101,9 @@ ensure_host_apt_architectures
 # Every foreign arch needs its own source. docs/linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
 cross_ensure_installed_foreign_arch_sources
 apt_update_retry apt-get update
+# apt finds no solution during a drift unless libc6's own dependency is named too.
 apt-get install -y --no-install-recommends \
-  libc6:i386 libncurses6:i386 libstdc++6:i386 \
+  libc6:i386 libc-gconv-modules-extra:i386 libncurses6:i386 libstdc++6:i386 \
   lib32z1 libbz2-1.0:i386
 
 apt-get install -y --no-install-recommends \
@@ -208,6 +214,7 @@ if [ "${sdk_restored}" -eq 0 ]; then
 fi
 
 verify_sdk_license
+open_sdk_to_every_user
 
 # Downstream builds derive this exact NDK path, so it must exist.
 ndk_dir="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}"

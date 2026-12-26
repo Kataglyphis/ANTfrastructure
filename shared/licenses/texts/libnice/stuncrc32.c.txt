@@ -1,0 +1,7 @@
+/*-
+ *  COPYRIGHT (C) 1986 Gary S. Brown.  You may use this program, or
+ *  code or tables extracted from it, as desired without restriction.
+ *
+ *  Extracted from FreeBSD CVS (src/sys/libkern/crc32.c)
+ *  and adapted by Rémi Denis-Courmont, 2007.
+ */

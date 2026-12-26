@@ -51,6 +51,8 @@ mkdir -p "${WORK}/explicit"$'\n'
 printf 'MODULE_MARK=explicit\n' > "${WORK}/explicit"$'\n/explicit-fixture.sh'
 t_assert_eq explicit "$(_owner_run modules 'SCRIPT_DIR="$fixture/explicit"$'"'"'\n'"'"'; SCRIPTS_ROOT="$fixture/absent"; source_module explicit-fixture.sh; printf "%s" "$MODULE_MARK"')"
 
+# A WSL host would add its own Windows drive to the reading.
+export CROSS_HOST_DRIVE=/nonexistent
 for target in '' invalid 0 10; do
   for free in '' 5 20; do
     t_case "disk target '${target}' free '${free}'"

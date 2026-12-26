@@ -13,7 +13,12 @@
   "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "google-ai-edge/LiteRT#13436", "upstream": "open"}],
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13436",
+     "upstream": "open"
+    }
+   ],
    "note": "CMake pip builds are unsupported upstream"
   },
   "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
@@ -118,10 +123,11 @@
      "ref": "opencv/opencv#31835",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the requested change is pushed; one approval"
   },
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
-  "next": "address review feedback",
+  "next": "wait for the second review",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -185,7 +191,7 @@
    "linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project"
   ],
   "class": "workaround",
-  "importance": "the Android configure fails on the undefined add_android_project",
+  "importance": "the Android configure adds `samples/` by default and fails on the undefined add_android_project",
   "status": {
    "state": "filed",
    "refs": [
@@ -194,10 +200,10 @@
      "upstream": "open"
     }
    ],
-   "note": "found by reading; no NDK build"
+   "note": "approved; found by reading, no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "address review feedback",
+  "next": "wait for the merge; `-DBUILD_ANDROID_EXAMPLES=OFF` could replace the stub",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -263,7 +269,7 @@
    "linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas"
   ],
   "class": "workaround",
-  "importance": "a stub module builds and the nested build loses the compiler cache",
+  "importance": "the nested build loses the compiler cache, externals are cloned at configure time, and pybind11 is not found",
   "status": {
    "state": "wont-file",
    "refs": [],
@@ -326,33 +332,6 @@
   ]
  },
  {
-  "id": "77",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "tensorflow/lite linked to tflite/ for the C API build",
-  "paths": [
-   "linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_prepare_symlink"
-  ],
-  "class": "workaround",
-  "importance": "nothing since v2.4.0: the C API build reads tflite/ itself",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "url:https://github.com/google-ai-edge/LiteRT/commit/9128db947a",
-     "upstream": "merged"
-    }
-   ],
-   "note": "since v2.4.0"
-  },
-  "retired_by": "LITERT_VERSION v2.4.0 or later, already pinned",
-  "next": "drop the symlink",
-  "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
-  ]
- },
- {
   "id": "78",
   "group": "linux-ml",
   "lane": "linux",
@@ -387,7 +366,12 @@
   "importance": "the build would fetch vendor SDKs without a hash",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "google-ai-edge/LiteRT#13437", "upstream": "open"}]
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13437",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
   "next": "PR once the issue is answered",
@@ -498,10 +482,11 @@
      "ref": "iree-org/iree#25544",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the requested rework is pushed"
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "address review feedback",
+  "next": "wait for the second review",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -549,10 +534,122 @@
    "refs": [],
    "note": "the cause is ours"
   },
-  "retired_by": "n/a: our fix is -DPython_SOABI",
-  "next": "pass -DPython_SOABI instead",
+  "retired_by": "n/a: CMake overwrites `Python_SOABI` in a cross build, so nanobind needs SKBUILD_SOABI",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+  ]
+ },
+ {
+  "id": "142",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ROCm/rocm-systems",
+  "change": "the ROCm torch builds without HIP's blank `__noinline__`",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16's `<format>` fails in 42 files of torch",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ROCm/rocm-systems#9897",
+     "upstream": "open"
+    },
+    {
+     "ref": "ROCm/rocm-systems#12596",
+     "upstream": "open"
+    }
+   ],
+   "note": "by other authors"
+  },
+  "retired_by": "ROCM_VERSION at the first release with #12596",
+  "next": "follow #12596",
+  "evidence": [
+   "docs/upstream-patches-ml.md#142-pytorch-amds-header-blanks-__noinline__"
+  ]
+ },
+ {
+  "id": "143",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ggml-org/llama.cpp",
+  "change": "faster attention with longer texts on the A100 cores",
+  "paths": [
+   "linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch"
+  ],
+  "class": "workaround",
+  "importance": "reading a question after 2048 tokens is about 30 % slower with Qwen3 4B",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ggml-org/llama.cpp#32194",
+     "upstream": "open"
+    }
+   ],
+   "note": "by another author"
+  },
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194",
+  "next": "wait for the merge; the patch is #32194 at 07b12b5c",
+  "evidence": [
+   "docs/upstream-patches-ml.md#143-and-144-llamacpp-on-spacemits-ai-cores"
+  ]
+ },
+ {
+  "id": "144",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ggml-org/llama.cpp",
+  "change": "every row's maximum set in the A100 attention",
+  "paths": [
+   "linux/scripts/patches/llama-cpp/002-spacemit-attention-row-maxima.patch"
+  ],
+  "class": "required",
+  "importance": "wrong answers from the A100 attention code",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ggml-org/llama.cpp#35658",
+     "upstream": "open"
+    }
+   ],
+   "note": "by another author"
+  },
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #35658",
+  "next": "wait for #35658",
+  "evidence": [
+   "docs/upstream-patches-ml.md#143-and-144-llamacpp-on-spacemits-ai-cores"
+  ]
+ },
+ {
+  "id": "149",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ROCm/rocm-systems",
+  "change": "librocdxg maps system memory on every GPU, not the first adapter only",
+  "paths": [
+   "linux/scripts/patches/rocdxg/001-map-system-memory-on-every-gpu.patch"
+  ],
+  "class": "required",
+  "importance": "under WSL a card beside processor graphics hangs at its first copy",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "ROCm/rocm-systems#13442",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in ROCm 10.2"
+  },
+  "retired_by": "ROCM_VERSION 10.3 or later",
+  "next": "check the release for the fix, then drop the step and its pins",
+  "evidence": [
+   "docs/linux-amd-wsl.md#the-rebuilt-librocdxg"
   ]
  }
 ]

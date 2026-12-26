@@ -7,31 +7,13 @@ import sys
 import tempfile
 import unittest
 from collections.abc import Sequence
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[3]
+from bash_source import bash_function
+
 SCRIPT = Path(sys.argv.pop(1)).resolve()
 INTEGRITY = "sha512-k1L2OVn+BO+ybXTp8hoQ0vmRjprFk33cvhWWA7DUTmH6EVQnL/8lj0aGRB1De+fFS2Eedj1yflX1BRLSAm7oiw=="
-
-
-@lru_cache
-def extract(file: Path, fn: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            fn,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
 
 
 TOOLS = r"""
@@ -109,8 +91,8 @@ def run(file: Path, case: Sequence[Any]) -> list[Any]:
             code += "alias python3='prefix_python \"$@\"'\n"
         elif phase != "plain":
             code += "alias python3=early_python\n"
-        code += extract(file, "_npm_python_quiet")
-        code += extract(file, "_fetch_npm_package")
+        code += bash_function(file, "_npm_python_quiet")
+        code += bash_function(file, "_fetch_npm_package")
         if phase == "after":
             code += "alias python3=late_python\n"
         code += 'REGISTRY="https://registry.invalid/root [*]" DLCALL=0 TARCALL=0\n'
@@ -181,7 +163,7 @@ class NpmPythonTransportTests(unittest.TestCase):
         self: "NpmPythonTransportTests",
     ) -> None:
         code = (
-            extract(SCRIPT, "_npm_python_quiet")
+            bash_function(SCRIPT, "_npm_python_quiet")
             + r"""
 provided_python() { printf '<%s>' "$@"; printf '\n'; printf diagnostic >&2; return 27; }
 _npm_python_quiet provided_python -c 'quoted [*]' ''

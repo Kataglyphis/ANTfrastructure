@@ -1,17 +1,15 @@
 # Reusable GitHub composite actions
 
-Shared, project-agnostic composite actions so every Kataglyphis repo can reuse
-them instead of copy-pasting. This repo is **public**, so reference them
-cross-repo with the fully-qualified path:
+Composite actions that every Kataglyphis repository shares. Call them with the full path:
 
 ```yaml
 - name: Cleanup disk space
   uses: Kataglyphis/ANTfrastructure/.github/actions/cleanup-disk-space@develop
 ```
 
-The fleet pins `@develop` (owner directive 2026-09-25): `main` is a release
-branch that lags it, and its `versions.env` still names the retired
-`:latest-cross`. Pin `@<sha>` for reproducibility.
+Every call names `develop`, by owner directive, and the workflow lint refuses every other ref, a commit too
+([rule](../../docs/consumer-workflow-refs.md)). `main` lags behind: its `versions.env` still names the retired
+`:latest-cross`.
 
 ## Available actions
 
@@ -33,18 +31,14 @@ workflow lint's `run-filter` check fails both. Its token needs
 `actions: write` and `checks: read`. Limits: a job that `needs` a refused job and ran anyway re-runs
 with it, and a step that prints that exact annotation itself would count as a refusal. A new runner
 may be small again; past `max-attempts` the run stays red with a warning.
-`disk-refusal-selftest.yml` with `prove` on shows it on a real run. Dispatch it from a throwaway
-branch: on `develop` the input is ignored, since the develop-red watch reads a dispatch there as red. Run 41745244593: attempt 2 drew a new runner for the refused job and
-kept the genuine failure's attempt 1 runner and timestamps. Suites: `test-select-disk-cleanup.sh`,
-`test-check-disk-floor.sh`, `test-retry-disk-refusal.sh`.
+`disk-refusal-selftest.yml` with `prove` on shows it on a real run, as run 41745244593 did. Dispatch it
+from a throwaway branch: on `develop` the input is ignored, since the develop-red watch reads a dispatch
+there as red. Suites: `test-select-disk-cleanup.sh`, `test-check-disk-floor.sh`, `test-retry-disk-refusal.sh`.
 
 ### `cleanup-disk-space`
-Aggressively frees space on **Windows** runners so large container images (e.g.
-the ~54 GB `:winamd64`) can be pulled/imported. Removes Visual Studio, the whole
-`hostedtoolcache`, dotnet, SDKs, DB engines, host toolchains, caches, and prunes
-Docker, then prints per-drive free space before and after. Fully self-contained
-(pure PowerShell), no consumer-repo dependencies. Best-effort: individual
-removals never fail the job (`exit 0`).
+Frees space on **Windows** runners for large container images, such as the ~54 GB `:winamd64`. Removes Visual
+Studio, the whole `hostedtoolcache`, dotnet, SDKs, DB engines, host toolchains and caches, prunes Docker, and prints
+each drive's free space before and after. Pure PowerShell, without dependencies. A failed removal never fails the job.
 
 Input `mode`: `foreground` (default) deletes now. `background` starts the same
 deletions as a detached process and returns; it leaves out the TEMP purge and the
@@ -65,14 +59,14 @@ benchmark set and arch), `format`, `result`, and `metrics`, a JSON object of met
 `direction` and optional `"gate": true`. A gated metric that doubles fails once 3 earlier results
 exist; a missing result fails. The result is stored as artifact `bench-history-<key>` for 90
 days. In a private repository the calling job needs `actions: read`.
-[`code-quality-tooling.md` § Benchmark history](../../docs/code-quality-tooling.md#benchmark-history).
+[`cpp-and-python-tooling.md` § Benchmark history](../../docs/cpp-and-python-tooling.md#benchmark-history).
 
 ### `frontend-perf-report`
 After a Flutter app's `flutter drive --profile` performance test, this hands the timings to
 `bench-history` above as `flutter-frame`, keyed by `key` (one per app and arch), and only the
 average and 90th-percentile build times gate. `timings` defaults to `logs/perf/frontend.json`; a
 legacy `out/perf/frontend.json` is moved there first when only it exists.
-[`code-quality-tooling.md` § Frontend frame timings](../../docs/code-quality-tooling.md#frontend-frame-timings).
+[`cpp-and-python-tooling.md` § Frontend frame timings](../../docs/cpp-and-python-tooling.md#frontend-frame-timings).
 
 ### `install-deps`
 Prepares a Linux runner's toolchain PATH: cargo/rustup (installs a stable
@@ -214,18 +208,24 @@ The `submodules` modes match `actions/checkout`: `true` updates direct entries,
 
 ### `run-pester-suite`
 Installs a PINNED Pester and runs a suite through `Invoke-PesterSuite.ps1`, printing
-each failed test's path, message and stack: the test name alone costs a round trip
-to learn what was compared. Pinning matters because Pester 3.x and 5.x are different
+each failed test's path, message and stack. Pinning matters because Pester 3.x and 5.x are different
 dialects: a 3.4 suite (`Should Be 0`) does not parse under Pester 5 or 6. Below 5.0.0
 it calls `Invoke-Pester -PassThru -Quiet`; from 5.0.0 on it runs a Pester
 configuration with `Run.Exit` off, and a file that fails discovery or its top-level
 `BeforeAll` fails the step with that error. A run whose `TotalCount` is 0 FAILS: a
 path that matches no suite (missing, renamed, or never checked out) would otherwise
 exit 0 with `FailedCount` 0, green having run nothing. So does a run in which no test
-passed. Inputs: `path` (required), `version` (default `3.4.0`); both reach the script
-through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExit.Tests.ps1`
+passed. Inputs: `path` (required), `version` (default: the hub's `PESTER_VERSION`); both reach the
+script through the environment. Cases: `windows/scripts/tests/Ci.PesterActionExit.Tests.ps1`
 (stubbed) and `Ci.PesterAction.Tests.ps1` (genuine Pester).
 
+### `setup-pinned-python`
+Installs the Python minor that `versions.env` pins. By default it reads the hub's file at the called
+ref. A job with a hub submodule passes
+`versions-env: third_party/ANTfrastructure/linux/scripts/01-core/versions.env`, so a new Python
+comes with the pin bump that tests it. `architecture: x64` gives a Windows arm64 runner x64 Python.
+Outputs: `version` (major.minor) and `uv-version` for `setup-uv`. A missing file or pin fails.
+Cases: `linux/scripts/tests/test-setup-pinned-python.sh`.
 
 ### `requested-lanes`
 Which of a repository's on-request lanes a push asks for, for a workflow such as
@@ -385,18 +385,24 @@ Not in the self-test, which would pull the riscv64 child on every action change:
 `riscv64-sysroot-probe.yml` runs it in both modes on dispatch.
 
 ### `clean-host-package-check`
-Installs the Linux packages a lane built on the bare runner and starts them: inside the image
-every library they link is present, so only a host without them shows a missing one. Run it in
-a job on `ubuntu-26.04` / `ubuntu-26.04-arm`, the image's own base, that `needs:` the lane.
-Inputs: `artifact` (downloaded), `deb` + `deb-command` (installed with apt, so its `Depends` are
-resolved as on a user's machine; every installed ELF must pass `ldd`), `tarball` +
-`tarball-command` (unpacked anywhere, run in its top directory), `appimage` + `appimage-command`
-(the path in `$APPIMAGE`, run through `APPIMAGE_EXTRACT_AND_RUN`), `apt-packages` (what a user would have, such as
-`mesa-vulkan-drivers`), `subdir` (where the packages sit inside the artifact: `packages` for a Python
-lane's `dist/`), `host-libraries` (globs of sonames left to the host on purpose, such as `libcamera.so.*`)
-and `scan-elves` (`false` leaves the proof to the commands, for a Python app bundle whose unpatched chain
-ORT resolves through `preload.list`). Every command runs with `LD_BIND_NOW=1`. Background:
-[`linux-build-basics.md`](../../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image).
+Installs a lane's Linux packages on the bare runner and starts them. The image has every library that they link, so
+only a host without them shows a missing one. Run it on `ubuntu-26.04` or `ubuntu-26.04-arm`, the image's base, after
+the lane. Every command runs with `LD_BIND_NOW=1` and finds this hub at `$ANTFRASTRUCTURE_DIR`
+([background](../../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image)). Inputs:
+
+- `artifact`: the upload with the packages. `subdir`: where they are in it, such as `packages` for a Python lane's `dist/`.
+- `deb`, `deb-command`: installed with apt, which resolves `Depends` as on a user's machine. Each installed ELF must
+  pass `ldd`.
+- `tarball`, `tarball-command`: unpacked anywhere, and run in its top directory.
+- `appimage`, `appimage-command`: its path is in `$APPIMAGE`. It runs through `APPIMAGE_EXTRACT_AND_RUN`.
+- `apt-packages`: such as `mesa-vulkan-drivers`.
+- `host-libraries`: globs of sonames that stay the host's on purpose, such as `libcamera.so.*`.
+- `scan-elves`: `false` leaves the proof to the commands, as for a Python app whose chain ORT resolves by `preload.list`.
+
+### `upload-gpu-candidate`
+Uploads a build's GPU packages, and a receipt of their bytes ([how](../../docs/gpu-hand-receipts.md#upload-a-candidate)).
+Inputs: `name`, `packages` (each line a path or glob of regular files), `gpu-platform`, `gpu-vendor`, `gpu-arch`, and
+`package-layout` for Windows. Outputs: `artifact-id`, `artifact-digest`.
 
 ### `run-in-linux-container`
 Runs a bash command inside a Linux container image (`docker run --rm`).
@@ -515,19 +521,18 @@ inputs.
 
 ## Testing these actions
 
-`.github/workflows/actions-selftest.yml` is the only thing standing between an
-edit here and the 84 consumer call sites (counted 2026-09-14) that resolve these
-actions at `@develop` - which the submodule pin does not freeze. It `uses:` all
-seventeen directories here, and it fires on any change under `.github/actions/`.
-Read its header before trusting a green run; the short version:
+`.github/workflows/actions-selftest.yml` is all that stands between an edit here
+and the consumers, which call these actions at `@develop`: the submodule pin does
+not freeze them. It `uses:` most of the directories here and fires on any change
+under `.github/actions/`. What a green run proves:
 
 **`deploy-over-ftp` is covered statically, and at runtime only on request.** Its
 self-test step names every input, so actionlint checks the call site on every
 run, and it runs only when the workflow is dispatched with `ftp-dry-run: true` -
 then in the library's dry-run mode against the docs server, which connects and
 diffs but uploads nothing. The real upload is exercised by the hub's own
-`build-docs.yml`, whose publish job every docs site goes through since 2026-10-19
-(the hub's `docs.yml` and `python-ci-linux.yml` among its callers).
+`build-docs.yml`, whose publish job every docs site goes through (the hub's
+`docs.yml` and `python-ci-linux.yml` among its callers).
 
 **Statically, on every run and locally.** actionlint reads the metadata of a
 locally-`uses:`d action and checks the call site: an input name the action does
@@ -535,11 +540,9 @@ not declare, a *required* input left out, and a `steps.<id>.outputs.<name>` the
 action does not declare are all errors. The self-test therefore passes **every
 declared input** of every action and **reads every declared output**, so
 renaming or deleting either fails `linux/scripts/lint-workflows.sh` (preflight
-slug `workflow-lint`) here rather than in a consumer. Verified by mutation:
-renaming `measure-data-root` in `prepare-windows-container-host`, and `free-gb`
-in `set-docker-data-root`'s outputs, each turn `WORKFLOW LINT OK` into a named
-failure. `if:` does not matter - actionlint grades a step it will never run, so
-the dispatch-gated jobs still carry their contract on every push.
+slug `workflow-lint`) here rather than in a consumer. `if:` does not matter -
+actionlint grades a step it will never run, so the dispatch-gated jobs still carry
+their contract on every push.
 
 **Can actionlint lint `action.yml` itself?** No - not at the pinned 1.7.12.
 Handed an action file as an argument it parses it as a *workflow* and reports
@@ -560,8 +563,7 @@ workflow header for why).
 ## Adding a new reusable action
 Create `.github/actions/<name>/action.yml` here, keep it self-contained (no
 hard-coded consumer paths unless input-gated), and reference it cross-repo as
-above. Two more steps, neither of which any gate enforces today - both were
-skipped for `deploy-over-ftp` and had to be caught by hand:
+above. No gate enforces two more steps:
 
 1. **Add a `### <name>` section above.** `AGENTS.md` names this file as the full
    list of the actions consumers call, so a directory with no section here is
@@ -569,6 +571,6 @@ skipped for `deploy-over-ftp` and had to be caught by hand:
    index-coverage check does the equivalent job for `docs/*.md` and does not
    reach `.github/`.
 2. **Add it to `.github/workflows/actions-selftest.yml`**, passing every declared
-   input and reading every declared output. That call site is what makes
-   actionlint hold the action's contract on every push; without it, a renamed
-   input is found by a consumer.
+   input and reading every declared output. That call site makes actionlint hold
+   the action's contract on every push; without it, a renamed input is found by a
+   consumer.

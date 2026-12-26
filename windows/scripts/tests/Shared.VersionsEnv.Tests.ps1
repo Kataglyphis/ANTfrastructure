@@ -140,8 +140,8 @@ Describe 'Get-MediaBranchVersionArg completeness (versions.env COPY removed 2026
             'ONNXRUNTIME_VERSION', 'ONNXRUNTIME_GENAI_VERSION', 'OPENCV_SOURCE_VERSION', 'OPENCV_VERSION',
             'FFMPEG_VERSION', 'FFMPEG_SHA256', 'PYAV_VERSION', 'NV_CODEC_HEADERS_REF', 'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256',
             'CUDA_ARCHITECTURES', 'PYTHON_VERSION') },
-        @{ Name = 'passes the litert keys INCLUDING the protoc/JRE pins'; Branch = 'media-litert'; Keys = @(
-            'LITERT_VERSION', 'LITERT_LM_VERSION', 'PROTOC_VERSION', 'JRE_VERSION') }
+        @{ Name = 'passes the litert keys INCLUDING the JDK pin'; Branch = 'media-litert'; Keys = @(
+            'LITERT_VERSION', 'LITERT_LM_VERSION', 'TEMURIN_JDK_WINDOWS_VERSION') }
     )
     foreach ($pinCase in $branchPinCases) {
         It $pinCase.Name {
@@ -166,6 +166,6 @@ Describe 'Get-MediaBranchVersionArg completeness (versions.env COPY removed 2026
     It 'forwards values that actually match versions.env' {
         $v = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
         $args_ = Get-MediaBranchVersionArg -Branch 'media-litert' -VersionTable $v
-        Assert-Equal $v['PROTOC_VERSION'] $args_['PROTOC_VERSION'] 'forwarded value must be the canonical one'
+        Assert-Equal $v['LITERT_LM_VERSION'] $args_['LITERT_LM_VERSION'] 'forwarded value must be the canonical one'
     }
 }

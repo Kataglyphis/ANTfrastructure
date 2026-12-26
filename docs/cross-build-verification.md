@@ -222,13 +222,12 @@ that case's failures; `t_summary` prints how many. Probes:
 in the code under test is a bug, not a skip. Two gates printed `linux\scripts\…`
 there; they print POSIX paths now.
 
-**Scripts that end in `main "$@"` cannot be sourced.** Several subjects are
-executables, not libraries. The idiom is to cut the region under test out with
-`awk` and `eval` it: `test-vulkan-target-decomposition.sh` extracts each
-`_vulkan_target_*` helper by name, `test-iree-wheelhouse-stages.sh` takes the
-block from `_iree_check_prereqs` through `build_iree_wheels`. Always assert that
-the extraction caught what it claims (both suites do) so a rename degrades into
-a failing assertion instead of an empty one.
+**Scripts that end in `main "$@"` cannot be sourced.** A suite cuts the function under test out
+and runs it. In Bash, write `src="$(t_fn_src <file> <function>)" || exit 1`, then `eval "${src}"`:
+an `eval` around the call hides a missing function. A Python test takes `bash_function(file, name)`
+from `bash_source.py`. A suite that cuts a longer block with `awk`, like
+`test-iree-wheelhouse-stages.sh`, asserts that the block is not empty.
+
 **A golden trace that normalises paths must derive its temp root from
 `TMPDIR`.** `test-vulkan-target-decomposition.sh` folds the `mktemp -d` build
 directory out of the cmake argv before comparing; that `sed` matched a literal
@@ -343,8 +342,8 @@ deliberately reduced image, never to "get the build green":
 
 Verify the shipped bytes, never the push. `:latest` (then `:latest-cross`) shipped stale five
 times with every static gate and every smoke green, because all of them checked the push, not the
-content. `verify-shipped-wrapper.sh` gates it in `build-runtime-manifest.sh`, over every arch,
-before the boot smokes and before the manifest is assembled. `WRAPPER_CONTENT_GATE=0` downgrades it
+content. `verify-shipped-wrapper.sh` gates it in `build-runtime-manifest.sh`, for every arch,
+before its boot smoke and before the manifest is assembled. `WRAPPER_CONTENT_GATE=0` downgrades it
 to advisory, a decision and not a default.
 
 Backlog RTCACHE3; 2026-08-15 → 2026-08-16.
@@ -355,8 +354,8 @@ were all byte-identical to a prior run. The real cause was the
 [`linux-cross-builds.md` § versions.env feature toggles](linux-cross-builds.md#versionsenv-feature-toggles-linux-lane),
 "Why the explicit `RUNTIME_NO_CACHE`"), NOT a cache; media+android were always
 fresh. This is now GATED automatically: `verify-shipped-wrapper.sh` runs in
-`build-runtime-manifest.sh` in its OWN pass over every arch, before the boot
-smokes and before the manifest is assembled —
+`build-runtime-manifest.sh` before each arch's boot smoke
+and before the manifest is assembled —
 it lists each wrapper's rootfs (`nerdctl export | tar -t`, arch-agnostic, no
 emulation) and asserts the `/opt/ffmpeg` lib set matches the versions.env
 toggles (`FFMPEG_ENABLE_TF` → `libtensorflow` present/absent, ffmpeg intact).
@@ -364,13 +363,11 @@ A mismatch aborts before `:latest` goes live; `WRAPPER_CONTENT_GATE=0`
 makes it advisory. To spot-check by hand: pull the wrapper and grep for the
 expected lib set.
 
-The two-pass order is load-bearing and was learned the hard way. Both checks
-used to share ONE loop with the boot smoke first, so a smoke failure on arch N
-skipped the content gate for arch N *and every arch after it*. On 2026-08-27
-riscv64's smoke failed on an ARCH-PARITY arm, and the riscv64 wrapper that then
-shipped in the index had never been content-checked at all. Content gate first
-is also simply cheaper: `verify-shipped-wrapper.sh` is a tar listing — no boot,
-no emulation — so it runs anywhere, while the smoke needs QEMU for foreign
+Two rules hold here: an arch's content gate runs before its smoke, and a red smoke skips no
+other arch's content gate. Both checks once shared ONE loop with the smoke first, so a red
+smoke on arch N skipped the content gate for arch N *and every arch after it*. A riscv64
+wrapper that no gate had content-checked shipped in the index that way. The content gate is
+also cheaper: a tar listing, no boot and no emulation, while the smoke needs QEMU for foreign
 arches.
 
 That gate covers each wrapper's CONTENT. The INDEX went ungated until
@@ -399,7 +396,7 @@ itself — and its dev-surface check must be a WARN, not a fail-loud exit (a
 script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
-`preflight.sh`'s `KNOWN_SLUGS` array (`preflight.sh:8-35`, 55 slugs) is
+`preflight.sh`'s `KNOWN_SLUGS` array (`preflight.sh:8-36`, 56 slugs) is
 the vocabulary of `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=`. **It decides
 membership and run order**; the table groups by kind.
 
@@ -456,9 +453,10 @@ membership and run order**; the table groups by kind.
 | `agents-drift` | `verify_agents_drift.py` | a line over 40 characters repeated verbatim in the hub's `AGENTS.md`; the four AI consumers run all six checks through `run-lint-gates.sh --agents-drift` |
 | `shellcheck-warnings` | `verify_shellcheck_warnings.py` | a new or grown `shellcheck -S warning` finding per (file, code), over exactly `lint-shell.sh --list-files`, against `shellcheck-warnings.allow` |
 | `mutations` | `docs/scripts/verify_mutations.py` | a test that CANNOT fail: each recorded mutant neuters one guarantee and the named test must go red |
-| `shared-config` | inline (`bash shared/config/sync-shared-config.sh --repo-root . --check`, the bash twin, because no hub Linux image ships pwsh) | ANTfrastructure's own root `.gersemirc` — a consumer copy of the canonical file beside the sync script — drifting from it or deleted; it is the one asset the root `.antfrastructure-shared.manifest` declares |
+| `shared-config` | inline (`bash shared/config/sync-shared-config.sh --repo-root . --check`, the bash twin, because no hub Linux image ships pwsh) | ANTfrastructure's own root `.gersemirc` — a consumer copy of the canonical file beside the sync script — drifting from it or deleted; the root `.antfrastructure-shared.manifest` declares only this file |
 | `gersemi` | inline (`code_quality_gate_cmake_format` of `lib/code-quality.sh`) | a repo-owned CMake file (`cmake/`, any `CMakeLists.txt`) that gersemi would reformat under the root `.gersemirc`, or with a CR or BOM; the `windows/scripts/patches/` shims are excluded because their bytes are Windows layer-cache keys |
 | `cmake-presets` | `verify-cmake-presets.sh` | a preset in `cmake/presets/KataglyphisPresets.json` that is visible, not named `kataglyphis-*`, or breaks a graph rule of `WindowsCMakePresets.Common.psm1` (a missing or cyclic parent, parents that disagree); needs `pwsh` |
+| `powershell-lint` | `verify_powershell_lint.py` | a strict lint or complexity finding in a changed PowerShell file; needs `pwsh` |
 | `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` holding anything but its stub; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
 
 `crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
@@ -916,11 +914,10 @@ largely **deliberate** and should not be "fixed":
   (toolchain, `Dockerfile.toolchain`), `smoke-android` (android,
   `Dockerfile.android`), the wrapper-smoke set `validate-compilers` +
   `smoke-media` + `smoke-torch-venv` + `smoke-cross-all-arches`
-  (`Dockerfile.package`, `FROM package AS wrapper-smoke`). The wrapper-smoke
-  stage is a separate `--target wrapper-smoke` build run by
-  `_runtime_run_package_smoke` in `runtime_build_chain`, between the package
-  and wrapper builds (`WRAPPER_SMOKE_GATE=0` to skip) — it is NOT reached by the
-  package build's own `--target package`, which prunes everything after `package`.
+  (`Dockerfile.package`, target `wrapper-smoke`). The package build's own
+  `--target package` never reaches that stage. `_runtime_run_package_smoke` runs
+  it on the finished package image, beside the wrapper build
+  ([how](linux-cross-builds.md#the-wrapper-smoke-gate-runs-beside-the-wrapper-build)).
   Also host-side `smoke-runtime-image` (in `build-runtime-manifest.sh`,
   `RUNTIME_IMAGE_SMOKE=0` to skip).
   The one deliberate exception is `smoke-vulkan`, which is wired into **no**
@@ -1589,15 +1586,14 @@ system directories instead of `<prefix>/lib`. amd64 and arm64 keep their runtime
 `<prefix>/lib64`, which the driver finds relative to itself.
 
 The fix: `swap-native-gcc.sh` links each file of `<prefix>/lib` except libtool archives and gdb
-scripts into `lib/gcc/<triplet>/<version>`, which the driver always searches
-(`_link_runtime_into_libsubdir`). On arm64 that list is empty, and amd64 keeps its host
-GCC and never reaches the step.
+scripts into `lib/gcc/<triplet>/<version>`, which the driver searches
+(`_link_runtime_into_libsubdir`). The std module map becomes a file: CMake counts its paths from
+there. arm64's list is empty; amd64 keeps its host GCC.
 
-The gate: the runtime image's compiler battery links C with `-latomic` and C++ with
-`LIBRARY_PATH` unset, on every arch. `test-swap-native-gcc-libsubdir.sh` and
-`test-native-gcc-sanitizers.sh` cover the links and the battery, and the
-`native-gcc-san.libsubdir-*` and `native-gcc-san.battery-bare-*` mutations prove each can
-fail. Only a riscv64 chain build shows the driver finding the links.
+The gate, on every arch: the runtime image's battery links C with `-latomic` and C++ with
+`LIBRARY_PATH` unset, and looks for the map's source. `test-swap-native-gcc-libsubdir.sh` and
+`test-native-gcc-sanitizers.sh` cover both, with the `native-gcc-san.libsubdir-*` and
+`native-gcc-san.battery-*` mutations. Only a riscv64 chain build shows the driver finding them.
 
 ### Runtime stage context and ancestry annotations
 
@@ -1634,7 +1630,7 @@ did. The two deliveries are in
 Runtime dry-run steps retain their timing line and command status but start no
 heartbeat. Live heartbeats send SIGKILL to the current background sleep and wait for
 it. TERM can be lost while Bash starts the timer, leaving its output pipe open for
-the 900-second interval. `test-runtime-heartbeat.sh` injects that startup signal,
+the rest of that sleep, ten seconds at most. `test-runtime-heartbeat.sh` injects that startup signal,
 has the timer ignore TERM, and bounds the pipe wait; it also checks normal periodic
 output and dry-run status propagation.
 GPU graph fixtures supply an immutable parent and disposable runtime context, and
@@ -2178,7 +2174,7 @@ The host and GStreamer Rust compiler wrappers both use `make_compiler_wrapper` i
 `01-core/cross-gcc.sh`. It owns executable creation, shell quoting and the `-B` prefix.
 The host wrapper supplies its fixed host PATH; the cargo target wrapper inherits PATH.
 `test-compiler-resolution.sh` checks arguments containing spaces, both search paths and
-empty required arguments. Meson's Rust-specific template keeps its separate target handling.
+empty required arguments. Meson's cross file names the Rust target itself.
 
 ### LiteRT wheel build helpers
 

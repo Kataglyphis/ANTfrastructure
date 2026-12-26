@@ -142,5 +142,13 @@
   "replace": "            rand-dev ccl-dev; do\n",
   "test": "bash linux/scripts/tests/test-rocm-packages.sh",
   "why": "torch's LoadHIP needs hipfile and amd_smi from ROCm 7.14 on; without them the configure fails"
+ },
+ {
+  "id": "rocm-stack.callers-record-runs",
+  "target": "linux/scripts/01-core/setup-rocm-repo.sh",
+  "find": "# apt forgets AMD's index with its sources, so the caller's hash record runs here. docs/third-party-licenses.md#gpu-runtime-provenance\n\"$@\"\n",
+  "replace": "# apt forgets AMD's index with its sources, so the caller's hash record runs here. docs/third-party-licenses.md#gpu-runtime-provenance\n",
+  "test": "bash linux/scripts/tests/test-gpu-repo-setup.sh",
+  "why": "the image would ship without its AMD packages' .deb hashes"
  }
 ]

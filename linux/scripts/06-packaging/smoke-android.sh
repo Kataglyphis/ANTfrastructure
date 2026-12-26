@@ -12,11 +12,33 @@ source "${_SCRIPT_DIR}/smoke-common.sh"
 : "${ANDROID_API_LEVEL:?smoke-android.sh: ANDROID_API_LEVEL unset}"
 : "${ANDROID_BUILD_TOOLS:?smoke-android.sh: ANDROID_BUILD_TOOLS unset}"
 
+# <path>: why a tool cannot be used, for its failure line.
+_unusable() {
+  if [ -e "$1" ]; then
+    printf 'uid %s cannot run %s' "$(id -u)" "$1"
+  else
+    printf 'not found at %s' "$1"
+  fi
+}
+
+# Reads the rights, since root can run a tool that a lane's uid 1001 cannot: docs/addon-images.md#an-android-tool-is-there-but-uid-1001-cannot-run-it
+_check_open_to_every_user() {
+  local closed
+  closed="$(find "${ANDROID_SDK_ROOT}" \( -type d ! -perm -005 \) -o \( -type f ! -perm -004 \) \
+    -o \( -type f -perm -100 ! -perm -001 \) 2>/dev/null || true)"
+  if [ -z "${closed}" ]; then
+    pass "Every user can read and run the SDK"
+  else
+    fail "$(wc -l <<<"${closed}") SDK path(s) are closed to other users, e.g. ${closed%%$'\n'*}"
+  fi
+}
+
 check_sdk_root() {
   # 1. Android SDK root
   echo "--- Android SDK root ---"
   if [ -d "${ANDROID_SDK_ROOT}" ]; then
     pass "Android SDK root exists: ${ANDROID_SDK_ROOT}"
+    _check_open_to_every_user
   else
     fail "Android SDK root not found at ${ANDROID_SDK_ROOT}"
   fi
@@ -36,7 +58,7 @@ check_sdkmanager() {
       fail "sdkmanager failed to report version"
     fi
   else
-    fail "sdkmanager not found at ${sdkmanager}"
+    fail "sdkmanager: $(_unusable "${sdkmanager}")"
   fi
   echo ""
 }
@@ -48,7 +70,7 @@ check_adb() {
   if [ -x "${adb}" ]; then
     pass "adb found: ${adb}"
   else
-    echo "  INFO: adb not found (only in full Android SDK install)"
+    fail "adb: $(_unusable "${adb}")"
   fi
   echo ""
 }
@@ -76,6 +98,10 @@ _check_ndk_compiler() {
     if ! smoke_with_compiled_object "${cc}" 'int f(void){return 1;}' a.o _check_ndk_object "${target_arch}"; then
       fail "NDK clang for ${target_arch} exists but cannot compile a trivial object"
     fi
+  elif [ "${target_arch}" = riscv64 ] && [ ! -e "${cc}" ]; then
+    echo "  INFO: the NDK has no riscv64 clang for API ${ANDROID_API_LEVEL}, only for its newest API level"
+  else
+    fail "NDK clang for ${target_arch}: $(_unusable "${cc}")"
   fi
 }
 
@@ -90,7 +116,7 @@ check_ndk() {
     if [ -x "${ndk_build}" ]; then
       pass "ndk-build exists"
     else
-      fail "ndk-build not found at ${ndk_build}"
+      fail "ndk-build: $(_unusable "${ndk_build}")"
     fi
 
     # Check NDK toolchains exist
@@ -119,7 +145,7 @@ check_build_tools() {
       if [ -x "${build_tools}/${tool}" ]; then
         pass "  ${tool} found"
       else
-        fail "  ${tool} not found in build-tools ${ANDROID_BUILD_TOOLS}"
+        fail "  ${tool}: $(_unusable "${build_tools}/${tool}")"
       fi
     done
   else
@@ -145,7 +171,7 @@ check_platforms() {
     if [ -x "${ANDROID_SDK_ROOT}/build-tools/${ANDROID_EXTRA_BUILD_TOOLS}/aapt2" ]; then
       pass "Build tools ${ANDROID_EXTRA_BUILD_TOOLS} installed"
     else
-      fail "Build tools ${ANDROID_EXTRA_BUILD_TOOLS} not found in ${ANDROID_SDK_ROOT}/build-tools"
+      fail "Build tools ${ANDROID_EXTRA_BUILD_TOOLS}: $(_unusable "${ANDROID_SDK_ROOT}/build-tools/${ANDROID_EXTRA_BUILD_TOOLS}/aapt2")"
     fi
   fi
   echo ""
@@ -162,6 +188,8 @@ check_android_cmake() {
       local cmake_ver
       cmake_ver="$("${cmake_bin}" --version 2>/dev/null | head -1 || true)"
       pass "Android CMake: ${cmake_ver}"
+    else
+      fail "Android CMake: $(_unusable "${cmake_bin:-${android_cmake}/<version>/bin/cmake}")"
     fi
   else
     echo "  INFO: Android CMake not found (optional)"

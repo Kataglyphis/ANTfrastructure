@@ -3,8 +3,6 @@
 *.psm1 -text
 *.env -text
 *.patch -text
-# extensionless shell scripts shipped into images (MSYS sh chokes on CRLF)
-makedef -text eol=lf
 # Bash reads these in images and through Windows bind mounts, so they stay LF even under core.autocrlf=true.
 *.sh text eol=lf
 *.bash text eol=lf
@@ -25,6 +23,8 @@ windows/scripts/** -text
 windows/downloads/** -text
 # Both image lanes mount it, and bash reads its pins: the stored LF bytes, never CRLF.
 shared/upstream/llguidance/** -text
+# The catalogue pins the hash of each upstream license text.
+shared/licenses/** -text
 
 # Extensionless bash entry points; same reason as *.sh.
 linux/host-config/git-hooks/* text eol=lf
@@ -38,6 +38,7 @@ linux/docker-compose.yml text eol=lf
 linux/**/*.txt text eol=lf
 linux/**/*.allow text eol=lf
 linux/**/*.lock text eol=lf
+shared/upstream/**/*.lock text eol=lf
 docs/**/*.md text eol=lf
 .github/workflows/*.yml text eol=lf
 linux/webserver/templates/docs-site.* text eol=lf

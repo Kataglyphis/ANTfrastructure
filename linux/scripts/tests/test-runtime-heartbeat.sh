@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/process-end-fixture.sh"
 FNS="$(t_fn_src "${TESTS_DIR}/../01-core/runtime-build-fns.sh" _runtime_heartbeat)" || exit 1
 FNT="$(t_fn_src "${TESTS_DIR}/../01-core/runtime-build-fns.sh" _runtime_timed)" || exit 1
 _LOG="$(mktemp)"
@@ -31,6 +32,18 @@ t_assert_contains "$(tail -n 1 "${_LOG}")" "[runtime-timing] arch=riscv64 step=l
 before="$(wc -l < "${_LOG}")"
 sleep 2.5
 t_assert_eq "${before}" "$(wc -l < "${_LOG}")"
+
+t_case "a lane that is killed takes its heartbeat along, however long the interval is"
+: > "${_LOG}"
+t_assert_orphan_ends "${_LOG}.pid" env -u RUNTIME_HEARTBEAT_FIRST_SECS _LOG="${_LOG}" bash -c 'log() { echo "$*" >> "${_LOG}"; }
+sleep() { echo "nap $1" >> "${_LOG}"; [ "$1" -le 10 ] || exec sleep 60; command sleep 0.1; }
+'"${FNS}"'
+_runtime_heartbeat gone amd64 "$(date +%s)" &
+echo "$!" > "${_LOG}.pid"
+for _ in $(seq 100); do ! grep -q nap "${_LOG}" || break; command sleep 0.1; done
+kill -KILL $$'
+t_assert_eq "nap 10" "$(sort -u "${_LOG}")" "it naps, and no nap is long"
+rm -f "${_LOG}.pid"
 
 t_case "dry runs keep command status and timing without starting a heartbeat"
 dry_run_probe() (

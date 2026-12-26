@@ -8,6 +8,16 @@ runtime_test_preparation_step() {
   done
 }
 
+# The manifest lane's helpers a suite does not look at.
+runtime_test_quiet_lane() {
+  arch_loop_flag_prefix() { :; }
+  runtime_push_queue_finish() { :; }
+  _manifest_gates_start() { :; }
+  runtime_gates_alone() { :; }
+  runtime_gates_enqueue() { :; }
+  runtime_gates_finish() { :; }
+}
+
 # Timer workers carry their process companion without executing entrypoint initialization.
 runtime_test_timer_sources() {
   local scripts="$1" fn

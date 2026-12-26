@@ -126,5 +126,53 @@
   "replace": "        { Add-AppxPackage -Path $path ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/msix-copy-is-installed.json",
   "why": "Windows refuses an unsigned package, so three products' MSIX would never install"
+ },
+ {
+  "id": "windows-lane.install-check-previous-replaced",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "        { if ($previous) { Assert-MsiReplaced -Msi $path -Previous $previous } }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-check-previous-replaced.json",
+  "why": "an MSI that lands beside the released one would pass its install check"
+ },
+ {
+  "id": "windows-lane.install-check-upgrade-code",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if ($before -ne $upgrade) { throw \"its upgrade code is $upgrade, and $before in $(Split-Path -Leaf $Previous)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/install-check-upgrade-code.json",
+  "why": "a previous build with another upgrade code would stay installed, and the check would not see it"
+ },
+ {
+  "id": "windows-lane.released-msi-hash",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": " -ExpectedSha256 $listed[0].Substring(0, 64)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/released-msi-hash.json",
+  "why": "a truncated or replaced download would count as the released build"
+ },
+ {
+  "id": "windows-lane.released-msi-listed-once",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "    if ($listed.Count -ne 1) { throw \"the SHA256SUMS of $Repository $version lists $name $($listed.Count) times\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/released-msi-listed-once.json",
+  "why": "a release without the MSI would fail with an index error, and one with two hashes would pass on the first"
+ },
+ {
+  "id": "windows-lane.released-msi-final-release",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "/tag/v(\\d+\\.\\d+\\.\\d+)$'",
+  "replace": "/tag/v(\\d+\\.\\d+\\.\\d+)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/released-msi-final-release.json",
+  "why": "a tag with a suffix would be read as the version without it, and another release would be installed"
+ },
+ {
+  "id": "windows-lane.released-msi-exact-name",
+  "target": "windows/scripts/modules/WindowsPackageInstall.Common.psm1",
+  "find": "$Matches[1] -ceq $name",
+  "replace": "$Matches[1].StartsWith($name)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageInstall.Common.Tests.ps1 -ResultFile logs/code-quality/released-msi-exact-name.json",
+  "why": "a release whose MSIX is named like its MSI would seem to list the MSI twice"
  }
 ]

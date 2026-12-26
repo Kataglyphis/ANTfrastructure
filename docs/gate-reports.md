@@ -369,8 +369,8 @@ newlines kept. That covers nested `/* */` in Rust and Dart, raw strings in Rust
 lifetimes and C++ digit separators. It then walks braces. A function body is
 counted, not descended. A namespace, class, `impl` or `mod` body is descended.
 A C++ member initialiser list is a single `:` after the parameter list. So a
-`::` in a trailing return type and an access label's colon start none. Until
-that was fixed, both did, and the reader swallowed the functions after them.
+`::` in a trailing return type and an access label's colon start none.
+Only the [fleet reuse report](consumer-inventory.md#fleet-reuse-report) reads JavaScript and CMake.
 Blind spots:
 
 - macros and preprocessor-split headers (`#if` around a signature);
@@ -427,7 +427,7 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
 - `[[output]]` rows (`kind` benchmark, golden or latency, `path`, optional `artifact`): recorded
   in `declared` for other readers.
 - `[[artifact]]` rows: `name`, `kind`, `path` glob, optional `artifact` name
-  glob and `workflow` file. The kinds are these. `junit` gives
+  glob and `workflow` file. `junit` gives
   `tests_passed.<name>` and `tests_skipped.<name>`. `coverage` takes `format`
   `cobertura`, `lcov` or `json` (coverage.py, llvm-cov or gcovr summary), and
   gives `line_coverage.<name>` and `branch_coverage.<name>`. `mutation` gives
@@ -439,14 +439,15 @@ lines in the file. A moved line keeps its key; a new member regresses even when 
   ([declaration](fleet-health.md#perf-host)).
 - `[[metric]]` rows: `kind = "pattern"` (a regex over tracked files under `paths`, filtered by
   `include` and `exclude` globs, set-valued) or `kind = "ruff"` (the locked Ruff over `paths`
-  with `config` overrides). A pattern row with `max` is also a gate:
+  with `config` overrides). `max` gates a pattern row; `use` names its regex:
   [pattern limits](shell-and-container-gates.md#pattern-limits-pattern-limits).
+- `[lint-gates]`: [the flags of `run-lint-gates.sh`](shared-script-libraries.md#the-lint-gates-table).
 
 An artifact source is read from the checkout first. Otherwise, unless `--offline`, the GitHub CLI
 downloads the newest matching artifact of a run at the same SHA. No file, no run or no login
 gives `not-collected`, never 0 and never held. A download the artifact store refuses is tried
 three times, 5 s apart (`quality_report_github.download`); one that still fails leaves the
-verdict `incomplete`, as before. An API lookup is not tried again.
+verdict `incomplete`. An API lookup is not tried again.
 
 **Output and exit status.** Exactly one
 `quality-report: verdict=<ok|regressed|incomplete> regressed=<n> improved=<n> metrics=<n>` line,

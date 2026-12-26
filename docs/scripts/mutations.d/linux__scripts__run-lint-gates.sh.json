@@ -390,5 +390,61 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k wiring",
   "why": "a gate function nothing registers never runs in a consumer lane"
+ },
+ {
+  "id": "lint-gates.table-read-without-flags",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  _lint_gates_table\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "Without this call the hooks and a call by hand run fewer gates than the repository's table asks for."
+ },
+ {
+  "id": "lint-gates.table-yields-to-flags",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "is not read: this call names its own flags\\n'\n    return 0\n",
+  "replace": "is not read: this call names its own flags\\n'\n",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A caller with flags runs exactly those, as it did before there was a table."
+ },
+ {
+  "id": "lint-gates.table-absent-needs-no-python",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  grep -qsiE '^[^[:alnum:]#]*lint[-_.]?gate' \"${config}\" || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "The commit hook of a repository without a table must keep working on a host without Python."
+ },
+ {
+  "id": "lint-gates.table-in-single-quotes-is-seen",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "'^[^[:alnum:]#]*lint[-_.]?gate'",
+  "replace": "'^[[:space:][\"]*lint[-_.]?gate'",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "TOML allows both quotes, and a table the run overlooks leaves its gates off in silence."
+ },
+ {
+  "id": "lint-gates.table-is-no-other-lint-line",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "'^[^[:alnum:]#]*lint[-_.]?gate'",
+  "replace": "'^[^[:alnum:]#]*lint'",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A key such as linter would stop the commit hook of a repository without a table."
+ },
+ {
+  "id": "lint-gates.table-refusal-stops-the-run",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "|| _lint_gates_die \"cannot apply [lint-gates] of ${config}\"",
+  "replace": "|| return 0",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A table nothing could read would leave its gates off and the run green."
+ },
+ {
+  "id": "lint-gates.table-conventions-yield-to-the-environment",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "\"${WORKFLOW_CONVENTIONS_GATE:-${entry#*=}}\"",
+  "replace": "\"${entry#*=}\"",
+  "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
+  "why": "A value set from outside is how one run disarms or arms the conventions."
  }
 ]

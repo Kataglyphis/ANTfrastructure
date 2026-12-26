@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.python-module-bind-now",
+  "target": "shared/python/kataglyphis_wheel.py",
+  "find": "            link_args += [\"-Wl,-z,relro\", \"-Wl,-z,now\"]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/test-wheel-rewrite.py CythonBuildTests.test_a_linux_extension_passes_the_packages_hardening_gate",
+  "why": "a compiled Python module must be linked with a read-only, eagerly bound GOT"
+ },
+ {
+  "id": "packaging.python-module-stack-protector",
+  "target": "shared/python/kataglyphis_wheel.py",
+  "find": "            compile_args += [\"-fstack-protector-strong\", \"-fstack-clash-protection\"]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/test-wheel-rewrite.py CythonBuildTests.test_a_linux_extension_passes_the_packages_hardening_gate",
+  "why": "a compiled Python module must have a stack protector, as the C++ programs do"
+ }
+]

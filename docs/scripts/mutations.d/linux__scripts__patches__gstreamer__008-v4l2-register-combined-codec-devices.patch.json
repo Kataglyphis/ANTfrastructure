@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.gst-v4l2-encoder-direction",
+  "target": "linux/scripts/patches/gstreamer/008-v4l2-register-combined-codec-devices.patch",
+  "find": "+        raw_sink, coded_src);",
+  "replace": "+        coded_sink, raw_src);",
+  "test": "bash linux/scripts/tests/test-gst-v4l2-video-unit.sh",
+  "why": "an encoder registered with coded input takes no camera picture"
+ }
+]

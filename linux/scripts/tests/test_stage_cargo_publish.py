@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
+from unittest import mock
 
 
 def load_collector() -> ModuleType:
@@ -60,6 +62,20 @@ class PublishDirectoryTests(unittest.TestCase):
             self.collector.publish_directory(self.stage, self.output)
         self.assertEqual(self.output.read_bytes(), b"untouched")
         self.assertTrue((self.stage / "LICENSE").is_file())
+
+    def test_linux_asks_the_kernel_not_to_replace(self) -> None:
+        # A stand-in for the C library, so that every host proves the Linux call.
+        rename = mock.Mock(return_value=0)
+        with (
+            mock.patch.object(self.collector, "os", mock.Mock(wraps=os, name="os")) as system,
+            mock.patch.object(self.collector.sys, "platform", "linux"),
+            mock.patch.object(
+                self.collector.ctypes, "CDLL", return_value=SimpleNamespace(renameat2=rename)
+            ),
+        ):
+            system.name = "posix"
+            self.collector.publish_directory(self.stage, self.output)
+        self.assertEqual(rename.call_args.args[-1], 1, "RENAME_NOREPLACE")
 
 
 if __name__ == "__main__":

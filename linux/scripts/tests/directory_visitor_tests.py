@@ -10,6 +10,8 @@ import sys
 import tempfile
 from typing import TypedDict
 
+from bash_source import bash_function
+
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "linux/scripts"))
 from verify_dockerfile_context_paths import copy_sources
@@ -55,25 +57,6 @@ class ReceiptData(TypedDict):
     cases: list[ReceiptEntry]
 
 
-def function(path: pathlib.Path, name: str) -> str:
-    result = subprocess.run(
-        [
-            "/bin/bash",
-            "-c",
-            'source "$1"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT / "linux/scripts/tests/test-harness.sh"),
-            str(path),
-            name,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=5,
-        check=True,
-    )
-    return result.stdout
-
-
 def definitions(paths: dict[str, pathlib.Path]) -> str:
     chunks = []
     for leaf, name in [
@@ -83,12 +66,12 @@ def definitions(paths: dict[str, pathlib.Path]) -> str:
         ("llvm.sh", "_llvm_append_runtime_library_path"),
     ]:
         if name + "() {" in paths[leaf].read_text():
-            chunks.append(function(paths[leaf], name))
-    cross = function(paths["cross-env.sh"], "_export_library_path").replace(
+            chunks.append(bash_function(paths[leaf], name))
+    cross = bash_function(paths["cross-env.sh"], "_export_library_path").replace(
         '  if [ -n "${target_link_path}" ]; then',
         '  trace end-loop "${dir-unset}" "${target_link_path-unset}" "${path-unset}"\n  if [ -n "${target_link_path}" ]; then',
     )
-    llvm = function(paths["llvm.sh"], "llvm_cross_target_runtime_library_path").replace(
+    llvm = bash_function(paths["llvm.sh"], "llvm_cross_target_runtime_library_path").replace(
         "  printf '%s' \"${path}\"",
         '  trace end-loop "${dir-unset}" "${target_link_path-unset}" "${path-unset}"\n  printf \'%s\' "${path}"',
     )

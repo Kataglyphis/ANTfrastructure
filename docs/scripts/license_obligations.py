@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import re
+
 # Obligation codes: each is one thing the distributor must do.
 
 KEEP_NOTICE = "keep-notice"
@@ -58,11 +60,37 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "CDLA-Permissive-2.0": (KEEP_NOTICE, INCLUDE_TEXT),
     "Zlib": (KEEP_NOTICE, INCLUDE_TEXT),
     "ZPL-2.1": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-1-Clause": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-Source-Code": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-2-Clause-Views": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-3-Clause-Open-MPI": (KEEP_NOTICE, INCLUDE_TEXT),
+    "HPND": (KEEP_NOTICE, INCLUDE_TEXT),
+    "IJG": (KEEP_NOTICE, INCLUDE_TEXT),
+    "IJG-short": (KEEP_NOTICE, INCLUDE_TEXT),
+    "MIT-0": (KEEP_NOTICE, INCLUDE_TEXT),
+    "MIT-Modern-Variant": (KEEP_NOTICE, INCLUDE_TEXT),
+    "OFL-1.1": (KEEP_NOTICE, INCLUDE_TEXT),
+    "SunPro": (KEEP_NOTICE, INCLUDE_TEXT),
+    "Unicode-DFS-2016": (KEEP_NOTICE, INCLUDE_TEXT),
+    "libpng-2.0": (KEEP_NOTICE, INCLUDE_TEXT),
+    "libtiff": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-BRISQUE": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-Giesen-float16": (KEEP_NOTICE, INCLUDE_TEXT),
+    # Intel lets the unmodified binary be passed on with its notice and terms.
+    "LicenseRef-Intel-Simplified-Software-License": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-ORourke": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-SoX": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-Turkowski": (KEEP_NOTICE, INCLUDE_TEXT),
+    "LicenseRef-videoInput": (KEEP_NOTICE, INCLUDE_TEXT),
     "bzip2-1.0.6": (KEEP_NOTICE, INCLUDE_TEXT, STATE_CHANGES),
     "curl": (KEEP_NOTICE, INCLUDE_TEXT),
     "Unlicense": (),
     # SQLite's public-domain dedication: it asks for nothing, not even a notice.
     "blessing": (),
+    # Takuya Ooura's Bessel function: use, copy and modify for any purpose and without fee.
+    "LicenseRef-Ooura-Bessel": (),
+    # Gary S. Brown's CRC-32 table: use as desired without restriction.
+    "LicenseRef-Brown-crc32": (),
     "0BSD": (),
     "BSL-1.0": (KEEP_NOTICE, INCLUDE_TEXT),
     "PSF-2.0": (KEEP_NOTICE, INCLUDE_TEXT),
@@ -75,7 +103,9 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "MS-RL": (KEEP_NOTICE, INCLUDE_TEXT, SAME_LICENCE),
 
     # Weak copyleft -- source required for the component itself
+    "LGPL-2.0-only": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "LGPL-2.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
+    "LGPL-2.1-only": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "LGPL-2.1-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "LGPL-3.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, ALLOW_RELINK),
     "MPL-2.0": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES),
@@ -110,7 +140,7 @@ def obligations_for(expression: str) -> tuple[str, ...]:
     # Split on AND/OR only: `X WITH Y` is one licence id whose obligations differ from X's.
     parts = [
         p.strip()
-        for p in expression.replace(" OR ", " AND ").split(" AND ")
+        for p in re.sub(r"[()]", "", expression).replace(" OR ", " AND ").split(" AND ")
         if p.strip()
     ]
     unknown = [p for p in parts if p not in OBLIGATIONS]

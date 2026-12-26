@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from meson_dispatch_tests import function
+from bash_source import bash_function
 
 SCRIPTS = pathlib.Path(sys.argv[1]).resolve()
 WORKER = r"""
@@ -65,7 +65,7 @@ if [[ "$family" = gst ]]; then cat "$MESON_CROSS_FILE"; fi
 def source_parts() -> tuple[str, dict[str, str]]:
     common = SCRIPTS / "01-core/common.sh"
     owner = "\n".join(
-        function(common, name)
+        bash_function(common, name)
         for name in (
             "_common_meson_cross",
             "_common_meson_native",
@@ -75,7 +75,7 @@ def source_parts() -> tuple[str, dict[str, str]]:
     )
     gst = SCRIPTS / "03-media/build/gstreamer/common/build-gstreamer-monorepo.sh"
     caller = "\n".join(
-        function(gst, name)
+        bash_function(gst, name)
         for name in (
             "_gst_monorepo_meson_cross",
             "_gst_monorepo_meson_native",

@@ -92,24 +92,25 @@ function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
     $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
         -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions) -Label extensions
+    Install-GenaiExtensionsCxx20Patch -ExtensionsDir $extensions
     return "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($extensions.Replace('\', '/'))"
+}
+
+function Install-GenaiExtensionsCxx20Patch {
+    param([Parameter(Mandatory)][string]$ExtensionsDir)
+
+    # As C++17, winrt/base.h takes <experimental/coroutine>, which the STL refuses under clang (STL1009).
+    [void](Invoke-InlineRegexPatch -Path (Join-Path $ExtensionsDir 'CMakeLists.txt') -Guard 'CMAKE_CXX_STANDARD 17' `
+            -SkipIfMatch 'else\(\)\r?\n  set\(CMAKE_CXX_STANDARD 20\)' `
+            -Pattern 'set\(CMAKE_CXX_STANDARD 17\)' -Replacement 'set(CMAKE_CXX_STANDARD 20)' `
+            -AssertGone 'CMAKE_CXX_STANDARD 17' `
+            -Description 'onnxruntime-extensions: C++20 for clang-cl')
 }
 
 function Install-GenaiSourcePatches {
     param([string]$SourceDir, [string]$AssetRoot)
 
-    # RESTORE_PACKAGES nuget-restores DXC only to regenerate shaders that ship as checked-in DXIL.
-    $genaiCml = Join-Path $SourceDir 'CMakeLists.txt'
-    Invoke-InlineRegexPatch -Path $genaiCml -Guard 'add_dependencies\(onnxruntime-genai RESTORE_PACKAGES\)' `
-        -Pattern 'add_dependencies\(onnxruntime-genai RESTORE_PACKAGES\)' -Replacement '# [genai DML] RESTORE_PACKAGES dep dropped: shaders are pre-generated, dxc.exe unused' `
-        -Description 'genai CMakeLists: drop RESTORE_PACKAGES dependency (pre-generated shaders)' `
-        -WarnMessage "genai CMakeLists: add_dependencies(onnxruntime-genai RESTORE_PACKAGES) not found -- genai layout may have changed; a USE_DML build may stall on the DXC nuget restore. Verify $genaiCml." | Out-Null
-    Invoke-InlineRegexPatch -Path $genaiCml -Guard 'RESTORE_PACKAGES ALL' `
-        -Pattern 'RESTORE_PACKAGES ALL' -Replacement 'RESTORE_PACKAGES' `
-        -Description 'genai CMakeLists: de-ALL RESTORE_PACKAGES so it is not in the default build' `
-        -WarnMessage "genai CMakeLists: 'RESTORE_PACKAGES ALL' not found -- verify the DXC restore target is not force-built. $genaiCml." | Out-Null
     Install-GenaiSnapshotCachePatch -SourceDir $SourceDir
-
 }
 
 function Install-GenaiSnapshotCachePatch {
@@ -173,23 +174,13 @@ function Install-GenaiRustTarget {
     param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$AssetRoot)
     if (-not (Test-WindowsCrossTarget -Arch $TargetArch)) { return }
     Import-Module (Resolve-SourceBuildLeafModule -AssetRoot $AssetRoot -Name 'WindowsRustToolchain.Common.psm1' -Directory modules, rustmods)
-    $triple = Get-RustTargetTriple -Arch $TargetArch
-    Write-Host (Install-RustTargetStdFromPinnedManifest -Triple $triple)
-    & rustup target add $triple | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: rustup target add $triple failed ($LASTEXITCODE)" }
+    Add-PinnedRustTarget -Triple (Get-RustTargetTriple -Arch $TargetArch) -Label 'GenAI llguidance'
 }
 
 # A statically linked llguidance leaves both strings: the C++ guard that exists only under USE_GUIDANCE and a Rust source path.
-function Get-GenaiCmakeCacheMap {
-    param([AllowEmptyString()][string]$Text)
-    $map = [ordered]@{}
-    foreach ($entry in (Get-CmakeCacheEntries -Text $Text)) { if ($entry.Name) { $map[$entry.Name] = $entry.Value } }
-    return $map
-}
-
 function Get-GenaiGuidanceFinding {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$CMakeCache, [Parameter(Mandatory)][string]$GenaiDll, [Parameter(Mandatory)][string]$TargetArch)
-    $cacheVars = Get-GenaiCmakeCacheMap -Text $CMakeCache
+    $cacheVars = Get-CmakeCacheMap -Text $CMakeCache
     if ($cacheVars['USE_GUIDANCE'] -ne 'ON') { "CMakeCache.txt has USE_GUIDANCE=$($cacheVars['USE_GUIDANCE']), not ON" }
     $triple = Get-RustTargetTriple -Arch $TargetArch
     if ($cacheVars['Rust_CARGO_TARGET'] -ne $triple) { "CMakeCache.txt has Rust_CARGO_TARGET=$($cacheVars['Rust_CARGO_TARGET']), not $triple" }
@@ -207,35 +198,6 @@ function Assert-GenaiGuidance {
     $genaiGuidance = @(Get-GenaiGuidanceFinding -CMakeCache $cache -GenaiDll $GenaiDll -TargetArch $TargetArch)
     if ($genaiGuidance.Count -gt 0) { throw "GenAI llguidance gate: $($genaiGuidance -join '; ')" }
     Write-Host 'GenAI llguidance gate OK: configured on, and both the C++ guard and the Rust parser are in the DLL'
-}
-
-function Install-GenaiClangStlPatch {
-    # Resolve MSVC tools path dynamically (avoid hardcoded version)
-    $msvcVersionDir = Get-MsvcToolsRoot
-    Write-Host "Using MSVC tools: $msvcVersionDir"
-
-    # Inline, not a .patch: the installed STL's toolset floats; see docs/windows-builds.md § Source Patch Policy.
-
-    # Wrapping the _EMIT_STL_ERROR define no-ops every STL error code under clang-cl.
-    $yvalsCore = Join-Path $msvcVersionDir 'include\yvals_core.h'
-    $yvalsOld = '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)   static_assert(false, "error " #NUMBER ": " MESSAGE)'
-    # Joined, not a multi-line literal: re-indenting a literal changes the text it writes, and the check below then refuses it.
-    $yvalsNew = @('#ifdef __clang__', '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)', '#else', $yvalsOld, '#endif') -join "`r`n"
-    # The replacement keeps the original define under #else, so only SkipIfMatch stops a second run from wrapping it again.
-    [void](Invoke-InlineRegexPatch -Path $yvalsCore -Guard '#define _EMIT_STL_ERROR' `
-            -SkipIfMatch '#ifdef __clang__\r?\n#define _EMIT_STL_ERROR\(NUMBER, MESSAGE\)\r?\n' `
-            -Pattern ([regex]::Escape($yvalsOld)) -Replacement $yvalsNew `
-            -Description 'MSVC yvals_core.h for clang compat')
-    # The define without the exact target line means MSVC changed the macro format: fail here, not mid-compile.
-    if (Test-Path $yvalsCore) {
-        $yvalsText = [System.IO.File]::ReadAllText($yvalsCore)
-        if (($yvalsText -match '#define _EMIT_STL_ERROR') -and
-            ($yvalsText -notmatch '#ifdef __clang__\r?\n#define _EMIT_STL_ERROR\(NUMBER, MESSAGE\)')) {
-            $msvcVer = Split-Path $msvcVersionDir -Leaf
-            throw "yvals_core.h: _EMIT_STL_ERROR is present but the exact patch target did not match (MSVC $msvcVer likely changed the macro format). Update `$yvalsOld in Build-OnnxGenaiFromSource.ps1 -- clang static_asserts will otherwise resurface mid-build."
-        }
-    }
-
 }
 
 # Consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
@@ -337,7 +299,7 @@ $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $
 $genaiTargetArch = Get-WindowsTargetArch
 $genaiCross      = Test-WindowsCrossTarget -Arch $genaiTargetArch
 
-$OnnxGenAiVersion = Get-SourceBuildVersion -Value $OnnxGenAiVersion -EnvironmentVariables @('ONNXRUNTIME_GENAI_VERSION', 'ONNX_GENAI_VERSION') -DefaultValue '0.19.0' -StripVPrefix
+$OnnxGenAiVersion = Get-SourceBuildVersion -Value $OnnxGenAiVersion -EnvironmentVariables @('ONNXRUNTIME_GENAI_VERSION', 'ONNX_GENAI_VERSION') -DefaultValue '0.20.0' -StripVPrefix
 
 Write-Host "=== ONNX Runtime GenAI source build (v$OnnxGenAiVersion, Ninja+clang-cl) ==="
 Write-Host "SourceDir: $SourceDir"
@@ -401,7 +363,9 @@ $cmakeExtraGenAi = @(
     '-DBUILD_EXAMPLES=OFF', '-DBUILD_TESTING=OFF'
     # ENABLE_TESTS, not BUILD_TESTING, gates test\, and a CPU build cannot link unit_tests (unexported internals).
     '-DENABLE_TESTS=OFF'
-    "-DCMAKE_CXX_FLAGS:STRING=/GR /EHsc -D_SILENCE_CLANG_COROUTINE_MESSAGE $(Get-WarningNoiseSuppressionFlags)$genaiTargetFlag"
+    # No source here uses modules, and the C++20 scan does not find clang's own headers.
+    '-DCMAKE_CXX_SCAN_FOR_MODULES=OFF'
+    "-DCMAKE_CXX_FLAGS:STRING=/GR /EHsc $(Get-WarningNoiseSuppressionFlags)$genaiTargetFlag"
 ) + $genaiPythonArgs + $genaiPyLinkArgs + $genaiCudaArgs + @(Get-GenaiGuidanceCmakeArgs -TargetArch $genaiTargetArch)
 # `Python_*` for genai's find_package(Python), `PYTHON_*` for its vendored pybind11's FindPythonLibsNew.
 $cmakeExtraGenAi += Get-PythonCMakeHintArgs -Python $tpy -Prefix @('Python', 'PYTHON')
@@ -454,7 +418,7 @@ function Get-GenaiOrtConfigureFinding {
         if ($dirSeen.Count -eq 0) { "the configure log has no $($dirVar.Name) line" }
         $dirSeen | Where-Object { -not (& $isPath $_ $dirVar.Want) } | ForEach-Object { "ortlib.cmake set $($dirVar.Name) to '$_', not $($dirVar.Want)" }
     }
-    $cacheVars = Get-GenaiCmakeCacheMap -Text $CMakeCache
+    $cacheVars = Get-CmakeCacheMap -Text $CMakeCache
     $blocked = ConvertTo-OrtGatePath $FetchBlockDir
     $pins = [ordered]@{ ORT_HOME = $shim; FETCHCONTENT_SOURCE_DIR_ORTLIB = $blocked; FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME = $blocked }
     if ($cacheVars.Count -eq 0) { 'CMakeCache.txt is missing or has no entries, so ORT_HOME and the fetch block cannot be checked' }
@@ -558,8 +522,6 @@ $genaiOrtCfg = @(Get-GenaiOrtConfigureFinding -ConfigureLog $genaiRecord['onnx-g
     @(Get-GenaiOrtTreeFinding -TreeRoot $SourceDir -OrtRoot $genaiOrtRoot)
 if ($genaiOrtCfg.Count -gt 0) { throw "GenAI ONNX Runtime configure gate ($genaiCfgLog): $($genaiOrtCfg -join '; ')" }
 Write-Host "GenAI ONNX Runtime gate OK ($genaiCfgLog): ORT_HOME is the chain shim, no ORT fetched, every ORT file in the tree is the chain's"
-
-Install-GenaiClangStlPatch
 
 # Patch build.ninja to strip MSVC-only flags clang-cl errors on
 Update-NinjaFile -NinjaFile (Join-Path $genaiBuildDir 'build.ninja') -StripPatterns @(

@@ -17,7 +17,8 @@ fuzz_body() {
     'file(WRITE "${_fz}/dummy.h" "")' \
     'file(WRITE "${_fz}/CMakeLists.txt" "add_library(fz_a OBJECT dummy.h)\nadd_library(fz_i INTERFACE)\nadd_subdirectory(sub)\n")' \
     'file(WRITE "${_fz}/sub/CMakeLists.txt" "add_library(fz_b OBJECT ../dummy.h)\n")' \
-    'file(WRITE "${_ab}/CMakeLists.txt" "")' "file(WRITE \"\${_ab}/absl/base/config.h\" \"${config}\")"
+    'file(WRITE "${_ab}/CMakeLists.txt" "add_library(ab OBJECT \"${_fz}/dummy.h\")\n")' \
+    "file(WRITE \"\${_ab}/absl/base/config.h\" \"${config}\")"
   if [ "${populate}" = ON ]; then
     printf '%s\n' 'include(FetchContent)' 'FetchContent_Declare(abseil-cpp SOURCE_DIR "${_ab}")' \
       'FetchContent_MakeAvailable(abseil-cpp)'
@@ -40,14 +41,18 @@ configures() {
   t_assert_contains "$(cmake_fixture_joined "${out}")" "$3"
 }
 
-# nominmax <WIN32 line>: each fake FuzzTest target's NOMINMAX define as name=value pairs.
-nominmax() {
-  cmake_fixture_output "$(fuzz_body "${TAG_0817}" "$(lts 20260817 0)" ON "$1"
-    printf '%s\n' 'foreach(_t fz_a fz_b)' '  get_target_property(_d ${_t} COMPILE_DEFINITIONS)' \
-      '  message(STATUS "DEF ${_t}=${_d}")' 'endforeach()' 'get_target_property(_d fz_i INTERFACE_COMPILE_DEFINITIONS)' \
-      'message(STATUS "DEF fz_i=${_d}")')" 2>&1 |
-    sed -n 's/^-- DEF \(.*\)$/\1/p' | paste -sd' ' -
+# target_values <cmake line> <target:PROPERTY>...: the fake trees under that line, then each target's property as target=value.
+target_values() {
+  local line="$1" pair
+  shift
+  cmake_fixture_output "$(fuzz_body "${TAG_0817}" "$(lts 20260817 0)" ON "${line}"
+    for pair in "$@"; do
+      printf '%s\n' "get_target_property(_v ${pair%%:*} ${pair#*:})" "message(STATUS \"VALUE ${pair%%:*}=\${_v}\")"
+    done)" 2>&1 | sed -n 's/^-- VALUE \(.*\)$/\1/p' | paste -sd' ' -
 }
+
+DEFINES=(fz_a:COMPILE_DEFINITIONS fz_b:COMPILE_DEFINITIONS fz_i:INTERFACE_COMPILE_DEFINITIONS)
+LINKS=(fz_a:LINK_LIBRARIES fz_b:LINK_LIBRARIES ab:LINK_LIBRARIES)
 
 t_case "cmake is here: the cases below configure a real project"
 t_assert_ok cmake --version
@@ -74,10 +79,20 @@ t_case "an Abseil nobody populated fails"
 configures 1 "$(fuzz_body "${TAG_0817}" "$(lts 20260817 0)" OFF)" "No populated FetchContent abseil-cpp"
 
 t_case "Windows: both compiled FuzzTest targets get NOMINMAX, the INTERFACE one nothing"
-t_assert_eq 'fz_a=NOMINMAX fz_b=NOMINMAX fz_i=_d-NOTFOUND' "$(nominmax 'set(WIN32 TRUE)')" \
+t_assert_eq 'fz_a=NOMINMAX fz_b=NOMINMAX fz_i=_v-NOTFOUND' "$(target_values 'set(WIN32 TRUE)' "${DEFINES[@]}")" \
   "a FuzzTest source includes windows.h before std::min"
 
 t_case "Linux: no FuzzTest target gets NOMINMAX"
-t_assert_eq 'fz_a=_d-NOTFOUND fz_b=_d-NOTFOUND fz_i=_d-NOTFOUND' "$(nominmax '')" "the define is for Windows only"
+t_assert_eq 'fz_a=_v-NOTFOUND fz_b=_v-NOTFOUND fz_i=_v-NOTFOUND' "$(target_values 'set(WIN32 FALSE)' "${DEFINES[@]}")" \
+  "the define is for Windows only"
+
+t_case "an ASan tree: every compiled FuzzTest and Abseil target takes the suite's ASan, a subdirectory's included"
+_asan=kataglyphis_fuzztest_asan
+t_assert_eq "fz_a=${_asan} fz_b=${_asan} ab=${_asan}" \
+  "$(target_values 'set(myproject_ENABLE_SANITIZER_ADDRESS ON)' "${LINKS[@]}")" "Abseil's containers change layout under ASan"
+
+t_case "a tree without ASan: no target links it"
+t_assert_eq 'fz_a=_v-NOTFOUND fz_b=_v-NOTFOUND ab=_v-NOTFOUND' "$(target_values '' "${LINKS[@]}")" \
+  "ASan is only for a tree that asked for it"
 
 t_summary

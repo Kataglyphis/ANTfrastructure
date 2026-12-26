@@ -169,6 +169,13 @@ _check_web_runtime() {
     pass "${label} web runtime valid (${n} verified .wasm in ${dir})"
   fi
 }
+# This smoke runs as root, so only the mode shows a web payload that locks the image's user out.
+_check_web_readable() {
+  local label="$1" dir="$2" locked
+  [ -d "${dir}" ] || return 0
+  locked="$(find "${dir}" ! -type l ! -perm -o=r -print -quit 2>/dev/null || true)"
+  if [ -n "${locked}" ]; then fail "${label}: only its owner can read ${locked}"; else pass "${label} is readable for every user"; fi
+}
 # node compiles every module's bytecode, catching corruption the magic check cannot; a rejection only WARNs.
 _web_wasm_node_compile() {
   local label="$1" dir="$2"
@@ -201,12 +208,15 @@ NODE_EOF
 
 _check_web_runtime "LiteRT.js"  /usr/local/lib/litert-web 4
 _web_wasm_node_compile "LiteRT.js" /usr/local/lib/litert-web
+_check_web_readable "LiteRT.js" /usr/local/lib/litert-web
 _check_web_runtime "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web 3
 _web_wasm_node_compile "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web
+_check_web_readable "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web
 # onnxruntime-web comes from the amd64 media build, so it is absent until that has run.
 echo "--- onnxruntime web (WASM/JS) ---"
 _check_web_runtime "onnxruntime-web" /usr/local/lib/onnxruntime-web 3
 _web_wasm_node_compile "onnxruntime-web" /usr/local/lib/onnxruntime-web
+_check_web_readable "onnxruntime-web" /usr/local/lib/onnxruntime-web
 
 # OpenCV: import and functional test
 echo "--- OpenCV ---"

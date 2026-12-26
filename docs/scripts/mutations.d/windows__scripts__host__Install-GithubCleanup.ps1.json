@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.github-cleanup-needs-login",
+  "target": "windows/scripts/host/Install-GithubCleanup.ps1",
+  "find": "if ($LASTEXITCODE -ne 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.GithubCleanup.Tests.ps1 -ResultFile logs/github-cleanup-mutation.json",
+  "why": "a task without a login fails unseen every morning"
+ },
+ {
+  "id": "host.github-cleanup-copies-its-import",
+  "target": "windows/scripts/host/Install-GithubCleanup.ps1",
+  "find": "foreach ($name in 'github_cleanup.py', 'develop_red.py') {",
+  "replace": "foreach ($name in @('github_cleanup.py')) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.GithubCleanup.Tests.ps1 -ResultFile logs/github-cleanup-mutation.json",
+  "why": "the copied script could not start outside a checkout"
+ }
+]

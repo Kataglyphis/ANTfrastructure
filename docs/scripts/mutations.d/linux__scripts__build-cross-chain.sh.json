@@ -294,5 +294,29 @@
   "replace": "  cross_no_push_android_pins || true",
   "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
   "why": "the runtime stage must fail, and say so, when the android pins cannot be threaded"
+ },
+ {
+  "id": "cross-build.runtime-pulls-no-parent",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  local -a helper_args\n  cross_stage_assemble_runtime_helper_args helper_args\n",
+  "replace": "  local -a helper_args\n  run \"${NERDCTL_BIN}\" pull \"$(cross_android_tag amd64)\"\n  cross_stage_assemble_runtime_helper_args helper_args\n",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "a local copy of the android image costs a download and tens of GB, and no build step reads it"
+ },
+ {
+  "id": "cross-build.resume-check-knows-the-end",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ancestry_assert_chain \"${FROM_STAGE}\" \"${TARGET_ARCHES}\" \"${TO_STAGE}\" \\\n",
+  "replace": "  ancestry_assert_chain \"${FROM_STAGE}\" \"${TARGET_ARCHES}\" \\\n",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "a run that ends before runtime reads no flutter image and must not be refused for it"
+ },
+ {
+  "id": "runtime-gates.chain-checks-the-switches",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_gates_check \"${TARGET_ARCHES}\" || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "the runtime lane reads it hours later; a typo must stop the chain at its start"
  }
 ]

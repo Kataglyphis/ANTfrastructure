@@ -53,10 +53,8 @@ ffmpeg_probe_compiler() {
 ffmpeg_append_cross_search_flags() {
     local -n _cmd_ref="$1"
     cross_build_is_active || return 0
-    local t="${CROSS_TARGET_TRIPLET:-}"
-    if [ -z "${t}" ] && command -v cross_target_triplet >/dev/null 2>&1; then
-        t="$(cross_target_triplet 2>/dev/null || true)"
-    fi
+    local t
+    t="${CROSS_TARGET_TRIPLET:-$(cross_target_triplet 2>/dev/null || true)}"
     _cmd_ref+=("-I/usr/include")
     if [ -n "${t}" ]; then
         [ -d "/usr/include/${t}" ] && _cmd_ref+=("-I/usr/include/${t}")

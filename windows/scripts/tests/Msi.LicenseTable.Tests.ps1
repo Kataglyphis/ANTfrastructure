@@ -39,17 +39,27 @@ function New-MsiLicenseTableFixture {
 
 Describe 'MSI license tables on a real database' {
     if ($IsWindows) {
-        It 'reads an actual MSI table, closes its handles and refuses ambiguous names' {
+        It 'finds the cabinet of each file and closes its handles' {
             Invoke-InTestDir { param($dir)
                 $msi = Join-Path $dir 'file table.msi'
                 New-MsiLicenseTableFixture -Path $msi
-                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICES.Z')
-                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICE~1.Z')
                 Assert-Equal 'cab1.cab::payloadA' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadA')
                 Assert-Equal 'cab2.cab::payloadC cab1.cab::payloadB' ((Get-MsiCabinetPattern -Path $msi -FileId 'payloadC', 'payloadB') -join ' ')
-                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'same.txt' } -MessagePattern 'matched 2 rows'
-                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'missing' } -MessagePattern 'matched 0 rows'
                 Rename-Item -LiteralPath $msi -NewName 'renamed.msi' -ErrorAction Stop
+            }
+        }
+
+        It 'reads a file name in the database code page' {
+            Invoke-InTestDir -Files @{ 'codepage.idt' = "`r`n`r`n1252`t_ForceCodepage`r`n" } { param($dir)
+                $msi = Join-Path $dir 'names.msi'; $name = "$([char]0xDC)berblick.txt"
+                New-MsiLicenseTableFixture -Path $msi
+                & (Get-Module WindowsMsiLicense.Common) { param($path, $folder, $body) Invoke-WithMsiLicenseDatabase -Path $path -Mode 1 -ArgumentList $folder -Body $body } $msi $dir {
+                    param($database, $folder)
+                    $null = $database.Import($folder, 'codepage.idt'); $null = $database.Commit()
+                }
+                Invoke-TestMsiStatement -Path $msi -Statement ('INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''named'', ''{0}'', 5)' -f $name)
+                $names = @(Get-MsiInstalledFileNames -Path $msi)
+                Assert-Equal '5 True' "$($names.Count) $($names -ccontains $name)"
             }
         }
 
@@ -64,34 +74,10 @@ Describe 'MSI license tables on a real database' {
             }
         }
 
-        It 'batches exact filename mappings across cabinets in one verifier call' {
-            Invoke-InTestDir { param($dir)
-                $msi = Join-Path $dir 'batch.msi'; $verifier = Join-Path $dir 'verifier.py'
-                $one = Join-Path $dir 'one'; $two = Join-Path $dir 'two'
-                New-MsiLicenseTableFixture -Path $msi
-                Set-Content -LiteralPath $one -Value 'first text'
-                Set-Content -LiteralPath $two -Value 'second text'
-                Set-Content -LiteralPath $verifier -Value "import sys; sys.exit(0 if len(sys.argv) == 6 and sys.argv[2] == '--require' and sys.argv[3].startswith('cab1.cab::payloadA=') and sys.argv[4] == '--require' and sys.argv[5].startswith('cab2.cab::payloadD=') else 9)"
-                $python = Get-TestPython
-                Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'same.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 2 rows'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'missing') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 0 rows'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'equal, nonzero counts'
-                Set-Content -LiteralPath $verifier -Value 'import sys; sys.exit(42)'
-                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'exit 42'
-                Rename-Item -LiteralPath $msi -NewName 'renamed-batch.msi' -ErrorAction Stop
-            }
-        }
-
         It 'compares texts that share one name, each by its installed path' {
             Invoke-InTestDir -Files ([ordered]@{ 'app/LICENSE' = 'project terms'; 'app/licenses/one@1.0/LICENSE' = 'first crate'; 'app/licenses/two@2.0/LICENSE' = 'second crate' }) { param($dir)
-                $app = Join-Path $dir 'app'; $msi = Join-Path $dir 'texts.msi'; $folders = [ordered]@{ APPDIR = 'TARGETDIR', 'Demo'; licenses = 'APPDIR', 'licenses' }
-                $items = @(@{ Id = 'f0'; Name = 'LICENSE'; Dir = 'APPDIR'; Source = Join-Path $app 'LICENSE' })
-                foreach ($crate in 'one@1.0', 'two@2.0') {
-                    $id = $crate.Substring(0, 3); $folders[$id] = 'licenses', $crate
-                    $items += @{ Id = "f$id"; Name = 'LICENSE'; Dir = $id; Source = Join-Path $app "licenses/$crate/LICENSE" }
-                }
-                New-TestMsi -Path $msi -Item $items -Directory $folders -Cabinet (New-TestMsiCabinet -Directory (Join-Path $dir 'cab') -Item $items)
+                $app = Join-Path $dir 'app'; $msi = Join-Path $dir 'texts.msi'
+                New-TestMsiFromFolder -Root $app -Path $msi
                 $texts = @{ LICENSE = Join-Path $app 'LICENSE'; licenses = Join-Path $app 'licenses' }
                 Assert-Match '3 declared license text' (Assert-PackageLicenses -Path $msi -Text $texts -MsiRoot APPDIR)
                 Assert-Throws { Assert-PackageLicenses -Path $msi -Text $texts } -MessagePattern "'LICENSE' matched 3 rows"

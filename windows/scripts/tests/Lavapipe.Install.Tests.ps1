@@ -158,8 +158,7 @@ Describe 'Install-Lavapipe: the loader-zip layout' {
                 $out = Join-Path $dir "out-$($case.Arch)"
                 Expand-VulkanRuntimeComponents -ZipPath $zip -Destination $out -BinPrefix $case.Prefix -BinNames @('vulkan-1.dll', 'vulkaninfo.exe')
                 Assert-Equal $case.Expect (Get-Content (Join-Path $out 'vulkan-1.dll') -Raw) "the $($case.Arch) loader won, never the other arch"
-                Assert-True (Test-Path (Join-Path $out 'vulkaninfo.exe')) "$($case.Arch) vulkaninfo extracted"
-                Assert-True (Test-Path (Join-Path $out 'VulkanRT-License.txt')) "$($case.Arch) licence extracted"
+                Assert-TestPathState -Root $out -Present 'vulkaninfo.exe', 'VulkanRT-License.txt'
             }
         }
     }

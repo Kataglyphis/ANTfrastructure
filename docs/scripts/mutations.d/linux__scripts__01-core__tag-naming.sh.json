@@ -110,5 +110,13 @@
   "replace": "_runtime_reject_artifact_mode() {\n  : \"${ARTIFACT_IMAGE_PREFIX}\"",
   "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
   "why": "Invalid modes must reject without first expanding an unrelated unset image prefix."
+ },
+ {
+  "id": "lib.tag-flutter-pin-own-name",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "  printf 'RUNTIME_FLUTTER_PIN_%s'",
+  "replace": "  printf 'RUNTIME_ANDROID_PIN_%s'",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "under android's name the flutter digest would replace the android pin of the same arch"
  }
 ]

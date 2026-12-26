@@ -149,6 +149,24 @@ class TinyGenaiModel(unittest.TestCase):
         concat_axes = [[(text(a, 1), get(a, 3)) for a in get(n, 5)] for n in get(self.graph, 1)][3:]
         self.assertEqual([[("axis", [2])], [("axis", [2])]], concat_axes)
 
+    def test_a_shared_buffer_model_hands_its_fixed_size_cache_through(self) -> None:
+        shared = pathlib.Path(self.tmp.name) / "shared"
+        self.assertEqual(self.oracle, self.gen.write(shared, shared_buffer=True))
+        (graph,) = get((shared / "model.onnx").read_bytes(), 7)
+        nodes = [(text(n, 4), [v.decode() for v in get(n, 1)], text(n, 2)) for n in get(graph, 1)]
+        self.assertEqual([
+            ("Gather", ["successor_logits", "input_ids"], "logits"),
+            ("Identity", ["past_key_values.0.key"], "present.0.key"),
+            ("Identity", ["past_key_values.0.value"], "present.0.value"),
+        ], nodes)
+        # Present must have the past's size: DirectML writes both into one buffer.
+        types = {text(v, 1): get(v, 2) for v in [*get(graph, 11), *get(graph, 12)]}
+        for name in ("key", "value"):
+            self.assertEqual(types[f"past_key_values.0.{name}"], types[f"present.0.{name}"])
+        search = json.loads((shared / "genai_config.json").read_text(encoding="utf-8"))["search"]
+        self.assertIs(True, search["past_present_share_buffer"])
+        self.assertIs(False, self.config("genai_config.json")["search"]["past_present_share_buffer"])
+
     def test_the_config_names_the_graph_inputs_and_outputs(self) -> None:
         inputs = [text(v, 1) for v in get(self.graph, 11)]
         outputs = [text(v, 1) for v in get(self.graph, 12)]
@@ -192,12 +210,17 @@ class TinyGenaiModel(unittest.TestCase):
     def test_the_check_mode_reports_its_verdict(self) -> None:
         run = subprocess.run([sys.executable, "-I", str(GENERATOR), "--out", str(self.out), "--check"],
                              capture_output=True, text=True, check=False)
-        if importlib.util.find_spec("onnxruntime_genai") is None:
-            self.assertEqual(2, run.returncode, run.stderr)
-            self.assertIn("TINY-GENAI NO-GENAI", run.stderr)
-        else:
-            self.assertEqual(0, run.returncode, run.stderr)
-            self.assertIn("TINY-GENAI OK: 'abc' -> 'defg'", run.stdout)
+        shared = subprocess.run([sys.executable, "-I", str(GENERATOR), "--out", str(self.out), "--shared-buffer", "--check"],
+                                capture_output=True, text=True, check=False)
+        search = self.config("genai_config.json")["search"]
+        self.assertIs(True, search["past_present_share_buffer"], "the option reached the config")
+        for ran in (run, shared):
+            if importlib.util.find_spec("onnxruntime_genai") is None:
+                self.assertEqual(2, ran.returncode, ran.stderr)
+                self.assertIn("TINY-GENAI NO-GENAI", ran.stderr)
+            else:
+                self.assertEqual(0, ran.returncode, ran.stderr)
+                self.assertIn("TINY-GENAI OK: 'abc' -> 'defg'", ran.stdout)
 
     def test_a_host_without_genai_refuses_the_check(self) -> None:
         # The child blocks the import itself, so this branch runs wherever GenAI is installed, too.

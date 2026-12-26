@@ -14,6 +14,10 @@ explicit user index, and do not change vendor-neutral DirectML or CPU selection.
 The API does not validate that the chosen adapter can execute a particular
 model; a real DirectML inference profile is still required.
 
+Python programs use `shared/python/dxgi_adapters.py`. Its `physical_adapter` follows the same
+rule for the vendors the caller allows, and `windows/scripts/diagnostics/verify-dxgi-adapter.py`
+checks one index with it.
+
 `tests/dxgi_adapter_test.c` exercises the selection with a supplied enumerator;
 for example, in a MinGW environment:
 

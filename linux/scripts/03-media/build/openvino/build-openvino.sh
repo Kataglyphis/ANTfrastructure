@@ -25,15 +25,12 @@ openvino_fetch() {
 
 # Configure, build and install; the launcher pin is asserted after configure, as every chain CMake build does.
 openvino_compile() {
-  local src="$1" build="$2" launcher
+  local src="$1" build="$2"
+  # shellcheck disable=SC2034  # filled and read by name
   local -a args=()
   openvino_cmake_args "${src}" "${build}" "${OPENVINO_PREFIX}" args
-  append_cmake_cache_linker_args args || return $?
-  launcher="${CMAKE_COMPILER_CACHE_PIN:-}"
-  if cross_build_is_active; then append_cmake_cross_args args; fi
   info ">>> OpenVINO ${OPENVINO_VERSION} ($(openvino_commit_pin | cut -c1-12)): ${NPROC} jobs into ${OPENVINO_PREFIX}"
-  cmake "${args[@]}"
-  cmake_assert_compiler_cache_pin "${build}" "${launcher}"
+  cmake_configure_cached "${build}" args
   cmake --build "${build}" --parallel "${NPROC}"
   rm -rf "${OPENVINO_PREFIX}"
   cmake --install "${build}"

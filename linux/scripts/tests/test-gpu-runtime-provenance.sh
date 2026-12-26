@@ -98,9 +98,9 @@ printf '%s\n' '#!/usr/bin/env bash' \
   "printf 'installed\\tlibcudnn9\\t9.29.0.40-1\\tamd64\\t\\t\\tcudatools <cudatools@nvidia.com>\\n'" \
   "printf 'installed\\tnv-tensorrt-local-repo\\t1.0-1\\tamd64\\t\\t\\tcudatools <cudatools@nvidia.com>\\n'" \
   "printf 'installed\\tzlib1g\\t1:1.3\\tamd64\\tzlib\\t1:1.3\\tUbuntu Developers <x@lists.ubuntu.com>\\n'" > "${S}/dpkg-query"
-printf '%s\n' '#!/usr/bin/env bash' '[ "$2" = libcudnn9:amd64=9.29.0.40-1 ] || exit 0' \
-  'printf "Package: libcudnn9\nVersion: 9.29.0.40-1\nSHA256: %s\n\nPackage: libcudnn9\nVersion: 9.29.0.40-1\nSHA256: %s\n" "${FIRST}" "${SECOND:-${FIRST}}"' \
-  'printf "\nPackage: libcudnn9\nVersion: 9.0.0-1\nSHA256: %064d\n" 0' > "${S}/apt-cache"
+printf '%s\n' '#!/usr/bin/env bash' "echo call >> '${WORK}/apt-cache-calls'" 'case " $* " in *" libcudnn9:amd64=9.29.0.40-1 "*) ;; *) exit 0 ;; esac' \
+  'p() { printf "Package: libcudnn9\nVersion: %s\nArchitecture: %s\nSHA256: %s\n\n" "$@"; }' \
+  'p 9.29.0.40-1 amd64 "${FIRST}"; p 9.29.0.40-1 amd64 "${SECOND:-${FIRST}}"; p 9.0.0-1 amd64 "$(printf %064d 0)"; p 9.29.0.40-1 arm64 "$(printf %064d 1)"' > "${S}/apt-cache"
 printf '%s\n' '#!/usr/bin/env bash' 'case "$3" in Package) echo nv-tensorrt-local-repo ;; Version) echo 1.0-1 ;; Architecture) echo amd64 ;; esac' > "${S}/dpkg-deb"
 chmod +x "${S}/dpkg-query" "${S}/apt-cache" "${S}/dpkg-deb"
 printf b > "${WORK}/local-repo.deb"
@@ -110,6 +110,7 @@ t_assert_contains "$(_debs --deb "${WORK}/local-repo.deb")" "GPU-DEBS nvidia: 2 
 t_assert_contains "$(cat "${T}")" $'libcudnn9\t9.29.0.40-1\tamd64\t'"${SHA_A}"$'\tapt-index'
 t_assert_contains "$(cat "${T}")" $'nv-tensorrt-local-repo\t1.0-1\tamd64\t'"${SHA_B}"$'\tstaged-file'
 t_assert_eq 0 "$(grep -c zlib1g "${T}")" "an Ubuntu package is not the vendor's"
+t_assert_eq 1 "$(wc -l < "${WORK}/apt-cache-calls" | tr -d ' ')" "one apt start for all packages: AMD's 264 took 7 minutes one by one"
 t_assert_contains "$(_debs --deb "${WORK}/absent.deb")" "GPU-DEBS FAIL: no .deb hash for 1 nvidia package(s): nv-tensorrt-local-repo 1.0-1"
 t_assert_contains "$(SECOND="${SHA_B}" _debs --deb "${WORK}/local-repo.deb")" "the apt indexes list 2 different .deb hashes"
 t_assert_contains "$(V=amd _debs)" "GPU-DEBS FAIL: no installed amd package"
@@ -119,6 +120,8 @@ for f in nvidia amd; do
   t_assert_contains "$(tr -d '\r' < "${TESTS_DIR}/../../Dockerfile.${f}")" "--mount=type=bind,source=linux/scripts/06-packaging/gpu_vendor_debs.py,target=/tmp/gpu_vendor_debs.py,ro"
   t_assert_contains "$(tr -d '\r' < "${TESTS_DIR}/../../Dockerfile.${f}")" "python3 -I /tmp/gpu_vendor_debs.py ${f}"
 done
+t_assert_contains "$(tr -d '\r' < "${TESTS_DIR}/../../Dockerfile.amd")" "setup-rocm-repo.sh python3 -I /tmp/gpu_vendor_debs.py amd" \
+  "a record after the script finds no AMD index: the script removes the sources"
 
 t_case "the probe re-hashes the shipped record, and the verdict passes it"
 p="$(_probe "${I}")"

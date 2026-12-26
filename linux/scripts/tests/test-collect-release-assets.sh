@@ -298,6 +298,18 @@ mkdir -p "${work}/none/x"
 t_assert_fails ox_run ox-4 "${work}/none" "${work}/ox-r4"
 t_assert_contains "$(log ox-4)" "no packages under"
 
+zip_case "zip: ROOT/NAME puts the whole folder under ROOT, {version} filled in, and copies nothing"
+mkdir -p "${work}/zr/app-windows-x64/data"
+printf 'exe' > "${work}/zr/app-windows-x64/app.exe"
+printf 'so' > "${work}/zr/app-windows-x64/data/app.so"
+t_assert_ok collect zr-1 --version 1.2.3 --zip 'app-windows-*=app-{version}/app-{version}-{arch}.zip' "${work}/zr" "${work}/zr-out"
+t_assert_eq "app-1.2.3/ app-1.2.3/app.exe app-1.2.3/data/ app-1.2.3/data/app.so" \
+  "$(unzip -Z1 "${work}/zr-out/app-1.2.3-x64.zip" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+t_assert_fails collect zr-2 --zip 'app-windows-*=a/b/app.zip' "${work}/zr" "${work}/zr-out2"
+t_assert_contains "$(log zr-2)" "not a file name"
+t_assert_fails collect zr-3 --zip 'app-windows-*=/app.zip' "${work}/zr" "${work}/zr-out3"
+t_assert_contains "$(log zr-3)" "not a file name"
+
 zip_case "zip: two folders zipped under one name fail rather than merge"
 mkdir -p "${work}/zz/app-windows-x64" "${work}/zz/app-windows-arm64"
 printf 'a' > "${work}/zz/app-windows-x64/a.exe"
@@ -579,8 +591,11 @@ t_assert_contains "${publish}" "publish-github-release.sh"
 t_assert_contains "${publish}" '[ "${GITHUB_REF}" = refs/heads/main ] ||'
 t_assert_contains "${publish}" "collect-release-assets.sh"
 t_assert_contains "${publish}" 'lone=(--lone-upload "${ARTIFACTS}")'
-t_assert_contains "${publish}" 'if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi'
+t_assert_eq 2 "$(grep -cF 'if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi' <<<"${publish}")" "the preview and the release both go without files"
 t_assert_eq 2 "$(grep -c 'if: ${{ !inputs.source-only }}' <<<"${publish}")" "a source-only release downloads and collects nothing"
+t_assert_contains "${check}" '--notes-template "${NOTES_TEMPLATE}" --check'
+t_assert_contains "${publish}" '--notes-template "${NOTES_TEMPLATE}" "${files[@]}"'
+t_assert_contains "${publish}" '--notes-template "${NOTES_TEMPLATE}" --notes-only "${files[@]}"'
 t_assert_eq 0 "$(grep -c 'continue-on-error' "${WORKFLOW}")" "a release step that may fail is a release that silently stops"
 
 t_summary

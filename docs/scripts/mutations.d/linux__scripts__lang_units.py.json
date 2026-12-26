@@ -18,24 +18,24 @@
  {
   "id": "scanner-extras.dart-interpolation",
   "target": "linux/scripts/lang_units.py",
-  "find": "        elif text.startswith(\"${\", k):\n            k = _interp_end(text, k + 2)",
-  "replace": "        elif False:\n            k = _interp_end(text, k + 2)",
+  "find": "        elif text.startswith(\"${\", k):\n            k = _interp_end(text, k + 2, inner)",
+  "replace": "        elif False:\n            k = _interp_end(text, k + 2, inner)",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "quotes nested in a Dart ${} interpolation must not end the outer string"
  },
  {
   "id": "scanner-extras.dart-getter",
   "target": "linux/scripts/lang_units.py",
-  "find": "    return (m.group(1), m.start(1)) if m else c_like_name(header)",
-  "replace": "    return c_like_name(header)",
+  "find": "\"dart\": lambda h: _name_by(GETTER, h)",
+  "replace": "\"dart\": c_like_name",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "a Dart getter body has no parameter list but is still a function"
  },
  {
   "id": "scanner-extras.cpp-member-init",
   "target": "linux/scripts/lang_units.py",
-  "find": "\"c-cpp\": _c_member_init}",
-  "replace": "\"c-cpp\": lambda _h: False}",
+  "find": "\"c-cpp\": _c_member_init,",
+  "replace": "\"c-cpp\": lambda _h: False,",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "a brace member initialiser must not be taken for the constructor body"
  },
@@ -114,8 +114,8 @@
  {
   "id": "scanner-extras.strings-masked-drops-comments",
   "target": "linux/scripts/lang_units.py",
-  "find": "        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(\" \", span))",
-  "replace": "        out.append(_NOT_BLANK.sub(\" \", span))",
+  "find": "        out.append(span if keep_comments and m.lastgroup in COMMENTS else stub",
+  "replace": "        out.append(stub",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "a NOLINT or ignore comment must survive the string mask"
  },
@@ -126,5 +126,69 @@
   "replace": "            if True:\n                _blank_span(lines, tok.start, tok.end, \"\")",
   "test": "bash linux/scripts/tests/test-lang-units.sh",
   "why": "a Python noqa comment must survive the string mask"
+ },
+ {
+  "id": "scanner-extras.javascript-regex",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"jre\": lambda t, m: _char_end(t, m, _JS_REGEX),",
+  "replace": "    \"jre\": lambda t, m: m.end(),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a brace in a JavaScript regex must stay blank"
+ },
+ {
+  "id": "scanner-extras.javascript-division",
+  "target": "linux/scripts/lang_units.py",
+  "find": "(?:(?<=[=(,:;!&|?{}\\[\\n])|(?<=\\breturn))[ \\t]*/(?![/*])",
+  "replace": "[ \\t]*/(?![/*])",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a slash after a value divides; read as a regex it swallows the string behind it"
+ },
+ {
+  "id": "scanner-extras.javascript-template",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"tmpl\": lambda t, m: _interpolated_end(t, m, True, _JS_INNER),",
+  "replace": "    \"tmpl\": lambda t, m: _quoted_end(t, m.end(), \"`\", True),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a template nested in a JavaScript ${} interpolation must not end the outer one"
+ },
+ {
+  "id": "scanner-extras.javascript-assigned-name",
+  "target": "linux/scripts/lang_units.py",
+  "find": "\"javascript\": lambda h: _name_by(JS_ASSIGNED, h)",
+  "replace": "\"javascript\": c_like_name",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "an arrow function has its name before the parameter list"
+ },
+ {
+  "id": "scanner-extras.cmake-bracket-argument",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"cmraw\": lambda t, m: _raw_end(t, m.end(), \"]\" + m.group(\"depth\") + \"]\"),",
+  "replace": "    \"cmraw\": lambda t, m: _raw_end(t, m.end(), \"]]\"),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a CMake bracket argument ends only at a bracket of its own length"
+ },
+ {
+  "id": "scanner-extras.cmake-escaped-quote",
+  "target": "linux/scripts/lang_units.py",
+  "find": "r'|(?P<cmesc>\\\\.)|(?P<rstr>\")')",
+  "replace": "r'|(?P<cmesc>\\\\\\\\)|(?P<rstr>\")')",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "an escaped quote outside a CMake string opens none"
+ },
+ {
+  "id": "scanner-extras.mask-quotes",
+  "target": "linux/scripts/lang_units.py",
+  "find": "stub = '\"\"' if quotes and",
+  "replace": "stub = '\"\"' if False and",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "without a token for its literals a call with two texts looks like a call with none"
+ },
+ {
+  "id": "scanner-extras.chunks-cut-at-comments",
+  "target": "linux/scripts/lang_units.py",
+  "find": "        if loose and (row in spans or not raw[row - 1].strip()):",
+  "replace": "        if loose and (row in spans or not lines[row - 1].strip()):",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a comment line inside a block must not cut it in two"
  }
 ]

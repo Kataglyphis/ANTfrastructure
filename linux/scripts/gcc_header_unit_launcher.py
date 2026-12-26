@@ -158,11 +158,28 @@ def read_listing(path: str) -> dict[str, str]:
         return dict(line.split(" ", 1) for line in handle.read().splitlines() if line)
 
 
-def write_listing(path: str, units: Mapping[str, str]) -> None:
+def header_state(headers: list[tuple[str, str, str]]) -> str:
+    """The map's entries and each header's own bytes; units are reused only while this text is the same."""
+    lines = []
+    for name, header, kind in headers:
+        with open(header, "rb") as handle:
+            lines.append(f"{hashlib.file_digest(handle, 'sha256').hexdigest()} {kind} {name} {header}\n")
+    return "".join(lines)
+
+
+def read_text_or_empty(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return ""
+
+
+def write_text(path: str, text: str) -> None:
     # Written under a temporary name, so a cut-short write never reads as a finished set.
     temp = f"{path}.tmp"
     with open(temp, "w", encoding="utf-8") as handle:
-        handle.write(unit_lines(units))
+        handle.write(text)
     os.replace(temp, path)
 
 
@@ -185,17 +202,17 @@ def locked(path: str) -> Generator[None]:
 def header_units(
     root: str, prefix: list[str], compiler: str, flags: list[str], headers: list[tuple[str, str, str]]
 ) -> dict[str, str]:
-    """Build this flag set's header units once; return {header path: gcm path}."""
+    """Build this flag set's header units, again when a header or the map changes; return {header path: gcm path}."""
     unit_dir = os.path.join(root, flags_key(flags))
     os.makedirs(unit_dir, exist_ok=True)
-    listing = os.path.join(unit_dir, "built.txt")
+    listing, state_file = os.path.join(unit_dir, "built.txt"), os.path.join(unit_dir, "headers.txt")
     with locked(os.path.join(unit_dir, ".lock")):
-        if os.path.exists(listing):
-            built = read_listing(listing)
-            # A map change with the same flags must not reuse units built for the old map.
-            if list(built) == [header for _, header, _ in headers]:
-                return built
-        built = {}
+        state = header_state(headers)
+        if os.path.exists(listing) and read_text_or_empty(state_file) == state:
+            return read_listing(listing)
+        if os.path.exists(state_file):
+            os.unlink(state_file)
+        built: dict[str, str] = {}
         for index, (name, header, kind) in enumerate(headers):
             gcm = os.path.join(unit_dir, "gcm.cache", header.lstrip("/") + ".gcm")
             os.makedirs(os.path.dirname(gcm), exist_ok=True)
@@ -210,7 +227,9 @@ def header_units(
             if not os.path.exists(gcm):
                 raise LauncherError(f"header unit {name} wrote no module file at {gcm}")
             built[header] = gcm
-        write_listing(listing, built)
+        write_text(listing, unit_lines(built))
+        # Last: a set whose build stopped halfway has no state and is built again.
+        write_text(state_file, state)
         return built
 
 

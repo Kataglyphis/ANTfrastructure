@@ -6,7 +6,6 @@
 # PYTHON_ORT_PROVIDER_WHEEL_API=1
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'WindowsOrtProvenance.Common.psm1') -DisableNameChecking -ErrorAction Stop
-Import-Module (Join-Path $PSScriptRoot 'WindowsMsiLicense.Common.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'WindowsPythonWheel.Common.psm1') -DisableNameChecking -ErrorAction Stop
 
 function Get-OrtWheelEntry {
@@ -157,33 +156,4 @@ function Resolve-PythonOrtLicenses {
     return $dir
 }
 
-function Get-OrtLicensePackageMember {
-    param([string]$Format, [string]$WixPath, [string]$ArchivePrefix, [string]$ArchiveDirectory, [string]$Name, [string]$Source)
-    switch ($Format) {
-        'msi' {
-            if (-not $WixPath) { throw 'WiX source is required for MSI license mapping' }
-            return Get-WixSourceFileId -WixPath $WixPath -SourcePath $Source
-        }
-        'archive' { return (@($ArchivePrefix.Trim('/'), $ArchiveDirectory.Trim('/'), $Name) | Where-Object { $_ }) -join '/' }
-        default { throw "unsupported ORT license package format: $Format" }
-    }
-}
-
-function Assert-OrtWheelLicensesInPackage {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$LicenseDirectory,
-        [Parameter(Mandatory)][ValidateSet('archive', 'msi')][string]$Format,
-        [string]$WixPath = '',
-        [string]$ArchivePrefix = '',
-        [string]$ArchiveDirectory = 'licenses/onnxruntime'
-    )
-    foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {
-        $source = Join-Path $LicenseDirectory $name
-        $member = Get-OrtLicensePackageMember -Format $Format -WixPath $WixPath -ArchivePrefix $ArchivePrefix -ArchiveDirectory $ArchiveDirectory -Name $name -Source $source
-        Assert-PackageLicense -Path $Path -Pattern $member -LicensePath $source
-    }
-}
-
-Export-ModuleMember -Function Get-OrtWheelLicenseTexts, Copy-OrtWheelLicenses, Resolve-PythonOrtLicenses, Assert-OrtWheelLicensesInDirectory, Assert-OrtWheelLicensesInPackage
+Export-ModuleMember -Function Get-OrtWheelLicenseTexts, Copy-OrtWheelLicenses, Resolve-PythonOrtLicenses, Assert-OrtWheelLicensesInDirectory

@@ -126,18 +126,14 @@ path, because that is the sentence someone will paste into a search.
 `_consumer_contract_exempt` is a `<arch>:<row>` table, same contract as
 `_parity_exempt`: listed means reviewed, and an arm that **stops** applying fails
 so the table cannot rot in place. Each arm is re-checked by **its own** probe
-fact, named by `_consumer_exempt_fact`; `yes` is `STALE` and names the arm for
-deletion, a missing fact is `NOFACT` and never a grant.
-
-Fourteen arms. The first two were measured on the image shipped 2026-09-05 rather
-than argued from the build graph, the next three on the CON50 proof images of 2026-10-01:
+fact, named by `_consumer_exempt_fact`. `yes`, or a count above zero, is `STALE` and
+names the arm for deletion. A missing fact is `NOFACT`, never a grant.
 
 | arm | rot fact | what the image reports |
 |---|---|---|
-| `dart-tool` | `flutter-sdk` | `packages/flutter_tools/.dart_tool` must exist and be writable. The riscv64 flutter stage creates it, owned by the runtime uid, so riscv64 is checked, not exempt |
-| `appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
-| `flatpak-runtimes` | `flutter-sdk` | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
-| `appimage-runtime` | `flutter-sdk` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
+| `riscv64:appimagetool` | `appimagetool-readable` | no `appimagetool` on `PATH` at all — `packaging-deps.sh`'s asset table covers x86_64/aarch64/armhf/i686 and refuses the rest |
+| `riscv64:flatpak-runtimes` | `flatpak-runtimes`, a count | no refs: Flathub builds the freedesktop runtimes for x86_64 and aarch64 only, and the installer skips every other arch |
+| `riscv64:appimage-runtime` | `appimage-runtime` | no runtime: it is carved out of `appimagetool`, which riscv64 does not have |
 | `riscv64:chrome` | `chrome` | `CHROME_EXECUTABLE` is empty: Chrome for Testing publishes `linux64` and `linux-arm64` only |
 | `arm64:android-emulator` | `android-emulator` | no `$ANDROID_HOME/emulator`: Google publishes the Linux emulator for x86_64 hosts only |
 | `riscv64:android-emulator` | `android-emulator` | as on arm64 |
@@ -147,19 +143,12 @@ than argued from the build graph, the next three on the CON50 proof images of 20
 | `arm64:flet-build`, `riscv64:flet-build` | `flet-build-present` | no `flet-build`: Flet's Android build needs the amd64-only SDK ([below](#flet-builds-android-apks-offline)) |
 | `riscv64:esp32` | `esp32-present` | no `$ESP32_ENV`: esp-rs publishes Xtensa toolchains for x86_64 and aarch64 Linux only ([below](#the-esp32-s3-firmware-toolchains)) |
 
-**Open gap (2026-09-25):** the `flatpak-runtimes` and `appimage-runtime` arms are re-checked by `flutter-sdk`,
-another row's fact, because `_consumer_exempt_fact` maps every row but
-`appimagetool` to it. A riscv64 image that gained Flatpak runtimes or an AppImage
-runtime would still read `EXEMPT`, which is the rot the next paragraph describes.
+Never re-check an arm by another row's fact. It then reads `EXEMPT` after its own tool
+arrived, and `STALE` as soon as the other row's does.
 
-`flutter-owner` was an arm too and is gone. The same probe measures
-`find /opt/flutter ! -uid 1001` as **0** on riscv64, which is the row *passing*,
-not a row to skip: the riscv64 SDK is handed to the runtime uid.
-Exempting it also hid the defect the row exists for — a root-written SDK would
-have read as a documented exception on that arch. Until 2026-09-05 the
-`appimagetool` arm was re-checked with `FACT flutter-sdk`, i.e. by another row's
-fact, so a riscv64 appimagetool could never have been noticed; that is what
-`_consumer_exempt_fact` fixes.
+riscv64's Flutter SDK and Flet client have no arm: both must ship. So `dart-tool`,
+`flutter-owner` and `flet-client` are graded there as on every arch. An arm would hide a
+missing SDK, and one that root wrote.
 
 The Android SDK is not exempt anywhere. `:latest-android`'s smoke asserts the
 `android-sdk` prefix. The row is *skipped*, not exempted, only when the
@@ -512,11 +501,12 @@ nerdctl run --rm --user root -v "$PWD":/workspace -w /workspace \
 - For Flutter, set `TAR_OPTIONS=--no-same-owner`; Flutter's SDK unpacks fail on
   ownership otherwise.
 - The lint gates run outside the image, with the flags of the repository's
-  `lint-gates.yml`: `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD" --ratchets`.
+  [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) or, without one, of its
+  `lint-gates.yml`:
+  `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh "$PWD"`.
 - Not the cross images: `:cross-android-*` carry an `llvm-ar` that does not
   load; a C++ build there fails before it starts.
-- Only GitHub closes an issue: a `develop` run on GitHub is what closes a
-  develop-red issue; a local run does not.
+- Only a `develop` run on GitHub closes a develop-red issue; a local run does not.
 
 ## Two things worth knowing before you configure a lane
 
@@ -625,7 +615,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
 | `free-threaded-python` | every `3.15t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
-| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
+| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, psutil and pyyaml under QEMU: 108 min of a 6 h job |
 | `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
@@ -738,7 +728,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE from `x86_64-w64-mingw32-gcc` and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android prerequisites: libpython and PyO3 config per ABI, Rust Android targets, writable caches, template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
-| `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
+| `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION`; on riscv64 `FLUTTER_RISCV64_MAIN_COMMIT` | all |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
@@ -844,7 +834,7 @@ every `frontend` requirement is marked off riscv64 by the app's pyproject, so
 APP-PARITY records the absences and VENV-SET leaves the extra out of riscv64's contract.
 
 The clients come from the image too: `FLET_VIEW_PATH` and `FLET_WEB_PATH` name the ones built
-on `FLUTTER_VERSION` ([below](#flets-desktop-and-web-client)), so flet_desktop downloads nothing.
+on its Flutter ([below](#flets-desktop-and-web-client)), so flet_desktop downloads nothing.
 
 ### The dartdoc guide renderer's parser
 
@@ -913,8 +903,8 @@ own error, so a missing tool never reads as a missing fact. No arch is exempt.
 
 ### The riscv64 uv cache seed
 
-PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, line-profiler,
-psutil or pyyaml, and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
+PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, psutil or pyyaml,
+and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
 every run's `uv sync --extra test`: 108 min of a 6 h job, numpy alone 107 min
 (2026-10-07). The image ships the result instead (CON83), for the GIL and the
 free-threaded leg (CON110).
@@ -1312,6 +1302,16 @@ the name `CUDAExecutionProvider` once per process before it creates a session
 (`Ort::Env::RegisterExecutionProviderLibrary`; in Rust `Environment::register_ep_library`, `ort` 2.0.0-rc.15);
 the legacy `OrtSessionOptionsAppendExecutionProvider_CUDA` bridge is gone with `GetProvider`.
 
+The shared C++ helper names it `ort_plugins::cuda`, the Rust one `CUDA`. It has no root variable, so they look
+beside the ONNX Runtime that the process loaded. The Python helper does not name it, because the wheel registers it.
+[`ort-plugins.json`](../shared/contracts/ort-plugins.json) holds name, root variable and file of each plugin a
+helper names, and each helper's test compares its rows with it.
+
+Device index N is the card that CUDA counts as N. The plugin lists the cards in the system's order, takes the card
+from the chosen device and ignores the option `device_id`. CUDA's number is `cuda_device_id` in the device's
+metadata: the C++ registry picks by it, and a Rust adapter sorts its devices by it. This is read in ORT 1.31.1's
+source, not run with two cards.
+
 ## NVIDIA's plugin TensorRT EP
 
 `:latest-nvidia` ships NVIDIA's standalone TensorRT plugin EP
@@ -1416,9 +1416,9 @@ Why and how it is built:
 [linux-accelerator-images.md](linux-accelerator-images.md#amds-plugin-migraphx-ep); the move per consumer is
 BACKLOG CON231 step 2.
 
-The shared Python owner is `shared/python/ort_plugin_eps.py`, declared as the exact
-`ort-plugin-registration-python` asset. Give its consumer-manifest row a path inside
-the installed application package, then import that copy. The runtime-binding protocol
+The shared Python owner is `shared/python/ort_plugin_eps.py`. An installed package has no
+submodule, so the consumer's build copies the module into it, as OrchestrANT's `setup.py`
+does. The runtime-binding protocol
 keeps its library argument positional-only and marks the unused declaration with an
 underscore prefix, so strict dead-code checks can grade the shared copy without an exception.
 `register_plugin_library` uses the supplied ORT binding, not an implicit import; only a successful native call
@@ -1435,21 +1435,17 @@ provider list overrides providers already attached through session options. The
 warns about this precedence. MIGraphX registration itself queries HIP devices, so a
 GPU-less CPU path must not claim successful registration merely from module presence.
 
-The native owner is `shared/native/ort_plugin_eps.hpp`, the exact
-`ort-plugin-registration-native` asset. Include the owning runtime's C API header and
+The native owner is `shared/native/ort_plugin_eps.hpp`, behind
+[one CMake target](../shared/native/README.md#using-them). Include the owning runtime's C API header and
 instantiate `PluginRegistry<OrtApi>` with that API table and its `OrtEnv`. Every caller
 of the same environment shares one registry; retain both API and environment for its
 whole lifetime. Keep session ownership alive until before that environment is released.
-It returns failure text and consumes failed statuses instead of entering aborting
+It returns UTF-8 failure text and consumes failed statuses instead of entering aborting
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
-core from an address in that supplied API, then finds a bundled module beside it;
+core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
-still wins. Missing optional modules and dangling bundle links remain distinct; fallback
-compares the queried file-status enum, allowing exact mirrors under conservative consumer
-filesystem guards. Registration and V2 attachment
-are separate from session creation and real operator placement. The compiled fake API
-suite proves policy, and a real-header object checks signatures; neither proves a new
-runtime image, packaged inference or Windows loading.
+still wins. Missing optional modules and dangling bundle links remain distinct. Registration and V2 attachment
+are separate from session creation and real operator placement.
 
 An append that must coexist with another library's registration can pass `true` as
 the final `reuse_existing` argument to `append_provider`. The default append and
@@ -1458,16 +1454,10 @@ the module and any registry-owned name/path binding first, then attaches the sel
 matching device already offered by the same environment without registering twice.
 Enumeration and append failures remain fatal. Such devices do not enter
 `registered_libraries()`: reuse neither authenticates the external factory's module
-nor proves inference, and it does not coordinate external unregistration.
+nor proves inference.
 
 `test-ort-plugin-native-mutation-controls.sh` compiles and links every external-device
-mutation before requiring a policy assertion or a lower independent check count.
-Compiler warnings, link failures, crashes and malformed reports cannot satisfy that
-control. Its own negative controls reject those outcomes and an unchanged passing
-fixture. The ordinary native suite stays separate so a failing compiler cannot mask
-a registration-policy test; both suites share the fixture compiler and result parser.
-Object compilation and linking are separate, allowing the supplied compiler cache
-to store compilation results. These fake API fixtures do not prove ORT ABI or GPU use.
+mutation before it requires a failed check, so a mutant that does not build proves nothing.
 
 The Rust policy owner is `shared/rust/ort_plugin_eps.rs`, the exact
 `ort-plugin-registration-rust` asset. Its adapter receives the owning environment, returns
@@ -1479,9 +1469,7 @@ environment and never replace a successfully registered name with another canoni
 `append_provider_reusing_external` attaches a device another library of the process already
 registered, as the native helper's `reuse_existing` does. It never records that registration as
 its own and keeps an enumeration failure an error; ordinary `append_provider` always registers.
-The prepared OxidANT adapter holds a weak environment reference and resolves its bundled module
-beside the actual loaded C API owner. Its fake-adapter tests prove policy/concurrency only;
-actual crate compilation, runtime teardown and finished-package inference remain separate checks.
+OxidANT's adapter is `crates/inference/src/ort_plugin.rs`.
 
 `shared/rust/loaded_module.rs` resolves a symbol's owning loaded file on Linux and Windows. Linux preserves filename bytes and spaces, prefers the kernel mapping link and refuses ambiguous escaped newlines in its text fallback. This locates a path; it neither authenticates mapped bytes nor retains a module lifetime. The Dart fixture loads the library relatively, changes cwd, and independently rejects an expected path naming a different existing module.
 
@@ -1504,13 +1492,14 @@ installed-bridge, package or hardware acceptance. Details and the original negat
 Repeated registration never silently changes the path behind a name. The helper
 coordinates its own calls only; it does not coordinate external unregistration.
 Fake-binding and shared-copy tests prove these policies, not native ABI compatibility,
-a working driver, operator placement or packaged inference. The consumer integrations
-and hardware profile criteria above remain required.
+a working driver, operator placement or packaged inference.
 
 ### Which module a package loads
 
 The three shared helpers look for the module in one order. A native package that registers the
-plugin with code of its own keeps the same order:
+plugin with code of its own keeps the same order. The steps name AMD's plugin; every other plugin follows them
+with the variable and the file of its row in `ort-plugins.json`. One without a variable, such as CUDA's, starts
+at step 2:
 
 1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
    else. A relative root, a root that is no directory and a missing module are errors. None of them
@@ -1555,8 +1544,8 @@ execution and actual finished GPU packages still require their own receipts.
 
 The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with the QAIRT backends
 (`libQnnHtp.so`, `libQnnGpu.so`, the HTP skels) beside it. Register it under the name
-`QNNExecutionProvider`, select the device it reports, and pass plain provider options
-(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend); run options carry the `qnn.`
+`QNNExecutionProvider` and select the device it reports. Its provider options are plain
+(`backend_type`: `htp`, `gpu`; `backend_path` for an explicit backend). Run options carry the `qnn.`
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
@@ -1575,8 +1564,10 @@ own OpenVINO ([linux-accelerator-images.md](linux-accelerator-images.md#openvino
 The library is `${ORT_OPENVINO_EP_ROOT}/lib/libonnxruntime_providers_openvino_plugin.so`. Register
 it under the name `OpenVINOExecutionProvider` and select the device it reports (CPU, GPU or NPU).
 The calls are the ones under [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name
-and root. `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino` on amd64, so a C or C++
-build finds `openvino.pc` and `OpenVINOConfig.cmake` without a path of its own.
+and root. On amd64 `PKG_CONFIG_PATH` and `CMAKE_PREFIX_PATH` name `/opt/openvino`. C and C++
+builds find OpenVINO there.
+
+riscv64 has [SpacemiT's plugin](riscv64-rva23-baseline.md#using-the-plugin).
 
 ## The ort crate links the chain ONNX Runtime
 
@@ -1784,12 +1775,12 @@ tests pass in Chrome, including all four of the native plugin's.
 `dart:io` (*"Unsupported operation: Platform._script"*, *"_Namespace"*), and one
 `webrtc_settings_test.dart` case asserts the off-web behaviour.
 
-`06-packaging/install-chrome-for-testing.sh` is the package stage's last RUN, after the
-emulator, so a Chrome bump re-runs one layer of about 0.45 GB (+0.2 GB compressed per
-arch). It installs the zip's `deb.deps` under their Ubuntu 26.04 names (only
-`fonts-liberation` was new), checks every ELF with `ldd`, compares both binaries with
-the pin, and renders a JavaScript page headless. The runtime smoke's `chrome` row
-repeats the last two as uid 1001.
+`06-packaging/install-chrome-for-testing.sh` is the package stage's last RUN, so a
+Chrome bump re-runs one layer of about 0.45 GB (+0.2 GB compressed per arch). It
+installs the zip's `deb.deps` under their Ubuntu 26.04 names (only `fonts-liberation`
+was new), checks every ELF with `ldd`, compares both binaries with the pin, and renders
+a JavaScript page headless. The runtime smoke's `chrome` row repeats the last two as
+uid 1001.
 
 The image's Chrome starts through `/usr/local/bin/chrome`; its emulator is amd64-only.
 `CHROME_EXECUTABLE` names that wrapper, which adds `--no-sandbox --no-zygote`: never point it at
@@ -1881,7 +1872,7 @@ it up in the add-on's stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython (3.14.10 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| the patched build template, Flet's CPython (3.14.11 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
 | warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
@@ -1898,12 +1889,10 @@ CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolch
 ```
 
 Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
-`flet-build-shim.py`, which changes four things:
+`flet-build-shim.py`, which changes three things:
 
-- Flutter: Flet wants the Flutter minor it was released with (1.1.x wants 3.47) and
+- Flutter: Flet wants the Flutter minor it was released with and
   otherwise installs that SDK. The shim gives it the image's version.
-- JDK: Flet accepts JDK 17 only and otherwise downloads Temurin 17. The shim gives it the
-  major of `$JAVA_HOME`.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
 - Offline: `dart run serious_python:main` resolves packages online even when the pub cache
@@ -1914,13 +1903,13 @@ The template is patched once, at image build, in the cache, since flet-cli never
 cached template:
 
 - AGP, KGP and Gradle come from `/opt/flutter`'s `gradle_utils.dart`, the versions
-  `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
-  AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
+  `flutter create` writes. Flet's template pins its own set. Flutter 3.50's Gradle plugin needs
+  AGP 9.1.1 or newer.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
-  OmniAccelerANT's root build does. Plugins ask for `flutter.ndkVersion`, an NDK the image
-  lacks, and AGP then tries to install it.
-- serious_python's downloads are skipped when their file exists. Otherwise their ETag check
-  needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
+  [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
+  `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
+- `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` name the seeded files.
+  serious_python then downloads nothing. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
@@ -1930,37 +1919,37 @@ uid 1001. A build that needs a new Maven or pub package fetches it.
 ## Flet's desktop and web client
 
 The package stage builds Flet's `client/` at `FLET_BUILD_VERSION` on the image's own Flutter,
-not on Flet's pin (owner decision, CON102). `06-packaging/install-flet-client.sh` does it on amd64
-and arm64:
+not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does it on every arch:
 
 | what | where | from |
 | --- | --- | --- |
 | the desktop client, `flet` and its `lib/` | `$FLET_VIEW_PATH` (`/opt/flet-client/linux`) | `flutter build linux --release` |
 | the web client | `$FLET_WEB_PATH` (`/opt/flet-client/web`) | `flutter build web --wasm --release` |
-| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion` |
+| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision` |
 
 - Core controls only. `flet-client-trim.py` drops every extension from `pubspec.yaml` and
   `main.dart`, and refuses a client whose two files disagree. OrchestrANT's UIs need only core
   controls, and the trimmed client links no libmpv, libsecret or GStreamer (37 MB).
-- The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. Its packages are locked in
-  `flet-client.pubspec.lock`, which carries a sha256 per package, and `pub get --enforce-lockfile`
-  refuses anything else. When `FLET_BUILD_VERSION` or `FLUTTER_VERSION` moves, regenerate the lock
-  in the image and review it: `bash install-flet-client.sh relock <out>`.
+- The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. A lock carries a sha256 per
+  package, and `pub get --enforce-lockfile` refuses anything else. riscv64 has its own,
+  `flet-client.riscv64.pubspec.lock`, because its newer Flutter pins other SDK packages. Every
+  other arch reads `flet-client.pubspec.lock`.
+- When `FLET_BUILD_VERSION` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
+  in an image with that Flutter: `bash install-flet-client.sh relock <out>`. Review the result. The
+  script names the file to commit.
 - Windows x64 builds the same client in `:winamd64`. The final RUN of `windows/Dockerfile` runs
   `windows/scripts/build/Install-FletClient.ps1 -Arch amd64` with the same pins, trim and lock, and
   writes `C:\opt\flet-client\windows` (`FLET_VIEW_PATH`) and `C:\opt\flet-client\web`
   (`FLET_WEB_PATH`). Only an image build on a Windows host proves it.
 - Windows arm64 has no client in its image. Flutter cannot cross-build Windows arm64, so its client
   is built on a `windows-11-arm` runner, not in the cross-built `:winarm64` image.
-- riscv64 builds its client on the pinned engine. The package stage copies the engine store from
-  the flutter stage. `flet-engine-mirror.py` serves that store on loopback as the flutter tool's
-  mirror, for one build. Without the store, both directories stay empty beside `.flet-client-off`,
-  and the row fails. Nothing here shows riscv64 Flet works; a chain run does.
+- riscv64 builds its client on [our engine](#the-riscv64-flutter-engine). A failed build fails the
+  package stage, as on every arch.
 - **Main until stable, riscv64 only** (owner decision). riscv64's Flutter is the main commit
   `FLUTTER_RISCV64_MAIN_COMMIT`, never a branch name; every other arch stays on `FLUTTER_VERSION`.
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
   (the PR's merge commit) with the stable `FLUTTER_COMMIT`. Once stable descends from it, the row
-  says so: build riscv64 on `FLUTTER_VERSION` and delete both keys.
+  says so: build riscv64 on `FLUTTER_VERSION`, and delete both keys and riscv64's Flet lock.
 - Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
   `FLET_VIEW_PATH` set connected on Impeller.
 - An app bundle carries this client when its `packaging/app.json` sets `flet_client`
@@ -1969,29 +1958,50 @@ and arm64:
 
 ## The riscv64 Flutter engine
 
-Google hosts no riscv64 Flutter artifacts at the pinned commit, so `linux/Dockerfile.flutter` builds them.
-Its riscv64 branch builds the pinned `FLUTTER_RISCV64_MAIN_COMMIT` and passes the other arches through.
+Google hosts no riscv64 engine, so `linux/Dockerfile.flutter` builds one from
+`FLUTTER_RISCV64_MAIN_COMMIT`. The stage runs on riscv64 only, beside `media` on `sdk`, and the package stage
+takes its SDK and its engine store through `FLUTTER_ENGINE_FROM` ([what is left](../BACKLOG.md)).
 
-- The builder is `05-frameworks/flutter/build-riscv64-engine.sh`; its functions are in
-  `riscv64-engine-lib.sh`. It runs gn with upstream's riscv64 arguments, then ninja on the targets
-  that produce the archives.
-- Its gn arguments are upstream's riscv64 set without `--rbe`, since a local build has no RBE.
-- The compile goes through the compiler-cache resolver, as every other stage does. `re_compile_cache` takes the launcher from `compiler_cache_launcher`, passes gn `--ccache`, and points the engine's `build/toolchain/linux/BUILD.gn` at an sccache path, since upstream hard-codes `ccache`. A ccache answer keeps upstream's prefix. The RUN carries both cache mounts and the S3 secret.
-- The debug build also names the patched SDK and web SDK archive targets, which the store layout needs. Only gn's `--full-dart-sdk` puts the web SDK target in the graph, and upstream allows it only where an SDK is made, so the debug step alone passes it.
+The flutter tool asks for its archives under the engine's content hash, not under the Flutter commit. So they lie
+in `/opt/flutter-engine/flutter_infra_release/flutter/<content hash>/`. Only the fonts and the Gradle wrapper keep
+paths of their own.
+
+| what | from |
+| --- | --- |
+| the `linux-riscv64` archives, a GTK embedder per build mode, both patched SDKs | our build |
+| the riscv64 Dart SDK, the web SDK, `sky_engine`, `flutter_gpu`, fonts, Gradle wrapper, `engine_stamp.json` | Google's host, each file against its sha256 in `riscv64-engine.lock` |
+
+Our build does not make the second row in full. Upstream turns `wasm-opt` off in a Dart SDK the engine builds, and
+`flutter build web --wasm` runs it. Only an emsdk build puts CanvasKit in the web SDK.
+
+- `05-frameworks/flutter/build-riscv64-engine.sh` runs gn with upstream's riscv64 arguments, without `--rbe`,
+  since a local build has no RBE. ninja then builds only the targets behind those archives.
+- The compile goes through the compiler-cache resolver, as in every other stage. Upstream hard-codes `ccache`, so
+  `re_compile_cache` points the engine's `build/toolchain/linux/BUILD.gn` at our launcher.
 - A warm cache's checkout runs the engine's githooks, which need `vpython3`; `re_checkout` turns them off for that one checkout ([failure](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)).
-- The archives go to `/opt/flutter-engine/flutter_infra_release/flutter/<commit>/`, the layout the
-  flutter tool reads. The SDK goes to `/opt/flutter`, with its `.git`.
-- `smoke-riscv64-flutter.sh` checks the layout only. It checks the pin, each zip and the riscv64
-  ELF of the Dart SDK's `bin/dart`. It runs no riscv64 binary.
-- The chain builds it on riscv64 only, beside `media` on `sdk`: riscv64 media keeps `sdk` as its parent, as amd64 and arm64 do. The local default handoff does not refuse riscv64 Media and checks no flutter parent proof. The compile through the resolver has not run in a chain yet. See BACKLOG CON70.
+- `/opt/flutter` holds the checkout's tracked files and its `.git`. gclient also leaves x86-64 tools in the tree,
+  which the image's arch gate refuses. HEAD is tagged, since the flutter tool reads its version from a tag alone.
+- The store never ships. The package stage bind-mounts it into the RUNs that start flutter, and
+  `flutter-storage-mirror.py` serves it there on loopback for one command. An empty store, as on the other arches,
+  leaves Google's host in place.
+- `smoke-riscv64-flutter.sh` checks the commit, the tag, every file of the store and the machine of `bin/dart`.
+  It runs no riscv64 binary.
 - The engine's fetch is the one exception to the sha256 rule (see [decisions](decisions.md)): git dependencies
   stay pinned by commit hash and CIPD packages by tag. `linux/scripts/verify_engine_deps_pins.py` reads
-  its row, `linux/scripts/engine-deps.allow`; it is not in preflight yet (see the CHANGELOG).
+  its row, `linux/scripts/engine-deps.allow`. It is not in preflight, so run it by hand.
 - One CIPD package is internal, so no tag can be read from outside. `linux/scripts/engine-cipd-digest.allow` lists
   it by instance digest; the gate accepts a digest only for the package its row names, and fails a row the
   DEPS no longer pins.
-- The stage hands `/opt/flutter` to the runtime uid in its own RUN, so `flutter-owner` (asserted on riscv64) is unproven
-  until a chain run. The riscv64 `dart-tool` row is checked, not exempt: the stage creates `.dart_tool`.
+
+To move the pin, change these together:
+
+1. `FLUTTER_RISCV64_MAIN_COMMIT` in `versions.env`.
+2. `riscv64-engine.lock`: `relock-riscv64-engine.sh <commit> <version>` prints it. The script's header says
+   which version belongs to a commit.
+3. The DEPS snapshot `riscv64-engine-DEPS` and its row in `engine-deps.allow`.
+4. riscv64's [Flet lock](#flets-desktop-and-web-client).
+
+The builder and a test refuse a lock for another commit.
 
 ## DeepStream in `:latest-nvidia`
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shared/native/utf8_path.hpp as C++17 and C++23 with fatal warnings; the Windows code-page branch is not run here.
+# shared/native/utf8_path.hpp as C++17 and C++23 with fatal warnings; NativeHeaders.Drivers.Tests.ps1 has the Windows code page.
 set -u
 # test-deps: shared/native/utf8_path.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

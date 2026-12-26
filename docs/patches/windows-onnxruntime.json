@@ -1,32 +1,5 @@
 [
  {
-  "id": "WO1",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "softmax.cc: alternative token `or` becomes `||`",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/001-softmax-clangcl-keywords.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::001-softmax"
-  ],
-  "class": "required",
-  "importance": "clang-cl in MS mode fails on the ISO-646 keyword",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "microsoft/onnxruntime#34747",
-     "upstream": "open"
-    }
-   ]
-  },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "address review feedback",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo1"
-  ]
- },
- {
   "id": "WO2",
   "group": "windows-ort-core",
   "lane": "windows",
@@ -39,17 +12,17 @@
   "class": "required",
   "importance": "clang rejects an incomplete-type cycle in the DirectML EP",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "someone else's PR carries our hunks"
+   "note": "someone else's PR carries our hunks; merged after v1.32.0"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop the hunks when #29741 merges",
+  "next": "drop after the bump; #29741 also refuses clang-cl for arm64 and defaults to the MSVC linker",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo2"
   ]
@@ -66,16 +39,16 @@
   "class": "required",
   "importance": "a token paste onto nothing fails outside MSVC",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop with #29741",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo3"
   ]
@@ -92,63 +65,18 @@
   "class": "required",
   "importance": "clang rejects the template argument type mismatch",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop with #29741",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo4"
-  ]
- },
- {
-  "id": "WO5",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "tunable.h: `#undef ERROR` and `VERBOSE`",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/004-tunable-severity-macro-collision.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::004-tunable"
-  ],
-  "class": "workaround",
-  "importance": "wingdi.h's ERROR breaks LOGS_DEFAULT(ERROR) in the CUDA EP",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "unproven: upstream's Windows CUDA CI builds"
-  },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "reproduce on a stock MSVC host before filing the draft",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo5"
-  ]
- },
- {
-  "id": "WO6",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "XQA host stub emitted unconditionally",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/005-xqa-host-stub-sccache.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::005-xqa"
-  ],
-  "class": "workaround",
-  "importance": "sccache's nvcc host pass loses HAS_SM80_OR_LATER and the build fails",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: wrong below sm80, so never upstream",
-  "next": "keep; its header names an older arch list",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo6"
   ]
  },
  {
@@ -229,30 +157,9 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "address review feedback",
+  "next": "wait for the approval; the first review found nothing",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo9"
-  ]
- },
- {
-  "id": "WO10",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "onnxruntime.rc non-ASCII bytes stripped",
-  "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::onnxruntime.rc"
-  ],
-  "class": "workaround",
-  "importance": "llvm-rc rejects the resource file",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: a byte filter for llvm-rc, no upstream fix planned",
-  "next": "keep; an LLVM issue is an option",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo10"
   ]
  },
  {
@@ -339,7 +246,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: local choice, never retires",
+  "retired_by": "n/a: arm64 stays; the amd64 half goes at the first ORT release after v1.32.0",
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo14"
@@ -350,10 +257,9 @@
   "group": "windows-ort-core",
   "lane": "windows",
   "repo": "microsoft/onnxruntime",
-  "change": "CUTLASS and nvcc warning flags silenced",
+  "change": "CUTLASS's specialised `is_reference` is allowed",
   "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::-Xcompiler=/wd4067"
+   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization"
   ],
   "class": "workaround",
   "importance": "CUTLASS and nvcc warnings fail the build",
@@ -361,7 +267,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: warning noise from fetched trees",
+  "retired_by": "n/a: goes with CUTLASS v4.9.0 in ORT's deps.txt",
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo15"
@@ -386,33 +292,6 @@
   "next": "keep; commit and VERSION_NUMBER stay asserted",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo16"
-  ]
- },
- {
-  "id": "WO17",
-  "group": "windows-ort-trees",
-  "lane": "windows",
-  "repo": "onnx/onnx",
-  "change": "ScopedHandle becomes a hand-written RAII class",
-  "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::ScopedHandle"
-  ],
-  "class": "required",
-  "importance": "clang-cl rejects the pointer template argument",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "onnx/onnx#8279",
-     "upstream": "merged"
-    }
-   ],
-   "note": "in onnx 1.23.0; ORT main pins 1.23.2"
-  },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release pinning onnx 1.23",
-  "next": "drop after the ORT bump",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo17"
   ]
  },
  {
@@ -442,27 +321,6 @@
   ]
  },
  {
-  "id": "WO19",
-  "group": "windows-ort-trees",
-  "lane": "windows",
-  "repo": "NVIDIA/cutlass",
-  "change": "`and`, `or`, `not` rewritten in every CUTLASS header",
-  "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::Edit-CppKeywordAlternatives -Path $_.FullName"
-  ],
-  "class": "workaround",
-  "importance": "clang-cl rejects the keyword alternatives",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: no fix upstream; it also edits comments",
-  "next": "keep; narrow it before any PR",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo19"
-  ]
- },
- {
   "id": "WO20",
   "group": "windows-ort-trees",
   "lane": "windows",
@@ -478,7 +336,7 @@
    "refs": []
   },
   "retired_by": "n/a: toolchain choice, never retires",
-  "next": "keep",
+  "next": "keep; KleidiAI v1.31.0 sets its own MARMASM rule and our edit throws on it, so re-derive it then",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo20"
   ]
@@ -499,7 +357,7 @@
    "refs": []
   },
   "retired_by": "n/a: the rocm WebGPU spike only",
-  "next": "keep; a prebuilt-DXC option could be a Dawn feature request",
+  "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo21"
   ]
@@ -519,8 +377,8 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: local choice, never retires",
-  "next": "keep; SHA1 is the convention of the whole deps.txt",
+  "retired_by": "n/a: goes at the first onnxruntime-qnn release after v2.9.0, which can skip the ort_core fetch",
+  "next": "keep; that bump needs VERSION_NUMBER in the ORT home and another header source",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo22"
   ]
@@ -556,7 +414,7 @@
    "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1::add_definitions"
   ],
   "class": "workaround",
-  "importance": "MSVC flags reach the TensorRT EP's non-C sources",
+  "importance": "MSVC flags reach protobuf's own `version.rc`, which clang-cl builds reject",
   "status": {
    "state": "wont-file",
    "refs": [],
@@ -590,32 +448,6 @@
   ]
  },
  {
-  "id": "WO26",
-  "group": "windows-genai",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime-genai",
-  "change": "RESTORE_PACKAGES dropped from the build",
-  "paths": [
-   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::RESTORE_PACKAGES"
-  ],
-  "class": "workaround",
-  "importance": "a NuGet DXC restore regenerates shaders that ship pre-built",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "microsoft/onnxruntime-genai#3123",
-     "upstream": "open"
-    }
-   ]
-  },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3123",
-  "next": "address review feedback",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo26"
-  ]
- },
- {
   "id": "WO27",
   "group": "windows-genai",
   "lane": "windows",
@@ -627,16 +459,16 @@
   "class": "required",
   "importance": "clang-cl rejects the zero-argument optional emplace",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3116",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "address review feedback",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]
@@ -714,20 +546,19 @@
   "id": "WO31",
   "group": "windows-genai",
   "lane": "windows",
-  "repo": "microsoft/STL",
-  "change": "installed yvals_core.h: `_EMIT_STL_ERROR` empty under clang",
+  "repo": "microsoft/onnxruntime-extensions",
+  "change": "the extensions build as C++20",
   "paths": [
-   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_EMIT_STL_ERROR"
+   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Install-GenaiExtensionsCxx20Patch"
   ],
-  "class": "workaround",
-  "importance": "the STL refuses clang-cl for the coroutine headers",
+  "class": "required",
+  "importance": "as C++17, `winrt/base.h` takes a header the STL refuses under clang (STL1009)",
   "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "STL1009 to STL1011 are intended"
+   "state": "not-filed",
+   "refs": []
   },
-  "retired_by": "n/a: intended STL behaviour; follows the MSVC toolset",
-  "next": "keep; it edits the image's toolset for every later build",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at a release whose extensions build as C++20",
+  "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo31"
   ]

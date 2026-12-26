@@ -230,5 +230,13 @@
   "replace": "Badge(\"Release\", 99, \"\",",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
   "why": "the version stands ahead of the release workflows' status"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-hub-labels",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    if file in LABELS:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k hub_labels",
+  "why": "without the hub's label a repository needs a row for each workflow the hub prescribes"
  }
 ]

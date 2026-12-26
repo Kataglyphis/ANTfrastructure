@@ -115,41 +115,41 @@ rocm-smi
 ### A4b. ROCm user space for the AMD GPU packages (TheRock, the image's pins)
 
 The Linux AMD packages load `libamdhip64.so.7` and `libmigraphx_c.so.3` from the host, and
-Ubuntu's own ROCm (7.1 on 26.04) has HIP but no MIGraphX. Install AMD's TheRock repo at the
-release `versions.env` pins (`ROCM_VERSION`, `MIGRAPHX_VERSION`), as the image does in
-`setup-rocm-repo.sh`, but only the runtime and only for your card. Done 2026-11-04 on an RX 9070 XT
-(gfx1201, Ubuntu 26.04):
+Ubuntu's own ROCm has no MIGraphX. Install the images' TheRock release, but only the runtime for
+your card. Run this in one shell, in a checkout of this repository, and again when the pins move.
+Done 2026-11-04 on an RX 9070 XT (gfx1201, Ubuntu 26.04), with ROCm 10.1:
 
 ```bash
+source <(grep -E '^(ROCM_VERSION|MIGRAPHX_VERSION|ROCM_GPG_KEY_SHA256)=' linux/scripts/01-core/versions.env)
 curl -fsSL https://stable.repo.amd.com/rocm/gpg/packages.gpg -o /tmp/rocm-packages.gpg
-# The SHA256 is ROCM_GPG_KEY_SHA256 in versions.env.
-sha256sum /tmp/rocm-packages.gpg
+echo "$ROCM_GPG_KEY_SHA256  /tmp/rocm-packages.gpg" | sha256sum --check
 sudo mkdir -p /etc/apt/keyrings
 gpg --dearmor < /tmp/rocm-packages.gpg | sudo tee /etc/apt/keyrings/rocm.gpg > /dev/null
 for repo in core migraphx; do printf 'Types: deb\nURIs: https://stable.repo.amd.com/rocm/%s/packages/ubuntu2604/\nSuites: stable\nComponents: main\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/rocm.gpg\n\n' "$repo"; done | sudo tee /etc/apt/sources.list.d/rocm.sources > /dev/null
 printf 'Package: amdrocm*\nPin: release o=AMD ROCm\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/rocm-pin > /dev/null
 sudo apt update
 sudo apt install --no-install-recommends xvfb \
-  amdrocm-runtime10.1 amdrocm-blas10.1-gfx1201 amdrocm-dnn10.1-gfx1201 amdrocm10-migraphx=2.18.0-1
+  "amdrocm-runtime$ROCM_VERSION" "amdrocm-blas$ROCM_VERSION-gfx1201" "amdrocm-dnn$ROCM_VERSION-gfx1201" \
+  "amdrocm${ROCM_VERSION%%.*}-migraphx=$MIGRAPHX_VERSION-*"
 ```
 
-The per-GPU metapackages (`-gfx1201`) replace the 25-target install the image carries. Then put the
-two TheRock directories ahead of the distro copy, the `000-` rule of AGENTS.md:
+The key check must say OK. Then put the two TheRock directories ahead of the distro copy, the
+`000-` rule of AGENTS.md:
 
 ```bash
-{ echo /opt/rocm/core-10.1/lib; echo /opt/rocm/extras-10/lib; } | sudo tee /etc/ld.so.conf.d/000-rocm.conf
+printf '%s\n' "/opt/rocm/core-$ROCM_VERSION/lib" "/opt/rocm/extras-${ROCM_VERSION%%.*}/lib" | sudo tee /etc/ld.so.conf.d/000-rocm.conf
 sudo ldconfig
 ldconfig -p | grep -e libmigraphx_c.so.3 -e libamdhip64.so.7
 ```
 
-`libamdhip64.so.7` must resolve to `/opt/rocm/core-10.1/lib`, not `/usr/lib/x86_64-linux-gnu`. If
+`libamdhip64.so.7` must resolve to `/opt/rocm/core-*/lib`, not `/usr/lib/x86_64-linux-gnu`. If
 an older `rocm-core` left `/opt/rocm` as an alternatives link, TheRock installs below that target;
 the paths above still hold. With a second GPU (the gfx1036 iGPU of a Ryzen desktop) run the
 packages with `HIP_VISIBLE_DEVICES=0` after checking `rocminfo` lists the discrete card first.
 The kernel side stays the in-tree or DKMS `amdgpu`; TheRock's repo ships no driver.
 
-Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for `gh`,
-the clones and the four package scripts.
+Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for the tools,
+the clone and the check.
 
 ### A5. Intel
 
@@ -202,11 +202,11 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
   `Environment=`, because a user unit starts with systemd's PATH, which misses a
   `$HOME/.local` stack. The install refuses when either tool is not on PATH.
 - **Registry access** (GHCR) for pushing intermediate and final images
-- **Disk space**: far more than the ~50GB+ this line used to say. The chain's disk
-  preflight (`_chain_disk_preflight` in `build-cross-chain.sh`) budgets 60 GB per
-  arch for a run from `base` (40 GB from `media` on), plus the runtime lane's sum (165 GB amd64,
-  105 GB per other arch, plus a 40 GB floor; `CROSS_RUNTIME_LANE_GB`), and warns when free space is below the sum; the
-  runtime lane refuses to start without its share
+- **Disk space**: the chain's disk preflight (`_chain_disk_preflight` in `build-cross-chain.sh`)
+  budgets 60 GB per arch for a run from `base` (40 GB from `media` on), plus the runtime lane's
+  sum: 165 GB amd64, 105 GB per other arch, 50 GB for the acceptance of a publishing run and a
+  40 GB floor (`CROSS_RUNTIME_LANE_GB`). It warns when free space is below the sum. The runtime
+  lane refuses to start without its share
 - **Python 3** for digest resolution (`registry-digest.py`)
 
 ## Phase B — Container runtime host config
@@ -721,7 +721,7 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 `linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
 authorized it to run unasked, from a daily timer and the chain
 preflight. Apart from stale build trees, it only reads the disk until free space
-is below its floor. Work clones and the Windows drive:
+is below its floor. Other steps, and an agent's permission:
 [`automatic-reclaim.md`](automatic-reclaim.md).
 
 ```bash
@@ -764,15 +764,15 @@ and stops once the floor is met:
    `cross-stage-contexts` and `runtime-build-contexts`. A finished or stopped
    chain leaves them behind.
 2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
-3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
-   data such as models and chats. It keeps every volume whose name marks a
+3. `volumes`: unused volumes. It keeps compose volumes, such as models and
+   chats, and `forgejo-bb-data`, the Forgejo mirror. It keeps every volume whose name marks a
    compile cache (`sccache`, `ccache`, `cargo`, `uv-cache`, a `-uv` suffix).
    It keeps every `-build` volume. A full disk never wipes them.
 4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
    and the script proves it.
 5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a
    pull brings the bytes back. A `--no-push` chain's output is not on ghcr.io,
-   so it stays. When the registry does not answer, every image stays.
+   so it stays. On a 404 or no answer, the image stays.
 6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
    14 days (`--export-age-days`).
 

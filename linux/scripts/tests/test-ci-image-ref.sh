@@ -23,6 +23,15 @@ t_assert_eq "${_prefix}:${_win_tag}" "$(bash "${REF}" --windows)"
 t_assert_eq "${_prefix}:${_arm_tag}" "$(bash "${REF}" --windows-arm64)" \
   "the arm64 cross lanes run in the bundle: its own key, never the plain Windows tag"
 
+t_case "--repository is the ref without its tag, for a lane that adds another tag or a digest"
+_ref="$(bash "${REF}" --linux)"
+t_assert_eq "${_prefix}" "$(bash "${REF}" --repository)"
+t_assert_eq "${_ref%:*}" "$(bash "${REF}" --repository)" "the text a lane cuts out of the ref by hand"
+printf 'CI_IMAGE_LINUX_TAG=latest\n' > "${_work}/no-prefix.env"
+t_assert_eq "1" "$(CI_IMAGE_REF_VERSIONS_ENV="${_work}/no-prefix.env" t_rc bash "${REF}" --repository)" \
+  "an empty repository composes \":latest-rocm\""
+t_assert_eq "" "$(CI_IMAGE_REF_VERSIONS_ENV="${_work}/no-prefix.env" bash "${REF}" --repository 2>/dev/null)"
+
 t_case "an add-on resolves to its :latest-<addon> index, the tag build-addon-image.sh publishes"
 _addons="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' "${SCRIPTS}/01-core/addon-images.txt" | grep -v '^$')"
 t_assert_eq "${_addons}" "$(bash "${REF}" --list-addons)" "the list is addon-images.txt, nothing added or dropped"

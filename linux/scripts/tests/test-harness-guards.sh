@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/process-end-fixture.sh"
 
 # One harness run in its own shell, so its counters never touch ours.
 _harness() {
@@ -100,6 +101,24 @@ for relative in 01-core/python_uv.sh 01-core/logging.sh extra/driver.sh; do
 done
 t_assert_eq "1|${WS}" "$(FIXTURE_WS="${WS}" bash -c 'source "$1"; detect_workspace; printf "%s|%s" "$fixture_uv_loaded" "$WORKSPACE_ROOT"' _ "${TREE}/02-toolchain/python/ci-common.sh")"
 t_assert_fails t_python_ci_fixture "${_tmp}/missing source fixture" "${fixture_sources}" extra/missing.sh
+
+t_case "t_wait_gone and t_assert_orphan_ends tell a process that ended from one that runs on"
+sleep 60 & _alive=$!
+t_assert_rc 1 t_wait_gone "${_alive}" 2
+t_stop_children "${_alive}"
+t_assert_ok t_wait_gone "${_alive}" 2
+_pid="$(t_mktemp)"
+bash -c "sleep 0.1 & echo \$! > ${_pid}; exec sleep 60" & _alive=$!
+t_wait_file "${_pid}"
+t_assert_ok t_wait_gone "$(cat "${_pid}")" 20
+t_stop_children "${_alive}"
+_ends='source "'"${TESTS_DIR}"'/process-end-fixture.sh"; '
+_out="$(_harness "${_ends}"'_pid="$(t_mktemp)"; seq() { echo 1; }
+t_assert_orphan_ends "${_pid}" bash -c "sleep 60 & echo \$! > ${_pid}"
+unset -f seq; if t_wait_gone "$(cat "${_pid}")"; then echo dead; fi; t_assert_ok true')"
+t_assert_contains "${_out}" "1/3 assertion(s) FAILED" "a child that outlives its parent is an error"
+t_assert_contains "${_out}" "dead" "and the suite does not leave it running"
+t_assert_contains "$(_harness "${_ends}"'t_assert_orphan_ends "$(t_mktemp)" true')" "1/2 assertion(s) FAILED" "a command that left no pid proves nothing"
 
 t_case "t_sections runs every section by default and only the pick under -k"
 _two='_section_a() { t_assert_ok true; }; _section_b() { t_assert_fails true; }; '

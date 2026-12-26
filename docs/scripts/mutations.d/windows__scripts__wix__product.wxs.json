@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.msi-same-version-replaces",
+  "target": "windows/scripts/wix/product.wxs",
+  "find": "AllowSameVersionUpgrades='yes' ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-same-version-replaces.json",
+  "why": "a second build of one version would install beside the first"
+ },
+ {
+  "id": "windows-lane.msi-no-licence-page",
+  "target": "windows/scripts/wix/product.wxs",
+  "find": "Value='CustomizeDlg' Order='99'",
+  "replace": "Value='LicenseAgreementDlg' Order='99'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-no-licence-page.json",
+  "why": "the setup would show WiX's own sample licence, since no fact names one for that page"
+ }
+]

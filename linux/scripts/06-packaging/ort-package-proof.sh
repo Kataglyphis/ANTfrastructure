@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Keeps a finished package's ORT libraries and notices inside its root and names the wheel proof's mode; it compares no library itself.
+# shellcheck source=linux/scripts/06-packaging/ort-wheel-licenses.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ort-wheel-licenses.sh"
 
 _ort_package_inside() {
   local resolved
   resolved="$(realpath -e "$2")" || return 1
   case "$resolved/" in "$1/"*) return 0 ;; esac
   printf '%s\n' "$3" >&2
+  return 1
+}
+
+# ort_core_name NAME: true for an ORT core's file name, with or without its version.
+ort_core_name() {
+  if [[ "$1" =~ ^libonnxruntime\.so(\.[0-9]+)*$ ]]; then return 0; fi
   return 1
 }
 
@@ -18,7 +26,7 @@ _ort_package_check_library() {
     libonnxruntime_providers_*)
       [ ! -L "$file" ] || { printf 'ORT provider is a symlink: %s\n' "$name" >&2; return 1; } ;;
     libonnxruntime.so*)
-      [[ "${resolved##*/}" =~ ^libonnxruntime\.so(\.[0-9]+)*$ ]] || {
+      ort_core_name "${resolved##*/}" || {
         printf 'ORT core aliases another component: %s\n' "$name" >&2; return 1;
       } ;;
   esac
@@ -57,8 +65,7 @@ ort_package_collect_libraries() {
   shift 3
   _ort_package_check_required "$lib" "$allow_links" "$@" || return 1
   for file in "$lib"/libonnxruntime*.so*; do
-    # GenAI's (its GPU flavours too) and extensions' own libraries share the prefix but ship in no ORT wheel.
-    case "${file##*/}" in libonnxruntime-genai.so* | libonnxruntime-genai-*.so* | libonnxruntime[-_]extensions.so*) continue ;; esac
+    ! ort_library_without_wheel "${file##*/}" || continue
     if [ ! -f "$file" ]; then
       [ "$skip_invalid" = 1 ] && continue
       printf 'Invalid ORT library: %s\n' "$file" >&2
@@ -117,7 +124,7 @@ _ort_package_plugin_proof() {
 }
 
 # <kind> <proof dir> --library FILE...: stages the texts of the one chain wheel that holds every file.
-_ort_package_wheel_texts() {
+ort_package_wheel_texts() {
   local proven="$2" here
   local -a proof=()
   here="$(_ort_packaging_dir)" || return 1
@@ -149,7 +156,7 @@ ort_package_verify_gpu_tree() {
   fi
   ort_package_collect_libraries "${collect[@]}" "$root" "$lib" libraries "$@" "${modules[@]}" || return 1
   proven="$(mktemp -d)" || return 1
-  if _ort_package_wheel_texts "$kind" "$proven" "${libraries[@]}" &&
+  if ort_package_wheel_texts "$kind" "$proven" "${libraries[@]}" &&
     ort_package_verify_notices "$root" "$notices" "$proven/licenses/onnxruntime"; then
     status=0
   fi

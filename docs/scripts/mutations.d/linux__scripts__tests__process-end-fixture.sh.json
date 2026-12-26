@@ -1,0 +1,34 @@
+[
+ {
+  "id": "gate-fixture.wait-gone-can-fail",
+  "target": "linux/scripts/tests/process-end-fixture.sh",
+  "find": "    sleep 0.1\n  done\n  return 1\n",
+  "replace": "    sleep 0.1\n  done\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a process that never ends would pass for one that did"
+ },
+ {
+  "id": "gate-fixture.orphan-is-ended",
+  "target": "linux/scripts/tests/process-end-fixture.sh",
+  "find": "  t_stop_children \"$(cat \"${file}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a red suite would leave the very process running that it complains about"
+ },
+ {
+  "id": "gate-fixture.orphan-left-a-pid",
+  "target": "linux/scripts/tests/process-end-fixture.sh",
+  "find": "  t_assert_ok test -n \"$(cat \"${file}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "an empty pid file counts as a process that ended, so the case would test nothing"
+ },
+ {
+  "id": "gate-fixture.wait-gone-zombie-has-ended",
+  "target": "linux/scripts/tests/process-end-fixture.sh",
+  "find": "    [ \"$(ps -o state= -p \"$1\" 2>/dev/null)\" != Z ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "under a pid 1 that reaps nobody a process that ended would count as running"
+ }
+]

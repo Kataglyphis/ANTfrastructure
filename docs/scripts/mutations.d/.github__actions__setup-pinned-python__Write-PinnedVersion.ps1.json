@@ -1,0 +1,18 @@
+[
+ {
+  "id": "actions.pinned-python-follows-the-callers-file",
+  "target": ".github/actions/setup-pinned-python/Write-PinnedVersion.ps1",
+  "find": "if (-not $VersionsEnv) { $VersionsEnv = Join-Path",
+  "replace": "if ($true) { $VersionsEnv = Join-Path",
+  "test": "bash linux/scripts/tests/test-setup-pinned-python.sh",
+  "why": "a consumer's job would install the Python of the hub's develop branch, not the one its pinned hub is tested with"
+ },
+ {
+  "id": "actions.pinned-python-refuses-an-empty-pin",
+  "target": ".github/actions/setup-pinned-python/Write-PinnedVersion.ps1",
+  "find": "if (-not $python -or -not $uv) {",
+  "replace": "if ($false) {",
+  "test": "bash linux/scripts/tests/test-setup-pinned-python.sh",
+  "why": "setup-python takes an empty version as whatever the runner has, so the job passes on another Python"
+ }
+]

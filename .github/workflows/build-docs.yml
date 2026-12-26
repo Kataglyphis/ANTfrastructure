@@ -344,7 +344,8 @@ jobs:
   live-check:
     name: Check the published apps
     needs: publish
-    if: inputs.live-url != '' && inputs.isolated-apps != ''
+    # !cancelled(): without a status function the await-green job a caller did not ask for, being skipped, would skip this one too.
+    if: "!cancelled() && needs.publish.result == 'success' && inputs.live-url != '' && inputs.isolated-apps != ''"
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     env:

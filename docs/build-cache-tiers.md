@@ -147,18 +147,18 @@ trees), `build-tools/` (the host bootstrap prefix), `rust/`,
 
 Four properties worth internalising:
 
-- **A resume is not a re-verification.** Read against the pinned cerbero 1.29.2:
+- A resume is not a re-verification. Read against the pinned cerbero 1.29.2:
   `Oven._cook_recipe_step` returns before it ever calls the step function when
   that step is already in the pickle (`build/oven.py:511`), and `_cook_recipe`
   skips the whole recipe once `needs_build` is false (`:554`). The only caller
   of `Source.verify()` — the sha256 against the recipe's `tarball_checksum` — is
   the fetch step itself (`build/source.py:366/378/458`). Bytes reused out of
   `sources/local` are therefore never re-hashed: they buy speed, not trust.
-- **The pickle only invalidates on recipe content.** A recipe's status is thrown
+- The pickle only invalidates on recipe content. A recipe's status is thrown
   away when its `built_version` changes, or when the content hash of the recipe
   file plus its patch files changes (`build/cookbook.py:426-440`;
   `Recipe.get_checksum` = `files_checksum` over the recipe's own FILES, not over
-  the tarball) — so the sed-patched recipes in that script (PKGCFG-MIRROR,
+  the tarball) — so the sed-patched recipes in that script (SPANDSP-MIRROR,
   soundtouch, glib libiconv) do invalidate themselves. Nothing in the pickle
   knows about the toolchain, which is why `ANDROID_NDK_VERSION` and
   `ANDROID_API_LEVEL` are part of the cachemount id: a pin bump must start a NEW
@@ -268,7 +268,7 @@ store), and still serves a frozen tip whenever the ref is a branch.
 
 ### 1.4 Whole-directory mounts: the named exceptions
 
-The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one is named here by Dockerfile, stage and source, and a new one needs a row before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
+The default is one named file per mount. A directory mount re-keys its RUN on any file inside it, so each one needs a row here before it merges. A mounted file lands where `source_module` (`01-core/modules.sh`) resolves it, in the repo and under `/opt/scripts`, so the closure follows that resolver's layout. `from` names the stage a mount reads, and `/` is that stage's whole root. A source from another stage counts as a directory unless its last part has a dot.
 
 | Dockerfile | Stage | Directories mounted whole |
 |---|---|---|
@@ -288,6 +288,7 @@ The default is one named file per mount. A directory mount re-keys its RUN on an
 | `Dockerfile.media` | `armnn` | `linux/scripts/03-media/build/armnn`; `linux/scripts/01-core` |
 | `Dockerfile.media` | `openvino` | `linux/scripts/01-core` |
 | `Dockerfile.media` | `onnxruntime-ep-openvino` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
+| `Dockerfile.media` | `onnxruntime-ep-spacemit` | `linux/scripts/01-core`; `linux/scripts/03-media/build/onnxruntime`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime` |
 | `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |
@@ -439,13 +440,22 @@ Each tick:
 * below `CROSS_DISK_GUARD_GB` it calls the same `_disk_guard_trim_cache_export`
   as § 3.1 — keep-floor and all — and then `_disk_guard_reclaim_record`, which
   emits exactly one `[disk-reclaim]` line per reclaim **including the reclaim
-  that freed nothing**. That last case is a `WARN`: it is the one an operator
-  must act on, and it is what silence used to look like.
+  that freed nothing**. That last case is a `WARN`, the one an operator must act
+  on.
 
 It never calls `nerdctl system prune` / `builder prune`; those wipe the
 `exec.cachemount` records and cost hours (§ 7). When the trim leaves the disk
 still short, the watchdog falls back to a *filtered* buildkit prune instead of
 giving up — § 3.2.1.
+
+#### The Windows drive below WSL
+
+WSL keeps its disk in one file on a Windows drive
+([the disk file](linux-containers-on-windows.md#getting-disk-space-back-from-wsl)). The guest's free space says
+nothing about that drive, so a lane could fill it while the guest still showed plenty. Each sample therefore
+reads `CROSS_HOST_DRIVE` too. When the drive is the tighter one, the watch asks the guest for what the drive
+lacks: a sparse file gives freed blocks back. The lane entry only warns, because the file may still hold unused
+room, and no figure in the guest shows that.
 
 #### A stopped chain leaves records in use
 
@@ -465,18 +475,18 @@ after the chain has pulled every `cross-android-<arch>` parent, so those cost
 nothing more. It trims first, then refuses. `FORCE_LOW_DISK=1` or
 `CROSS_RUNTIME_LANE_GB=0` override it.
 
-The need is a sum, not one wrapper: the arches build one after another, but every
-wrapper stays local until the content gates and smokes after the arch loop, and
-the index's image-env gate reads them again. Per arch it takes the measured growth,
-165 G for amd64 and 105 G for arm64 and riscv64 (`CROSS_RUNTIME_LANE_GB` sets one
-figure for all; a GPU variant uses 180). An arch whose `latest-<arch>` is already
-local costs `CROSS_RUNTIME_WRAPPER_GB` (50) less, because the new wrapper replaces
-it. `CROSS_DISK_GUARD_GB` (40) is added on top, so the lane ends above the
-in-stage watch threshold instead of trimming mid-run.
+The need is a sum: every wrapper stays local until the gates after the arch loop.
+Per arch it takes the measured growth, 165 G for amd64 and 105 G for arm64 and
+riscv64 (`CROSS_RUNTIME_LANE_GB` sets one figure for all; a GPU variant uses 280).
+An arch whose `latest-<arch>` is already local costs `CROSS_RUNTIME_WRAPPER_GB`
+(50) less, because the new wrapper replaces it. A run that publishes the index adds
+50 G for the image acceptance, which builds OxidANT beside the local wrappers.
+`CROSS_DISK_GUARD_GB` (40) comes on top, so the lane ends above the in-stage watch
+threshold.
 
 Measured (CON141): the 2026-10-20 3-arch run went 456 → 80 G (376 G), amd64 alone
 on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrapper
-local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G.
+local, 289 → 93 G (196 G). A fresh 3-arch run that publishes needs 465 G, that rerun 315 G.
 
 The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
 to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
@@ -509,12 +519,11 @@ free space is measured against what is about to be spent.
 
 ### 3.2.1 The buildkit-store fallback (DISK1)
 
-Landed 2026-09-04, after the 2026-09-03 runtime run died at **4 G** free while
-**415 G** sat in `~/.local/share/buildkit`. The watchdog fired, trimmed
-`~/.cache/kata-buildcache`, freed nothing — the dir held exactly three slugs and
-`CROSS_TRIM_KEEP_SLUGS` is 3 — and logged `NOTHING was reclaimable`. The manual
+The 2026-09-03 runtime run died at **4 G** free while **415 G** sat in
+`~/.local/share/buildkit`. The watchdog trimmed `~/.cache/kata-buildcache` and freed
+nothing: the dir held only the three slugs `CROSS_TRIM_KEEP_SLUGS` keeps. The manual
 rescue, `PRUNE_KEEP_GB=120 linux/host-config/prune-safe.sh`, freed **223 G in
-36 s** with all **97** cache-mount records surviving.
+36 s** and kept all **97** cache mounts.
 
 `_disk_guard_buildkit_fallback` is that rescue, wired **after** the cache-export
 trim at all three places the chain reclaims — `_disk_guard_watch_once` (the
@@ -542,8 +551,7 @@ numbers measure different things and do not compete. `CROSS_DISK_GUARD_GB` (40)
 is *free space on the filesystem* — the point at which a stage is about to
 ENOSPC. `CROSS_BUILDKIT_KEEP_GB` (120) is *how much layer cache stays in the
 store* — the reuse the remaining stages still need. A prune that clears the
-40 G emergency while keeping 120 G of layers satisfies both, which is exactly
-what the 2026-09-03 rescue did on a 415 G store. Below ~100 G of retained
+40 G emergency while keeping 120 G of layers satisfies both. Below ~100 G of retained
 layers the next stages start recompiling what they should have pulled from
 cache (the `rebuild-disk-management` note), so a non-zero
 `CROSS_BUILDKIT_KEEP_GB` under 100 is raised to 100 and logged. `0` is the
@@ -572,9 +580,8 @@ running build — and free nothing. The second and later samples log `already
 pruned once here` and stop. An episode is one whole stage for the sampler, which
 is a backgrounded subshell and so latches on its own; for the two chain gates,
 which run in the orchestrator process and are hours apart, it is one invocation.
-Those call `_disk_guard_reclaim_begin` first — without it the store the base
-stage pruned would still be latched when the runtime lane refuses, which is the
-same "reclaim unreachable from the gate that refuses" defect one level down.
+Those call `_disk_guard_reclaim_begin` first, or the store the base stage pruned
+would still be latched when the runtime lane refuses.
 
 **What it logs.** Every arm is greppable as `[disk-buildkit]`:
 
@@ -592,21 +599,15 @@ same "reclaim unreachable from the gate that refuses" defect one level down.
 The reclaimed GB also reaches `_disk_guard_reclaim_record`, so the single
 `[disk-reclaim]` line per reclaim now reads `… freed X GiB + 223G of buildkit
 layer cache`, and `NOTHING was reclaimable` is emitted only when *both* tiers
-came up empty. Pinning that give-up line as correct behaviour is what the old
-suite did.
+came up empty.
 
 **Degradation.** A missing `buildctl`, an unreachable socket, a non-numeric
 target or an unknown free-space reading all return 0 after one WARN, leaving
 exactly the pre-2026-09-04 behaviour. The fallback never aborts the stage it
-samples — it is a watchdog, and a watchdog that kills the build it watches is
-worse than the drain.
+samples.
 
-Unit coverage: the DISK1 section of `linux/scripts/tests/test-disk-guard.sh`
-(trim-first ordering, the filter and keep-storage argument, the keep floor,
-the once-latch, the survival count, both SKIP arms, and a structural assertion
-that `disk-guard.sh` does not name `nerdctl` or `builder prune` anywhere), the
-DISK2 cases in `test-chain-lifecycle.sh` (both gates reach the store before they
-refuse, and each opens its own episode), plus the `disk-guard.*` mutations.
+Unit coverage: the DISK1 section of `linux/scripts/tests/test-disk-guard.sh`, the
+DISK2 cases in `test-chain-lifecycle.sh` and the `disk-guard.*` mutations.
 
 **What DISK2 left open, measured on the live store 2026-09-05** (buildkit
 v0.31.2, 219.13 GB total / 187.99 GB reclaimable, no build running):
@@ -721,10 +722,11 @@ the in-stage watch hid by trimming, which records low.
 
 When one arch fails, `set -e` aborts `build-runtime-manifest.sh` inside
 `run_parallel_arch_loop`, and **every** gate downstream of that loop is skipped:
-the wrapper content gate, `verify-shipped-wrapper.sh`, the runtime-image smoke
+the wrapper content gate, the runtime-image smoke
 (and with it `assert_pinned_versions`), and the manifest coherence /
-completeness / freshness gates. In r2 the run ended with a bare
-`[ERROR] runtime stage failed`; `grep -c` returns 0 for all of them.
+completeness / freshness gates. r2 ended with a bare
+`[ERROR] runtime stage failed`. An arch followed by another build may have passed
+[both early gates](linux-cross-builds.md#each-arch-is-gated-right-after-its-build).
 
 `_chain_runtime_failure_report` now runs on that failure path. It reads each
 wrapper tag's own run-id stamp (`ancestry_recorded_run_id`, the same provenance
@@ -1301,39 +1303,14 @@ per-language hit, noncacheable and error counters before claiming a useful cache
 
 ## Module interfaces and the cache key (CON336)
 
-sccache keys a compile on its arguments and its source. A C++ importer's object also depends on the binary module
-interface (BMI) it reads, and the key does not include that BMI. After a `*.ixx` interface changes, an importer whose
-own source did not change can come back from the cache, built against the old interface. On 2026-12-01 a
-BeschleunigerBallett v1 to v2 build did exactly that: the engine crashed in `UploadQueue::UploadQueue` under ASan.
+sccache hashes every binary module interface (BMI) that a compile names with `-fmodule-file=`. It does so under
+clang and, since 0.19, under clang-cl. For clang-cl, CMake's module map names every BMI an importer reads. That
+includes transitive ones. So an interface edit makes each importer miss. No extra cache key is needed.
 
-The fix is a key suffix. `sccache_module_buster <source-root>` (`linux/scripts/01-core/sccache-module-buster.sh`) and
-`Get-ModuleInterfaceBuster -SourceRoot` (`windows/scripts/modules/WindowsModuleCacheKey.Common.psm1`) hash the paths
-and contents of the root's `*.ixx` files, skipping `.git` and `build*` directories. A build driver exports the result
-as `SCCACHE_C_CUSTOM_CACHE_BUSTER` before `cmake --build`. sccache mixes that value into every C and C++ key, so an
-interface edit makes the next compile a miss.
-
-Consumers adopt it in their own build drivers:
-
-```bash
-source "${HUB}/linux/scripts/01-core/sccache-module-buster.sh"
-export SCCACHE_C_CUSTOM_CACHE_BUSTER="$(sccache_module_buster "${SRC}")"
-```
-
-```powershell
-Import-Module (Join-Path $hub 'windows\scripts\modules\WindowsModuleCacheKey.Common.psm1') -DisableNameChecking
-$env:SCCACHE_C_CUSTOM_CACHE_BUSTER = Get-ModuleInterfaceBuster -SourceRoot $src
-```
-
-Cost: the buster is per tree, so after an interface edit every compile in the next build misses, importers or not.
-
-Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
-`test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
-with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
-with the buster set. Nor is the stale object reproduced. sccache already hashes each BMI that the compile names, on
-the clang path and, since 0.19, on the clang-cl path too. The module map CMake 4.4 writes for clang-cl names every BMI
-the importer reads, transitive ones included. On Linux, the sccache build the Windows lane ran that day missed
-correctly on clang and on clang-cl. It did so for a direct import, a re-exported import and an implementation unit whose
-interface imports the changed module, with direct mode off and on. Every importer of the changed module missed, and every other compile hit. The cause is still open; the buster does not depend on it.
+One stale object is unexplained. A BeschleunigerBallett v1 to v2 build crashed in `UploadQueue::UploadQueue` under
+ASan. Its object came from the old interface. It never reproduced on Linux. We tried direct, re-exported and
+interface-held imports, with direct mode off and on. If it returns, keep the build's `SCCACHE_LOG` for the importing
+file. It shows which BMIs the key saw.
 
 ## Caching discipline
 
@@ -1443,6 +1420,7 @@ Moved out of `AGENTS.md` on 2026-09-15: the evidence for the rules in
 | `CROSS_RUNTIME_LANE_GB` | unset (165 amd64, 105 others) | free GB one arch adds to the runtime lane, summed over the arches; `0` disables the lane-entry gate (§ 3.2) |
 | `CROSS_RUNTIME_WRAPPER_GB` | `50` | lane need taken off an arch whose wrapper is already local (§ 3.2) |
 | `RUNTIME_DROP_PUSHED_IMAGES` | `1` | `0` keeps the pushed runtime images local after the run (§ 3.2) |
+| `CROSS_HOST_DRIVE` | `/mnt/c` | the Windows drive that holds WSL's disk file; a path that is not there reads none (§ 3.2) |
 | `CROSS_DISK_WATCH=0` | unset (watch on) | disable the in-stage disk watchdog (§ 3.2) |
 | `CROSS_DISK_WATCH_SECS` | `120` | in-stage sampling interval |
 | `CROSS_TRIM_KEEP_SLUGS` | `3` | newest T2 slugs the trim will never remove |
@@ -2136,8 +2114,7 @@ a timeout, a reset connection) under a compile burst loses the write for good.
 ORT Web reaches the cache two ways, and each covers compiles the other cannot:
 
 - **The CMake launcher in front of em++**, exported by `compiler_cache_launcher_env` as for every
-  build. The hub sccache's patch `0003` detects em++ and keys it by both Emscripten's and its clang's
-  version, so the media stage also proves that patch.
+  build. The hub sccache's patch `0001` keys em++ by both Emscripten's and its clang's version.
 - **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
   links, on the fresh emscripten cache each media build starts with.
 

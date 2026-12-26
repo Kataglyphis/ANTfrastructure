@@ -8,14 +8,6 @@
   "why": "Flet then rejects Flutter 3.50 and installs its own 3.47 SDK"
  },
  {
-  "id": "flet-build.shim-jdk-major",
-  "target": "linux/scripts/06-packaging/flet-build-shim.py",
-  "find": "jdk.JDK_MAJOR_VER = int(config[\"jdk_major\"])",
-  "replace": "pass",
-  "test": "bash linux/scripts/tests/test-flet-build.sh",
-  "why": "Flet then rejects JDK 21 and downloads Temurin 17"
- },
- {
   "id": "flet-build.shim-sdk-packages",
   "target": "linux/scripts/06-packaging/flet-build-shim.py",
   "find": "f\"platforms;android-{config['compile_sdk']}\",",
@@ -38,5 +30,13 @@
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "without the wheelhouse serious_python's pip needs PyPI for flet's own Android wheels"
+ },
+ {
+  "id": "flet-build.shim-seeded-dists",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "os.environ.setdefault(name, config[folder])",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "serious_python then revalidates its downloads, which an offline build cannot"
  }
 ]

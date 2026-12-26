@@ -12,7 +12,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_scope
-from quality_report import load_config
+from quality_report_model import load_config
 from quality_report_text import pattern_hits
 from quality_report_tree import Context
 
@@ -42,7 +42,8 @@ def grade(ctx: Context, row: dict[str, object], limit: int) -> bool:
     if len(hits) <= limit:
         print(f"OK: {name}: {len(hits)} match(es), at most {limit}")
         return True
-    sys.stderr.write(f"FAIL: {name}: {len(hits)} match(es) of /{row['pattern']}/, at most {limit} allowed\n")
+    rule = row.get("use") or f"/{row['pattern']}/"
+    sys.stderr.write(f"FAIL: {name}: {len(hits)} match(es) of {rule}, at most {limit} allowed\n")
     for rel, number, line in hits:
         sys.stderr.write(f"  {rel}:{number}: {line.strip()}\n")
     return False

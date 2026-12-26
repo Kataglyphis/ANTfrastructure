@@ -125,6 +125,18 @@ class BrowserSmokeTests(unittest.TestCase):
         suite.record_response(types.SimpleNamespace(status=200, url="https://example.test/ok"))
         self.assertEqual({"404 https://example.test/missing"}, suite.http_errors)
 
+    def test_only_a_named_console_error_is_expected(self) -> None:
+        suite = self.make_suite()
+        suite.expected_errors = ["/webrtc-ws"]
+        suite.console_logs = [{"type": "error", "text": "WebSocket to ws://localhost/webrtc-ws failed"}]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(suite.report_console_logs())
+            suite.console_logs.append({"type": "error", "text": "TypeError: broken"})
+            self.assertTrue(suite.report_console_logs())
+            suite.console_logs.pop()
+            suite.page_errors = ["a thrown /webrtc-ws error"]
+            self.assertTrue(suite.report_console_logs())
+
 
 unittest.main(verbosity=2)
 PY

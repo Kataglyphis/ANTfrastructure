@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       ratchets:
-        description: Run the caller's seeded code-quality ratchets after the refactor
+        description: Run the caller's seeded code-quality ratchets after the refactor. Leave it out beside a [lint-gates] table, which it would replace.
         required: false
         type: boolean
         default: false

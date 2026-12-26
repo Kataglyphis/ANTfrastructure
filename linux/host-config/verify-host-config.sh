@@ -36,10 +36,13 @@ check "buildkitd.toml" "${LIVE_TOML}"
 check "buildkit.service-override.conf" "${LIVE_DROPIN}"
 check "reclaim-build-space.service" "${HOME}/.config/systemd/user/reclaim-build-space.service"
 check "reclaim-build-space.timer" "${HOME}/.config/systemd/user/reclaim-build-space.timer"
-if [ "$(systemctl --user is-enabled reclaim-build-space.timer 2>/dev/null)" != enabled ]; then
-  echo "NOTE: reclaim-build-space.timer is not enabled — systemctl --user enable --now reclaim-build-space.timer"
+check "reclaim-rust-trees.service" "${HOME}/.config/systemd/user/reclaim-rust-trees.service"
+check "reclaim-rust-trees.timer" "${HOME}/.config/systemd/user/reclaim-rust-trees.timer"
+for _t in reclaim-build-space.timer reclaim-rust-trees.timer; do
+  [ "$(systemctl --user is-enabled "${_t}" 2>/dev/null)" != enabled ] || continue
+  echo "NOTE: ${_t} is not enabled — systemctl --user enable --now ${_t}"
   DRIFT=1
-fi
+done
 
 # A unit file proves a rootless stack, so these fail without --strict; CI runners have none.
 UNITS="${HOME}/.config/systemd/user"

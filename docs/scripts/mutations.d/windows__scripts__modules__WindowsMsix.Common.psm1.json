@@ -54,5 +54,69 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/sdk-tool-exit-code.json",
   "why": "a package that makeappx or signtool refused would ship as if it were packed and signed"
+ },
+ {
+  "id": "windows-lane.msi-frame-debug-database",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "    $wixArgs += @('-pdbtype', 'none')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-frame-debug-database.json",
+  "why": "the debug database that lands beside the MSI names the build machine's folders"
+ },
+ {
+  "id": "windows-lane.msi-frame-unknown-fact",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  if ($unknown.Count -gt 0) { throw \"The MSI frame takes no variable $($unknown -join ', '); docs/msi-packages.md lists its facts\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-frame-unknown-fact.json",
+  "why": "WiX builds with a misspelt fact, and the MSI silently goes without it"
+ },
+ {
+  "id": "windows-lane.msi-frame-own-names",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": " -or $_ -cin $own",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-frame-own-names.json",
+  "why": "the frame would overwrite a product's value for one of its own names, and nobody would hear of it"
+ },
+ {
+  "id": "windows-lane.msi-frame-yes-or-no",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  if ($vague.Count -gt 0) { throw \"The MSI frame takes only yes or no for $($vague -join ', ')\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-frame-yes-or-no.json",
+  "why": "PathEntry = $true would build an MSI without the PATH entry"
+ },
+ {
+  "id": "windows-lane.msi-frame-max-path",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "$longest.Length -gt 259",
+  "replace": "$longest.Length -gt 260",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-frame-max-path.json",
+  "why": "Windows Installer cannot create a path of 260 characters, so the build must stop there"
+ },
+ {
+  "id": "windows-lane.msi-license-as-rtf",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "      if ([IO.Path]::GetExtension($LicenseFile) -ine '.rtf') {",
+  "replace": "      if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-license-as-rtf.json",
+  "why": "the MSI would install the plain LICENSE under the name License.rtf"
+ },
+ {
+  "id": "windows-lane.msi-payload-folder",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "@{ DirectoryId = $WixVariables['FolderId'] }",
+  "replace": "@{}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-payload-folder.json",
+  "why": "the payload would go to a folder id that a product with an older MSI's names does not have"
+ },
+ {
+  "id": "windows-lane.msi-license-hidden-cmake",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": " -CandidatePaths \"$env:ProgramFiles\\CMake\\bin\\cmake.exe\"",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMsix.Common.Tests.ps1 -ResultFile logs/code-quality/msi-license-hidden-cmake.json",
+  "why": "a runner that builds in the image hides its own CMake from PATH, so no MSI would build there"
  }
 ]

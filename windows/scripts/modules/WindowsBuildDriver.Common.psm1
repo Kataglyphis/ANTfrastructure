@@ -131,27 +131,12 @@ function Get-MediaBranchVersionArg {
             return @{
                 LITERT_VERSION    = Get-VersionTableValue $VersionTable 'LITERT_VERSION'
                 LITERT_LM_VERSION = Get-VersionTableValue $VersionTable 'LITERT_LM_VERSION'
-                # Host protoc must match litert-lm's protobuf runtime, or its headers #error on the gencode.
-                PROTOC_VERSION    = Get-VersionTableValue $VersionTable 'PROTOC_VERSION'
-                # Bazel needs a JRE; litert-lm resolves it from this pin.
-                JRE_VERSION       = Get-VersionTableValue $VersionTable 'JRE_VERSION'
                 # This branch mounts windows/qnn-sdk too; without the pin the SDK is extracted unverified.
                 QNN_SDK_ZIP_SHA256 = Get-VersionTableValue $VersionTable 'QNN_SDK_ZIP_SHA256'
                 QNN_SDK_VERSION    = Get-VersionTableValue $VersionTable 'QNN_SDK_VERSION'
-                # LiteRT-LM's Dawn pins on every lane, the DXC zip on the rocm lane (Build-LitertLmBazel.ps1).
-                LITERT_LM_WEBGPU_DAWN_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_DAWN_SHA256'
-                LITERT_LM_DAWN_SOURCE_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_DAWN_SOURCE_SHA256'
-                LITERT_LM_DXC_ZIP_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_DXC_ZIP_SHA256'
-                # Build-LitertLmBazel.ps1 swaps LiteRT-LM's Highway pin for this one (clang 22+ cannot compile 1.3.0).
-                LITERT_LM_HIGHWAY_VERSION           = Get-VersionTableValue $VersionTable 'LITERT_LM_HIGHWAY_VERSION'
-                LITERT_LM_HIGHWAY_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_HIGHWAY_SHA256'
-                # Build-LitertLmBazel.ps1's tools, refused unless their SHA256 matches (hub #185).
-                LITERT_LM_BAZEL_WINDOWS_VERSION       = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_VERSION'
-                LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256  = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256'
+                # LiteRT-LM's ANTLR jar needs a JDK, refused unless its SHA256 matches (hub #185).
                 TEMURIN_JDK_WINDOWS_VERSION         = Get-VersionTableValue $VersionTable 'TEMURIN_JDK_WINDOWS_VERSION'
                 TEMURIN_JDK_WINDOWS_X64_SHA256      = Get-VersionTableValue $VersionTable 'TEMURIN_JDK_WINDOWS_X64_SHA256'
-                GIT_LFS_WINDOWS_VERSION             = Get-VersionTableValue $VersionTable 'GIT_LFS_WINDOWS_VERSION'
-                GIT_LFS_WINDOWS_AMD64_SHA256        = Get-VersionTableValue $VersionTable 'GIT_LFS_WINDOWS_AMD64_SHA256'
                 # Build-LitertWheelBazel.ps1: the ai-edge-litert wheel for the pinned Python (CON91).
                 LITERT_WINDOWS_SOURCE_COMMIT             = Get-VersionTableValue $VersionTable 'LITERT_WINDOWS_SOURCE_COMMIT'
                 LITERT_BAZEL_WINDOWS_VERSION             = Get-VersionTableValue $VersionTable 'LITERT_BAZEL_WINDOWS_VERSION'
@@ -199,14 +184,7 @@ function Get-MediaMergeVersionArg {
         'ORT_TENSORRT_EP_COMMIT', 'ORT_TENSORRT_EP_SOURCE_SHA256', 'ORT_TENSORRT_EP_PROTOBUF_VERSION', 'ORT_TENSORRT_EP_PROTOBUF_SHA256',
         'ORT_TENSORRT_EP_ONNX_COMMIT', 'ORT_TENSORRT_EP_ONNX_SHA256', 'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256',
         'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
-        'PROTOC_VERSION', 'JRE_VERSION',      # media-litert: litert-lm toolchain pins
-        # media-litert: LiteRT-LM's Dawn and DXC pins, checked in-branch only.
-        'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DAWN_SOURCE_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
-        # media-litert: the Highway pin that replaces LiteRT-LM's, checked in-branch only.
-        'LITERT_LM_HIGHWAY_VERSION', 'LITERT_LM_HIGHWAY_SHA256',
-        # media-litert: the bazel tool pins (hub #185).
-        'LITERT_LM_BAZEL_WINDOWS_VERSION', 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256', 'TEMURIN_JDK_WINDOWS_VERSION',
-        'TEMURIN_JDK_WINDOWS_X64_SHA256', 'GIT_LFS_WINDOWS_VERSION', 'GIT_LFS_WINDOWS_AMD64_SHA256',
+        'TEMURIN_JDK_WINDOWS_VERSION', 'TEMURIN_JDK_WINDOWS_X64_SHA256', # media-litert: LiteRT-LM's JDK
         # media-litert: the ai-edge-litert wheel's source, bazel and accelerator pins (CON91).
         'LITERT_WINDOWS_SOURCE_COMMIT', 'LITERT_BAZEL_WINDOWS_VERSION', 'LITERT_BAZEL_WINDOWS_AMD64_SHA256',
         'LITERT_WINDOWS_ACCELERATOR_WHEEL_URL', 'LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256', 'LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256'

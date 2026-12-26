@@ -25,6 +25,8 @@ SHA_PAIR_EXEMPT = {
     # Slaved to ORT_QNN_EP_VERSION, ORT_TENSORRT_EP_COMMIT, ORT_OPENVINO_EP_VERSION or INTEL_NPU_DRIVER_VERSION: a tarball or its GIT_TAG seeds, re-measured by hand.
     "ORT_QNN_EP_SOURCE_SHA256", "INTEL_NPU_DRIVER_SHA256", *(f"ORT_OPENVINO_EP_{d}_SHA256" for d in ("SOURCE", "GSL", "JSON", "GOOGLETEST")),
     *(f"ORT_TENSORRT_EP_{d}_SHA256" for d in ("SOURCE", "PROTOBUF", "ONNX", "GSL", "FLATBUFFERS")),
+    # Slaved to ORT_SPACEMIT_EP_COMMIT, re-measured by hand.
+    "ORT_SPACEMIT_EP_SOURCE_SHA256", "ORT_SPACEMIT_EP_KERNEL_SHA256", "SPACEMIT_TOOLCHAIN_SHA256", "SPERT_MIMALLOC_LICENSE_SHA256",
     # Slaved to the Renovate-moved PY_PSUTIL_VERSION; Build-TargetSdistWheel.ps1 stops the arm64 merge until it moves too.
     "PY_PSUTIL_SDIST_SHA256",
 }

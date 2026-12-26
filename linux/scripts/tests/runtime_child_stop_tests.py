@@ -5,28 +5,11 @@ import json
 import shlex
 import subprocess
 import unittest
-from functools import lru_cache
 from pathlib import Path
 
+from bash_source import bash_function
+
 ROOT = Path(__file__).resolve().parents[3]
-
-
-@lru_cache
-def extract(file: Path, fn: str) -> str:
-    return subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1/linux/scripts/tests/test-harness.sh"; t_fn_src "$2" "$3"',
-            "_",
-            str(ROOT),
-            str(file),
-            fn,
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
 
 
 def receipt(
@@ -41,20 +24,20 @@ def receipt(
     runtime = ROOT / "linux/scripts/01-core/runtime-build-fns.sh"
     chain = ROOT / "linux/scripts/build-cross-chain.sh"
     code = (
-        extract(
+        bash_function(
             ROOT / "linux/scripts/01-core/parallel-loop.sh",
             "parallel_require_child_stop",
         )
         + "\nset -euo pipefail\n"
-        + extract(
+        + bash_function(
             ROOT / "linux/scripts/01-core/parallel-loop.sh",
             "parallel_stop_child_advisory",
         )
     )
     code += (
-        extract(runtime, "_runtime_timed")
+        bash_function(runtime, "_runtime_timed")
         if subject == "timed"
-        else extract(chain, "_chain_disk_watch_stop")
+        else bash_function(chain, "_chain_disk_watch_stop")
     )
     code += """
 date() { printf 100; }
@@ -112,8 +95,8 @@ class ChildStopTests(unittest.TestCase):
             [False, True],
         ):
             with self.subTest(subject=subject, missing=missing, selected=selected):
-                code = extract(core, "parallel_require_child_stop")
-                code += extract(file, subject)
+                code = bash_function(core, "parallel_require_child_stop")
+                code += bash_function(file, subject)
                 code += r"""
 set -euo pipefail
 is_dry_run() { test "$SELECTED" = 0; }

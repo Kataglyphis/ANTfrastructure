@@ -50,6 +50,39 @@ Describe 'FFmpeg regenerates a missing import library with llvm-lib' {
     }
 }
 
+Describe 'FFmpeg''s makedef lists exports with llvm-ar and llvm-nm' {
+
+    BeforeAll {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegFromSource.ps1' -FunctionName 'Remove-MakefileShowIncludes', 'Update-FfmpegGeneratedMakefiles')
+        function Set-FfmpegConfigMakFixture([string]$Root, [string]$Text) {
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root ffbuild)
+            [IO.File]::WriteAllText((Join-Path $Root ffbuild config.mak), $Text)
+        }
+    }
+
+    It 'names both tools on configure''s own line and refuses an empty list (mutation)' {
+        Invoke-InTestDir { param($d)
+            $command = 'LDFLAGS="$(LDFLAGS)" EXTERN_PREFIX="$(EXTERN_PREFIX)" $(SRC_PATH)/compat/windows/makedef $(SUBDIR)lib$(NAME).ver $(SLIB_CREATE_DEF_INPUTS) > $$(@:$(SLIBSUF)=.def)'
+            Set-FfmpegConfigMakFixture $d "AR=lib.exe`nSLIB_CREATE_DEF_CMD=$command`nSLIBSUF=.dll`n"
+            Update-FfmpegGeneratedMakefiles -srcDir $d
+            $line = @(Get-Content (Join-Path $d ffbuild config.mak) | Where-Object { $_ -like 'SLIB_CREATE_DEF_CMD=*' })
+            Assert-Equal "SLIB_CREATE_DEF_CMD=AR=llvm-ar NM=llvm-nm $command && grep -Hc `"^ `" `$`$(@:`$(SLIBSUF)=.def) || { echo `"makedef: no exports in `$`$(@:`$(SLIBSUF)=.def)`"; false; }" ($line -join '|') 'the command make runs'
+        }
+    }
+
+    It 'stops when config.mak has no such line (mutation)' {
+        Invoke-InTestDir { param($d)
+            Set-FfmpegConfigMakFixture $d "AR=lib.exe`nSLIB_CREATE_DEF_CMD=`n"
+            Assert-Throws { Update-FfmpegGeneratedMakefiles -srcDir $d } -MessagePattern 'no SLIB_CREATE_DEF_CMD to edit'
+        }
+    }
+
+    It 'pins an FFmpeg whose makedef reads the response file make hands it (FFmpeg#23591, n9.0) (mutation)' {
+        $pin = Get-TestVersionPin 'FFMPEG_VERSION'
+        Assert-True ($pin -ge [version]'9.0') "FFMPEG_VERSION=$pin predates FFmpeg#23591: makedef needs our response-file copy back"
+    }
+}
+
 Describe 'CPython builds with the image''s LLVM, not VS''s' {
 
     It 'hands MSBuild the clang-cl on PATH as LLVMInstallDir and LLVMToolsVersion for the build only (mutation)' {

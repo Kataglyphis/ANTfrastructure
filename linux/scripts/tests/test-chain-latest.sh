@@ -37,6 +37,12 @@ env CHAIN_MIN_MEM_GB=0 CHAIN_MIN_FREE_GB=999999 bash "${CHAIN}" --prepare > "${_
 t_assert_eq "4" "${rc}"
 t_assert_grep "${CHAIN}" '^unit_active\(\) .*"\$\{CHAIN_FAMILY_UNIT\}"'
 
+t_case "the operator's gate switches reach the unit"
+_unit="$(RUNTIME_EARLY_GATES=0 RUNTIME_GATE_JOBS=1 bash -c 'source "$1"; eval "$2"; bash() { printf "%s\n" "$@"; }; CHAIN_WORKTREE=/wt REPO_ROOT=/repo; start_unit' \
+  _ "${CHAIN%.sh}.env" "$(t_fn_src "${CHAIN}" start_unit)")"
+t_assert_contains "${_unit}" "RUNTIME_EARLY_GATES=0"
+t_assert_contains "${_unit}" "RUNTIME_GATE_JOBS=1"
+
 t_case "an unknown argument is a usage error"
 bash "${CHAIN}" --bogus > "${_out}" 2>&1; rc=$?
 t_assert_eq "2" "${rc}"

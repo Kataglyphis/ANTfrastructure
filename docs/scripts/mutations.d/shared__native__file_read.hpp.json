@@ -10,7 +10,7 @@
  {
   "id": "lib.file-read-device-trailing-space",
   "target": "shared/native/file_read.hpp",
-  "find": "    while (!stem.empty() && (stem.back() == ' ' || stem.back() == '.')) { stem.pop_back(); }\n",
+  "find": "        while (!stem.empty() && stem.back() == ' ') { stem.pop_back(); }\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-file-read.sh",
   "why": "Windows drops trailing spaces from the stem, so 'con . ' is still the console."
@@ -18,8 +18,8 @@
  {
   "id": "lib.file-read-device-case",
   "target": "shared/native/file_read.hpp",
-  "find": "        stem.push_back(ascii >= 'A' && ascii <= 'Z' ? static_cast<char>(ascii - 'A' + 'a') : ascii);",
-  "replace": "        stem.push_back(ascii);",
+  "find": "        return ascii >= 'A' && ascii <= 'Z' ? static_cast<char>(ascii - 'A' + 'a') : ascii;",
+  "replace": "        return ascii;",
   "test": "bash linux/scripts/tests/test-file-read.sh",
   "why": "Device names match in any case; CON hangs a reader as surely as con."
  },
@@ -46,5 +46,37 @@
   "replace": "    return std::filesystem::exists(path, error) && !error;",
   "test": "bash linux/scripts/tests/test-file-read.sh",
   "why": "A directory or a character device must never reach the open: one reads garbage, the other never ends."
+ },
+ {
+  "id": "lib.file-read-device-superscript",
+  "target": "shared/native/file_read.hpp",
+  "find": "        if (code == 0xB9U) { return '1'; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "Windows opens com and a superscript one as port 1, so the name hangs a reader as com1 does."
+ },
+ {
+  "id": "lib.file-read-device-utf8-lead-byte",
+  "target": "shared/native/file_read.hpp",
+  "find": "if (code == 0xC2U) { continue; }",
+  "replace": "if (false) { continue; }",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "A UTF-8 path holds a superscript digit in two bytes; counting both makes the port too long to match."
+ },
+ {
+  "id": "lib.file-read-device-console-handles",
+  "target": "shared/native/file_read.hpp",
+  "find": "std::array<std::string_view, 6> kDevices{ \"con\", \"prn\", \"aux\", \"nul\", \"conin$\", \"conout$\" }",
+  "replace": "std::array<std::string_view, 4> kDevices{ \"con\", \"prn\", \"aux\", \"nul\" }",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "conin$ waits for console input forever, as con does."
+ },
+ {
+  "id": "lib.file-read-device-wide-letter",
+  "target": "shared/native/file_read.hpp",
+  "find": "if constexpr (sizeof(Char) == 1) {",
+  "replace": "if constexpr (sizeof(Char) != 0) {",
+  "test": "bash linux/scripts/tests/test-file-read.sh",
+  "why": "U+00C2 is a letter of its own in a wide path, so com, it and a superscript one name a file."
  }
 ]

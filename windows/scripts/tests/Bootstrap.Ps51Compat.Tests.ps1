@@ -6,6 +6,7 @@ Describe 'WPS-5.1 scripts stay 5.1-parseable (#106)' {
     # Only what runs before Dockerfile.base's SHELL switches to pwsh, or by hand from a fresh admin shell.
     $bootstrapScripts = @(
         'windows\scripts\host\Initialize-Pwsh.ps1'    # first RUN of Dockerfile.base, WPS 5.1 SHELL
+        'windows\scripts\host\Add-SshHostKey.ps1'    # a new host has WPS 5.1 only
         'windows\scripts\host\Compact-WslDisk.ps1'    # a fresh Administrator shell is WPS 5.1
         'windows\scripts\modules\WindowsHostElevation.Common.psm1'    # Compact-WslDisk.ps1 imports it
     )

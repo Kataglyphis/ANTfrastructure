@@ -478,7 +478,7 @@ source checksums carry explicit `bump:hold` ownership beside each pin; re-derive
 each complete version/commit/hash tuple when the owning requirements move.
 They add no checksum exemption and do not establish a successful library build.
 
-**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `PROTOC_VERSION`/`PROTOBUF_VERSION` must match LiteRT-LM's internal `protobuf.cmake` pin (auto-bumping protoc to latest shipped gencode its runtime `#error`s on). Re-derive held keys manually when their master pin moves.
+**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `LITERT_TFLITE_PROTOC_VERSION` must match LiteRT's vendored protobuf commit. Re-derive held keys manually when their master pin moves.
 
 `common.sh` loads `versions.env` at load time through `load_versions_env` (`01-core/load-versions-env.sh`: parsed line by line and exported, never `source`d; a value already set in the environment wins), and `artifact-common.sh` gets it by sourcing `common.sh`. Per-Dockerfile ARG defaults are safety nets and should match.
 
@@ -703,10 +703,8 @@ dependencies without making report or dry-run modes mutate this baseline.
 `overrides` in that `package.json`, when present, holds security pins only: a dependency Renovate pins exactly
 at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
-Renovate 45.25.3 pins glob 14.0.7 and minimatch 11.0.10 itself, the fixed version, so the minimatch override now only
-lifts `mv`'s `2 || 3` copy under Renovate's subtree (GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
-past GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g and GHSA-g3hv-75wg-m249; `cross-spawn` 7.1.1 (GHSA-w3gc-668g-rf8f) and
-`tar` 8.1.0 is global, the release Renovate 45.25.3 declares itself. Packages that ask for tar 7 (`^7.5.3`, `^7.5.7`) get it too, as they did at 8.0.3. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
+Renovate 45.54.6 needs these: minimatch 11.0.19 under its subtree, glob 14.0.9 for `cacache`, rimraf 6.1.6 for `gaxios`, and
+cross-spawn 7.1.2, tar 8.1.10, css-what 8.1.0 and domutils 4.1.2 everywhere. `npm audit` then finds nothing. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
 `mv → rimraf 2 → glob 6` serves only its rotating-file stream, which Renovate's logger refuses, and rimraf 6 would
 silently drop mv's callback.
 

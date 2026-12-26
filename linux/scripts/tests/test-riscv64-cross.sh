@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/module-map-fixture.sh"
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"
 HUB_ROOT="$(cd "${SCRIPTS_DIR}/../.." && pwd)"
 
@@ -26,6 +27,29 @@ t_assert_eq "../../usr/lib/riscv64-linux-gnu/libblas.so.3" "$(readlink "${_root}
   "an absolute target resolves against the build container's root, not the sysroot"
 t_assert_eq "libblas.so.3" "$(readlink "${_root}/usr/lib/riscv64-linux-gnu/libblas.so")" "a relative link stays as it is"
 t_assert_ok test -e "${_root}/etc/alternatives/libblas.so.3"
+
+t_case "a std module map the image links into libsubdir names its source from there"
+_gcc="${_root}/opt/gcc-16.2.0"
+_sub="${_gcc}/lib/gcc/riscv64-linux-gnu/16.2.0"
+_distro="${_root}/usr/lib/gcc/riscv64-linux-gnu/16"
+module_map_tree "${_gcc}"
+module_map_link "${_sub}"
+mkdir -p "${_distro}"
+ln -s ../../../../../opt/gcc-16.2.0/lib/libstdc++.modules.json "${_distro}/libstdc++.modules.json"
+t_assert_ok test -f "${_distro}/libstdc++.modules.json"
+t_assert_fails test -f "$(module_map_source "${_sub}")"
+bash -c "source '${SYSROOT_SH}'; rebase_module_maps '${_root}'"
+t_assert_ok test -f "$(module_map_source "${_sub}")"
+t_assert_ok test -f "$(module_map_source "${_gcc}/lib")"
+t_assert_ok test -L "${_distro}/libstdc++.modules.json"
+bash -c "source '${SYSROOT_SH}'; rebase_module_maps '${_root}'"
+t_assert_ok test -f "$(module_map_source "${_sub}")"
+
+t_case "main() repairs the links and the module map of what it extracted"
+_main="$(t_fn_src "${SYSROOT_SH}" main)"
+t_assert_eq 'relativize_symlinks "${DEST}"|rebase_module_maps "${DEST}"' \
+  "$(printf '%s\n' "${_main}" | sed -n 's/^  \(relativize_symlinks .*\|rebase_module_maps .*\)$/\1/p' | paste -sd'|' -)" \
+  "a sysroot with a broken map stops every CMake project that scans for modules"
 
 t_case "the allowlist carries the loader, the toolchain runtime and the loader cache"
 _paths="$(bash -c "source '${SYSROOT_SH}'; printf '%s\n' \"\${RISCV64_SYSROOT_PATHS[@]}\"")"
@@ -62,15 +86,10 @@ try:
     print(m.select_platform(idx, sys.argv[2]))
 except LookupError:
     print("LOOKUP")
-print("/".join(m.split_ref(sys.argv[3])))
 PY
 }
-_out="$(_probe linux/riscv64 ghcr.io/k/img@sha256:abc)"
-t_assert_contains "${_out}" "sha256:rv" "the riscv64 child, not the first entry"
-t_assert_contains "${_out}" "ghcr.io/k/img/sha256:abc" "a digest reference splits at @"
-_out="$(_probe linux/arm64 ghcr.io/k/img:latest)"
-t_assert_contains "${_out}" "LOOKUP" "a missing platform is an error, never a fallback to another arch"
-t_assert_contains "${_out}" "ghcr.io/k/img/latest" "a tag reference splits at the last colon"
+t_assert_eq "sha256:rv" "$(_probe linux/riscv64)" "the riscv64 child, not the first entry"
+t_assert_eq "LOOKUP" "$(_probe linux/arm64)" "a missing platform is an error, never a fallback to another arch"
 
 t_case "the newest LLVM with a riscv64 backend wins"
 _llvm="${_tmp}/usr-lib"
@@ -146,8 +165,10 @@ _cross_env="$(env RISCV64_SYSROOT="${_cross_sysroot}" \
     printf "plugins=%s\n" "${GST_PLUGIN_PATH}"
     printf "typelibs=%s\n" "${GI_TYPELIB_PATH}"
     printf "libs=%s\n" "${LD_LIBRARY_PATH}"
+    bash -c "printf \"march=%s\n\" \"\${RISCV64_CROSS_MARCH}\""
   ' _ "${LIB}" "${_tmp}/cross-pc/bin" "${_cross_llvm}")"; _rc=$?
 t_assert_eq 0 "${_rc}" "the fixture must reach the exported environment"
+t_assert_contains "${_cross_env}" "march=rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond" "CMake reads the baseline from the environment"
 t_assert_contains "${_cross_env}" 'path=' "host PKG_CONFIG_PATH must not outrank the target library directory"
 t_assert_eq "" "$(printf '%s\n' "${_cross_env}" | grep -Fx 'path=present' || true)" \
   "the image's native GStreamer .pc files must be hidden"
@@ -176,6 +197,11 @@ t_assert_contains "${_tc}" 'riscv64-linux-gnu-clang++"' "CMake must drive the cr
 # shellcheck disable=SC2016
 t_assert_contains "${_tc}" '"$ENV{RISCV64_CROSS_LLVM}/bin/clang-scan-deps"' \
   "the image's own scan-deps has no riscv64 backend, so module scanning would fail"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_C_FLAGS_INIT "-march=$ENV{RISCV64_CROSS_MARCH} -mabi=lp64d")' \
+  "scan-deps never runs the wrapper, so it would reject a header module built with the wrapper's baseline"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_CXX_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")' "C++ is what imports modules"
 t_assert_contains "${_tc}" "CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY" "an amd64 library must never satisfy a riscv64 link"
 t_assert_contains "${_tc}" "set(CMAKE_CROSSCOMPILING_EMULATOR" "try_run and test discovery need permission to execute"
 if command -v cmake >/dev/null 2>&1; then

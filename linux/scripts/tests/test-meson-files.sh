@@ -18,8 +18,8 @@ cross_target_rust_triple() { printf test-rust-target; }
 cross_target_arch() { printf arm64; }
 cross_target_cpu_family() { printf aarch64; }
 cross_target_cpu() { printf armv8; }
-make_meson_cross_rust_wrapper() { printf '%s' "$1"; }
 make_host_compiler_wrapper() { printf '%s' "$1"; }
+rustc() { :; }
 build_deb_multiarch_triplet() { printf host-linux-gnu; }
 resolve_build_gcc_tool() {
   case "$1" in
@@ -29,13 +29,12 @@ resolve_build_gcc_tool() {
 }
 
 t_case "cross-file emission preserves the target compiler and search paths"
-export MESON_RUST_TOOLCHAIN_DIR="${WORK}/rust"
 ensure_meson_cross_file "${WORK}/cross.ini"
 out="$(cat "${MESON_CROSS_FILE}")"
 for field in "c = 'target-cc'" "cpp = 'target-cxx'" "ar = 'target-ar'" \
   "strip = 'target-strip'" "pkg_config_libdir = '/target/pkgconfig'" \
   "CMAKE_LIBRARY_ARCHITECTURE = 'test-linux-gnu'" "cpu_family = 'aarch64'" \
-  "cpu = 'armv8'" "rust = '${WORK}/rust/rustc-arm64'"; do
+  "cpu = 'armv8'" "rust = ['rustc', '--target', 'test-rust-target']"; do
   t_assert_contains "${out}" "${field}"
 done
 
@@ -72,9 +71,11 @@ flags=(); _rc=0; append_meson_native_flags flags 2>/dev/null || _rc=$?
 t_assert_eq 1 "${_rc}" "without the resolver the Meson files fail instead of compiling uncached (mutation)"
 _opt_out_resolver
 compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { printf '/opt/scripts/core/sccache-launcher.sh'; }
-flags=(); CC=cc CXX=c++ TMPDIR="${WORK}" append_meson_native_flags flags
+mkdir -p "${WORK}/bin"
+for _tool in cc c++ ar strip; do printf '#!/bin/sh\n' > "${WORK}/bin/${_tool}"; chmod +x "${WORK}/bin/${_tool}"; done
+flags=(); PATH="${WORK}/bin:${PATH}" CC=cc CXX=c++ TMPDIR="${WORK}" append_meson_native_flags flags
 t_assert_eq "--native-file ${WORK}/meson-native-cache.ini" "${flags[*]:-}" "GStreamer and libcamera call this in native mode too"
-t_assert_contains "$(cat "${WORK}/meson-native-cache.ini")" "c = ['/opt/scripts/core/sccache-launcher.sh', '$(command -v cc)']" "the resolved compiler behind the launcher"
+t_assert_contains "$(cat "${WORK}/meson-native-cache.ini")" "c = ['/opt/scripts/core/sccache-launcher.sh', '${WORK}/bin/cc']" "the resolved compiler behind the launcher"
 _opt_out_resolver
 cross_build_enabled() { return 0; }
 

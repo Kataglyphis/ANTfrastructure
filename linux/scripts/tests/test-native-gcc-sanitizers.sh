@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/module-map-fixture.sh"
 BUILD_GCC="${TESTS_DIR}/../02-toolchain/build-gcc.sh"
 SWAP="${TESTS_DIR}/../06-packaging/swap-native-gcc.sh"
 VALIDATE="${TESTS_DIR}/../06-packaging/validate-compilers.sh"
@@ -184,6 +185,8 @@ t_assert_eq "1" "$(_rc_of "${_out}")" "the arm64 image's cc ships without libasa
 # A modelled GCC whose link writes NEEDED lines for readelf; STUB_* knobs switch on each half of the defect.
 _STUB="${_work}/bin"
 mkdir -p "${_STUB}" "${_work}/bt"
+module_map_tree "${_work}/map"
+module_map_link "${_work}/map/lib/gcc/t/v"
 cat > "${_STUB}/g++" <<'EOF'
 #!/usr/bin/env bash
 out="" src="" san="" prev=""
@@ -192,6 +195,7 @@ for a in "$@"; do
   case "${a}" in
     -dumpversion) echo 16.2.0; exit 0 ;;
     -dumpmachine) echo x86_64-linux-gnu; exit 0 ;;
+    -print-file-name=*) echo "${STUB_MAP_DIR}/${a#*=}"; exit 0 ;;
     -fsanitize=*) san="${a#-fsanitize=}" ;;
     *.c|*.cpp) src="${a}" ;;
   esac
@@ -272,7 +276,7 @@ _gate_fn="$(t_fn_src "${_smoke}" _run_optional_runtime_smoke)" || exit 1
 _bat_fn="${_gate_fn}"$'\n'"$(t_fn_src "${_smoke}" check_native_compiler_battery)"$'\n'"$(t_fn_src "${_smoke}" _check_native_compiler_battery)" || exit 1
 _battery() {  # <target-arch> <host-arch> [VAR=val...] -> its report, the bash -lc body RUN on the modelled GCC
   local target="$1" host="$2"; shift 2
-  env "$@" HOST_STUB="${host}" STUB_PATH="${_STUB}:${PATH}" TMPDIR="${_work}/bt" bash -c 'set -u
+  env STUB_MAP_DIR="${_work}/map/lib" "$@" HOST_STUB="${host}" STUB_PATH="${_STUB}:${PATH}" TMPDIR="${_work}/bt" bash -c 'set -u
     pass() { echo "PASS $*"; }; fail() { echo "FAIL $*"; }
     RUNTIME_COMPILER_SMOKE="${RUNTIME_COMPILER_SMOKE:-1}"
     smoke_host_arch() { printf "%s" "${HOST_STUB}"; }
@@ -335,5 +339,14 @@ t_assert_contains "${_out}" "  XX  ${_BARE_CXX}" "and the C++ link the same way"
 t_assert_contains "${_out}" "cannot find -lgcc_s_asneeded" "the XX line shows the linker's reason"
 t_assert_contains "${_out}" "  OK  C   libatomic (-latomic)" "the image's own LIBRARY_PATH hid the defect"
 t_assert_contains "${_out}" "FAIL native compiler battery"
+
+t_case "the battery counts the std module map's source path from the folder the driver names, as CMake does"
+_MAP="C++ std module map names a file that exists"
+t_assert_contains "$(_battery riscv64 amd64)" "  OK  ${_MAP}"
+_out="$(_battery riscv64 amd64 STUB_MAP_DIR="${_work}/map/lib/gcc/t/v")"
+t_assert_contains "${_out}" "  XX  ${_MAP}" "a map linked into libsubdir names a source beside the wrong folder"
+t_assert_contains "${_out}" 'names "../include/bits/std.cc"' "the XX line shows the path that failed"
+t_assert_contains "${_out}" "FAIL native compiler battery"
+t_assert_contains "$(_battery riscv64 amd64 STUB_MAP_DIR="${_work}/none")" "  XX  ${_MAP}" "a driver that finds no map has no std module"
 
 t_summary

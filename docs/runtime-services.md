@@ -87,9 +87,9 @@ nerdctl compose -f linux/docker-compose.yml up -d beschleuniger
 ### Streaming from AccelerANTgine
 
 The AccelerANTgine project includes WebRTC streaming support via GStreamer's `webrtcsink`.
-The `beschleuniger` service mounts the checkout at `/AccelerANTgine` **read-only**, so
-build on the host or in a writable copy; the preset writes `build-release/` into the
-source tree.
+The `beschleuniger` service mounts the AccelerANTgine checkout that lies next to this
+repository at `/AccelerANTgine` **read-only**. So build on the host or in a writable copy;
+the preset writes `build-release/` into the source tree.
 
 ```bash
 # Build the project (on the host with GStreamer, or in a writable copy in the container)

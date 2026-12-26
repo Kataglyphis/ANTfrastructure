@@ -2,8 +2,9 @@
 # mutation-gate: runs on the Windows lane
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# NOT covered: wix build and msiexec (New-PythonAppPackage.ps1 runs both inside :winamd64, installing and uninstalling).
+# NOT covered: wix build and msiexec (Test-MsiFrame.ps1 runs both on a runner, New-PythonAppPackage.ps1 inside :winamd64).
 
+Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsBuild.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsMsix.Common.psm1') -DisableNameChecking
 
@@ -61,42 +62,52 @@ if ($IsWindows) { Describe 'ConvertTo-PythonAppIcon' {
     }
 } }
 
-Describe 'New-PythonAppWxs' {
+# The real packager on a bundle of -Files, with a wix that only records its arguments; returns them and the listed payload.
+function script:Invoke-TestAppMsi {
+    param([Parameter(Mandatory)][string]$Dir, [hashtable]$App = (New-TestApp), [string]$Version = '0.0.28', [string[]]$Files = @('demo-gui.exe', 'LICENSE'))
+    foreach ($file in $Files) { $null = New-Item -ItemType File -Force -Path "$Dir\bundle\$file" -Value 'x' }
+    $wix = New-TestPwshTool -Directory "$Dir\tool" -Name 'wix' -Body "[IO.File]::WriteAllLines('$Dir\argv.txt', [string[]]`$args)",
+        'Set-Content -LiteralPath $args[[array]::IndexOf($args, "-out") + 1] -Value msi'
+    $context = New-BuildContext -Workspace $Dir -LogDir "$Dir\logs"
+    $context.SuppressConsoleOutput = $true
+    Set-Content -LiteralPath "$Dir\app.ico" -Value 'icon'
+    $msi = New-PythonAppMsi -Context $context -Bundle "$Dir\bundle" -App $App -Version $Version -IconPath "$Dir\app.ico" -Arch arm64 `
+        -WixPath $wix -FragmentPath "$Dir\files.wxs" -OutFile "$Dir\demo.msi"
+    Assert-Equal "$Dir\demo.msi" $msi 'the package'
+    $namespace = @{ w = 'http://wixtoolset.org/schemas/v4/wxs' }
+    return [pscustomobject]@{
+        Argv  = [IO.File]::ReadAllLines("$Dir\argv.txt")
+        Files = @(Select-Xml -Path "$Dir\files.wxs" -XPath '//w:File' -Namespace $namespace | ForEach-Object { $_.Node.Source.Substring("$Dir\bundle\".Length) } | Sort-Object)
+    }
+}
 
-    It 'lists every file in its folder, escapes names, and wires the shortcut, PATH and upgrade' {
+Describe 'New-PythonAppMsi' {
+
+    It 'hands the frame the app''s facts, under the ids and names its installed copies have' {
         Invoke-InTestDir { param($d)
-            $bundle = "$d\bundle"
-            New-Item -ItemType Directory -Force -Path "$bundle\runtime\Lib", "$bundle\share" | Out-Null
-            foreach ($f in 'demo-gui.exe', 'demo-cli.exe', 'runtime\python.exe', 'runtime\Lib\a&b.py', 'share\model.onnx') { Set-Content -LiteralPath "$bundle\$f" 'x' -Encoding ASCII }
-            $wxs = New-PythonAppWxs -Bundle $bundle -App (New-TestApp) -Version '0.0.28' -IconPath "$d\app.ico" -Destination "$d\demo.wxs"
-            [xml]$xml = Get-Content -LiteralPath $wxs -Raw
-            $ns = @{ w = 'http://wixtoolset.org/schemas/v4/wxs' }
-            $package = (Select-Xml -Xml $xml -XPath '/w:Wix/w:Package' -Namespace $ns).Node
-            Assert-Equal 'Demo|Pub & Co|0.0.28|perMachine' "$($package.Name)|$($package.Manufacturer)|$($package.Version)|$($package.Scope)" 'package'
-            $files = @(Select-Xml -Xml $xml -XPath '//w:ComponentGroup[@Id="AppFiles"]/w:Component/w:File' -Namespace $ns | ForEach-Object { $_.Node.Source.Substring($bundle.Length + 1) })
-            Assert-Equal 'demo-cli.exe,demo-gui.exe,runtime\Lib\a&b.py,runtime\python.exe,share\model.onnx' (($files | Sort-Object) -join ',') 'every file once'
-            $libDir = (Select-Xml -Xml $xml -XPath '//w:Directory[@Id="INSTALLFOLDER"]/w:Directory[@Name="runtime"]/w:Directory[@Name="Lib"]' -Namespace $ns).Node
-            $libFile = (Select-Xml -Xml $xml -XPath "//w:Component[@Directory=`"$($libDir.Id)`"]/w:File" -Namespace $ns).Node
-            Assert-True ($libFile.Source.EndsWith('runtime\Lib\a&b.py')) 'a file is installed into its own folder'
-            $refs = @(Select-Xml -Xml $xml -XPath '//w:Feature[@Id="Main"]/*' -Namespace $ns | ForEach-Object { $_.Node.Id })
-            Assert-Equal 'AppFiles,PathEntry,StartMenuShortcut' ($refs -join ',') 'the one feature installs all of it'
-            $shortcut = (Select-Xml -Xml $xml -XPath '//w:Shortcut' -Namespace $ns).Node
-            Assert-Equal '[INSTALLFOLDER]demo-gui.exe|A <demo>' "$($shortcut.Target)|$($shortcut.Description)" 'gui_script, description escaped'
-            $path = (Select-Xml -Xml $xml -XPath '//w:Environment' -Namespace $ns).Node
-            Assert-Equal 'PATH|[INSTALLFOLDER]|last|yes|no' "$($path.Name)|$($path.Value)|$($path.Part)|$($path.System)|$($path.Permanent)" 'on PATH until uninstalled'
-            Assert-NotNull (Select-Xml -Xml $xml -XPath '//w:MajorUpgrade' -Namespace $ns) 'an older version is replaced'
+            $run = Invoke-TestAppMsi -Dir $d -Files 'demo-gui.exe', 'demo-cli.exe', 'runtime\Lib\a&b.py'
+            foreach ($fact in 'ProductName=Demo', 'Manufacturer=Pub & Co', 'Version=0.0.28', 'UpgradeCode={B7345903-A839-44F0-9784-35FA77657D53}',
+                'Language=0', 'FolderId=INSTALLFOLDER', 'PathEntry=yes', 'MenuDirectory=ProgramMenuFolder', 'MenuComponent=StartMenuShortcut', 'KeyValue=StartMenuShortcut',
+                'Dialogs=no', 'ShortcutTarget=[INSTALLFOLDER]demo-gui.exe', 'ShortcutDescription=A <demo>', 'AboutLink=https://example.invalid/demo',
+                "ExeSource=$d\bundle\demo-gui.exe", "IconFile=$d\app.ico") {
+                $at = [array]::IndexOf($run.Argv, $fact)
+                Assert-True ($at -gt 0 -and $run.Argv[$at - 1] -ceq '-d') "wix gets $fact"
+            }
+            Assert-Equal 'build -arch arm64' ($run.Argv[0..2] -join ' ') 'the target'
+            Assert-False ($run.Argv -contains '-ext') 'no dialogs, so no extension'
+            Assert-Equal 'demo-cli.exe,runtime\Lib\a&b.py' ($run.Files -join ',') 'every other file once'
         }
     }
 
-    It 'refuses what an MSI cannot carry: no upgrade code, a four-part version, a path past MAX_PATH' {
+    It 'refuses what an MSI cannot carry: no upgrade code, a four-part version, a path past MAX_PATH, no program to start' {
         Invoke-InTestDir { param($d)
-            New-Item -ItemType Directory -Force -Path "$d\bundle" | Out-Null
-            Set-Content -LiteralPath "$d\bundle\demo-gui.exe" 'x' -Encoding ASCII
             $app = New-TestApp
             $app.Remove('msi_upgrade_code')
-            Assert-Throws { New-PythonAppWxs -Bundle "$d\bundle" -App $app -Version '1.0.0' -IconPath 'x' -Destination "$d\a.wxs" } -MessagePattern 'msi_upgrade_code'
-            Assert-Throws { New-PythonAppWxs -Bundle "$d\bundle" -App (New-TestApp) -Version '1.0.0.4' -IconPath 'x' -Destination "$d\a.wxs" } -MessagePattern 'major.minor.build'
-            Assert-Throws { New-PythonAppWxs -Bundle "$d\bundle" -App (New-TestApp -Name ('N' * 240)) -Version '1.0.0' -IconPath 'x' -Destination "$d\a.wxs" } -MessagePattern 'MSI stops at 259'
+            Assert-Throws { Invoke-TestAppMsi -Dir $d -App $app } -MessagePattern 'msi_upgrade_code'
+            Assert-Throws { Invoke-TestAppMsi -Dir $d -Version '1.0.0.4' } -MessagePattern 'major.minor.build'
+            Assert-Throws { Invoke-TestAppMsi -Dir $d -App (New-TestApp -Name ('N' * 240)) } -MessagePattern 'MSI stops at 259'
+            Assert-Throws { Invoke-TestAppMsi -Dir "$d\none" -Files 'LICENSE' } -MessagePattern 'demo-gui\.exe'
+            Assert-Equal 0 @(Get-ChildItem -LiteralPath $d -Recurse -Filter 'argv.txt').Count 'wix never ran'
         }
     }
 }

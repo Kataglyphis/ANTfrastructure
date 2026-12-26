@@ -29,15 +29,15 @@ file. The runtime image is a different stage that simply never received it.
 `verify-artifact-copy-parity.sh` (preflight slug `artifact-parity`) has two
 halves:
 
-1. **Consistency** — every `COPY --from=artifact-source` has `src == dst`, unless
-   the pair is a documented relocation (`ALLOWED_RELOCATIONS`). This half only
-   sees paths that ARE copied.
+1. **Consistency** — every COPY from `artifact-source` or `flutter-engine-src` has
+   `src == dst`, unless the pair is a documented relocation
+   (`ALLOWED_RELOCATIONS`). This half only sees paths that ARE copied.
 2. **Completeness** — the set of copied paths must equal
    `linux/scripts/runtime-artifacts.manifest`. A manifest path that is not copied
    fails (the drop bug); a copied path with no manifest line fails (a stray or
    renamed artifact). This is the half that would have caught Flutter.
 
-The manifest lists each artifact-source path that must reach the runtime image,
+The manifest lists each path those COPYs must bring into the runtime image,
 in the **symbolic** form used in the COPY line (a `${VAR}` is compared as text),
 with a one-line reason.
 
@@ -54,16 +54,19 @@ manifest and do not COPY it — the gate stays quiet.
 
 ## Per-arch empty artifacts
 
-Some components exist on only some arches (Flutter and ArmNN/ACL are not built on
-riscv64). The build stage creates an **empty** dir on the other arches
-(`mkdir -p /opt/flutter`), so the single unconditional COPY is safe everywhere —
-it copies an empty dir where the component is absent. The runtime smoke then
-asserts the honest per-arch truth (see below).
+Some components exist on only some arches: ArmNN and ACL are arm64's. The build
+stage creates an **empty** dir on the others (`mkdir -p /opt/armnn /opt/acl`), so
+the single unconditional COPY is safe everywhere. The runtime smoke then asserts
+the honest per-arch truth (see below).
+
+Flutter ships on every arch, but riscv64's artifact image has none: its own stage,
+beside media, builds that one. So the COPY of `/opt/flutter` reads
+`flutter-engine-src`, which is riscv64's flutter image, and elsewhere the artifact.
 
 ## Scope: the COPY boundary only
 
-The gate audits the `COPY --from=artifact-source` mechanism, because that is
-where Flutter and ArmNN were dropped. Some components reach the runtime image by
+The gate audits the COPYs of those two stages, because that is where Flutter and
+ArmNN were dropped. Some components reach the runtime image by
 **other** paths and are deliberately NOT in the manifest:
 
 * `cmake` — inherited from `${BASE_IMAGE}` (installed in `Dockerfile.base`).
@@ -90,18 +93,13 @@ proves no foreign-architecture bootstrap or finished Flutter package.
 Being COPY'd is not enough for Flutter. The upstream tarball is the framework
 checkout only: `bin/cache` is empty, and the first `flutter` invocation
 downloads the Dart SDK for `uname -m` and compiles the `flutter_tools`
-snapshot into it — both arch-specific. Three facts shape where that has to
-happen:
+snapshot into it — both arch-specific. These facts decide where that happens:
 
 * **The sdk stage runs on the amd64 host for every arch.** Anything `flutter`
   cached there would be the x86-64 Dart SDK, stamped as current
-  (`engine-dart-sdk.stamp`) and therefore never replaced on arm64. Both images
-  shipped on 2026-09-03 carried a 716 MB SDK with an EMPTY cache precisely
-  because the sdk stage's best-effort `flutter --version` had been failing
-  (git "dubious ownership": the tar's files are uid 1000, the build runs as
-  root) behind a WARNING — the one time a masked failure was the lucky
-  outcome. `setup-flutter.sh` now ships the checkout bare on purpose, and the
-  `Dockerfile.sdk` cache-restore path strips `bin/cache` as well.
+  (`engine-dart-sdk.stamp`) and therefore never replaced on arm64. So
+  `setup-flutter.sh` ships the checkout bare on purpose, and the `Dockerfile.sdk`
+  cache-restore path strips `bin/cache` as well.
 * **`setup-flutter.sh` is a build-stage script and returns early if the
   requested version is already bootstrapped.** Calling it from a running
   container used to undo the package stage: it re-extracted the tarball over
@@ -113,13 +111,15 @@ happen:
   exists only once the SDK is bootstrapped, so a fresh `/opt` still installs
   and still ships bare.
 * **Only the target-arch `package` stage can bootstrap.** `setup-package-image.sh`
-  `bootstrap_flutter_sdk` registers `/opt/flutter` as a git `safe.directory`,
-  runs `flutter --suppress-analytics --version`, fails the stage with
-  flutter's own output if that fails, prints the version line, and
-  `assert_elf_arch`s `bin/cache/dart-sdk/bin/dart` against
-  `dpkg --print-architecture`. Under QEMU on arm64 this costs about 3 minutes
-  (measured 2026-09-03: Dart SDK download + snapshot compile); amd64 ~30 s.
-  On riscv64 the sdk stage has no `flutter` and the function is a no-op. `linux/Dockerfile.flutter` builds that SDK.
+  `bootstrap_flutter_sdk` fails the stage when `/opt/flutter/bin/flutter` is
+  missing, on every arch. It registers `/opt/flutter` as a git `safe.directory`,
+  since root runs git in a tree another uid owns ("dubious ownership"), and runs
+  `flutter --suppress-analytics --version`. If that fails, the stage fails with
+  flutter's own output. Then it `assert_elf_arch`s `bin/cache/dart-sdk/bin/dart`
+  against `dpkg --print-architecture`. The Dart SDK download and the snapshot
+  compile cost ~30 s on amd64, and under QEMU about 3 minutes on arm64 and 12 on
+  riscv64, whose downloads come from
+  [our engine store](consumer-image-contract.md#the-riscv64-flutter-engine).
 * **The runtime user must own the tree — all of it.** `Dockerfile.torch` runs the
   image as `kataglyphis` (uid 1001) and `flutter` writes into `$FLUTTER_ROOT`
   on every call. With a root-owned SDK the runtime user got
@@ -512,8 +512,8 @@ Canadian-cross native one over it in the android stage); `/opt/llvm-target`,
 `/opt/armnn` and `/opt/acl` are cross-built for the target; and the two members
 that could not be ruled out statically — `/opt/flutter` (`bin/cache` engine
 artifacts) and `/usr/local/rustup` (`downloads/` leftovers) — measure clean:
-flutter is 19 objects of the image's own machine on amd64/arm64 and empty on
-riscv64, rustup is 16/16/48 own-machine objects with every foreign one inside
+flutter is 19 objects of the image's own machine on amd64/arm64, rustup is
+16/16/48 own-machine objects with every foreign one inside
 `lib/rustlib/<triple>`. What the run *did* catch was the gate's own false
 positives (cross payload, now filtered) and the five builder-arch LLVM libraries
 that are backlog HT3. If a tree turns out to carry a legitimate builder-arch
@@ -544,8 +544,8 @@ verdict line, so the message names the consumer symptom rather than a path.
 
 * `tests/test-artifact-copy-completeness.sh` — fixtures for both failure
   directions plus regression guards that the real manifest and Dockerfile agree.
-* `tests/test-setup-package-image.sh` — `bootstrap_flutter_sdk` off-target: the
-  no-op, the hard failure with flutter's output, the arch check, the handover of
+* `tests/test-setup-package-image.sh` — `bootstrap_flutter_sdk` off-target: a
+  missing SDK, the hard failure with flutter's output, the arch check, the handover of
   every root-created path (`bin/cache`, `.git/FETCH_HEAD`, the flutter_tools
   `.dart_tool`) and — on a tree the runtime user already owns — no `chown` at all,
   which is the size rule as an assertion.

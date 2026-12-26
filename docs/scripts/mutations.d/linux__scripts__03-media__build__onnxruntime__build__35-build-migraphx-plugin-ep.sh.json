@@ -66,8 +66,8 @@
  {
   "id": "onnx-ep-tensorrt.verify-needs-tensorrt-link",
   "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
-  "find": "    || { printf 'ERROR: %s does not link %s\\n' \"$1\" \"$4\" >&2; rc=1; }\n",
-  "replace": "    || true\n",
+  "find": "|| { printf 'ERROR: %s %s\\n' \"$1\" \"$3\" >&2; return 1; }",
+  "replace": "|| true",
   "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
   "why": "a module that does not link TensorRT is not the TensorRT EP, whatever it exports"
  },
@@ -174,5 +174,29 @@
   "replace": "plugin_ep_verify_library \"$1\" mgxep_closure_ok; }",
   "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
   "why": "with no RUNPATH the closure check must search the chain ORT's lib dir, as the image's 000-onnxruntime.conf does"
+ },
+ {
+  "id": "lib.spacemit-ep-runtime-beside",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "elif [ ! -e \"${so%/*}/${n}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "without libspert.so.1 beside it the plugin does not load"
+ },
+ {
+  "id": "lib.spacemit-ep-foreign-library",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "if [[ ! \"${n}\" =~ ^(${beside}) ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
+  "why": "a library that the image does not hold makes the plugin unloadable"
+ },
+ {
+  "id": "onnx-ep-qnn.verify-needs-chain-lib",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "      libonnxruntime*) [ -e \"${ort}/lib/${n}\" ] || {",
+  "replace": "      libonnxruntime*) [ -e \"${ort}/lib/${n}\" ] || true || {",
+  "why": "a module needing an ONNX Runtime the chain prefix does not hold would load a foreign ORT at run time",
+  "test": "bash linux/scripts/tests/test-qnn-plugin-ep.sh"
  }
 ]

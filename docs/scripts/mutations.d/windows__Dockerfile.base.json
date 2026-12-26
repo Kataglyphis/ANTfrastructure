@@ -74,7 +74,7 @@
  {
   "id": "rust.rustup-init-sha-arg",
   "target": "windows/Dockerfile.base",
-  "find": "ARG RUSTUP_INIT_WIN_X64_SHA256=38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db\n",
+  "find": "ARG RUSTUP_INIT_WIN_X64_SHA256=0dc87b5146cae6cc2f7dd73ba0c44d5937cdbb50b3937d6a5bb3b9a8f303876b\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
   "why": "the rust RUN runs before the versions.env bake, so it would refuse an empty pin"

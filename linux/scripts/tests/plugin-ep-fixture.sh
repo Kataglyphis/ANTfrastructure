@@ -22,4 +22,14 @@ _seeds_cover() {
   cut -d' ' -f1-3 "$1/rows.txt" > "$1/seeded.txt"
   t_assert_ok plugin_ep_assert_seeded "$1/declared.txt" "$1/seeded.txt" "$3"
 }
+# <base stage> <name> <module> <root variable> <Dockerfile.package switch>: the plugin's own media stage, the media merge, the package ENV, the payload row and the census contract.
+_image_wiring() {
+  local top="${TESTS_DIR}/../.." root="/usr/local/lib/onnxruntime-ep-$2" media
+  media="$(cat "${top}/Dockerfile.media")"
+  t_assert_contains "${media}" "FROM $1 AS onnxruntime-ep-$2"
+  t_assert_contains "${media}" "COPY --link --from=onnxruntime-ep-$2 ${root} ${root}"
+  t_assert_contains "$(cat "${top}/Dockerfile.package")" "ENV $4=\${$5:+${root}}"
+  t_assert_contains "$(cat "${TESTS_DIR}/../06-packaging/media-payloads.sh")" "${root}|observe"
+  t_assert_contains "$(cat "${TESTS_DIR}/../06-packaging/check-ort-provenance.sh")" "'$2-ep|$3|${root}/ort-provenance/$2-ep.json'"
+}
 _verify() { _out="$(bash "${VERIFY}" "$@" 2>&1)"; _rc=$?; }
