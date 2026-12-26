@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — An image pull that hangs in WSL has its entry
+
+- Docker's settings name `wincred.exe`, and `nerdctl` waits for it before the first byte.
+  [What to do](docs/linux-containers-on-windows.md#an-image-pull-hangs-before-the-first-byte).
+
+## 2026-12-26 — Why uploads to the shared cache break on Windows, and the host value against it
+
+- Windows gives up on a lost TCP segment after about 19 s. On a full uplink that broke 14 of 419 test uploads to the
+  bucket, and 0 of 461 with a 150 s limit on the socket. sccache does not repeat an upload.
+- `TcpMaxDataRetransmissions` = 8 on the host is the answer, not a patch: `docs/sccache-standard.md`. It needs a restart,
+  and the test after the restart is still open.
+
 ## 2026-12-26 — Every pin moves, and the patches the new releases carry go
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.

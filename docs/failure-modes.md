@@ -318,6 +318,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [`Could not resolve host: github.com` seconds into the first downloading RUN](windows-failures.md#could-not-resolve-host-githubcom-seconds-into-the-first-downloading-run)
 - [`The remote name could not be resolved` — CNI nat subnet drift](windows-failures.md#the-remote-name-could-not-be-resolved--cni-nat-subnet-drift)
 - [nerdctl DNS failure in build](windows-failures.md#nerdctl-dns-failure-in-build)
+- [`nerdctl pull` hangs in WSL without an error](linux-containers-on-windows.md#an-image-pull-hangs-before-the-first-byte)
 
 **Windows: buildkitd and the store**
 

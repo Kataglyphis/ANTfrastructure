@@ -106,6 +106,19 @@ that checkout to a Windows drive. A `D:` Dev Drive bind is untested here; before
 for an empty mount, bind a directory you know has contents, such as the checkout's `docs`, and
 compare.
 
+### An image pull hangs before the first byte
+
+`nerdctl pull` stands still, with no error and no progress, while `curl` reaches the registry. `~/.docker/config.json` in WSL
+names a `credsStore`, often `wincred.exe`, and `nerdctl` waits for that Windows program. Public images need no login, so
+give the pull an empty configuration:
+
+```bash
+mkdir -p ~/.cache/empty-docker-config && echo '{}' > ~/.cache/empty-docker-config/config.json
+DOCKER_CONFIG=~/.cache/empty-docker-config nerdctl pull ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
+```
+
+Leave the real file as it is: Docker on Windows may need it.
+
 ## When to reach for this
 
 - A CI step fails and the logs are not enough.
