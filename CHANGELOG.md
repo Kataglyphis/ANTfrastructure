@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Build folders inside a checkout may be deleted
+
+- The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
+  path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
+  `test-claude-deny-rules.sh` checks both sides.
+
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
 - The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.
