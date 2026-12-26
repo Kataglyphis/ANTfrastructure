@@ -17,6 +17,8 @@ _section_names() {
 _section_hand() {
   t_case "the hand command files a receipt for exactly the bytes that passed the repository's own check"
   python_test test_gpu_hand_run.py
+  t_case 'one HIP copy says which card it asks, and which call failed'
+  python_test test_hip_copy.py
 }
 
 _section_receipts() {

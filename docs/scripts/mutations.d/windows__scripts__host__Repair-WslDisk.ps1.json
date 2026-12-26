@@ -4,7 +4,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "    if (Test-WslBusy) { throw",
   "replace": "    if ($false) { throw",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "stopping WSL beside a build kills it"
  },
  {
@@ -12,7 +12,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "return $LASTEXITCODE -ne 1",
   "replace": "return $LASTEXITCODE -eq 0",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a probe that cannot answer must not count as idle"
  },
  {
@@ -20,7 +20,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if ($Path -notmatch '^[A-Za-z]:",
   "replace": "if ($false -and $Path -notmatch '^[A-Za-z]:",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "the path becomes part of a SYSTEM command line"
  },
  {
@@ -28,7 +28,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if ($task.Definition.Actions.Item(1).Arguments -cne (Get-DefragArgument -Path $Path)) {",
   "replace": "if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a task installed for another disk would defragment the wrong file"
  },
  {
@@ -36,7 +36,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if ($Task.LastTaskResult -ne 0) {",
   "replace": "if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a failed defrag must not read as a repair"
  },
  {
@@ -44,7 +44,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "        $null = Compress-FullVhdxList -Path $Path\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "the defrag fills the list again and then stands still without an error"
  },
  {
@@ -52,7 +52,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if ($ListPercent -ge $script:ListWarnPercent) {",
   "replace": "if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a full piece list must not read as ok"
  },
  {
@@ -60,7 +60,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "            $Task.Stop(0)\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "the budget must end the defrag, or WSL starts beside it"
  },
  {
@@ -68,7 +68,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "{ Show-VhdxList -Label 'compacted' -Path $Path }",
   "replace": "{ break }",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a watch that stops after its first compaction leaves the rest of the build unguarded"
  },
  {
@@ -76,7 +76,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if (& $Busy) { $idle = 0 }",
   "replace": "if (& $Busy) { }",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "the pauses of a long chain would add up and end the watch in the middle of it"
  },
  {
@@ -84,7 +84,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "-match '^\\D*809:'",
   "replace": "-match '^never$'",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a compaction that hangs inside Windows would stop the defrag that gets the disk going again"
  },
  {
@@ -92,7 +92,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "-match '^\\D*809:'",
   "replace": "-match '809'",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "any other fsutil error whose text holds 809 would count as done"
  },
  {
@@ -100,7 +100,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "if (Test-FileRegionOpen -Path $held) {",
   "replace": "if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "WSL would start on a half written disk"
  },
  {
@@ -108,7 +108,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "else { Move-ReleasedFile -From $held -To $Path }",
   "replace": "else { }",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "WSL would not start after a finished rewrite"
  },
  {
@@ -124,7 +124,7 @@
   "target": "windows/scripts/host/Repair-WslDisk.ps1",
   "find": "        Stop-IdleWsl\n",
   "replace": "        & wsl.exe --shutdown\n",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskRepair.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-repair-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a rewrite must never stop a running build"
  }
 ]

@@ -164,7 +164,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    Assert-HostAdministrator -Message 'Administrator rights are required.'",
   "replace": "    Write-Verbose 'Administrator rights are required.'",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsHostElevation.Common.Tests.ps1",
   "why": "the sanctioned disk reclaim must stay behind the shared elevation guard"
  },
  {
@@ -172,7 +172,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    $rules = @()\n    if (-not $UserScopeOnly) {",
   "replace": "    $rules = @()\n    if ($true) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "an unelevated run must not select the store husks"
  },
  {
@@ -180,7 +180,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "$daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)",
   "replace": "$daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly)",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "daemon GC needs elevation and prunes layers a build may want"
  },
  {
@@ -188,7 +188,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "$newest = if ($Rule['AgeByNewest']) { Get-NewestWriteTime -Path $Item.FullName } else { $Item.LastWriteTime }",
   "replace": "$newest = $Item.LastWriteTime",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a build rewrites files deep inside, not the top folder, so the folder's own time calls a live tree stale"
  },
  {
@@ -196,7 +196,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) { throw",
   "replace": "if ($false) { throw",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a root that is no checkout makes any build-* folder in it a candidate"
  },
  {
@@ -204,7 +204,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "if (Test-Protected $root) { throw \"Build-tree root",
   "replace": "if ($false) { throw \"Build-tree root",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a protected root as build-tree root would offer its children for deletion"
  },
  {
@@ -212,7 +212,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    if ($StoreHusksOnly -and $UserScopeOnly) {",
   "replace": "    if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "two selectors at once would silently drop one of them"
  },
  {
@@ -220,7 +220,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } elseif ($Rule['GitGuard']) { Get-UnfinishedScratchReason -Path $Item.FullName } else { '' }",
   "replace": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } else { '' }",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "agent scratch holding unfinished git work would be planned for deletion"
  },
  {
@@ -228,7 +228,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "        if (-not $t.Eligible) { continue }\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a KEEP verdict would not stop the delete loop"
  },
  {
@@ -236,7 +236,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "        @{ Args = @('stash', 'list'); Why = 'a stash' }\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a stash in agent scratch would be deleted with it"
  },
  {
@@ -244,7 +244,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "'rev-list', '-n', '1', '--branches', 'HEAD', '--not', '--remotes'",
   "replace": "'rev-list', '-n', '1', 'HEAD', '--not', 'HEAD'",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "commits no remote has would be deleted with the scratch"
  },
  {
@@ -252,7 +252,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "        if ($null -eq $lines) { return \"git cannot read $Repo\" }\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a git tree git cannot read would count as finished"
  },
  {
@@ -260,7 +260,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "        if (-not (Test-PathInFolder -Path $tree -Folder $Folder)) {",
   "replace": "        if ($false) {",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "deleting a main repo would break its worktree outside the folder"
  },
  {
@@ -268,7 +268,7 @@
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "        if (Test-Path -LiteralPath (Join-Path $root '.git')) { throw \"Scratch root is itself a git checkout: $root\" }\n",
   "replace": "",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "a checkout given as scratch root would offer its own source folders"
  }
 ]

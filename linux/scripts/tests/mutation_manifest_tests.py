@@ -88,6 +88,20 @@ class ManifestTests(unittest.TestCase):
         (self.frag / "a.sh.json").write_text('[{"id": "x.a", "id": "x.b", "target": "a.sh"}]')
         self.refused("duplicate key")
 
+    def test_a_recipe_that_no_windows_host_can_start_is_refused(self) -> None:
+        for word, rest in (("mkdir", " -p logs && pwsh -File x.ps1"), ("LC_ALL=", "C bash x.sh"), ("export", " A=b; bash x.sh")):
+            with self.subTest(word):
+                self.put("a.sh.json", [recipe("x.a", "a.sh"), {**recipe("x.b", "a.sh"), "test": word + rest}])
+                self.refused(f"recipe x.b starts its test with {word!r}, which no Windows host can start")
+        for test in ("env LC_ALL=C bash x.sh", "pwsh -File x.ps1 -Name a=b", "bash mkdir.sh"):
+            self.put("a.sh.json", [{**recipe("x.a", "a.sh"), "test": test}])
+            self.assertEqual(M.load(str(self.frag))[0]["test"], test)
+
+    def test_an_older_revision_still_loads(self) -> None:
+        old = [{**recipe("x.a", "a.sh"), "test": "mkdir -p logs && bash x.sh"}]
+        self.split_repo(old)
+        self.assertEqual(M.load_tree_at(str(self.tree), "HEAD"), old)
+
     def test_one_file_loads_as_a_consumer_manifest(self) -> None:
         one = self.tree / "quality.json"
         one.write_text(json.dumps([recipe("x.a", "deep/a.sh")]))

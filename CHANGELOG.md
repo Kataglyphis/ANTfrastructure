@@ -23,6 +23,38 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Renovate moves its pull requests at night only
+
+- The shared preset sets `updateNotScheduled` to false, and submodule digests move between 1 and 5 am UTC. Before, every
+  push to develop rebased the open hub pin pull request of each repository and started its workflows again.
+
+## 2026-12-25 — The workflow lint sees more ways to make a release by hand
+
+- The rule `gpu-packages` also finds `gh release` with more blanks or with an option before `create`, and a `gh api` call
+  that writes to `/releases`.
+
+## 2026-12-25 — The AMD host setup follows the images' ROCm
+
+- [Its commands](docs/linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins) read the
+  release from `versions.env`. They named ROCm 10.1 and MIGraphX 2.18.0 after the images had moved to 10.2 and 2.19.0.
+
+## 2026-12-25 — The GPU hand command checks an AMD card under WSL
+
+- `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`, on the first card that is no processor graphics
+  ([how](docs/gpu-hand-receipts.md#under-wsl)). The steps are those with which OmniAccelerANT's package passed on an
+  RX 9070 XT. The command itself has not run on a card yet.
+- One HIP copy goes first. A card that hangs at it ends the run after two minutes, before the download. `GPU_ROCDXG_LIB`
+  names a repaired `librocdxg` for an image without one.
+- A check with MIGraphX has four hours instead of one. On Linux the profile script gets `PROFILE_GPU_TIMEOUT`, 45 minutes
+  for one start of a program.
+- `--copy-cuda` copies the libraries of CUDA and cuDNN out of `:latest-nvidia`, once, for an NVIDIA check under WSL.
+  Without them, the run stops before the download.
+
+## 2026-12-25 — Every hub mutation recipe starts on a Windows host
+
+- 45 recipes began with `mkdir -p` and 49 with a setting, and `cmd` starts neither. The loader refuses both forms now
+  ([what it wants](docs/mutation-gate-windows-lane.md#a-recipe-starts-on-a-windows-host)).
+
 ## 2026-12-25 — the delete guard no longer reads `grep -ri` as a delete
 
 - `guard-destructive-deletes.ps1` counts `ri` only as a command of its own, not as an option behind a dash. A test holds
