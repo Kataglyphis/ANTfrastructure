@@ -37,7 +37,7 @@ Describe 'GStreamer meson options that clang-cl no longer needs turned off' {
     function Get-GstRocmMesonArgs { param($GpuEnv) @() }
     function Get-GstLaneArg {
         param([Parameter(Mandatory)][string]$Arch)
-        $script:GstTargetArch = $Arch; $script:GstCross = $Arch -eq 'arm64'; $script:TfliteIncludeArg = ''; $script:GstTfliteAvailable = $false; $SkipPluginGate = $true
+        $script:GstTargetArch = $Arch; $script:GstCross = $Arch -eq 'arm64'; $script:TfliteIncludeArg = ''; $script:GstTfliteAvailable = $false; $script:SkipPluginGate = $true
         Get-GstMesonSetupArgs -resolvedBuildDir 'b' -gstSrcDir 's' -resolvedInstallDir 'i' -gstCrossArg '' -linkArgElems '' -requiredPlugins @() -gpuEnv @{} -mesonCrossArgs @() -MesonSetupArgs @()
     }
 
