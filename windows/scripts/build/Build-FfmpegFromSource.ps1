@@ -290,45 +290,9 @@ function Get-FfmpegSourceTree {
     return @{ SourceDir = $srcDir; Version = $FfmpegVersion; Url = $url }
 }
 
-function Set-FfmpegVersionFiles {
-    param([string]$FfmpegVersion, [string]$srcDir)
-    Switch-BuildPhase '2. VERSION synthesis + lib*.version'
-    # VERSION file: tarballs ship none and there are no tags, so every .pc would say "Version: .." and gst-libav would drop out.
-    $ffmpegVersionNumber = ([string]$FfmpegVersion) -replace '^n', ''
-    if ($ffmpegVersionNumber -match '^\d+(\.\d+)*$') {
-        Set-Content -Path (Join-Path $srcDir 'VERSION') -Value $ffmpegVersionNumber -Encoding ascii -NoNewline
-        Write-Host "Wrote VERSION=$ffmpegVersionNumber (GitHub tarballs ship none; configure would emit 'Version: ..' in every .pc)"
-    } else {
-        # A branch build has no meaningful release number -- leave it to configure, and say so.
-        Write-Warning "FFMPEG_VERSION '$FfmpegVersion' is not a release number; .pc Version fields may come out empty."
-    }
-
-    # lib*.version: libversion.sh's awk writes them empty under Git-Bash, so write them here (LF, no BOM; make includes them).
-    $ffLibs = 'avutil', 'avcodec', 'avformat', 'avdevice', 'avfilter', 'swscale', 'swresample', 'postproc'
-    foreach ($ffLib in $ffLibs) {
-        $ffLibDir = Join-Path $srcDir "lib$ffLib"
-        if (-not (Test-Path $ffLibDir)) { continue }
-        $ffLibText = ''
-        foreach ($h in @((Join-Path $ffLibDir 'version_major.h'), (Join-Path $ffLibDir 'version.h'))) {
-            if (Test-Path $h) { $ffLibText += [System.IO.File]::ReadAllText($h) + "`n" }
-        }
-        $ffLibUc = "LIB$($ffLib.ToUpper())"
-        $ffMaj = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MAJOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMin = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MINOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMic = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MICRO\s+(\d+)") { $Matches[1] } else { '' }
-        if (-not ($ffMaj -and $ffMin -and $ffMic)) {
-            throw "lib$ffLib version macros not found in version(.major).h (upstream layout changed?) - refusing to write a broken .version file"
-        }
-        $ffVerContent = "lib${ffLib}_VERSION=$ffMaj.$ffMin.$ffMic`nlib${ffLib}_VERSION_MAJOR=$ffMaj`nlib${ffLib}_VERSION_MINOR=$ffMin`n"
-        [System.IO.File]::WriteAllText((Join-Path $ffLibDir "lib$ffLib.version"), $ffVerContent)
-        Write-Host "Wrote lib$ffLib.version = $ffMaj.$ffMin.$ffMic (bypasses the libversion.sh awk chain)"
-    }
-
-}
-
 function Initialize-FfmpegMsysToolchain {
     param([string]$scoopShims)
-    Switch-BuildPhase '3. toolchain provisioning (make/gawk/nv-codec)'
+    Switch-BuildPhase '2. toolchain provisioning (make/gawk/nv-codec)'
     if (-not (Get-Command make -ErrorAction SilentlyContinue)) {
         Write-Host "Installing make via scoop..."
         Invoke-BoundedProvisionStep -Label 'scoop install make' -Step { & scoop install main/make 2>&1; if ($LASTEXITCODE) { throw "scoop exit $LASTEXITCODE" } }
@@ -541,7 +505,7 @@ function Invoke-FfmpegConfigure {
     $wrapperLines += 'export MSYS=winsymlinks:lnk'
     $wrapperLines += 'export TMPDIR=tmpdir'
     $wrapperLines += 'rm -rf tmpdir; mkdir -p tmpdir'
-    Switch-BuildPhase '4. configure'
+    Switch-BuildPhase '3. configure'
     $wrapperLines += "./configure $confStr"
 
     $wrapperPath = Join-Path $srcDir 'ffmpeg-configure-wrapper.sh'
@@ -631,7 +595,7 @@ function Invoke-FfmpegMakeInstall {
     # -jN can race to LNK1120; make is incremental, so the -j1 retry redoes only what failed.
     $makeJobs = Get-BuildJobCount -MemGBPerJob 2
     # The launcher is safe at make time only because Remove-MakefileShowIncludes strips -options:strict.
-    Switch-BuildPhase '5. make + install'
+    Switch-BuildPhase '4. make + install'
     $makeCc = if ($ffUseLauncher) { " CC='sccache clang-cl$ffCcTargetFlag'" } else { '' }
     # -Optional by design: failures fall through to the -j1 retry and the artifact checks below.
     [void](Invoke-ShieldedNative -Optional -Label "ffmpeg make -j$makeJobs" -CommandLine "`"$bashExe`" -c `"cd $cygSrc && make -j$makeJobs$makeCc`"")
@@ -730,7 +694,7 @@ function Assert-FfmpegPkgConfigStage {
     param([string]$prefix)
     # Outside the Test-Path guard, so a missing lib\pkgconfig fails too; only the prebuilt fallback skips.
     $ffPkgConfigDir = Join-Path $prefix 'lib\pkgconfig'
-    Switch-BuildPhase '6. pc gate + PyAV wheel'
+    Switch-BuildPhase '5. pc gate + PyAV wheel'
     if ($env:FFMPEG_SOURCE_BUILD -eq '0') {
         Write-Warning 'Prebuilt fallback active (FFMPEG_ALLOW_PREBUILT=1): no .pc files exist by design; downstream consumers (gst-libav, OpenCV chain-link, PyAV) will not find FFmpeg.'
     } else {
@@ -903,7 +867,6 @@ $source = Get-FfmpegSourceTree -FfmpegVersion $FfmpegVersion -SourceDir $SourceD
 $srcDir = $source.SourceDir
 $FfmpegVersion = $source.Version
 
-Set-FfmpegVersionFiles -FfmpegVersion $FfmpegVersion -srcDir $srcDir
 
 Enter-VsDevCmdEnvironment
 $scoopShims = "$env:USERPROFILE\scoop\shims"

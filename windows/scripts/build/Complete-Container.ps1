@@ -94,7 +94,7 @@ $manifest = [ordered]@{
         vulkanSdk       = [ordered]@{ pin = [string]$env:VULKAN_VERSION;        resolved = $vulkanResolved }
         git             = [ordered]@{ pin = [string]$env:GIT_VERSION;           resolved = (Get-ToolBanner -Exe 'git') }
         flutter         = [ordered]@{ pin = [string]$env:FLUTTER_VERSION;       resolved = $flutterResolved }
-        # The VS pin is only the major; resolved is the toolset Build-OnnxGenaiFromSource.ps1's yvals_core.h patch targets.
+        # The VS pin is only the major; resolved is the toolset the image really has.
         visualStudio    = [ordered]@{ pin = [string]$env:VISUAL_STUDIO_VERSION; resolved = $msvcToolset }
         windowsSdkBuild = [ordered]@{ pin = [string]$env:WINDOWS_SDK_BUILD;     resolved = $sdkResolved }
     }

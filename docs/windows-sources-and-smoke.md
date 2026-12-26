@@ -64,20 +64,13 @@ postconditions, without building OpenCV or proving compiler behavior.
    already lacks `protobuf_generate|protoc`. A static `.patch` against a pinned tag cannot express
    the per-file predicate and would cover only a fraction of the directories.
 
-4. **Installed toolchain headers, not the upstream source tree.** `Build-OnnxGenaiFromSource.ps1`
-   patches the installed MSVC STL `yvals_core.h`: it wraps the single `_EMIT_STL_ERROR` define in
-   `#ifdef __clang__`, which no-ops *every* STL error code (STL1009/1010/1011, etc.) under clang-cl,
-   so no per-header patch (e.g. for `<experimental/coroutine>`) is needed. The MSVC toolset version
-   floats (resolved via `Get-MsvcToolsRoot`), so a static `.patch` would fit one toolset only; a
-   drift assertion fails the build loudly if a future toolset changes the macro's format.
-
-5. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
+4. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
    left (checked). The last one, an inline removal of OpenCV's
    `add_extra_compiler_option(-include cstring)` from `cmake/OpenCVCompilerOptions.cmake`, is gone;
    no build script edits that file. `Build-OpencvFromSource.ps1` passes `/FIcstring` in
    `CMAKE_CXX_FLAGS` on the configure line instead.
 
-6. **OpenCV CMake hooks, not patches.** `windows/scripts/patches/opencv/cmake-hooks/` holds files
+5. **OpenCV CMake hooks, not patches.** `windows/scripts/patches/opencv/cmake-hooks/` holds files
    OpenCV itself includes through `OPENCV_CMAKE_HOOKS_DIR`, one `<HOOK_NAME>.cmake` per hook. OpenCV
    registers every `*.cmake` there under its basename, so nothing else may live in that directory
    (a test enforces it). A hook only adds to a target (today `opencv_gapi`'s `/DELAYLOAD`s for the

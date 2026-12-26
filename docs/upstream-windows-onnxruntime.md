@@ -84,7 +84,6 @@ against `main` and the newer v0.20.0 release.
 | [WO28](#wo28) | microsoft/onnxruntime-genai | generated setup.py depends on plain onnxruntime | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_onnxruntime_dependency` | policy | the wheel requires a PyPI ORT the bundle never stages | wont-file | n/a: the bundle ships one combined ORT wheel | keep |
 | [WO29](#wo29) | microsoft/onnxruntime-genai | ENABLE_TELEMETRY=OFF and `-Xcompiler=/wd4996` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::wd4996` | workaround | bundled zlib fails -Werror; CUDA 13 deprecations fail the build | wont-file; [microsoft/onnxruntime-genai#1877](https://github.com/microsoft/onnxruntime-genai/issues/1877) open | n/a: telemetry stays off by policy | keep; the deprecation is genai#1877 |
 | [WO30](#wo30) | microsoft/onnxruntime-genai | build.ninja drops `/Qspectre` and `/WX` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Qspectre` | workaround | cl-only flags turn into clang-cl errors | wont-file | n/a: toolchain choice, never retires | keep |
-| [WO31](#wo31) | microsoft/STL | installed yvals_core.h: `_EMIT_STL_ERROR` empty under clang | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_EMIT_STL_ERROR` | workaround | the STL refuses clang-cl for the coroutine headers | wont-file; STL1009 to STL1011 are intended | n/a: intended STL behaviour; follows the MSVC toolset | keep; it edits the image's toolset for every later build |
 | [WO32](#wo32) | microsoft/onnxruntime-genai | clone falls back to our mirror, then CodeLinaro forks | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::ONNXRUNTIME_GENAI_MIRROR_REPO` | policy | a failed upstream clone stops the lane | wont-file | n/a: local choice, never retires | keep |
 
 <!-- generated:patch-register.windows-genai:end -->
@@ -139,6 +138,6 @@ Each record links here; the links name the upstream code that was checked.
   upstream as [onnxruntime-genai#3116](https://github.com/microsoft/onnxruntime-genai/pull/3116); the pinned
   release still has the `emplace()`
   ([`config.cpp:3236`](https://github.com/microsoft/onnxruntime-genai/blob/v0.19.0/src/config.cpp#L3236)).
-- <a id="wo28"></a><a id="wo29"></a><a id="wo30"></a><a id="wo31"></a><a id="wo32"></a>WO28 to WO32: local.
-  The STL errors STL1009 to STL1011 under clang are intended
-  ([`yvals_core.h:906`](https://github.com/microsoft/STL/blob/7581ffdf33/stl/inc/yvals_core.h#L906)).
+- <a id="wo28"></a><a id="wo29"></a><a id="wo30"></a><a id="wo32"></a>WO28 to WO30 and WO32: local.
+- WO31, the installed STL's `_EMIT_STL_ERROR`: retired. GenAI builds as C++20, where `<coroutine>` and WIL compile
+  under clang-cl with the untouched MSVC 14.52 STL; only `<experimental/coroutine>` still refuses clang.

@@ -32,6 +32,11 @@
 - `onnxruntime.rc`'s byte filter (WO10): the file is plain ASCII at our pin.
 - The zbar and pkg-config redirects (58, 19): both primaries serve the recipe's sha256, and cerbero falls back to the freedesktop mirror.
 - LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
+- OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
+- The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
+- GenAI's edit of the installed STL (WO31): GenAI builds as C++20, where `<coroutine>` and WIL accept clang-cl.
+- FFmpeg's hand-written version files (WM38): nothing in n9.1 reads `VERSION`, and `libversion.sh` works under Git Bash.
+- WO31 and WM38 still need an image build as proof.
 
 ## 2026-12-25 — The patch register matches upstream again
 

@@ -690,28 +690,6 @@
   ]
  },
  {
-  "id": "WO31",
-  "group": "windows-genai",
-  "lane": "windows",
-  "repo": "microsoft/STL",
-  "change": "installed yvals_core.h: `_EMIT_STL_ERROR` empty under clang",
-  "paths": [
-   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_EMIT_STL_ERROR"
-  ],
-  "class": "workaround",
-  "importance": "the STL refuses clang-cl for the coroutine headers",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "STL1009 to STL1011 are intended"
-  },
-  "retired_by": "n/a: intended STL behaviour; follows the MSVC toolset",
-  "next": "keep; it edits the image's toolset for every later build",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo31"
-  ]
- },
- {
   "id": "WO32",
   "group": "windows-genai",
   "lane": "windows",

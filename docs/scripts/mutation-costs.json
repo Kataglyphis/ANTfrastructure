@@ -4699,10 +4699,6 @@
   "baseline": 1.71,
   "per_entry": 2.0
  },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiClangStlPatch.Tests.ps1 -ResultFile logs/code-quality/genai-yvals-mutation.json": {
-  "baseline": 2.28,
-  "per_entry": 2.33
- },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json": {
   "baseline": 2.96,
   "per_entry": 3.33

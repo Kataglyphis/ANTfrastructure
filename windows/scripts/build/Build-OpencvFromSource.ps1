@@ -70,27 +70,12 @@ function Invoke-OpencvArmPatches {
 }
 
 function Initialize-OpencvPython {
-    param($ocvPy, [string]$mainSrc)
-# OpenCV's scripts override CMAKE_MODULE_PATH, so the stub goes in OpenCV's own cmake dir.
-$pythonModuleDir = Join-Path $mainSrc 'cmake'
+    param($ocvPy)
 $pyExePath = $ocvPy.Exe -replace '\\', '/'
-# The interpreter the stub names reports its own version, so the stub can never disagree with the build.
+# The interpreter reports its own version, so the presets can never disagree with the build.
 $pyVersion = Get-OcvPythonQueryResult -PythonExe $ocvPy.Exe -Code 'import platform; print(platform.python_version())' -Label 'python version'
 $pyParts = $pyVersion -split '\.'
 if ($pyParts.Count -lt 2) { throw "PYTHON_VERSION '$pyVersion' is not MAJOR.MINOR[.PATCH] -- cannot derive PYTHON_VERSION_MAJOR/MINOR" }
-$findPythonInterpStub = @"
-# Stub FindPythonInterp.cmake — CMake 4.x removed the original module.
-set(PYTHONINTERP_FOUND TRUE)
-set(PYTHON_EXECUTABLE "$pyExePath" CACHE FILEPATH "Python interpreter" FORCE)
-set(PYTHON_VERSION_STRING "$pyVersion")
-set(PYTHON_VERSION_MAJOR $($pyParts[0]))
-set(PYTHON_VERSION_MINOR $($pyParts[1]))
-set(PYTHON_VERSION_PATCH $(if ($pyParts.Count -ge 3) { $pyParts[2] } else { 0 }))
-mark_as_advanced(PYTHONINTERP_FOUND PYTHON_EXECUTABLE)
-"@
-Set-Content -Path (Join-Path $pythonModuleDir 'FindPythonInterp.cmake') -Value $findPythonInterpStub
-Write-Host "Created FindPythonInterp.cmake stub for Python $pyVersion"
-
 # cv2 needs numpy at configure + compile time; the platform-tag shim above already ran.
 Install-CpythonPip -Python $ocvPy
 Install-CpythonPipPin -Python $ocvPy -Name numpy
@@ -127,7 +112,6 @@ function Get-OpencvBaseCmakeArgs {
     $cmakeExtra = $cudaRspArgs + $ocvBaselineArgs + @(
         # Silence CMake policy deprecation warnings baked into OpenCV's own CMakeLists.
         '-DCMAKE_POLICY_DEFAULT_CMP0146=NEW',
-        '-DCMAKE_POLICY_DEFAULT_CMP0148=NEW',
         '-DCMAKE_POLICY_DEFAULT_CMP0177=NEW',
         '-DCMAKE_CXX_STANDARD=17',
         "-DCMAKE_C_FLAGS:STRING=$simdFlags",
@@ -186,7 +170,7 @@ function Set-OpencvFfmpegPkgConfigPath {
 function Get-OpencvPythonCmakePlan {
     param($ocvPy, [string]$pyExePath, [string]$pyVersion, [string[]]$pyParts, [string]$numpyInclude, [bool]$ocvCross, [string]$InstallDir)
     $cmakeExtra = @()
-    # find_python() needs FindPythonInterp/FindPythonLibs, both gone in CMake 4, so every output it sets is preset.
+    # find_python() is skipped once every output it sets is preset, so cv2 binds to our CPython alone.
     $numpyVersion = Get-OcvPythonQueryResult -PythonExe $ocvPy.Exe -Code 'import numpy; print(numpy.__version__)' -Label 'numpy version'
     # On cross the library is the target's, and cv2 installs into the shipped interpreter, inside the arch gate's scan root.
     $ocvTargetPy = Get-TargetBuildPython
@@ -452,7 +436,7 @@ function Get-OcvPythonQueryResult {
     return $last
 }
 
-$ocvPython = Initialize-OpencvPython -ocvPy $ocvPy -mainSrc $mainSrc
+$ocvPython = Initialize-OpencvPython -ocvPy $ocvPy
 $pyExePath = $ocvPython.ExePath
 $pyVersion = $ocvPython.Version
 $pyParts = $ocvPython.Parts

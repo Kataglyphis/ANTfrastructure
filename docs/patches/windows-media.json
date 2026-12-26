@@ -740,27 +740,6 @@
   ]
  },
  {
-  "id": "WM38",
-  "group": "windows-ffmpeg",
-  "lane": "windows",
-  "repo": "FFmpeg/FFmpeg",
-  "change": "`VERSION` and `lib*.version` written by hand",
-  "paths": [
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::Set-FfmpegVersionFiles"
-  ],
-  "class": "workaround",
-  "importance": "Git Bash's awk writes them empty",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
-  ]
- },
- {
   "id": "WM39",
   "group": "windows-ffmpeg",
   "lane": "windows",

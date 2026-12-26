@@ -209,35 +209,6 @@ function Assert-GenaiGuidance {
     Write-Host 'GenAI llguidance gate OK: configured on, and both the C++ guard and the Rust parser are in the DLL'
 }
 
-function Install-GenaiClangStlPatch {
-    # Resolve MSVC tools path dynamically (avoid hardcoded version)
-    $msvcVersionDir = Get-MsvcToolsRoot
-    Write-Host "Using MSVC tools: $msvcVersionDir"
-
-    # Inline, not a .patch: the installed STL's toolset floats; see docs/windows-builds.md § Source Patch Policy.
-
-    # Wrapping the _EMIT_STL_ERROR define no-ops every STL error code under clang-cl.
-    $yvalsCore = Join-Path $msvcVersionDir 'include\yvals_core.h'
-    $yvalsOld = '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)   static_assert(false, "error " #NUMBER ": " MESSAGE)'
-    # Joined, not a multi-line literal: re-indenting a literal changes the text it writes, and the check below then refuses it.
-    $yvalsNew = @('#ifdef __clang__', '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)', '#else', $yvalsOld, '#endif') -join "`r`n"
-    # The replacement keeps the original define under #else, so only SkipIfMatch stops a second run from wrapping it again.
-    [void](Invoke-InlineRegexPatch -Path $yvalsCore -Guard '#define _EMIT_STL_ERROR' `
-            -SkipIfMatch '#ifdef __clang__\r?\n#define _EMIT_STL_ERROR\(NUMBER, MESSAGE\)\r?\n' `
-            -Pattern ([regex]::Escape($yvalsOld)) -Replacement $yvalsNew `
-            -Description 'MSVC yvals_core.h for clang compat')
-    # The define without the exact target line means MSVC changed the macro format: fail here, not mid-compile.
-    if (Test-Path $yvalsCore) {
-        $yvalsText = [System.IO.File]::ReadAllText($yvalsCore)
-        if (($yvalsText -match '#define _EMIT_STL_ERROR') -and
-            ($yvalsText -notmatch '#ifdef __clang__\r?\n#define _EMIT_STL_ERROR\(NUMBER, MESSAGE\)')) {
-            $msvcVer = Split-Path $msvcVersionDir -Leaf
-            throw "yvals_core.h: _EMIT_STL_ERROR is present but the exact patch target did not match (MSVC $msvcVer likely changed the macro format). Update `$yvalsOld in Build-OnnxGenaiFromSource.ps1 -- clang static_asserts will otherwise resurface mid-build."
-        }
-    }
-
-}
-
 # Consumers ship GenAI and its static llguidance, so the install carries their original texts (CON327).
 function Install-GenaiLicense {
     param([string]$SourceDir, [string]$BuildDir, [string]$InstallDir)
@@ -401,7 +372,7 @@ $cmakeExtraGenAi = @(
     '-DBUILD_EXAMPLES=OFF', '-DBUILD_TESTING=OFF'
     # ENABLE_TESTS, not BUILD_TESTING, gates test\, and a CPU build cannot link unit_tests (unexported internals).
     '-DENABLE_TESTS=OFF'
-    "-DCMAKE_CXX_FLAGS:STRING=/GR /EHsc -D_SILENCE_CLANG_COROUTINE_MESSAGE $(Get-WarningNoiseSuppressionFlags)$genaiTargetFlag"
+    "-DCMAKE_CXX_FLAGS:STRING=/GR /EHsc $(Get-WarningNoiseSuppressionFlags)$genaiTargetFlag"
 ) + $genaiPythonArgs + $genaiPyLinkArgs + $genaiCudaArgs + @(Get-GenaiGuidanceCmakeArgs -TargetArch $genaiTargetArch)
 # `Python_*` for genai's find_package(Python), `PYTHON_*` for its vendored pybind11's FindPythonLibsNew.
 $cmakeExtraGenAi += Get-PythonCMakeHintArgs -Python $tpy -Prefix @('Python', 'PYTHON')
@@ -558,8 +529,6 @@ $genaiOrtCfg = @(Get-GenaiOrtConfigureFinding -ConfigureLog $genaiRecord['onnx-g
     @(Get-GenaiOrtTreeFinding -TreeRoot $SourceDir -OrtRoot $genaiOrtRoot)
 if ($genaiOrtCfg.Count -gt 0) { throw "GenAI ONNX Runtime configure gate ($genaiCfgLog): $($genaiOrtCfg -join '; ')" }
 Write-Host "GenAI ONNX Runtime gate OK ($genaiCfgLog): ORT_HOME is the chain shim, no ORT fetched, every ORT file in the tree is the chain's"
-
-Install-GenaiClangStlPatch
 
 # Patch build.ninja to strip MSVC-only flags clang-cl errors on
 Update-NinjaFile -NinjaFile (Join-Path $genaiBuildDir 'build.ninja') -StripPatterns @(
