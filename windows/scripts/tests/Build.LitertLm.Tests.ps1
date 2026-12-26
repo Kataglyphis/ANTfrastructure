@@ -55,16 +55,16 @@ Describe 'LiteRT-LM fetches only locked sources' {
 
     It 'accepts a listed commit and refuses another commit, too few checkouts and an unlisted jar (mutation)' {
         Invoke-InTestDir { param($d)
-            $repo = New-TestGitRepository -Path "$d\b\src\dep"
+            $repo = New-TestGitRepository -Path "$d/b/src/dep"
             $null = Invoke-TestGitCommand -Path $repo -ArgumentList @('remote', 'add', 'origin', 'https://example.invalid/dep.git')
             $head = Add-TestGitCommit -Path $repo -Files @{ 'a.txt' = 'one' } -PassThru
-            [IO.File]::WriteAllText("$d\sources.lock", "# note`nhttps://example.invalid/dep $head`n")
-            Assert-Equal 0 @(Get-LitertLmSourceFinding -Build "$d\b" -UpstreamDir $d -Floor 1).Count 'the locked commit'
-            Assert-Match 'expected at least 2' (@(Get-LitertLmSourceFinding -Build "$d\b" -UpstreamDir $d -Floor 2) -join ' ') 'the floor'
-            [IO.File]::WriteAllText("$d\b\antlr-9-complete.jar", 'jar')
-            Assert-Match 'antlr-9-complete\.jar has SHA256' (@(Get-LitertLmSourceFinding -Build "$d\b" -UpstreamDir $d) -join ' ') 'the jar'
-            [IO.File]::WriteAllText("$d\sources.lock", "https://example.invalid/dep $('0' * 40)`n")
-            Assert-Match 'dep is .*does not list' @(Get-LitertLmSourceFinding -Build "$d\b" -UpstreamDir $d)[0] 'a moved tag'
+            [IO.File]::WriteAllText("$d/sources.lock", "# note`nhttps://example.invalid/dep $head`n")
+            Assert-Equal 0 @(Get-LitertLmSourceFinding -Build "$d/b" -UpstreamDir $d -Floor 1).Count 'the locked commit'
+            Assert-Match 'expected at least 2' (@(Get-LitertLmSourceFinding -Build "$d/b" -UpstreamDir $d -Floor 2) -join ' ') 'the floor'
+            [IO.File]::WriteAllText("$d/b/antlr-9-complete.jar", 'jar')
+            Assert-Match 'antlr-9-complete\.jar has SHA256' (@(Get-LitertLmSourceFinding -Build "$d/b" -UpstreamDir $d) -join ' ') 'the jar'
+            [IO.File]::WriteAllText("$d/sources.lock", "https://example.invalid/dep $('0' * 40)`n")
+            Assert-Match 'dep is .*does not list' @(Get-LitertLmSourceFinding -Build "$d/b" -UpstreamDir $d)[0] 'a moved tag'
         }
     }
 
@@ -98,10 +98,11 @@ Describe 'LiteRT-LM names a nested step by its stamp' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmScript -FunctionName 'Get-LitertLmStepTarget')
 
     It 'counts the relative and absolute names once, and refuses a missing step (mutation)' {
-        function ninja { 'x/stamps/x-configure: CUSTOM_COMMAND', 'C:/b/x/stamps/x-configure: CUSTOM_COMMAND', 'x-configure: phony', 'y/y-stamp/y-configure: CUSTOM_COMMAND' }
-        Assert-Match 'x/stamps/x-configure$' (Get-LitertLmStepTarget -BuildDir 'C:\b' -Step 'x-configure') 'one step'
-        Assert-Equal 'y/y-stamp/y-configure' (Get-LitertLmStepTarget -BuildDir 'C:\b' -Step 'y-configure') 'the other layout'
-        Assert-Throws { Get-LitertLmStepTarget -BuildDir 'C:\b' -Step 'z-configure' } -MessagePattern "has 0 'z-configure' steps"
+        $build = [IO.Path]::GetFullPath('/b')
+        function ninja { 'x/stamps/x-configure: CUSTOM_COMMAND', "$($build.Replace('\', '/'))/x/stamps/x-configure: CUSTOM_COMMAND", 'x-configure: phony', 'y/y-stamp/y-configure: CUSTOM_COMMAND' }
+        Assert-Match 'x/stamps/x-configure$' (Get-LitertLmStepTarget -BuildDir $build -Step 'x-configure') 'one step'
+        Assert-Equal 'y/y-stamp/y-configure' (Get-LitertLmStepTarget -BuildDir $build -Step 'y-configure') 'the other layout'
+        Assert-Throws { Get-LitertLmStepTarget -BuildDir $build -Step 'z-configure' } -MessagePattern "has 0 'z-configure' steps"
     }
 }
 
@@ -112,8 +113,8 @@ Describe 'LiteRT-LM toolchain gate' {
 
     It 'passes the LLVM tools and names cl, link and a missing launcher (mutation)' {
         Invoke-InTestDir { param($d)
-            $cache = "$d\p\CMakeCache.txt"
-            $null = New-Item -ItemType Directory -Path "$d\p"
+            $cache = "$d/p/CMakeCache.txt"
+            $null = New-Item -ItemType Directory -Path "$d/p"
             $write = { param($Change) $map = [ordered]@{} + $good; foreach ($k in $Change.Keys) { $map[$k] = $Change[$k] }
                 Set-Content -LiteralPath $cache -Value @($map.Keys | ForEach-Object { "${_}:FILEPATH=$($map[$_])" }) }
             & $write @{}
