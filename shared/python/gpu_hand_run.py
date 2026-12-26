@@ -263,19 +263,20 @@ def copy_cuda(variant: Any) -> None:
 
 def amd_host(variant: Any) -> list[str]:
     """What ROCm needs in its image to reach an AMD card through WSL."""
-    # ROCm 10.2 takes a model compile after an idle half minute for a hang; the image's own ONNX Runtime must not stand in for the package's.
-    words = ["-e", f"LD_LIBRARY_PATH={WSL_DRIVER}/lib", "-e", "ROCR_DISABLE_WAIT_TIMEOUT=1", "-e", "ORT_DYLIB_PATH="]
+    # ROCm 10.2 takes a model compile after an idle half minute for a hang.
+    words = ["-e", f"LD_LIBRARY_PATH={WSL_DRIVER}/lib", "-e", "ROCR_DISABLE_WAIT_TIMEOUT=1"]
     if named := os.environ.get("GPU_ROCDXG_LIB"):
         library = Path(named).resolve()
         if not library.is_file():
             raise ValueError(f"GPU_ROCDXG_LIB is no file: {named}")
         # ROCm finds the library by its run path, so only a mount over the image's file replaces it.
         words += ["-v", f"{library}:/opt/rocm/lib/librocdxg.so.1:ro"]
-    return [*words, vendor_image(variant)]
+    # The image names its own ONNX Runtime, which must not stand in for the package's.
+    return [*words, vendor_image(variant), "env", "-u", "ORT_DYLIB_PATH"]
 
 
 def host_of(variant: Any) -> list[str]:
-    """The engine's options for the variant's vendor under WSL, and last the image that stands in for the host."""
+    """The engine's options for the variant's vendor under WSL, then the image that stands in for the host and what starts the check."""
     if variant.vendor == "amd":
         return amd_host(variant)
     libraries = cuda_folder()

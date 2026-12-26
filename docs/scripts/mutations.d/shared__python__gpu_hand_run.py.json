@@ -218,7 +218,7 @@
  {
   "id": "packaging.gpu-hand-run-amd-false-hang",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "\"-e\", \"ROCR_DISABLE_WAIT_TIMEOUT=1\", ",
+  "find": ", \"-e\", \"ROCR_DISABLE_WAIT_TIMEOUT=1\"",
   "replace": "",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
   "why": "ROCm 10.2 ends a healthy run whose model compiles after an idle half minute"
@@ -226,7 +226,7 @@
  {
   "id": "packaging.gpu-hand-run-amd-own-runtime",
   "target": "shared/python/gpu_hand_run.py",
-  "find": "\"-e\", \"ORT_DYLIB_PATH=\"",
+  "find": ", \"env\", \"-u\", \"ORT_DYLIB_PATH\"",
   "replace": "",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks",
   "why": "the image's ONNX Runtime would answer for the package's"
