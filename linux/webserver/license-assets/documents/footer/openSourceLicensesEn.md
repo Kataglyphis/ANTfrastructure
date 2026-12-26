@@ -612,7 +612,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Licence:** LGPL-2.0-or-later
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
 - **Revision:** 1.29.2
-- **Patches applied:** `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`
+- **Patches applied:** `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`
 
 ### GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) — Windows Image
 
@@ -709,7 +709,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 This project patches the following upstreams before redistributing them. Both the Apache-2.0 and the GPL families require that modification be stated.
 
 - **MIGraphX — Linux Images** — The prepared Linux source build preserves negative zero-padding semantics and selects the pinned interpreter, paired Python config and extension ABI. Patches: `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `linux/scripts/patches/migraphx/002-select-pinned-python.patch`.
-- **GStreamer — Windows Image** — The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`.
+- **GStreamer — Windows Image** — The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2. Patches: `windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch`.
 - **FFmpeg — Windows Image** — The Windows build patches configure to allow MSYS2 builds. Patches: `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`.
 
 Each patch is in this repository at the path shown, and travels with the corresponding source above.

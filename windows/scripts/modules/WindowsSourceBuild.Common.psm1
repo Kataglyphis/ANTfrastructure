@@ -963,6 +963,13 @@ function Install-CpythonTargetTree {
     return [pscustomobject]@{ Root = $Destination; Exe = (Join-Path $Destination $exeName); Lib = (Join-Path $Destination "libs\$($tgtLib.Name)"); Files = $fileCount }
 }
 
+function Get-CpythonImportLibPath {
+    param([string]$LibDir, [string]$Fallback, [switch]$FreeThreaded)
+    $found = Select-CpythonImportLib -LibDir $LibDir -FreeThreaded:$FreeThreaded
+    if ($found) { return $found.FullName }
+    return (Join-Path $LibDir $Fallback)
+}
+
 function Get-SourceBuildPython {
     # Host-pinned because callers execute .Exe; target link inputs come from Get-TargetBuildPython.
     param(
@@ -974,12 +981,11 @@ function Get-SourceBuildPython {
     if ($FreeThreaded) {
         if ([string]::IsNullOrWhiteSpace($FreeThreadedRoot)) { $FreeThreadedRoot = Get-CpythonFreeThreadedRoot }
         $ftLibDir = Join-Path $FreeThreadedRoot 'libs'
-        $ftLib = Select-CpythonImportLib -LibDir $ftLibDir -FreeThreaded
         return @{
             Exe     = Join-Path $FreeThreadedRoot (Get-CpythonFreeThreadedExeName)
             Include = Join-Path $FreeThreadedRoot 'include'
             LibDir  = $ftLibDir
-            Lib     = if ($ftLib) { $ftLib.FullName } else { Join-Path $ftLibDir 'python3t.lib' }
+            Lib     = Get-CpythonImportLibPath -LibDir $ftLibDir -Fallback 'python3t.lib' -FreeThreaded
         }
     }
     if ([string]::IsNullOrWhiteSpace($CpythonDir)) { $CpythonDir = Join-Path $env:TEMP_DIR 'cpython' }
@@ -987,8 +993,7 @@ function Get-SourceBuildPython {
     $exe = Join-Path $CpythonDir "PCbuild\$hostOutDir\python.exe"
     $include = Join-Path $CpythonDir 'Include'
     $libDir = Join-Path $CpythonDir "PCbuild\$hostOutDir"
-    $gilLib = Select-CpythonImportLib -LibDir $libDir
-    $lib = if ($gilLib) { $gilLib.FullName } else { Join-Path $libDir 'python3.lib' }
+    $lib = Get-CpythonImportLibPath -LibDir $libDir -Fallback 'python3.lib'
     return @{ Exe = $exe; Include = $include; LibDir = $libDir; Lib = $lib }
 }
 

@@ -1,13 +1,5 @@
 [
  {
-  "id": "lib.genai-yvals-patch-unindented",
-  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
-  "find": "'#ifdef __clang__', '#define _EMIT_STL_ERROR(NUMBER, MESSAGE)'",
-  "replace": "'#ifdef __clang__', '    #define _EMIT_STL_ERROR(NUMBER, MESSAGE)'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiClangStlPatch.Tests.ps1 -ResultFile logs/code-quality/genai-yvals-mutation.json",
-  "why": "an indented replacement no longer matches the patch's own check, which stopped the amd64 chain's GenAI build"
- },
- {
   "id": "lib.genai-guidance-off",
   "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
   "find": "    '-DUSE_GUIDANCE=ON'\n",

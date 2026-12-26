@@ -1921,7 +1921,7 @@
       "licenseConcluded": "LGPL-2.0-or-later",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://gitlab.freedesktop.org/gstreamer/gstreamer at 1.29.2 | Patched in this repository: windows/scripts/patches/gstreamer/001-ges-commit-rename.patch | MODIFIED before redistribution: The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://gitlab.freedesktop.org/gstreamer/gstreamer at 1.29.2 | Patched in this repository: windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch | MODIFIED before redistribution: The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-libvpx-GStreamer-meson-port-a83b1423",

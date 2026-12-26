@@ -3490,7 +3490,8 @@ list groups them, so one bump removes all of its patches. Build without them bef
 The release exists, so the bump is ours to make:
 
 - [ ] **sccache 0.22.0 or later**: 30, 31 [S, ★★]. 0.23.0 is out, a security release. `0003` stays until mozilla/sccache#3308 and #3309 are released, and needs a re-diff: it does not apply on 0.23.0 (`src/compiler/compiler.rs`).
-- [ ] **LiteRT-LM 0.21.0**: WL12, WL29 [S, ★]. Its WORKSPACE names Highway 1.4.0.
+- [ ] **LiteRT-LM 0.21.0**: WL12 [S, ★]. Its WORKSPACE names Highway 1.4.0.
+- [ ] **LiteRT-LM's unused CMake pins** [S, ★]: `PROTOC_VERSION`, `PROTOBUF_VERSION`, `JRE_VERSION` and the ANTLR pin, with their forwarding, tests and the stale `versions.env` comments. Do it in a change that already edits `versions.env`, which rebuilds everything.
 - [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
 

@@ -31,7 +31,6 @@ still there unless the status says otherwise.
 | [WO7](#wo7) | microsoft/onnxruntime | DML MatMul gives a 1-D right input its padded shape | `windows/scripts/patches/onnxruntime/006-dml-matmul-1d-rhs.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::006-dml-matmul` | required | a 1-D right input gives a silently wrong product | filed; [microsoft/onnxruntime#34750](https://github.com/microsoft/onnxruntime/issues/34750) open; new test fails without the fix on an RTX 2080 | ONNXRUNTIME_VERSION at the first release with the fix | address review feedback |
 | [WO8](#wo8) | microsoft/onnxruntime | pybind target gets Py_GIL_DISABLED=1 | `windows/scripts/patches/onnxruntime/007-pybind-free-threaded-define.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::007-pybind` | required | the cross-built free-threaded twin builds without the define | filed; [microsoft/onnxruntime#34777](https://github.com/microsoft/onnxruntime/issues/34777) open; CMake 4.4.5 and newer add no define when cross-compiling | ONNXRUNTIME_VERSION at the first release with the fix | address review feedback |
 | [WO9](#wo9) | microsoft/onnxruntime | CUDA plugin force-includes keyed on the frontend variant | `windows/scripts/patches/onnxruntime/008-cuda-plugin-clangcl-force-include.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::008-cuda-plugin` | required | clang-cl gets GCC's -include and the CUDA plugin fails | filed; [microsoft/onnxruntime#34752](https://github.com/microsoft/onnxruntime/issues/34752) open | ONNXRUNTIME_VERSION at the first release with the fix | wait for the approval; the first review found nothing |
-| [WO10](#wo10) | microsoft/onnxruntime | onnxruntime.rc non-ASCII bytes stripped | `windows/scripts/build/Build-OnnxFromSource.ps1::onnxruntime.rc` | workaround | llvm-rc rejects the resource file | wont-file | n/a: a byte filter for llvm-rc, no upstream fix planned | keep; an LLVM issue is an option |
 | [WO11](#wo11) | microsoft/onnxruntime | DML redist directory lower-cased | `windows/scripts/build/Build-OnnxFromSource.ps1::arm64-win and ARM64-win` | required | Ninja cannot find the ARM64 DirectML redist | filed; [microsoft/onnxruntime#34751](https://github.com/microsoft/onnxruntime/issues/34751) open; not rebuilt for ARM64 | ONNXRUNTIME_VERSION at the first release with the fix | address review feedback |
 | [WO12](#wo12) | microsoft/onnxruntime | MLAS arm64 asm rule assembles the GNU .S twins | `windows/scripts/build/Build-OnnxFromSource.ps1::Edit-MlasArm64AsmRule` | workaround | a clang-only cross has no armasm64 for MLAS | wont-file | n/a: toolchain choice, never retires | keep |
 | [WO13](#wo13) | microsoft/onnxruntime | build.ninja drops cl-only flags | `windows/scripts/modules/WindowsSourceBuild.Patches.psm1::OrtMsvcOnlyFlags` | workaround | cl-only flags turn into clang-cl errors | wont-file | n/a: toolchain choice, never retires | keep |
@@ -85,7 +84,6 @@ against `main` and the newer v0.20.0 release.
 | [WO28](#wo28) | microsoft/onnxruntime-genai | generated setup.py depends on plain onnxruntime | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_onnxruntime_dependency` | policy | the wheel requires a PyPI ORT the bundle never stages | wont-file | n/a: the bundle ships one combined ORT wheel | keep |
 | [WO29](#wo29) | microsoft/onnxruntime-genai | ENABLE_TELEMETRY=OFF and `-Xcompiler=/wd4996` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::wd4996` | workaround | bundled zlib fails -Werror; CUDA 13 deprecations fail the build | wont-file; [microsoft/onnxruntime-genai#1877](https://github.com/microsoft/onnxruntime-genai/issues/1877) open | n/a: telemetry stays off by policy | keep; the deprecation is genai#1877 |
 | [WO30](#wo30) | microsoft/onnxruntime-genai | build.ninja drops `/Qspectre` and `/WX` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Qspectre` | workaround | cl-only flags turn into clang-cl errors | wont-file | n/a: toolchain choice, never retires | keep |
-| [WO31](#wo31) | microsoft/STL | installed yvals_core.h: `_EMIT_STL_ERROR` empty under clang | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_EMIT_STL_ERROR` | workaround | the STL refuses clang-cl for the coroutine headers | wont-file; STL1009 to STL1011 are intended | n/a: intended STL behaviour; follows the MSVC toolset | keep; it edits the image's toolset for every later build |
 | [WO32](#wo32) | microsoft/onnxruntime-genai | clone falls back to our mirror, then CodeLinaro forks | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::ONNXRUNTIME_GENAI_MIRROR_REPO` | policy | a failed upstream clone stops the lane | wont-file | n/a: local choice, never retires | keep |
 
 <!-- generated:patch-register.windows-genai:end -->
@@ -122,7 +120,7 @@ Each record links here; the links name the upstream code that was checked.
   Filed as [onnxruntime#34752](https://github.com/microsoft/onnxruntime/pull/34752) ([`onnxruntime_providers_cuda_plugin.cmake:222`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/onnxruntime_providers_cuda_plugin.cmake#L222)).
 - <a id="wo11"></a>WO11, DML redist: upstream spells the directory `arm64-win` once and `ARM64-win` once.
   Filed as [onnxruntime#34751](https://github.com/microsoft/onnxruntime/pull/34751) ([`onnxruntime_providers_dml.cmake:32`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/onnxruntime_providers_dml.cmake#L32)).
-- <a id="wo10"></a><a id="wo12"></a><a id="wo13"></a><a id="wo14"></a><a id="wo15"></a><a id="wo16"></a>WO10 and WO12 to WO16: local
+- <a id="wo12"></a><a id="wo13"></a><a id="wo14"></a><a id="wo15"></a><a id="wo16"></a>WO12 to WO16: local
   toolchain and policy edits with no upstream defect, see [the section](#microsoftonnxruntime).
 - <a id="wo17"></a>WO17, onnx: [onnx#8279](https://github.com/onnx/onnx/pull/8279) is merged and in onnx 1.23.0.
 - <a id="wo18"></a>WO18, CUTLASS: `uint128.h` still calls `_udiv128` under `_MSC_VER` for clang-cl, which lacks
@@ -140,6 +138,6 @@ Each record links here; the links name the upstream code that was checked.
   upstream as [onnxruntime-genai#3116](https://github.com/microsoft/onnxruntime-genai/pull/3116); the pinned
   release still has the `emplace()`
   ([`config.cpp:3236`](https://github.com/microsoft/onnxruntime-genai/blob/v0.19.0/src/config.cpp#L3236)).
-- <a id="wo28"></a><a id="wo29"></a><a id="wo30"></a><a id="wo31"></a><a id="wo32"></a>WO28 to WO32: local.
-  The STL errors STL1009 to STL1011 under clang are intended
-  ([`yvals_core.h:906`](https://github.com/microsoft/STL/blob/7581ffdf33/stl/inc/yvals_core.h#L906)).
+- <a id="wo28"></a><a id="wo29"></a><a id="wo30"></a><a id="wo32"></a>WO28 to WO30 and WO32: local.
+- WO31, the installed STL's `_EMIT_STL_ERROR`: retired. GenAI builds as C++20, where `<coroutine>` and WIL compile
+  under clang-cl with the untouched MSVC 14.52 STL; only `<experimental/coroutine>` still refuses clang.

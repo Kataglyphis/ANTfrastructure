@@ -74,7 +74,6 @@ function Get-LitertEigenSourceArg {
     return "-DFETCHCONTENT_SOURCE_DIR_EIGEN=$($Destination -replace '\\', '/')"
 }
 
-# Export-LitertLmBridge.ps1 carries the same default: a LiteRT bump updates both.
 $LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.5.0'
 $litertInstallDir = Join-Path $InstallDir 'lib\litert'
 

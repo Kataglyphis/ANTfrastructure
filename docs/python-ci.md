@@ -1029,8 +1029,8 @@ One line moves every image, lane and default: `PYTHON_VERSION` in
   `PYTHON_WHEELS_FREE_THREADED`, and on Windows `C:\runtime\wheels-free-threaded` under the same
   variable.
 - Windows' build side: `Get-PinnedPythonVersion` feeds the free-threaded interpreter's name, the twin
-  tag, the arm64 tvm-ffi wheel tags and the target's `pythonXY.lib`; OpenCV's `FindPythonInterp` stub
-  asks the interpreter for its version; `Test-Container` grades the pin and fails without one.
+  tag, the arm64 tvm-ffi wheel tags and the target's `pythonXY.lib`; OpenCV's Python presets
+  ask the interpreter for its version; `Test-Container` grades the pin and fails without one.
 - The riscv64 uv cache seed, the app bundle's runtime (the image's own CPython; its
   `--python-runtime standalone` download), and every job that installs Python through
   [`setup-pinned-python`](../.github/actions/README.md#setup-pinned-python).

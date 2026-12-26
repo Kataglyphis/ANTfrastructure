@@ -376,28 +376,6 @@
   ]
  },
  {
-  "id": "19",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/cerbero",
-  "change": "pkg-config sources redirected to macports",
-  "paths": [
-   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::PKGCFG-MIRROR"
-  ],
-  "class": "policy",
-  "importance": "nothing breaks; an availability choice",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "our 404 came from a path cerbero never uses"
-  },
-  "retired_by": "n/a: local availability choice",
-  "next": "drop the drafted issue",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#19-cerbero-the-pkg-config-redirect-a-withdrawn-report"
-  ]
- },
- {
   "id": "57",
   "group": "linux-gstreamer",
   "lane": "linux",
@@ -414,28 +392,6 @@
   },
   "retired_by": "GSTREAMER_VERSION once the recipe names the mirror",
   "next": "MR moving the URL to the mirror",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
-  ]
- },
- {
-  "id": "58",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/cerbero",
-  "change": "zbar fetched from the Wayback Machine",
-  "paths": [
-   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::ZBAR-MIRROR"
-  ],
-  "class": "workaround",
-  "importance": "an intermittent bot check failed the zbar fetch",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "the mirror copy exists and the host answers again"
-  },
-  "retired_by": "n/a: nothing broken upstream",
-  "next": "test without the redirect, then drop it",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
   ]

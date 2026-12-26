@@ -1362,14 +1362,14 @@
                 "url": "https://gitlab.freedesktop.org/gstreamer/gstreamer",
                 "ref_var": "GSTREAMER_VERSION",
                 "patches": [
-                  "windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"
+                  "windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch"
                 ]
               },
               "modified": {
                 "patches": [
-                  "windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"
+                  "windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch"
                 ],
-                "note": "The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
+                "note": "The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
               }
             },
             {

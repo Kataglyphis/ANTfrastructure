@@ -18,7 +18,6 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [4](#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it) | libcamera/libcamera | apps_lib declares its libtiff dependency | `linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch` | required | a static apps_lib consumer fails to link on TIFF symbols | not-filed; master still lacks it | LIBCAMERA_VERSION at the first release listing libtiff in apps_lib | send the patch to the libcamera list |
 | [16](#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream) | libyuv/libyuv | libyuv's RVV rows build with GCC, not only clang | `linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch`, `linux/scripts/03-media/build/libcamera/build-libcamera.sh::patch_libyuv_rvv_sources` | required | a GCC riscv64 build references RVV rows that compiled to nothing | fixed-upstream; libcamera's libyuv.wrap still pins the old revision | LIBCAMERA_VERSION once its libyuv.wrap passes the fix | ask libcamera to bump the wrap |
-| [61](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | configure gets -U__USE_TIME_BITS64 | `linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-U__USE_TIME_BITS64` | workaround | likely nothing: glibc sets the macro again | wont-file; likely dead code | n/a: our own dead flag; delete once proven | prove it dead, then delete it |
 | [63](#61-to-63-ffmpeg) | FFmpeg/FFmpeg | ORT and TensorFlow paths passed through --extra-* | `linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime` | workaround | configure's bare require misses the chain's ONNX Runtime and TensorFlow | filed; [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495) open; someone else's PR, ORT part only | FFMPEG_VERSION at the first release with PR 26495 | test or comment on PR 26495 |
 | [64](#64-libvpl-cxx_lib-is-never-set) | intel/libvpl | CXX_LIB set to -lstdc++ for vpl.pc | `linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++` | workaround | a static link through vpl.pc misses -lstdc++ | filed; [intel/libvpl#200](https://github.com/intel/libvpl/issues/200) open, [intel/libvpl#197](https://github.com/intel/libvpl/issues/197) open | LIBVPL_VERSION at the release that sets CXX_LIB | address review feedback |
 | [83](#83-vvdec) | fraunhoferhhi/vvdec | warning waivers and --allow-shlib-undefined | `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized`, `linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined` | workaround | the riscv64 GCC 16 build stops on warnings and an undefined shared symbol | filed; [fraunhoferhhi/vvdec#495](https://github.com/fraunhoferhhi/vvdec/issues/495) open; the warning waiver; upstream main linked on riscv64 without the second flag | n/a: the cause is unproven | address review feedback |
@@ -86,9 +85,8 @@ must stay a system folder such as `/usr/local`: from any other, LiteRT's headers
 
 ## 61 to 63. FFmpeg
 
-- 61. `build-ffmpeg.sh` passes `-U__USE_TIME_BITS64`, with a comment about Clang. FFmpeg now builds
-  with GCC, and glibc's `features-time64.h` sets the macro again after the command line. Prove it is
-  dead, then delete it.
+- 61. Retired: `-U__USE_TIME_BITS64` did nothing, because glibc's `features-time64.h` sets the macro again
+  after the command line.
 - 62. Retired: the shipped riscv64 FFmpeg libraries have no relocation in a read-only segment, so the
   link no longer passes `-Wl,-z,notext`.
 - 63. `configure` requires `libonnxruntime` and `libtensorflow` with a bare `require`, not

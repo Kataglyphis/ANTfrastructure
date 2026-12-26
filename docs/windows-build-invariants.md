@@ -306,13 +306,10 @@ lane that the 2026-08-23 degrade-cleanly fix unblocked.
 `(… | Measure-Object Length -Sum).Sum` throws on an empty directory — bind the
 result first (`Clear-SccacheMount.ps1`, empty cache dir).
 **StrictMode is INHERITED across `&`-invocation, so a script can already be
-under it without saying so.** `Debug-LitertlmLink.ps1`'s
-`(Get-Command 'llvm-nm.exe' -EA SilentlyContinue).Source` was a LIVE bug for
-that reason: its only caller, `Build-LitertLmFromSource.ps1`, sets
-StrictMode, and a missing `llvm-nm` — the case the code was written to
-handle — threw instead. Deliberately EXCLUDED: modules and dot-sourced
+under it without saying so.** An `(Get-Command … -EA SilentlyContinue).Source` then
+throws on a missing tool instead of handling it. Deliberately EXCLUDED: modules and dot-sourced
 scripts (`WindowsFlutter.Common`, `WindowsContainerLog.Common`,
-`Initialize-CiEnvironment.ps1`, `Export-LitertLmBridge.ps1`). A module does
+`Initialize-CiEnvironment.ps1`). A module does
 not inherit its caller's strict mode, and a dot-sourced script leaks it into
 every caller — in-repo and external — so those are behaviour changes, not
 hygiene.
@@ -363,15 +360,10 @@ on this host can.
 
 ### Never rewrite upstream sources with a bare `string(REPLACE)`
 
-**Never rewrite upstream sources with a bare `string(REPLACE)`.** Use
-`patch_replace_required` / `patch_regex_replace_required` from
-`patches/litert-lm/patch-assert.cmake`, which `FATAL_ERROR`s when the pattern
-matched nothing (backlog #56). The old pattern printed "Patched …"
-unconditionally, so an upstream reformat silently restored the defect the
-patch existed to fix — for sentencepiece's duplicate `ABSL_FLAG(minloglevel)`
-that means a link-clean `litert_lm_main.exe` that aborts on every run.
-`Patches.CmakeNoOpGuards.Tests.ps1` fails any unguarded replace; a genuine
-non-source replace opts out with a `patch-assert-exempt` marker AND a reason.
+**Never rewrite upstream sources with a bare `string(REPLACE)`.** It says nothing when the pattern
+matches nothing, so an upstream reformat silently restores the defect. Use a `.patch` file or
+`Edit-SourceFile -Require`. `Patches.CmakeNoOpGuards.Tests.ps1` fails any such replace in a `.cmake` file;
+a genuine non-source replace opts out with a `patch-assert-exempt` marker AND a reason.
 
 ### AVX-512/AMX flags never go in global CXX flags
 
