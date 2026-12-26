@@ -53,7 +53,7 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "llvm/llvm-project",
-  "change": "AArch64 isel abort at 256-bit llvmpipe vectors; nothing changed locally",
+  "change": "AArch64 isel abort at 256-bit llvmpipe vectors; no local fix, the width comes from entry 95",
   "paths": [
    "linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH"
   ],
@@ -64,8 +64,8 @@
    "refs": [],
    "note": "unreduced"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "capture the IR with `GALLIVM_DEBUG=dumpbc`, reproduce with `llc`",
+  "retired_by": "n/a: goes with entry 95, once Ubuntu ships Mesa 26.3",
+  "next": "drop with entry 95; capture the IR only if it aborts at the default width",
   "evidence": [
    "docs/upstream-patches-toolchain.md#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors"
   ]
@@ -297,7 +297,7 @@
    "note": "the maintainer takes no PR written with closed AI models"
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "the owner rewrites #292 without them",
+  "next": "wait for the maintainer; #292 was redone with an open-weight model",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -346,7 +346,7 @@
    "note": "the prompt is intended"
   },
   "retired_by": "n/a: the cause is ours",
-  "next": "pass `--skip-deps` instead",
+  "next": "pass `--skip-deps` instead, after adding the packages `install_vulkan_prereqs` lacks",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -526,7 +526,7 @@
    "linux/Dockerfile.toolchain::preserve-env"
   ],
   "class": "workaround",
-  "importance": "`sudo --preserve-env` misbehaves in the image",
+  "importance": "sudo-rs ignores a bare `--preserve-env` with a warning; the list form works",
   "status": {
    "state": "filed",
    "refs": [
@@ -537,7 +537,7 @@
    ]
   },
   "retired_by": "n/a: sudo-rs comes from Ubuntu, not a pin of ours",
-  "next": "re-test; at most a +1 on #1299",
+  "next": "drop the wrapper together with entry 43",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

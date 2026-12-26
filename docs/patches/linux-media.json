@@ -10,14 +10,14 @@
    "linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch"
   ],
   "class": "required",
-  "importance": "a static apps_lib consumer fails to link on TIFF symbols",
+  "importance": "nothing in our build; only `lc-compliance` lacks libtiff, and the cross build has it off",
   "status": {
    "state": "not-filed",
    "refs": [],
    "note": "master still lacks it"
   },
   "retired_by": "LIBCAMERA_VERSION at the first release listing libtiff in apps_lib",
-  "next": "send the patch to the libcamera list",
+  "next": "test a riscv64 build without it",
   "evidence": [
    "docs/upstream-patches-media.md#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it"
   ]
@@ -55,7 +55,7 @@
    "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime"
   ],
   "class": "workaround",
-  "importance": "configure's bare require misses the chain's ONNX Runtime and TensorFlow",
+  "importance": "configure's bare require misses the chain's ONNX Runtime; the TensorFlow half is off by default",
   "status": {
    "state": "filed",
    "refs": [
@@ -113,7 +113,7 @@
    "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined"
   ],
   "class": "workaround",
-  "importance": "the riscv64 GCC 16 build stops on warnings and an undefined shared symbol",
+  "importance": "the riscv64 GCC 16 build stops on false maybe-uninitialized warnings",
   "status": {
    "state": "filed",
    "refs": [
@@ -125,7 +125,7 @@
    "note": "the warning waiver; upstream main linked on riscv64 without the second flag"
   },
   "retired_by": "n/a: the cause is unproven",
-  "next": "address review feedback",
+  "next": "address review feedback; try `VVDEC_LIBRARY_ONLY=ON` without the linker flags",
   "evidence": [
    "docs/upstream-patches-media.md#83-vvdec"
   ]
@@ -303,8 +303,8 @@
    "refs": [],
    "note": "the ETag check is intended"
   },
-  "retired_by": "n/a: offline policy, never retires",
-  "next": "keep local",
+  "retired_by": "FLET_BUILD_VERSION 1.2.0, through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST`",
+  "next": "switch to the two variables at that bump",
   "evidence": [
    "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
   ]
@@ -324,7 +324,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: offline policy, never retires",
+  "retired_by": "n/a: offline policy; the JDK override goes at Flet 1.2.0",
   "next": "keep local; an offline flag is an optional request",
   "evidence": [
    "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
@@ -341,7 +341,7 @@
    "linux/scripts/06-packaging/python-relocate.py::def scrub"
   ],
   "class": "workaround",
-  "importance": "Tcl and Tk search the build host's /tools/deps/lib first",
+  "importance": "Tcl and Tk carry the build host's /tools/deps/lib as RUNPATH",
   "status": {
    "state": "filed",
    "refs": [

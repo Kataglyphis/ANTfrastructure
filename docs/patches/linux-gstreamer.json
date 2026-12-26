@@ -16,7 +16,7 @@
    "note": "main still has it"
   },
   "retired_by": "GSTREAMER_VERSION at the first release with the fix",
-  "next": "draft MR",
+  "next": "test a media build without it; draft MR if it is needed",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library"
   ]
@@ -212,7 +212,7 @@
    "refs": []
   },
   "retired_by": "GSTREAMER_VERSION once the probe tries `dependency()`",
-  "next": "one MR with the Windows path probe",
+  "next": "the sources include `tensorflow/lite` headers directly, so a new probe alone is not enough",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
   ]
@@ -227,14 +227,14 @@
    "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets"
   ],
   "class": "workaround",
-  "importance": "the riscv64 build misses generated headers",
+  "importance": "GTK's GIR names Graphene-1.0 without a build edge; GTK is off on riscv64 now",
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "cause unproven"
+   "note": "probably unneeded; only a riscv64 build without it proves that"
   },
   "retired_by": "n/a: no defect captured",
-  "next": "capture a riscv64 log without the prebuild",
+  "next": "build riscv64 media without the prebuild, then drop it",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
   ]
@@ -293,11 +293,11 @@
    "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia"
   ],
   "class": "workaround",
-  "importance": "no skia plugin on riscv64",
+  "importance": "rust-skia has no riscv64 prebuilt, and its source build passes a clang-only `--target` to GCC",
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "unchecked"
+   "note": "still so on master"
   },
   "retired_by": "n/a: nothing patched",
   "next": "optional issue",
@@ -363,7 +363,7 @@
    "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR"
   ],
   "class": "workaround",
-  "importance": "spandsp's host answers 403",
+  "importance": "spandsp's host redirects to an unrelated site",
   "status": {
    "state": "not-filed",
    "refs": []

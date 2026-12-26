@@ -49,7 +49,7 @@
    "note": "someone else's PR carries our hunks; merged after v1.32.0"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop after the bump",
+  "next": "drop after the bump; #29741 also refuses clang-cl for arm64 and defaults to the MSVC linker",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo2"
   ]
@@ -140,13 +140,13 @@
    "windows/scripts/build/Build-OnnxFromSource.ps1::005-xqa"
   ],
   "class": "workaround",
-  "importance": "sccache's nvcc host pass loses HAS_SM80_OR_LATER and the build fails",
+  "importance": "sccache's nvcc host pass lost HAS_SM80_OR_LATER and the build failed; probably fixed by sccache#2811",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: wrong below sm80, so never upstream",
-  "next": "keep; its header names an older arch list",
+  "next": "build the nvidia ORT stage without it on a cold cache, then delete it",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo6"
   ]
@@ -318,7 +318,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: local choice, never retires",
+  "retired_by": "n/a: arm64 stays; the amd64 half goes at the first ORT release after v1.32.0",
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo14"
@@ -340,7 +340,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: warning noise from fetched trees",
+  "retired_by": "n/a: the clang flag goes with CUTLASS v4.9.0 in ORT's deps.txt; `/wd4067` after a build without C4067",
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo15"
@@ -457,7 +457,7 @@
    "refs": []
   },
   "retired_by": "n/a: toolchain choice, never retires",
-  "next": "keep",
+  "next": "keep; KleidiAI v1.31.0 sets its own MARMASM rule and our edit throws on it, so re-derive it then",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo20"
   ]
@@ -478,7 +478,7 @@
    "refs": []
   },
   "retired_by": "n/a: the rocm WebGPU spike only",
-  "next": "keep; a prebuilt-DXC option could be a Dawn feature request",
+  "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo21"
   ]
@@ -498,8 +498,8 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: local choice, never retires",
-  "next": "keep; SHA1 is the convention of the whole deps.txt",
+  "retired_by": "n/a: goes at the first onnxruntime-qnn release after v2.9.0, which can skip the ort_core fetch",
+  "next": "keep; that bump needs VERSION_NUMBER in the ORT home and another header source",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo22"
   ]
@@ -535,7 +535,7 @@
    "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1::add_definitions"
   ],
   "class": "workaround",
-  "importance": "MSVC flags reach the TensorRT EP's non-C sources",
+  "importance": "MSVC flags reach protobuf's own `version.rc`, which clang-cl builds reject",
   "status": {
    "state": "wont-file",
    "refs": [],

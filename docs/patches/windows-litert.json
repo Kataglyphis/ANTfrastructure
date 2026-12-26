@@ -46,7 +46,7 @@
     }
    ]
   },
-  "retired_by": "n/a: no upstream fix yet",
+  "retired_by": "LITERT_VERSION once its XNNPACK pin has #12490",
   "next": "address feedback on #12490",
   "evidence": [
    "docs/upstream-windows-litert.md#wl3"
@@ -160,13 +160,13 @@
    "windows/scripts/build/Build-LitertWheelBazel.ps1::OPENVINO_NATIVE_DIR"
   ],
   "class": "policy",
-  "importance": "unhashed floating fetches",
+  "importance": "the prebuilts and OpenVINO carry no hash; pip 24.3.1 failed on Python 3.15",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local (hash pinning)",
+  "next": "keep prebuilts and OpenVINO; test a wheel build without the pip override",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert"
   ]
@@ -226,13 +226,13 @@
    "windows/scripts/build/Build-LitertWheelBazel.ps1::objectivec"
   ],
   "class": "optimisation",
-  "importance": "nothing; protoc builds two unused generators",
+  "importance": "unknown; copied from LiteRT's own Windows script",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "next": "build the wheel once without it, then drop it",
   "evidence": [
    "docs/upstream-windows-litert.md#trees-the-litert-wheel-fetches"
   ]

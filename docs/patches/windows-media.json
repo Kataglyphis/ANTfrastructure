@@ -35,7 +35,7 @@
   "status": {
    "state": "fixed-upstream",
    "refs": [],
-   "note": "on main; no release yet"
+   "note": "in 1.28.10, not in 1.29.2"
   },
   "retired_by": "GSTREAMER_VERSION at the first release after 1.29.2",
   "next": "drop after the bump",
@@ -174,7 +174,13 @@
   "importance": "the CRT has no POSIX seek names",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!4280",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's MR, with conflicts"
   },
   "retired_by": "n/a: local choice",
   "next": "keep local",
@@ -195,7 +201,17 @@
   "importance": "the link asks for an unversioned lib that does not exist",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer#3755",
+     "upstream": "open"
+    },
+    {
+     "ref": "gitlab:gstreamer/gstreamer!7413",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's MR, with conflicts"
   },
   "retired_by": "n/a: local choice",
   "next": "keep local",
@@ -256,13 +272,13 @@
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Disatty=_isatty"
   ],
   "class": "workaround",
-  "importance": "flex and bison output calls POSIX names",
+  "importance": "flex gets `--nounistd` only under cl.exe, so clang-cl needs a `unistd.h`",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "next": "keep the stub; test a build without the defines",
   "evidence": [
    "docs/upstream-windows-media.md#gstreamergstreamer"
   ]
@@ -367,7 +383,7 @@
    "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-GstWrapProvisioning"
   ],
   "class": "policy",
-  "importance": "git clone fails in containers; gst-libav would take FFmpeg 7.1.1",
+  "importance": "git clone fails in containers; gst-libav would take FFmpeg 7.1.1 (9.1 on main)",
   "status": {
    "state": "wont-file",
    "refs": []
@@ -473,13 +489,13 @@
    "windows/scripts/modules/WindowsMeson.Common.psm1::Get-GstLibffiArchiveUrl"
   ],
   "class": "policy",
-  "importance": "libffi's wrap-git cannot clone in a container",
+  "importance": "a libffi older than the wrap's; the wrap itself is a hashed archive in 1.29.2",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "add a sha256 to the pin",
+  "next": "test a build with the bundled wrap; else add a sha256 to the pin",
   "evidence": [
    "docs/upstream-windows-media.md#meson-subprojects-and-ports"
   ]
@@ -574,13 +590,13 @@
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dopus:intrinsics=disabled"
   ],
   "class": "workaround",
-  "importance": "aarch64 RTCD needs MSVC's `__emit`",
+  "importance": "x86 crashes clang-cl; aarch64 RTCD needs MSVC's `__emit`",
   "status": {
    "state": "wont-file",
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "next": "test `intrinsics=enabled` with `rtcd=disabled`; Opus runs scalar today",
   "evidence": [
    "docs/upstream-windows-media.md#meson-subprojects-and-ports"
   ]

@@ -117,8 +117,8 @@
    "refs": [],
    "note": "the official wheel has only $ORIGIN"
   },
-  "retired_by": "n/a: the cause is our linker flags, not upstream",
-  "next": "find the empty entry in our flags",
+  "retired_by": "n/a: CMake ends each build-tree run path with an empty entry, and we copy plugins from the build tree",
+  "next": "install or fix the OpenVINO plugin instead of copying it, then drop the pass",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -323,7 +323,7 @@
    "note": "SHA1 is the convention of the whole deps.txt"
   },
   "retired_by": "n/a: the one-ORT rule never retires",
-  "next": "keep; move the anchor at the v2.9.0 bump",
+  "next": "keep; the anchor moves with the first release after v2.9.0",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
   ]

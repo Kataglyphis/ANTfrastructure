@@ -191,7 +191,7 @@
    "linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project"
   ],
   "class": "workaround",
-  "importance": "the Android configure fails on the undefined add_android_project",
+  "importance": "the Android configure adds `samples/` by default and fails on the undefined add_android_project",
   "status": {
    "state": "filed",
    "refs": [
@@ -203,7 +203,7 @@
    "note": "approved; found by reading, no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "wait for the merge",
+  "next": "wait for the merge; `-DBUILD_ANDROID_EXAMPLES=OFF` could replace the stub",
   "evidence": [
    "docs/upstream-patches-ml.md#65-to-71-opencv"
   ]
@@ -269,7 +269,7 @@
    "linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas"
   ],
   "class": "workaround",
-  "importance": "a stub module builds and the nested build loses the compiler cache",
+  "importance": "the nested build loses the compiler cache, externals are cloned at configure time, and pybind11 is not found",
   "status": {
    "state": "wont-file",
    "refs": [],
@@ -534,8 +534,8 @@
    "refs": [],
    "note": "the cause is ours"
   },
-  "retired_by": "n/a: our fix is -DPython_SOABI",
-  "next": "pass -DPython_SOABI instead",
+  "retired_by": "n/a: CMake overwrites `Python_SOABI` in a cross build, so nanobind needs SKBUILD_SOABI",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -593,7 +593,7 @@
    "note": "by another author"
   },
   "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194",
-  "next": "wait for #32194",
+  "next": "refresh the patch from #32194's head, then wait for the merge",
   "evidence": [
    "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
   ]
@@ -635,14 +635,19 @@
    "linux/scripts/patches/llama-cpp/003-spacemit-vfwmadot-word.patch"
   ],
   "class": "required",
-  "importance": "clang 23.1.7 rejects the instruction patch 143 uses",
+  "importance": "clang 23.1.7 rejects the bare `vfwmadot` that patch 143 uses",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "only #32194's code needs it"
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ggml-org/llama.cpp#32194",
+     "upstream": "open"
+    }
+   ],
+   "note": "fixed in the PR on 2026-12-25"
   },
-  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT without vfwmadot, or a clang that knows it",
-  "next": "report it on #32194",
+  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194; earlier if patch 143 is refreshed from it",
+  "next": "refresh 143, build riscv64, delete this one",
   "evidence": [
    "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
   ]
