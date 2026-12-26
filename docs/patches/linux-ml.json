@@ -646,5 +646,32 @@
   "evidence": [
    "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
   ]
+ },
+ {
+  "id": "149",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ROCm/rocm-systems",
+  "change": "librocdxg maps system memory on every GPU, not the first adapter only",
+  "paths": [
+   "linux/scripts/patches/rocdxg/001-map-system-memory-on-every-gpu.patch"
+  ],
+  "class": "required",
+  "importance": "under WSL a card beside processor graphics hangs at its first copy",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "ROCm/rocm-systems#13442",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in ROCm 10.2"
+  },
+  "retired_by": "ROCM_VERSION 10.3 or later",
+  "next": "check the release for the fix, then drop the step and its pins",
+  "evidence": [
+   "docs/linux-amd-wsl.md#the-rebuilt-librocdxg"
+  ]
  }
 ]

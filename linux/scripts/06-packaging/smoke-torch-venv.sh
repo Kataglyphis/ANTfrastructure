@@ -300,8 +300,8 @@ rocm_maps = sorted(path for path in mapped if core.search(path))
 want(any("libamdhip64" in path for path in rocm_maps), "import torch maps libamdhip64")
 foreign = [path for path in rocm_maps if not os.path.realpath(path).startswith(root)]
 want(not foreign, f"every ROCm library torch maps is under {root}: {foreign or 'yes'}")
-second = sorted(d.metadata["Name"] for d in md.distributions() if re.match(r"(rocm|triton|pytorch-triton-rocm)([-_]|$)", (d.metadata["Name"] or "").lower()))
-want(not second, f"no AMD runtime distribution in the venv: {second or 'none'}")
+second = sorted(d.metadata["Name"] for d in md.distributions() if re.match(r"(rocm|triton|pytorch-triton-rocm|cuda|nvidia(?!-ml-py))([-_]|$)", (d.metadata["Name"] or "").lower()))
+want(not second, f"no second GPU runtime distribution in the venv: {second or 'none'}")
 copies = []
 for scan in os.environ["STV_SCAN_ROOTS"].split():
     for base, dirs, files in os.walk(scan):

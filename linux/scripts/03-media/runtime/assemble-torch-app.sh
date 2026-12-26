@@ -262,6 +262,17 @@ build_uv_sync_args() {
   fi
 }
 
+# <sync-args>: the lock's torch is PyPI's CUDA build, so its CUDA stack stays out when the ROCm chain wheel replaces it.
+hold_out_cuda_stack() {
+  local -n _held_args="$1"
+  local package_name
+  case "${PYTORCH_EXTRA:-}" in pytorch-rocm*) ;; *) return 0 ;; esac
+  [ -f uv.lock ] || return 0
+  while read -r package_name; do
+    _held_args+=(--no-install-package "${package_name}")
+  done < <(awk -F'"' '/^name = "(nvidia-|cuda-|triton")/ && $2 != "nvidia-ml-py" {print $2}' uv.lock)
+}
+
 # A riscv64 resolution failure is tolerated (the local wheels carry the venv); elsewhere it aborts.
 uv_lock_regen() {
   local _ulr_log
@@ -579,6 +590,7 @@ install_project_environment() {
   fi
 
   build_uv_sync_args sync_args locked_skip_packages
+  hold_out_cuda_stack sync_args
   run_uv_sync_with_fallback sync_args "${have_lock}"
   reconcile_local_wheels
   enforce_torch_version_pins

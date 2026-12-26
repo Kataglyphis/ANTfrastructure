@@ -270,5 +270,21 @@
   "replace": "    if uv pip install \"${APP_DIR}[docs]\"; then",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "without the renderer constraint the riscv64 docs resolver picks a myst-parser that the later markdown-it-py pin breaks"
+ },
+ {
+  "id": "wheels.cuda-holdout-only-rocm",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  case \"${PYTORCH_EXTRA:-}\" in pytorch-rocm*) ;; *) return 0 ;; esac\n  [ -f uv.lock ]",
+  "replace": "  [ -f uv.lock ]",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "the nvidia image would lose the CUDA libraries its torch loads"
+ },
+ {
+  "id": "wheels.cuda-holdout-called",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  hold_out_cuda_stack sync_args\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "the rocm image shipped 15 CUDA packages and triton, over 2 GB no AMD card can use"
  }
 ]

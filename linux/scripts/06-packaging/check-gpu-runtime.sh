@@ -33,6 +33,8 @@ case ":${PATH}:" in *:/opt/rocm/bin:*) echo "GPUR PATHROCM yes" ;; *) echo "GPUR
 if [ -d /opt/rocm ]; then echo "GPUR ROCMDIR $(readlink -f /opt/rocm)"; else echo "GPUR ROCMDIR <absent>"; fi
 # Whatever hipconfig and hipcc PATH finds first must be /opt/rocm's: the image ships one ROCm.
 if [ -x /opt/rocm/bin/hipconfig ]; then echo "GPUR HIPVERSION $(/opt/rocm/bin/hipconfig --version 2>/dev/null | head -1)"; fi
+# Since ROCm 10.2, /opt/rocm/bin links into /opt/rocm/core-<version>, and hipconfig names that directory.
+if [ -d /opt/rocm/bin ]; then echo "GPUR ROCMCORE $(dirname "$(readlink -f /opt/rocm/bin)")"; fi
 if command -v hipconfig >/dev/null 2>&1; then
   echo "GPUR HIPROCMPATH $(readlink -f "$(hipconfig --rocmpath 2>/dev/null)" 2>/dev/null)"
   echo "GPUR HIPCLANG $(readlink -f "$(hipconfig --hipclangpath 2>/dev/null)" 2>/dev/null)"
@@ -134,12 +136,14 @@ _gpu_rocm_roots_verdict() {
 
 # <probe>: an AMD image needs its roots and a working hipcc, any other image none of them.
 gpu_rocm_verdict() {
-  local probe="$1" root
+  local probe="$1" root core
   if [ "$(_gpur_on "${probe}" 2)" != true ]; then _gpu_rocm_absent_verdict "${probe}"; return 0; fi
   root="$(_gpur "${probe}" ROCMDIR)"
   [ "${root}" != "<absent>" ] || { echo "BAD ENABLE_AMD=true but the image has no /opt/rocm"; return 0; }
   _gpu_rocm_roots_verdict "${probe}"
-  if [ "$(_gpur "${probe}" HIPROCMPATH)" = "${root}" ]; then echo "OK the hipconfig on PATH names ${root}"
+  core="$(_gpur "${probe}" ROCMCORE)"
+  case "${core}/" in "${root}"/*) ;; *) echo "BAD /opt/rocm/bin is in '${core}', not in ${root}" ;; esac
+  if [ "$(_gpur "${probe}" HIPROCMPATH)" = "${core}" ]; then echo "OK the hipconfig on PATH names ${root}'s ${core}"
   else echo "BAD the hipconfig on PATH names '$(_gpur "${probe}" HIPROCMPATH)', not ${root}"; fi
   case "$(_gpur "${probe}" HIPCLANG)" in
     "${root}"/*) echo "OK hipcc's clang is ${root}'s" ;;
