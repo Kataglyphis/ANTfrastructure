@@ -4,6 +4,7 @@
 """One list of slow tests for ctest, cargo and pytest: the quick tier leaves them out, the full tier runs them. See docs/quick-and-full-tests.md#the-list"""
 
 import argparse
+import io
 import os
 import re
 import subprocess
@@ -87,7 +88,8 @@ def main() -> int:
     slow.add_argument("--over", type=float, default=30, help="seconds")
     args = parser.parse_args()
     # Bash reads these lines on Windows too.
-    sys.stdout.reconfigure(newline="\n")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(newline="\n")
     root = args.root.resolve()
     path = root / args.list
     try:
