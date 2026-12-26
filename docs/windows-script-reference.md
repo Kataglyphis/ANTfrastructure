@@ -444,7 +444,8 @@ profile, and the host had to be rebuilt by hand).
   A successful prune does not prove the target was met: remeasure actual free bytes.
 - `-StevedoreOnly` selects a separate daemon-only path: provide matching `-ImageTag` and
   `-ExpectedImageId` arrays for explicit local tags and their full `sha256:` image IDs, and/or
-  select `-RegularCache` to prune unused regular BuildKit cache. Matching `-ContainerId` and
+  select `-RegularCache` to prune unused regular BuildKit cache. `-ExpectedImageManifest` adds the
+  manifest ID per tag; the delegated worker always supplies it. Matching `-ContainerId` and
   `-ExpectedContainerImageId` arrays select full IDs of stopped containers carrying exactly
   `org.kataglyphis.antfrastructure.disposable=true`; removal uses neither force nor volume deletion.
   Run without `-Apply` to preview;
@@ -462,8 +463,9 @@ profile, and the host had to be rebuilt by hand).
   `-BuildkitAddress`. The targeted path does not invoke the legacy file or Docker prune.
   It refuses running local clients, running containers in the selected namespace, and BuildKit
   records marked in use. Stop other users and builds before running it: these checks are
-  point-in-time observations, not an exclusive lock. Tag IDs are rechecked before removal.
-  Operations are not transactional; after a failure, inspect the store and prepare a new plan.
+  point-in-time observations, not an exclusive lock. Tag IDs are rechecked before removal; a supplied
+  manifest is rechecked against a fresh image listing. Operations are not transactional; after a
+  failure, inspect the store and prepare a new plan.
   Removed local tags and cached layers can make subsequent builds require a download or rebuild.
 - Fails the WHOLE run if any resolved candidate lands on a protected root (Program Files, Windows,
   ProgramData outside the container stores, user profiles, AppData, drive roots): that means the
@@ -478,13 +480,20 @@ profile, and the host had to be rebuilt by hand).
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
   `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-HuskPath`, `-PlanJson`,
-  `-StevedoreOnly`, `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
+  `-StevedoreOnly`, `-ImageTag`, `-ExpectedImageId`, `-ExpectedImageManifest`, `-ContainerId`, `-ExpectedContainerImageId`,
   `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
-- For agent operation, use the delegated entrypoints: `Invoke-StevedoreMaintenance.ps1` reads
-  and reclaims without elevation, `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or
-  upgrades in one elevated step, and `Remove-StevedoreMaintenance.ps1` revokes. The installed
-  tasks run this script as SYSTEM. The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-  defines the reclaim ladder, the husk rules, setup, acceptance, logs and revocation.
+- For agent operation, preview, Status and recurring reclaim need no elevation. `-RecurringOnly`
+  refuses an installed one-shot in client and worker. A one-shot Apply requires an elevated Owner
+  shell, `-OneShotApprovalSha256` from `one_shot_preview_approval_sha256` and `-OneShotPreviewRunId`
+  from `run_id` in its reviewed preview. The third task gives the reader no execute right.
+  [The runbook](windows-stevedore-and-docker.md#operation-and-logs) defines the protected artifact,
+  direct-start refusal and consumed receipts.
+  `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or upgrades in one elevated step, and
+  `Remove-StevedoreMaintenance.ps1` revokes. The installer's optional `-OneShotPlanPath` seals exact
+  reviewed Tag + Manifest + Config identities into schema 3 and registers the third task;
+  `-Replace` without it clears an earlier plan. The installed tasks run this script as SYSTEM and
+  accept no arbitrary tag parameter. The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+  defines the four-step reclaim ladder, the husk rules, setup, acceptance, logs and revocation.
 - Enforced from outside the script too, by the `PreToolUse` guard in
   `.claude/hooks/guard-destructive-deletes.ps1`; behaviour pinned by
   `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1`.

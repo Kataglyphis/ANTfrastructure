@@ -49,11 +49,6 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   fixtures; no predecessor result transfers to that merged source.
       Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [b] Accept the reclaim-ladder delegation (manifest schema 2) on the current host: the owner's
-  one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, then an ordinary-user preview
-  and Apply with scheduler/ACL readback, retained identities, the husk outcome and measured free
-  bytes. Until then the repo's client refuses the installed schema-1 tasks. The earlier pilot does not prove it.
-      Blocked 2026-12-13: needs the owner's elevated install on this Windows host; the agent then runs the preview and Apply.
 - [b] Preserve an independent fresh-machine acceptance: real administrator
   setup, non-admin invocation, ACL/task readback, idle refusal, interrupted
   setup recovery, before/after identities and actual capacity. Cover an empty

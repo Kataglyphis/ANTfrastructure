@@ -5,6 +5,8 @@ param(
     [switch]$Apply,
     # Archive an existing installation first, so one elevated command upgrades it.
     [switch]$Replace,
+    # Optional reviewed identities; -Replace without this parameter clears an earlier plan.
+    [string]$OneShotPlanPath = '',
     [string]$ReaderSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
     [string]$ExpectedBundleSha256 = '',
     [string]$StoreRoot = (Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'buildkitd')
@@ -13,7 +15,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $scriptRoot = Split-Path $PSScriptRoot -Parent
-foreach ($moduleFile in @('WindowsStevedoreDelegation.Security.psm1', 'WindowsStevedoreDelegation.Task.psm1')) {
+foreach ($moduleFile in @('WindowsHostMaintenance.Common.psm1', 'WindowsStevedoreDelegation.Security.psm1', 'WindowsStevedoreDelegation.Task.psm1')) {
     Import-Module (Join-Path $scriptRoot "modules\$moduleFile") -ErrorAction Stop
 }
 
@@ -25,6 +27,30 @@ function Get-InstallSourceFile {
         Assert-DelegatedMaintenancePath $source
         [pscustomobject]@{ path = $payload; source = $source; sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() }
     }
+}
+
+function Get-InstallOneShotFile {
+    param([string]$Path)
+    if (-not $Path) { return }
+    $source = [IO.Path]::GetFullPath($Path)
+    Assert-DelegatedMaintenancePath $source
+    $identities = @(Read-DelegatedMaintenanceOneShotPlan $source)
+    if (-not $identities.Count) { throw 'One-shot plan is empty.' }
+    [pscustomobject]@{ path = 'one-shot-images.json'; source = $source; identities = $identities
+        sha256 = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() }
+}
+
+function Get-InstallBundleSha {
+    param([object[]]$Files)
+    $bundle = (@($Files | ForEach-Object { "$($_.path) $($_.sha256)" }) -join "`n")
+    return ConvertTo-HostSha256Hex $bundle
+}
+
+function New-InstallManifest {
+    param([string]$ReaderSid, [string]$StoreRoot, [string]$BundleSha, [object[]]$OneShotIdentities, [object[]]$InstalledFiles, [object[]]$Tools)
+    return [ordered]@{ schema = 3; installed_utc = [datetime]::UtcNow.ToString('o'); reader_sid = $ReaderSid;
+        keep_gib = 150; namespace = 'buildkit'; buildkit = 'npipe:////./pipe/buildkitd'; containerd = '\\.\pipe\containerd-containerd';
+        store_root = $StoreRoot; one_shot = $OneShotIdentities; source_bundle_sha256 = $BundleSha; files = $InstalledFiles; tools = $Tools }
 }
 
 function Get-InstallTool {
@@ -59,12 +85,14 @@ function Get-InstallRuntimeFile {
 }
 
 function Get-InstallPreview {
-    param($Layout, [string]$BundleSha, [string]$ReaderSid, [string]$StoreRoot, [string[]]$CarriedOver, [bool]$Replace)
+    param($Layout, [string]$BundleSha, [string]$ReaderSid, [string]$StoreRoot, [string[]]$CarriedOver, [bool]$Replace,
+        [int]$OneShotCount, [string]$OneShotSha256)
     $existing = Test-Path -LiteralPath $Layout.Root
     [ordered]@{ state = 'preview-not-installed'; bundle_sha256 = $BundleSha; reader_sid = $ReaderSid; store_root = $StoreRoot; carried_over = $CarriedOver
-        root = $Layout.Root; existing = $existing
-        replaces_existing = ($Replace -and $existing); keep_gib = 150; ladder = 'leftovers and unused regular cache always; media branches only below the target'
-        image_policy = 'seven media branch tag families with an existing merged image'
+        root = $Layout.Root; existing = $existing; one_shot_images = $OneShotCount; one_shot_sha256 = $OneShotSha256
+        replaces_existing = ($Replace -and $existing); keep_gib = 150
+        ladder = 'exact one-shot identities first; leftovers and unused regular cache always; media branches only below the target'
+        image_policy = 'seven media branch families; Final/Torch/merged Media/SDK/TensorRT/toolchain/base/handoffs and unrelated tags protected'
         container_policy = 'stopped and explicitly disposable, or stopped BuildKit build-step leftovers'
         husk_policy = 'renamed stores older than 7 days, owned by SYSTEM or Administrators, without named volumes, deleted without following links'
         timers = $false; images_removed = 0; containers_removed = 0 }
@@ -91,15 +119,20 @@ function Copy-InstallPayload {
 }
 
 function Register-InstallTask {
-    param($Service, $Layout, [string]$ReaderSid)
-    $sddl = Get-DelegatedMaintenanceSddl $ReaderSid -Task
-    $folder = $Service.GetFolder('\').CreateFolder($Layout.Folder.TrimStart('\'), $sddl)
+    param($Service, $Layout, [string]$ReaderSid, [string]$OneShotApprovalSha256 = '')
+    $folderSddl = Get-DelegatedMaintenanceSddl $ReaderSid -Task
+    $folder = $Service.GetFolder('\').CreateFolder($Layout.Folder.TrimStart('\'), $folderSddl)
+    $names = @('InspectBuildStorage', $Layout.Task)
+    if ($OneShotApprovalSha256) { $names += $Layout.OneShotTask }
     $registered = @(
-        foreach ($name in @('InspectBuildStorage', $Layout.Task)) {
-            $definition = New-DelegatedMaintenanceTask $Service $Layout.Root -ReportOnly:($name -ceq 'InspectBuildStorage')
-            $task = $folder.RegisterTaskDefinition($name, $definition, 18, 'SYSTEM', $null, 5, $sddl)
-            $task.SetSecurityDescriptor($sddl, 16)
-            Assert-DelegatedMaintenanceTask $task $definition $ReaderSid
+        foreach ($name in $names) {
+            $oneShot = $name -ceq $Layout.OneShotTask
+            $approval = if ($oneShot) { $OneShotApprovalSha256 } else { '' }
+            $taskSddl = if ($oneShot) { Get-DelegatedMaintenanceSddl $ReaderSid -Task -OneShot } else { $folderSddl }
+            $definition = New-DelegatedMaintenanceTask $Service $Layout.Root -ReportOnly:($name -ceq 'InspectBuildStorage') -OneShotApprovalSha256 $approval
+            $task = $folder.RegisterTaskDefinition($name, $definition, 18, 'SYSTEM', $null, 5, $taskSddl)
+            $task.SetSecurityDescriptor($taskSddl, 16)
+            Assert-DelegatedMaintenanceTask $task $definition $ReaderSid -OneShot:$oneShot
             $task
         }
     )
@@ -113,8 +146,16 @@ if ($carried.Contains('ReaderSid')) { $ReaderSid = $carried.ReaderSid }
 if ($carried.Contains('StoreRoot')) { $StoreRoot = $carried.StoreRoot }
 $null = Get-DelegatedMaintenanceSddl $ReaderSid
 $files = @(Get-InstallSourceFile $scriptRoot)
-$bundle = (@($files | ForEach-Object { "$($_.path) $($_.sha256)" }) -join "`n")
-$bundleSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($bundle))).ToLowerInvariant()
+$oneShot = Get-InstallOneShotFile $OneShotPlanPath
+$oneShotIdentities = @()
+$oneShotSha256 = ''
+if ($null -ne $oneShot) {
+    $files += $oneShot
+    $oneShotIdentities = @($oneShot.identities)
+    $oneShotSha256 = $oneShot.sha256
+}
+$oneShotApprovalSha256 = Get-DelegatedOneShotApprovalHash ([pscustomobject]@{ one_shot = $oneShotIdentities })
+$bundleSha = Get-InstallBundleSha $files
 if ($ExpectedBundleSha256 -and $bundleSha -cne $ExpectedBundleSha256) { throw 'The reviewed source bundle changed.' }
 $StoreRoot = [IO.Path]::GetFullPath($StoreRoot)
 Assert-DelegatedMaintenancePath $StoreRoot
@@ -122,18 +163,17 @@ $tools = @(Get-InstallTool $layout.Tools)
 # Resolved before anything is revoked, so an untrusted runtime fails the preview and leaves an old installation in place.
 $runtimeFiles = @(Get-InstallRuntimeFile)
 if (-not $Apply) {
-    Get-InstallPreview $layout $bundleSha $ReaderSid $StoreRoot @($carried.Keys) $Replace.IsPresent | ConvertTo-Json
+    Get-InstallPreview $layout $bundleSha $ReaderSid $StoreRoot @($carried.Keys) $Replace.IsPresent $oneShotIdentities.Count $oneShotSha256 | ConvertTo-Json
     exit 0
 }
 $service = Initialize-InstallTarget $layout $Replace.IsPresent
 $installedFiles = @(Copy-InstallPayload $layout ($files + $runtimeFiles) $ReaderSid)
-$manifest = [ordered]@{ schema = 2; installed_utc = [datetime]::UtcNow.ToString('o'); reader_sid = $ReaderSid;
-    keep_gib = 150; namespace = 'buildkit'; buildkit = 'npipe:////./pipe/buildkitd'; containerd = '\\.\pipe\containerd-containerd';
-    store_root = $StoreRoot; source_bundle_sha256 = $bundleSha; files = $installedFiles; tools = $tools }
+$manifest = New-InstallManifest -ReaderSid $ReaderSid -StoreRoot $StoreRoot -BundleSha $bundleSha `
+    -OneShotIdentities $oneShotIdentities -InstalledFiles $installedFiles -Tools $tools
 Write-DelegatedMaintenanceManifest $layout.Root $ReaderSid $manifest
 $null = Read-DelegatedMaintenanceManifest $layout.Root
 Assert-DelegatedMaintenanceRuntimeReady $layout.Root
-$registered = @(Register-InstallTask $service $layout $ReaderSid)
-[ordered]@{ state = 'installed-not-run'; bundle_sha256 = $bundleSha; reader_sid = $ReaderSid; root = $layout.Root;
+$registered = @(Register-InstallTask $service $layout $ReaderSid $oneShotApprovalSha256)
+[ordered]@{ state = 'installed-not-run'; bundle_sha256 = $bundleSha; reader_sid = $ReaderSid; root = $layout.Root; one_shot_images = $oneShotIdentities.Count;
     tasks = @($registered | ForEach-Object Name); no_cleanup_started = $true; normal_user_acceptance_still_required = $true } | ConvertTo-Json
 exit 0

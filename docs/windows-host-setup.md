@@ -701,6 +701,16 @@ The [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenanc
 is separate from daemon GC. `Install-NewHost.ps1` installs or upgrades it; on its own, run
 `Install-StevedoreMaintenance.ps1 -Apply -Replace` once from Administrator PowerShell 7. After
 that a normal user reads and reclaims build storage without UAC. It never recovers idle services.
+An exceptional reviewed `-OneShotPlanPath` installs exact identities with schema 3. It also registers
+a conditional third task. Omit the plan for recurring-only cleanup or to clear an earlier plan.
+The build disk gate uses `-RecurringOnly`. The recurring worker also refuses an installed plan.
+One-shot Apply is a separate elevated owner action, and the reader cannot start the third task.
+Clear the completed plan before builds. [The runbook](windows-stevedore-and-docker.md#operation-and-logs)
+owns the preview binding and approval artifact. Setup starts no cleanup. The first preview is
+read-only. Recurring Apply needs no UAC after installation. An exceptional plan needs the owner
+present. Keep the receipt with the host acceptance evidence. The owner reviews each exceptional
+result before clearance. A later plan clearance uses the same elevated installer. Revocation leaves container data untouched. These steps give a new host a
+reversible start. They do not delegate a general administrator token.
 
 Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 § Store GC. Verify:
@@ -1327,7 +1337,7 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 The chain's host preflight needs 40 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
 
 1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
-2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800`. It removes leftovers, eligible husks and all unused cache, then media branches only below 150 GiB free. It restarts buildkitd first when a failed mount left records held.
+2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly -WaitSeconds 1800`. Review the receipt. An installed one-shot refuses this mode and needs [its separate Apply](windows-stevedore-and-docker.md#operation-and-logs).
 3. On a host without the delegated tasks: `.\windows\scripts\host\Free-BuildDiskSpace.ps1` reports, and `-Apply` from an elevated shell reclaims.
 4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
 

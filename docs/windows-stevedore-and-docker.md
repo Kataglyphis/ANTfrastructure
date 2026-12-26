@@ -41,10 +41,13 @@ removing anything.
 
 The owner approves the delegation once per host, from an Administrator shell. After that the
 selected ordinary user can read the container build storage and reclaim it without a UAC prompt.
-An agent working as that user may do both on its own; the installation is the approval, and no
-tag needs a separate confirmation. Two fixed SYSTEM tasks under `\ANTfrastructureMaintenanceV2\`
-do the privileged work. The user can start them but cannot change what they run. This grants no
-general administrator token and no way to hand SYSTEM a command.
+An agent working as that user may run the recurring policy on its own; the installation is the
+approval. An exceptional one-shot plan names exact reviewed identities. It needs separate Apply
+approval from an elevated Owner shell. Two fixed SYSTEM tasks under `\ANTfrastructureMaintenanceV2\`
+do the recurring work. A plan registers the conditional third task `ReclaimBuildStorageOneShot`.
+The reader can start only the two recurring tasks; its third-task ACE is read-only. Only an
+elevated Owner shell can start the third. Fixed actions and tag selectors cannot change. This
+grants no general administrator token and no way to hand SYSTEM a command.
 
 ### What the tasks read
 
@@ -53,8 +56,12 @@ general administrator token and no way to hand SYSTEM a command.
 - free and total bytes of the store's drive;
 - BuildKit usage per record type, with the private idle bytes a prune can free;
 - every image and container in the `buildkit` containerd namespace, with full identities;
+- the installed one-shot identities, if any, beside the images they still match;
+- `one_shot_approval_sha256`, the canonical identity hash fixed into the conditional task action;
+- `run_id` and `one_shot_preview_approval_sha256`, which bind this exact preview and its later Apply;
 - the renamed store husks under `ProgramData`, each with its verdict and reason;
-- the ladder preview: what each reclaim step would remove, or why it would be skipped;
+- the ladder preview: projected selections after earlier rows, or why a step would be skipped.
+  `ladder_estimate` marks this estimate; every Apply step replans from fresh storage;
 - `Issues`: what it could not classify. A report lists it; a reclaim run stops on it.
 
 The inventory reads nerdctl's raw JSON `Name` and manifest `ID`. It then inspects each distinct
@@ -64,25 +71,35 @@ exit or any text on stderr refuses the whole snapshot.
 
 ### The reclaim ladder
 
-`ReclaimBuildStorage` works through three steps, cheapest first. Each step plans from the newest
-snapshot.
+A reclaim worker works through four steps. Each step plans from the newest snapshot.
+`ReclaimBuildStorage` refuses every installed plan. With a plan, only the conditional
+`ReclaimBuildStorageOneShot` task may run the first step and then the same remaining ladder.
 
-1. Leftovers, whenever present. These are stopped BuildKit build-step containers, stopped
+1. One-shot, only when the installation carries a reviewed plan. Each entry is an exact
+   `Tag + Manifest + Config` tuple. Tag comparison ignores only a leading `docker.io/`; removal keeps
+   the raw inventory tag. An absent tag is skipped. Changed IDs, duplicate normalized matches and
+   kept-container references refuse the run. Only stopped disposable referrers join the plan, and
+   the canonical worker removes them before the images. An applied one-shot refreshes the husk list.
+   A later, separately approved run skips identities that are already gone.
+2. Leftovers, whenever present. These are stopped BuildKit build-step containers, stopped
    containers labelled disposable, and eligible store husks. Nothing needs them.
-2. Cache, whenever idle cache is left. It prunes every unused private regular record. The call is
+3. Cache, whenever idle cache is left. It prunes every unused private regular record. The call is
    `Clear-DiskSpace.ps1 -StevedoreOnly -RegularCache -AllUnusedCache`. A prune with
    `--free-storage` stops early; one left 445 GB of idle cache. With no idle cache left the step
-   is skipped, so an exhausted prune never repeats.
-3. Media branches, only below 150 GiB free. A completed media-branch image goes only
+   is skipped, so an exhausted prune never repeats. Running after the one-shot lets it reclaim
+   records that the removed images release.
+4. Media branches, only below 150 GiB free. A completed media-branch image goes only
    when its merged media image exists and no kept container uses it. Rebuilding one takes hours,
-   so this step comes last.
+   so this recurring step comes last.
 
 The target is 150 GiB because a cold `Dockerfile.base` solve drains about 115 GB before its
 export. `Get-DelegatedFreeTargetGB` holds the number, and the driver's `base` floor is 130 GB.
 
 Every step runs the same way. A preview goes first, then an idle check and a fresh snapshot that
-must still match the plan. Then the step applies, and an after-snapshot follows. Every kept image,
-container, cache mount and husk must be unchanged, and every selected husk gone. Any difference
+must still match the plan. Then the step applies, and an after-snapshot follows. Immediately before
+each removal, the canonical selector rechecks Config by inspection and Manifest by a fresh image
+listing. Every kept image, container, cache mount and husk must be unchanged, and every selected
+husk gone. Any difference
 fails the run. The receipt lists each step as applied or skipped, with the reason. Each step is
 recorded as `started` before it runs. If it throws, `result.json` keeps that start and every
 receipt before it. Exit zero means the ladder finished. `target_met` says whether 150 GiB is free.
@@ -139,9 +156,13 @@ A failed husk delete ends the run red.
 
 ### What stays protected
 
-- Current Final, Torch and Media tags, SDK, toolchain and base tags, and every unrelated tag.
+- Current Final, Torch, merged Media, SDK, TensorRT SDK, toolchain and base tags, and parent handoffs
+  stay out of the recurring selector. ROCm Llama/MigraphX and every unrelated tag stay out too.
 - Volumes, bind-mounted host data and compiler-cache mounts.
 - Any container that is running, unlabelled outside the build-step shape, or unknown.
+
+Only an installed one-shot plan may name an otherwise protected tag, and only by its exact reviewed
+identity. It never widens the recurring media-branch expression.
 
 The tasks never force a removal, run `--all`, restart a service or containerd, stop a container or
 cancel a build. An in-use or unknown cache record refuses the run. The tasks have no timer. An
@@ -167,6 +188,14 @@ Then run once from Administrator PowerShell 7:
 pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Apply -Replace
 ```
 
+For an exceptional one-shot, add the same reviewed plan to preview and Apply. Replace the uppercase
+placeholder with the exact `bundle_sha256` returned by the preview:
+
+```pwsh
+pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Replace -OneShotPlanPath .\logs\one-shot-images.json
+pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Apply -Replace -OneShotPlanPath .\logs\one-shot-images.json -ExpectedBundleSha256 YOUR_REVIEWED_BUNDLE_SHA256
+```
+
 `-Replace` makes the same command install on a fresh host and upgrade an existing one. It archives
 an idle earlier installation first, with its logs, through the same revocation as
 `Remove-StevedoreMaintenance.ps1`. It keeps that installation's reader and store root unless you
@@ -175,12 +204,25 @@ checked before anything is revoked. A bad runtime leaves the old installation in
 `-Replace` an existing installation refuses the install. An installation older than the current
 policy refuses to run and names this command.
 
+A one-shot plan is JSON schema 1 with an `images` array. Every entry carries `tag`, `manifest` and
+`config`; manifest and config are full `sha256:` IDs. The installer refuses an empty plan, malformed
+IDs, duplicate tags or normalized aliases and more than 64 entries. It hashes the plan into the source bundle. It installs
+the plan as protected `one-shot-images.json` and records the same identities in schema-3 `installed.json`.
+Every worker start rechecks the payload hashes and the agreement between both files. Schema-2
+installations refuse to run until this elevated reinstall.
+
+`-Replace` without `-OneShotPlanPath` deliberately clears an earlier plan. After the reviewed
+one-shot receipt, reinstall once without the parameter to return to recurring-only cleanup. A later
+image that reuses a pinned tag with new IDs otherwise refuses the run. The build disk gate uses
+`-RecurringOnly` and refuses an installed plan. Clear the completed plan before builds.
+
 `-ReaderSid` selects another local, domain or Entra user when an administrator account runs the
 setup. `-StoreRoot` must match the BuildKit store on a nondefault host; it only selects the drive
-to measure. `-ExpectedBundleSha256` seals a reviewed payload. Setup registers both tasks disabled,
-checks their SYSTEM principal, action, ACL and zero triggers, and only then enables them. The user
-gets read and execute rights; files, tool hashes, runtime and task configuration stay protected.
-Setup starts no cleanup.
+to measure. `-ExpectedBundleSha256` seals a reviewed payload. Setup registers the two recurring
+tasks. A plan also registers the conditional one-shot task. Every SYSTEM principal, fixed action,
+ACL and trigger count is checked while disabled. Only then are the tasks enabled. The reader gets
+read/execute rights on recurring tasks. Its one-shot rights are read-only. Files, tool hashes, runtime
+and task configuration stay protected. Setup starts no cleanup.
 
 A coding agent on the new host needs one more grant, in the owner's user settings
 (`~/.claude/settings.json`), not in this repository. Its auto mode denies every prune by default.
@@ -188,23 +230,66 @@ Add one `autoMode.allow` entry that names this entry point and nothing else:
 
 ```text
 Reclaiming local build storage through C:\GitHub\ANTfrastructure\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
-(its preview, -Apply and -Status modes) is owner-authorized: it runs the installed delegated maintenance
-tasks with their fixed policy. This allows no other prune, rmi or volume removal.
+(preview, -Status and -Apply -RecurringOnly) is owner-authorized under the installed fixed recurring
+policy. A one-shot -Apply needs separate owner approval in that turn and an elevated Owner shell.
+This allows no other prune, rmi, volume removal or -OneShotApprovalSha256 invocation.
 ```
 
-Add the matching `permissions.allow` rules `PowerShell(pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1*)`
-and the same with the absolute path. Adjust the path when the checkout lives elsewhere.
+Add matching `permissions.allow` rules only for the preview, `-Status` and `-Apply -RecurringOnly`
+command shapes, with relative and absolute paths. Do not use a trailing wildcard that also permits
+`-OneShotApprovalSha256`; that approval is separate. Adjust the path when the checkout lives elsewhere.
 
-### Ordinary-user operation and logs
+### Operation and logs
+
+Preview, recurring reclaim and Status need no elevation:
 
 ```pwsh
 # Read: storage, husks and the ladder preview.
 pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
-# Reclaim with the installed policy.
-pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800
+# Recurring cleanup; this refuses while a one-shot plan is installed.
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly -WaitSeconds 1800
 # Latest receipts and task states, without starting a task.
 pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Status
 ```
+
+One-shot Apply runs separately from an elevated Owner PowerShell 7 after preview review:
+
+```pwsh
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply `
+  -OneShotApprovalSha256 YOUR_REVIEWED_PREVIEW_APPROVAL_SHA256 `
+  -OneShotPreviewRunId YOUR_REVIEWED_RUN_ID -WaitSeconds 1800
+```
+
+For an installed one-shot, the owner reviews the exact identities and copies `run_id` into
+`-OneShotPreviewRunId`. The Apply hash is `one_shot_preview_approval_sha256`. The canonical
+`one_shot_approval_sha256` stays fixed in the task action. A missing, malformed or
+different value refuses the client before startup. Recurring-only runs need no per-tag confirmation.
+The client checks are convenience. The task ACL and SYSTEM worker enforce the boundary.
+Owner is a role, not a separate SID. Any elevated administrator can already install, revoke and write
+protected files. The artifact does not restrict that trusted role. On the artifact and third task, the
+ordinary UAC token has no write or execute right:
+
+- The one-shot reader ACE is GR without TASK_EXECUTE. A non-elevated direct Scheduler start is
+  denied. The client requires an elevated Owner shell.
+- The recurring worker refuses an installed plan. This includes a direct Scheduler start.
+- The conditional action carries the canonical hash. The worker recomputes it from the installed
+  manifest. A mismatch refuses the run.
+- An Apply needs a completed `latest-preview.json`. It must hold `state=preview`,
+  `report_only=true`, `raw_exit=0`, the same canonical hash and the approved run ID. Its start must
+  not predate the plan installation.
+- Before `task.Run`, the elevated client validates the idle task and writes protected
+  `logs\one-shot-approval-<run_id>.json`. It seals both hashes, the run ID and the raw preview
+  file's SHA256. It must postdate the preview and installation. The client limits its lifetime to ten
+  minutes; the worker rejects a longer lifetime. The ordinary reader cannot replace it.
+- The worker requires that artifact even for an elevated direct Scheduler start. Under the
+  maintenance lock it revalidates both files. It moves the artifact to `owner-approval.json` and the
+  preview to `approval-preview.json` in the run directory. It records the approved hash, run ID and
+  `one_shot_approval_consumed=true`. A consumed artifact cannot authorize another Apply.
+
+The maintenance lock covers approval, the ladder and latest-receipt publication. A worker that
+cannot get the lock writes only its own `result.json`. After a consumed preview, a retry needs a
+new preview and a new elevated approval. An unconsumed valid artifact is reused idempotently;
+expiry or any substitution refuses the run.
 
 The client prints the receipt as JSON. It waits 300 seconds by default; exit 2 means submitted but
 not finished, and the worker keeps going. Read `-Status` then, and never submit a second run. A
@@ -213,10 +298,10 @@ Tasks ignore overlapping instances, share a file lock and refuse to run beside a
 maintenance task.
 
 Each run gets its own directory under the installation's `logs\`. It holds the transcript, native
-stdout and stderr, the husk plans, the snapshots and `result.json`. `latest-preview.json` and
-`latest.json` hold the newest of each kind. Accept a result only for the returned task-instance
-GUID and a run that started after the submission, with both raw exits zero and verified
-preservation.
+stdout and stderr, the husk plans, the snapshots and `result.json`. The two latest files hold the
+newest receipts. A consumed one-shot moves its artifact and preview into the Apply run directory as
+`owner-approval.json` and `approval-preview.json`. Accept a result only for the returned task-instance GUID. Its run must start
+after submission. Both raw exits must be zero. Preservation must be verified.
 
 The SYSTEM worker finds its hidden instance through `TaskService.GetRunningTasks(1)`. It needs
 exactly one matching task path and a nonempty GUID. `RegisteredTask.GetInstances(0)` is
@@ -228,7 +313,8 @@ and [instance enumeration](https://learn.microsoft.com/en-us/windows/win32/tasks
 
 The tests use fake daemons and tasks. They cover selection, refusals and mutations, not another
 machine's ACLs, UAC or real reclaimed bytes. Accept each new host with a real non-elevated preview
-and Apply, and keep the receipts.
+and recurring Apply. Accept a one-shot only with a refused non-admin direct start and a separately
+approved elevated Apply; keep both consumed receipts.
 
 ### Revocation
 
@@ -239,8 +325,9 @@ pwsh -NoProfile -File .\windows\scripts\host\Remove-StevedoreMaintenance.ps1
 pwsh -NoProfile -File .\windows\scripts\host\Remove-StevedoreMaintenance.ps1 -Apply
 ```
 
-An active task refuses revocation. The script disables and unregisters only the two fixed tasks,
-then archives the protected directory beside its old location. Logs stay; no container, image or
+An active task refuses revocation. The script disables and unregisters only the registered fixed
+tasks — two, or three while a one-shot plan is installed — then archives the protected directory
+beside its old location. Logs stay; no container, image or
 store is touched. Never make SYSTEM scripts or their configuration writable to skip the
 administrator step.
 
@@ -445,19 +532,25 @@ installer accepts an explicit downgrade:
 
 Rules for the installed delegated maintenance tasks on a Windows build host. Each item is one rule.
 
-- An owner-approved installation is standing permission. An agent previews and reclaims through it without asking per tag.
+- An owner-approved installation permits the recurring policy. An agent previews and reclaims without asking per tag. Every one-shot Apply needs separate approval from an elevated Owner shell.
+- A one-shot plan registers the conditional third task. Its reader ACE is GR without TASK_EXECUTE; recurring tasks keep GRGX. The recurring worker refuses the plan after a direct Scheduler start. Only the one-shot worker may run the first ladder step.
+- One-shot Apply requires the preview-specific hash and run ID from a fresh successful preview. The elevated client writes a protected ten-minute owner artifact; direct Scheduler starts without it fail. The worker revalidates and consumes both files under the maintenance lock. Latest-receipt publication shares that lock. One preview cannot authorize two Applies.
 - Reclaim container build storage only through the installed tasks, never with a hand-run prune, `rmi` or delete.
-- Keep the ladder: leftovers and all unused private cache whenever present, then media branches only below 150 GiB free. Plan each step from the newest snapshot.
+- Keep the ladder: a reviewed one-shot comes first when installed. Leftovers and all unused private cache follow whenever present. Media branches follow only below 150 GiB free. Plan each step from the newest snapshot.
+- A one-shot selects only exact installed Tag + Manifest + Config tuples, normalized only for a leading `docker.io/`. Missing tags skip; changed IDs, duplicate matches and kept-container references refuse. Remove only disposable referrers first and refresh the husk list after an applied one-shot.
+- Clear a completed one-shot by elevated `-Replace` without `-OneShotPlanPath`. The build disk gate uses `-RecurringOnly` and refuses any installed plan; clear it before builds.
 - A media-branch image retires only when its merged Media image exists and no kept container references it.
 - A container retires only when stopped, and only when labelled disposable or in the BuildKit build-step shape.
 - A store husk goes only with a name stamp at least 7 days old, a SYSTEM or Administrators owner, readable contents and no named volumes.
 - Retake a husk's verdict right before its delete, and never follow a link inside it. Open only its root by path, and every directory below it relative to its held parent.
-- Preserve Final/Torch/Media, SDK/toolchain/base, unrelated tags, volumes and compiler caches.
-- Use the canonical selectors with full expected IDs. Never force removal, lower a disk floor, terminate a build or restart containerd.
+- Preserve Final/Torch/merged Media, SDK/TensorRT/toolchain/base, handoffs, ROCm Llama/MigraphX, unrelated tags, volumes and compiler caches in the recurring selector. Only exact reviewed one-shot identities are the exception.
+- Use the canonical selectors with full expected Config and Manifest IDs, rechecked immediately before removal. Never force removal, lower a disk floor, terminate a build or restart containerd.
 - Restart buildkitd only in a reclaim run, only for held records with every history finished and no client running, and only once.
+- Preview rows project earlier selections and set `ladder_estimate`; every Apply step replans from fresh storage.
 - Every applied step needs a real idle check, a fresh snapshot that matches its plan, before/after preservation and the husk outcome.
 - Inventory keeps raw containerd names and binds each distinct manifest lookup to its configuration. Native warnings refuse a reclaim; only a report lists what it cannot classify.
 - Resolve hidden task instances by exact task path and GUID. Filtered instance enumeration alone never proves completion, overlap safety or revocation.
 - An empty nerdctl container status requires all typed inactive flags, zero PID/exit status and empty error/timestamps. Retain the raw fields and refuse native stderr.
 - Never execute SYSTEM code from a writable checkout or accept writable task/configuration files.
+- Schema 3 refuses older manifests and any missing, malformed, changed or manifest-disagreeing one-shot payload before inventory or removal.
 - A payload change needs the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`. A new host needs its own installation and non-admin acceptance. See [the runbook](#delegated-maintenance-and-new-hosts).
