@@ -412,8 +412,9 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 ### On Linux
 
 [The hand command](gpu-hand-receipts.md#run-the-check-on-your-machine) downloads a run's packages, runs them on the
-CPU and the GPU and writes a receipt. With `--no-submit` it files nothing. An RX 9070 XT needs native Linux, because it
-hangs at its first HIP copy under WSL (BACKLOG CON202). NVIDIA may run in a container under WSL.
+CPU and the GPU and writes a receipt. With `--no-submit` it files nothing. NVIDIA may run in a container under WSL. AMD
+needs native Linux with this command so far; other checks run under WSL in an image with
+[the rebuilt librocdxg](linux-amd-wsl.md#the-rebuilt-librocdxg).
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in

@@ -1950,17 +1950,7 @@ ORT's MIGraphX EP, GStreamer's `hip` plugin, torch and every HIP build use the s
 ([§ The rocm image ships one ROCm, ours](#the-rocm-image-ships-one-rocm-ours)), so
 `torch.utils.cpp_extension.ROCM_HOME` and the HIP torch runs on agree.
 
-**A GPU run on a Windows host** (2026-10-21, Rancher Desktop's WSL VM). WSL has no `/dev/kfd`;
-ROCm reaches the GPU through `/dev/dxg` and `librocdxg`, which `/opt/rocm` ships. Run with
-`--device /dev/dxg -v /usr/lib/wsl:/usr/lib/wsl:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib`, as uid 1001:
-
-| Check | Result |
-| --- | --- |
-| `rocminfo` | the Ryzen 9 9950X's iGPU (gfx1036). The RX 9070 XT (gfx1201) is not enumerated over DXG on this host |
-| A HIP program from `hipcc`, roots set | builds and runs on gfx1036: 64 of 64 values right |
-| The same, roots unset (as published) | does not link |
-| The smoke's Add graph through ORT's MIGraphX EP | MIGraphX compiles and serves it, roots set or not |
-| torch 2.14.1+rocm7.14 (the image then took pytorch.org's wheels) | sees the iGPU, then `hipErrorInvalidImage`: its wheels carry no gfx1036 kernels. The chain torch builds them |
+**A GPU run on a Windows host** goes through WSL: [linux-amd-wsl.md](linux-amd-wsl.md).
 
 ### The rocm image ships one ROCm, ours
 

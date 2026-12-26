@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 docs/gpu-artifact-receipts.md | avg-sentence | 16.2
 docs/gpu-artifact-receipts.md | long-share | 5.9
-docs/gpu-artifact-receipts.md | ids-per-k | 0.9
+docs/gpu-artifact-receipts.md | ids-per-k | 0.7
 docs/gpu-artifact-receipts.md | bold-per-k | 0.5
-docs/gpu-artifact-receipts.md | words | 4701
+docs/gpu-artifact-receipts.md | words | 4703

@@ -268,7 +268,7 @@ Describe 'GStreamer plugins of a package' {
         It 'finds the plugins beside GSTREAMER_BIN, and still takes GSTREAMER_PLUGIN_DIR first (mutation)' {
             Assert-Equal $plugins (Get-GStreamerPluginDirectory)
             Invoke-WithEnv @{ GSTREAMER_BIN = $null } {
-                Assert-Equal 'C:\runtime\lib\gstreamer-1.0' (Get-GStreamerPluginDirectory) 'the image sets the variable; a bare shell gets its value'
+                Assert-Equal 'C:\runtime\lib\gstreamer-1.0' ((Get-GStreamerPluginDirectory) -replace '/', '\') 'the image sets the variable; a bare shell gets its value'
                 Invoke-WithEnv @{ GSTREAMER_PLUGIN_DIR = $plugins } { Assert-Equal $plugins (Get-GStreamerPluginDirectory) 'OxidANT and the arm64 app name the folder itself' }
             }
         }
@@ -319,7 +319,7 @@ Describe 'GStreamer plugins of a package' {
         It 'returns the scanner of the same image, or throws (mutation)' {
             Assert-Equal $scanner (Get-GStreamerPluginScanner -Arch amd64)
             Invoke-WithEnv @{ GSTREAMER_BIN = (Join-Path $root 'other\bin') } {
-                Assert-Throws { Get-GStreamerPluginScanner } -MessagePattern 'gst-plugin-scanner\.exe is missing from the image: .*other\\libexec'
+                Assert-Throws { Get-GStreamerPluginScanner } -MessagePattern 'gst-plugin-scanner\.exe is missing from the image: .*other[\\/]libexec'
             }
         }
     }

@@ -131,6 +131,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Stevedore fixes, recurring delegated maintenance, ghcr login, service recovery | [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) |
 | Delegated one-shot image plans, approval, task ACL and receipts | [`windows-delegated-one-shot.md`](windows-delegated-one-shot.md) |
 | Fresh Windows host setup, SSH agent, RustDesk, host disk reclaim | [`windows-host-setup.md`](windows-host-setup.md) |
+| Run ROCm on an AMD card under WSL | [`linux-amd-wsl.md`](linux-amd-wsl.md) |
 | Let a Windows machine into another host by SSH key | [`ssh-host-keys.md`](ssh-host-keys.md) |
 | Where a Windows system drive's space goes | [`windows-disk-usage.md`](windows-disk-usage.md) |
 | GPU test runs on a Windows host | [`windows-gpu-test-runs.md`](windows-gpu-test-runs.md) |
