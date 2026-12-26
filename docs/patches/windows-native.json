@@ -83,40 +83,19 @@
   "group": "windows-opencv",
   "lane": "windows",
   "repo": "opencv/opencv",
-  "change": "CMP0146 and CMP0148 set to `NEW`",
+  "change": "CMP0146 set to `NEW`",
   "paths": [
    "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
   ],
   "class": "workaround",
-  "importance": "CMake 4 deprecation noise; CMP0148 NEW is what needs the FindPythonInterp stub",
+  "importance": "CMake 4 deprecation noise",
   "status": {
    "state": "wont-file",
    "refs": [],
    "note": "patch 001, hunk 1"
   },
   "retired_by": "n/a: local policy, never retires",
-  "next": "drop the CMP0148 part with the stub (WN5)",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn5"
-  ]
- },
- {
-  "id": "WN5",
-  "group": "windows-opencv",
-  "lane": "windows",
-  "repo": "opencv/opencv",
-  "change": "a stub `FindPythonInterp.cmake`",
-  "paths": [
-   "windows/scripts/build/Build-OpencvFromSource.ps1::Initialize-OpencvPython"
-  ],
-  "class": "workaround",
-  "importance": "the configure misses FindPythonInterp once hunk 1 sets CMP0148 to NEW",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: the cause is ours",
-  "next": "drop the stub and hunk 1's CMP0148 change",
+  "next": "keep local",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn5"
   ]

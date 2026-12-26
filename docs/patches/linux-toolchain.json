@@ -428,27 +428,6 @@
   ]
  },
  {
-  "id": "46",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "apache/tvm",
-  "change": "`cxxabi.h` shim prefers GCC's header",
-  "paths": [
-   "linux/scripts/05-frameworks/tvm-llvm-compat.sh::cxxabi"
-  ],
-  "class": "workaround",
-  "importance": "probably nothing; it may never fire",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local shim",
-  "next": "confirm it fires, or delete it",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#45-and-46-tvm"
-  ]
- },
- {
   "id": "47",
   "group": "linux-toolchain",
   "lane": "shared",

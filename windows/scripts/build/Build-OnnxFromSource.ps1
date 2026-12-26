@@ -583,10 +583,6 @@ $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $
 
 function Invoke-OrtSourcePatches {
     param([string]$SourceDir, [string]$scriptAssetRoot)
-    # Inline patch (kept inline, NOT a .patch file): llvm-rc rejects non-ASCII bytes, and a byte filter is no diff.
-    $bytes = [System.IO.File]::ReadAllBytes("$SourceDir\onnxruntime\core\dll\onnxruntime.rc")
-    [System.IO.File]::WriteAllBytes("$SourceDir\onnxruntime\core\dll\onnxruntime.rc", [byte[]]@($bytes | Where-Object { $_ -le 127 }))
-
     # DirectML EP clang-cl fixes (llvm #57700): the .patch first, Invoke-OnnxDmlClangClPatch as the drift fallback.
     $null = Invoke-SourcePatchWithFallback -PatchFile (Join-Path $scriptAssetRoot 'patches\onnxruntime\003-dml-clangcl-compat.patch') -SourceDir $SourceDir `
         -FallbackNote 'falling back to inline regex patcher' `

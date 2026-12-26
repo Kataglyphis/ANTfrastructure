@@ -109,9 +109,6 @@ require_toolchain_compilers() {
   fi
 }
 
-# shellcheck disable=SC1091
-source "${SCRIPT_DIR}/tvm-llvm-compat.sh"
-
 
 # main() phase helpers share its locals by dynamic scope: call them only from main(), in its order.
 # shellcheck disable=SC2154
@@ -233,18 +230,13 @@ resolve_tvm_llvm() {
   fi
 }
 
-# GCC by default, wrapped when LLVM injects a conflicting cxxabi.h. Sets desired_cc/desired_cxx.
+# GCC by default. Sets desired_cc/desired_cxx.
 select_tvm_compilers() {
   local gcc_bin gxx_bin
   _tvm_gcc_commands gcc_bin gxx_bin
 
   desired_cc="$(command -v "${CC:-$gcc_bin}" 2>/dev/null || echo "${CC:-$gcc_bin}")"
   desired_cxx="$(command -v "${CXX:-$gxx_bin}" 2>/dev/null || echo "${CXX:-$gxx_bin}")"
-
-  local wrapped
-  wrapped="$(maybe_wrap_compiler_to_prefer_gcc_cxxabi_header "$llvm_config" "$build_dir" "$desired_cc" "$desired_cxx")"
-  desired_cc="${wrapped%% *}"
-  desired_cxx="${wrapped#* }"
 }
 
 # Cross builds need vulkan.sh's target libvulkan, else Vulkan goes off; native uses the SDK env.

@@ -36,6 +36,22 @@
   from 92 % to 50 % in 90 minutes. The page says how to measure that first.
 - The delete guard exempts `test-image-disk.sh`, whose fake `mkfs` it read as a real one.
 
+## 2026-12-26 — Dead workarounds are gone
+
+- FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.
+- TVM's `cxxabi.h` shim (46): no LLVM we use has that header, so it never fired.
+- GStreamer's GES `_commit` patch (WM11): GstValidate is off, so the code is never compiled. The second compile attempt stays.
+- LiteRT-LM's CMake lane (WL19 to WL42): nothing called it, Bazel builds LiteRT-LM. Two scripts, their patches and shims are deleted.
+- `onnxruntime.rc`'s byte filter (WO10): the file is plain ASCII at our pin.
+- The zbar and pkg-config redirects (58, 19): both primaries serve the recipe's sha256, and cerbero falls back to the freedesktop mirror.
+- LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
+- OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
+- The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
+- GenAI's edit of the installed STL (WO31): the onnxruntime-extensions build as C++20 instead, where `<coroutine>` accepts clang-cl.
+- FFmpeg's hand-written version files (WM38) stay: the image build without them ended with `Version: ..` in
+  `libavcodec.pc`. A test holds them now.
+- WO31 builds standalone on x64 with DirectML. The image build still has to prove CUDA, the Python bindings and arm64.
+
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
 - The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.

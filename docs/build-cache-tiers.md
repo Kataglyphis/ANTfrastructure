@@ -158,7 +158,7 @@ Four properties worth internalising:
   away when its `built_version` changes, or when the content hash of the recipe
   file plus its patch files changes (`build/cookbook.py:426-440`;
   `Recipe.get_checksum` = `files_checksum` over the recipe's own FILES, not over
-  the tarball) — so the sed-patched recipes in that script (PKGCFG-MIRROR,
+  the tarball) — so the sed-patched recipes in that script (SPANDSP-MIRROR,
   soundtouch, glib libiconv) do invalidate themselves. Nothing in the pickle
   knows about the toolchain, which is why `ANDROID_NDK_VERSION` and
   `ANDROID_API_LEVEL` are part of the cachemount id: a pin bump must start a NEW

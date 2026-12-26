@@ -522,13 +522,6 @@ Describe 'Shared source-build preparation' {
         Assert-True $options.ContainsKey('RemoveArchive')
         Assert-True $options.ContainsKey('QuietDownload')
         Assert-Match 'LiteRT cross: host protoc missing' $options.FailureMessage
-        $lmCalls = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Build-LitertLmFromSource.ps1' -Name Install-ProtobufCompiler)
-        Assert-Equal 1 $lmCalls.Count
-        foreach ($call in $lmCalls) {
-            $arguments = Get-TestCommandArguments -Command $call
-            Assert-False $arguments.ContainsKey('ExpectSignature') 'LiteRT-LM keeps PK validation by default'
-            Assert-False $arguments.ContainsKey('RemoveArchive') 'LiteRT-LM retains its archives'
-        }
         $gstArtifacts = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1' -Name Get-RequiredBuildArtifact)
         Assert-Equal 1 $gstArtifacts.Count
         Assert-Equal 1 (Get-TestCommandArguments -Command $gstArtifacts[0]).MaximumCount
@@ -558,12 +551,9 @@ Describe 'Shared source-build preparation' {
         }
     }
 
-    It 'uses the shared copy-if-absent operation while keeping each caller diagnostic local' {
-        $graft = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Export-LitertLmBridge.ps1' -Name Copy-SourceBuildFileIfAbsent)
-        Assert-Equal 1 $graft.Count
+    It 'uses the shared copy-if-absent operation for pyconfig.h' {
         $pyconfig = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -Name Copy-SourceBuildFileIfAbsent)
         Assert-Equal 1 $pyconfig.Count
-        Assert-Match 're-homed' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/build/Export-LitertLmBridge.ps1')))
         Assert-Match 'Copied pyconfig.h' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceBuild.Common.psm1')))
     }
 }
