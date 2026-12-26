@@ -26,7 +26,7 @@
 ## 2026-12-26 — An image pull that hangs in WSL has its entry
 
 - Docker's settings name `wincred.exe`, and `nerdctl` waits for it before the first byte.
-  [What to do](docs/linux-containers-on-windows.md#an-image-pull-hangs-before-the-first-byte).
+  [What to do](docs/windows-failures.md#an-image-pull-hangs-before-the-first-byte).
 
 ## 2026-12-26 — Why uploads to the shared cache break on Windows, and the host value against it
 
