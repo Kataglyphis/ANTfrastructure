@@ -113,6 +113,7 @@ Each record links here; the links name the upstream code that was checked.
   stub is right here. The cause is probably [sccache#2811](https://github.com/mozilla/sccache/pull/2811), fixed in our pin.
 - <a id="wo2-next"></a>WO2 to WO4, the next ORT release: `main` stops at configure when clang-cl targets anything but Windows
   x64, which breaks our arm64 cross build. It also picks the MSVC linker unless `CMAKE_LINKER_TYPE` is set.
+  At that bump, patch the check out, set `CMAKE_LINKER_TYPE=LLD` and prove the arm64 build. Then send arm64 support upstream.
 - <a id="wo7"></a>WO7, DML MatMul: `DmlOperatorMatMul` still builds the 1-D B descriptor with no special case,
   a silent wrong result, which [onnxruntime#34750](https://github.com/microsoft/onnxruntime/pull/34750) fixes ([`DmlOperatorMatMul.cpp:29`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/core/providers/dml/DmlExecutionProvider/src/Operators/DmlOperatorMatMul.cpp#L29)).
 - <a id="wo8"></a>WO8, pybind: `onnxruntime_python.cmake` detects `Py_GIL_DISABLED` and prints it but sets no definition.
