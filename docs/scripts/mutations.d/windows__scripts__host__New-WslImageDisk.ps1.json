@@ -2,7 +2,7 @@
  {
   "id": "host.wsl-image-disk-keeps-existing",
   "target": "windows/scripts/host/New-WslImageDisk.ps1",
-  "find": "if (Test-Path -LiteralPath $Path) { throw",
+  "find": "if (& $Exists $Path) { throw",
   "replace": "if ($false) { throw",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDisk.Tests.ps1 -ResultFile logs/wsl-image-disk-mutation.json",
   "why": "an existing disk holds images"

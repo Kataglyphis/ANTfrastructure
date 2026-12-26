@@ -15,9 +15,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 function Assert-ImageDiskPath {
-    param([string]$Path)
+    param([string]$Path, [scriptblock]$Exists = { param($File) Test-Path -LiteralPath $File })
     if ($Path -notmatch '^[A-Za-z]:\\[^"<>|*?/]+\.vhdx$' -or $Path -match '\\\.\.?\\') { throw "Not a plain local .vhdx path: $Path" }
-    if (Test-Path -LiteralPath $Path) { throw "$Path exists already. Nothing was changed." }
+    if (& $Exists $Path) { throw "$Path exists already. Nothing was changed." }
 }
 
 function Get-ImageDiskRoom {
@@ -46,6 +46,7 @@ public static void Create(string path, ulong bytes, uint block) {
 }
 '@
     }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $Path -Parent)
     # 32 MB blocks keep the file in few pieces.
     [ImageDisk.Native]::Create($Path, [ulong]$Bytes, 32MB)
 }
@@ -60,7 +61,6 @@ function Invoke-ImageDisk {
     Assert-ImageDiskPath -Path $Path
     Write-Host (Get-ImageDiskRoom -FreeBytes $FreeBytes -SizeGB $SizeGB)
     if (-not $Apply) { Write-Host "Would create $Path with $SizeGB GB. Run with -Apply."; return }
-    $null = New-Item -ItemType Directory -Force -Path (Split-Path $Path -Parent)
     & $Create $Path ($SizeGB * 1GB)
     Write-Host "Created $Path. Next, in the distro: $(Get-InstallCommand -Path $Path -SizeGB $SizeGB)"
 }
