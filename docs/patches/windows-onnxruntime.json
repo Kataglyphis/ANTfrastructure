@@ -1,32 +1,5 @@
 [
  {
-  "id": "WO1",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "softmax.cc: alternative token `or` becomes `||`",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/001-softmax-clangcl-keywords.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::001-softmax"
-  ],
-  "class": "required",
-  "importance": "clang-cl in MS mode fails on the ISO-646 keyword",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "microsoft/onnxruntime#34747",
-     "upstream": "merged"
-    }
-   ]
-  },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with #34747",
-  "next": "drop after the bump",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo1"
-  ]
- },
- {
   "id": "WO2",
   "group": "windows-ort-core",
   "lane": "windows",
@@ -104,51 +77,6 @@
   "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo4"
-  ]
- },
- {
-  "id": "WO5",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "tunable.h: `#undef ERROR` and `VERBOSE`",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/004-tunable-severity-macro-collision.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::004-tunable"
-  ],
-  "class": "workaround",
-  "importance": "wingdi.h's ERROR breaks LOGS_DEFAULT(ERROR) in the CUDA EP",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "unproven: upstream's Windows CUDA CI builds"
-  },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "reproduce on a stock MSVC host before filing the draft",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo5"
-  ]
- },
- {
-  "id": "WO6",
-  "group": "windows-ort-core",
-  "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "XQA host stub emitted unconditionally",
-  "paths": [
-   "windows/scripts/patches/onnxruntime/005-xqa-host-stub-sccache.patch",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::005-xqa"
-  ],
-  "class": "workaround",
-  "importance": "sccache's nvcc host pass lost HAS_SM80_OR_LATER and the build failed; probably fixed by sccache#2811",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: wrong below sm80, so never upstream",
-  "next": "build the nvidia ORT stage without it on a cold cache, then delete it",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo6"
   ]
  },
  {
@@ -329,10 +257,9 @@
   "group": "windows-ort-core",
   "lane": "windows",
   "repo": "microsoft/onnxruntime",
-  "change": "CUTLASS and nvcc warning flags silenced",
+  "change": "CUTLASS's specialised `is_reference` is allowed",
   "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization",
-   "windows/scripts/build/Build-OnnxFromSource.ps1::-Xcompiler=/wd4067"
+   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization"
   ],
   "class": "workaround",
   "importance": "CUTLASS and nvcc warnings fail the build",
@@ -340,7 +267,7 @@
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: the clang flag goes with CUTLASS v4.9.0 in ORT's deps.txt; `/wd4067` after a build without C4067",
+  "retired_by": "n/a: goes with CUTLASS v4.9.0 in ORT's deps.txt",
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo15"
@@ -418,27 +345,6 @@
   "next": "address review feedback",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo18"
-  ]
- },
- {
-  "id": "WO19",
-  "group": "windows-ort-trees",
-  "lane": "windows",
-  "repo": "NVIDIA/cutlass",
-  "change": "`and`, `or`, `not` rewritten in every CUTLASS header",
-  "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::Edit-CppKeywordAlternatives -Path $_.FullName"
-  ],
-  "class": "workaround",
-  "importance": "clang-cl rejects the keyword alternatives",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: no fix upstream; it also edits comments",
-  "next": "keep; narrow it before any PR",
-  "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo19"
   ]
  },
  {

@@ -17,7 +17,6 @@ upstream has already fixed — is
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
-| [`onnxruntime-tunable-error-macro`](onnxruntime-tunable-error-macro/PR.md) | microsoft/onnxruntime | `main` | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | GitHub PR | A |
@@ -79,8 +78,8 @@ carries. #29741 is merged, so that patch goes at the first ORT release with it.
    any rebase (`git commit --amend -s`).
 5. **onnxruntime blocks commits on `lintrunner`.** The DML tree is exempt
    (`onnxruntime/core/providers/dml/.clang-format` sets `DisableFormat: true`),
-   but `softmax.cc` and `tunable.h` are not — run
-   `lintrunner --paths-cmd 'git diff --name-only HEAD~1'` before pushing those.
+   but `softmax.cc` is not — run
+   `lintrunner --paths-cmd 'git diff --name-only HEAD~1'` before pushing it.
 
 Microsoft (onnxruntime, hcsshim) and Google (IREE) each require a CLA, accepted
 once per organisation via the bot that comments on the PR.

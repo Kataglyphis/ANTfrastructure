@@ -3278,7 +3278,6 @@ Export-ModuleMember -Function @(
     'Assert-WheelTargetArch',
     'Test-PythonExtensionHostTag',
     'Get-PeFileMachine',
-    'Edit-CppKeywordAlternatives',
     'Update-NinjaFile',
     'Invoke-SourcePatch',
     'Invoke-OnnxDmlClangClPatch',

@@ -50,6 +50,8 @@ A second pass over the register removed what has no effect at our pins:
 - CUDA's `nv/target` and `crt/host_config.h` stubs (part of WH15): 13.5 ships both. A missing header now stops the install.
 - llama.cpp's `vfwmadot` patch (145): the refreshed patch 143 encodes the instruction itself, to the same bytes.
 - OpenCV's `/FIcstring` (half of WN8): 5.1.0 with contrib builds without it. The CUDA modules still need an image build as proof.
+- ONNX Runtime's CUDA patches WO1, WO5, WO6 and WO19, and `/wd4067`: the CUDA plugin compiles without them, for sm75 and sm86
+  with sccache 0.23.0. The nvidia image build still has to prove sm87, sm89 and sm120.
 - The review read every record against upstream. 57 records got a new reason, status or next step.
 
 ## 2026-12-25 — The patch register matches upstream again

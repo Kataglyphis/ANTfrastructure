@@ -41,11 +41,8 @@ Describe 'Source patches with caller-owned diagnostics' {
 }
 
 Describe 'Shared source patch consumers' {
-    It 'keeps keyword and Ninja patching idempotent with the original diagnostic and whitespace policy' {
+    It 'keeps Ninja patching idempotent with the original diagnostic and whitespace policy' {
         $cases = @(
-            @{ Name = 'keywords.cpp'; Input = "if (a or b and not c) word_or;`r`n";
-                Expected = "if (a || b && ! c) word_or;`r`n"; Message = 'Patched keyword alternatives in:';
-                Apply = { param($path) Edit-CppKeywordAlternatives -Path $path } },
             @{ Name = 'build.ninja'; Input = "  FLAGS = /WX  /O2`r`n  KEEP = a  b`r`n";
                 Expected = " FLAGS = /O2`r`n  KEEP = a  b`r`n"; Message = 'Patched build.ninja for clang-cl compatibility:';
                 Apply = { param($path) Update-NinjaFile -NinjaFile $path -StripPatterns @('/WX') } },

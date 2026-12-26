@@ -22,12 +22,9 @@ still there unless the status says otherwise.
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WO1](#wo1) | microsoft/onnxruntime | softmax.cc: alternative token `or` becomes `\|\|` | `windows/scripts/patches/onnxruntime/001-softmax-clangcl-keywords.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::001-softmax` | required | clang-cl in MS mode fails on the ISO-646 keyword | fixed-upstream; [microsoft/onnxruntime#34747](https://github.com/microsoft/onnxruntime/issues/34747) merged | ONNXRUNTIME_VERSION at the first release with #34747 | drop after the bump |
 | [WO2](#wo2) | microsoft/onnxruntime | DML AbstractOperatorDesc members moved out of line | `windows/scripts/patches/onnxruntime/003-dml-clangcl-compat.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::Invoke-OnnxDmlClangClPatch` | required | clang rejects an incomplete-type cycle in the DirectML EP | fixed-upstream; [microsoft/onnxruntime#29741](https://github.com/microsoft/onnxruntime/issues/29741) merged; someone else's PR carries our hunks; merged after v1.32.0 | ONNXRUNTIME_VERSION at the first release with #29741 | drop after the bump; #29741 also refuses clang-cl for arm64 and defaults to the MSVC linker |
 | [WO3](#wo3) | microsoft/onnxruntime | DML CASE_PROTO stray `##` paste dropped | `windows/scripts/patches/onnxruntime/003-dml-clangcl-compat.patch` | required | a token paste onto nothing fails outside MSVC | fixed-upstream; [microsoft/onnxruntime#29741](https://github.com/microsoft/onnxruntime/issues/29741) merged | ONNXRUNTIME_VERSION at the first release with #29741 | drop after the bump |
 | [WO4](#wo4) | microsoft/onnxruntime | DML `Dispatch<uint32_t TSize>` becomes size_t | `windows/scripts/patches/onnxruntime/003-dml-clangcl-compat.patch` | required | clang rejects the template argument type mismatch | fixed-upstream; [microsoft/onnxruntime#29741](https://github.com/microsoft/onnxruntime/issues/29741) merged | ONNXRUNTIME_VERSION at the first release with #29741 | drop after the bump |
-| [WO5](#wo5) | microsoft/onnxruntime | tunable.h: `#undef ERROR` and `VERBOSE` | `windows/scripts/patches/onnxruntime/004-tunable-severity-macro-collision.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::004-tunable` | workaround | wingdi.h's ERROR breaks LOGS_DEFAULT(ERROR) in the CUDA EP | not-filed; unproven: upstream's Windows CUDA CI builds | ONNXRUNTIME_VERSION at the first release with the fix | reproduce on a stock MSVC host before filing the draft |
-| [WO6](#wo6) | microsoft/onnxruntime | XQA host stub emitted unconditionally | `windows/scripts/patches/onnxruntime/005-xqa-host-stub-sccache.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::005-xqa` | workaround | sccache's nvcc host pass lost HAS_SM80_OR_LATER and the build failed; probably fixed by sccache#2811 | wont-file | n/a: wrong below sm80, so never upstream | build the nvidia ORT stage without it on a cold cache, then delete it |
 | [WO7](#wo7) | microsoft/onnxruntime | DML MatMul gives a 1-D right input its padded shape | `windows/scripts/patches/onnxruntime/006-dml-matmul-1d-rhs.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::006-dml-matmul` | required | a 1-D right input gives a silently wrong product | filed; [microsoft/onnxruntime#34750](https://github.com/microsoft/onnxruntime/issues/34750) open; new test fails without the fix on an RTX 2080 | ONNXRUNTIME_VERSION at the first release with the fix | address review feedback |
 | [WO8](#wo8) | microsoft/onnxruntime | pybind target gets Py_GIL_DISABLED=1 | `windows/scripts/patches/onnxruntime/007-pybind-free-threaded-define.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::007-pybind` | required | the cross-built free-threaded twin builds without the define | filed; [microsoft/onnxruntime#34777](https://github.com/microsoft/onnxruntime/issues/34777) open; CMake 4.4.5 and newer add no define when cross-compiling | ONNXRUNTIME_VERSION at the first release with the fix | address review feedback |
 | [WO9](#wo9) | microsoft/onnxruntime | CUDA plugin force-includes keyed on the frontend variant | `windows/scripts/patches/onnxruntime/008-cuda-plugin-clangcl-force-include.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::008-cuda-plugin` | required | clang-cl gets GCC's -include and the CUDA plugin fails | filed; [microsoft/onnxruntime#34752](https://github.com/microsoft/onnxruntime/issues/34752) open | ONNXRUNTIME_VERSION at the first release with the fix | wait for the approval; the first review found nothing |
@@ -35,7 +32,7 @@ still there unless the status says otherwise.
 | [WO12](#wo12) | microsoft/onnxruntime | MLAS arm64 asm rule assembles the GNU .S twins | `windows/scripts/build/Build-OnnxFromSource.ps1::Edit-MlasArm64AsmRule` | workaround | a clang-only cross has no armasm64 for MLAS | wont-file | n/a: toolchain choice, never retires | keep |
 | [WO13](#wo13) | microsoft/onnxruntime | build.ninja drops cl-only flags | `windows/scripts/modules/WindowsSourceBuild.Patches.psm1::OrtMsvcOnlyFlags` | workaround | cl-only flags turn into clang-cl errors | wont-file | n/a: toolchain choice, never retires | keep |
 | [WO14](#wo14) | microsoft/onnxruntime | per-TU SIMD flags on the MLAS kernels | `windows/scripts/build/Build-OnnxFromSource.ps1::Per-TU SIMD for MLAS kernels` | policy | global SIMD flags crash hosts below the ISA floor | wont-file | n/a: arm64 stays; the amd64 half goes at the first ORT release after v1.32.0 | keep |
-| [WO15](#wo15) | microsoft/onnxruntime | CUTLASS and nvcc warning flags silenced | `windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization`, `windows/scripts/build/Build-OnnxFromSource.ps1::-Xcompiler=/wd4067` | workaround | CUTLASS and nvcc warnings fail the build | wont-file | n/a: the clang flag goes with CUTLASS v4.9.0 in ORT's deps.txt; `/wd4067` after a build without C4067 | keep |
+| [WO15](#wo15) | microsoft/onnxruntime | CUTLASS's specialised `is_reference` is allowed | `windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization` | workaround | CUTLASS and nvcc warnings fail the build | wont-file | n/a: goes with CUTLASS v4.9.0 in ORT's deps.txt | keep |
 | [WO16](#wo16) | microsoft/onnxruntime | clone falls back to our mirror, then the ROCm fork | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::ONNXRUNTIME_MIRROR_REPO` | policy | a failed upstream clone stops the lane | wont-file | n/a: local choice, never retires | keep; commit and VERSION_NUMBER stay asserted |
 
 <!-- generated:patch-register.windows-ort-core:end -->
@@ -49,7 +46,6 @@ still there unless the status says otherwise.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WO17](#wo17) | onnx/onnx | ScopedHandle becomes a hand-written RAII class | `windows/scripts/build/Build-OnnxFromSource.ps1::ScopedHandle` | required | clang-cl rejects the pointer template argument | fixed-upstream; [onnx/onnx#8279](https://github.com/onnx/onnx/issues/8279) merged; in onnx 1.23.0; ORT 1.32.0 pins 1.23.2 | ONNXRUNTIME_VERSION v1.32.0 or later | drop after the ORT bump |
 | [WO18](#wo18) | NVIDIA/cutlass | uint128.h `_udiv128` guard gains !defined(__clang__) | `windows/scripts/build/Build-OnnxFromSource.ps1::_udiv128` | required | clang-cl lacks the _udiv128 intrinsic | filed; [NVIDIA/cutlass#4133](https://github.com/NVIDIA/cutlass/issues/4133) open | n/a: CUTLASS follows ORT's deps.txt, no fix yet | address review feedback |
-| [WO19](#wo19) | NVIDIA/cutlass | `and`, `or`, `not` rewritten in every CUTLASS header | `windows/scripts/build/Build-OnnxFromSource.ps1::Edit-CppKeywordAlternatives -Path $_.FullName` | workaround | clang-cl rejects the keyword alternatives | wont-file | n/a: no fix upstream; it also edits comments | keep; narrow it before any PR |
 | [WO20](#wo20) | ARM-software/kleidiai | MARMASM compile rule sent to the GNU asm shim | `windows/scripts/build/Build-OnnxFromSource.ps1::CMAKE_ASM_MARMASM_COMPILE_OBJECT` | workaround | KleidiAI's arm64 assembly needs armasm64, which a clang-only cross lacks | wont-file | n/a: toolchain choice, never retires | keep; KleidiAI v1.31.0 sets its own MARMASM rule and our edit throws on it, so re-derive it then |
 | [WO21](#wo21) | google/dawn | ORT's Dawn patches re-applied; a prebuilt DXC branch | `windows/scripts/build/Build-OnnxFromSource.ps1::DAWN_PREBUILT_DXC_DIR` | workaround | the rocm WebGPU spike cannot build Dawn offline | wont-file | n/a: the rocm WebGPU spike only | keep |
 
@@ -96,21 +92,14 @@ The `Cargo.lock` security bumps are one patch for both lanes, applied by `Build-
 
 Each record links here; the links name the upstream code that was checked.
 
-- <a id="wo1"></a>WO1, softmax: `softmax.cc` used the alternative token `or`. clang-cl rejects it
-  under `/permissive`, which ORT sets for CUDA. Fixed by [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747) ([`softmax.cc:31`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/core/providers/cuda/math/softmax.cc#L31),
-  [onnxruntime#33830](https://github.com/microsoft/onnxruntime/pull/33830)).
+- WO1 (softmax's `or`) and WO19 (CUTLASS's `and`, `or`, `not`): retired. clang-cl 23.1.7 rejects the words only under
+  `/permissive` alone, and the CUDA plugin force-includes `iso646.h` beside it.
 - <a id="wo2"></a>WO2, DML members: [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741),
   someone else's merged PR for clang on Windows, carries our DML hunks.
 - <a id="wo3"></a>WO3, DML `CASE_PROTO`: also carried by #29741.
 - <a id="wo4"></a>WO4, DML `Dispatch`: also carried by #29741.
-- <a id="wo5"></a>WO5, `tunable.h`: it still lacks `#undef ERROR`, yet upstream's Windows CUDA CI builds.
-  Reproduce with a stock MSVC host and current CUDA to rule out our clang-cl setup
-  ([`tunable.h:153`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/core/framework/tunable.h#L153)).
-  The draft waits in `windows/upstream/onnxruntime-tunable-error-macro`. The error line points at whatever
-  `LOGS_DEFAULT(...)` use sits there, so read the line, not the macro argument you expect.
-- <a id="wo6"></a>WO6, XQA: sccache's nvcc decomposition can drop target defines in the host sub-step, which
-  fails as `C2039` in a synthetic `x_?.cudafe1.stub.c`. Our list has sm80+ targets, so the
-  stub is right here. The cause is probably [sccache#2811](https://github.com/mozilla/sccache/pull/2811), fixed in our pin.
+- WO5 (`tunable.h`'s `ERROR`) and `/wd4067` (half of WO15): retired. The whole CUDA plugin compiles without them.
+- WO6 (XQA's host stub): retired. All 41 XQA files compile through sccache on a cold cache.
 - <a id="wo2-next"></a>WO2 to WO4, the next ORT release: `main` stops at configure when clang-cl targets anything but Windows
   x64, which breaks our arm64 cross build. It also picks the MSVC linker unless `CMAKE_LINKER_TYPE` is set.
   At that bump, patch the check out, set `CMAKE_LINKER_TYPE=LLD` and prove the arm64 build. Then send arm64 support upstream.
@@ -129,7 +118,7 @@ Each record links here; the links name the upstream code that was checked.
 - <a id="wo18"></a>WO18, CUTLASS: `uint128.h` still calls `_udiv128` under `_MSC_VER` for clang-cl, which lacks
   it. Filed as [cutlass#4133](https://github.com/NVIDIA/cutlass/pull/4133) ([`uint128.h:56`](https://github.com/NVIDIA/cutlass/blob/39443ce/include/cutlass/uint128.h#L56),
   [llvm-project#59168](https://github.com/llvm/llvm-project/issues/59168)).
-- <a id="wo19"></a><a id="wo20"></a><a id="wo21"></a>WO19 to WO21: local rewrites of fetched trees, see
+- <a id="wo20"></a><a id="wo21"></a>WO20 and WO21: local rewrites of fetched trees, see
   [the section](#trees-ort-fetches).
 - <a id="wo22"></a><a id="wo23"></a><a id="wo24"></a><a id="wo25"></a>WO22 to WO25: local, see
   [the section](#plugin-execution-providers).

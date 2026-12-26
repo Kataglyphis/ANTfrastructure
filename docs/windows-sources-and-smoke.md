@@ -52,12 +52,11 @@ postconditions, without building OpenCV or proving compiler behavior.
    canonical form for both: inline `-replace` on invariant sub-sequences (`-showIncludes`,
    `/experimental:external`, `/Qspectre`).
 
-2. **Fetched third-party deps whose pinned version floats.** `Edit-CppKeywordAlternatives` walks the
-   CUTLASS headers ONNX Runtime's ExternalProject fetches at configure time, plus the
-   `_udiv128 → udiv128` substitution on `cutlass/uint128.h` (clang-cl lacks the MSVC-only
-   intrinsic). The fetched CUTLASS SHA follows the provider's `cutlass-src` ExternalProject
-   pointer, so a static `.patch` against a pinned tag would silently rot. The helper plus the
-   targeted inline regex are canonical.
+2. **Fetched third-party deps whose pinned version floats.** ONNX Runtime fetches CUTLASS at
+   configure time, and the build turns off the `_udiv128` branch in `cutlass/uint128.h` (clang-cl lacks
+   the MSVC-only intrinsic). The fetched CUTLASS SHA follows the provider's `cutlass-src` ExternalProject
+   pointer, so a static `.patch` against a pinned tag would silently rot. The
+   targeted inline regex is canonical.
 
 3. **Multi-file conditional substitutions.** LiteRT's `proto/CMakeLists.txt` disable loop
    (`Build-LitertFromSource.ps1`) walks ~17 files under `$tfliteSrc` and skips files whose content

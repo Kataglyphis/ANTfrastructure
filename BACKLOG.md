@@ -3508,7 +3508,7 @@ Waiting for upstream:
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
 - [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
-- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO1, WO2, WO3, WO4. 1.32.0 lacks all three.
+- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO2, WO3, WO4. 1.32.0 lacks all three.
 
 ## Optional and later
 
