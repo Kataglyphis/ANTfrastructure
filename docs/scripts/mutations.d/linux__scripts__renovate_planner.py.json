@@ -70,5 +70,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-skipped.sh",
   "why": "a FROM over a named build context read as an unchecked image, so one hub-scripts stage refused every Renovate apply"
+ },
+ {
+  "id": "renovate.own-image-version-stays-checked",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": " and value and not value[0].isdigit():",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-renovate-skipped.sh",
+  "why": "a malformed version pin of our own image would leave the report without a word"
  }
 ]

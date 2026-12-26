@@ -26,6 +26,7 @@
 ## 2026-12-26 — Every pin moves, and the patches the new releases carry go
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
+- It counts a named tag of our own published image as nothing to look up. A malformed version of it stays a finding.
 
 ## 2026-12-25 — sccache 0.23.0, with three small emcc patches
 
