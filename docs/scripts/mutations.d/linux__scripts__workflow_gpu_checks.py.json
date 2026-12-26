@@ -130,10 +130,34 @@
  {
   "id": "workflow-lint.gpu-release-of-its-own",
   "target": "linux/scripts/workflow_gpu_checks.py",
-  "find": "            if OWN_RELEASE.search(text):\n",
+  "find": "            if makes_release(text):\n",
   "replace": "            if False:\n",
   "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
   "why": "a job with gh release create waits for no receipt"
+ },
+ {
+  "id": "workflow-lint.gpu-release-options",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "release\\s+{OPTIONS}(?:create",
+  "replace": "release\\s+(?:create",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "gh release -R OWNER/NAME create makes a release too"
+ },
+ {
+  "id": "workflow-lint.gpu-release-api",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    return bool(writes and RELEASES_API.search(command))",
+  "replace": "    return False",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "gh api with a field makes a release without the word create"
+ },
+ {
+  "id": "workflow-lint.gpu-release-continued-line",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "        if not part.endswith(\"\\\\\"):",
+  "replace": "        if True:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "the field that makes gh api write often stands on the next line"
  },
  {
   "id": "workflow-lint.gpu-receipt-inputs",

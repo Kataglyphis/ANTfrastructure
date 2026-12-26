@@ -138,17 +138,9 @@
  {
   "id": "python.app-bundle.launcher-lines-refused",
   "target": "linux/scripts/06-packaging/python-app-bundle.sh",
-  "find": "--app \"$1\")\" || return 1",
-  "replace": "--app \"$1\")\" || true",
+  "find": "--app \"$1\" || return 1",
+  "replace": "--app \"$1\" || true",
   "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
   "why": "a launcher without GStreamer's lines would load the host's plugins"
- },
- {
-  "id": "python.app-bundle.launcher-unset-line",
-  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
-  "find": "\"${lines#unset *$'\\n'}\"",
-  "replace": "\"${lines}\"",
-  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
-  "why": "python-app-deb-depends.py would refuse the launcher and no longer count what the bundle preloads"
  }
 ]

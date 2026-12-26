@@ -46,7 +46,13 @@ GPU_NAME = re.compile(
     r"gpu|nvidia|cuda|rocm|migraphx|directml|(?<![a-z0-9])amd(?![a-z0-9])|\.(?:release|vendor|variant|provider)\b",
     re.IGNORECASE,
 )
-OWN_RELEASE = re.compile(r"^[^#]*(?:\bgh release (?:create|upload)\b|/action-gh-release@|/release-action@)")
+# gh takes an option with its value before the word that says what to do.
+OPTIONS = r"""(?:-\S+\s+(?:(?:"[^"]*"|'[^']*'|\$\{\{.*?\}\}|[^-\s]\S*)\s+)?)*"""
+OWN_RELEASE = re.compile(rf"^[^#]*(?:\bgh\s+{OPTIONS}release\s+{OPTIONS}(?:create|upload)\b|/action-gh-release@|/release-action@)")
+RELEASES_API = re.compile(r"^[^#]*\bgh\s+api\s.*/releases\b")
+# gh api writes when it is told to, and by itself as soon as it has a field.
+METHOD = re.compile(r"\s(?:-X|--method)[\s=]*[\"']?(\w+)")
+FIELD = re.compile(r"\s(?:-[fF]|--field|--raw-field|--input)")
 # What tells two jobs of a GPU matrix apart; the scope's suffix comes on top where the candidate's name has it.
 GROUP = ("github.workflow", "github.ref", "matrix.variant")
 Finding = tuple[str, str, str, int, str]
@@ -218,6 +224,28 @@ def check_publish(root: Path, job: dict[str, Any], call: Call, promotion: str) -
             yield call.fault(f"the if: of job '{call.job}' {why}")
 
 
+def commands(text: str) -> Iterator[tuple[int, str]]:
+    """Each line with its number; a backslash at the end takes the next line in."""
+    start, parts = 1, []
+    for line, part in enumerate(text.splitlines(), 1):
+        start = start if parts else line
+        parts.append(part.removesuffix("\\"))
+        if not part.endswith("\\"):
+            yield start, " ".join(parts)
+            parts = []
+    if parts:
+        yield start, " ".join(parts)
+
+
+def makes_release(command: str) -> bool:
+    """Whether the line makes a release or puts a file into one, past the hub's release-publish.yml."""
+    if OWN_RELEASE.search(command):
+        return True
+    method = METHOD.search(command)
+    writes = method[1].upper() != "GET" if method else FIELD.search(command)
+    return bool(writes and RELEASES_API.search(command))
+
+
 def check_release(root: Path, documents: dict[str, dict[str, Any]], found: list[Call]) -> Iterator[Finding]:
     """A repository that ships GPU packages files their receipts, promotes them and releases nothing without them."""
     wanted = {name: f"${{{{ inputs.{name} }}}}" for name in RECEIPT_INPUTS}
@@ -225,8 +253,8 @@ def check_release(root: Path, documents: dict[str, dict[str, Any]], found: list[
     if filing != [wanted]:
         yield RECEIPT, CHECK, "-", 0, f"it must hand {', '.join(RECEIPT_INPUTS)} on to the hub's gpu-receipt.yml"
     for rel in documents:
-        for line, text in enumerate((root / rel).read_text(encoding="utf-8").splitlines(), 1):
-            if OWN_RELEASE.search(text):
+        for line, text in commands((root / rel).read_text(encoding="utf-8")):
+            if makes_release(text):
                 yield rel, CHECK, "-", line, "a release of its own waits for no promotion; use the hub's release-publish.yml"
     promotions = {call.rel: call.job for call in found if call.hub == "gpu-promote.yml"}
     if not promotions:

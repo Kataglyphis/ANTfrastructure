@@ -45,9 +45,6 @@ COMMON_LICENSE = re.compile(
 )
 
 
-CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-
-
 @dataclass
 class Component:
     """One third-party component as it appears in the generated list."""
@@ -64,9 +61,8 @@ class Component:
 
 
 def crate_source(package: dict[str, Any]) -> str:
-    """Where the source of exactly this crate lies; a git source names its repository and commit itself."""
-    name, version, source = package["name"], package["version"], package.get("source") or ""
-    return f"https://static.crates.io/crates/{name}/{name}-{version}.crate" if source == CRATES_IO else source
+    """The address of a crate's source, as the stager's manifest gives it."""
+    return package.get("source_address") or ""
 
 
 def is_elf(path: Path) -> bool:

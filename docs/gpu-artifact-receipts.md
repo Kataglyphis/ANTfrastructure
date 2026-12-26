@@ -412,9 +412,8 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 ### On Linux
 
 [The hand command](gpu-hand-receipts.md#run-the-check-on-your-machine) downloads a run's packages, runs them on the
-CPU and the GPU and writes a receipt. With `--no-submit` it files nothing. NVIDIA may run in a container under WSL. AMD
-needs native Linux with this command so far; other checks run under WSL in an image with
-[the rebuilt librocdxg](linux-amd-wsl.md#the-rebuilt-librocdxg).
+CPU and the GPU and writes a receipt. With `--no-submit` it files nothing.
+[Under WSL](gpu-hand-receipts.md#under-wsl) it runs them in an image of the family, for NVIDIA and AMD.
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in
@@ -425,8 +424,8 @@ second GPU, choose the card with `--device-index`. An enabled `gfx1036` iGPU has
 Clone the repository with `git clone --branch develop`, then `git submodule update --init` without
 `--recursive`, which fails on the depth of the nested submodules. Its own page names what else its check needs.
 
-A GPU run that compiles the detector's kernels from a cold comgr cache takes about six minutes on a gfx1201;
-OmniAccelerANT's launch budget is 900 s (`PROFILE_GPU_TIMEOUT`), and its AppImage lane is cold on every run
+A GPU run that compiles the detector's kernels from a cold comgr cache takes six to nine minutes on a gfx1201.
+OmniAccelerANT's limit for one start is 45 minutes (`PROFILE_GPU_TIMEOUT`), and its AppImage lane is cold on every run
 ([failure-modes](linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes)). On 2026-11-07 all
 four AMD packages passed on an RX 9070 XT.
 

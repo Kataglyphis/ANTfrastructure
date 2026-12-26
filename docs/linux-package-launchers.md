@@ -102,4 +102,3 @@ registry's folder itself.
 
 **A host's own settings do not count.** GStreamer reads `GST_PLUGIN_PATH_1_0`, `GST_PLUGIN_SCANNER_1_0` and
 `GST_REGISTRY_1_0` before the plain names. So `env` unsets them first, and `GST_REGISTRY_FORK` too where the scanner travels.
-A Python app bundle's launchers lack this line, because its Debian dependency scan does not know it.

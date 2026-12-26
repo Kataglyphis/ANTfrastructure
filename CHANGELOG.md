@@ -23,6 +23,104 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — The license of libnice and FreeType is chosen
+
+- The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.
+- FreeType in Pillow's Windows wheels is used under the FreeType License.
+
+## 2026-12-26 — The WebDAV downloader takes the current client
+
+- `WEBDAVCLIENT_REF` is `4d9f0473`, the head of WebDavClient's `develop`. An install no longer brings NumPy and Cython.
+- The client refuses four more names that Windows reserves: `CONIN$`, `CONOUT$`, `COM0` and `LPT0`.
+
+## 2026-12-26 — A crate policy can belong to another folder
+
+- `stage-cargo-licenses.py --policy-root DIR` reads the policy's `workspace` texts from `DIR`, by default from the workspace.
+  OrchestrANT, which builds OxidANT's crates with OxidANT's policy, no longer has to rewrite its paths.
+
+## 2026-12-26 — The crate list names where each crate's source lies
+
+- `stage-cargo-licenses.py` writes `source_address` for each crate into `manifest.json`: its archive on crates.io, or the
+  repository and commit of a git source. A crate under MPL-2.0 ships with that address, also where only this list travels.
+- The third-party notices read it from there, so the rule stands in one place.
+
+## 2026-12-26 — Linux wheels can be built from the checkout, too
+
+- `ci_packaging.sh --binary-wheel-source checkout` builds the GIL and the free-threaded wheel from the checkout, as
+  `-BinaryWheelSource` does on Windows. The default, `sdist`, changes nothing.
+- OrchestrANT's free-threaded wheel needs it: its Rust engine is not in the sdist
+  ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
+
+## 2026-12-26 — The data fetcher prints the names of a lock
+
+- `fetch-data-lock.py --list` prints the file names that a lock pins and fetches nothing. `--suffix .onnx` prints the one with
+  this ending, `--first` the first of several. Bash scripts no longer need a reader of their own.
+- `--skip-suffix=-dml` leaves out the archives with this ending. An archive that `--only` names still comes.
+
+## 2026-12-26 — A Python app bundle keeps out a host's versioned GStreamer names
+
+- Its launchers unset `GST_PLUGIN_PATH_1_0`, `GST_PLUGIN_SCANNER_1_0` and `GST_REGISTRY_1_0`, as the other packages' do. The
+  Debian dependency scan knows the line now ([why](docs/linux-package-launchers.md#gstreamer-in-a-bundle)).
+
+## 2026-12-25 — a refused download leaves no open response
+
+- `fetch-data-lock.py` closes the server's error answer at each attempt. OrchestrANT's arm64 lane went red on a 503 of
+  GitHub's file server, because pytest reports a response that nobody closed.
+
+## 2026-12-25 — The Python lanes no longer start the template's demos
+
+- Each test leg started four profiling demos and a `py-spy` record. OrchestrANT and WebDavClient dropped those files.
+- The Windows lane runs `pytest bench/` as the Linux one does, and only warns when it fails. It ran two demos before.
+
+## 2026-12-25 — The images' `cxxbridge` follows OxidANT's lock
+
+- `CXXBRIDGE_CMD_VERSION` is 1.0.206. It stood one version behind, so Corrosion built its own in every fresh tree.
+- `bump_versions.py` reads it from OxidANT's `Cargo.lock`. Renovate took the newest crate, which can also run ahead.
+
+## 2026-12-25 — One registry client, and a login stays with its registry
+
+- `linux/scripts/01-core/registry_client.py` holds what five scripts did on their own: split a reference, find the
+  login, get a token and read a manifest. Three of them read `~/.docker/config.json`, each in another way.
+- `registry-config-label.py` took a stored login when the host was only a part of its key. A login counts for its own
+  host alone now, and a redirect does not carry it on.
+- The bytes of every answer must match their digest. Only `registry-digest.py` checked that.
+
+## 2026-12-25 — A twin of the GStreamer build config is gone
+
+- Nothing called `write-python-build-config.py`, which equalled `gst-python-build-config.py` in 63 of 65 lines.
+
+## 2026-12-26 — Renovate moves its pull requests at night only
+
+- The shared preset sets `updateNotScheduled` to false, and submodule digests move between 1 and 5 am UTC. Before, every
+  push to develop rebased the open hub pin pull request of each repository and started its workflows again.
+
+## 2026-12-25 — The workflow lint sees more ways to make a release by hand
+
+- The rule `gpu-packages` also finds `gh release` with more blanks or with an option before `create`, and a `gh api` call
+  that writes to `/releases`.
+
+## 2026-12-25 — The AMD host setup follows the images' ROCm
+
+- [Its commands](docs/linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins) read the
+  release from `versions.env`. They named ROCm 10.1 and MIGraphX 2.18.0 after the images had moved to 10.2 and 2.19.0.
+
+## 2026-12-25 — The GPU hand command checks an AMD card under WSL
+
+- `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`, on the first card that is no processor graphics
+  ([how](docs/gpu-hand-receipts.md#under-wsl)). The steps are those with which OmniAccelerANT's package passed on an
+  RX 9070 XT. The command itself has not run on a card yet.
+- One HIP copy goes first. A card that hangs at it ends the run after two minutes, before the download. `GPU_ROCDXG_LIB`
+  names a repaired `librocdxg` for an image without one.
+- A check with MIGraphX has four hours instead of one. On Linux the profile script gets `PROFILE_GPU_TIMEOUT`, 45 minutes
+  for one start of a program.
+- `--copy-cuda` copies the libraries of CUDA and cuDNN out of `:latest-nvidia`, once, for an NVIDIA check under WSL.
+  Without them, the run stops before the download.
+
+## 2026-12-25 — Every hub mutation recipe starts on a Windows host
+
+- 45 recipes began with `mkdir -p` and 49 with a setting, and `cmd` starts neither. The loader refuses both forms now
+  ([what it wants](docs/mutation-gate-windows-lane.md#a-recipe-starts-on-a-windows-host)).
+
 ## 2026-12-25 — the delete guard no longer reads `grep -ri` as a delete
 
 - `guard-destructive-deletes.ps1` counts `ri` only as a command of its own, not as an option behind a dash. A test holds

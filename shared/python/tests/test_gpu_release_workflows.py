@@ -293,6 +293,13 @@ class ReleaseWorkflowTest(unittest.TestCase):
         given = clean.steps["Run the check on exactly those packages"]["with"]
         self.assertEqual([given[key] for key in ("max-uncompressed-bytes", "max-compression-ratio")], [row["max-uncompressed-bytes"], row["max-compression-ratio"]])
 
+    def test_the_action_brings_the_python_that_a_windows_build_took_away(self) -> None:
+        steps = File(ACTIONS / "upload-gpu-candidate/action.yml").steps
+        python = steps["Python for a Windows runner"]
+        self.assertLess(list(steps).index("Python for a Windows runner"), list(steps).index("Collect the packages"))
+        self.assertEqual(python["if"], "${{ inputs.gpu-platform == 'windows' }}")
+        self.assertEqual(HUB_ACTION.findall(python["uses"]), ["setup-pinned-python"])
+
     def test_the_action_uploads_and_records_the_same_folder(self) -> None:
         action = File(ACTIONS / "upload-gpu-candidate/action.yml")
         built = self.folder / "built"

@@ -196,6 +196,13 @@ class Shipped(unittest.TestCase):
                         self.assertTrue(any(name == family and (own == float(version) or later and own > float(version))
                                             for name, own in shipped))
 
+    def test_the_choice_between_two_licenses_is_said_and_both_texts_ship(self) -> None:
+        self.assertIn("LGPL-2.1-only OR MPL-1.1", self.catalogue.component("libnice")["spdx"])
+        self.assertIn("under the GNU Lesser General Public License, version 2.1.", self.catalogue.notice("libnice"))
+        for platform in ("linux", "windows"):
+            texts = self.catalogue.texts("libnice", [platform])
+            self.assertLessEqual({"standard/LGPL-2.1.txt", "standard/MPL-1.1.txt"}, set(texts))
+
     def test_each_evidence_row_names_its_platforms_version_and_file(self) -> None:
         for ident, proof in self.evidence():
             with self.subTest(ident, url=proof["url"]):

@@ -146,8 +146,8 @@
  {
   "id": "packaging.notices-crate-source",
   "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
-  "find": "                    crate_source(package),\n",
-  "replace": "                    package.get(\"source\") or \"\",\n",
+  "find": "return package.get(\"source_address\") or \"\"",
+  "replace": "return package.get(\"source\") or \"\"",
   "test": "bash linux/scripts/tests/test-third-party-notices.sh",
   "why": "a crate under MPL-2.0 would name the registry's index instead of its own source"
  },

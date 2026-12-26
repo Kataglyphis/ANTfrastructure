@@ -27,6 +27,7 @@ SLUG = "Owner/App"
 RUN_ID = "4711"
 FILES = {
     "linux-nvidia-x64": ("app.deb", "app.tar.gz", "app.AppImage"),
+    "linux-amd-x64": ("app.deb", "app.tar.gz", "app.AppImage"),
     "windows-amd-x64": ("app.msi", "app.msix", "app-testcert.cer"),
 }
 CONFIG: dict[str, Any] = {

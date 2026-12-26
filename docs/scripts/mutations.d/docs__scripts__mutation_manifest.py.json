@@ -62,5 +62,13 @@
   "replace": "h.update(name.encode())",
   "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
   "why": "a sealed receipt must change when a fragment's recipes change"
+ },
+ {
+  "id": "mutations.manifest-windows-start",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "if word := NOT_IN_CMD.match(",
+  "replace": "if word := None and NOT_IN_CMD.match(",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "45 recipes began with mkdir -p, so their baseline failed on every Windows host and none was proven there"
  }
 ]
