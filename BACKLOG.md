@@ -839,9 +839,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       runs and its sysconfig `AR` exists. Left:
       1. `:latest-rocm` `05518138…` is on 3.15.0: OrchestrANT run 41491524238's x64 job pulled that digest and installed
          `onnxruntime_migraphx-1.31.0-cp315` with `ORT-CENSUS PASS`. Left: relocation. That job still takes the standalone
-         Python (OrchestrANT `linux-gpu-inventory.yml:115`); prove the image's interpreter relocates by the normal consumer
-         bundle path, and recheck OrchestrANT's notice inventory against its native closure. Do not suppress the notice
-         check. That job turns the free-threaded wheel off, so it does not read the twins.
+         Python (`app-python-runtime` in OrchestrANT's `linux-gpu-inventory.yml`); prove the image's interpreter
+         relocates by the normal consumer bundle path, and recheck OrchestrANT's notice inventory against its native
+         closure. Do not suppress the notice check. That job turns the free-threaded wheel off, so it does not read the twins.
       2. Retain explicit per-ABI wheel/store verdicts on foreign arches; the x64 consumer runs
          do not prove every arm64/riscv64 wheel or free-threaded leg.
       3. PGO on arm64 needs a native arm64 toolchain build; cross arches currently get LTO alone.
@@ -2292,10 +2292,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
-      builds its registration so that CUDA is one more row.
-      (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
-      `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
-      until one does.
+      builds its registration so that CUDA is one more row. OxidANT registers it since its #191. The shared C++ and
+      Rust helpers name it since 2026-12-25, which AccelerANTgine's C++ needs for its own move.
+      (g) **The runner. Settled 2026-12-25:** no repository waits for one. The by-hand run is the acceptance and
+      files a receipt ([how](docs/gpu-hand-receipts.md)).
       (h) **Stale text.** `docs/linux-accelerator-images.md` 322-330 still has the runtime gate checking that ORT
       lists `MIGraphXExecutionProvider` and `TensorrtExecutionProvider`, and its line 189 uses `${ORT_GPU_DIR}`,
       which nothing defines; `docs/consumer-image-contract.md` 1114-1116 points every GPU consumer at

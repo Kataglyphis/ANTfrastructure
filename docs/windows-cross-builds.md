@@ -647,7 +647,7 @@ and none of `C:\runtime`, so step 3's import walk fails any import the folder do
 delay-load imports of the binaries it is given, transitively, the set the walk grades. It
 copies each name it finds in the search directories, the first directory winning, and throws
 on a closure DLL of the wrong machine. A DLL loaded by name at run time (ONNX Runtime under
-`load-dynamic`, a GStreamer plugin) is in neither import table, so the build passes it in as
+`load-dynamic`, a [GStreamer plugin](windows-package-runtime.md)) is in neither import table, so the build passes it in as
 a seed. Names found in no search directory are left to the device, and the walk grades them.
 
 OxidANT's `scripts/windows/Build-Windows.ps1` and the hub's `Invoke-CmakeProductBuild.ps1`, which

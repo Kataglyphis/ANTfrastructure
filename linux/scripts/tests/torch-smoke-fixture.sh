@@ -3,7 +3,7 @@
 STV="${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh"
 W="$(t_mktemp -d)"
 STANDIN_SO="$(ldconfig -p 2>/dev/null | sed -n 's/.*libz\.so\.1 .*=> //p' | head -1)"
-[ -f "${STANDIN_SO}" ] || { echo "SKIP: no libz to stand in for a torch library"; exit 0; }
+t_skip_unless "libz, which stands in for a torch library" test -f "${STANDIN_SO}"
 mkdir -p "${W}/venv/bin"
 printf '#!/usr/bin/env bash\nexec python3 -I -c "import sys; sys.path.insert(0, sys.argv.pop(1)); exec(compile(sys.stdin.read(), \\"-\\", \\"exec\\"))" %q "$@"\n' "${W}/site" > "${W}/venv/bin/python"
 chmod +x "${W}/venv/bin/python"

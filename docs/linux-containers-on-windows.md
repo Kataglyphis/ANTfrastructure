@@ -1,8 +1,7 @@
 # Linux containers on Windows: WSL containers (`wslc`)
 
 **On a Windows host, Linux containers run in WSL containers (`wslc.exe`).** That runs the Linux CI
-image on the dev box, so a CI failure is reproduced locally instead of guessed at through
-25-minute pipeline round trips.
+image on the dev box, so a CI failure is reproduced locally instead of guessed at.
 
 A Linux host runs the same image with rootless `nerdctl` from the nerdctl-full bundle:
 [`linux-host-setup.md` § B3b](linux-host-setup.md#b3b-install-or-upgrade-nerdctl-full). Windows
@@ -19,8 +18,8 @@ pwsh -File windows\scripts\host\Install-Wslc.ps1            # add -PullImage for
 wslc run --rm alpine:3.20 uname -a                            # by hand: Linux ... x86_64 Linux
 ```
 
-The `uname` line proves a Linux kernel serves the container. Each session is its own utility
-VM, so wslc leaves Stevedore's Windows containers and your WSL distros alone.
+Each session is its own utility VM, so wslc leaves Stevedore's Windows containers and your WSL
+distros alone.
 
 ## Which tool drives which engine
 
@@ -30,15 +29,26 @@ VM, so wslc leaves Stevedore's Windows containers and your WSL distros alone.
   `info` first, and `wslc.exe` only when neither does. The distro's engine mounts a checkout on
   its ext4 disk, which wslc cannot, and passes the sccache S3 key file, so a local run keeps both
   cache levels. An explicit `--engine` always wins.
-- `Invoke-InLinuxContainerBuild -Engine wslc` (`WindowsBuildSweep.Common`) runs a bash command
-  with the repo bound at `/workspace`. It creates and chowns `-NamedVolumes` with the image it
-  runs, and passes `-Env` and `-ExtraMount` through.
+- `Invoke-InLinuxContainerBuild -Engine wslc` (`WindowsBuildSweep.Common`) is
+  [the PowerShell runner](#the-powershell-runner).
 - `Resolve-NerdctlExe` (`WindowsContainerBuild.Reuse`) finds a Linux `nerdctl` for a Linux host:
   `-Override`, `NERDCTL_EXE`, then `PATH`. It skips `Stevedore\bin\nerdctl.exe`, which drives
   the Windows containerd.
 
 `docker.exe info` on this host reports `OSType=windows`: the default docker context is the
 Stevedore engine, not Linux.
+
+### The PowerShell runner
+
+`Invoke-InLinuxContainerBuild` binds the repo at `/workspace`, sets `KATAGLYPHIS_IN_CONTAINER=1` as
+CI does, and leaves the exit code in `$LASTEXITCODE`. Four options need care (`Get-Help` lists all):
+
+- `-ArgumentList` takes a program and its arguments. No shell reads them, so lanes get CI's own.
+- `-Name lane -Replace` first removes a container of that name, and its own after an interrupt. Only
+  for a name no other run has.
+- Without `-User`, a run on a rootless Linux engine
+  [is root](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root).
+- `-NamedVolumes` change their owner once. What root adds later stays root's. A `:ro` is refused.
 
 ## What wslc cannot run
 
@@ -49,12 +59,10 @@ out. These lanes run on a Linux host:
 
 | Needs | Lanes |
 | --- | --- |
-| `--privileged` | the native and web lanes, `binfmt` registration (microsoft/WSL#41545) |
+| `--privileged` | the native lane, ObservANT's packages, `binfmt` registration (microsoft/WSL#41545) |
 | `--platform` other than the host's arch | emulated arm64 and riscv64 (#41123) |
 | `--device` | cameras, `/dev/dri`, `/dev/kvm` for the Android emulator (#40988) |
 | `--secret-file` | the shared sccache S3 level; `run-in-ci-image.sh` does not pass it through wslc |
-
-Check again when those issues land.
 
 ## The image: always `:latest`
 
@@ -100,11 +108,9 @@ compare.
 
 ## When to reach for this
 
-- A CI step fails and the logs are not enough. The alternative is pushing commits to watch a
-  pipeline.
+- A CI step fails and the logs are not enough.
 - Something is suspected to be toolchain-specific: the Linux lane runs ASan/UBSan fuzzing that
   the Windows box does not.
-- Verifying a fix before pushing, rather than after.
 
 Bind mounts are 2–5x faster than Rancher Desktop's 9p were, and still 25–30x slower than
 container-local disk. Warm, on one checkout and image:
@@ -138,8 +144,7 @@ MSYS_NO_PATHCONV=1 wslc run --rm \
 - **`--build-dir` must be container-native** (`/tmp/...`). CMake's FetchContent `file RENAME` and
   cargo's temp-file cleanup both fail on the bind-mounted tree.
 - The build driver redirects `CARGO_TARGET_DIR` onto the same volume, for the same reason.
-- **The family image does the chown**, as root for that one run: one image to pull and trust,
-  and the uid is the one it runs as.
+- **The family image does the chown**: one image to pull and trust.
 - The long `--mount` form reads the same on every engine; the short `-v name:/path` was a silent
   bind under Windows nerdctl.
 - `MSYS_NO_PATHCONV=1` stops Git Bash from rewriting the container side of `-v` and `target=`
@@ -184,8 +189,7 @@ and check for those two messages first.
 
 ## Long-running work: detached containers + tmux
 
-A build or training run that outlives your terminal should not be tied to it. Start the
-container detached, then use tmux inside it:
+Start the container detached, then use tmux inside it:
 
 ```bash
 wslc run -d -it --name work -v "C:\path\to\repo:/workspace" -w /workspace \

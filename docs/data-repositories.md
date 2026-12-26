@@ -96,6 +96,21 @@ over an empty directory. Checking out a commit that still tracked the scenes doe
 build scripts run the fetcher before the hub copies `packaging/app.json`'s `data`. BeschleunigerBallett's
 configure fetches before the install rules run.
 
+## Names from the lock
+
+A script that packages a model asks the lock for the file name and does not repeat it, so a new model changes one line.
+PowerShell has a reader of its own. A caller in a Windows container has no Bash, and a test job may lack the fetcher's Python.
+`Get-DataLockFile` (`WindowsDataLock.Common`) returns names:
+
+| Call | Result |
+| --- | --- |
+| `Get-DataLockFile -Lock FILE` | every file that the lock pins |
+| with `-Suffix .onnx` | the one file with this ending; none or several throw |
+| with `-Suffix .onnx -First` | the first of several |
+| with `-Suffix .onnx -Companion .LICENSE, .NOTICE` | the model and its texts; a text that the lock does not pin throws |
+
+A row that the fetcher refuses throws here too.
+
 ## Checking packaged files
 
 `shared/python/verify_locked_files.py --root PACKAGE --directory DIR --lock FILE` proves that an unpacked

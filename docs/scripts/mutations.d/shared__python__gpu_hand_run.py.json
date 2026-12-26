@@ -1,0 +1,162 @@
+[
+ {
+  "id": "packaging.gpu-hand-run-clean-checkout",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "for line in git(root, \"status\", \"--porcelain\").splitlines()",
+  "replace": "for line in ()",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_checkout_is_the_runs_clean_commit",
+  "why": "a changed script could pass packages that the run's own script refuses"
+ },
+ {
+  "id": "packaging.gpu-hand-run-same-bytes",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    if checked != {**built, \"identity\": {**built[\"identity\"], \"check\": \"clean-host-inference\"}}:\n",
+  "replace": "    if checked[\"identity\"] != {**built[\"identity\"], \"check\": \"clean-host-inference\"}:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_clean_host_must_have_checked_the_same_bytes",
+  "why": "the clean host could have checked other packages under the same name"
+ },
+ {
+  "id": "packaging.gpu-hand-run-unchanged",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        receipt.execute(Namespace(**vars(same), check=\"before-check\", receipt=str(before)))\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_repositorys_check_decides",
+  "why": "a check that changes a package would get a receipt for the changed one"
+ },
+ {
+  "id": "packaging.gpu-hand-run-evidence",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        driver.validate_evidence(place / \"evidence\", empty=False)\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_repositorys_check_decides",
+  "why": "a check that did nothing also exits 0"
+ },
+ {
+  "id": "packaging.gpu-hand-run-amd-wsl",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": " and WSL.exists():\n        raise",
+  "replace": " and WSL.is_dir():\n        raise",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_machine_that_cannot_prove_the_package_is_refused_first",
+  "why": "an RX 9070 XT hangs at its first copy to the card under WSL, and the run never ends"
+ },
+ {
+  "id": "packaging.gpu-hand-run-own-hub",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"GITHUB_OUTPUT\", \"ANTFRASTRUCTURE_DIR\", ",
+  "replace": "\"GITHUB_OUTPUT\", ",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_settings_of_another_checkout_never_reach_the_check",
+  "why": "a variable left from other work would let another ANTfrastructure judge the packages"
+ },
+ {
+  "id": "packaging.gpu-hand-run-chosen-gpu",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "VISIBLE[provider]: str(index)}",
+  "replace": "VISIBLE[provider]: str(index)} if index else {\"GPU_DEVICE_INDEX\": \"0\"}",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_check_sees_only_the_chosen_gpu",
+  "why": "a choice left in the shell would name the card, and the receipt would be about one nobody chose"
+ },
+ {
+  "id": "packaging.gpu-hand-run-chosen-gpu-wsl",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "(\"GPU_\", \"CUDA_VISIBLE_\")",
+  "replace": "(\"GPU_\",)",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
+  "why": "under WSL only the named variables reach the image, so the choice would be lost"
+ },
+ {
+  "id": "packaging.gpu-hand-run-built-bytes",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        receipt.execute(Namespace(**vars(same), check=\"producer-verified\", receipt=str(place / \"producer/producer-receipt.json\")))\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_the_clean_host_must_have_checked_the_same_bytes",
+  "why": "nothing would compare the unpacked packages with the hashes that the build recorded"
+ },
+ {
+  "id": "packaging.gpu-hand-run-judged-receipt",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "            hand.check(place / \"draft.json\", args.variant, run.run_id, run.repository)\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_receipt_is_judged_before_it_counts",
+  "why": "a receipt of another check would be filed, and the promotion refuses it hours later"
+ },
+ {
+  "id": "packaging.gpu-hand-run-no-job-output",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\"LD_AUDIT\", \"GITHUB_OUTPUT\", ",
+  "replace": "\"LD_AUDIT\", ",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_settings_of_another_checkout_never_reach_the_check",
+  "why": "a check started in a job's shell would write its results into that job"
+ },
+ {
+  "id": "packaging.gpu-hand-run-no-token",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "with without((*FOREIGN, *TOKENS)):",
+  "replace": "with without(FOREIGN):",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_package_never_gets_the_token_that_gh_uses",
+  "why": "the packages under test could act on GitHub as the owner"
+ },
+ {
+  "id": "packaging.gpu-hand-run-no-token-wsl",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "name in JOB or name.startswith((\"GPU_\"",
+  "replace": "name.startswith((\"GITHUB_\", \"GPU_\"",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_under_wsl_the_check_runs_in_the_familys_image",
+  "why": "under WSL every variable of a job, and any token among them, would go into the container"
+ },
+ {
+  "id": "packaging.gpu-hand-run-time-limit",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "exec timeout --kill-after=30 \"$0\" bash",
+  "replace": "exec bash",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_check_without_an_end_is_stopped_with_everything_that_it_started",
+  "why": "a check that hangs would hold the machine until its owner looks"
+ },
+ {
+  "id": "packaging.gpu-hand-run-ctrl-c",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "        process.terminate()\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_ctrl_c_ends_everything_that_the_check_started",
+  "why": "timeout leads a process group of its own, so Ctrl+C alone does not reach the check"
+ },
+ {
+  "id": "packaging.gpu-hand-run-stopped",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    except KeyboardInterrupt:\n        print(",
+  "replace": "    except EOFError:\n        print(",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_after_a_stop_the_same_command_goes_on",
+  "why": "Ctrl+C would end in a traceback that does not say how to go on"
+ },
+ {
+  "id": "packaging.gpu-hand-run-whole-download",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "            if \"sha256:\" + prepare.staging.stream_digest(stream) == upload[\"digest\"]:\n",
+  "replace": "            if stream:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_changed_archive_is_never_opened",
+  "why": "a broken download would stop every further start"
+ },
+ {
+  "id": "packaging.gpu-hand-run-own-receipt",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    if (identity[\"artifact_id\"], \"sha256:\" + identity[\"artifact_digest\"]) != (str(upload[\"id\"]), upload[\"digest\"]):\n",
+  "replace": "    if not identity:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_receipt_that_github_refused_is_filed_by_the_same_command",
+  "why": "a folder used for another candidate would file that one's receipt"
+ },
+ {
+  "id": "packaging.gpu-hand-run-passed-only",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    (place / \"draft.json\").replace(place / \"receipt.json\")\n    return place\n",
+  "replace": "    return place\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_receipt_can_stay_at_home_until_the_same_command_files_it",
+  "why": "the next start could not tell a check that passed from one that stopped"
+ },
+ {
+  "id": "packaging.gpu-hand-run-own-repository",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "\".nameWithOwner\", root=root)",
+  "replace": "\".nameWithOwner\")",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_linux_files_a_receipt_for_exactly_the_checked_bytes",
+  "why": "with --root, gh would look for a repository in the folder where the command was typed"
+ }
+]

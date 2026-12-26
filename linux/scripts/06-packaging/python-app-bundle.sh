@@ -124,10 +124,11 @@ flet_loader_exes() {
 }
 # <app id> <true|false>: the variables every launcher sets when the bundle ships plugins (docs/python-app-bundles.md § GStreamer).
 gst_launcher_env() {
+  local lines
   if [ "$2" = true ]; then
-    printf '%s\n' "export GST_PLUGIN_PATH=\"\$root/runtime/lib/gstreamer-1.0\" GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= GST_REGISTRY_FORK=no"
-    printf '%s\n' "copy=\$(printf %s \"\$root\" | cksum | cut -d' ' -f1)"
-    printf '%s\n' "export GST_REGISTRY=\"\${XDG_CACHE_HOME:-\${HOME:-/tmp}/.cache}/$1/gstreamer-\$copy.bin\""
+    lines="$(bash "${SCRIPT_DIR}/gstreamer-bundle.sh" env --root root --plugins runtime/lib/gstreamer-1.0 --app "$1")" || return 1
+    # python-app-deb-depends.py does not know the unset line and would refuse the launcher.
+    printf '%s\n' "${lines#unset *$'\n'}"
     printf '%s\n' "export PATH=\"\$root/runtime/libexec/gstreamer:\$PATH\""
   fi
 }

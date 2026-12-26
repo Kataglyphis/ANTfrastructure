@@ -1,0 +1,66 @@
+[
+ {
+  "id": "packaging.gpu-names-candidate-word",
+  "target": "shared/python/gpu_packages.py",
+  "find": " or not any(word in found.candidate.lower() for word in UNRELEASED)",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "a release would collect a candidate whose name has none of the words"
+ },
+ {
+  "id": "packaging.gpu-names-release-needs-check",
+  "target": "shared/python/gpu_packages.py",
+  "find": "    if bool(found.release) != bool(found.profile):\n",
+  "replace": "    if found.profile and not found.release:\n",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "a variant without a check on the GPU would ship"
+ },
+ {
+  "id": "packaging.gpu-names-unique",
+  "target": "shared/python/gpu_packages.py",
+  "find": "    if len({upload.casefold() for upload in uploads}) != len(uploads):\n",
+  "replace": "    if len(set(packages)) != len(packages):\n",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "two uploads of one name hide which package a receipt is about"
+ },
+ {
+  "id": "packaging.gpu-names-shipped",
+  "target": "shared/python/gpu_packages.py",
+  "find": "\"shipped\" if row.release else \"\"",
+  "replace": "\"shipped\"",
+  "test": "python3 shared/python/tests/test_gpu_packages.py",
+  "why": "the promotion would wait for the receipt of a variant that nobody can check"
+ },
+ {
+  "id": "packaging.gpu-names-hub-files",
+  "target": "shared/python/gpu_packages.py",
+  "find": "if name not in hub and not (HUB / name).is_file()}",
+  "replace": "if name not in hub and not name}",
+  "test": "python3 shared/python/tests/test_gpu_packages.py GpuPackagesTest.test_a_pinned_hub_without_what_the_repository_calls_stops_the_first_job",
+  "why": "a script that the pinned hub does not have would show only in the middle of a long build"
+ },
+ {
+  "id": "packaging.gpu-names-hub-words",
+  "target": "shared/python/gpu_packages.py",
+  "find": "elif lost := [word for word in words if word not in",
+  "replace": "elif lost := [word for word in words if not",
+  "test": "python3 shared/python/tests/test_gpu_packages.py GpuPackagesTest.test_a_pinned_hub_without_what_the_repository_calls_stops_the_first_job",
+  "why": "a function that the pinned hub does not have would show only in the middle of a long build"
+ },
+ {
+  "id": "packaging.gpu-names-hub-pin",
+  "target": "shared/python/gpu_packages.py",
+  "find": "    if (root / PIN).resolve() != HUB:\n",
+  "replace": "    if not (root / PIN).is_dir():\n",
+  "test": "python3 shared/python/tests/test_gpu_packages.py GpuPackagesTest.test_a_pinned_hub_without_what_the_repository_calls_stops_the_first_job",
+  "why": "a promotion runs the hub's develop, which may no longer have what an older pin still has"
+ },
+ {
+  "id": "packaging.gpu-names-hub-comments",
+  "target": "shared/python/gpu_packages.py",
+  "find": "COMMENT.sub(\"\", path.read_text(encoding=\"utf-8\", errors=\"replace\"))",
+  "replace": "path.read_text(encoding=\"utf-8\", errors=\"replace\")",
+  "test": "python3 shared/python/tests/test_gpu_packages.py GpuPackagesTest.test_a_pinned_hub_without_what_the_repository_calls_stops_the_first_job",
+  "why": "a comment on where a script came from would stop every build"
+ }
+]

@@ -54,5 +54,117 @@
   "replace": "f\"{name}/{path.parent.name}/{path.name}\"",
   "test": "bash linux/scripts/tests/test-third-party-notices.sh",
   "why": "two texts of one name in a license tree would land on one path, and the copied tree would not match its source"
+ },
+ {
+  "id": "packaging.notices-catalogue-row",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                self.catalogue.check_row(entry)\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a mistyped id would stay unseen until its binary ships, and then as a binary that no row covers"
+ },
+ {
+  "id": "packaging.notices-catalogue-answers",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                entry = self.catalogue.complete(entry, self.platform)\n",
+  "replace": "                entry = {\"name\": ident, \"spdx\": \"NOASSERTION\", \"notice\": ident, **entry}\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a row with only an id would be listed without its license and texts"
+ },
+ {
+  "id": "packaging.notices-full-row",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if is_catalogue_row(entry) and self.catalogue:",
+  "replace": "if self.catalogue and is_catalogue_row(entry):",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a caller that fills the reader by hand and gives full rows has no catalogue"
+ },
+ {
+  "id": "packaging.notices-one-rule",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "            for entry in rows:\n",
+  "replace": "            for entry in filter(is_catalogue_row, rows):\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a row with answers of its own beside a shared id would pass here and fail in the other readers"
+ },
+ {
+  "id": "packaging.notices-full-inventory",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "            Catalogue(args.catalogue) if any(map(is_catalogue_row, rows)) else None\n",
+  "replace": "            Catalogue(args.catalogue)\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a repository with full rows would fail on a catalogue that it does not use"
+ },
+ {
+  "id": "packaging.notices-held",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "        for listed in (entry, *self.held_entries(entry, name)):\n",
+  "replace": "        for listed in (entry,):\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package with FFmpeg would not name the codecs that are linked into it"
+ },
+ {
+  "id": "packaging.notices-held-file",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "            if matches(name, held[\"binaries\"], self.platform)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a codec would be listed with files that do not hold it"
+ },
+ {
+  "id": "packaging.notices-held-own-row",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "            own.get(held[\"id\"], {\"id\": held[\"id\"]})\n",
+  "replace": "            {\"id\": held[\"id\"]}\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the version that a repository gives for a linked library would be ignored"
+ },
+ {
+  "id": "packaging.notices-text-of-the-catalogue",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if root_name == \"catalogue\" and self.catalogue and relative:",
+  "replace": "if root_name == \"catalogue\" and len(self.components) < 0:",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a row with texts of its own could not add one that only the catalogue holds"
+ },
+ {
+  "id": "packaging.notices-source-address",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "        if silent:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a package with a GNU or Mozilla library could ship without a word on where its source lies"
+ },
+ {
+  "id": "packaging.notices-source-version",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "if named != component.version:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the list would send the recipient to the source of another version"
+ },
+ {
+  "id": "packaging.notices-crate-source",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                    crate_source(package),\n",
+  "replace": "                    package.get(\"source\") or \"\",\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a crate under MPL-2.0 would name the registry's index instead of its own source"
+ },
+ {
+  "id": "packaging.notices-deb-source",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "+source/{'/'.join(source)}",
+  "replace": "+source/{package}/{version}",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a library's binary package has another name than its source package, so the address would be dead"
+ },
+ {
+  "id": "packaging.notices-deb-old-answer",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "                if len(source) == 2\n",
+  "replace": "                if True\n",
+  "test": "bash linux/scripts/tests/test-third-party-notices.sh",
+  "why": "a repository whose test answers with the version alone would get a dead address"
  }
 ]

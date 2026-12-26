@@ -14,5 +14,13 @@
   "replace": "[[ \"$1\" == *${glob}* ]]",
   "test": "bash linux/scripts/tests/test-clean-host-package-check.sh",
   "why": "a host library that is present but too old breaks the package as a missing one does"
+ },
+ {
+  "id": "packaging.clean-host-hub-path",
+  "target": ".github/actions/clean-host-package-check/clean-host-package-check.sh",
+  "find": "ANTFRASTRUCTURE_DIR=\"${hub}\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-clean-host-package-check.sh",
+  "why": "a clean-host job has no submodule, so its commands need the action's hub"
  }
 ]

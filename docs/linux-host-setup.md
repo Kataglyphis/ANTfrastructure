@@ -148,8 +148,8 @@ the paths above still hold. With a second GPU (the gfx1036 iGPU of a Ryzen deskt
 packages with `HIP_VISIBLE_DEVICES=0` after checking `rocminfo` lists the discrete card first.
 The kernel side stays the in-tree or DKMS `amdgpu`; TheRock's repo ships no driver.
 
-Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for `gh`,
-the clones and the four package scripts.
+Then follow [`gpu-artifact-receipts.md` § On Linux](gpu-artifact-receipts.md#on-linux) for the tools,
+the clone and the check.
 
 ### A5. Intel
 

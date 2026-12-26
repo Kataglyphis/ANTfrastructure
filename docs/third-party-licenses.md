@@ -11,9 +11,7 @@ component below keeps its own terms.
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
 binds the selected Python package version and configured CMake origin before
-checking the original notice hash. The original-text fixture and its source
-metadata move with a reviewed pybind11 pin; this checks one notice's provenance,
-not the complete linked binary's licence closure.
+checking the original notice hash.
 
 ## GCC runtime original texts
 
@@ -31,18 +29,15 @@ builder's existing checksum and optional signature verification. The source arch
 is not shipped by this step. Preserve corresponding sources and modifications
 separately where required.
 
-This stages two original texts, not the complete GCC, static/header or native
-dependency licence closure. Consumers must still associate the selected runtimes,
-carry the texts into their packages and verify the actual finished payloads.
-Fixture and mutation checks do not prove an actual GCC build.
+This stages two original texts, not the licences of everything GCC links. Consumers must
+still carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
 The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
 monorepo checkout. `monorepo/` contains the release's root `LICENSE`, six selected
-subprojects' `COPYING` files, its Rust wrap and static-linking guidance. The texts
-differ; a generic LGPL copy does not replace them.
+subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
 records the native standalone source. Each retains the three root Rust license
@@ -58,14 +53,11 @@ setup. When copying setup, keep both companions and `01-core/source_originals.py
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Reviewed original context files remain
 separate from `working-context/`, which retains the actual build's wrap/manifests.
-This permits existing Cargo workspace exclusions while checking the actual GTK4
-package identity, version and license expression. Updating `GSTREAMER_VERSION` requires
+Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
-The record does not verify a signature, include untracked or complete corresponding
-sources, map every installed binary, or collect all wrapped/native/Cargo licences.
-Use the existing Cargo collector for the actual selected dependency graph and
-verify finished packages separately. Synthetic source controls
-do not establish a rebuilt image, complete licence closure or GPU acceptance.
+The record verifies no signature, holds no complete corresponding source and maps no
+installed binary. Use the Cargo collector for the selected dependency graph, and verify
+the texts in finished packages separately.
 
 ## Transport image source originals into a consumer
 
@@ -91,8 +83,7 @@ All selected inputs are validated before creating the output directory.
 The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
-hub layout. Synthetic tests share the real-Git fixture and cover both producer and
-transport failures; they do not establish a rebuilt image or consumer integration.
+hub layout.
 
 This transport does not authenticate producer records, associate selected binaries
 with source, preserve complete corresponding sources or collect all native and
@@ -112,19 +103,14 @@ The generic byte reader still rejects empty source files by default. Its explici
 unselected allowances refuse. The native binary AppImage wrapper accepts the
 prefix option `--allow-empty-source` for its one selected member. The source-original
 checker emits these permissions only for recorded empty GStreamer `source.patch`
-files; other selected originals must remain nonempty. Missing or changed empty
-members still fail, and child-verifier failures remain fatal with their status.
+files; other selected originals must remain nonempty.
 
 Keep the source-original checker beside its stager, both Python package verifiers
-and their shared native AppImage/platform companions. Synthetic ZIP/TAR/DEB and
-controlled AppImage/Flatpak transports prove selected bytes and failures, not an
-actual application build. The existing conditional Flatpak test also exercises a
-real bundle when both tools are installed. A passed transport or finished-file
-receipt never certifies complete binary, licence or corresponding-source closure.
+and their shared native AppImage/platform companions. A passed receipt never certifies complete binary, licence or corresponding-source closure.
 
 ## Maintaining this list
 
-Everything between the `generated:deps-table` markers is **generated**. The next
+Everything between the `generated:deps-table` markers is generated. The next
 `sync_versions.py --write` undoes a hand edit. The two sections after the end
 marker are hand-written. Sources:
 
@@ -153,6 +139,7 @@ Add one object to the right `subsections[].entries[]` array in `deps.json`:
   "url": "https://github.com/example/libfoo",
   "license": "LGPLv2.1+",                 // free text, for humans
   "spdx": "LGPL-2.1-or-later"             // REQUIRED -- machine-readable
+  // "component": "gstreamer"             // instead of spdx: an id of the native license catalogue
 }
 ```
 
@@ -178,7 +165,7 @@ binary. The gate refuses a copyleft component without one:
 }
 ```
 
-`build_flags` can change the licence: FFmpeg is LGPL by default and **GPLv3** here,
+`build_flags` can change the licence: FFmpeg is LGPL by default and GPLv3 here,
 because this project builds it `--enable-gpl --enable-version3`.
 
 ### If this repo patches it
@@ -258,8 +245,8 @@ Repeated rules extract all selected files in each cabinet together into temporar
 storage. Selected members must be unique, safe MSI file identifiers no larger
 than 16 MiB; ambiguous or aliased entries fail.
 Gzip-compressed notice members such
-as Flutter `NOTICES.Z` are checked after decompression. The test suite plants
-missing, altered, empty and corrupt inputs. This checks only the rules supplied:
+as Flutter `NOTICES.Z` are checked after decompression.
+This checks only the rules supplied:
 it does not discover linked libraries, prove provenance, or establish
 that all legal obligations have been satisfied. Compare an inventory of the actual
 shipped dependencies and their exact source/build provenance before declaring the
@@ -278,9 +265,7 @@ each MSI cabinet once; the arrays must have the same nonzero length.
 The member is an exact ZIP/MSIX/wheel archive path, or an MSI File-table ID; for MSI
 the helper uses `Get-MsiCabinetPattern` to select its embedded cabinet. The verifier streams SHA-256
 and file length, rejects missing, duplicate, aliased or changed members, and does
-not normalize binary bytes. It stages the selected MSI cabinet in temporary disk
-space and requires 7-Zip. This proves equality with the supplied source only; it
-neither proves that source's wheel provenance nor discovers additional files.
+not normalize binary bytes. It requires 7-Zip.
 The standalone `linux/scripts/verify_package_binary.py` accepts repeated exact
 `--require MEMBER=SOURCE` rules for extracted directories, TAR, DEB, ZIP, MSIX,
 wheels, MSI and NSIS setups (installed paths, read as above). MSI rules use `cabinet.cab::file-id`; the selected files must be
@@ -350,9 +335,7 @@ shortest path from the root over the scope's edges
 (`app@1.0.0 -> crate@1.2.0 -> wgpu@0.20.0`). `--max-runtime-packages N` counts what
 live `cargo tree --edges normal` lists for the root, target and feature flags, the
 root and proc macros included and build dependencies not, and fails above N with the
-count; it refuses `--metadata`. The conservative metadata graph holds more than that:
-for OxidANT's `kataglyphis_cxx_bridge` at `398021a` it staged 129 packages on aarch64
-Linux and 130 on x86_64 Linux and Windows, against a normal tree of 55 on all three.
+count; it refuses `--metadata`. The conservative metadata graph holds more than that.
 Neither gate sees native libraries.
 
 The native ONNX Runtime finalizer now copies `LICENSE` and
@@ -378,9 +361,6 @@ ELF bytes. Supply every `--library` inside `--destination`; linked roots/files,
 escaping parents and duplicate destinations refuse before any output. All libraries
 and original texts must first match one wheel. The shell API is
 `stage_ort_wheel_originals BUNDLE`; it retains the separate image plugin untouched.
-It validates a complete same-directory temporary and unchanged input before replacing
-each file. Copy or replacement failure is fatal and cleans unpublished temporaries;
-there is no whole-bundle rollback, concurrent-writer protocol or build authentication.
 A failed bundle remains unaccepted. Re-run strict finished-package checks with
 `--require-unstripped`; this staging operation does not establish GPU inference.
 
@@ -538,10 +518,10 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT |
+| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT; parts Apache 2.0, BSD, MPL-2.0 |
 | oneDNN (libdnnl.so.3 beside the DNNL EP; amd64) | ONNX Runtime cmake/deps.txt | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; LICENSE and THIRD-PARTY-PROGRAMS ship in /usr/local/lib/onnxruntime-cpu/licenses/oneDNN and in the wheel's onnxruntime/licenses/oneDNN |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
-| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT |
+| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
 | Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends) | 2.52.1.261105 | [softwarecenter.qualcomm.com](https://softwarecenter.qualcomm.com/) | Qualcomm AI Runtime Community License (object-code distribution as part of a product only) |
 | ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64) | 2.7.0 | [github.com/onnxruntime/onnxruntime-qnn](https://github.com/onnxruntime/onnxruntime-qnn) | MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses |
@@ -552,12 +532,12 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | SpacemiT's libspert.so.1 0.7.6 (same folder, no published source; riscv64) | — | [github.com/spacemit-com/spine-runtime](https://github.com/spacemit-com/spine-runtime) | MIT, with mimalloc |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64) | 2.17.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Intel NPU user-mode driver and compiler (intel-level-zero-npu, intel-driver-compiler-npu; amd64) | 1.39.1 | [github.com/intel/linux-npu-driver](https://github.com/intel/linux-npu-driver) | MIT (driver); Apache 2.0 (compiler) |
-| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
-| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
-| GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
+| ONNX Runtime plugin EP for AMD GPUs (libmigraphx-ep.so, /usr/local/lib/onnxruntime-ep-amdgpu; the only MIGraphX EP, rocm variant) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in /usr/local/lib/onnxruntime-ep-amdgpu/licenses |
+| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
+| GStreamer Rust plugins (gst-plugins-rs) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
 | librice / rice-proto (webrtcbin2) | v0.4.3 | [github.com/ystreet/librice](https://github.com/ystreet/librice) | Apache 2.0 |
-| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
+| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
 | FFmpeg codec libraries (x264, x265, libvpx, aom, dav1d, SVT-AV1, opus, LAME, vorbis, libass, twolame) | Ubuntu apt | [ffmpeg.org/legal.html](https://ffmpeg.org/legal.html) | GPL / LGPL / various |
 | VVdeC (VVC/H.266 decoder) | v3.3.0 | [github.com/fraunhoferhhi/vvdec](https://github.com/fraunhoferhhi/vvdec) | BSD-3-Clause-Clear |
 | ArmNN (arm64) | v26.12 | [github.com/ARM-software/armnn](https://github.com/ARM-software/armnn) | MIT |
@@ -749,18 +729,18 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ |
-| libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause |
+| GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
+| libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause, ISC |
 | GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) | per wrap files | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ / GPL (x264) / BSD (openh264) |
-| GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0 |
+| GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
 | Rust crates linked into gstrswebrtc.dll and gstrsrtp.dll (gstreamer-rs, gtk-rs-core, tokio, rustls, ring, …) | pinned by gst-plugins-rs's Cargo.lock at the GStreamer tag | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MIT / Apache 2.0 / ISC / BSD / Unicode-3.0 / CDLA-Permissive-2.0 (per crate, 337 crates on 2026-10-05) |
-| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT |
+| ONNX Runtime | v1.31.1 | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | MIT; parts Apache 2.0, BSD, MPL-2.0 |
 | XNNPACK + pthreadpool + FP16 + FXdiv (static in onnxruntime.dll for its XNNPACK EP; amd64) | pinned by ONNX Runtime's cmake/deps.txt | [github.com/google/XNNPACK](https://github.com/google/XNNPACK) | BSD 3-Clause (XNNPACK) + BSD 2-Clause (pthreadpool) + MIT (FP16, FXdiv) |
 | oneDNN (dnnl.dll for the DNNL EP, beside onnxruntime.dll and in the wheel's capi; amd64) | v3.0.1 | [github.com/uxlfoundation/oneDNN](https://github.com/uxlfoundation/oneDNN) | Apache 2.0; its LICENSE and THIRD-PARTY-PROGRAMS (Xbyak and others) ship in %ONNX_ROOT%\licenses\onednn and the wheel's ThirdPartyNotices.txt |
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
-| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT |
-| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0 |
-| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3) |
+| ONNX Runtime GenAI | v0.19.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
+| OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
+| FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
 | LiteRT-LM | 0.20.1 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
 | Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE) | 1.4.0 | [github.com/google/highway](https://github.com/google/highway) | Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken) |
@@ -802,7 +782,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | msgpack-c (header-only, in migraphx.dll) | 3.3.0 | [github.com/msgpack/msgpack-c](https://github.com/msgpack/msgpack-c) | Boost 1.0 (its bundled Boost Predef/Preprocessor too) |
 | SQLite amalgamation (static, in migraphx.dll) | 3500400 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | nlohmann/json (header-only, in migraphx.dll; TheRock's copy) | as shipped in TheRock | [github.com/nlohmann/json](https://github.com/nlohmann/json) | MIT (TheRock ships no licence file for it, so the header's own copyright + SPDX notice is staged instead) |
-| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT; the texts of everything linked into it ship in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
+| ONNX Runtime plugin EP for AMD GPUs (migraphx-ep.dll, C:\runtime\lib\onnxruntime-ep-amdgpu) | 58afd43bc4c2ddc7582712e1d75cbfd4c3bb03fc | [github.com/onnxruntime/onnxruntime-ep-amdgpu](https://github.com/onnxruntime/onnxruntime-ep-amdgpu) | MIT, Apache 2.0, BSD-3-Clause, BSL-1.0; texts in C:\runtime\lib\onnxruntime-ep-amdgpu\licenses |
 | fmt (static, in migraphx-ep.dll) | 12.1.0 | [github.com/fmtlib/fmt](https://github.com/fmtlib/fmt) | MIT |
 | Microsoft GSL (header-only, in migraphx-ep.dll) | 4.2.1 | [github.com/microsoft/GSL](https://github.com/microsoft/GSL) | MIT |
 | range-v3 (header-only, in migraphx-ep.dll) | 0.12.0 | [github.com/ericniebler/range-v3](https://github.com/ericniebler/range-v3) | Boost 1.0 (its LICENSE.txt also carries the libc++ and SGI/HP notices of adapted code) |
@@ -929,21 +909,35 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** 16.2.0
 - Built unmodified from the GNU release tarball. The Runtime Library Exception covers programs COMPILED with GCC; it does not cover shipping GCC itself, which the runtime image does.
 
+### ONNX Runtime — Linux Images
+
+- **Licence:** MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception
+- **Source:** <https://github.com/microsoft/onnxruntime>
+- **Revision:** v1.31.1
+- cmake/deps.txt pins Eigen (MPL-2.0).
+
+### ONNX Runtime GenAI — Linux Images
+
+- **Licence:** MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)
+- **Source:** <https://github.com/microsoft/onnxruntime-genai>
+- **Revision:** v0.19.0
+- UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt.
+
 ### GStreamer — Linux Images
 
-- **Licence:** LGPL-2.0-or-later
+- **Licence:** LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND LGPL-2.0-only AND BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC AND Apache-2.0 AND LicenseRef-Ooura-Bessel
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
 - **Revision:** 1.29.2
 
 ### GStreamer Rust plugins (gst-plugins-rs) — Linux Images
 
-- **Licence:** MPL-2.0
+- **Licence:** MPL-2.0 AND MIT AND Apache-2.0 AND ISC AND CDLA-Permissive-2.0 AND Unicode-3.0 AND Unicode-DFS-2016 AND BSD-2-Clause-Views AND BSD-2-Clause AND BSD-3-Clause
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs>
 - **Revision:** 1.29.2
 
 ### FFmpeg — Linux Images
 
-- **Licence:** GPL-3.0-or-later
+- **Licence:** GPL-3.0-or-later AND IJG-short AND MIT AND ISC AND BSD-2-Clause AND BSD-3-Clause AND BSD-1-Clause AND Zlib AND BSL-1.0 AND LicenseRef-SoX
 - **Source:** <https://git.ffmpeg.org/ffmpeg.git>
 - **Revision:** n9.1
 - **Build configuration:** `--enable-gpl --enable-version3 --enable-libx264 --enable-libx265`
@@ -1106,29 +1100,34 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### GStreamer — Windows Image
 
-- **Licence:** LGPL-2.0-or-later
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer>
-- **Revision:** 1.29.2
+- **Licence, source and revision:** as [GStreamer — Linux Images](#gstreamer--linux-images)
 - **Patches applied:** `windows/scripts/patches/gstreamer/001-ges-commit-rename.patch`
 
 ### GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) — Windows Image
 
 - **Licence:** LGPL-2.0-or-later AND GPL-2.0-or-later AND BSD-2-Clause
 - **Source:** <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/tree/main/subprojects>
-- **Revision:** pinned by the GStreamer release's wrap files
-- x264 is GPL, so its presence is what makes this subproject set copyleft.
+- **Revision:** the release's wrap files
+- x264 is GPL and makes this set copyleft.
 
 ### GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) — Windows Image
 
-- **Licence:** MPL-2.0
-- **Source:** <https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs>
-- **Revision:** 1.29.2
-- Built unmodified from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked).
+- **Licence, source and revision:** as [GStreamer Rust plugins (gst-plugins-rs) — Linux Images](#gstreamer-rust-plugins-gst-plugins-rs--linux-images)
+- Built from the gstreamer-<version> tag (GitHub mirror) by Build-GstreamerFromSource.ps1 phase 8b, with upstream's Cargo.lock (--locked) and the three patches of windows/scripts/patches/gst-plugins-rs.
+
+### ONNX Runtime — Windows Image
+
+- **Licence, source and revision:** as [ONNX Runtime — Linux Images](#onnx-runtime--linux-images)
+- cmake/deps.txt pins Eigen (MPL-2.0).
+
+### ONNX Runtime GenAI — Windows Image
+
+- **Licence, source and revision:** as [ONNX Runtime GenAI — Linux Images](#onnx-runtime-genai--linux-images)
+- UniLib (MPL-2.0) lies in onnxruntime-extensions, pinned in cmake/deps.txt.
 
 ### FFmpeg — Windows Image
 
-- **Licence:** GPL-3.0-or-later
-- **Source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
+- **Licence, source, revision and build configuration:** as [FFmpeg — Linux Images](#ffmpeg--linux-images)
 - **Patches applied:** `windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch`
 
 ### Scoop-installed tools (7-Zip, innounp, LLVM, ninja, NASM, CMake, Vulkan SDK, cppcheck, nano, uv, NuGet, zlib, pkg-config, ripgrep, make, gawk, OpenSSL) — Windows Image
@@ -1238,7 +1237,7 @@ Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
 because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
-The owner approved the wording on 2026-11-23 (CON228): it names the Visual Studio
+The owner approved the wording on 2026-11-23: it names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
 page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
 that meets the "agree to terms" condition. Downloading the runtime at install time

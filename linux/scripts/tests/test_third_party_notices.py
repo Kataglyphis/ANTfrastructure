@@ -90,7 +90,7 @@ class Core(unittest.TestCase):
             root = Path(temporary)
             (root / "empty").write_text("  \n")
             (root / "big").write_bytes(b"x" * 11)
-            (root / "ok").write_text("MIT\n")
+            (root / "ok").write_bytes(b"MIT\n")
             os.symlink(root / "gone", root / "dangling")
             self.assertEqual(core.read_text(root / "ok", "c"), b"MIT\n")
             for name, pattern in (
@@ -172,7 +172,9 @@ class Tree(unittest.TestCase):
         argv = [
             "--manifest", str(self.manifest), "--root", str(root), "--dest", str(root / "licenses"),
             "--platform", platform, "--repo", str(self.repo), "--project", "Demo", "--project-license", "LICENSE",
-            "--versions-env", str(self.env), "--text-root", f"abseil={self.abseil}", *extra,
+            "--versions-env", str(self.env), "--text-root", f"abseil={self.abseil}",
+            # No row here names only an id, so the catalogue must stay unread.
+            "--catalogue", str(self.base / "none.json"), *extra,
         ]
         with unittest.mock.patch("sys.stdout", io.StringIO()):
             return tree.main(argv)
@@ -239,6 +241,57 @@ class Tree(unittest.TestCase):
                 for leftover in root.rglob("*"):
                     if leftover.is_file():
                         leftover.unlink()
+
+    def test_a_component_under_a_gnu_or_mozilla_license_needs_a_source_address(self) -> None:
+        for spdx, owed in (("LGPL-2.1-or-later", True), ("(MPL-2.0 OR MIT)", True), ("GPL-3.0-or-later WITH GCC-exception-3.1", True),
+                           ("Sleepycat", True), ("MIT", False), ("LicenseRef-NotGPL-1", False)):
+            for source in ("", "https://example.org/zlib-1.3.1.tar.gz"):
+                with self.subTest(spdx, source=source):
+                    inventory = json.loads(json.dumps(INVENTORY))
+                    inventory["components"][0].update(spdx=spdx, source=source)
+                    self.write_manifest(inventory)
+                    root, stderr = self.windows_tree(), io.StringIO()
+                    with unittest.mock.patch("sys.stderr", stderr):
+                        self.assertEqual(self.stage(root), int(owed and not source))
+                    if owed and not source:
+                        self.assertIn(f"asks for a source address, but the inventory gives none: zlib ({spdx})", stderr.getvalue())
+
+    def test_a_crate_is_listed_with_the_address_of_its_own_source(self) -> None:
+        rows = [{"name": "serialport", "version": "4.10.1", "license": "MPL-2.0", "source": tree.CRATES_IO, "repository": "https://example.org/repo"},
+                {"name": "forked", "version": "1.0.0", "license": "MPL-2.0", "source": "git+https://example.org/forked?rev=ab12#ab12"}]
+        stager = self.base / "stager.py"
+        stager.write_text(
+            "import json, pathlib, sys\n"
+            "out = pathlib.Path(sys.argv[sys.argv.index('--output-dir') + 1]); out.mkdir()\n"
+            "(out / 'LICENSE').write_text('crate license')\n"
+            f"rows = [dict(row, files=[dict(path='LICENSE')]) for row in {rows!r}]\n"
+            "(out / 'manifest.json').write_text(json.dumps(dict(packages=rows)))\n")
+        root = self.windows_tree()
+        self.assertEqual(self.stage(root, "windows", "--cargo-stager", str(stager), "--cargo-workspace", ".", "--cargo-root-package", "demo",
+                                    "--cargo-target", "t", "--cargo-policy", "p"), 0)
+        notices = (root / "licenses" / "THIRD-PARTY-NOTICES.txt").read_text()
+        self.assertIn("serialport (Rust crate)\n  Version: 4.10.1\n  License: MPL-2.0\n  Homepage: https://example.org/repo\n"
+                      "  Source: https://static.crates.io/crates/serialport/serialport-4.10.1.crate\n", notices)
+        self.assertIn("  Source: git+https://example.org/forked?rev=ab12#ab12\n", notices)
+
+    def test_a_distribution_package_is_listed_with_its_source_package(self) -> None:
+        stager = tree.Stager.__new__(tree.Stager)
+        stager.components, stager.common_licenses = {}, set()
+        stager.root = self.base
+        stager.dest = self.base / "licenses"
+        stager.args = types.SimpleNamespace(dpkg_query="dpkg-query", doc_root=self.base / "doc")
+        for package in ("libass9", "old", "none"):
+            (self.base / "doc" / package).mkdir(parents=True)
+            (self.base / "doc" / package / "copyright").write_text("ISC\n")
+        answers = {"libass9": "1:0.17.4-2 libass 1:0.17.4-2", "old": "1.0", "none": ""}
+        run = lambda command, **_: types.SimpleNamespace(returncode=0, stdout=answers[command[-1]])
+        with unittest.mock.patch.object(tree.subprocess, "run", run):
+            listed = stager.deb_component("libass9")
+            old = stager.deb_component("old")
+            with self.assertRaisesRegex(tree.NoticeError, "^none: dpkg-query has no version$"):
+                stager.deb_component("none")
+        self.assertEqual((old.version, old.source), ("1.0", "the distribution's old source package"))
+        self.assertEqual((listed.version, listed.source), ("1:0.17.4-2", "https://launchpad.net/ubuntu/+source/libass/1:0.17.4-2"))
 
     def test_linux_tree_finds_elf_by_magic_and_skips_links_and_scripts(self) -> None:
         root = self.base / "lin"

@@ -1,0 +1,186 @@
+[
+ {
+  "id": "workflow-lint.gpu-candidate-name",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    if not CANDIDATE.fullmatch(call.candidate or \"\"):\n",
+  "replace": "    if not call.candidate:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "the clean host or the hand command finds no candidate under another name, hours after the build"
+ },
+ {
+  "id": "workflow-lint.gpu-release-name",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "taken = ships_as(text, releases) if key.casefold().endswith(\"name\") else \"\"",
+  "replace": "taken = \"\"",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a job that uploads a package under a release's name ships it without a check on a GPU"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-beside-candidate",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": " or (upload and beside and not kept_out(text))",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a build that uploads linux-packages beside its candidate ships unproven bytes, because a release collects by file type"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-in-a-composite-action",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "candidates[call.rel] or call.uses in actions}",
+  "replace": "candidates[call.rel]}",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a build may move its candidate step into an action of its own and keep another upload"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-any-case",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "(?:/merge)?@.*\", re.IGNORECASE)",
+  "replace": "(?:/merge)?@.*\")",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "GitHub runs Actions/Upload-Artifact as well, so the rule must know it"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-default-name",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "given = {\"name\": \"artifact\", **given}",
+  "replace": "given = dict(given)",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "an upload without a name is called artifact, and a release takes it"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-every-choice",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "any(all(any(word in text",
+  "replace": "any(any(any(word in text",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "one of two names without the word is enough to ship"
+ },
+ {
+  "id": "workflow-lint.gpu-upload-overwrite",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "text != \"false\":",
+  "replace": "False:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a receipt names one upload, and a second one under its name would replace it"
+ },
+ {
+  "id": "workflow-lint.gpu-composite-action",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "doc.get(\"jobs\", ({}, 0))[0].items()",
+  "replace": "doc[\"jobs\"][0].items()",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a composite action has no jobs, and the whole lint stopped there without a finding"
+ },
+ {
+  "id": "workflow-lint.gpu-release-needs",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    if promotion not in needs:\n",
+  "replace": "    if False:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a release that does not wait for the promotion ships without its GPU packages"
+ },
+ {
+  "id": "workflow-lint.gpu-release-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "if f\"{result}'success'\" not in terms:",
+  "replace": "if result not in plain:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a condition of its own lets a release go on after a failed promotion"
+ },
+ {
+  "id": "workflow-lint.gpu-release-every-need",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "for need, result in results.items():",
+  "replace": "for need, result in [(promotion, results[promotion])]:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "with !cancelled() a lane that the condition forgets can fail, and the release goes on"
+ },
+ {
+  "id": "workflow-lint.gpu-release-loose-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    if loose := re.search(",
+  "replace": "    if loose := re.fullmatch(",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "an or, a not or always() lets the release go on without its GPU packages"
+ },
+ {
+  "id": "workflow-lint.gpu-release-default-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "return  # GitHub then asks",
+  "replace": "pass  # GitHub then asks",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "without a status function GitHub asks for every need itself, so a plain if: is right"
+ },
+ {
+  "id": "workflow-lint.gpu-release-own-condition",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "entry(root / call.rel, job[\"if\"][1])",
+  "replace": "(root / call.rel).read_text(encoding=\"utf-8\")",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "another job's condition with the same words says nothing about the release"
+ },
+ {
+  "id": "workflow-lint.gpu-release-any-stage",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "call.given.get(\"stage\") != \"check\"",
+  "replace": "call.given.get(\"stage\") == \"publish\"",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a stage that an expression names publishes too"
+ },
+ {
+  "id": "workflow-lint.gpu-release-of-its-own",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "            if OWN_RELEASE.search(text):\n",
+  "replace": "            if False:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a job with gh release create waits for no receipt"
+ },
+ {
+  "id": "workflow-lint.gpu-receipt-inputs",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "    if filing != [wanted]:\n",
+  "replace": "    if not filing:\n",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "a dropped input loses the results that the owner's check found"
+ },
+ {
+  "id": "workflow-lint.gpu-scripts",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "and not (root / word).is_file():",
+  "replace": "and False:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "the owner would find out on their own machine that the check is missing"
+ },
+ {
+  "id": "workflow-lint.gpu-groups",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "\"github.ref\", \"matrix.variant\")",
+  "replace": "\"github.ref\")",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py",
+  "why": "two variants in one group cancel each other, and the candidate of the first never appears"
+ },
+ {
+  "id": "workflow-lint.gpu-sources",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "if SOURCES.fullmatch(",
+  "replace": "if SOURCES.search(",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py RuleTests.test_the_sources_that_a_licence_wants_may_have_a_name_that_ships",
+  "why": "an upload of the sources could take the packages along, under a name that a release collects"
+ },
+ {
+  "id": "workflow-lint.gpu-pinned-hub",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "for what in config.lacking(root, packages.hub)]",
+  "replace": "for what in config.lacking(root, packages.hub) if not what]",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py RuleTests.test_the_pinned_hub_has_what_the_repository_calls",
+  "why": "a pull request with a wrong pin would be green, and its GPU build would not even start"
+ },
+ {
+  "id": "workflow-lint.gpu-clean-host-texts",
+  "target": "linux/scripts/workflow_gpu_checks.py",
+  "find": "if call.hub == \"clean-host.yml\" and not clean_host:",
+  "replace": "if call.hub == \"clean-host.yml\" and not call.candidate:",
+  "test": "python3 shared/python/tests/test_workflow_gpu_packages.py RuleTests.test_the_package_list_says_what_the_clean_host_must_start",
+  "why": "nobody would notice when the commands for the clean host stop checking the packages"
+ }
+]

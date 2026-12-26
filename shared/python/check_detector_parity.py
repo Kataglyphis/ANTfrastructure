@@ -153,6 +153,11 @@ def check_parity(
     return work
 
 
+def results_folder() -> Path:
+    """Where a check leaves its results: the job's temporary folder, or the evidence of a run by hand."""
+    return Path(os.environ.get("RUNNER_TEMP") or os.environ.get("GPU_EVIDENCE_DIR") or tempfile.gettempdir())
+
+
 def new_work(prefix: str, temp_root: Path) -> Path:
     """A fresh directory for one parity run's outputs and profiles."""
     return Path(tempfile.mkdtemp(prefix=prefix, dir=temp_root))
@@ -192,9 +197,8 @@ def main(product: Product, repo: Path, argv: list[str] | None = None) -> int:
     parser.add_argument("--directml-index", default="0")
     args = parser.parse_args(argv)
     try:
-        temp_root = Path(os.environ["RUNNER_TEMP"])
-        work = check_package(product, args.stage, args.device, args.directml_index, repo, temp_root)
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        work = check_package(product, args.stage, args.device, args.directml_index, repo, results_folder())
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Windows detector parity failed: {error}\n")
     print(f"Windows detector parity of the extracted package passed; profiles: {work}")
     return 0
