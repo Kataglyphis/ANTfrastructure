@@ -115,8 +115,8 @@ function Get-OpencvBaseCmakeArgs {
         '-DCMAKE_POLICY_DEFAULT_CMP0177=NEW',
         '-DCMAKE_CXX_STANDARD=17',
         "-DCMAKE_C_FLAGS:STRING=$simdFlags",
-        # /FIcstring, as CL parses `-include`'s second word as a file; patch 001 strips -W* before nvcc's cl.exe host.
-        "-DCMAKE_CXX_FLAGS:STRING=/FIcstring $(Get-WarningNoiseSuppressionFlags) $simdFlags",
+        # Patch 001 strips -W* before nvcc's cl.exe host.
+        "-DCMAKE_CXX_FLAGS:STRING=$(Get-WarningNoiseSuppressionFlags) $simdFlags",
         '-DBUILD_TESTS=OFF', '-DBUILD_PERF_TESTS=OFF', '-DBUILD_EXAMPLES=OFF',
                              # BUILD_opencv_world=OFF: avoids FFmpeg/ONNX importing issues
                              '-DBUILD_opencv_world=OFF',

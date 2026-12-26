@@ -41,13 +41,12 @@ diff --git a/cmake/OpenCVDetectCUDAUtils.cmake b/cmake/OpenCVDetectCUDAUtils.cma
 index 508ec79..b3b2e1b 100644
 --- a/cmake/OpenCVDetectCUDAUtils.cmake
 +++ b/cmake/OpenCVDetectCUDAUtils.cmake
-@@ -334,6 +334,13 @@ macro(ocv_cuda_filter_options)
+@@ -334,6 +334,12 @@ macro(ocv_cuda_filter_options)
    foreach(var CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_RELEASE CMAKE_CXX_FLAGS_DEBUG)
      set(${var}_backup_in_cuda_compile_ "${${var}}")
  
 +    # PATCHED (clang-cl): nvcc uses cl.exe host; strip clang-cl-only flags
 +    string(REGEX REPLACE "/clang:[^ ]*" "" ${var} "${${var}}")
-+    string(REGEX REPLACE "/FI[^ ]*" "" ${var} "${${var}}")
 +    string(REGEX REPLACE "-Xclang[ ]+[^ ]+" "" ${var} "${${var}}")
 +    string(REPLACE "-fopenmp" "" ${var} "${${var}}")
 +    string(REGEX REPLACE "-W[^ ]*" "" ${var} "${${var}}")

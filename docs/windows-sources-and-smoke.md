@@ -67,8 +67,7 @@ postconditions, without building OpenCV or proving compiler behavior.
 4. **Single-file regex edits on aggressively-changing generated-as-schema upstream files**: none
    left (checked). The last one, an inline removal of OpenCV's
    `add_extra_compiler_option(-include cstring)` from `cmake/OpenCVCompilerOptions.cmake`, is gone;
-   no build script edits that file. `Build-OpencvFromSource.ps1` passes `/FIcstring` in
-   `CMAKE_CXX_FLAGS` on the configure line instead.
+   no build script edits that file, and OpenCV builds without the forced header.
 
 5. **OpenCV CMake hooks, not patches.** `windows/scripts/patches/opencv/cmake-hooks/` holds files
    OpenCV itself includes through `OPENCV_CMAKE_HOOKS_DIR`, one `<HOOK_NAME>.cmake` per hook. OpenCV

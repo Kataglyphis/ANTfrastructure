@@ -158,13 +158,12 @@
   "group": "windows-opencv",
   "lane": "windows",
   "repo": "opencv/opencv",
-  "change": "`/FIcstring` and `/D_USE_MATH_DEFINES` on the configure line",
+  "change": "`/D_USE_MATH_DEFINES` on the arm64 configure line",
   "paths": [
-   "windows/scripts/build/Build-OpencvFromSource.ps1::/FIcstring",
    "windows/scripts/build/Build-OpencvFromSource.ps1::_USE_MATH_DEFINES"
   ],
   "class": "workaround",
-  "importance": "carotene misses `M_PI` and sources miss `<cstring>`",
+  "importance": "carotene misses `M_PI`",
   "status": {
    "state": "wont-file",
    "refs": []

@@ -49,6 +49,7 @@ A second pass over the register removed what has no effect at our pins:
   (`PYTHONHTTPSVERIFY`, which Python 3 ignores) and WM36 (awk and wildcard rules FFmpeg 9.1 no longer has).
 - CUDA's `nv/target` and `crt/host_config.h` stubs (part of WH15): 13.5 ships both. A missing header now stops the install.
 - llama.cpp's `vfwmadot` patch (145): the refreshed patch 143 encodes the instruction itself, to the same bytes.
+- OpenCV's `/FIcstring` (half of WN8): 5.1.0 with contrib builds without it. The CUDA modules still need an image build as proof.
 - The review read every record against upstream. 57 records got a new reason, status or next step.
 
 ## 2026-12-25 — The patch register matches upstream again
