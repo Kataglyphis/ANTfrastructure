@@ -170,8 +170,8 @@
  {
   "id": "python.compile-cache.ft-wheel-scope",
   "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
-  "find": "  python_ci_cached_command uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
-  "replace": "  uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
+  "find": "  python_ci_cached_command uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" \"${BINARY_SOURCE_ARGS[@]}\" || err \"the free-threaded build failed\"",
+  "replace": "  uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" \"${BINARY_SOURCE_ARGS[@]}\" || err \"the free-threaded build failed\"",
   "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
   "why": "Every selected wheel-building branch retains compiler-cache transport."
  },

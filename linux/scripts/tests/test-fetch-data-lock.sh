@@ -126,8 +126,13 @@ t_assert_eq 2 "$(t_rc "${PY}" -I "${FETCH}" --lock "${w}/no.lock")"
 t_case "a refused request is closed at each attempt, so no caller's test sees a leaked response"
 _rc=0
 _out="$("${PY}" - "${FETCH}" "${w}" 2>&1 <<'PY_CASE'
-import io, runpy, sys, urllib.error, urllib.request
+import io
+import runpy
+import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
+
 tool = runpy.run_path(sys.argv[1])
 bodies, answers = [], []
 def refuse(url, timeout):
