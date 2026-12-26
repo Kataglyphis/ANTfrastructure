@@ -34,12 +34,6 @@ def sdk_pin_block(compile_sdk: str, build_tools: str, ndk: str, cmake: str) -> s
     """Every Android subproject on the image's SDK parts, above evaluationDependsOn so plugins get it too."""
     return (
         "subprojects {\n"
-        # serious_python's downloads revalidate an ETag on every build, so a seeded file still needs the network.
-        "    tasks.configureEach {\n"
-        '        if (name.startsWith("downloadDistArchive_") || name.startsWith("downloadDartBridge_")) {\n'
-        "            onlyIf { outputs.files.files.any { f -> !f.exists() } }\n"
-        "        }\n"
-        "    }\n"
         "    afterEvaluate {\n"
         '        extensions.findByName("android")?.let { ext ->\n'
         "            val android = ext as com.android.build.gradle.BaseExtension\n"

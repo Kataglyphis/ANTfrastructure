@@ -531,7 +531,7 @@ function Get-IreeFreeThreadedTwinPackage {
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
-$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.14.0'
+$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.15.0'
 
 function Get-IreePythonCmakeArgs {
     param([Parameter(Mandatory)]$Plan, [bool]$Cross, [Parameter(Mandatory)]$BuildPython)

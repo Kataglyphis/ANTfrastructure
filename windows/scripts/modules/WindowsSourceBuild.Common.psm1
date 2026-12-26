@@ -2355,6 +2355,7 @@ function Get-LlvmSourceSha256 {
         '23.1.3' = 'c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34'
         '23.1.5' = 'fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e'
         '23.1.7' = 'dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c'
+        '23.1.8' = '3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433'
     }
     if ($env:LLVM_WINDOWS_SRC_SHA256) { $pins[$Version] = $env:LLVM_WINDOWS_SRC_SHA256 }
     if (-not $pins.ContainsKey($Version)) {

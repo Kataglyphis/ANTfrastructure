@@ -27,9 +27,8 @@ HailoRT, Arm NN, LiteRT, PyTorch and IREE are on [the ML libraries page](upstrea
 | [93](#90-to-94-deepstream) | NVIDIA/DeepStream | NVCC_CFLAGS gives nvvideotestsrc the GStreamer includes | `linux/scripts/05-frameworks/deepstream.sh::NVCC_CFLAGS` | workaround | gst-nvvideotestsrc misses GStreamer headers outside /usr/include | filed; [NVIDIA/DeepStream#173](https://github.com/NVIDIA/DeepStream/issues/173) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release using pkg-config there | wait for NVIDIA's own PR; the fix is in their internal review |
 | [94](#90-to-94-deepstream) | NVIDIA/DeepStream | the new nvstreammux is selected | `linux/Dockerfile.package::USE_NEW_NVSTREAMMUX` | workaround | the legacy mux reads unmapped buffer data, NULL from GStreamer 1.28 | filed; [NVIDIA/DeepStream#171](https://github.com/NVIDIA/DeepStream/issues/171) open; PRs are for collaborators only; the fix branch is on our fork | DEEPSTREAM_VERSION at a release fixing the legacy mux | wait for a maintainer |
 | [95](#95-mesa-lavapipes-bvh-sort-needs-8-lane-subgroups) | mesa/mesa | llvmpipe vector width forced to 256 bits | `linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH=256` | workaround | lavapipe's BVH sort breaks with 4-lane llvmpipe on arm64 and riscv64 | fixed-upstream; [https://gitlab.freedesktop.org/mesa/mesa/-/commit/ebcfbe60](https://gitlab.freedesktop.org/mesa/mesa/-/commit/ebcfbe60) merged; in Mesa 26.3 | n/a: the image takes Ubuntu's Mesa, not a pin of ours | drop when Ubuntu ships Mesa 26.3 |
-| [96](#96-to-98-flet-and-python-build-standalone) | flet-dev/serious-python | Flet download tasks run only when outputs are missing | `linux/scripts/06-packaging/flet-build-toolchain.py::downloadDistArchive_` | policy | an offline build tries to revalidate its archives online | wont-file; the ETag check is intended | FLET_BUILD_VERSION 1.2.0, through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` | switch to the two variables at that bump |
-| [97](#96-to-98-flet-and-python-build-standalone) | flet-dev/flet | Flet's tool pins replaced; pub get runs offline | `linux/scripts/06-packaging/flet-build-shim.py::offline_first_run` | policy | Flet fetches its own Flutter and JDK and resolves packages online | wont-file | n/a: offline policy; the JDK override goes at Flet 1.2.0 | keep local; an offline flag is an optional request |
-| [98](#96-to-98-flet-and-python-build-standalone) | astral-sh/python-build-standalone | Tcl and Tk build-host run paths scrubbed | `linux/scripts/06-packaging/python-app-bundle.sh::python-relocate.py" scrub`, `linux/scripts/06-packaging/python-relocate.py::def scrub` | workaround | Tcl and Tk carry the build host's /tools/deps/lib as RUNPATH | filed; [astral-sh/python-build-standalone#805](https://github.com/astral-sh/python-build-standalone/issues/805) open | n/a: uv picks the standalone build; drop when #805 ships | watch #805 |
+| [97](#97-and-98-flet-and-python-build-standalone) | flet-dev/flet | Flet's Flutter and SDK pins replaced; pub get runs offline | `linux/scripts/06-packaging/flet-build-shim.py::offline_first_run` | policy | Flet fetches its own Flutter and SDK packages and resolves packages online | wont-file | n/a: offline policy | keep local; an offline flag is an optional request |
+| [98](#97-and-98-flet-and-python-build-standalone) | astral-sh/python-build-standalone | Tcl and Tk build-host run paths scrubbed | `linux/scripts/06-packaging/python-app-bundle.sh::python-relocate.py" scrub`, `linux/scripts/06-packaging/python-relocate.py::def scrub` | workaround | Tcl and Tk carry the build host's /tools/deps/lib as RUNPATH | filed; [astral-sh/python-build-standalone#805](https://github.com/astral-sh/python-build-standalone/issues/805) open | n/a: uv picks the standalone build; drop when #805 ships | watch #805 |
 
 <!-- generated:patch-register.linux-media:end -->
 
@@ -138,15 +137,9 @@ Checked upstream: vvdec defaults to `-Werror` and no issue covers GCC 16 or RVV.
 assumes 8 lanes and llvmpipe has 4 on arm64 and riscv64. Mesa ebcfbe60 deletes that sort; 26.3 carries
 it. The image's Mesa is Ubuntu's, so the line goes when Ubuntu ships 26.3. Entry 29 is its side effect.
 
-## 96 to 98. Flet and python-build-standalone
+## 97 and 98. Flet and python-build-standalone
 
-- 96. The Flet template patch adds `onlyIf` to `downloadDistArchive_` and `downloadDartBridge_`,
-  because serious_python revalidates its download on every build. Checked upstream: the ETag check is
-  on purpose, so republished tarballs arrive, and the download plugin skips it under `--offline`. Ours
-  is an offline special case
-  ([serious-python#208](https://github.com/flet-dev/serious-python/pull/208),
-  [gradle-download-task#33](https://github.com/michel-kraemer/gradle-download-task/issues/33)).
-- 97. `flet-build-shim.py` replaces Flet's fixed Flutter, JDK and API pins and forces an offline
+- 97. `flet-build-shim.py` replaces Flet's fixed Flutter and API pins and forces an offline
   `pub get`: our offline policy.
 - 98. `python-app-bundle.sh` scrubs the `/tools/deps/lib` run path from Tcl and Tk.
   astral-sh/python-build-standalone#805 tracks it and is open.

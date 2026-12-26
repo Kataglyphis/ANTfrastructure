@@ -27,6 +27,14 @@
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
 - It counts a named tag of our own published image as nothing to look up. A malformed version of it stays a finding.
+- Every pin with a newer release moves. The larger ones: LLVM 23.1.8, ONNX Runtime 1.32.0, GenAI 0.20.0, PyTorch 2.16.0,
+  OpenVINO 2026.5.1, IREE 3.15.0, CUDA 13.5.1, DeepStream 9.2.0, QNN 2.53.0, Vulkan 1.4.370.0, Rust 1.101.0, Flutter 3.50.4,
+  Flet 1.2.0, Python 3.15.3, Node 26.15.1, CMake 4.5.2, uv 0.14.0, Renovate 45.54.6. No image is built with them yet.
+- Held: `PYTORCH_CUDA_INDEX` at cu134 (OrchestrANT's extra names it), DeepStream's SBSA image at 9.1 (NVIDIA has no 9.2 one),
+  protoc and protobuf (LiteRT-LM's), and the AMD GPU plugin's commit (the measured one).
+- Two patches go: WO17 (ONNX Runtime 1.32.0 brings an onnx whose `ScopedHandle` clang-cl compiles) and 96 (serious_python takes
+  the seeded files through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST`). Entry 97 loses its JDK override,
+  because Flet 1.2.0 wants the image's JDK 21.
 
 ## 2026-12-25 — sccache 0.23.0, with three small emcc patches
 

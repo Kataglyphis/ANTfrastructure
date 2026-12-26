@@ -11,13 +11,12 @@ from typing import Any
 
 import flet.version  # ty: ignore[import-not-found]
 from flet_cli.commands import build_base  # ty: ignore[import-not-found]
-from flet_cli.utils import android_sdk, jdk  # ty: ignore[import-not-found]
+from flet_cli.utils import android_sdk  # ty: ignore[import-not-found]
 
 
 def apply(config: dict[str, str]) -> None:
-    """Flet pins a Flutter minor, JDK 17 and API 35 exactly; the image ships its own, so each check names those."""
+    """Flet pins a Flutter minor and API 35 exactly; the image ships its own, so each check names those."""
     flet.version.flutter_version = config["flutter_version"]
-    jdk.JDK_MAJOR_VER = int(config["jdk_major"])
     android_sdk.MINIMAL_PACKAGES[:] = [
         "platform-tools",
         f"platforms;android-{config['compile_sdk']}",
@@ -27,6 +26,10 @@ def apply(config: dict[str, str]) -> None:
     if wheels and os.path.isdir(wheels):
         # serious_python's pip finds the warm build's Android wheels here when PyPI is out of reach.
         os.environ.setdefault("PIP_FIND_LINKS", wheels)
+    for name, folder in (("SERIOUS_PYTHON_BUILD_DIST", "python_dist"), ("SERIOUS_PYTHON_DART_BRIDGE_DIST", "bridge_dist")):
+        # serious_python revalidates its downloads on every build; with these it takes the seeded files instead.
+        if os.path.isdir(config.get(folder, "")):
+            os.environ.setdefault(name, config[folder])
 
 
 _run = build_base.BaseBuildCommand.run

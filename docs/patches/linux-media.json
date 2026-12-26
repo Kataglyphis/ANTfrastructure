@@ -198,7 +198,16 @@
   "importance": "the registry scan unloads a helper and crashes the next plugin",
   "status": {
    "state": "fixed-upstream",
-   "refs": [{"ref": "NVIDIA/DeepStream#117", "upstream": "merged"}, {"ref": "NVIDIA/DeepStream#175", "upstream": "closed"}]
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#117",
+     "upstream": "merged"
+    },
+    {
+     "ref": "NVIDIA/DeepStream#175",
+     "upstream": "closed"
+    }
+   ]
   },
   "retired_by": "DEEPSTREAM_VERSION at the first release with NVIDIA/DeepStream#117",
   "next": "drop after the bump",
@@ -288,46 +297,24 @@
   ]
  },
  {
-  "id": "96",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "flet-dev/serious-python",
-  "change": "Flet download tasks run only when outputs are missing",
-  "paths": [
-   "linux/scripts/06-packaging/flet-build-toolchain.py::downloadDistArchive_"
-  ],
-  "class": "policy",
-  "importance": "an offline build tries to revalidate its archives online",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "the ETag check is intended"
-  },
-  "retired_by": "FLET_BUILD_VERSION 1.2.0, through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST`",
-  "next": "switch to the two variables at that bump",
-  "evidence": [
-   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
-  ]
- },
- {
   "id": "97",
   "group": "linux-media",
   "lane": "linux",
   "repo": "flet-dev/flet",
-  "change": "Flet's tool pins replaced; pub get runs offline",
+  "change": "Flet's Flutter and SDK pins replaced; pub get runs offline",
   "paths": [
    "linux/scripts/06-packaging/flet-build-shim.py::offline_first_run"
   ],
   "class": "policy",
-  "importance": "Flet fetches its own Flutter and JDK and resolves packages online",
+  "importance": "Flet fetches its own Flutter and SDK packages and resolves packages online",
   "status": {
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: offline policy; the JDK override goes at Flet 1.2.0",
+  "retired_by": "n/a: offline policy",
   "next": "keep local; an offline flag is an optional request",
   "evidence": [
-   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
+   "docs/upstream-patches-media.md#97-and-98-flet-and-python-build-standalone"
   ]
  },
  {
@@ -354,7 +341,7 @@
   "retired_by": "n/a: uv picks the standalone build; drop when #805 ships",
   "next": "watch #805",
   "evidence": [
-   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
+   "docs/upstream-patches-media.md#97-and-98-flet-and-python-build-standalone"
   ]
  }
 ]

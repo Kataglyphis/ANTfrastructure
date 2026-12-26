@@ -105,7 +105,7 @@ FROM common AS media-tvm-env
 
 ARG TVM_REF=v0.27.0
 ARG TVM_COMMIT=4d0ac168c78c1e20bf05a6ec5926760bb1c52b05
-ARG IREE_VERSION=v3.14.0
+ARG IREE_VERSION=v3.15.0
 # media-core-built-ffmpeg declares the same pin: the fan-in refuses a Python distribution at two versions.
 ARG PY_CYTHON_VERSION=3.3.2
 
@@ -116,21 +116,21 @@ ENV TVM_REF="${TVM_REF}" `
 
 # Each compile stage declares only its own version keys; ENV so CUDA_ARCHITECTURES/PYTHON_VERSION reach the downstream stages.
 FROM common AS media-core-built-onnx
-ARG ONNXRUNTIME_VERSION=v1.31.1
+ARG ONNXRUNTIME_VERSION=v1.32.0
 ARG ONNXRUNTIME_WINDOWS_SOURCE_COMMIT
 ARG CUDA_ARCHITECTURES="75;86;87;89;120"
-ARG PYTHON_VERSION=3.15.2
+ARG PYTHON_VERSION=3.15.3
 # Declared in every stage that mounts windows/qnn-sdk, or that stage extracts the zip unverified; empty = no EP.
-ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
+ARG QNN_SDK_ZIP_SHA256="8984f54e1404afc04678dabb6cf4ee04d983143753061889da831f7ebadba580"
 # The Community zip Resolve-QnnSdk fetches into the qnn-sdk cache mount when windows/qnn-sdk holds no zip; empty = no fetch.
-ARG QNN_SDK_VERSION="2.52.1.261105"
+ARG QNN_SDK_VERSION="2.53.0.261127"
 # Qualcomm's QNN plugin EP fork, built after ORT in this RUN (Build-OrtQnnEpFromSource.ps1).
-ARG ORT_QNN_EP_VERSION="2.7.0"
-ARG ORT_QNN_EP_SOURCE_SHA256="c389a1ea8aa0009b4781525c9168bd8d3d30ef21ca21e422206a46431981d8a3"
+ARG ORT_QNN_EP_VERSION="2.9.0"
+ARG ORT_QNN_EP_SOURCE_SHA256="cee2b58bd30382db5db3ac794253bb10bd212677d3c637233438d53e7c045d15"
 ARG ORT_QNN_EP_CORE_COMMIT
 # The TensorRT plugin EP and its four FetchContent seeds, built after ORT in this RUN (Build-OrtTensorRtEpFromSource.ps1).
-ARG ORT_TENSORRT_EP_COMMIT="6403f3cefe22c78313df90eca6b01fde54afa1ed"
-ARG ORT_TENSORRT_EP_SOURCE_SHA256="42087b512d6823cad1c81679f7e25e19a2fcecaccfb2109eba39261f1d686be4"
+ARG ORT_TENSORRT_EP_COMMIT="8b41c41d6d40fbfff475048c787aa98820237f2a"
+ARG ORT_TENSORRT_EP_SOURCE_SHA256="3ae8de2fe57051ad6d4c72ac79ddfd84de2f7c40bc7b2a59cf5f389b50b8dec0"
 ARG ORT_TENSORRT_EP_PROTOBUF_VERSION="21.12"
 ARG ORT_TENSORRT_EP_PROTOBUF_SHA256="22fdaf641b31655d4b2297f9981fa5203b2866f8332d3c6333f6b0107bb320de"
 ARG ORT_TENSORRT_EP_ONNX_COMMIT="e709452ef2bbc1d113faf678c24e6d3467696e83"
@@ -218,7 +218,7 @@ ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}
 # FFmpeg's keys live here, so a bump never re-runs the ONNX stage.
 ARG FFMPEG_VERSION=n9.1
 ARG FFMPEG_SHA256=323e137b4e43ea88e7dd545105b7d48cdf76ff268633417a496aa297e1549cee
-ARG PYAV_VERSION=19.0.2
+ARG PYAV_VERSION=19.1.0
 # media-tvm-env declares the same pin: the fan-in refuses a Python distribution at two versions.
 ARG PY_CYTHON_VERSION=3.3.2
 ARG NV_CODEC_HEADERS_REF=n13.1.15.0
@@ -232,8 +232,8 @@ ARG X264_MESON_BRANCH=164.3108-meson
 ARG X264_MESON_COMMIT=ecc833a37945073a779b42b1a9f20c4454a62fbb
 ARG X265_VERSION=4.2
 ARG X265_SHA256=40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210
-ARG LIBVPL_VERSION=2.17.0
-ARG LIBVPL_SHA256=4de3e2faf1e8307fb282e4a43f443191810f6a6b0a484fffa7995ba1c814c6ec
+ARG LIBVPL_VERSION=2.18.0
+ARG LIBVPL_SHA256=94c7cec85c81564f5d3c2f0226dfd74c72cdcc35ab881a4b143d27ec6c2028be
 ENV FFMPEG_VERSION="${FFMPEG_VERSION}" `
     FFMPEG_SHA256="${FFMPEG_SHA256}" `
     PYAV_VERSION="${PYAV_VERSION}" `
@@ -352,7 +352,7 @@ ARG FRESH_RUN_ID
 ARG WINDOWS_TARGET_ARCH=amd64
 ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}
 # The genai key lives here, so a GenAI bump re-runs this stage alone.
-ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
+ARG ONNXRUNTIME_GENAI_VERSION=v0.20.0
 ARG ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT
 ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT="${ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT}"
@@ -360,9 +360,9 @@ ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
 ARG ONNXRUNTIME_GENAI_MIRROR_REPO
 ARG ONNXRUNTIME_EXTENSIONS_MIRROR_REPO
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
+ARG QNN_SDK_ZIP_SHA256="8984f54e1404afc04678dabb6cf4ee04d983143753061889da831f7ebadba580"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.52.1.261105"
+ARG QNN_SDK_VERSION="2.53.0.261127"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -394,9 +394,9 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
 # Direct module files avoid unreadable cached views without widening the closure.
 FROM media-litert-env AS media-litert-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
+ARG QNN_SDK_ZIP_SHA256="8984f54e1404afc04678dabb6cf4ee04d983143753061889da831f7ebadba580"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.52.1.261105"
+ARG QNN_SDK_VERSION="2.53.0.261127"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
@@ -458,9 +458,9 @@ RUN --mount=type=cache,target=C:\bzl-repo-cache,id=bazel-litertlm-winamd64,shari
 # tvm: direct solve, same mount pattern.
 FROM media-tvm-env AS media-tvm-built
 # Every stage that mounts windows/qnn-sdk declares this, or Resolve-QnnSdk extracts unverified.
-ARG QNN_SDK_ZIP_SHA256="093638dfffc0dc55a82ae253100f88f6b0c0d91f5d507e75145a7e5aff8e1ce0"
+ARG QNN_SDK_ZIP_SHA256="8984f54e1404afc04678dabb6cf4ee04d983143753061889da831f7ebadba580"
 ENV QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256}"
-ARG QNN_SDK_VERSION="2.52.1.261105"
+ARG QNN_SDK_VERSION="2.53.0.261127"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # ARG only, no ENV: Build-TvmFromSource.ps1 reads it at RUN time and nothing downstream should.
 ARG TVM_ROCM=0
