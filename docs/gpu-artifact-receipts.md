@@ -410,8 +410,8 @@ or OmniAccelerANT's `Build-Windows.ps1 -OrtProvider cuda|directml`.
 
 ### On Linux
 
-Run AMD natively: under WSL an RX 9070 XT hangs at its first HIP copy (BACKLOG CON202). NVIDIA may run in a
-container under WSL. These scripts run the finished packages on the CPU and the GPU. Only self-hosted jobs call them, and no such runner exists yet.
+Both vendors may run natively or in a container under WSL. AMD needs an image with
+[the rebuilt librocdxg](linux-amd-wsl.md#the-rebuilt-librocdxg) there. These scripts run the finished packages on the CPU and the GPU. Only self-hosted jobs call them, and no such runner exists yet.
 
 The machine needs the vendor's driver and the user-space runtime the packages load from the host
 (on AMD: TheRock's HIP and MIGraphX at the image's pins, set up in

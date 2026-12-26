@@ -50,6 +50,8 @@
 03-media/build/migraphx/stage-backend-install.py|03-media/build/migraphx/stage-backend-install.py
 03-media/build/migraphx/verify-source-ck.sh|03-media/build/migraphx/verify-source-ck.sh
 03-media/build/migraphx/verify-source-rocmlir.sh|03-media/build/migraphx/verify-source-rocmlir.sh
+03-media/build/rocdxg/build-image.sh|03-media/build/rocdxg/build-image.sh
+03-media/build/rocdxg/replace-library.sh|03-media/build/rocdxg/replace-library.sh
 03-media/core/arch-flags-amd64.env|03-media/core/arch-flags-amd64.env
 03-media/core/common.sh|03-media/core/common.sh
 06-packaging/smoke-common.sh|06-packaging/smoke-common.sh
@@ -59,3 +61,4 @@ lib/cli-value-options.sh|lib/cli-value-options.sh
 lib/log-bootstrap.sh|lib/log-bootstrap.sh
 patches/migraphx/001-preserve-zero-pad-maxpool.patch|patches/migraphx/001-preserve-zero-pad-maxpool.patch
 patches/migraphx/002-select-pinned-python.patch|patches/migraphx/002-select-pinned-python.patch
+patches/rocdxg/001-map-system-memory-on-every-gpu.patch|patches/rocdxg/001-map-system-memory-on-every-gpu.patch
