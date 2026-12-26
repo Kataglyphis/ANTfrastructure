@@ -424,9 +424,10 @@ class HandRunTest(unittest.TestCase):
         self.wsl.touch()
         root, variant = Path("/checkout"), hand_run.config.table.variant(AMD)
         command = hand_run.in_image(root, self.folder, variant, ["bash"], [])
-        self.assertRegex(command[-2], r"^ghcr\.io/.+:latest-rocm$")
+        self.assertRegex(command[-5], r"^ghcr\.io/.+:latest-rocm$")
+        self.assertEqual(command[-4:], ["env", "-u", "ORT_DYLIB_PATH", "bash"])
         given = {word for flag, word in itertools.pairwise(command) if flag == "-e"}
-        self.assertEqual(given, {"LD_LIBRARY_PATH=/usr/lib/wsl/lib", "ROCR_DISABLE_WAIT_TIMEOUT=1", "ORT_DYLIB_PATH="})
+        self.assertEqual(given, {"LD_LIBRARY_PATH=/usr/lib/wsl/lib", "ROCR_DISABLE_WAIT_TIMEOUT=1"})
         always = ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{root}:{root}:ro", f"{self.folder}:{self.folder}"]
         self.assertEqual([word for flag, word in itertools.pairwise(command) if flag == "-v"], always)
         (self.folder / "pci").mkdir()
