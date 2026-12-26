@@ -55,4 +55,4 @@ Describe 'Invoke-WithHostArchLibraryEnvironment' {
     }
 }
 
-foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name]) }
+$savedEnvironment.GetEnumerator() | ForEach-Object { Set-Item -Path "Env:$($_.Key)" -Value $_.Value }
