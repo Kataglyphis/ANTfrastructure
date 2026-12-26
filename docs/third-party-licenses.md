@@ -310,15 +310,15 @@ the target-filtered normal Cargo dependency graph after the locked dependencies
 are available offline; copies must carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `--root-package`, `--target`,
 `--policy` and a new `--output-dir`. Its version-1 JSON policy maps
 `packages["name@version"].files` to `root` (`package` or `workspace`), `path`,
-`sha256` and `provenance`; an SPDX `AND` expression also needs an explicitly
-reviewed matching `reviewed_expression`. Missing, empty, symlinked or
-hash-mismatched sources fail, and a notice alone cannot stand in for a license.
+`sha256` and `provenance`. A `workspace` path starts at `--policy-root` (default: the workspace). An SPDX
+`AND` expression needs a matching `reviewed_expression`. Missing, empty, symlinked or
+hash-mismatched sources fail, and so does a notice without a license.
 A `package` text keeps its path under `<name@version>/package/`; a `workspace` text
 lands as `<name@version>/workspace/<file name>`, so two workspace texts of one
 package need distinct names (a Windows installer path must stay under 260 characters).
 The optional `--graph-scope tree-normal-build` runs live `cargo tree` for the
-specified root and target and includes normal and build edges; pass exactly the
-same feature flags as the build. Every selected name and version must resolve to
+root and target and includes normal and build edges; pass the build's own
+feature flags. Every selected name and version must resolve to
 one metadata source. The manifest records both the selected IDs and the
 conservative metadata graph, feature flags, Cargo version, compiler host,
 package sources and file hashes. Resolve the graph on each relevant build host;

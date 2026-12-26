@@ -128,6 +128,16 @@ t_assert_rc 0 run_collector metadata.json nested-workspace.json nested
 t_assert_ok cmp "$work/workspace/packaging/licenses/cargo/vendor-1234/LICENSE-MIT" "$work/nested/app@1.0.0/workspace/LICENSE-MIT"
 t_assert_fails test -e "$work/nested/app@1.0.0/workspace/packaging"
 
+t_case '--policy-root takes the texts of the policy from another folder, and no longer from the workspace'
+mkdir -p "$work/shared/packaging"
+mv "$work/workspace/packaging/licenses" "$work/shared/packaging/licenses"
+cp "$work/workspace/LICENSE" "$work/shared/LICENSE"
+t_assert_rc 1 run_collector metadata.json nested-workspace.json no-policy-root
+t_assert_rc 0 run_collector metadata.json nested-workspace.json policy-root --policy-root "$work/shared"
+t_assert_eq 'vendored license' "$(cat "$work/policy-root/app@1.0.0/workspace/LICENSE-MIT")"
+t_assert_rc 1 run_collector metadata.json nested-workspace.json missing-policy-root --policy-root "$work/nowhere"
+t_assert_fails test -e "$work/missing-policy-root"
+
 t_case 'missing, altered and unproven sources fail before publishing any output'
 for policy in wrong-sha.json no-and-policy.json unreviewed-and.json no-workspace-policy.json traversal.json windows-traversal.json windows-drive.json windows-unc.json no-provenance.json duplicate.json workspace-name-clash.json; do
   t_assert_fails run_collector metadata.json "$policy" "out-${policy}"
