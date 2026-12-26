@@ -44,6 +44,17 @@ with `-v NEW_DIR/librocdxg.so.1:/opt/rocm/lib/librocdxg.so.1:ro`: ROCm finds it 
 `LD_LIBRARY_PATH` does not replace it. AMD's nightly library of a later ROCm is no substitute; the one of 10.4 crashes
 on 10.2.
 
+## A false hang after a pause
+
+ROCm 10.2's `librocdxg` watches for 30 seconds without progress, and it counts the time in which the queue was empty.
+The first kernel of over 0.1 seconds after such a pause then ends the program: `GPU stall detected`, with a write
+index just ahead of the read index. A model that compiles between two kernels meets this now and then. Measured on an
+RX 9070 XT: a pause of 35 seconds before a kernel of half a second failed two times out of two.
+
+Set `ROCR_DISABLE_WAIT_TIMEOUT=1`, AMD's own switch; with it both runs passed. A real hang then needs a limit of its
+own, such as `timeout`. AMD fixed the watch in
+[rocm-systems pull request 15432](https://github.com/ROCm/rocm-systems/pull/15432), after 10.2.
+
 ## ONNX Runtime under WSL
 
 ONNX Runtime lists graphics cards from `/sys`, and WSL shows no AMD card there. A package check under WSL
