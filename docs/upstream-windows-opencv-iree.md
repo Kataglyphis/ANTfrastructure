@@ -53,11 +53,10 @@ needs a sign-off.
 | [WN17](#iree-orgiree) | iree-org/iree | genrule `python3` becomes `${Python3_EXECUTABLE}` | `windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeGenrulePython` | required | genrules fail: no image has a bare `python3` | filed; [iree-org/iree#25536](https://github.com/iree-org/iree/issues/25536) open | IREE_VERSION at the first release with the configured Python | address review feedback |
 | [WN18](#iree-orgiree) | iree-org/iree | AVX-512 ukernel flags for clang-cl | `windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeX86KernelCmakeFlags` | policy | our ISA floor overrides the kernels' `/arch` | wont-file | n/a: local policy, never retires | keep local |
 | [WN19](#wn19) | iree-org/iree | HIP loader tries `amdhip64_7.dll` and `_6`, resetting the path per name | `windows/scripts/build/Build-IreeFromSource.ps1::Invoke-IreeHipDylibNamePatch` | required | the HIP driver finds no TheRock or Adrenalin runtime | filed; [iree-org/iree#25535](https://github.com/iree-org/iree/issues/25535) open; no HIP device to test on | IREE_VERSION at the first release that knows the versioned DLLs | address review feedback |
-| [WN21](#wn21) | iree-org/iree | `CleanEggInfo` of the compiler wheel no longer deletes the egg-info | `windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo` | workaround | the wheel build loses the egg-info it just made | not-filed; one wheel build runs egg_info once; not reproducible outside | n/a: no upstream fix yet | drop it after an IREE wheel build without it |
 | [WN22](#iree-orgiree) | iree-org/iree | abi3 off for the free-threaded twin | `windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeFreeThreadedCmakeArgs` | required | the `cpXYt` twin builds abi3 modules it cannot load | fixed-upstream; [iree-org/iree#25537](https://github.com/iree-org/iree/issues/25537) merged; in the 3.16.0 pre-releases, not in v3.15.0 | IREE_VERSION at the first release with #25537 | drop after the bump |
 | [WN23](#wn23) | iree-org/iree | host tools copied to names without `.exe` | `windows/scripts/build/Build-IreeFromSource.ps1::IREE names host tools without .exe` | required | every Windows cross build misses its host tools | fixed-upstream; [iree-org/iree#25534](https://github.com/iree-org/iree/issues/25534) merged; in the 3.16.0 pre-releases, not in v3.15.0 | IREE_VERSION at the first release that adds `.exe` | drop after the bump |
 | [WN24](#iree-orgiree) | iree-org/iree | `enable-ehsc.cmake` project include | `windows/scripts/patches/iree/enable-ehsc.cmake` | workaround | nanobind compiles without `/EH` and fails | wont-file | n/a: no upstream fix yet | confirm with a Windows build, then propose the flags to IREE |
-| [WN25](#iree-orgiree) | iree-org/iree | compiler-rt builtins on the link line; DIA SDK off | `windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeCompilerRtCmakeArgs`, `windows/scripts/build/Build-IreeFromSource.ps1::-DLLVM_ENABLE_DIA_SDK=OFF` | workaround | lld-link misses `__udivti3`; DIA dies on `atlbase.h` | not-filed; the `__udivti3` half is an IREE defect; the DIA half is local | n/a: local policy, never retires | build once without the linker flags, then a two-line IREE PR |
+| [WN25](#wn25) | iree-org/iree | compiler-rt builtins on the link line; DIA SDK off | `windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeCompilerRtCmakeArgs`, `windows/scripts/build/Build-IreeFromSource.ps1::-DLLVM_ENABLE_DIA_SDK=OFF` | workaround | lld-link misses `__udivti3` in `iree-profile.exe`; DIA dies on `atlbase.h` | draft-ready; covers `__udivti3`; the DIA half is local | IREE_VERSION at a release with the fix; the DIA half never | open the two-line PR in `windows/upstream`, then drop the linker flags |
 
 <!-- generated:patch-register.windows-iree:end -->
 
@@ -110,11 +109,11 @@ Each entry is what a check of upstream's current code found for one row.
   `amdhip64_7.dll`, and the name loop does not reset the path buffer.
   [iree#25535](https://github.com/iree-org/iree/pull/25535) fixes both.
   [iree `dynamic_symbols.c:21`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/runtime/src/iree/hal/drivers/hip/dynamic_symbols.c#L21-L27)
-- <a id="wn21"></a>WN21, CleanEggInfo: the error needs `egg_info` twice in one process, where setuptools' `mkpath` cache
-  skips the removed directory; one `pip wheel` runs it once. Drop the edit after an IREE wheel build without it.
-  [iree `setup.py:390`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/compiler/setup.py#L390-L400)
 - <a id="wn23"></a>WN23, host tools: `flatbuffer_c_library` and `iree_c_embed_data` add no `.exe` to
   `IREE_HOST_BIN_DIR`, unlike `iree_import_binary`, so every Windows cross build fails.
   Fixed by [iree#25534](https://github.com/iree-org/iree/pull/25534).
   [`flatbuffer_c_library.cmake:91`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/build_tools/cmake/flatbuffer_c_library.cmake#L91),
   [`iree_c_embed_data.cmake:98`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/build_tools/cmake/iree_c_embed_data.cmake#L98)
+- <a id="wn25"></a>WN25, `__udivti3`: two files divide `__uint128_t` whenever `__SIZEOF_INT128__` is set. clang-cl sets it,
+  but the MSVC link line has no compiler-rt. Both already hold a 64-bit fallback. With it, amd64 and arm64 link
+  without our flags. Draft: [`iree-int128-division-clang-cl`](../windows/upstream/iree-int128-division-clang-cl/PR.md).

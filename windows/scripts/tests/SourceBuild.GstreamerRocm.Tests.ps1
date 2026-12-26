@@ -23,7 +23,7 @@ Describe 'Get-GstRocmMesonArgs (rocm lane only)' {
 
     # A slice of the real amd64 meson line; the property is that NOTHING is spliced into it off-rocm.
     $script:baseArgs = @('setup', '--vsenv', '-Dwrap_mode=forcefallback', '-Dbad=enabled',
-        '-Dgst-plugins-bad:nvcodec=disabled', '-Dglib:tests=false')
+        '-Dgst-plugins-bad:nvcodec=enabled', '-Dglib:tests=false')
 
     # HIP_PATH points at a valid HIP tree on every lane, so only GPU_TYPE can decide.
     function Get-GstLaneFixture {

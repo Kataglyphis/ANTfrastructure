@@ -47,7 +47,6 @@ belong in its `third_party` patches.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WL9](#wl9) | protocolbuffers/protobuf | java `context.h` includes `field_common.h` | `windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite` | required | protoc's java generator does not compile | fixed-upstream; in protobuf v32.0 | LITERT_VERSION once it pins protobuf v32.0 or later | drop at LiteRT's protobuf bump |
 | [WL10](#wl10) | protocolbuffers/protobuf | `UntypedMessage` holds `unique_ptr`; `InsertField` rewritten | `windows/scripts/patches/litert/untyped_message_insert_field.cc`, `windows/scripts/build/Build-LitertWheelBazel.ps1::Get-LitertGetMessageSource` | required | an incomplete type in a `std::variant` fails | fixed-upstream; v32.0 fixes it another way | LITERT_VERSION once it pins protobuf v32.0 or later | build once at the protobuf bump, then drop |
-| [WL11](#trees-the-litert-wheel-fetches) | protocolbuffers/protobuf | objectivec and rust generators dropped from protoc | `windows/scripts/build/Build-LitertWheelBazel.ps1::objectivec` | optimisation | unknown; copied from LiteRT's own Windows script | wont-file | n/a: local choice | build the wheel once without it, then drop it |
 
 <!-- generated:patch-register.windows-litert-trees:end -->
 

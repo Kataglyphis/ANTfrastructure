@@ -30,18 +30,31 @@ Describe 'GStreamer cross-lane compiler-rt self-heal (#135 follow-up)' {
     }
 }
 
-Describe 'GStreamer cross-lane opus intrinsics (reverted to the proven disabled state)' {
+Describe 'GStreamer meson options that clang-cl no longer needs turned off' {
 
-    $gstText = (Get-TestScriptAst -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1').Extent.Text
-
-    It 'keeps opus intrinsics DISABLED on both lanes (the 08-26 proven shape)' {
-        Assert-True ($gstText.Contains('-Dopus:intrinsics=disabled')) 'intrinsics must stay disabled'
-        Assert-True (-not $gstText.Contains('-Dopus:intrinsics=enabled')) 'the speculative cross-lane enablement must not be reintroduced silently'
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1' -FunctionName 'Get-GstMesonSetupArgs')
+    function Get-GstGdkPixbufMesonArgs { param([switch]$Cross) @() }
+    function Get-GstRocmMesonArgs { param($GpuEnv) @() }
+    function Get-GstLaneArg {
+        param([Parameter(Mandatory)][string]$Arch)
+        $script:GstTargetArch = $Arch; $script:GstCross = $Arch -eq 'arm64'; $script:TfliteIncludeArg = ''; $script:GstTfliteAvailable = $false; $SkipPluginGate = $true
+        Get-GstMesonSetupArgs -resolvedBuildDir 'b' -gstSrcDir 's' -resolvedInstallDir 'i' -gstCrossArg '' -linkArgElems '' -requiredPlugins @() -gpuEnv @{} -mesonCrossArgs @() -MesonSetupArgs @()
     }
 
-    It 'records the working enablement recipe so the follow-up is not lost' {
-        Assert-True ($gstText.Contains('intrinsics=enabled + rtcd=disabled')) 'the recipe comment must stay'
-        Assert-True ($gstText.Contains('__emit')) 'the reason (clang-cl lacks MSVC __emit) must stay'
-        Assert-True ($gstText.Contains('arm64')) 'the reason must be present'
+    It 'builds opus with SIMD on amd64 and scalar on arm64, never with run-time detection' {
+        foreach ($case in @{ Arch = 'amd64'; Want = 'enabled' }, @{ Arch = 'arm64'; Want = 'disabled' }) {
+            $line = @(Get-GstLaneArg -Arch $case.Arch)
+            Assert-True ($line -contains "-Dopus:intrinsics=$($case.Want)") "$($case.Arch): opus intrinsics $($case.Want)"
+            Assert-True ($line -contains '-Dopus:rtcd=disabled') "$($case.Arch): aarch64 detection needs MSVC's __emit"
+        }
+    }
+
+    It 'enables nvcodec by name and keeps no POSIX define or stub unistd.h' {
+        $line = @(Get-GstLaneArg -Arch 'amd64')
+        Assert-True ($line -contains '-Dgst-plugins-bad:nvcodec=enabled') 'auto would skip it silently'
+        $cArgs = [string]($line -match '^-Dc_args=')
+        Assert-Match '-FIio\.h -DYY_NO_UNISTD_H ' $cArgs 'the two that remain'
+        Assert-False ($cArgs -match '_isatty|_fileno|_close|_write|STDOUT_FILENO') 'each came from our own stub'
+        Assert-False ((Get-TestScriptAst -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1').Extent.Text -match "'unistd\.h'") 'a stub flips HAVE_UNISTD_H'
     }
 }

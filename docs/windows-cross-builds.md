@@ -1407,7 +1407,7 @@ only: the install contains `clang_rt.builtins-x86_64.lib` and nothing else. `Tes
 has checked for the aarch64 counterpart since this lane was designed, and reported `[FAIL]` the whole time.
 
 That is not cosmetic. clang lowers 128-bit integer arithmetic to compiler-rt libcalls on aarch64, so the
-first component that does 64×64→128 math fails at **link**, not compile:
+first component that does 64×64→128 math fails at link, not compile:
 
 ```
 lld-link: error: undefined symbol: __udivti3
@@ -1418,7 +1418,7 @@ ONNX Runtime, FFmpeg and OpenCV happen not to need it. GStreamer does — which 
 invisible until the merge stage.
 
 `Install-ScoopTools.ps1` now fetches the official
-`clang+llvm-<ver>-aarch64-pc-windows-msvc.tar.xz`, extracts **only**
+`clang+llvm-<ver>-aarch64-pc-windows-msvc.tar.xz`, extracts only
 `clang_rt.builtins-aarch64.lib` (280 KB out of a 704 MB archive), drops it beside the host library, and
 deletes the archive. Measured on the build host: 0.8 min to download, 0.4 min to extract.
 
@@ -1455,20 +1455,10 @@ before 2026-08-31 under `-SkipIfPresent`. The merge-stage self-heal stays as the
 
 ### opus NEON intrinsics stay DISABLED on the cross lane (enablement reverted 2026-08-31)
 
-The speculative cross-lane enablement (`-Dopus:intrinsics=enabled`, added 2026-08-30) was proven broken
-twice once the compiler-rt fix let the GStreamer build actually reach opus. Under clang-cl aarch64, the
-RTCD path (default) applies `-mfpu=neon` — an ARM32-only flag clang-cl rejects for aarch64
-(`unsupported option '-mfpu='`), and the RTCD CPU probe `celt/arm/armcpu.c` uses MSVC's `__emit`
-intrinsic, which clang-cl does not implement. The lane is back on the 2026-08-26 proven shape:
-`-Dopus:intrinsics=disabled` on BOTH lanes (the scalar opus codec is fully functional).
-
-The working enablement recipe for a future dedicated test window: `-Dopus:intrinsics=enabled
--Dopus:rtcd=disabled` — with RTCD off, a clang-cl aarch64 build *presumes* SIMD (`opus_can_presume_simd
-= true`), so no `-mfpu=` args are applied and the `__emit`-based `arm_armcpu.c` is not compiled. The
-tradeoff to verify on a real device: dotprod and NEON are presumed unconditionally, so the image is
-Snapdragon-class-only (all current Windows-on-ARM devices qualify, but it is not a universally-safe
-default). Re-enable only with a smoke-tested device run. Tracked in
-`docs/windows-refactor-backlog.md` #135 follow-up.
+On arm64 opus runs scalar (`-Dopus:intrinsics=disabled`); amd64 builds its SIMD code. Both pass `-Dopus:rtcd=disabled`:
+on aarch64 the run-time detection applies `-mfpu=neon`, which clang-cl rejects, and `celt/arm/armcpu.c` calls MSVC's
+`__emit`, which clang-cl lacks. Without detection `intrinsics=enabled` compiles for arm64 too, but it presumes the SIMD level.
+Enable it there only after a run on a Windows arm64 device.
 
 The staged QNN runtime also extended the merge gate's knowledge: the QAIRT HTP
 stub DLLs (`QnnHtpV*Stub.dll`, `calculator*.dll` — staged beside every

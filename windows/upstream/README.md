@@ -20,14 +20,17 @@ upstream has already fixed — is
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | GitHub PR | A |
+| [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | iree-org/iree | `main` | GitHub PR | A |
 
-These two wait for the owner's own words, because meson and GStreamer take no AI-written text. The
-directories hold the change and its test only:
+These four wait for the owner's own words, because meson and GStreamer take no AI-written text. The
+directories hold the change, and its test or the facts:
 
 | Patch | Upstream | Base | State |
 |---|---|---|---|
 | [`meson-clang-cl-compiler-cache`](meson-clang-cl-compiler-cache/0001-meson-clang-cl-compiler-cache.patch) | mesonbuild/meson | `bc776db` | proven on Windows |
 | [`gst-plugins-rs-basedepay-push-error`](gst-plugins-rs-basedepay-push-error/0001-gst-plugins-rs-basedepay-push-error.patch) | gstreamer/gst-plugins-rs | `7269798` | its test has not run yet |
+| [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | in its `PR.md` | cause proven, the diff not built |
+| [`libnice-stund-io-h`](libnice-stund-io-h/PR.md) | libnice/libnice | in its `PR.md` | cause proven, the diff not built |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`
