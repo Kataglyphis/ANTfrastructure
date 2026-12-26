@@ -1,0 +1,34 @@
+[
+ {
+  "id": "host.image-disk-only-blank",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "err \"${dev} already holds data; nothing was formatted\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "a disk with data must never be formatted"
+ },
+ {
+  "id": "host.image-disk-no-discard",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "noatime,nodiscard \"LABEL",
+  "replace": "noatime,discard \"LABEL",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "discard punches holes into the vhdx and fills its NTFS list"
+ },
+ {
+  "id": "host.image-disk-one-match",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "= 1 ] || err \"expected",
+  "replace": "-ge 1 ] || err \"expected",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "with two disks of the size nobody knows which one is new"
+ },
+ {
+  "id": "host.image-disk-containerd-waits",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "err \"the image disk is not mounted at ${STORE}; see: systemctl status image-disk\"",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "containerd would fill the main disk unseen"
+ }
+]

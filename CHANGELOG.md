@@ -32,6 +32,19 @@
 - The owner closed mozilla/sccache#3308, #3309, #3333 and #3334: too narrow for upstream. The three patches stay ours (32), and
   `sccache-launcher.sh` keeps sccache from running twice (34).
 
+## 2026-12-26 — GCC's header units follow their headers
+
+- `gcc_header_unit_launcher.py` builds its units again when a listed header changes. Until now a kept build directory
+  went on importing the old header, and GCC called a new function in it undeclared.
+
+## 2026-12-26 — Container images get a disk of their own on WSL
+
+- `New-WslImageDisk.ps1` creates a vhdx and `image-disk.sh` hooks it up for `~/.local/share/containerd`. It comes back at every
+  start of the distro, and containerd waits for it: `docs/wsl-image-disk.md`.
+- `Repair-WslDisk.ps1 -Rewrite` failed at 97 % because the free room of C: was scattered. After `defrag C: /X` it took the list
+  from 92 % to 50 % in 90 minutes. The page says how to measure that first.
+- The delete guard exempts `test-image-disk.sh`, whose fake `mkfs` it read as a real one.
+
 ## 2026-12-26 — Dead workarounds are gone
 
 - FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.

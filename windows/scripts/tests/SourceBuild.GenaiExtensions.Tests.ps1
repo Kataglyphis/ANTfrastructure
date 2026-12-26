@@ -7,6 +7,9 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -Error
 Import-Module (Join-Path $PSScriptRoot 'WindowsOrt.SourceFixture.psm1') -ErrorAction Stop
 $script:ExtensionsScript = 'windows/scripts/build/Build-OnnxGenaiFromSource.ps1'
 . (Get-ScriptFunctionDefinition -ScriptPath $script:ExtensionsScript -FunctionName Get-GenaiDepsCommit, Copy-GenaiPinnedDep, Get-GenaiExtensionsCmakeArgs)
+# The patch has its own suite; here only its call counts.
+$script:PatchedDirs = [Collections.Generic.List[string]]::new()
+function script:Install-GenaiExtensionsCxx20Patch { param([string]$ExtensionsDir) $script:PatchedDirs.Add($ExtensionsDir) }
 $script:ExtensionsUrl = 'https://github.com/microsoft/onnxruntime-extensions.git'
 $script:ExtensionsPin = 'e2e119c08b4379d038bcb5c75d9111328a9b86c1'
 function script:Get-GenaiExtensionsCommit { param([string[]]$DepsLine) Get-GenaiDepsCommit -DepsLine $DepsLine -Name onnxruntime_extensions -RepoUrl $script:ExtensionsUrl -Label extensions }
@@ -39,6 +42,7 @@ Describe 'GenAI extensions source identity' {
                 'cmake/deps.txt' = "onnxruntime_extensions;$script:ExtensionsUrl;$($fixture.Commit)"
             }
             $url = [uri]::new($fixture.Repo).AbsoluteUri
+            $patched = $script:PatchedDirs
             Invoke-WithEnv @{
                 GIT_CONFIG_COUNT = '1'
                 GIT_CONFIG_KEY_0 = "url.$url.insteadOf"
@@ -50,6 +54,7 @@ Describe 'GenAI extensions source identity' {
                 Assert-Equal 1 $arguments.Count 'one argument retains spaces'
                 Assert-Equal "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($source.Replace('\', '/'))" $arguments[0]
                 Assert-OrtSourceFixtureCheckout -Fixture $fixture -Path $source
+                Assert-Equal $source ($patched -join '|') 'the checkout is patched once'
             }.GetNewClosure()
         }
     }

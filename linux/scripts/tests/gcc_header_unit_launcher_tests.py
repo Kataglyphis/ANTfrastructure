@@ -382,6 +382,21 @@ class HeaderUnitBuildTest(unittest.TestCase):
         self.assertEqual(list(units), [str(self.header)])
         self.assertTrue(Path(units[str(self.header)]).is_file())
 
+    def test_a_changed_header_is_built_again_and_an_unchanged_one_is_not(self) -> None:
+        compile_args = ["-std=c++23", "-fmodules-ts", f"-fmodule-mapper={self.mapper}", "-c", str(self.module)]
+        compile_args += ["-o", str(self.work / "mod.o")]
+        first = self.launch(*compile_args)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        [unit] = self.cache.rglob("h.hpp.gcm")
+        built = unit.stat().st_mtime_ns
+        same = self.launch(*compile_args)
+        self.assertEqual((same.returncode, unit.stat().st_mtime_ns), (0, built), same.stderr)
+        self.header.write_text("inline int answer() { return 42; }\ninline int added() { return 1; }\n", encoding="utf-8")
+        text = self.module.read_text(encoding="utf-8")
+        self.module.write_text(text.replace("answer()", "answer() * added()"), encoding="utf-8")
+        changed = self.launch(*compile_args)
+        self.assertEqual(changed.returncode, 0, changed.stderr)
+
 
 class CMakeCallOrderTest(unittest.TestCase):
     """The CMake function must refuse to run before a language is enabled, and run after one."""
