@@ -26,12 +26,12 @@ t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_BINARIES_AMD64_SHA256=abc)" 
 t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_TRT_LIBNVINFER10_SHA256=" ")" "DEEPSTREAM_TRT_LIBNVINFER10_SHA256"
 t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_COMMIT=v9.1.0)" "DEEPSTREAM_COMMIT='v9.1.0' is not a 40-hex commit"
 t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_TENSORRT_VERSION=11.3.0.99)" "is not a TensorRT 10 version" \
-  "DeepStream 9.1 links libnvinfer.so.10; the variant's TensorRT 11 pin must not leak in"
+  "DeepStream 9.2 links libnvinfer.so.10; the variant's TensorRT 11 pin must not leak in"
 t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_VERSION=latest)" "DEEPSTREAM_VERSION='latest' is not X.Y.Z"
 t_assert_fails env DEEPSTREAM_COMMIT=bad bash -c 'source "$1"; ds_load_pins' _ "${DS}"
 
 t_case "the paths and URLs follow the pins"
-t_assert_eq "/opt/nvidia/deepstream/deepstream-9.1 /opt/nvidia/deepstream/tensorrt-10.16.1.11" "$(_ds 'echo "$(ds_root) $(ds_trt_prefix)"')"
+t_assert_eq "/opt/nvidia/deepstream/deepstream-9.2 /opt/nvidia/deepstream/tensorrt-10.16.1.11" "$(_ds 'echo "$(ds_root) $(ds_trt_prefix)"')"
 t_assert_eq "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/libnvinfer10_10.16.1.11-1+cuda13.2_amd64.deb" \
   "$(_ds 'ds_trt_deb_url libnvinfer10')"
 t_assert_eq "6" "$(_ds 'ds_trt_debs | awk "NF==2 && length(\$2)==64" | wc -l')" "six debs, each with a sha256"
@@ -58,8 +58,8 @@ t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_SBSA_IMAGE=nvcr.io/nvidia/de
 t_assert_contains "$(_ds ds_pin_problems DEEPSTREAM_TRT_LIBNVINFER10_ARM64_SHA256=zz)" "DEEPSTREAM_TRT_LIBNVINFER10_ARM64_SHA256='zz' is not a 64-hex sha256"
 
 t_case "the arm64 route: Jetson's runtime asset, the sbsa TensorRT debs, the aarch64 multiarch dir and TARGET_DEVICE"
-t_assert_eq "deepstream-binaries-x86_9.1.0_amd64.deb x86_64-linux-gnu x86_64" "$(_ds 'echo "$(ds_runtime_asset) $(ds_multiarch) $(ds_target_device)"' TARGET_ARCH=amd64)"
-t_assert_eq "deepstream-binaries-aarch64_9.1.0_arm64.deb aarch64-linux-gnu aarch64" "$(_ds 'echo "$(ds_runtime_asset) $(ds_multiarch) $(ds_target_device)"' TARGET_ARCH=arm64)"
+t_assert_eq "deepstream-binaries-x86_9.2.0_amd64.deb x86_64-linux-gnu x86_64" "$(_ds 'echo "$(ds_runtime_asset) $(ds_multiarch) $(ds_target_device)"' TARGET_ARCH=amd64)"
+t_assert_eq "deepstream-binaries-aarch64_9.2.0_arm64.deb aarch64-linux-gnu aarch64" "$(_ds 'echo "$(ds_runtime_asset) $(ds_multiarch) $(ds_target_device)"' TARGET_ARCH=arm64)"
 t_assert_eq "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/sbsa/libnvinfer10_10.16.1.11-1+cuda13.2_arm64.deb" \
   "$(_ds 'ds_trt_deb_url libnvinfer10' TARGET_ARCH=arm64)"
 t_assert_eq "$(sed -n 's/^DEEPSTREAM_TRT_LIBNVINFER10_ARM64_SHA256=//p' "${ENVF}")" "$(_ds 'ds_trt_pin LIBNVINFER10' TARGET_ARCH=arm64)" "arm64 reads the _ARM64 pin"
@@ -118,7 +118,7 @@ t_assert_eq "1" "$(DSV_ARCH=arm64 bash -c 'source "$1"; printf "%s\n" "${DSV_ALL
 t_assert_eq "4" "$(DSV_ARCH=amd64 bash -c 'source "$1"; printf "%s\n" "${DSV_ALLOWED_MISSING[@]}" | grep -cE "libnvdsgst_ucx|libNVCVImage|\|libnvdsbufferpool\.so\|"' _ "${DSV}")" "amd64 keeps its four"
 t_assert_eq "0" "$(DSV_ARCH=amd64 bash -c 'source "$1"; printf "%s\n" "${DSV_ALLOWED_MISSING[@]}" | grep -c "libnvdsbufferpool.so.1.0.0"' _ "${DSV}")" "amd64's .deb resolves the versioned name"
 # The SBSA container ships libnvdsbufferpool.so bare; staged under that name, nothing that NEEDs its SONAME resolved (the third SBSA package stage).
-mkdir -p "${_T}/st/opt/deepstream-9.1/lib"
+mkdir -p "${_T}/st/opt/deepstream-9.2/lib"
 _out="$(_ds 'ds_log() { :; }; ds_stage_sbsa_libs; find "$(ds_root)/lib" -mindepth 1 -printf "%y %f %l\n" | LC_ALL=C sort' DS_SBSA_DIR="${_T}/sbsa" DS_OPT="${_T}/st/opt" "${_SBSA_PINS[@]}")"
 t_assert_contains "${_out}" "f libnvdsbufferpool.so.1.0.0 " "the bufferpool is a regular file under its SONAME"
 t_assert_contains "${_out}" "l libnvdsbufferpool.so libnvdsbufferpool.so.1.0.0" "with the unversioned link the Makefiles' -lnvdsbufferpool needs"
@@ -225,10 +225,10 @@ t_case "the package copies the tree only when asked, and fails when asked for a 
 _FNS='warn() { printf "[WARN] %s\n" "$*" >&2; }'$'\n'
 for _fn in _dest copy_path copy_deepstream_payload; do _FNS+="$(t_fn_src "${PAY}" "${_fn}")"$'\n' || exit 1; done
 _copy() { ENABLE_DEEPSTREAM="$1" SRCPREFIX="$2" COPY_TARGET_DIR="$3" bash -c "set -euo pipefail"$'\n'"${_FNS}"$'\ncopy_deepstream_payload' >/dev/null 2>&1; echo $?; }
-mkdir -p "${_T}/art/opt/nvidia/deepstream/deepstream-9.1/lib" "${_T}/empty" "${_T}/d1" "${_T}/d2" "${_T}/d3"
-echo so > "${_T}/art/opt/nvidia/deepstream/deepstream-9.1/lib/libnvds_meta.so"
+mkdir -p "${_T}/art/opt/nvidia/deepstream/deepstream-9.2/lib" "${_T}/empty" "${_T}/d1" "${_T}/d2" "${_T}/d3"
+echo so > "${_T}/art/opt/nvidia/deepstream/deepstream-9.2/lib/libnvds_meta.so"
 t_assert_eq "0" "$(_copy true "${_T}/art" "${_T}/d1")"
-t_assert_eq "so" "$(cat "${_T}/d1/opt/nvidia/deepstream/deepstream-9.1/lib/libnvds_meta.so" 2>/dev/null)" "the tree is copied"
+t_assert_eq "so" "$(cat "${_T}/d1/opt/nvidia/deepstream/deepstream-9.2/lib/libnvds_meta.so" 2>/dev/null)" "the tree is copied"
 t_assert_eq "1" "$(_copy true "${_T}/empty" "${_T}/d2")" "asked for, but the artifact has none"
 t_assert_eq "0" "$(_copy false "${_T}/art" "${_T}/d3")"
 t_assert_eq "absent" "$([ -e "${_T}/d3/opt/nvidia" ] && echo present || echo absent)" "a DeepStream artifact does not leak into an image that did not ask"
@@ -359,7 +359,7 @@ t_assert_contains "$(grep -c 'linux/deepstream-sbsa,target=/opt/deepstream-sbsa'
 
 t_case "nvv4l2decoder reaches NVDEC only through NVIDIA's plugin in the distro libv4l2's dir"
 t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
-_DSR="${_T}/opt/deepstream-9.1"; mkdir -p "${_DSR}/lib/libv4l/plugins"; : > "${_DSR}/lib/libv4l/plugins/libcuvidv4l2_plugin.so"
+_DSR="${_T}/opt/deepstream-9.2"; mkdir -p "${_DSR}/lib/libv4l/plugins"; : > "${_DSR}/lib/libv4l/plugins/libcuvidv4l2_plugin.so"
 _V4L="${_T}/v4l-plugins"
 _ds 'ds_link_v4l2_plugin' DS_OPT="${_T}/opt" DS_V4L2_PLUGIN_DIR="${_V4L}" >/dev/null
 t_assert_eq "${_DSR}/lib/libv4l/plugins/libcuvidv4l2_plugin.so" "$(readlink "${_V4L}/libcuvidv4l2_plugin.so")" \

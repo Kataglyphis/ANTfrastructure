@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.import-versions-second-load",
+  "target": "windows/scripts/build/Import-Versions.ps1",
+  "find": " -or $known -contains $name",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ImportVersions.Tests.ps1 -ResultFile logs/import-versions-mutation.json",
+  "why": "a chain's second stage would build the base image's old version"
+ }
+]

@@ -20,6 +20,9 @@ t_case "floating image aliases, local build images and workflow outputs are not 
 OUT="$(run_skipped)"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tfloating-image-tag\t2')" "both floating aliases are counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tlocal-build-image\t2')" "both local image spellings are counted"
+t_assert_contains "${OUT}" "$(printf 'DESIGN\town-published-image\t1')" "a named tag of the image this repository publishes is counted"
+t_assert_contains "${OUT}" "$(printf 'SKIP\tdockerfile\tDockerfile\tghcr.io/kataglyphis/kataglyphis_beschleuniger\t1.x\tinvalid-value')" \
+  "a malformed version of that image remains a finding"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tworkflow-output-expression\t1')" "a runtime Actions value is counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tespup-toolchain-channel\t1')" "the named espup toolchain is counted"
 t_assert_contains "${OUT}" "$(printf 'DESIGN\tnamed-build-context\t2')" "the asserted COPY and FROM contexts are counted"

@@ -651,42 +651,6 @@ function Assert-OrtConfiguredFeatures {
 
 function Invoke-OrtDependencyPatches {
     param([string]$buildDir, [bool]$cudaUsable)
-    # INVALID_HANDLE_VALUE is no valid template argument under clang, so an interface-identical RAII class replaces the alias.
-$scopedHandleFix = @'
-// [clang-cl compat, ANTfrastructure] INVALID_HANDLE_VALUE ((HANDLE)(LONG_PTR)-1)
-// is not a valid non-type template argument under clang (reinterpret_cast in a
-// constant expression; MSVC permits it as an extension). Interface-identical
-// RAII type with the sentinel held at runtime instead.
-class ScopedHandle {
-  HANDLE val_;
-
- public:
-  explicit ScopedHandle(HANDLE v) : val_(v) {}
-  ~ScopedHandle() {
-    if (val_ != INVALID_HANDLE_VALUE) {
-      close_handle(val_);
-    }
-  }
-  HANDLE get() const {
-    return val_;
-  }
-  HANDLE release() {
-    HANDLE tmp = val_;
-    val_ = INVALID_HANDLE_VALUE;
-    return tmp;
-  }
-  ScopedHandle(const ScopedHandle&) = delete;
-  ScopedHandle& operator=(const ScopedHandle&) = delete;
-};
-'@
-    $onnxScoped = "$buildDir\_deps\onnx-src\onnx\common\scoped_resource.h"
-    if (Test-Path $onnxScoped) {
-        Invoke-InlineRegexPatch -Path $onnxScoped `
-            -Pattern 'using ScopedHandle = ScopedResource<INVALID_HANDLE_VALUE, close_handle>;' `
-            -Replacement $scopedHandleFix `
-            -WarnMessage "onnx scoped_resource.h: ScopedHandle alias not found — upstream may have fixed or reshaped it; verify clang-cl still compiles checker.cc." | Out-Null
-    }
-
     # CUTLASS's SHA follows ORT's pointer, so no static .patch; guarded like the CUDA branch above.
     if ($cudaUsable) {
         # Disable the MSVC-only _udiv128 guard for clang-cl, never rename the call: udiv128 would then call itself.
@@ -999,7 +963,7 @@ function Invoke-OrtPythonWheelsAndMarker {
     if ($webgpu) { Remove-SourceBuildTree -Path $WebGpuWorkDir }
 }
 
-$OnnxVersion = Get-SourceBuildVersion -Value $OnnxVersion -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.31.1' -StripVPrefix
+$OnnxVersion = Get-SourceBuildVersion -Value $OnnxVersion -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.32.0' -StripVPrefix
 
 Write-Host "=== ONNX Runtime source build (Ninja + clang-cl + GPU: $(if ($env:GPU_TYPE) { $env:GPU_TYPE } else { 'none' })) ==="
 

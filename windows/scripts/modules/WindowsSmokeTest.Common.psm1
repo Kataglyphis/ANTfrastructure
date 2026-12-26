@@ -307,9 +307,7 @@ function Get-OrtAmdgpuPluginFinding {
         $inTree
         if (-not $plugin) { "no migraphx-ep.dll under ORT_AMDGPU_EP_ROOT='$EpRoot' (Windows keeps it at the root, not under lib\)" }
         else { Get-OrtPluginEpExportFinding -Path $plugin.FullName -ForbidProviderBridge }
-        foreach ($rel in 'LICENSE', 'licenses\AMDMIGraphX\LICENSE') {
-            if (-not (Test-Path -LiteralPath (Join-Path $EpRoot $rel) -PathType Leaf)) { "$rel is missing under $EpRoot" }
-        }
+        @('LICENSE', 'licenses\AMDMIGraphX\LICENSE').Where({ -not (Test-Path -LiteralPath (Join-Path $EpRoot $_) -PathType Leaf) }).ForEach({ "$_ is missing under $EpRoot" })
         Get-OrtAmdgpuProvenanceFinding -Path (Join-Path $EpRoot 'provenance.txt')
     )
 }

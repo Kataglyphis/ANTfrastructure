@@ -2623,7 +2623,7 @@ uses today. All numbers are from the owner's board:
       - No LiteRT QNN dispatch (#155: five upstream defects, documented 2026-08-31 at the
         pinned v2.2.0; upstream main still fetches QAIRT unhashed, so a pin bump alone
         would not fix it).
-      - Absent by construction: the TVM/IREE compilers, LiteRT-LM, the torch
+      - Absent by construction: the TVM/IREE compilers, the torch
         stage (its cp313 win-arm64 wheel stack - torch 2.14.0+cpu, torchvision,
         the first-touch deps - ships in the wheel store since 2026-10-03, SHA-
         pinned; upstream builds no cp314 wheel the bundle's own interpreter
@@ -2944,7 +2944,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       | merge (arm64) | psutil sdist | 24 s | no sccache mounts; the shim copies clang-cl | sccache shim plus mounts |
       | base | `cargo install` tools, vcpkg zlib | not measured (cache hits) | sccache is not installed yet in that stage | low value |
 
-      Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
+      Not sccache, but cached: the LiteRT wheel uses Bazel's own remote cache (WebDAV only, no S3 level).
       In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
       GenAI's `.cu` files (the CUDA launcher every configure gets), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
       dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
@@ -3461,12 +3461,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261027 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.10 stays until then.
+Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
 
 - [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
 - [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
 - [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
-- [ ] **Gradle runtime download** [S]. `downloadDistArchive_<abi>` always requests the upstream URL, so a cached 3.15 tarball would fail on a 404. Patch the cached copy so an existing tarball skips the request. Verify this in the first APK build.
 - [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
 - [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
 - [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
@@ -3484,9 +3483,6 @@ list groups them, so one bump removes all of its patches. Build without them bef
 
 The release exists, so the bump is ours to make:
 
-- [ ] **LiteRT-LM 0.21.0**: WL12 [S, ★]. Its WORKSPACE names Highway 1.4.0.
-- [ ] **LiteRT-LM's unused CMake pins** [S, ★]: `PROTOC_VERSION`, `PROTOBUF_VERSION`, `JRE_VERSION` and the ANTLR pin, with their forwarding, tests and the stale `versions.env` comments. Do it in a change that already edits `versions.env`, which rebuilds everything.
-- [ ] **ONNX Runtime 1.32.0**: WO17 [M, ★]. It pins onnx 1.23.2.
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
 
 Waiting for upstream:

@@ -44,7 +44,6 @@ still there unless the status says otherwise.
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WO17](#wo17) | onnx/onnx | ScopedHandle becomes a hand-written RAII class | `windows/scripts/build/Build-OnnxFromSource.ps1::ScopedHandle` | required | clang-cl rejects the pointer template argument | fixed-upstream; [onnx/onnx#8279](https://github.com/onnx/onnx/issues/8279) merged; in onnx 1.23.0; ORT 1.32.0 pins 1.23.2 | ONNXRUNTIME_VERSION v1.32.0 or later | drop after the ORT bump |
 | [WO18](#wo18) | NVIDIA/cutlass | uint128.h `_udiv128` guard gains !defined(__clang__) | `windows/scripts/build/Build-OnnxFromSource.ps1::_udiv128` | required | clang-cl lacks the _udiv128 intrinsic | filed; [NVIDIA/cutlass#4133](https://github.com/NVIDIA/cutlass/issues/4133) open | n/a: CUTLASS follows ORT's deps.txt, no fix yet | address review feedback |
 | [WO20](#wo20) | ARM-software/kleidiai | MARMASM compile rule sent to the GNU asm shim | `windows/scripts/build/Build-OnnxFromSource.ps1::CMAKE_ASM_MARMASM_COMPILE_OBJECT` | workaround | KleidiAI's arm64 assembly needs armasm64, which a clang-only cross lacks | wont-file | n/a: toolchain choice, never retires | keep; KleidiAI v1.31.0 sets its own MARMASM rule and our edit throws on it, so re-derive it then |
 | [WO21](#wo21) | google/dawn | ORT's Dawn patches re-applied; a prebuilt DXC branch | `windows/scripts/build/Build-OnnxFromSource.ps1::DAWN_PREBUILT_DXC_DIR` | workaround | the rocm WebGPU spike cannot build Dawn offline | wont-file | n/a: the rocm WebGPU spike only | keep |
@@ -115,7 +114,6 @@ Each record links here; the links name the upstream code that was checked.
   Filed as [onnxruntime#34751](https://github.com/microsoft/onnxruntime/pull/34751) ([`onnxruntime_providers_dml.cmake:32`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/onnxruntime_providers_dml.cmake#L32)).
 - <a id="wo12"></a><a id="wo13"></a><a id="wo14"></a><a id="wo15"></a><a id="wo16"></a>WO12 to WO16: local
   toolchain and policy edits with no upstream defect, see [the section](#microsoftonnxruntime).
-- <a id="wo17"></a>WO17, onnx: [onnx#8279](https://github.com/onnx/onnx/pull/8279) is merged and in onnx 1.23.0.
 - <a id="wo18"></a>WO18, CUTLASS: `uint128.h` still calls `_udiv128` under `_MSC_VER` for clang-cl, which lacks
   it. Filed as [cutlass#4133](https://github.com/NVIDIA/cutlass/pull/4133) ([`uint128.h:56`](https://github.com/NVIDIA/cutlass/blob/39443ce/include/cutlass/uint128.h#L56),
   [llvm-project#59168](https://github.com/llvm/llvm-project/issues/59168)).

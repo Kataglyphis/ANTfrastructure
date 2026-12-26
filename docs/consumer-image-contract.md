@@ -1872,7 +1872,7 @@ it up in the add-on's stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython (3.14.10 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| the patched build template, Flet's CPython (3.14.11 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
 | warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
@@ -1889,12 +1889,10 @@ CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolch
 ```
 
 Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
-`flet-build-shim.py`, which changes four things:
+`flet-build-shim.py`, which changes three things:
 
-- Flutter: Flet wants the Flutter minor it was released with (1.1.x wants 3.47) and
+- Flutter: Flet wants the Flutter minor it was released with and
   otherwise installs that SDK. The shim gives it the image's version.
-- JDK: Flet accepts JDK 17 only and otherwise downloads Temurin 17. The shim gives it the
-  major of `$JAVA_HOME`.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
 - Offline: `dart run serious_python:main` resolves packages online even when the pub cache
@@ -1905,13 +1903,13 @@ The template is patched once, at image build, in the cache, since flet-cli never
 cached template:
 
 - AGP, KGP and Gradle come from `/opt/flutter`'s `gradle_utils.dart`, the versions
-  `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
-  AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
+  `flutter create` writes. Flet's template pins its own set. Flutter 3.50's Gradle plugin needs
+  AGP 9.1.1 or newer.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
   [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
   `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
-- serious_python's downloads are skipped when their file exists. Otherwise their ETag check
-  needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
+- `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` name the seeded files.
+  serious_python then downloads nothing. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane

@@ -674,8 +674,7 @@ in classes that are a reason rather than an omission:
   `MIGRAPHX_WINDOWS_COMMIT`.
 * **Feeds no datasource can serve** -- `MIGRAPHX_VERSION` (its GitHub tags are
   test artifacts and PyPI has no package). `FLATPAK_RUNTIME_VERSION` (a
-  freedesktop branch, not a release), `JRE_VERSION` (a major-only selector;
-  every feed returns full versions). `LIBFFI_MESON_VERSION` (a GStreamer wrap
+  freedesktop branch, not a release). `LIBFFI_MESON_VERSION` (a GStreamer wrap
   port), and the 28 `TORCH_ROCM_WINDOWS_*_URL`/`_SHA256` wheel pins (no feed,
   no published hashes).
 * **Base platform matrices with no version feed** -- the `ANDROID_*` keys

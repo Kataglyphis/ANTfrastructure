@@ -11,7 +11,7 @@ host, need the stated elevation, and must never run while a build solves.
 Scan the list, then read the entry. Grouped by where the script lives; every entry is individually
 linkable, and a refusal condition or a trap gets its own paragraph, not a table cell.
 
-- **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmBazel.ps1`](#build-litertlmbazelps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
+- **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmFromSource.ps1`](#build-litertlmfromsourceps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
 - **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1) · [`Free-BuildDiskSpace.ps1`](#free-builddiskspaceps1)
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: their own page, [Windows diagnostic probes](windows-diagnostic-probes.md)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
@@ -77,13 +77,11 @@ Ninja+clang-cl; GPU delegate (Vulkan+OpenCL), XNNPACK, external CUDA delegate. I
 TFLite C-API `tensorflowlite_c` shared lib (`WINDOWS_EXPORT_ALL_SYMBOLS` +
 `/EXPORT:TfLiteXNNPackDelegate*`) for gst's tflite plugin.
 
-#### `Build-LitertLmBazel.ps1`
+#### `Build-LitertLmFromSource.ps1`
 
-**PRIMARY LiteRT-LM builder**: self-installs the pinned bazel + Temurin JDK, builds on Bazel's own
-clang-cl toolchain behind an aquery gate, smoke-runs `litert_lm_main.exe` (§ LiteRT-LM).
-Neutralizes the base image's Android env/WORKSPACE pollution; patches the WORKSPACE zlib URL to the
-GitHub release mirror (zlib.net is flaky). `output_base` stays container-local (wcifs rename
-hazard).
+Builds `litert_lm_main.exe` with upstream's CMake superbuild, clang-cl and sccache, on both lanes. Gates
+check the fetched sources, the tools of every nested project and the installed exe
+([the build](windows-build-matrix.md#litert-lm-pin-litert_lm_version)).
 
 #### `Build-LitertWheelBazel.ps1`
 
@@ -123,13 +121,13 @@ checks the shipped `ffi-7.dll` with `Assert-LibffiTypeExport` before the plugin 
 Reads `C:\temp\versions.env` and sets matching process env vars, so Windows build scripts consume
 the same canonical versions as Linux.
 
+- **A build-arg wins** over the file, for every stage of a chain. The first load notes the names it kept in
+  `KATAGLYPHIS_VERSION_OVERRIDES` (process scope), because it also bakes their values into the machine scope.
 - **The file** is `windows/generated/versions.env`, which `Build-Buildkit.ps1` writes from
-  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`): the same
-  keys in the same order, minus comments and the Linux-only keys nothing under `windows/` names, so
-  a riscv64 or Android pin bump no longer re-keys the base and every stage above it. A Linux-only
-  key is one `$script:LinuxOnlyVersionKeyPattern` matches; a key that also says `WINDOWS`, or that a
-  Windows script, Dockerfile or mounted Linux file names, always stays, so a gap in the pattern
-  costs a rebuild and never a missing pin.
+  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`), without comments and
+  Linux-only keys, so a Linux pin bump re-keys no Windows stage. A Linux-only key matches
+  `$script:LinuxOnlyVersionKeyPattern`; one that says `WINDOWS`, or that a Windows script, Dockerfile
+  or mounted Linux file names, always stays.
 - **Overrides.** A key counts as an explicit override only when its process value differs from its
   Machine value: the base bakes every key into the Machine environment and every container process
   inherits it, so presence alone proves nothing. An override wins the RUN and is also written back

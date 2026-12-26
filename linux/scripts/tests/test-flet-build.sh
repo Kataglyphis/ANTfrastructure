@@ -75,8 +75,6 @@ t_assert_contains "${_ROOT_GRADLE}" 'android.ndkVersion = "30.0.1"'
 t_assert_contains "${_ROOT_GRADLE}" 'android.buildToolsVersion = "36.0.0"'
 t_assert_contains "${_ROOT_GRADLE}" "android.compileSdkVersion(36)"
 t_assert_contains "${_ROOT_GRADLE}" 'android.externalNativeBuild.cmake.version = "4.1.2"'
-t_assert_contains "${_ROOT_GRADLE}" 'name.startsWith("downloadDistArchive_") || name.startsWith("downloadDartBridge_")'
-t_assert_contains "${_ROOT_GRADLE}" 'onlyIf { outputs.files.files.any { f -> !f.exists() } }'
 _PIN_AT="$(grep -n 'android.ndkVersion' <<< "${_ROOT_GRADLE}" | cut -d: -f1)"
 _DEP_AT="$(grep -n 'evaluationDependsOn' <<< "${_ROOT_GRADLE}" | cut -d: -f1)"
 t_assert_ok test "${_PIN_AT:-99}" -lt "${_DEP_AT:-0}"
@@ -136,7 +134,6 @@ mkdir -p "${_FAKE}/flet" "${_FAKE}/flet_cli/utils" "${_FAKE}/flet_cli/commands"
 : > "${_FAKE}/flet/__init__.py"; : > "${_FAKE}/flet_cli/__init__.py"; : > "${_FAKE}/flet_cli/utils/__init__.py"
 : > "${_FAKE}/flet_cli/commands/__init__.py"
 printf 'flutter_version = "3.47.9"\n' > "${_FAKE}/flet/version.py"
-printf 'JDK_MAJOR_VER = 17\n' > "${_FAKE}/flet_cli/utils/jdk.py"
 printf 'MINIMAL_PACKAGES = ["platform-tools", "platforms;android-35", "build-tools;34.0.0"]\n' > "${_FAKE}/flet_cli/utils/android_sdk.py"
 cat > "${_FAKE}/flet_cli/commands/build_base.py" <<'EOF'
 CALLS = []
@@ -147,28 +144,30 @@ class BaseBuildCommand:
 EOF
 cat > "${_FAKE}/flet_cli/cli.py" <<'EOF'
 import os
-import flet.version, flet_cli.utils.jdk as jdk, flet_cli.utils.android_sdk as sdk
+import flet.version, flet_cli.utils.android_sdk as sdk
 from flet_cli.commands import build_base
 def main():
     cmd = build_base.BaseBuildCommand()
     cmd.run(["dart", "run", "--suppress-analytics", "serious_python:main", "package"], ".")
     cmd.run(["flutter", "build", "apk"], ".")
-    print(flet.version.flutter_version, jdk.JDK_MAJOR_VER, sdk.MINIMAL_PACKAGES, os.environ.get("PIP_FIND_LINKS"))
+    print(flet.version.flutter_version, sdk.MINIMAL_PACKAGES, os.environ.get("PIP_FIND_LINKS"))
     print(build_base.CALLS)
+    print("dist", os.environ.get("SERIOUS_PYTHON_BUILD_DIST"), os.environ.get("SERIOUS_PYTHON_DART_BRIDGE_DIST"))
 EOF
-mkdir -p "${_W}/wheels"
-printf '{"flutter_version": "3.50.1", "jdk_major": "21", "compile_sdk": "36", "build_tools": "36.0.0", "wheelhouse": "%s"}\n' \
-  "${_W}/wheels" > "${_W}/flet-build.json"
-_shim() { env -u PIP_FIND_LINKS PYTHONPATH="${_FAKE}" FLET_BUILD_CONFIG="${_W}/flet-build.json" ${PY} "${SHIM}" 2>&1; }
+mkdir -p "${_W}/wheels" "${_W}/pydist"
+printf '{"flutter_version": "3.50.1", "compile_sdk": "36", "build_tools": "36.0.0", "wheelhouse": "%s", "python_dist": "%s", "bridge_dist": "%s"}\n' \
+  "${_W}/wheels" "${_W}/pydist" "${_W}/no-such" > "${_W}/flet-build.json"
+_shim() { env -u PIP_FIND_LINKS -u SERIOUS_PYTHON_BUILD_DIST -u SERIOUS_PYTHON_DART_BRIDGE_DIST PYTHONPATH="${_FAKE}" FLET_BUILD_CONFIG="${_W}/flet-build.json" ${PY} "${SHIM}" 2>&1; }
 
-t_case "the shim hands Flet the image's Flutter, JDK and SDK packages (mutation)"
+t_case "the shim hands Flet the image's Flutter and SDK packages (mutation)"
 _OUT="$(_shim)"
-t_assert_contains "${_OUT}" "3.50.1 21 ['platform-tools', 'platforms;android-36', 'build-tools;36.0.0']"
+t_assert_contains "${_OUT}" "3.50.1 ['platform-tools', 'platforms;android-36', 'build-tools;36.0.0']"
 
 t_case "the shim resolves pub from the cache before serious_python, and points pip at the wheelhouse (mutation)"
 t_needs "a POSIX Python" t_posix_python
 t_assert_contains "${_OUT}" "[['flutter', 'pub', 'get', '--offline'], ['dart', 'run', '--suppress-analytics', 'serious_python:main', 'package'], ['flutter', 'build', 'apk']]"
 t_assert_contains "${_OUT}" "${_W}/wheels"
+t_assert_contains "${_OUT}" "dist ${_W}/pydist None"
 rm -rf "${_W:?}/wheels"
 t_assert_contains "$(_shim)" "build-tools;36.0.0'] None"
 

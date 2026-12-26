@@ -47,14 +47,6 @@ Part of [Failure modes](failure-modes.md): the GPU SDK and ML runtime notes.
 
 **Fix.** `Install-GenaiSnapshotCachePatch` in `windows/scripts/build/Build-OnnxGenaiFromSource.ps1` rewrites that one statement to `v_.snapshot_cache = Config::Engine::DynamicBatching::SnapshotCache{};`, which builds the same value. It throws when the statement is spelled differently, so the patch cannot skip silently. Test: `windows/scripts/tests/SourceBuild.GenaiSnapshotCachePatch.Tests.ps1`.
 
-## LiteRT-LM genrule: `python3: command not found` (exit 127)
-
-**Symptom.** The `media-litert-built` stage stops in bazel's genrule `@@litert//ml_drift_delegate/delegate/serialization_weight_cache:generate_build_identifier` with `python3: command not found`, then `Exit 127`. The driver marks it not transient and does not retry.
-
-**Cause.** LiteRT's BUILD runs a bare `python3` in its genrules. The genrule PATH holds the stage's CPython directory, `C:\temp\cpython\PCbuild\amd64`, but that directory contains only `python.exe`.
-
-**Fix.** `Write-BazelPython3Shim` in `windows/scripts/build/Build-LitertLmBazel.ps1` writes `C:\bzl-tools\python3`: a `#!/bin/sh` script that `exec`s the stage's CPython with its arguments forwarded. It throws when that CPython is missing, and it runs before bazel starts. Test: `windows/scripts/tests/Build.LitertLmBazel.Tests.ps1` (mutation-checked). The test does not run a genrule; the LiteRT-LM build does.
-
 ## IREE's regenerate fails with `failed recompaction` on the cache mount
 
 **Symptom.** The `media-tvm-built` stage stops in IREE's configure after `[1/2] Re-running CMake`: `ninja: error: failed recompaction: No such file or directory` in `_deps/nanobind-subbuild`, then `CMake step for nanobind failed: 1`. The three attempts fail the same way. Two later forms: the free-threaded twin re-configures the populated tree, and `ninja -C C:/iree-build -t restat build.ninja` prints the same line, then `CMake Generate step failed`; and in the main pass, `[1/N] Re-running CMake` cycles during the build end in `FAILED: [code=1] build.ninja`.

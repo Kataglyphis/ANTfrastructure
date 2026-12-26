@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.xnnpack-i8mm-needs-fp16",
+  "target": "windows/scripts/modules/WindowsXnnpack.Common.psm1",
+  "find": "'neoni8mm'      = 'i8mm+fp16'",
+  "replace": "'neoni8mm'      = 'i8mm'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Xnnpack.Tests.ps1 -ResultFile logs/code-quality/xnnpack-mutation.json",
+  "why": "LiteRT-LM's f16 kernels in the i8mm family do not compile for arm64"
+ }
+]

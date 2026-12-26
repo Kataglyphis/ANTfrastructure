@@ -4,21 +4,11 @@
 
 # lld-link reads only LIB, so a cross host-tool pass swaps LIB/LIBPATH to the host arch and restores them, even on throw.
 
+Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
+$savedEnvironment = @{}
+foreach ($name in 'WINDOWS_TARGET_ARCH', 'LIB', 'LIBPATH') { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
+
 Describe 'Invoke-WithHostArchLibraryEnvironment' {
-
-    BeforeAll {
-        Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
-        $script:savedArch = $env:WINDOWS_TARGET_ARCH
-        $script:savedLib = $env:LIB
-        $script:savedLibPath = $env:LIBPATH
-    }
-
-    AfterAll {
-        $env:WINDOWS_TARGET_ARCH = $script:savedArch
-        $env:LIB = $script:savedLib
-        $env:LIBPATH = $script:savedLibPath
-    }
-
     It 'rewrites every arm64 segment of LIB and LIBPATH to x64 inside the block, and restores both after it' {
         $env:WINDOWS_TARGET_ARCH = 'arm64'
         $env:LIB = 'C:\VS\VC\Tools\MSVC\14.51\lib\arm64;C:\Kits\10\Lib\10.0.26100.0\ucrt\arm64;C:\Kits\10\Lib\10.0.26100.0\um\arm64;C:\VS\VC\Tools\MSVC\14.51\atlmfc\lib\arm64;C:\other\lib'
@@ -43,6 +33,16 @@ Describe 'Invoke-WithHostArchLibraryEnvironment' {
         Assert-Equal 'C:\VS\lib\x64;C:\weird\arm64' $inside 'nothing rewritten when the host is the target'
     }
 
+    It 'keeps the variables of a script that a chain runs in the module scope (mutation)' {
+        $env:WINDOWS_TARGET_ARCH = 'arm64'
+        $env:LIB = 'C:\VS\lib\arm64'
+        $seen = & (Get-Module WindowsSourceBuild.Common) {
+            $environment = 'env'; $hostDir = 'host'; $targetDir = 'target'
+            Invoke-WithHostArchLibraryEnvironment { "$environment $hostDir $targetDir" }
+        }
+        Assert-Equal 'env host target' $seen 'the helper must not hide the names of the calling script'
+    }
+
     # A defined-empty LIB makes lld-link skip MSVC/SDK auto-detection, so an unset LIB must end up unset.
     It 'leaves LIB and LIBPATH UNSET after the block when they were unset before (not defined-empty)' {
         $env:WINDOWS_TARGET_ARCH = 'arm64'
@@ -54,3 +54,5 @@ Describe 'Invoke-WithHostArchLibraryEnvironment' {
         Assert-False ([Environment]::GetEnvironmentVariables().Contains('LIB')) 'LIB absent from the process block a native child would inherit'
     }
 }
+
+$savedEnvironment.GetEnumerator() | ForEach-Object { Set-Item -Path "Env:$($_.Key)" -Value $_.Value }

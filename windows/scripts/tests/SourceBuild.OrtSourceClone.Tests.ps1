@@ -25,14 +25,14 @@ Describe 'Pinned ONNX source clone' {
             param($fixture)
             $visited.Add($fixture.Options.Version)
         }.GetNewClosure())
-        Assert-Equal '1.31.1,0.19.0' ($visited -join ',') 'both release callbacks execute'
+        Assert-Equal '1.32.0,0.20.0' ($visited -join ',') 'both release callbacks execute'
     }
 
     It 'uses the primary release and never needs the invalid fallback' {
         Invoke-OrtSourceVariantFixture -IncludePinnedOnly {
             param($fixture)
             $fixture.Options.FallbackRepoUrl = Join-Path $fixture.Directory 'must not be used'
-            $expectedFile = if ($fixture.Options.Version -eq '0.19.0') { 'VERSION_INFO' } else { 'VERSION_NUMBER' }
+            $expectedFile = if ($fixture.Options.Version -eq '0.20.0') { 'VERSION_INFO' } else { 'VERSION_NUMBER' }
             Assert-Equal $expectedFile $fixture.Options.VersionFile 'release-specific version file reaches the fixture'
             Assert-Equal $true (Invoke-OrtFixtureClone -Fixture $fixture) 'primary source accepted'
             Assert-OrtSourceFixtureCheckout -Fixture $fixture
