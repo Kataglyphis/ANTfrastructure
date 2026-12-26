@@ -19,5 +19,5 @@ One difference: ours puts the definitions at the end of `GeneratedSchemaTypes.h`
 #29741 keeps them in `AbstractOperatorDesc.h`. Both work because `precomp.h`
 fixes the order; theirs keeps the class in one file, which is tidier.
 
-**Instead:** comment on #29741 confirming an independent reproduction, if it
-needs the push.
+**Instead:** drop the hunks from our local patch at the first ORT release with
+#29741, which is merged.

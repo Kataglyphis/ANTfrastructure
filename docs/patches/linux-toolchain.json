@@ -315,10 +315,11 @@
      "ref": "SaschaWillems/VulkanCapsViewer#292",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "the maintainer takes no PR written with closed AI models"
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "address review feedback",
+  "next": "the owner rewrites #292 without them",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -550,7 +551,7 @@
      "upstream": "merged"
     }
    ],
-   "note": "not in stable; cherry-pick requested"
+   "note": "in the 3.52 beta, not in stable 3.50.4; cherry-pick requested"
   },
   "retired_by": "FLUTTER_VERSION at the first stable with #196451",
   "next": "drop after the stable bump",
