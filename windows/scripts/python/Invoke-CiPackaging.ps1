@@ -15,6 +15,9 @@
     dist\windows-arm64 (bundle, packages), where the arm64 lane picks it up; its cp3XYt wheel and device kit go to free-threaded\ there.
 .PARAMETER FreeThreadedWheel
     auto, on or off; empty takes PYTHON_FREE_THREADED_WHEEL, else auto (docs/python-ci.md § Two wheels: GIL and free-threaded).
+.PARAMETER BinaryWheelSource
+    sdist builds the binary wheels from the sdist, as uv does by default; checkout builds them from the checkout, for a project whose
+    native part the sdist does not carry (docs/python-ci.md § What a binary wheel is built from).
 #>
 
 [CmdletBinding()]
@@ -22,7 +25,8 @@ Param(
     [string]$PythonVersion = '',
     [string]$RepoRoot = '',
     [string]$TargetArch = '',
-    [string]$FreeThreadedWheel = ''
+    [string]$FreeThreadedWheel = '',
+    [ValidateSet('sdist', 'checkout')][string]$BinaryWheelSource = 'sdist'
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,7 +49,7 @@ function Invoke-SiblingScript([string]$Name, [string[]]$Arguments) {
 }
 
 function Invoke-PackagingEnvironmentBuild {
-    param([string]$EnvName, [switch]$AddNativeLibraryPath)
+    param([string]$EnvName, [string[]]$BuildArguments = $buildArgs, [switch]$AddNativeLibraryPath)
     $envPath = Join-Path $repoRoot $EnvName
     New-UvProjectEnvironment -Workspace $repoRoot -PythonVersion $PythonVersion -EnvName $EnvName -CommandRunner $script:UvCommandRunner -LogInfo $script:UvLogInfo -LogWarning $script:UvLogWarning | Out-Null
     if ($AddNativeLibraryPath) {
@@ -58,7 +62,7 @@ function Invoke-PackagingEnvironmentBuild {
         $syncUv = New-UvCapturingDelegates -Context $script:BuildContext -OutputBuffer $syncOut
         Invoke-WithClangClSdist -BuiltOutput $syncOut -SitePackages (Join-Path $envPath 'Lib\site-packages') -LogInfo $script:UvLogInfo -Script {
             Sync-UvProjectDependencies @syncUv
-            Invoke-BuildExternal -Context $script:BuildContext -File 'uv' -Parameters $buildArgs | Out-Null
+            Invoke-BuildExternal -Context $script:BuildContext -File 'uv' -Parameters $BuildArguments | Out-Null
         }
     } finally {
         Remove-UvProjectEnvironment -EnvPath $envPath -LogInfo $script:UvLogInfo -LogWarning $script:UvLogWarning
@@ -68,6 +72,8 @@ function Invoke-PackagingEnvironmentBuild {
 # uv build picks its own interpreter, not the venv's: a plain X.Y built OrchestrANT's wheel as cpXYt.
 $pythonRequest = Get-UvPythonRequest -Version $PythonVersion
 $buildArgs = @('build', '--python', $pythonRequest)
+# With both flags uv builds the wheel from the checkout; with neither it unpacks the sdist and builds from that.
+$binarySourceArgs = @(if ($BinaryWheelSource -eq 'checkout') { '--sdist', '--wheel' })
 
 Write-CiLog "Using Python version: $PythonVersion"
 
@@ -87,7 +93,7 @@ try {
         Write-CiLog "=== Packaging (Windows binaries) ==="
         $env:CYTHONIZE = "True"
 
-        Invoke-PackagingEnvironmentBuild -EnvName '.venv-packaging-binaries' -AddNativeLibraryPath
+        Invoke-PackagingEnvironmentBuild -EnvName '.venv-packaging-binaries' -BuildArguments ($buildArgs + $binarySourceArgs) -AddNativeLibraryPath
     } | Out-Null }
 
     # The binary build again on the image's free-threaded interpreter, then a fresh venv of it must load the wheel GIL-free.
@@ -109,7 +115,7 @@ try {
         $out = Join-Path $repoRoot 'build\free-threaded-dist'
         Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
         Invoke-WithClangClSdist -LogInfo $script:UvLogInfo -Script {
-            Invoke-BuildExternal -Context $script:BuildContext -File "uv" -Parameters @('build', '--python', $ftPython, '--out-dir', $out) | Out-Null
+            Invoke-BuildExternal -Context $script:BuildContext -File "uv" -Parameters (@('build', '--python', $ftPython, '--out-dir', $out) + $binarySourceArgs) | Out-Null
         }
         $wheel = Select-FreeThreadedWheel -Wheels @(Get-ChildItem -LiteralPath $out -Filter '*.whl' -File) -AbiTag $ft.AbiTag
         if (-not $wheel) {

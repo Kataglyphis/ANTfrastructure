@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.gpu-variants-amd-architecture",
+  "target": "shared/contracts/gpu-variants.json",
+  "find": "\"arch\": \"x64\", \"vendor\": \"amd\", \"image_tag\": \"latest-rocm\"",
+  "replace": "\"arch\": \"arm64\", \"vendor\": \"amd\", \"image_tag\": \"latest-rocm\"",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "no image builds AMD packages for arm64, so such a candidate is a mistake"
+ },
+ {
+  "id": "packaging.gpu-variants-published-tag",
+  "target": "shared/contracts/gpu-variants.json",
+  "find": "\"vendor\": \"amd\", \"image_tag\": \"winamd64-rocm\"",
+  "replace": "\"vendor\": \"amd\", \"image_tag\": \"winamd64\"",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "a GPU package comes from the image that has its vendor's libraries"
+ },
+ {
+  "id": "packaging.gpu-variants-provider",
+  "target": "shared/contracts/gpu-variants.json",
+  "find": "\"image_tag\": \"latest-rocm\", \"provider\": \"migraphx\"",
+  "replace": "\"image_tag\": \"latest-rocm\", \"provider\": \"cuda\"",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "the package check proves the provider that the contract names"
+ }
+]

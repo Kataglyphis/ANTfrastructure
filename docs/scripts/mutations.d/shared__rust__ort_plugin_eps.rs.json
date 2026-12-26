@@ -50,9 +50,9 @@
  {
   "id": "lib.ort-plugin-rust-registration-status",
   "target": "shared/rust/ort_plugin_eps.rs",
-  "find": "self.binding.register_library(plugin.name, &path)?;",
-  "replace": "let _ = self.binding.register_library(plugin.name, &path);",
-  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "find": "            outcome => outcome?,\n",
+  "replace": "            _ => {}\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
   "why": "Failed native registration remains visible and retryable, without poisoning the success cache."
  },
  {
@@ -98,9 +98,9 @@
  {
   "id": "lib.ort-plugin-rust-reuse-skips-registration",
   "target": "shared/rust/ort_plugin_eps.rs",
-  "find": "        {\n            return Ok(());\n        }\n        self.binding.register_library",
-  "replace": "        {\n        }\n        self.binding.register_library",
-  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "find": "        {\n            return Ok(());\n        }\n        match self.binding.register_library",
+  "replace": "        {\n        }\n        match self.binding.register_library",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
   "why": "a device another library registered must be attached without registering the module again"
  },
  {
@@ -126,5 +126,61 @@
   "replace": "                .devices()\n                .unwrap_or_default()\n                .iter()",
   "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
   "why": "an enumeration failure must stay an error, never read as no external device"
+ },
+ {
+  "id": "lib.ort-plugin-rust-root-needs-a-variable",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "advertised.filter(|_| !plugin.root_variable.is_empty())",
+  "replace": "advertised",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "A plugin without a root variable lies beside ONNX Runtime, and no message may start with its empty name."
+ },
+ {
+  "id": "lib.ort-plugin-rust-windows-name-from-contract",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "\"onnxruntime_providers_cuda.dll\"",
+  "replace": "\"cuda-ep.dll\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "Every plugin the binding names has the contract's file name on Windows, which no Linux build shows."
+ },
+ {
+  "id": "lib.ort-plugin-rust-no-kernel-plugin-text",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "\"no kernel image is available\"",
+  "replace": "\"no kernel image for this card\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The CUDA plugin's error holds only CUDA's sentence."
+ },
+ {
+  "id": "lib.ort-plugin-rust-no-kernel-error-name",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "\"cudaErrorNoKernelImageForDevice\"",
+  "replace": "\"cudaErrorNoKernelImage \"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The error's name alone also says that the card has no kernel."
+ },
+ {
+  "id": "lib.ort-plugin-rust-foreign-registration-without-device",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "Err(error) if reuse_existing && error.contains(ALREADY_REGISTERED_ERROR)",
+  "replace": "Err(error) if reuse_existing && error.is_empty()",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "A module that another library registered and that lists no device is a missing device."
+ },
+ {
+  "id": "lib.ort-plugin-rust-foreign-registration-needs-opt-in",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "Err(error) if reuse_existing && error.contains(ALREADY_REGISTERED_ERROR)",
+  "replace": "Err(error) if error.contains(ALREADY_REGISTERED_ERROR)",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "Without the reuse opt-in a second registration stays an error."
+ },
+ {
+  "id": "lib.ort-plugin-rust-other-registration-error",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "Err(error) if reuse_existing && error.contains(ALREADY_REGISTERED_ERROR)",
+  "replace": "Err(_) if reuse_existing",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "Under reuse only a taken name is passed over; every other registration error reaches the caller."
  }
 ]

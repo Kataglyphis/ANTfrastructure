@@ -71,76 +71,25 @@
   ]
  },
  {
-  "id": "30",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "`-iwithsysroot` read as a preprocessor path",
-  "paths": [
-   "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch"
-  ],
-  "class": "required",
-  "importance": "every emcc compile is non-cacheable",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "mozilla/sccache#3119",
-     "upstream": "merged"
-    }
-   ],
-   "note": "in sccache 0.22.0"
-  },
-  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
-  "next": "drop at the re-pin",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
-  ]
- },
- {
-  "id": "31",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "mozilla/sccache",
-  "change": "no colour flag on a plain `.s`",
-  "paths": [
-   "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch"
-  ],
-  "class": "required",
-  "importance": "every cold-cache emcc configure fails under `-Werror`",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "mozilla/sccache#3124",
-     "upstream": "merged"
-    }
-   ],
-   "note": "in sccache 0.22.0"
-  },
-  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
-  "next": "drop at the re-pin",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
-  ]
- },
- {
   "id": "32",
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "mozilla/sccache",
-  "change": "emcc and em++ launcher detection",
+  "change": "three emcc fixes: version and environment in the key, separate settings",
   "paths": [
-   "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch"
+   "shared/upstream/sccache/patches/0001-emcc-version-in-key.patch",
+   "shared/upstream/sccache/patches/0002-emcc-separate-setting.patch",
+   "shared/upstream/sccache/patches/0003-emcc-env-in-key.patch"
   ],
   "class": "required",
-  "importance": "every em++ compile fails with `Compiler not supported`",
+  "importance": "an emsdk bump can hit old objects, and `-s NAME=VALUE` compiles go uncached",
   "status": {
-   "state": "filed",
-   "refs": [{"ref": "mozilla/sccache#3308", "upstream": "draft"}, {"ref": "mozilla/sccache#3309", "upstream": "draft"}]
+   "state": "wont-file",
+   "refs": [{"ref": "mozilla/sccache#3308", "upstream": "closed"}, {"ref": "mozilla/sccache#3333", "upstream": "closed"}, {"ref": "mozilla/sccache#3334", "upstream": "closed"}],
+   "note": "too narrow for upstream"
   },
-  "retired_by": "SCCACHE_SOURCE_REV once #3308 and #3309 merge",
-  "next": "the owner words both PRs and marks them ready",
+  "retired_by": "n/a: ours to keep",
+  "next": "re-apply at each sccache bump",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]
@@ -184,11 +133,12 @@
   "class": "workaround",
   "importance": "em++ compiles deadlock the jobserver",
   "status": {
-   "state": "filed",
-   "refs": [{"ref": "mozilla/sccache#3309", "upstream": "draft"}]
+   "state": "wont-file",
+   "refs": [{"ref": "mozilla/sccache#3309", "upstream": "closed"}],
+   "note": "sccache set twice is our configuration"
   },
-  "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3309",
-  "next": "drop after the bump",
+  "retired_by": "n/a: the cause is ours",
+  "next": "keep",
   "evidence": [
    "docs/upstream-patches-toolchain.md#30-to-36-sccache"
   ]

@@ -570,6 +570,27 @@
   ]
  },
  {
+  "id": "WO31",
+  "group": "windows-genai",
+  "lane": "windows",
+  "repo": "microsoft/onnxruntime-extensions",
+  "change": "the extensions build as C++20",
+  "paths": [
+   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Install-GenaiExtensionsCxx20Patch"
+  ],
+  "class": "required",
+  "importance": "as C++17, `winrt/base.h` takes a header the STL refuses under clang (STL1009)",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at a release whose extensions build as C++20",
+  "next": "keep",
+  "evidence": [
+   "docs/upstream-windows-onnxruntime.md#wo31"
+  ]
+ },
+ {
   "id": "WO32",
   "group": "windows-genai",
   "lane": "windows",

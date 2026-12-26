@@ -228,7 +228,7 @@ Describe 'The consumer lanes build under the shim' {
     It 'wraps each native sync and build; the cross lane stays out, as the shim names no target' {
         $pythonDir = Join-Path (Get-RepoRoot) 'windows\scripts\python'
         $packaging = [IO.File]::ReadAllText((Join-Path $pythonDir 'Invoke-CiPackaging.ps1'))
-        Assert-Match '(?s)Invoke-WithClangClSdist -BuiltOutput \$syncOut -SitePackages \(Join-Path \$envPath ''Lib\\site-packages''\).*?Sync-UvProjectDependencies @syncUv\s+Invoke-BuildExternal.*?\$buildArgs' $packaging
+        Assert-Match '(?s)Invoke-WithClangClSdist -BuiltOutput \$syncOut -SitePackages \(Join-Path \$envPath ''Lib\\site-packages''\).*?Sync-UvProjectDependencies @syncUv\s+Invoke-BuildExternal[^\n]*\$BuildArguments' $packaging
         Assert-Match '(?s)Invoke-WithClangClSdist [^\n]*-Script \{\s+Invoke-BuildExternal[^\n]*''--out-dir'', \$out' $packaging
         Assert-Match '(?s)if \(\$cross\) \{\s+Invoke-BuildExternal[^\n]*\$buildArgs' $packaging 'the cross source build has no shim'
         $build = [IO.File]::ReadAllText((Join-Path $pythonDir 'Invoke-PythonCiBuild.ps1'))

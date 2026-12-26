@@ -42,7 +42,7 @@ The file names are one per platform and arch
   GitHub refuses that upload while the default setup is on.
 - A consumer may pin a hub commit once tier 1 is green on that commit. It waits for no nightly or
   release run. The shared `default.json` opens the ANTfrastructure gitlink pull request daily
-  before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
+  before 5am UTC. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
   [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
   request workflow without a group (`concurrency`). The same check fails a caller of
@@ -160,6 +160,10 @@ The `workflow_call` ones run when a caller runs:
 | `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting by default and a separate strict input |
 | `powershell-quality.yml` | PowerShell quality (reusable) | PSScriptAnalyzer and rooted complexity JSON for a consumer's selected PowerShell tree |
 | `mutation-gates.yml` | Mutation gates (reusable) | consumer-owned tracked recipes and nonempty shard proof |
+| `clean-host.yml` | Clean host · Linux packages (reusable) | installs and starts a run's Linux packages on a bare runner; writes a receipt for a GPU candidate ([`gpu-hand-receipts.md`](gpu-hand-receipts.md#check-a-candidate-on-a-clean-host)) |
+| `windows-clean-host.yml` | Clean host · Windows GPU packages (reusable) | the same for Windows GPU packages, with the caller's check script |
+| `gpu-receipt.yml` | GPU receipt · file a hand run (reusable) | checks and keeps the receipt of a run on the owner's machine ([`gpu-hand-receipts.md`](gpu-hand-receipts.md#file-the-receipt)) |
+| `gpu-promote.yml` | GPU packages · promote (reusable) | gives a release the GPU packages that have all three receipts ([`gpu-hand-receipts.md`](gpu-hand-receipts.md#promote-the-packages)) |
 | `container-ci-windows.yml` | Container CI · Windows (reusable) | the family's Windows container lane: x64, and the arm64 cross lane with its arch gate and a run on `windows-11-arm` ([`windows-cross-builds.md`](windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml)) |
 
 `container-ci-riscv64.yml` and `release-packages.yml` are `workflow_call` too, and

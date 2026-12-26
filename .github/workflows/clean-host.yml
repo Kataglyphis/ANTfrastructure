@@ -1,0 +1,135 @@
+# Installs and starts a run's Linux packages on a bare runner; with gpu-vendor also the receipt that a release asks for (docs/gpu-hand-receipts.md#check-a-candidate-on-a-clean-host).
+name: Clean host · Linux packages (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The upload that holds the packages; upload-gpu-candidate makes a GPU one
+        type: string
+        required: true
+      runner:
+        description: The hosted runner of the packages' architecture
+        type: string
+        default: ubuntu-26.04
+      submodules:
+        description: What the commands need of the caller's checkout, as in actions/checkout
+        type: string
+        default: 'false'
+      prepare:
+        description: A Bash command to run in the checkout first, such as the fetch of a model
+        type: string
+        default: ''
+      # The check itself; clean-host-package-check describes each of these.
+      deb:
+        type: string
+        default: '*.deb'
+      deb-command:
+        type: string
+        default: ''
+      tarball:
+        type: string
+        default: '*.tar.gz'
+      tarball-command:
+        type: string
+        default: ''
+      appimage:
+        type: string
+        default: '*.AppImage'
+      appimage-command:
+        type: string
+        default: ''
+      subdir:
+        type: string
+        default: ''
+      scan-elves:
+        type: boolean
+        default: true
+      host-libraries:
+        type: string
+        default: ''
+      apt-packages:
+        type: string
+        default: ''
+      gpu-vendor:
+        description: nvidia or amd, to bind the check to the bytes of a GPU candidate; empty checks the packages alone
+        type: string
+        default: ''
+      gpu-arch:
+        description: x64 or arm64, the architecture of the GPU candidate
+        type: string
+        default: x64
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    name: Install and start
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: ${{ inputs.submodules }}
+
+      - name: Prepare
+        if: ${{ inputs.prepare != '' }}
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: bash -euo pipefail -c "$PREPARE"
+
+      - name: Download the build's receipt
+        if: ${{ inputs.gpu-vendor != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: producer-receipt-${{ inputs.artifact }}
+          path: ${{ runner.temp }}/producer
+          digest-mismatch: error
+
+      - name: Compare the receipt with the upload
+        if: ${{ inputs.gpu-vendor != '' }}
+        id: producer
+        uses: Kataglyphis/ANTfrastructure/.github/actions/resolve-gpu-producer@develop
+        with:
+          artifact-name: ${{ inputs.artifact }}
+          receipt: ${{ runner.temp }}/producer/producer-receipt.json
+          gpu-platform: linux
+          gpu-vendor: ${{ inputs.gpu-vendor }}
+          gpu-arch: ${{ inputs.gpu-arch }}
+
+      # Without a GPU vendor the step above did not run, and its empty outputs leave the action's receipt mode off.
+      - name: Install and start the packages
+        uses: Kataglyphis/ANTfrastructure/.github/actions/clean-host-package-check@develop
+        with:
+          artifact: ${{ inputs.artifact }}
+          deb: ${{ inputs.deb }}
+          deb-command: ${{ inputs.deb-command }}
+          tarball: ${{ inputs.tarball }}
+          tarball-command: ${{ inputs.tarball-command }}
+          appimage: ${{ inputs.appimage }}
+          appimage-command: ${{ inputs.appimage-command }}
+          subdir: ${{ inputs.subdir }}
+          scan-elves: ${{ inputs.scan-elves }}
+          host-libraries: ${{ inputs.host-libraries }}
+          apt-packages: ${{ inputs.apt-packages }}
+          artifact-id: ${{ steps.producer.outputs.artifact-id }}
+          artifact-digest: ${{ steps.producer.outputs.artifact-digest }}
+          artifact-files: ${{ steps.producer.outputs.artifact-files }}
+          gpu-vendor: ${{ inputs.gpu-vendor }}
+          gpu-arch: ${{ inputs.gpu-vendor && inputs.gpu-arch }}
+          gpu-receipt: ${{ inputs.gpu-vendor && format('{0}/clean-host-receipt.json', runner.temp) }}
+          max-uncompressed-bytes: ${{ inputs.gpu-vendor && '42949672960' }}
+          max-compression-ratio: ${{ inputs.gpu-vendor && '1000' }}
+
+      - name: Upload the clean host's receipt
+        if: ${{ inputs.gpu-vendor != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clean-host-receipt-${{ inputs.artifact }}
+          path: ${{ runner.temp }}/clean-host-receipt.json
+          overwrite: false
+          if-no-files-found: error

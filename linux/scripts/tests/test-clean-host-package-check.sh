@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+t_skip_unless 'a C compiler that builds ELF' t_cc_builds_elf
 
 t_private_tmpdir
 CHECK="${TESTS_DIR}/../../../.github/actions/clean-host-package-check/clean-host-package-check.sh"
@@ -45,6 +46,10 @@ t_assert_fails _check PACKAGES_DIR="${_work}/versions" LD_LIBRARY_PATH="${_work}
 t_case "scan-elves false leaves the proof to the command"
 t_assert_ok _check SCAN_ELVES=false
 t_assert_fails _check SCAN_ELVES=false TARBALL_COMMAND='exit 3'
+
+t_case "a command finds this hub's checks, and a caller's own hub stays"
+t_assert_ok _check SCAN_ELVES=false TARBALL_COMMAND='test -f "$ANTFRASTRUCTURE_DIR/linux/scripts/06-packaging/check-packaged-ort.sh"'
+t_assert_ok _check SCAN_ELVES=false ANTFRASTRUCTURE_DIR=/own TARBALL_COMMAND='test "$ANTFRASTRUCTURE_DIR" = /own'
 
 t_case "a glob matching two packages fails instead of testing one"
 cp "${_work}/artifact/packages/app-linux.tar.gz" "${_work}/artifact/packages/app-linux-2.tar.gz"

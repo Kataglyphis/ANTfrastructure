@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.hip-copy-status",
+  "target": "shared/python/hip_copy.py",
+  "find": "        if status := getattr(hip, name)(*given):",
+  "replace": "        if (status := getattr(hip, name)(*given)) and False:",
+  "test": "python3 shared/python/tests/test_hip_copy.py",
+  "why": "a card that refuses the copy would count as one that answers"
+ },
+ {
+  "id": "packaging.hip-copy-direction",
+  "target": "shared/python/hip_copy.py",
+  "find": "HOST_TO_DEVICE = 1",
+  "replace": "HOST_TO_DEVICE = 2",
+  "test": "python3 shared/python/tests/test_hip_copy.py",
+  "why": "the hang is in the copy to the card, not in the one back"
+ }
+]

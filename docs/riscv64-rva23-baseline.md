@@ -145,7 +145,8 @@ cores to the AI cores. The plugin is off until a program registers it.
 
 The device is called `SpacemiTExecutionProvider`. Its options are plain key and value pairs, such as
 `SPACEMIT_EP_INTRA_THREAD_NUM` for the number of AI cores. The code is that of
-[AMD's plugin](consumer-image-contract.md#amds-plugin-migraphx-ep) with this folder and name.
+[AMD's plugin](consumer-image-contract.md#amds-plugin-migraphx-ep) with this folder and name. The shared Rust helper
+names it `SPACEMIT`; the C++ and Python helpers name it once a program needs it.
 
 ## The gate
 

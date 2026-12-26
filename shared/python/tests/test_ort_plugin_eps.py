@@ -1,12 +1,13 @@
 """Prove registration, argument and concurrency policy using fake bindings, not real ORT or GPU inference."""
 
+import json
 import os
 import sys
 import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,11 +26,14 @@ class Binding:
         self.devices: list[Device] = []
         self.device_calls = 0
         self.failures = 0
+        self.registration_error = ""
         self.delay = 0.0
 
     def register_execution_provider_library(self, name: str, path: str) -> None:
         self.calls.append((name, path))
         time.sleep(self.delay)
+        if self.registration_error:
+            raise RuntimeError(self.registration_error)
         if self.failures:
             self.failures -= 1
             raise RuntimeError("native registration failed")
@@ -74,6 +78,38 @@ class RegistrationTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"fake bundled library")
         return path.resolve()
+
+    def test_every_named_plugin_has_its_contract_row(self) -> None:
+        contract = Path(__file__).parents[2] / "contracts" / "ort-plugins.json"
+        keys = ("name", "root_variable", "linux", "windows")
+        rows = [
+            tuple(row[key] or "" for key in keys)
+            for row in json.loads(contract.read_text(encoding="utf-8"))["plugins"]
+        ]
+        named = [
+            astuple(value)
+            for value in vars(plugin).values()
+            if isinstance(value, plugin.PluginLibrary)
+        ]
+        self.assertIn(astuple(plugin.MIGRAPHX), named)
+        for library in named:
+            self.assertIn(library, rows)
+
+    def test_a_missing_kernel_is_told_by_the_contracts_texts(self) -> None:
+        contract = Path(__file__).parents[2] / "contracts" / "ort-plugins.json"
+        rows = json.loads(contract.read_text(encoding="utf-8"))["plugins"]
+        cuda = next(row for row in rows if row["name"] == "CUDAExecutionProvider")
+        self.assertEqual(list(plugin.CUDA_NO_KERNEL_ERRORS), cuda["no_kernel_errors"])
+        for error, missing in (
+            (
+                "Status Message: CUDA error: no kernel image is available for execution on the device",
+                True,
+            ),
+            ("CUDA error cudaErrorNoKernelImageForDevice", True),
+            ("CUDA error: device kernel image is invalid", False),
+        ):
+            with self.subTest(error=error):
+                self.assertIs(plugin.lacks_cuda_kernel(error), missing)
 
     def test_absent_and_empty_root_leave_cpu_binding_untouched(self) -> None:
         for settings in ({}, {plugin.MIGRAPHX.root_variable: ""}):
@@ -302,6 +338,40 @@ class RegistrationTest(unittest.TestCase):
                 )
         self.assertEqual(self.binding.calls, [("MIGraphX", str(library))])
         self.assertEqual(plugin.registered_plugin_names(self.binding), ("MIGraphX",))
+
+    def test_another_librarys_registration_without_a_device_is_a_missing_device(
+        self,
+    ) -> None:
+        self.image_library()
+        self.binding.registration_error = (
+            "EP library is already registered under MIGraphX"
+        )
+        with self.assertRaisesRegex(RuntimeError, "found 0"):
+            plugin.select_plugin_device(
+                self.binding, environ=self.settings, reuse_existing=True
+            )
+        self.assertEqual(plugin.registered_plugin_names(self.binding), ())
+        with self.assertRaisesRegex(RuntimeError, "already registered"):
+            plugin.select_plugin_device(self.binding, environ=self.settings)
+
+    def test_another_registration_error_keeps_its_reason_under_reuse(self) -> None:
+        self.image_library()
+        self.binding.registration_error = (
+            "OrtEpFactory returned an allocator that is already registered."
+        )
+        with self.assertRaisesRegex(RuntimeError, "OrtEpFactory returned"):
+            plugin.select_plugin_device(
+                self.binding, environ=self.settings, reuse_existing=True
+            )
+
+    def test_the_text_for_a_taken_name_is_the_contracts(self) -> None:
+        contract = Path(__file__).parents[2] / "contracts" / "ort-plugins.json"
+        self.assertEqual(
+            plugin.ALREADY_REGISTERED_ERROR,
+            json.loads(contract.read_text(encoding="utf-8"))[
+                "already_registered_error"
+            ],
+        )
 
     def test_reuse_still_refuses_a_missing_advertised_module(self) -> None:
         self.binding.devices = [Device("MIGraphX")]

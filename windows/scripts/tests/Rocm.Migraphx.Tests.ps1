@@ -381,7 +381,7 @@ Describe 'the licence texts reach the image and the licence list' {
     }
 
     function Assert-MgxDependencyLicenseRows {
-        $deps = Get-Content -LiteralPath (Join-Path $script:MgxRepo 'docs\deps\deps.json') -Raw | ConvertFrom-Json
+        $deps = Get-TestDependencyRegister -Root $script:MgxRepo
         $windows = @($deps.sections | Where-Object { $_.title -eq 'Windows Image' })[0]
         $subs = @($windows.subsections | Where-Object { $_.title -match '^MIGraphX.*\(rocm variant only\)$' })
         Assert-Equal 1 $subs.Count 'one rocm-only MIGraphX subsection'

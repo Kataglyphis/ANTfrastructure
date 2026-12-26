@@ -24,6 +24,8 @@ TEXT_LIMIT = 8 * 1024 * 1024
 MEMBER_LIMIT = 16 * 1024 * 1024
 TEXT_STEMS = ("LICEN", "COPYING", "NOTICE", "COPYRIGHT", "AUTHORS", "THIRDPARTYNOTICES")
 TEXT_SUFFIXES = ("", ".txt", ".md", ".rst")
+# The licenses that ask for the source, as docs/scripts/license_obligations.py has them.
+SOURCE_LICENSE = re.compile(r"(?<![\w.])(?:[AL]?GPL|MPL|CPL)-|\bSleepycat\b")
 
 
 class NoticeError(RuntimeError):

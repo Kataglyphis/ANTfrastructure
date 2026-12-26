@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.licenses-check-answers",
+  "target": "linux/scripts/verify_native_licenses.py",
+  "find": "        return [str(error)]\n",
+  "replace": "        return []\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a row that the readers refuse would pass the check and fail only when a package is built"
+ },
+ {
+  "id": "packaging.licenses-check-names",
+  "target": "linux/scripts/verify_native_licenses.py",
+  "find": "    if not answered and plain(name) in names:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a library under another id, or with none, would keep its own answers unseen"
+ },
+ {
+  "id": "packaging.licenses-check-broken-catalogue",
+  "target": "linux/scripts/verify_native_licenses.py",
+  "find": "    except (NoticeError, OSError, ValueError) as error:\n",
+  "replace": "    except (OSError, ValueError) as error:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a broken catalogue or an empty inventory would end the check in a traceback"
+ },
+ {
+  "id": "packaging.licenses-check-copies",
+  "target": "linux/scripts/verify_native_licenses.py",
+  "find": "    return b\" \".join(data.split())\n",
+  "replace": "    return data\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a copied text that an editor indented would pass as a text of its own"
+ },
+ {
+  "id": "packaging.licenses-check-empty-folder",
+  "target": "linux/scripts/verify_native_licenses.py",
+  "find": "    if not files:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a renamed text folder would be checked as empty, and pass"
+ }
+]

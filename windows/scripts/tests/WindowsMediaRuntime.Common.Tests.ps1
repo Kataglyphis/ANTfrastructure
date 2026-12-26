@@ -242,9 +242,85 @@ Describe 'WindowsMediaRuntime.Common' {
             & $mod $check $target @($ortBin)
         }
 
-        It 'exports exactly the two documented functions' {
+        It 'exports exactly the documented functions' {
             $m = Get-Module -Name 'WindowsMediaRuntime.Common'
-            Assert-Equal 'Copy-MediaRuntimeBundle,Get-MediaRuntimeDirectory' (($m.ExportedFunctions.Keys | Sort-Object) -join ',')
+            Assert-Equal ('Copy-GStreamerPlugin,Copy-MediaRuntimeBundle,Get-GStreamerPluginDirectory,Get-GStreamerPluginFile,' +
+                'Get-GStreamerPluginScanner,Get-MediaRuntimeDirectory') (($m.ExportedFunctions.Keys | Sort-Object) -join ',')
+        }
+    }
+
+    }
+}
+
+Describe 'GStreamer plugins of a package' {
+
+    Invoke-InTestDir -Prefix 'mediaplug-' -Body { param($root)
+    $plugins = Join-Path $root 'runtime\lib\gstreamer-1.0'
+    foreach ($name in 'coreelements', 'app', 'vpx') { New-TestPeFile (Join-Path $plugins "gst$name.dll") -Tag $name }
+    New-TestPeFile (Join-Path $plugins 'gstarm.dll') -Machine 0xAA64
+    $scanner = Join-Path $root 'runtime\libexec\gstreamer-1.0\gst-plugin-scanner.exe'
+    New-TestPeFile $scanner
+    $leaf = { param([string[]]$Path) @($Path | ForEach-Object { Split-Path $_ -Leaf }) -join ',' }
+    $listed = { param([string]$Path) (@(Get-ChildItem -LiteralPath $Path -File | ForEach-Object Name | Sort-Object) -join ',') }
+
+    Invoke-WithEnv @{ GSTREAMER_BIN = (Join-Path $root 'runtime\bin'); GSTREAMER_PLUGIN_DIR = $null } {
+
+        It 'finds the plugins beside GSTREAMER_BIN, and still takes GSTREAMER_PLUGIN_DIR first (mutation)' {
+            Assert-Equal $plugins (Get-GStreamerPluginDirectory)
+            Invoke-WithEnv @{ GSTREAMER_BIN = $null } {
+                Assert-Equal 'C:\runtime\lib\gstreamer-1.0' ((Get-GStreamerPluginDirectory) -replace '/', '\') 'the image sets the variable; a bare shell gets its value'
+                Invoke-WithEnv @{ GSTREAMER_PLUGIN_DIR = $plugins } { Assert-Equal $plugins (Get-GStreamerPluginDirectory) 'OxidANT and the arm64 app name the folder itself' }
+            }
+        }
+
+        It 'copies the named plugins, with or without their prefix, and returns the copies (mutation)' {
+            $target = Join-Path $root 'app\lib\gstreamer-1.0'
+            $copies = @(Copy-GStreamerPlugin -Name 'gstcoreelements', 'app' -OptionalName 'vpx' -Destination $target)
+            Assert-Equal ((@('gstcoreelements.dll', 'gstapp.dll', 'gstvpx.dll') | ForEach-Object { Join-Path $target $_ }) -join ',') ($copies -join ',')
+            Assert-Equal 'gstapp.dll,gstcoreelements.dll,gstvpx.dll' (& $listed $target) 'and nothing the caller did not name'
+            Assert-Match 'app$' ([IO.File]::ReadAllText($copies[1])) 'the plugin''s own bytes'
+        }
+
+        It 'names every missing plugin and copies none of the others (mutation)' {
+            $target = Join-Path $root 'incomplete'
+            Assert-Throws { Copy-GStreamerPlugin -Name 'coreelements', 'winks', 'gstmediafoundation' -Destination $target } `
+                -MessagePattern ([regex]::Escape("GStreamer plugins missing from $plugins`: gstwinks, gstmediafoundation."))
+            Assert-False (Test-Path -LiteralPath $target)
+        }
+
+        It 'only warns about a missing optional plugin, and names it (mutation)' {
+            $files = @(Get-GStreamerPluginFile -Name 'app' -OptionalName 'vpx', 'd3d11' -WarningVariable said -WarningAction SilentlyContinue)
+            Assert-Equal 'gstapp.dll,gstvpx.dll' (& $leaf $files)
+            Assert-Equal "Optional GStreamer plugin gstd3d11 is not in $plugins" (@($said) -join '|')
+        }
+
+        It 'stops when a copy fails, even where the session goes on after errors (mutation)' {
+            $target = Join-Path $root 'in-use'
+            $null = New-Item -ItemType Directory -Path $target
+            $held = [IO.File]::Open((Join-Path $target 'gstapp.dll'), 'Create', 'ReadWrite', 'None')
+            $before = $global:ErrorActionPreference
+            $global:ErrorActionPreference = 'Continue'
+            try { Assert-Throws { Copy-GStreamerPlugin -Name 'app' -Destination $target } -MessagePattern 'gstapp\.dll' }
+            finally { $global:ErrorActionPreference = $before; $held.Dispose() }
+        }
+
+        It 'refuses a plugin and a scanner of the wrong machine when the target is named (mutation)' {
+            Assert-Equal 'gstapp.dll' (& $leaf @(Get-GStreamerPluginFile -Name 'app' -Arch amd64))
+            Assert-Throws { Get-GStreamerPluginFile -Name 'app', 'arm' -Arch amd64 } -MessagePattern 'GStreamer: .*gstarm\.dll is PE machine 0xAA64, expected 0x8664'
+            Assert-Throws { Get-GStreamerPluginScanner -Arch arm64 } -MessagePattern 'GStreamer: .*gst-plugin-scanner\.exe is PE machine 0x8664, expected 0xAA64'
+        }
+
+        It 'copies no plugin when one of them is of the wrong machine (mutation)' {
+            $target = Join-Path $root 'arm64-package'
+            Assert-Throws { Copy-GStreamerPlugin -Name 'arm', 'app' -Destination $target -Arch arm64 } -MessagePattern 'GStreamer: .*gstapp\.dll is PE machine 0x8664, expected 0xAA64'
+            Assert-False (Test-Path -LiteralPath $target)
+        }
+
+        It 'returns the scanner of the same image, or throws (mutation)' {
+            Assert-Equal $scanner (Get-GStreamerPluginScanner -Arch amd64)
+            Invoke-WithEnv @{ GSTREAMER_BIN = (Join-Path $root 'other\bin') } {
+                Assert-Throws { Get-GStreamerPluginScanner } -MessagePattern 'gst-plugin-scanner\.exe is missing from the image: .*other[\\/]libexec'
+            }
         }
     }
 

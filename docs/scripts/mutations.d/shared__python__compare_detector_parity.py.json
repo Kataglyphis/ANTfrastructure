@@ -46,5 +46,13 @@
   "replace": "pairwise=args.pairwise",
   "test": "python3 shared/python/tests/test_compare_detector_parity.py",
   "why": "the CPU-only score rules must not be applied to a GPU result"
+ },
+ {
+  "id": "packaging.detector-parity-report",
+  "target": "shared/python/compare_detector_parity.py",
+  "find": "        data = data[\"detected\"]\n",
+  "replace": "        pass\n",
+  "test": "python3 shared/python/tests/test_compare_detector_parity.py",
+  "why": "a packaged program's self-test prints one report, and each caller would have to cut the result out of it"
  }
 ]
