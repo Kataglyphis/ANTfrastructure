@@ -62,10 +62,12 @@ function Get-LitertLmConfigureArg {
         [Parameter(Mandatory)][string]$Compiler, [Parameter(Mandatory)][int]$Jobs, [bool]$Sccache, [string]$HostToolRoot)
     $clang = $Compiler.Replace('\', '/')
     $flags = Get-LitertLmCompileFlag -Arch $Arch
+    # Stops an alignment in protobuf's arm64 assembly that clang cannot unwind (WL44).
+    $cFlags = if ($Arch -eq 'arm64') { "$flags /D__SEH__" } else { $flags }
     $cacheSwitch = if ($Sccache) { 'ON' } else { 'OFF' }
     @('-S', $Source, '-B', $Build, '--preset', "windows-$(if ($Arch -eq 'arm64') { 'arm64' } else { 'x64' })"
         "-DLITERTLM_CC=$clang", "-DLITERTLM_CXX=$clang", "-DCMAKE_C_COMPILER=$clang", "-DCMAKE_CXX_COMPILER=$clang"
-        "-DCMAKE_C_FLAGS=$flags", "-DCMAKE_CXX_FLAGS=$flags", "-DENABLE_CCACHE=$cacheSwitch", "-DCMAKE_BUILD_PARALLEL_LEVEL=$Jobs")
+        "-DCMAKE_C_FLAGS=$cFlags", "-DCMAKE_CXX_FLAGS=$flags", "-DENABLE_CCACHE=$cacheSwitch", "-DCMAKE_BUILD_PARALLEL_LEVEL=$Jobs")
     if (Test-WindowsCrossTarget -Arch $Arch) {
         $ext = "$($HostToolRoot.Replace('\', '/'))/ext"
         "-DLITERTLM_HOST_PROTOC=$ext/protobuf/install/bin/protoc.exe"

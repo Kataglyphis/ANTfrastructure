@@ -62,5 +62,13 @@
   "replace": "$simd",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
   "why": "clang-cl compiles the cxx crate without exceptions, and it throws"
+ },
+ {
+  "id": "windows-lane.litert-lm-arm64-seh-define",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "\"$flags /D__SEH__\"",
+  "replace": "\"$flags\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "clang-cl stops on protobuf's arm64 assembly"
  }
 ]

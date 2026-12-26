@@ -28,6 +28,7 @@
 - Windows: a chain's second stage keeps the versions the driver passed. `Import-Versions.ps1` took them for baked values and
   put the base image's old ones back.
 - The host-tool pass of an arm64 build no longer hides variables of the script it runs. The arm64 LiteRT-LM image build stopped there.
+- The arm64 LiteRT-LM build defines `__SEH__` for C files, so clang-cl compiles protobuf's arm64 assembly (WL44).
 - Windows builds `litert_lm_main.exe` with upstream's CMake presets, clang-cl and sccache. The Bazel lane is gone.
 - WL12 to WL18 are gone with it: the Highway pin and its AVX-512 switch, the Dawn hash, the minizip mirror, the Android
   edits, the `python3` shim and Bazel's clang-cl setup. Thirteen pins left `versions.env`.

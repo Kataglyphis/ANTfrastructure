@@ -28,6 +28,8 @@ Describe 'LiteRT-LM configures with clang-cl and sccache, never cl' {
         $arm = @(Get-LitertLmConfigureArg -Arch arm64 -Sccache $true -HostToolRoot 'C:\llm-h' @configure)
         Assert-True ($arm -ccontains 'windows-arm64') 'the arm64 preset'
         Assert-True ([bool]($arm -match '^-DCMAKE_CXX_FLAGS=--target=(aarch64|arm64)-pc-windows-msvc')) 'the target triple'
+        Assert-True ([bool]($arm -match '^-DCMAKE_C_FLAGS=--target=.* /D__SEH__$')) 'WL44: clang fails on upb without the define'
+        Assert-False ([bool](@(Get-LitertLmConfigureArg -Arch amd64 -Sccache $true @configure) -match '__SEH__')) 'only arm64 has that assembly'
         Assert-True ($arm -ccontains '-DLITERTLM_HOST_PROTOC=C:/llm-h/ext/protobuf/install/bin/protoc.exe') 'protoc'
         Assert-True ($arm -ccontains '-DLITERTLM_HOST_FLATC=C:/llm-h/ext/flatbuffers/install/bin/flatc.exe') 'flatc'
     }

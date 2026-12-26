@@ -279,5 +279,27 @@
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert-lm"
   ]
+ },
+ {
+  "id": "WL44",
+  "group": "windows-litert-lm",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "`__SEH__` defined for the C files of the arm64 build",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Get-LitertLmConfigureArg"
+  ],
+  "class": "required",
+  "importance": "clang-cl fails on upb's `encoder.c` for arm64",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "on `main`; not in v37.1"
+  },
+  "retired_by": "LITERT_LM_VERSION once its protobuf has the `_WIN32` check",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl44"
+  ]
  }
 ]

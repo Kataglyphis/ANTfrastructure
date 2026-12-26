@@ -60,7 +60,8 @@ to 0, and highwayhash and snappy are no longer fetched, so their rewrites would 
 
 Pins: `LITERT_LM_VERSION` and `shared/upstream/litert-lm/`. Repo:
 <https://github.com/google-ai-edge/LiteRT-LM>. Upstream's CMake presets build it with clang-cl on both
-architectures, so no source patch is left. The arm64 lane also needs [WL3](#wl3)'s XNNPACK flags.
+architectures, so no source patch is left. The arm64 lane also needs [WL3](#wl3)'s XNNPACK flags and
+[WL44](#wl44)'s define.
 
 <!-- generated:patch-register.windows-litert-lm:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
@@ -68,6 +69,7 @@ architectures, so no source patch is left. The arm64 lane also needs [WL3](#wl3)
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [WL43](#google-ai-edgelitert-lm) | mlc-ai/tokenizers-cpp | our `Cargo.lock` is copied into its crate | `windows/scripts/build/Build-LitertLmFromSource.ps1::Add-LitertLmCargoLock`, `shared/upstream/litert-lm/tokenizers-cpp.Cargo.lock` | policy | nothing breaks; the crates float | wont-file | n/a: local choice | keep local; re-derive at each LiteRT-LM bump |
+| [WL44](#wl44) | protocolbuffers/protobuf | `__SEH__` defined for the C files of the arm64 build | `windows/scripts/build/Build-LitertLmFromSource.ps1::Get-LitertLmConfigureArg` | required | clang-cl fails on upb's `encoder.c` for arm64 | fixed-upstream; on `main`; not in v37.1 | LITERT_LM_VERSION once its protobuf has the `_WIN32` check | drop after the bump |
 
 <!-- generated:patch-register.windows-litert-lm:end -->
 
@@ -81,3 +83,4 @@ What the check against upstream's current code found, per record.
 - <a id="wl5"></a>WL5, rules_ml_toolchain: it still passes `base_url = ""`, which rules_python 2.x no longer knows. Removing the line is trivial and ends our patch inside a patch. [`python_register_toolchain.bzl:69`](https://github.com/google-ml-infra/rules_ml_toolchain/blob/0a71423c94/py/python_register_toolchain.bzl#L69-L71)
 - <a id="wl9"></a>WL9, protobuf `java/context.h`: protobuf v32.0 and later include `field_common.h` there. The rewrite goes when LiteRT pins that protobuf. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3765ff4fb855e08bb5e8ef692c539e2048eae366), [`context.h:15`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/compiler/java/context.h#L15)
 - <a id="wl10"></a>WL10, `UntypedMessage`: from protobuf v32.0 it holds its values through `unique_ptr`, a different fix from ours. Build once under clang-cl at LiteRT's protobuf bump. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3b1ba48c73), [`untyped_message.h:243`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/json/internal/untyped_message.h#L243)
+- <a id="wl44"></a>WL44, upb's `encoder.c`: an alignment inside its arm64 assembly stops clang with "Failed to evaluate function length in SEH unwind info" ([llvm#47432](https://github.com/llvm/llvm-project/issues/47432)). protobuf leaves it out under `__SEH__`, which clang-cl does not define; `main` also checks `_WIN32`. [`encoder.c`](https://github.com/protocolbuffers/protobuf/blob/main/upb/wire/internal/encoder.c)
