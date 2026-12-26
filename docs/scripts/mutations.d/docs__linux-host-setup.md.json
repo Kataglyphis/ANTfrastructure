@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rocm-stack.host-page-reads-the-pins",
+  "target": "docs/linux-host-setup.md",
+  "find": "-migraphx=$MIGRAPHX_VERSION-*",
+  "replace": "-migraphx=2.18.0-1",
+  "test": "bash linux/scripts/tests/test-rocm-packages.sh",
+  "why": "the page installed ROCm 10.1 and MIGraphX 2.18.0 while the images had moved on"
+ }
+]

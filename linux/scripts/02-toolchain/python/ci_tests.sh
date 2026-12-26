@@ -189,13 +189,6 @@ for V in $PY_VERSIONS; do
     fi
   fi
 
-  uv_run python bench/demo_cprofile.py 2>/dev/null || info "demo_cprofile.py skipped"
-  uv_run python bench/demo_line_profiler.py 2>/dev/null || info "demo_line_profiler.py skipped"
-  uv_run -m memory_profiler bench/demo_memory_profiling.py 2>/dev/null || info "memory profiling skipped"
-
-  uv_run py-spy record --rate 200 --duration 10 -o "$TEST_RESULTS_DIR/profile.svg" -- python bench/demo_py_spy.py 2>/dev/null \
-    || info "py-spy profiling skipped (may require a longer-running process or py-spy missing)"
-
   if [ ! -d "$WORKSPACE_ROOT/bench" ]; then
     info "No bench/ directory; benchmark suite skipped"
   else

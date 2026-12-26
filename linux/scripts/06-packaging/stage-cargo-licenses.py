@@ -38,6 +38,7 @@ MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 PACKAGE_PATTERN = re.compile(r"^[A-Za-z0-9_.+*?\[\]!-]+$")
 
 
@@ -257,7 +258,7 @@ def original_files(
 
 
 def policy_files(
-    package: dict[str, Any], workspace: Path, policy: dict[str, Any]
+    package: dict[str, Any], policy_root: Path, policy: dict[str, Any]
 ) -> list[tuple[str, str, Path, str | None, str | None]]:
     entry = policy.get(package_key(package), {})
     if not isinstance(entry, dict) or not isinstance(entry.get("files", []), list):
@@ -279,17 +280,17 @@ def policy_files(
             raise ValueError(
                 f"policy source needs a lowercase SHA-256 and provenance: {package_key(package)}"
             )
-        root = Path(package["manifest_path"]).parent if kind == "package" else workspace
+        root = Path(package["manifest_path"]).parent if kind == "package" else policy_root
         path = safe_file(root, relative)
         result.append((kind, relative.replace("\\", "/"), path, provenance, digest))
     return result
 
 
 def license_sources(
-    package: dict[str, Any], workspace: Path, policy: dict[str, Any]
+    package: dict[str, Any], policy_root: Path, policy: dict[str, Any]
 ) -> list[tuple[str, str, Path, str | None, str | None]]:
     key = package_key(package)
-    extras = policy_files(package, workspace, policy)
+    extras = policy_files(package, policy_root, policy)
     license_expression = package.get("license")
     if not license_expression and not package.get("license_file"):
         raise ValueError(f"{key} has neither declared license nor license_file")
@@ -327,13 +328,13 @@ def read_verified_source(path: Path, expected_digest: str | None) -> tuple[bytes
 
 
 def collect_sources(
-    packages: list[dict[str, Any]], workspace: Path, policy: dict[str, Any]
+    packages: list[dict[str, Any]], policy_root: Path, policy: dict[str, Any]
 ) -> list[dict[str, Any]]:
     inventory: list[dict[str, Any]] = []
     total = 0
     for package in packages:
         key = package_key(package)
-        sources = license_sources(package, workspace, policy)
+        sources = license_sources(package, policy_root, policy)
         files: list[dict[str, Any]] = []
         destinations: set[str] = set()
         for kind, relative, path, provenance, expected_digest in sources:
@@ -361,6 +362,12 @@ def collect_sources(
             )
         inventory.append({"key": key, "package": package, "files": files})
     return inventory
+
+
+def crate_source(package: dict[str, Any]) -> str:
+    """Where the source of exactly this crate lies; a git source names its repository and commit itself."""
+    name, version, source = package["name"], package["version"], package.get("source") or ""
+    return f"https://static.crates.io/crates/{name}/{name}-{version}.crate" if source == CRATES_IO else source
 
 
 def publish_directory(staging: Path, output: Path) -> None:
@@ -420,6 +427,7 @@ def stage_inventory(
                     "version": package["version"],
                     "id": package["id"],
                     "source": package.get("source"),
+                    "source_address": crate_source(package),
                     "repository": package.get("repository"),
                     "license": package.get("license"),
                     "target_kinds": sorted(
@@ -451,6 +459,12 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--root-package", required=True)
     parser.add_argument("--target", required=True)
     parser.add_argument("--policy", required=True, type=Path)
+    parser.add_argument(
+        "--policy-root",
+        type=Path,
+        metavar="DIR",
+        help="the folder where the policy's workspace paths start; default: the workspace",
+    )
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--graph-scope",
@@ -531,6 +545,7 @@ def main() -> int:
         if args.max_runtime_packages is not None and args.max_runtime_packages < 1:
             raise ValueError("--max-runtime-packages counts the root, so it needs at least 1")
         workspace = args.workspace.resolve(strict=True)
+        policy_root = (args.policy_root or workspace).resolve(strict=True)
         policy = load_json(args.policy)
         if policy.get("version") != 1 or not isinstance(policy.get("packages"), dict):
             raise ValueError("policy needs version 1 and a packages object")
@@ -539,7 +554,7 @@ def main() -> int:
         )
         metadata, selected, selection = select_graph(args, workspace, feature_args)
         runtime = graph_gates(args, workspace, feature_args, metadata, selected)
-        inventory = collect_sources(selected, workspace, policy["packages"])
+        inventory = collect_sources(selected, policy_root, policy["packages"])
         stage_inventory(
             inventory, args.output_dir, args.target, args.root_package, selection
         )

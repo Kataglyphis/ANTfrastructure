@@ -109,7 +109,8 @@ The workflow lint compares your workflows with this file. Its rule `gpu-packages
 - an upload elsewhere is named like a released package, or has `gpu`, a vendor or a provider in its name. Only the folder
   `source-offer` may have any name: it holds no package, and a release has to collect it
 - a release does not need the promotion, or its `if:` could go on without the success of one of its needs
-- a job makes a release without `release-publish.yml`
+- a job makes a release without `release-publish.yml`: with `gh release create` or `upload`, a `gh api` call that writes
+  to `/releases`, or a release action
 - your `gpu-receipt.yml` does not hand on its inputs
 
 So a repository tests only its own checks.
@@ -247,8 +248,9 @@ The command is the same on Windows, with `python`. It does this:
 | Option | Does |
 | --- | --- |
 | `--no-submit` | keeps the receipt on your machine, until you give the command without this option |
-| `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, or by the DXGI adapter |
+| `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, by `rocminfo`'s order [under WSL](#under-wsl), or by the DXGI adapter |
 | `--scope NAME` | takes the candidate of another invocation scope |
+| `--copy-cuda` | copies the libraries of CUDA and cuDNN, once, for a run [under WSL](#under-wsl) |
 | `--work DIR` | uses this folder for the download, the evidence and the receipt |
 
 **If it stops, give the same command again.** It keeps its folder, whose name it prints:
@@ -257,8 +259,8 @@ The command is the same on Windows, with `python`. It does this:
 - A check that failed starts again in a new `try-N`. The evidence of the last one stays.
 - A receipt that was not filed is filed now, without another check.
 
-The check has one hour. Then the command ends it, with everything that it started, as it does for Ctrl+C. To check the
-same packages once more after a success, name another folder with `--work`. You can delete the folder when the receipt
+The check has one hour, and with MIGraphX four, because that compiles a model for minutes at its first start. Then the
+command ends it, with everything that it started, as it does for Ctrl+C. To check the same packages once more after a success, name another folder with `--work`. You can delete the folder when the receipt
 is filed.
 
 Your check must run every package on the GPU, and prove it with
@@ -272,12 +274,30 @@ and nothing of another ANTfrastructure checkout:
 | `GPU_VARIANT`, `GPU_VENDOR`, `GPU_ARCH`, `GPU_PROVIDER` | the facts of the variant |
 | `GPU_DEVICE_INDEX` | the GPU to use: DirectML's adapter, and always 0 for CUDA and HIP |
 | `CUDA_VISIBLE_DEVICES` or `HIP_VISIBLE_DEVICES` | the chosen GPU, which is the only one that CUDA or HIP then sees |
+| `PROFILE_GPU_TIMEOUT` | on Linux, the seconds for one start of a program: 2700, or what you set yourself |
+
+On Linux, start each program with `timeout "$PROFILE_GPU_TIMEOUT"`. A program that hangs then ends after 45 minutes, and
+not with the whole check. [A cold compile](linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes)
+takes up to nine minutes on an idle machine.
 
 [What a Linux machine needs](gpu-artifact-receipts.md#on-linux) is on the other page.
 
-**Under WSL.** An AMD card needs native Linux, because it hangs under WSL. For NVIDIA the command runs your check in the
-`:latest` image. `GPU_CUDA_LIBS` must name a folder with the libraries of CUDA and cuDNN, copied out of `:latest-nvidia`.
-The check cannot write to the checkout there. Fetch a model that it needs before you start.
+### Under WSL
+
+A run under WSL counts like one on native Linux. The command runs your check in an image of the family there. The check
+cannot write to the checkout, so fetch a model that it needs before you start.
+
+- **AMD.** The image is `:latest-rocm`, which has HIP and MIGraphX. The command takes the first card that is no
+  processor graphics, and prints its name. It gives ONNX Runtime the PCI entry of the card, which
+  [WSL hides](linux-amd-wsl.md#onnx-runtime-under-wsl). So the receipt proves the package on the card, not that a program
+  finds the card under WSL by itself.
+- **An AMD card that hangs.** Before the download, the command copies four bytes to the card. An image without
+  [the rebuilt librocdxg](linux-amd-wsl.md#the-rebuilt-librocdxg) hangs at that, and the command stops after two minutes.
+  Pull the image again. If that does not help,
+  [build the library](linux-amd-wsl.md#an-image-without-the-fix) and name the file in `GPU_ROCDXG_LIB`.
+- **NVIDIA.** The image is `:latest`, which has no CUDA. Add `--copy-cuda` the first time. It copies the libraries of CUDA
+  and cuDNN out of `:latest-nvidia` into the command's cache, and later runs find them there. That image is large. If you
+  have the libraries already, name their folder in `GPU_CUDA_LIBS` instead.
 
 ### Shared steps of a Windows check
 

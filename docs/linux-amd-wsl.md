@@ -57,7 +57,7 @@ own, such as `timeout`. AMD fixed the watch in
 
 ## ONNX Runtime under WSL
 
-ONNX Runtime lists graphics cards from `/sys`, and WSL shows no AMD card there. A package check under WSL
+ONNX Runtime lists graphics cards from `/sys`, and WSL shows no AMD card there. [The hand command](gpu-hand-receipts.md#under-wsl)
 therefore mounts a PCI entry with the ids `rocminfo` reads from the card. The app itself uses the CPU there.
 
 A first MIGraphX compile takes minutes and looks like a hang. It works as long as `/root/.cache/comgr` grows.

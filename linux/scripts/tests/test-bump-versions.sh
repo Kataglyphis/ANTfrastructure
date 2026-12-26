@@ -780,4 +780,6 @@ bv_case_openssl
 
 bv_case_windows_ltsc
 
+bv_case_cxxbridge
+
 t_summary

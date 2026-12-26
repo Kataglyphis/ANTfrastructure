@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.registry-label-unreadable-is-absent",
+  "target": "linux/scripts/01-core/registry-config-label.py",
+  "find": "        return EXIT_UNREADABLE\n    sys.stdout.write(value)",
+  "replace": "        return EXIT_ABSENT\n    sys.stdout.write(value)",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the ancestry check takes absent for an image without provenance, so a failed login must not look like one"
+ }
+]
