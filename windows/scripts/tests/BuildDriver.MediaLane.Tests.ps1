@@ -8,10 +8,9 @@ $script:WbtCodecPins = @{
     X264_MESON_COMMIT = 'x264c-23'; X265_VERSION = 'x265-24'; X265_SHA256 = 'x265sha-25'
     LIBVPL_VERSION = 'vpl-56'; LIBVPL_SHA256 = 'vplsha-57'
 }
-# The bazel builds' pins (LiteRT-LM tools, hub #185; the ai-edge-litert wheel, CON91): media-litert keys, never the merge's.
-$script:WbtBazelToolPins = @{
-    LITERT_LM_BAZEL_WINDOWS_VERSION = 'bzl-30'; LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256 = 'bzlsha-31'; TEMURIN_JDK_WINDOWS_VERSION = 'jdk-32'
-    TEMURIN_JDK_WINDOWS_X64_SHA256 = 'jdksha-33'; GIT_LFS_WINDOWS_VERSION = 'lfs-34'; GIT_LFS_WINDOWS_AMD64_SHA256 = 'lfssha-35'
+# LiteRT-LM's JDK (hub #185) and the ai-edge-litert wheel's pins (CON91): media-litert keys, never the merge's.
+$script:WbtLitertToolPins = @{
+    TEMURIN_JDK_WINDOWS_VERSION = 'jdk-32'; TEMURIN_JDK_WINDOWS_X64_SHA256 = 'jdksha-33'
     LITERT_WINDOWS_SOURCE_COMMIT = 'lrtc-36'; LITERT_BAZEL_WINDOWS_VERSION = 'bzl-37'; LITERT_BAZEL_WINDOWS_AMD64_SHA256 = 'bzlsha-38'
     LITERT_WINDOWS_ACCELERATOR_WHEEL_URL = 'accurl-39'; LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256 = 'accsha-40'
     LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256 = 'webgpusha-41'
@@ -35,11 +34,6 @@ $script:WbtSourcePins = @{
 $script:WbtQnnSdkPins = @{ QNN_SDK_ZIP_SHA256 = 'qnnsha-13'; QNN_SDK_VERSION = 'qnnver-27' }
 # The QNN plugin EP: media-core keys only.
 $script:WbtQnnEpPins = @{ ORT_QNN_EP_VERSION = 'qnnep-28'; ORT_QNN_EP_SOURCE_SHA256 = 'qnnepsha-29'; ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29' }
-# LiteRT-LM's Dawn, DXC and Highway pins: media-litert keys, never the merge's.
-$script:WbtLitertLmGpuPins = @{
-    LITERT_LM_WEBGPU_DAWN_SHA256 = 'lmdawn-17'; LITERT_LM_DAWN_SOURCE_SHA256 = 'lmdawnsrc-16'; LITERT_LM_DXC_ZIP_SHA256 = 'lmdxc-18'
-    LITERT_LM_HIGHWAY_VERSION = 'lmhwy-50'; LITERT_LM_HIGHWAY_SHA256 = 'lmhwysha-51'
-}
 
 function New-WbtFakeMediaVersionTable {
     $table = @{
@@ -62,13 +56,11 @@ function New-WbtFakeMediaVersionTable {
         BASE_IMAGE                = 'decoy/image:tag'
         # These travel as build-args too, so a fixture without them fails on the wrong key.
         PYTHON_VERSION            = 'py-12'
-        PROTOC_VERSION            = 'protoc-13'
-        JRE_VERSION               = 'jre-14'
         # The one Cython both branches install into the host CPython (CON80).
         PY_CYTHON_VERSION                   = 'cy-26'
     }
-    return $table + $script:WbtCodecPins + $script:WbtBazelToolPins + $script:WbtTrtEpPins + $script:WbtSourcePins +
-        $script:WbtQnnSdkPins + $script:WbtQnnEpPins + $script:WbtLitertLmGpuPins
+    return $table + $script:WbtCodecPins + $script:WbtLitertToolPins + $script:WbtTrtEpPins + $script:WbtSourcePins +
+        $script:WbtQnnSdkPins + $script:WbtQnnEpPins
 }
 
 Describe 'Get-MediaBranchVersionArg' {
@@ -95,8 +87,6 @@ Describe 'Get-MediaBranchVersionArg' {
             @{ Branch = 'media-litert'; Expected = @{
                     LITERT_VERSION    = 'lrt-7'
                     LITERT_LM_VERSION = 'lm-8'
-                    PROTOC_VERSION    = 'protoc-13'
-                    JRE_VERSION       = 'jre-14'
                 }
             }
             @{ Branch = 'media-tvm'; Expected = @{
@@ -109,7 +99,7 @@ Describe 'Get-MediaBranchVersionArg' {
         )
         # media-core also forwards FFmpeg's codec pins, from the one table the fixture merges too.
         $cases[0].Expected += $script:WbtCodecPins + $script:WbtTrtEpPins + $script:WbtSourcePins + $script:WbtQnnSdkPins + $script:WbtQnnEpPins
-        $cases[1].Expected += $script:WbtBazelToolPins + $script:WbtQnnSdkPins + $script:WbtLitertLmGpuPins
+        $cases[1].Expected += $script:WbtLitertToolPins + $script:WbtQnnSdkPins
         $cases[2].Expected += $script:WbtQnnSdkPins
         foreach ($case in $cases) {
             $actual = Get-MediaBranchVersionArg -Branch $case.Branch -VersionTable $table

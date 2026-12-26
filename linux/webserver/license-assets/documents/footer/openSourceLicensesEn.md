@@ -265,27 +265,18 @@ its own license terms.
 | OpenCV | 5.1.0 | [opencv.org](https://opencv.org/) | Apache 2.0; parts BSD, MIT, Intel IPP and others |
 | FFmpeg | n9.1 | [ffmpeg.org](https://ffmpeg.org/) | GPLv3+ (built with --enable-gpl --enable-version3); parts IJG, MIT, ISC, BSD |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
-| LiteRT-LM | 0.20.1 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
-| Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE) | 1.4.0 | [github.com/google/highway](https://github.com/google/highway) | Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken) |
+| LiteRT-LM | 0.21.0 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
 | Apache TVM | v0.27.0 | [tvm.apache.org](https://tvm.apache.org/) | Apache 2.0 |
 | AMD AMF SDK headers (FFmpeg --enable-amf; rocm variant only) | v1.5.3 | [github.com/GPUOpen-LibrariesAndSDKs/AMF](https://github.com/GPUOpen-LibrariesAndSDKs/AMF) | MIT |
 | Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64) | 2.18.0 | [github.com/intel/libvpl](https://github.com/intel/libvpl) | MIT |
 | Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only) | 1.4.370.0 | [vulkan.lunarg.com](https://vulkan.lunarg.com/) | Apache-2.0 OR MIT (Vulkan-Headers; no election recorded, so both are listed) and MIT (SPIRV-Headers); glslc is build-time only |
-
-### LiteRT-LM GPU Backend
-
-| Software | Version | Repository | License |
-| --- | --- | --- | --- |
-| LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll) | 0.20.1 | [github.com/google-ai-edge/ml-drift](https://github.com/google-ai-edge/ml-drift) | Apache 2.0 (ML Drift, LiteRT and LiteRT-LM, all built from source at the commits LiteRT-LM's WORKSPACE pins) + BSD 3-Clause (statically linked protobuf; Dawn's headers) |
-| Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant) | as prebuilt in LiteRT-LM (sha256-pinned) | [dawn.googlesource.com/dawn](https://dawn.googlesource.com/dawn) | BSD 3-Clause (Dawn/Tint) + Apache 2.0 (statically linked abseil, SPIRV-Tools) |
-| DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only) | per LiteRT-LM WORKSPACE (sha256-pinned) | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM; the package's ReleaseNotes apply it to every file but d3d12shader.h, which is MIT and not shipped) + Microsoft Software License Terms (LICENSE-MS.txt is in the zip without naming the files it covers, so it is read as applying until reviewed); all three texts ship in C:\runtime\lib\litert-lm\licenses |
 
 ### ONNX Runtime WebGPU EP (rocm variant only)
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | Dawn WebGPU + Tint (statically linked into the chain onnxruntime.dll and onnxruntime_pybind11_state.pyd: C:\runtime\lib\onnxruntime-source and every chain onnxruntime wheel) | v20261013.193955 | [github.com/google/dawn](https://github.com/google/dawn) | BSD 3-Clause (Dawn/Tint; the text ships in the wheel's onnxruntime\ThirdPartyNotices.txt as ORT's own 'dawn' entry) + Apache 2.0 (SPIRV-Tools: Dawn configures it, and the header-only SPIRV-Headers, whenever DAWN_USE_BUILT_DXC is ON; listed until a link map shows the D3D12-only, SPIR-V-off build leaves it out). jinja2 and markupsafe (BSD 3-Clause) run at build time only, as Dawn's code generator, and are not shipped |
-| DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\capi of every chain wheel) | v1.10.2611 | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed, as for the LiteRT-LM copy); all three texts ship in C:\runtime\lib\onnxruntime-source\licenses\directx-shader-compiler and are appended to the wheel's onnxruntime\ThirdPartyNotices.txt |
+| DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\capi of every chain wheel) | v1.10.2611 | [github.com/microsoft/DirectXShaderCompiler](https://github.com/microsoft/DirectXShaderCompiler) | NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed); all three texts ship in C:\runtime\lib\onnxruntime-source\licenses\directx-shader-compiler and are appended to the wheel's onnxruntime\ThirdPartyNotices.txt |
 
 ### llama.cpp HIP and Vulkan (rocm variant only)
 

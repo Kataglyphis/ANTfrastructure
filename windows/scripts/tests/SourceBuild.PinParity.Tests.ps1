@@ -207,7 +207,7 @@ Describe 'SourceBuild pin parity (W1): -DefaultValue fallbacks vs versions.env' 
                 'Build-TvmFromSource.ps1|TVM_COMMIT',
                 'Build-IreeFromSource.ps1|IREE_VERSION',
                 'Build-LitertFromSource.ps1|LITERT_VERSION',
-                'Build-LitertLmBazel.ps1|LITERT_LM_VERSION',
+                'Build-LitertLmFromSource.ps1|LITERT_LM_VERSION',
                 'Build-OpencvFromSource.ps1|OPENCV_VERSION',
                 'Build-FfmpegFromSource.ps1|FFMPEG_VERSION',
                 'Build-FfmpegFromSource.ps1|FFMPEG_SHA256',

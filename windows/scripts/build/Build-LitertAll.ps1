@@ -23,30 +23,9 @@ $ProgressPreference    = 'SilentlyContinue'
 
 Import-Module (Join-Path $ScriptDir 'modules\WindowsSourceBuild.Common.psm1') -Force
 
-# LiteRT, then LiteRT-LM on its install; only LiteRT cross-builds. See docs/windows-cross-builds.md § LiteRT-LM
-$litertStages = @(
-    @{ Name = 'LiteRT'; Script = 'Build-LitertFromSource.ps1'; SourceDir = 'C:\temp\litert-src' }
-)
-if (Test-WindowsCrossTarget) {
-    Write-Host ("media-litert: LiteRT-LM stage SKIPPED on the $(Get-WindowsTargetArch) cross lane -- upstream's bazel " +
-                'path has no windows-arm64 config and default-links an x86_64-only prebuilt (see backlog; ' +
-                'plain LiteRT above is unaffected and builds).')
-    # The merge fan-in COPYs this path unconditionally, so a cross branch leaves an empty tree with a marker.
-    $lmRoot = Join-Path $InstallDir 'lib\litert-lm'
-    [void](Write-AbsentOnCrossMarker -Root $lmRoot -Component 'LiteRT-LM' -EnsureDirs @('include', 'bin') -Reason @(
-        'Its ACTIVE build path is Bazel, where two blockers are real: upstream''s .bazelrc has no'
-        'windows-arm64 config, and the x86_64-only libGemmaModelConstraintProvider prebuilt sits in the'
-        'default Windows dependency graph (severable via the litert_lm_fst_constraints_disabled'
-        'config_setting). Plain LiteRT IS built on this lane (see C:\runtime\lib\litert).'
-    ))
-} else {
-    $litertStages += @{ Name = 'LiteRT-LM'; Invoke = { param($sd, $id)
-            # The repository cache is shared across runs; output_base stays container-local.
-            & (Join-Path $sd 'Build-LitertLmBazel.ps1') -InstallDir $id -RepositoryCache ([string]$env:BAZEL_REPO_CACHE)
-        } }
-}
+$litertScripts = [ordered]@{ 'LiteRT' = 'Build-LitertFromSource.ps1', 'C:\temp\litert-src'; 'LiteRT-LM' = 'Build-LitertLmFromSource.ps1', 'C:\llm' }
 Invoke-SourceBuildChain -Label 'media-litert' -InstallDir $InstallDir -ScriptDir $ScriptDir `
-    -StartAt $ResumeFrom -Until $Until -Stages $litertStages
+    -StartAt $ResumeFrom -Until $Until -Stages @($litertScripts.Keys | ForEach-Object { @{ Name = $_; Script = $litertScripts[$_][0]; SourceDir = $litertScripts[$_][1] } })
 
 Complete-SourceBuildChain -Label 'media-litert' -ScrubAfter:$ScrubAfter
 

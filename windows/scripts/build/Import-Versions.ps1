@@ -24,28 +24,31 @@ if (-not (Test-Path $versionsFile)) {
     return
 }
 
-# Build-args beat the possibly stale file; see docs/windows-builds.md § Import-Versions.ps1.
+# Build-args beat the possibly stale file; see docs/windows-script-reference.md § Import-Versions.ps1.
 Write-Host "Loading versions from: $versionsFile"
 $versions = ConvertFrom-VersionsEnv -Path $versionsFile
-# Every process inherits the baked Machine env, so only a process value that differs from Machine is an override.
-$kept = 0
+# An override differs from the baked Machine value, until a chain's first load bakes it too; the marker remembers those.
+$markerName = 'KATAGLYPHIS_VERSION_OVERRIDES'
+$known = @("$([Environment]::GetEnvironmentVariable($markerName, 'Process'))" -split ' ' | Where-Object { $_ })
+$keptNames = [System.Collections.Generic.List[string]]::new()
 foreach ($name in $versions.Keys) {
     $value = $versions[$name]
     $fromProcess = [Environment]::GetEnvironmentVariable($name, 'Process')
     $fromMachine = [Environment]::GetEnvironmentVariable($name, 'Machine')
-    $isExplicitOverride = (-not [string]::IsNullOrWhiteSpace($fromProcess)) -and ($fromProcess -ne $fromMachine)
+    $isExplicitOverride = (-not [string]::IsNullOrWhiteSpace($fromProcess)) -and ($fromProcess -ne $fromMachine -or $known -contains $name)
     if ($isExplicitOverride) {
         # Baked too: the base's ARG-mirrored keys reach Machine only through this branch.
         [Environment]::SetEnvironmentVariable($name, $fromProcess, 'Machine')
         if ($fromProcess -ne $value) {
             Write-Host "  $name = $fromProcess  (kept + baked: build-arg/ENV beats the file's '$value')"
         }
-        $kept++
+        $keptNames.Add($name)
         continue
     }
     [Environment]::SetEnvironmentVariable($name, $value, 'Machine')
     [Environment]::SetEnvironmentVariable($name, $value, 'Process')
     Write-Host "  $name = $value"
 }
-Write-Host "versions.env loaded ($kept key(s) explicitly overridden by build-arg/ENV and left untouched)"
+[Environment]::SetEnvironmentVariable($markerName, ($keptNames -join ' '), 'Process')
+Write-Host "versions.env loaded ($($keptNames.Count) key(s) explicitly overridden by build-arg/ENV and left untouched)"
 

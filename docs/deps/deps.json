@@ -1522,13 +1522,6 @@
               "spdx": "Apache-2.0"
             },
             {
-              "name": "Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE)",
-              "var": "LITERT_LM_HIGHWAY_VERSION",
-              "url": "https://github.com/google/highway",
-              "license": "Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken)",
-              "spdx": "Apache-2.0"
-            },
-            {
               "name": "Apache TVM",
               "var": "TVM_REF",
               "url": "https://tvm.apache.org/",
@@ -1559,35 +1552,6 @@
           ]
         },
         {
-          "title": "LiteRT-LM GPU Backend",
-          "dockerfile": null,
-          "entries": [
-            {
-              "name": "LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll)",
-              "var": "LITERT_LM_VERSION",
-              "url": "https://github.com/google-ai-edge/ml-drift",
-              "license": "Apache 2.0 (ML Drift, LiteRT and LiteRT-LM, all built from source at the commits LiteRT-LM's WORKSPACE pins) + BSD 3-Clause (statically linked protobuf; Dawn's headers)",
-              "spdx": "Apache-2.0 AND BSD-3-Clause"
-            },
-            {
-              "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant)",
-              "var": null,
-              "version_fixed": "as prebuilt in LiteRT-LM (sha256-pinned)",
-              "url": "https://dawn.googlesource.com/dawn",
-              "license": "BSD 3-Clause (Dawn/Tint) + Apache 2.0 (statically linked abseil, SPIRV-Tools)",
-              "spdx": "BSD-3-Clause AND Apache-2.0"
-            },
-            {
-              "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only)",
-              "var": null,
-              "version_fixed": "per LiteRT-LM WORKSPACE (sha256-pinned)",
-              "url": "https://github.com/microsoft/DirectXShaderCompiler",
-              "license": "NCSA (LLVM; the package's ReleaseNotes apply it to every file but d3d12shader.h, which is MIT and not shipped) + Microsoft Software License Terms (LICENSE-MS.txt is in the zip without naming the files it covers, so it is read as applying until reviewed); all three texts ship in C:\\runtime\\lib\\litert-lm\\licenses",
-              "spdx": "NCSA AND LicenseRef-Proprietary-EULA"
-            }
-          ]
-        },
-        {
           "title": "ONNX Runtime WebGPU EP (rocm variant only)",
           "dockerfile": null,
           "entries": [
@@ -1602,7 +1566,7 @@
               "name": "DirectX Shader Compiler for the ORT WebGPU EP (dxcompiler.dll beside the chain onnxruntime.dll and in onnxruntime\\capi of every chain wheel)",
               "var": "ORT_WEBGPU_WINDOWS_DXC_VERSION",
               "url": "https://github.com/microsoft/DirectXShaderCompiler",
-              "license": "NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed, as for the LiteRT-LM copy); all three texts ship in C:\\runtime\\lib\\onnxruntime-source\\licenses\\directx-shader-compiler and are appended to the wheel's onnxruntime\\ThirdPartyNotices.txt",
+              "license": "NCSA (LLVM) + Microsoft Software License Terms (LICENSE-MS.txt, read as applying until reviewed); all three texts ship in C:\\runtime\\lib\\onnxruntime-source\\licenses\\directx-shader-compiler and are appended to the wheel's onnxruntime\\ThirdPartyNotices.txt",
               "spdx": "NCSA AND LicenseRef-Proprietary-EULA"
             }
           ]

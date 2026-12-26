@@ -275,10 +275,6 @@
   "baseline": 4.62,
   "per_entry": 5.25
  },
- "bash linux/scripts/tests/test-bump-litert-lm.sh": {
-  "baseline": 0.21,
-  "per_entry": 0.21
- },
  "bash linux/scripts/tests/test-bump-rustup.sh": {
   "baseline": 0.35,
   "per_entry": 0.33
@@ -4323,9 +4319,9 @@
   "baseline": 2.88,
   "per_entry": 3.09
  },
- "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json": {
-  "baseline": 2.13,
-  "per_entry": 2.89
+ "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json": {
+  "baseline": 4.02,
+  "per_entry": 2.99
  },
  "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertUvCache.Tests.ps1 -ResultFile logs/code-quality/litert-ty-uv-cache-mutation.json": {
   "baseline": 2.22,

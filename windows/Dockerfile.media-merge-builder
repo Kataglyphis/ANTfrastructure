@@ -72,7 +72,7 @@ ARG OPENCV_SOURCE_VERSION=5.1.0
 ARG FFMPEG_VERSION=n9.1
 ARG PYAV_VERSION=19.1.0
 ARG LITERT_VERSION=v2.5.0
-ARG LITERT_LM_VERSION=0.20.1
+ARG LITERT_LM_VERSION=0.21.0
 ARG TVM_REF=v0.27.0
 ARG IREE_VERSION=v3.15.0
 ARG HAILORT_VERSION=5.5.0
@@ -102,7 +102,7 @@ ENV ONNXRUNTIME_VERSION="${ONNXRUNTIME_VERSION}" `
     LITERT_LM_ROOT="C:\runtime\lib\litert-lm" `
     LITERT_LM_INCLUDE="C:\runtime\lib\litert-lm\include" `
     LITERT_LM_BIN="C:\runtime\lib\litert-lm\bin" `
-    # No LITERT_LM_LIB: the bazel build ships an executable and no library set.
+    # No LITERT_LM_LIB: the build ships an executable and no library set.
     OPENCV_ROOT="C:\runtime\lib\opencv5" `
     OPENCV_INCLUDE="C:\runtime\lib\opencv5\include" `
     OPENCV_LIB="C:\runtime\lib\opencv5\${OPENCV_ARCH_DIR}\vc18\lib" `
