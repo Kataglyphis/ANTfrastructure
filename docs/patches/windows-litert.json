@@ -33,7 +33,7 @@
   "repo": "google/XNNPACK",
   "change": "aarch64 `.S` kernels get an `.arch` line",
   "paths": [
-   "windows/scripts/build/Build-LitertFromSource.ps1::Add-LitertArmAsmFeatures"
+   "windows/scripts/modules/WindowsXnnpack.Common.psm1::Add-XnnpackArmAsmFeature"
   ],
   "class": "workaround",
   "importance": "the arm64 cross cannot assemble the kernels",
@@ -238,147 +238,47 @@
   ]
  },
  {
-  "id": "WL12",
-  "group": "windows-litert-lm-bazel",
+  "id": "WL43",
+  "group": "windows-litert-lm",
   "lane": "windows",
-  "repo": "google-ai-edge/LiteRT-LM",
-  "change": "WORKSPACE Highway becomes `LITERT_LM_HIGHWAY_VERSION`",
+  "repo": "mlc-ai/tokenizers-cpp",
+  "change": "our `Cargo.lock` is copied into its crate",
   "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmHighwayPin"
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Add-LitertLmCargoLock",
+   "shared/upstream/litert-lm/tokenizers-cpp.Cargo.lock"
   ],
-  "class": "workaround",
-  "importance": "Highway 1.3.0 does not build here",
+  "class": "policy",
+  "importance": "nothing breaks; the crates float",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local; re-derive at each LiteRT-LM bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm"
+  ]
+ },
+ {
+  "id": "WL44",
+  "group": "windows-litert-lm",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "`__SEH__` defined for the C files of the arm64 build",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Get-LitertLmConfigureArg"
+  ],
+  "class": "required",
+  "importance": "clang-cl fails on upb's `encoder.c` for arm64",
   "status": {
    "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "google/highway#2705",
-     "upstream": "closed"
-    }
-   ]
+   "refs": [],
+   "note": "on `main`; not in v37.1"
   },
-  "retired_by": "LITERT_LM_VERSION 0.21.0 or later",
-  "next": "drop at that LiteRT-LM bump",
+  "retired_by": "LITERT_LM_VERSION once its protobuf has the `_WIN32` check",
+  "next": "drop after the bump",
   "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
-  ]
- },
- {
-  "id": "WL13",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "google/highway",
-  "change": "`HWY_DISABLED_TARGETS` drops the AVX-512 targets",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::HWY_DISABLED_TARGETS"
-  ],
-  "class": "workaround",
-  "importance": "the AVX-512 targets fail under clang-cl",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "re-test with each LLVM bump",
-  "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
-  ]
- },
- {
-  "id": "WL14",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT",
-  "change": "Dawn's source download gets a `sha256`",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmDawnSourcePin"
-  ],
-  "class": "policy",
-  "importance": "nothing breaks; the fetch is unhashed",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "google-ai-edge/LiteRT#13397",
-     "upstream": "open"
-    }
-   ]
-  },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "address feedback on #13397",
-  "evidence": [
-   "docs/upstream-windows-litert.md#wl14"
-  ]
- },
- {
-  "id": "WL16",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT-LM",
-  "change": "minizip from the GitHub release, not zlib.net",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::zlib.net/fossils"
-  ],
-  "class": "workaround",
-  "importance": "the zlib.net fossils fetch is flaky",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
-  ]
- },
- {
-  "id": "WL17",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "tensorflow/tensorflow",
-  "change": "`ANDROID_NDK_VERSION` emptied",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::ANDROID_NDK_VERSION"
-  ],
-  "class": "workaround",
-  "importance": "`int()` fails on a dotted NDK revision",
-  "status": {
-   "state": "wont-file",
-   "refs": [
-    {
-     "ref": "tensorflow/tensorflow#131532",
-     "upstream": "closed"
-    }
-   ],
-   "note": "TensorFlow closed #131532 as low priority"
-  },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-litert.md#wl17"
-  ]
- },
- {
-  "id": "WL18",
-  "group": "windows-litert-lm-bazel",
-  "lane": "windows",
-  "repo": "google-ai-edge/LiteRT-LM",
-  "change": "clang-cl toolchain, ISA floor, `/DEBUG:NONE`, `python3` shim",
-  "paths": [
-   "windows/scripts/build/Build-LitertLmBazel.ps1::Write-BazelPython3Shim",
-   "windows/scripts/build/Build-LitertLmBazel.ps1::/DEBUG:NONE",
-   "windows/scripts/modules/WindowsBazel.Common.psm1::Get-BazelClangClArg"
-  ],
-  "class": "policy",
-  "importance": "the build would use MSVC and no ISA floor",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+   "docs/upstream-windows-litert.md#wl44"
   ]
  }
 ]

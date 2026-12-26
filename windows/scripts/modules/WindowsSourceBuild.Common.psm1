@@ -524,6 +524,13 @@ function Get-CmakeCacheEntries {
     }
 }
 
+function Get-CmakeCacheMap {
+    param([AllowEmptyString()][string]$Text)
+    $map = [ordered]@{}
+    foreach ($entry in (Get-CmakeCacheEntries -Text $Text)) { if ($entry.Name) { $map[$entry.Name] = $entry.Value } }
+    return $map
+}
+
 # Test-SccacheRemoteConfigured lives in WindowsScripts.Shared.psm1 and is re-exported here.
 
 function Write-SccacheStats {
@@ -573,18 +580,19 @@ function Enter-VsDevCmdEnvironment {
 function Invoke-WithHostArchLibraryEnvironment {
     # lld-link reads only LIB and a second VsDevCmd appends to it, so a host-tool pass swaps the lib dirs.
     param([Parameter(Mandatory)][scriptblock]$ScriptBlock)
-    $hostDir   = (Get-WindowsTargetArchInfo -Arch (Get-WindowsHostArch)).MsvcTargetLibDir
-    $targetDir = (Get-WindowsTargetArchInfo).MsvcTargetLibDir
-    if ($hostDir -eq $targetDir) { return (& $ScriptBlock) }
-    $environment = @{}
+    # The block of a chain-run script sees these locals, so their names must not hide the script's own.
+    $hostLibDirName   = (Get-WindowsTargetArchInfo -Arch (Get-WindowsHostArch)).MsvcTargetLibDir
+    $targetLibDirName = (Get-WindowsTargetArchInfo).MsvcTargetLibDir
+    if ($hostLibDirName -eq $targetLibDirName) { return (& $ScriptBlock) }
+    $libraryEnvironment = @{}
     foreach ($name in 'LIB', 'LIBPATH') {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
-        $environment[$name] = if ([string]::IsNullOrWhiteSpace($value)) { $value } else {
-            @($value -split ';' | ForEach-Object { $_ -replace "\\$targetDir(\\|$)", "\$hostDir`$1" }) -join ';'
+        $libraryEnvironment[$name] = if ([string]::IsNullOrWhiteSpace($value)) { $value } else {
+            @($value -split ';' | ForEach-Object { $_ -replace "\\$targetLibDirName(\\|$)", "\$hostLibDirName`$1" }) -join ';'
         }
     }
-    Invoke-WithProcessEnvironment -Environment $environment -ScriptBlock {
-        Write-Host "Host-arch library environment: LIB/LIBPATH \$targetDir -> \$hostDir for the duration of the host-tool pass"
+    Invoke-WithProcessEnvironment -Environment $libraryEnvironment -ScriptBlock {
+        Write-Host "Host-arch library environment: LIB/LIBPATH \$targetLibDirName -> \$hostLibDirName for the duration of the host-tool pass"
         & $ScriptBlock
     }.GetNewClosure()
 }
@@ -2355,6 +2363,7 @@ function Get-LlvmSourceSha256 {
         '23.1.3' = 'c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34'
         '23.1.5' = 'fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e'
         '23.1.7' = 'dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c'
+        '23.1.8' = '3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433'
     }
     if ($env:LLVM_WINDOWS_SRC_SHA256) { $pins[$Version] = $env:LLVM_WINDOWS_SRC_SHA256 }
     if (-not $pins.ContainsKey($Version)) {
@@ -3227,6 +3236,7 @@ Export-ModuleMember -Function @(
     'Get-CMakeRocmIsolationArgs',
     'Assert-CmakeArgsConsumed',
     'Get-CmakeCacheEntries',
+    'Get-CmakeCacheMap',
     'Find-TextLineIndexes',
     'Test-SccacheRemoteConfigured',
     # Re-exported from WindowsScripts.Shared: scripts cannot see nested-module exports.
@@ -3285,13 +3295,10 @@ Export-ModuleMember -Function @(
     'Invoke-SourcePatchWithFallback',
     'Invoke-InlineRegexPatch',
     'Invoke-SourceFilePatchSet',
-    'Edit-SourceStaticLibraryReferences',
     'Assert-SourceFileContent',
     'Invoke-VerifiedSourceFilePatch',
     'Add-FileBlockOnce',
     'Edit-SourceFile',
-    'Add-SourceRegexGuard',
-    'Edit-SourceRegexText',
     'Invoke-NinjaBuildWithRetry',
     'Get-SevenZipSkippedLink',
     'Save-VerifiedSourceArchive',

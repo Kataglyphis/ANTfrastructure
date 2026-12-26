@@ -10,6 +10,8 @@
     {"depName":"hub-scripts","skipReason":"invalid-value"},
     {"depName":"unproven-scripts","skipReason":"invalid-value"},
     {"depName":"ghcr.io/acme/base","currentValue":"sdk","skipReason":"invalid-value"},
+    {"depName":"ghcr.io/kataglyphis/kataglyphis_beschleuniger","currentValue":"latest-slim","skipReason":"invalid-value"},
+    {"depName":"ghcr.io/kataglyphis/kataglyphis_beschleuniger","currentValue":"1.x","skipReason":"invalid-value"},
     {"depName":"local/kataglyphis","currentValue":"sdk","warnings":[{"message":"registry unreachable"}]},
     {"depName":"local/kataglyphis","currentValue":"sdk","skipReason":"invalid-value","warnings":[{"message":"registry unreachable"}]}] }],
   "github-actions":[{"packageFile":".github/workflows/ci.yml","deps":[

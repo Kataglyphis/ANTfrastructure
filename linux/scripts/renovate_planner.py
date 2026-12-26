@@ -256,6 +256,10 @@ def _named_build_context(root: str, file: str, name: str) -> bool:
                for i, line in enumerate(lines))
 
 
+# The chain publishes this image itself, so a named tag of it has no upstream release to look up.
+OWN_IMAGE = "ghcr.io/kataglyphis/kataglyphis_beschleuniger"
+
+
 def _semantic_image_skip(manager: str, file: str, name: str, value: str,
                          root: str | None) -> str:
     """Classify floating and local container references by their source shape."""
@@ -263,6 +267,8 @@ def _semantic_image_skip(manager: str, file: str, name: str, value: str,
         return "floating-image-tag"
     if manager == "dockerfile" and name.startswith(("local/", "docker.io/local/")):
         return "local-build-image"
+    if manager == "dockerfile" and name == OWN_IMAGE and value and not value[0].isdigit():
+        return "own-published-image"
     if manager == "dockerfile" and not value and root and _named_build_context(root, file, name):
         return "named-build-context"
     return ""

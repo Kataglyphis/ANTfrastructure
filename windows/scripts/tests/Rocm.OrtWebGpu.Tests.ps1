@@ -18,9 +18,9 @@ $script:OrtWebGpuBuildFunction = @('Get-OrtWebGpuPlan', 'Get-OrtWebGpuPin', 'Get
 $script:OrtWebGpuDefinitions = [scriptblock]::Create(
     "$(Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)`n" +
     "$(Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsSourceBuild.Common.psm1' -FunctionName 'Get-OrtDepsRow', 'Assert-OrtDependencyArchiveSha1')")
-# ORT v1.31.1 cmake/deps.txt, verbatim: the row Get-OrtDawnDepsEntry grades.
-$script:OrtDawnRow = 'dawn;https://github.com/google/dawn/archive/refs/tags/v20260916.214021.zip;514e914f23a0787213c89eed879f74b5e275690d'
-# Dawn v20260916.214021 third_party/CMakeLists.txt, the block Invoke-DawnPrebuiltDxcPatch rewrites (verbatim).
+# ORT v1.32.0 cmake/deps.txt, verbatim: the row Get-OrtDawnDepsEntry grades.
+$script:OrtDawnRow = 'dawn;https://github.com/google/dawn/archive/refs/tags/v20261013.193955.zip;f62c128edcc33e0ba6b090d6550db10c4f237a42'
+# Dawn v20261013.193955 third_party/CMakeLists.txt, the block Invoke-DawnPrebuiltDxcPatch rewrites (verbatim).
 $script:DawnDxcBlock = "if (DAWN_USE_BUILT_DXC)`n    AddSubdirectoryDXC()`nendif()`n`nif (TINT_BUILD_MESA)`n"
 
 
@@ -78,12 +78,12 @@ Describe 'Build-OnnxFromSource WebGPU: plan and pins (cpu/nvidia never enter the
         }
     }
 
-    It 'the real pins parse, and the Dawn tag is the one ORT v1.31.1''s deps.txt fetches' {
+    It 'the real pins parse, and the Dawn tag is the one ORT v1.32.0''s deps.txt fetches' {
         $pin = Get-OrtWebGpuPin -Source (Get-OrtWebGpuTestPin)
         $entry = Get-OrtDawnDepsEntry -DepsLine @('#Name;Url;SHA1', $script:OrtDawnRow) -DawnVersion $pin.DAWN_VERSION
-        Assert-Equal '514e914f23a0787213c89eed879f74b5e275690d' $entry.Sha1 'ORT''s SHA1'
+        Assert-Equal 'f62c128edcc33e0ba6b090d6550db10c4f237a42' $entry.Sha1 'ORT''s SHA1'
         Assert-Equal 'dxc_2026_11_26.zip' $pin.DXC_ASSET 'DXC asset'
-        Assert-Equal 'v1.31.1' (Get-OrtWebGpuTestPin)['ONNXRUNTIME_VERSION'] 'the row above is v1.31.1''s: re-capture it with ORT'
+        Assert-Equal 'v1.32.0' (Get-OrtWebGpuTestPin)['ONNXRUNTIME_VERSION'] 'the row above is v1.32.0''s: re-capture it with ORT'
     }
 
     It 'every empty or malformed pin refuses by name (the ARGs are valueless off the driver)' {
@@ -100,11 +100,11 @@ Describe 'Build-OnnxFromSource WebGPU: plan and pins (cpu/nvidia never enter the
 
     It 'deps.txt must name exactly the pinned tag, once, with a SHA1' {
         foreach ($c in @(
-                @{ L = @($script:OrtDawnRow -replace 'v20260916\.214021', 'v20261001.000000'); P = 're-derive' }
+                @{ L = @($script:OrtDawnRow -replace 'v20261013\.193955', 'v20261101.000000'); P = 're-derive' }
                 @{ L = @($script:OrtDawnRow, $script:OrtDawnRow); P = '2 ''dawn;'' rows' }
                 @{ L = @('abseil_cpp;x;y'); P = '0 ''dawn;'' rows' }
                 @{ L = @($script:OrtDawnRow -replace ';[0-9a-f]{40}$', ';sha256:abcd'); P = 'not a SHA1' })) {
-            Assert-Throws { Get-OrtDawnDepsEntry -DepsLine $c.L -DawnVersion 'v20260916.214021' } $c.P -MessagePattern $c.P
+            Assert-Throws { Get-OrtDawnDepsEntry -DepsLine $c.L -DawnVersion 'v20261013.193955' } $c.P -MessagePattern $c.P
         }
     }
 }
@@ -204,7 +204,7 @@ Describe 'Build-OnnxFromSource WebGPU: archives and the Dawn DXC patch' {
                 'IMPORTED_LOCATION "${DAWN_PREBUILT_DXC_DIR}/dxcompiler.dll"', 'IMPORTED_IMPLIB "${DAWN_PREBUILT_DXC_DIR}/dxcompiler.lib"',
                 'message(STATUS "Dawn: prebuilt DXC from ${DAWN_PREBUILT_DXC_DIR}")',
                 "elseif (DAWN_USE_BUILT_DXC)`n    AddSubdirectoryDXC()`nendif()", 'if (TINT_BUILD_MESA)') 'missing: ' 'second run changes nothing'
-            Assert-False $text.Contains('dxil') 'no dxil.dll target: Dawn v20260916.214021 dropped copy_dxil_dll'
+            Assert-False $text.Contains('dxil') 'no dxil.dll target: Dawn v20261013.193955 dropped copy_dxil_dll'
             [System.IO.File]::WriteAllText($cm, "if(DAWN_USE_BUILT_DXC)`n  AddSubdirectoryDXC()`nendif()`n")
             Assert-Throws { Invoke-DawnPrebuiltDxcPatch -DawnSrc $dir 3>$null 6>$null } 'moved block' -MessagePattern 'moved'
         }

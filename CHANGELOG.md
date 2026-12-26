@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Every pin moves, and the patches the new releases carry go
+
+- `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
+- It counts a named tag of our own published image as nothing to look up. A malformed version of it stays a finding.
+- Every pin with a newer release moves. The larger ones: LLVM 23.1.8, ONNX Runtime 1.32.0, GenAI 0.20.0, PyTorch 2.16.0,
+  OpenVINO 2026.5.1, IREE 3.15.0, CUDA 13.5.1, DeepStream 9.2.0, QNN 2.53.0, Vulkan 1.4.370.0, Rust 1.101.0, Flutter 3.50.4,
+  Flet 1.2.0, Python 3.15.3, Node 26.15.1, CMake 4.5.2, uv 0.14.0, Renovate 45.54.6. No image is built with them yet.
+- Held: `PYTORCH_CUDA_INDEX` at cu134 (OrchestrANT's extra names it), DeepStream's SBSA image at 9.1 (NVIDIA has no 9.2 one),
+  protoc and protobuf (LiteRT-LM's), and the AMD GPU plugin's commit (the measured one).
+- Two patches go: WO17 (ONNX Runtime 1.32.0 brings an onnx whose `ScopedHandle` clang-cl compiles) and 96 (serious_python takes
+  the seeded files through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST`). Entry 97 loses its JDK override,
+  because Flet 1.2.0 wants the image's JDK 21.
+
 ## 2026-12-25 — sccache 0.23.0, with three small emcc patches
 
 - Windows pins mozilla's 0.23.0. It is a security release: ten advisories, most of them in `sccache-dist`.
@@ -45,12 +58,28 @@
   from 92 % to 50 % in 90 minutes. The page says how to measure that first.
 - The delete guard exempts `test-image-disk.sh`, whose fake `mkfs` it read as a real one.
 
+## 2026-12-26 — LiteRT-LM 0.21.0 builds with CMake, on arm64 too
+
+- Windows: a chain's second stage keeps the versions the driver passed. `Import-Versions.ps1` took them for baked values and
+  put the base image's old ones back.
+- The host-tool pass of an arm64 build no longer hides variables of the script it runs. The arm64 LiteRT-LM image build stopped there.
+- The arm64 LiteRT-LM build defines `__SEH__` for C files, so clang-cl compiles protobuf's arm64 assembly (WL44).
+- XNNPACK's i8mm kernels are built with `fp16` too, as upstream does. LiteRT-LM's newer kernels need it.
+- Windows builds `litert_lm_main.exe` with upstream's CMake presets, clang-cl and sccache. The Bazel lane is gone.
+- WL12 to WL18 are gone with it: the Highway pin and its AVX-512 switch, the Dawn hash, the minizip mirror, the Android
+  edits, the `python3` shim and Bazel's clang-cl setup. Thirteen pins left `versions.env`.
+- The arm64 bundle carries LiteRT-LM for the first time.
+- **Lost:** LiteRT-LM's WebGPU backend, and on rocm its DLLs with DXC. Upstream's CMake build has no GPU backend yet,
+  so callers pass `--backend=cpu` to `litert_lm_main.exe`.
+- Every source it fetches is locked by commit in `shared/upstream/litert-lm/`. tokenizers-cpp gets a `Cargo.lock` (WL43).
+- The XNNPACK arm64 flags moved to `WindowsXnnpack.Common.psm1`, shared with the LiteRT build.
+
 ## 2026-12-26 — Dead workarounds are gone
 
 - FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.
 - TVM's `cxxabi.h` shim (46): no LLVM we use has that header, so it never fired.
 - GStreamer's GES `_commit` patch (WM11): GstValidate is off, so the code is never compiled. The second compile attempt stays.
-- LiteRT-LM's CMake lane (WL19 to WL42): nothing called it, Bazel builds LiteRT-LM. Two scripts, their patches and shims are deleted.
+- LiteRT-LM's CMake lane (WL19 to WL42): nothing called it. Two scripts, their patches and shims are deleted.
 - `onnxruntime.rc`'s byte filter (WO10): the file is plain ASCII at our pin.
 - The zbar and pkg-config redirects (58, 19): both primaries serve the recipe's sha256, and cerbero falls back to the freedesktop mirror.
 - LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.

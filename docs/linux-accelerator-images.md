@@ -705,7 +705,7 @@ NVIDIA's SBSA container (`DEEPSTREAM_SBSA_IMAGE`, pinned by digest; read 2026-11
    unless a host injects NVDEC.
 6. The Jetson `.deb`'s files carry no RUNPATH (L4T puts its tegra dir on `ld.so.conf`) and NEED
    bare CUDA names (`libcufft.so`, `libcublas.so`, `libnppial.so`, `libnppist.so`); the build
-   stage sets `RUNPATH=$ORIGIN:…/deepstream-9.1/lib` on every file without one (`$ORIGIN` first:
+   stage sets `RUNPATH=$ORIGIN:…/deepstream-9.2/lib` on every file without one (`$ORIGIN` first:
    `libnvdsgst_deepstream_bins.so` NEEDs nine sibling plugins, as amd64's `-rpath=$ORIGIN` reaches)
    and rewrites each bare NEEDED to the SONAME of the CUDA dev link (`libcufft.so.12`,
    `libcublas.so.13`, …), read from the target view or, since the staged arm64 runtime holds only
@@ -726,10 +726,10 @@ licence the container carries beside them; the owner approved staging them on 20
 
 | Path | What |
 | --- | --- |
-| `/opt/nvidia/deepstream/deepstream-9.1/` | the runtime `.deb`'s tree, plus the components built from `DEEPSTREAM_COMMIT` installed into it, as NVIDIA's `build/build.sh` does |
+| `/opt/nvidia/deepstream/deepstream-9.2/` | the runtime `.deb`'s tree, plus the components built from `DEEPSTREAM_COMMIT` installed into it, as NVIDIA's `build/build.sh` does |
 | `/opt/nvidia/deepstream/deepstream` | a link to it, which some upstream Makefiles and configs name |
-| `…/deepstream-9.1/sources/includes/` | the SDK headers, for building custom plugins; a custom `nvinfer` parser also needs TensorRT 10's headers, which do not ship ([§ Redistribution](#redistribution)) |
-| `…/deepstream-9.1/LicenseAgreement.pdf` | NVIDIA's licence, as the `.deb` ships it |
+| `…/deepstream-9.2/sources/includes/` | the SDK headers, for building custom plugins; a custom `nvinfer` parser also needs TensorRT 10's headers, which do not ship ([§ Redistribution](#redistribution)) |
+| `…/deepstream-9.2/LicenseAgreement.pdf` | NVIDIA's licence, as the `.deb` ships it |
 | `/opt/nvidia/deepstream/tensorrt-10.16.1.11/` | DeepStream's own TensorRT 10: its runtime `.so` files and their docs (§ TensorRT 10 beside 11) |
 | `/opt/gstreamer/lib/multiarch/gstreamer-1.0/deepstream` | a link to `…/lib/gst-plugins` in the directory `GST_PLUGIN_PATH` names on every arch (the cross-built arm64 GStreamer has no `lib/<triplet>`); the registry scan follows it |
 | `/etc/ld.so.conf.d/010-deepstream-tensorrt.conf` | the TensorRT 10 lib dir, the only DeepStream path on the loader path |
@@ -737,11 +737,11 @@ licence the container carries beside them; the owner approved staging them on 20
 | `/usr/lib/<triplet>/libv4l/plugins/libcuvidv4l2_plugin.so` | a link to NVIDIA's NVDEC plugin, so the distro `libv4l2` loads it (§ [NVDEC through the distro libv4l2](#nvdec-through-the-distro-libv4l2)) |
 | `ENV USE_NEW_NVSTREAMMUX=yes` | the new `nvstreammux`; the legacy one fails on GStreamer ≥ 1.28 (§ [nvstreammux: the new one only](#nvstreammux-the-new-one-only)) |
 
-`deepstream-9.1/lib` is deliberately **not** on the loader path. `libnvv4l2.so` there
+`deepstream-9.2/lib` is deliberately **not** on the loader path. `libnvv4l2.so` there
 carries the SONAME `libv4l2.so.0`, so `ldconfig` would hand NVIDIA's copy to every V4L2
 user in the image (NVIDIA's `install.sh` does exactly that, with an `update-alternatives`
 entry). The libraries find each other through their `RUNPATH`
-(`/opt/nvidia/deepstream/deepstream-9.1/lib`); measured 2026-10-01, every element resolves
+(`/opt/nvidia/deepstream/deepstream-9.2/lib`); measured 2026-10-01, every element resolves
 that way with `LD_LIBRARY_PATH` unset.
 
 The script is `linux/scripts/05-frameworks/deepstream.sh` (`build` in the media stage,
@@ -755,7 +755,7 @@ build only), and the source commits.
 - **The driver's own libraries**: `libcuda.so.1` and `libnvidia-ml.so.1` come from the host,
   injected by `nvidia-container-toolkit` (`--gpus all`, or `--device nvidia.com/gpu=all`
   through CDI; rootless nerdctl: [`linux-host-setup.md` § B2c](linux-host-setup.md#b2c-a-gpu-container-on-an-x86-desktop-with-rootless-nerdctl)).
-  NVIDIA states driver 595.58.03 or newer for DeepStream 9.1.
+  NVIDIA states driver 595.58.03 or newer for DeepStream 9.2.
 - **The image's `cuda-compat` libcuda (615.71.09) can take over.** The CDI spec of
   `nvidia-container-toolkit` 1.20.1 runs `nvidia-cdi-hook enable-cuda-compat
   --host-driver-version=595.58.03`. In the container it left an
@@ -777,7 +777,7 @@ the image's environment, which sets
 `USE_NEW_NVSTREAMMUX=yes` (§ [nvstreammux: the new one only](#nvstreammux-the-new-one-only)):
 
 ```bash
-cd /opt/nvidia/deepstream/deepstream-9.1/samples/configs/deepstream-app
+cd /opt/nvidia/deepstream/deepstream-9.2/samples/configs/deepstream-app
 gst-launch-1.0 -e filesrc location=../../streams/sample_720p.h264 ! h264parse ! nvv4l2decoder \
   ! mux.sink_0 nvstreammux name=mux batch-size=1 \
   ! nvinfer config-file-path=config_infer_primary.txt ! fakesink
@@ -963,7 +963,7 @@ ONNX Runtime and OpenCV too (CON217).
 
 ### TensorRT 10 beside 11
 
-DeepStream 9.1 needs TensorRT 10, and the variant ships TensorRT 11:
+DeepStream 9.2 needs TensorRT 10, and the variant ships TensorRT 11:
 
 - NVIDIA's prebuilt `libnvds_nvmultiobjecttracker.so`, `libnvds_inferutils.so` and
   `libnvds_utils.so` link `libnvinfer.so.10` (and `libnvonnxparser.so.10`).

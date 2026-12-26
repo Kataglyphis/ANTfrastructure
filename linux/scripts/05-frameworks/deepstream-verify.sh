@@ -2,7 +2,7 @@
 # DeepStream gates without a GPU (closure, one GStreamer, no libv4l2 hijack, the dlopen links, registration); a GPU run proves the rest.
 set -uo pipefail
 
-DS_ROOT="${DS_ROOT:-/opt/nvidia/deepstream/deepstream-9.1}"
+DS_ROOT="${DS_ROOT:-/opt/nvidia/deepstream/deepstream-9.2}"
 DS_TRT_PREFIX="${DS_TRT_PREFIX:-}"
 GSTREAMER_PREFIX="${GSTREAMER_PREFIX:-/opt/gstreamer}"
 
@@ -152,7 +152,7 @@ dsv_trt_origin_verdict() {
     index($3, p) != 1 {print "TRT10-ELSEWHERE", $1, "->", $2, "=>", $3}'
 }
 
-# DeepStream 9.1 is a TensorRT 10 build; the image's TensorRT 11 sits in the default lib dir beside it.
+# DeepStream 9.2 is a TensorRT 10 build; the image's TensorRT 11 sits in the default lib dir beside it.
 dsv_check_trt_origin() {
   [ -n "${DS_TRT_PREFIX}" ] || return 0
   local verdict
