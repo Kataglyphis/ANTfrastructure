@@ -51,6 +51,20 @@
 - The Linux page's "What to send first" lists only what is still unsent. The consumer page drops the mlflow row.
 - sccache 0.23.0 is out. `0003-emcc-launcher-detection.patch` does not apply on it.
 
+## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
+
+- 24 hours of language models on all eight A100 cores of the owner's K3: no stall, 50 °C at most, the live camera healthy
+  throughout, and the last runs as fast as the first. So SpacemiT's plugin may become a default. The numbers:
+  [k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md).
+
+## 2026-12-25 — An AMD card beside processor graphics works under WSL
+
+- `Dockerfile.amd` rebuilds `librocdxg` from ROCm 10.2's source with AMD's own later fix. As shipped, a program on the
+  second adapter stopped at its first copy. Measured on an RX 9070 XT: copy, kernel and copy back return the right values.
+- `gpu_source_profile.py` re-pins `Dockerfile.amd`, which gained that one step.
+- `build-rocdxg.sh` builds the library out of an image that does not have it yet.
+- The page on AMD under WSL names a second fault of ROCm 10.2, a false hang after a pause, and AMD's switch against it.
+
 ## 2026-12-25 — The rocm image leaves NVIDIA's CUDA libraries out
 
 - OrchestrANT locks PyPI's torch, which needs `triton` and 16 CUDA packages. The wrapper replaced that torch with the ROCm
