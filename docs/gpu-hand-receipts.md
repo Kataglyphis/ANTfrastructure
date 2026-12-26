@@ -248,7 +248,7 @@ The command is the same on Windows, with `python`. It does this:
 | Option | Does |
 | --- | --- |
 | `--no-submit` | keeps the receipt on your machine, until you give the command without this option |
-| `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, or by the DXGI adapter |
+| `--device-index N` | chooses another GPU than the first: by the number of CUDA or HIP, by `rocminfo`'s order [under WSL](#under-wsl), or by the DXGI adapter |
 | `--scope NAME` | takes the candidate of another invocation scope |
 | `--copy-cuda` | copies the libraries of CUDA and cuDNN, once, for a run [under WSL](#under-wsl) |
 | `--work DIR` | uses this folder for the download, the evidence and the receipt |
@@ -259,8 +259,8 @@ The command is the same on Windows, with `python`. It does this:
 - A check that failed starts again in a new `try-N`. The evidence of the last one stays.
 - A receipt that was not filed is filed now, without another check.
 
-The check has one hour. Then the command ends it, with everything that it started, as it does for Ctrl+C. To check the
-same packages once more after a success, name another folder with `--work`. You can delete the folder when the receipt
+The check has one hour, and with MIGraphX four, because that compiles a model for minutes at its first start. Then the
+command ends it, with everything that it started, as it does for Ctrl+C. To check the same packages once more after a success, name another folder with `--work`. You can delete the folder when the receipt
 is filed.
 
 Your check must run every package on the GPU, and prove it with
@@ -274,6 +274,11 @@ and nothing of another ANTfrastructure checkout:
 | `GPU_VARIANT`, `GPU_VENDOR`, `GPU_ARCH`, `GPU_PROVIDER` | the facts of the variant |
 | `GPU_DEVICE_INDEX` | the GPU to use: DirectML's adapter, and always 0 for CUDA and HIP |
 | `CUDA_VISIBLE_DEVICES` or `HIP_VISIBLE_DEVICES` | the chosen GPU, which is the only one that CUDA or HIP then sees |
+| `PROFILE_GPU_TIMEOUT` | on Linux, the seconds for one start of a program: 2700, or what you set yourself |
+
+On Linux, start each program with `timeout "$PROFILE_GPU_TIMEOUT"`. A program that hangs then ends after 45 minutes, and
+not with the whole check. [A cold compile](linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes)
+takes up to nine minutes on an idle machine.
 
 [What a Linux machine needs](gpu-artifact-receipts.md#on-linux) is on the other page.
 
@@ -282,10 +287,14 @@ and nothing of another ANTfrastructure checkout:
 A run under WSL counts like one on native Linux. The command runs your check in an image of the family there. The check
 cannot write to the checkout, so fetch a model that it needs before you start.
 
-- **AMD.** The image is `:latest-rocm`, which has HIP and MIGraphX. Before the download, the command copies four bytes to
-  the card and prints the card's name. An RX 9070 XT has hung at this copy under WSL. Then the command stops after a
-  minute, and only native Linux helps: start it on this machine and give the same command there. WSL can also list the
-  processor's own GPU, and list it first. Then choose the card with `--device-index 1`.
+- **AMD.** The image is `:latest-rocm`, which has HIP and MIGraphX. The command takes the first card that is no
+  processor graphics, and prints its name. It gives ONNX Runtime the PCI entry of the card, which
+  [WSL hides](linux-amd-wsl.md#onnx-runtime-under-wsl). So the receipt proves the package on the card, not that a program
+  finds the card under WSL by itself.
+- **An AMD card that hangs.** Before the download, the command copies four bytes to the card. An image without
+  [the rebuilt librocdxg](linux-amd-wsl.md#the-rebuilt-librocdxg) hangs at that, and the command stops after two minutes.
+  Pull the image again. If that does not help,
+  [build the library](linux-amd-wsl.md#an-image-without-the-fix) and name the file in `GPU_ROCDXG_LIB`.
 - **NVIDIA.** The image is `:latest`, which has no CUDA. Add `--copy-cuda` the first time. It copies the libraries of CUDA
   and cuDNN out of `:latest-nvidia` into the command's cache, and later runs find them there. That image is large. If you
   have the libraries already, name their folder in `GPU_CUDA_LIBS` instead.

@@ -52,11 +52,17 @@ JOB = ("GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_SHA", "GITHUB_RUN_ATTEMPT")
 TOKENS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
 # These two hide all other GPUs, so the chosen one is a program's first; DirectML has only the adapter's number.
 VISIBLE = {"cuda": "CUDA_VISIBLE_DEVICES", "migraphx": "HIP_VISIBLE_DEVICES"}
+# What the check in an image gets beside the GPU_ variables.
+HANDED = (*JOB, *VISIBLE.values(), "ROCR_VISIBLE_DEVICES", "PROFILE_GPU_TIMEOUT")
 FLOOR = 2 * 1024**3
+# The whole check. MIGraphX compiles a model for minutes at its first start, and an AppImage makes it do so again.
 TIMEOUT = 3600
-CARD_TIMEOUT = 60
+TIMEOUTS = {"migraphx": 4 * 3600}
+# One start of a packaged program, for the profile script's own timeout: nine minutes on an idle machine, and far more on a busy one.
+STEP_TIMEOUT = 2700
+CARD_TIMEOUT = 120
 # timeout's own status, and the one after its second signal, which a program that hangs in the driver may need.
-HUNG = (124, 137)
+ENDED = (124, 137)
 # The toolkit has a link without a version for each library too, which only a compiler needs.
 COPY_CUDA = "shopt -s failglob; cp -a /usr/local/cuda/lib64/lib*.so.* /usr/lib/*-linux-gnu/libcudnn*.so.* /copy/"
 # timeout ends what the check started as well. As a container's first process it also takes the signals that bash would ignore there.
@@ -72,6 +78,16 @@ class Run(NamedTuple):
     run_id: str
     revision: str
     attempt: str
+
+
+class Card(NamedTuple):
+    """An AMD GPU as rocminfo describes it."""
+
+    index: int
+    name: str
+    chip: int
+    address: str
+    processor: bool
 
 
 def ask(command: list[str], hint: str, **options: Any) -> str:
@@ -182,6 +198,11 @@ def download(run: Run, upload: dict[str, Any], work: Path) -> Path:
     return archive
 
 
+def limit_of(provider: str) -> int:
+    """The seconds that a whole check with this provider may take."""
+    return TIMEOUTS.get(provider, TIMEOUT)
+
+
 def chosen_gpu(provider: str, index: int) -> dict[str, str]:
     """The settings that make every program of the check use one GPU, whatever the shell says."""
     if provider not in VISIBLE:
@@ -240,35 +261,47 @@ def copy_cuda(variant: Any) -> None:
         copied.rename(folder)
 
 
-def host_of(variant: Any) -> tuple[str, list[str], str]:
-    """The image that stands in for the variant's host under WSL, its own mounts, and its loader path."""
-    # The ROCm image finds its own HIP and MIGraphX, but no driver of WSL.
+def amd_host(variant: Any) -> list[str]:
+    """What ROCm needs in its image to reach an AMD card through WSL."""
+    # ROCm 10.2 takes a model compile after an idle half minute for a hang; the image's own ONNX Runtime must not stand in for the package's.
+    words = ["-e", f"LD_LIBRARY_PATH={WSL_DRIVER}/lib", "-e", "ROCR_DISABLE_WAIT_TIMEOUT=1", "-e", "ORT_DYLIB_PATH="]
+    if named := os.environ.get("GPU_ROCDXG_LIB"):
+        library = Path(named).resolve()
+        if not library.is_file():
+            raise ValueError(f"GPU_ROCDXG_LIB is no file: {named}")
+        # ROCm finds the library by its run path, so only a mount over the image's file replaces it.
+        words += ["-v", f"{library}:/opt/rocm/lib/librocdxg.so.1:ro"]
+    return [*words, vendor_image(variant)]
+
+
+def host_of(variant: Any) -> list[str]:
+    """The engine's options for the variant's vendor under WSL, and last the image that stands in for the host."""
     if variant.vendor == "amd":
-        return vendor_image(variant), [], f"{WSL_DRIVER}/lib"
+        return amd_host(variant)
     libraries = cuda_folder()
     if not libraries.is_dir():
         raise ValueError(
             f"under WSL the check needs the libraries of CUDA and cuDNN, and {libraries} is not there; "
             "add --copy-cuda once, which copies them out of a large image, or name a folder with them in GPU_CUDA_LIBS"
         )
-    return image_reference(), [f"{libraries}:/cuda:ro"], f"/cuda:{WSL_DRIVER}/lib"
+    return ["-v", f"{libraries}:/cuda:ro", "-e", f"LD_LIBRARY_PATH=/cuda:{WSL_DRIVER}/lib", image_reference()]
 
 
 def in_image(root: Path, work: Path, variant: Any, command: list[str], names: list[str]) -> list[str]:
     """Under WSL the check runs in the family's image, which has what the packages expect of their host."""
-    image, extra, loader_path = host_of(variant)
     # The checkout and the work folder keep their paths, so the evidence reads the same as on a native host.
-    mounts = (f"{WSL_DRIVER}:{WSL_DRIVER}:ro", *extra, f"{root}:{root}:ro", f"{work}:{work}")
+    mounts = [f"{WSL_DRIVER}:{WSL_DRIVER}:ro", f"{root}:{root}:ro", f"{work}:{work}"]
+    if (work / "pci").is_dir():
+        mounts.append(f"{work / 'pci'}:/sys/bus/pci/devices:ro")
     return [
         find_engine(), "run", "--rm", "--user", "0", "--device", str(WSL), "-w", str(root),
         *(word for mount in mounts for word in ("-v", mount)),
-        "-e", f"LD_LIBRARY_PATH={loader_path}",
         *(word for name in names for word in ("-e", name)),
-        image, *command,
+        *host_of(variant), *command,
     ]  # fmt: skip
 
 
-def run_limited(command: list[str], root: Path, env: dict[str, str]) -> None:
+def run_limited(command: list[str], root: Path, env: dict[str, str], limit: int) -> None:
     """Run a command that timeout ends after the limit, and hand Ctrl+C on to it: it stands in a process group of its own."""
     started = time.monotonic()
     process = subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.DEVNULL)
@@ -278,36 +311,77 @@ def run_limited(command: list[str], root: Path, env: dict[str, str]) -> None:
         process.terminate()
         process.wait()
         raise
-    if status and time.monotonic() - started >= TIMEOUT:
-        raise subprocess.TimeoutExpired(command, TIMEOUT)
+    # A step of the check may use timeout too, and end with its status long before.
+    if status in ENDED and time.monotonic() - started >= limit:
+        raise subprocess.TimeoutExpired(command, limit)
     if status:
         raise subprocess.CalledProcessError(status, command)
 
 
-def try_card(root: Path, work: Path, package: Any, index: int) -> None:
-    """One copy to the AMD card under WSL, because an RX 9070 XT hung there at its first one, and a whole check would hang with it."""
-    chosen = chosen_gpu(package.provider, index)
+def list_cards(text: str) -> list[Card]:
+    """The GPUs that rocminfo shows, in the order that ROCR_VISIBLE_DEVICES counts."""
+    cards = []
+    for agent in re.split(r"(?m)^Agent \d+", text)[1:]:
+        facts = dict(re.findall(r"(?m)^  (\w[\w ]*?): +(.*?) *$", agent))
+        if facts.get("Device Type") != "GPU":
+            continue
+        # Its Chip ID reads 30032(0x7550), and its BDFID is the PCI bus, device and function in one number.
+        chip, place = int(facts["Chip ID"].split("(")[0]), int(facts["BDFID"])
+        address = f"0000:{place >> 8:02x}:{place >> 3 & 31:02x}.{place & 7}"
+        cards.append(Card(len(cards), facts.get("Marketing Name", "unnamed"), chip, address, "APU" in facts.get("Memory Properties", "")))
+    return cards
+
+
+def choose_card(cards: list[Card], wanted: int | None) -> Card:
+    """The card with this number, or the first one that is no processor graphics."""
+    found = [card for card in cards if (not card.processor if wanted is None else card.index == wanted)]
+    if found:
+        return found[0]
+    shown = ", ".join(f"{card.index} is {card.name}" for card in cards) or "none"
+    raise ValueError(f"ROCm shows no such graphics card under WSL. Its GPUs: {shown}. Choose one with --device-index")
+
+
+def show_card(folder: Path, card: Card) -> None:
+    """WSL hides an AMD card's PCI entry, where ONNX Runtime looks for devices; this one repeats what ROCm reads from the card."""
+    entry = folder / card.address
+    entry.mkdir(parents=True)
+    for name, text in (("class", "0x030000"), ("vendor", "0x1002"), ("device", f"0x{card.chip:04x}")):
+        (entry / name).write_text(f"{text}\n", encoding="utf-8")
+
+
+def try_card(root: Path, work: Path, package: Any, wanted: int | None) -> dict[str, str]:
+    """Choose the AMD card under WSL and copy four bytes to it, because without a fixed librocdxg it hangs at that, and a whole check with it."""
+    limited = ["timeout", "--kill-after=10", str(CARD_TIMEOUT)]
+    listed = ask(in_image(root, work, package.variant, [*limited, "rocminfo"], []), SETTLED)
+    card = choose_card(list_cards(listed), wanted)
+    print(f"Graphics card {card.index}: {card.name}, PCI 1002:{card.chip:04x} at {card.address}")
+    show_card(work / "pci", card)
+    # ROCm hides the other GPUs itself, so HIP and every other program count this one as their first.
+    chosen = {**chosen_gpu(package.provider, 0), "ROCR_VISIBLE_DEVICES": str(card.index)}
     copy = (HUB / "shared/python/hip_copy.py").read_text(encoding="utf-8")
-    command = ["timeout", "--kill-after=10", str(CARD_TIMEOUT), "python3", "-I", "-c", copy]
-    native = "Start native Linux on this machine and give the same command there"
+    command = in_image(root, work, package.variant, [*limited, "python3", "-I", "-c", copy], sorted(chosen))
+    cure = (
+        "The image's librocdxg may be older than the hub's fix. Pull the image again, or build the library with "
+        f"bash {HUB / 'linux/scripts/build-rocdxg.sh'} NEW_DIR and give the command GPU_ROCDXG_LIB=NEW_DIR/librocdxg.so.1; "
+        "see docs/linux-amd-wsl.md#an-image-without-the-fix"
+    )
     try:
-        run_limited(in_image(root, work, package.variant, command, sorted(chosen)), root, {**os.environ, **chosen})
+        run_limited(command, root, {**os.environ, **chosen}, CARD_TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"{card.name} hangs: one HIP copy took over {CARD_TIMEOUT} seconds. {cure}") from error
     except subprocess.CalledProcessError as error:
-        if error.returncode in HUNG:
-            raise ValueError(f"the AMD card hangs under WSL: one HIP copy took over {CARD_TIMEOUT} seconds. {native}") from error
-        raise ValueError(
-            f"the AMD card took no HIP copy under WSL, for the reason above. Choose another card with --device-index. {native}, if none works"
-        ) from error
+        raise ValueError(f"{card.name} took no HIP copy, for the reason above. {cure}") from error
+    return chosen
 
 
-def prepare_wsl(root: Path, work: Path, package: Any, args: Namespace) -> None:
-    """Find out before the download what would stop a check under WSL."""
+def prepare_wsl(root: Path, work: Path, package: Any, args: Namespace) -> dict[str, str]:
+    """Choose the GPU, and find out before the download what would stop a check under WSL."""
     if package.variant.vendor == "amd":
-        try_card(root, work, package, args.device_index)
-        return
+        return try_card(root, work, package, args.device_index)
     if args.copy_cuda:
         copy_cuda(package.variant)
     host_of(package.variant)
+    return chosen_gpu(package.provider, args.device_index or 0)
 
 
 def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: Path, place: Path, env: dict[str, str]) -> None:
@@ -330,12 +404,13 @@ def check_on_linux(root: Path, package: Any, identity: dict[str, Any], archive: 
         )
         same = Namespace(**identity, directory=str(packages), operation="verify")
         receipt.execute(Namespace(**vars(same), check="producer-verified", receipt=str(place / "producer/producer-receipt.json")))
-        env = {**env, "GPU_PACKAGE_DIR": str(packages)}
-        command = ["bash", "-c", LIMITED, str(TIMEOUT), package.profile]
+        env = {"PROFILE_GPU_TIMEOUT": str(STEP_TIMEOUT), **env, "GPU_PACKAGE_DIR": str(packages)}
+        limit = limit_of(package.provider)
+        command = ["bash", "-c", LIMITED, str(limit), package.profile]
         if WSL.exists():
-            names = sorted(name for name in env if name in JOB or name in VISIBLE.values() or name.startswith("GPU_"))
+            names = sorted(name for name in env if name in HANDED or name.startswith("GPU_"))
             command = in_image(root, place, package.variant, command, names)
-        run_limited(command, root, env)
+        run_limited(command, root, env, limit)
         driver.validate_evidence(place / "evidence", empty=False)
         receipt.execute(Namespace(**vars(same), check="before-check", receipt=str(before)))
         receipt.execute(Namespace(**{**vars(same), "operation": "create"}, check=hand.CHECK, receipt=str(place / "draft.json")))
@@ -410,8 +485,7 @@ def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, An
     """Check the candidate on this machine, and return the folder with its receipt and its evidence."""
     package, place = repository.package(args.variant), new_try(work)
     identity = read_receipts(run, package, name, upload, place)
-    if WSL.exists():
-        prepare_wsl(root, place, package, args)
+    chosen = prepare_wsl(root, place, package, args) if WSL.exists() else chosen_gpu(package.provider, args.device_index or 0)
     archive = download(run, upload, work)
     print(f"Checking {name}; the evidence goes to {place / 'evidence'}")
     on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux
@@ -425,11 +499,11 @@ def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, An
         }
         after = f"see its output above and {place / 'evidence'}. If this machine was at fault, {AGAIN}; a repaired package needs a new run"
         try:
-            on_this_host(root, package, identity, archive, place, {**os.environ, **chosen_gpu(package.provider, args.device_index), **facts})
+            on_this_host(root, package, identity, archive, place, {**os.environ, **chosen, **facts})
             hand.check(place / "draft.json", args.variant, run.run_id, run.repository)
             hand.check_results(root, results_of(place, repository), args.variant)
         except subprocess.TimeoutExpired as error:
-            raise ValueError(f"the check did not end within {TIMEOUT / 60:g} minutes; {after}") from error
+            raise ValueError(f"the check did not end within {limit_of(package.provider) / 60:g} minutes; {after}") from error
         except subprocess.CalledProcessError as error:
             raise ValueError(f"the check failed with exit status {error.returncode}; {after}") from error
         except (OSError, TypeError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
@@ -480,7 +554,7 @@ def main() -> int:
     parser.add_argument("run_id", metavar="RUN_ID", help="the workflow run that built the packages")
     parser.add_argument("variant", metavar="VARIANT", help="PLATFORM-VENDOR-ARCH, such as linux-nvidia-x64")
     parser.add_argument("--scope", default="default", help="the invocation scope of the candidate's upload")
-    parser.add_argument("--device-index", type=int, default=0, help="another GPU than the first: CUDA's or HIP's number, or the DXGI adapter")
+    parser.add_argument("--device-index", type=int, help="another GPU than the first: CUDA's or HIP's number, rocminfo's under WSL, or the DXGI adapter")
     parser.add_argument("--work", type=Path, help="another folder for the packages and the evidence")
     parser.add_argument("--copy-cuda", action="store_true", help="under WSL: first copy CUDA's and cuDNN's libraries out of the NVIDIA image, once")
     parser.add_argument("--no-submit", action="store_true", help="write the receipt but do not file it; the next start without this option does")

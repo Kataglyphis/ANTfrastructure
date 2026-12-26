@@ -1344,7 +1344,7 @@ fresh `TMPDIR` for its isolated extraction, so every AppImage run compiles the d
 Measured with the extracted AppImage run directly: a fresh `TMPDIR` took 370 s and wrote 275 cache
 entries, the default `/tmp` took 84 s and wrote none. The 180 s launch timeout could never cover it.
 
-**Fix.** OmniAccelerANT 179d532: the launch budget is 900 s (`PROFILE_GPU_TIMEOUT` overrides it). A lane
+**Fix.** OmniAccelerANT allows 45 minutes per start (`PROFILE_GPU_TIMEOUT` overrides it). A lane
 that wants the cache has to keep `TMPDIR` stable between runs; the isolation stays.
 
 ### An exception through std::call_once segfaults in libunwind

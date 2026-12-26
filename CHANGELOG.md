@@ -33,10 +33,15 @@
 - [Its commands](docs/linux-host-setup.md#a4b-rocm-user-space-for-the-amd-gpu-packages-therock-the-images-pins) read the
   release from `versions.env`. They named ROCm 10.1 and MIGraphX 2.18.0 after the images had moved to 10.2 and 2.19.0.
 
-## 2026-12-25 — The GPU hand command tries an AMD card under WSL
+## 2026-12-25 — The GPU hand command checks an AMD card under WSL
 
-- `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`. One HIP copy goes first. A card that hangs at it ends
-  the run after a minute, before the download ([how](docs/gpu-hand-receipts.md#under-wsl)). No card has run it yet.
+- `gpu_hand_run.py` runs an AMD check under WSL in `:latest-rocm`, on the first card that is no processor graphics
+  ([how](docs/gpu-hand-receipts.md#under-wsl)). The steps are those with which OmniAccelerANT's package passed on an
+  RX 9070 XT. The command itself has not run on a card yet.
+- One HIP copy goes first. A card that hangs at it ends the run after two minutes, before the download. `GPU_ROCDXG_LIB`
+  names a repaired `librocdxg` for an image without one.
+- A check with MIGraphX has four hours instead of one. On Linux the profile script gets `PROFILE_GPU_TIMEOUT`, 45 minutes
+  for one start of a program.
 - `--copy-cuda` copies the libraries of CUDA and cuDNN out of `:latest-nvidia`, once, for an NVIDIA check under WSL.
   Without them, the run stops before the download.
 

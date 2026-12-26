@@ -1641,8 +1641,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `rocr::core::BusyWaitSignal::WaitRelaxed` in `libhsa-runtime64`. `HSA_ENABLE_SDMA=0`, `HSA_ENABLE_INTERRUPT=0`,
       both together, `HSA_ENABLE_PEER_SDMA=0`, `HIP_FORCE_DEV_KERNARG=0`, `DEBUG_HIP_DYNAMIC_QUEUES=0`,
       `GPU_MAX_HW_QUEUES=1` and `HIP_HOST_COHERENT=1` change nothing. Windows driver `32.0.32015.7029`, reached over
-      Remote Desktop. The cause in the driver or `librocdxg` is unknown, and this says nothing about native Linux. So
-      this card cannot prove a Linux AMD package under WSL. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
+      Remote Desktop. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
       `fcb936f` turn the hang into an error after 30 seconds, with one copy in a child process; `auto` in OrchestrANT and
       OxidANT moves on to the CPU. AccelerANTgine and OrchestrANT copy to the selected device index, OxidANT to device 0,
       which is the only index it gives MIGraphX. All three were run on the card. Omni `6e2738cb` pins both.
@@ -1656,9 +1655,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
       ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
       and the full model on `gfx1036`.
-      **2026-12-25:** the owner decided that a check under WSL counts. `gpu_hand_run.py` now tries an AMD card there, in
-      `:latest-rocm`, after one HIP copy with a limit of 60 seconds ([how](docs/gpu-hand-receipts.md#under-wsl)). No card
-      has run it yet.
+      **2026-12-26:** OmniAccelerANT's package passed its check on the RX 9070 XT under WSL with that library.
+      `gpu_hand_run.py` does the same steps ([how](docs/gpu-hand-receipts.md#under-wsl)), but has not run on a card yet.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
