@@ -35,8 +35,9 @@
 - OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
 - The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
 - GenAI's edit of the installed STL (WO31): GenAI builds as C++20, where `<coroutine>` and WIL accept clang-cl.
-- FFmpeg's hand-written version files (WM38): nothing in n9.1 reads `VERSION`, and `libversion.sh` works under Git Bash.
-- WO31 and WM38 still need an image build as proof.
+- FFmpeg's hand-written version files (WM38) stay: the image build without them ended with `Version: ..` in
+  `libavcodec.pc`. A test holds them now.
+- WO31 still needs an image build as proof.
 
 ## 2026-12-25 — The patch register matches upstream again
 
