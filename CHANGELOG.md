@@ -70,6 +70,13 @@
 - New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
 - OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
 
+## 2026-12-25 — The rocm image leaves NVIDIA's CUDA libraries out
+
+- OrchestrANT locks PyPI's torch, which needs `triton` and 16 CUDA packages. The wrapper replaced that torch with the ROCm
+  build but kept the rest: over 2 GB on the wire that no AMD card can use. `hold_out_cuda_stack` leaves them out now.
+- ROCm 10.2 keeps its files in `/opt/rocm/core-10.2`, so the check on `hipconfig` failed on our own ROCm. It compares with the
+  directory `/opt/rocm/bin` leads to.
+
 ## 2026-12-25 — `Add-SshHostKey.ps1` lets this machine into another host
 
 - One password, then every later login from this machine works by key, on Windows and Linux hosts. Used once, on a Windows 11 host
@@ -81,6 +88,18 @@
   answering. New `Restart-WslService.ps1`: a SYSTEM task that can only end and start this one service, and only when it hangs.
 - `wsl-disk-repair.md` says why the piece list fills up so fast: `discard` hands freed blocks back to Windows, so 31 GB
   of unpacked layers took the list from 81 % to 97 %.
+
+## 2026-12-25 — A stopped runtime stage goes on from its finished package image
+
+- A rerun with the same `CROSS_RUN_ID` no longer builds base and package again when the local package image carries that
+  run id and the same android digest. For ROCm that saves about an hour and 75 GB of writes
+  ([the rule](docs/linux-cross-builds.md#a-failed-arch-re-runs-alone)).
+
+## 2026-12-25 — Old runs, artifacts, caches and merged branches go every day
+
+- Nothing cleaned the repositories themselves: tens of thousands of finished runs and artifacts had piled up. `github_cleanup.py`
+  deletes them in every active repository; the owner set 30 days for runs and 14 for artifacts.
+- `Install-GithubCleanup.ps1` registers the daily task. What stays: [github-cleanup.md](docs/github-cleanup.md).
 
 ## 2026-12-25 — The runtime stage no longer downloads the android image
 
