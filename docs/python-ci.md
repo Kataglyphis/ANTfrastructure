@@ -665,7 +665,7 @@ parameter on the command line wins; a key that is no parameter fails the run.
 | `TestPaths` | `test-paths` | the project's `testpaths` |
 | `StaticAnalysisPythonVersion`, `PackagingPythonVersion` | `static-analysis-python-version`, `packaging-python-version` | the pin |
 | `ExtraPaths`, `BanditExcludes` | `STATIC_ANALYSIS_EXTRA_PATHS`, `BANDIT_EXCLUDES` | § The static-analysis knobs |
-| `BinaryWheelSource` | — | `sdist`; § What a binary wheel is built from |
+| `BinaryWheelSource` | `--binary-wheel-source` | `sdist`; § What a binary wheel is built from |
 | `DataLocks` | the repo's `ci_packaging.sh` wrapper | nothing is fetched |
 
 To run it by hand, start it from the repo root inside `:winamd64`:
@@ -816,12 +816,12 @@ So the binaries step puts the interpreter's directory on `LIB` whenever a `pytho
 
 ### What a binary wheel is built from
 
-`uv build` with no flag builds the wheel from the unpacked sdist. A native part the sdist does not
-carry, such as a Rust module over a submodule, is then missing without an error.
-`-BinaryWheelSource checkout` builds the two native binary wheels from the checkout instead. The
-default is `sdist`. The pure `py3-none-any` wheel always comes from the sdist, because a native part
-would give it a platform tag. The arm64 cross lane ignores the setting. Test:
-`windows/scripts/tests/PythonCiPackaging.Tests.ps1`.
+`uv build` with no flag builds the wheel from the unpacked sdist. A native part the sdist lacks, such
+as a Rust module over a submodule, is then missing without an error. `checkout` builds the two binary
+wheels from the checkout instead: `-BinaryWheelSource` on Windows, `--binary-wheel-source` of
+`ci_packaging.sh` on Linux. The pure wheel always comes from the sdist, because
+a native part would give it a platform tag. The arm64 cross lane ignores the setting.
+Tests: `PythonCiPackaging.Tests.ps1`, `test-python-free-threaded-wheel.sh`.
 
 ## Two wheels: GIL and free-threaded
 

@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Linux wheels can be built from the checkout, too
+
+- `ci_packaging.sh --binary-wheel-source checkout` builds the GIL and the free-threaded wheel from the checkout, as
+  `-BinaryWheelSource` does on Windows. The default, `sdist`, changes nothing.
+- OrchestrANT's free-threaded wheel needs it: its Rust engine is not in the sdist
+  ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
+
 ## 2026-12-26 — The data fetcher prints the names of a lock
 
 - `fetch-data-lock.py --list` prints the file names that a lock pins and fetches nothing. `--suffix .onnx` prints the one with
