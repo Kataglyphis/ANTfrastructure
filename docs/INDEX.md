@@ -131,6 +131,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Stevedore fixes, recurring delegated maintenance, ghcr login, service recovery | [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) |
 | Delegated one-shot image plans, approval, task ACL and receipts | [`windows-delegated-one-shot.md`](windows-delegated-one-shot.md) |
 | Fresh Windows host setup, SSH agent, RustDesk, host disk reclaim | [`windows-host-setup.md`](windows-host-setup.md) |
+| Run ROCm on an AMD card under WSL | [`linux-amd-wsl.md`](linux-amd-wsl.md) |
 | Let a Windows machine into another host by SSH key | [`ssh-host-keys.md`](ssh-host-keys.md) |
 | Where a Windows system drive's space goes | [`windows-disk-usage.md`](windows-disk-usage.md) |
 | GPU test runs on a Windows host | [`windows-gpu-test-runs.md`](windows-gpu-test-runs.md) |
@@ -191,6 +192,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | How the Renovate driver edits a value, and when it refuses | [`dependency-rewrite-driver.md`](dependency-rewrite-driver.md) |
 | Pins, `versions.env`, `tool-pins.env`, lockfiles, version bumps | [`dependency-pins-and-lockfiles.md`](dependency-pins-and-lockfiles.md) |
 | The repository fleet, the source of truth, CMake dependencies | [`dependency-fleet-and-sources.md`](dependency-fleet-and-sources.md) |
+| The daily GitHub cleanup: runs, artifacts, caches, branches | [`github-cleanup.md`](github-cleanup.md) |
 | The scheduled Renovate report | [`renovate-scheduled-report.md`](renovate-scheduled-report.md) |
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
 | The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |

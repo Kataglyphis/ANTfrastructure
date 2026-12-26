@@ -196,8 +196,9 @@ function Get-GStreamerPluginDirectory {
     [CmdletBinding()]
     param()
     if ($env:GSTREAMER_PLUGIN_DIR) { return $env:GSTREAMER_PLUGIN_DIR }
-    $bin = if ($env:GSTREAMER_BIN) { $env:GSTREAMER_BIN } else { 'C:\runtime\bin' }
-    return (Join-Path (Split-Path $bin -Parent) 'lib\gstreamer-1.0')
+    $runtime = if ($env:GSTREAMER_BIN) { Split-Path $env:GSTREAMER_BIN -Parent } else { 'C:\runtime' }
+    # Join-Path would ask for the drive, which the Linux shards of the mutation gate do not have.
+    return [IO.Path]::Combine($runtime, 'lib', 'gstreamer-1.0')
 }
 
 # Returns -Path; with -Arch it first refuses a file that was built for another machine.

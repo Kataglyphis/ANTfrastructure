@@ -18,8 +18,8 @@
  {
   "id": "lib.media-runtime-plugin-beside-bin",
   "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
-  "find": "    $bin = if ($env:GSTREAMER_BIN) { $env:GSTREAMER_BIN } else { 'C:\\runtime\\bin' }",
-  "replace": "    $bin = 'C:\\runtime\\bin'",
+  "find": "    $runtime = if ($env:GSTREAMER_BIN) { Split-Path $env:GSTREAMER_BIN -Parent } else { 'C:\\runtime' }",
+  "replace": "    $runtime = 'C:\\runtime'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
   "why": "a lane that names another GStreamer would ship its DLLs with the image's plugins"
  },

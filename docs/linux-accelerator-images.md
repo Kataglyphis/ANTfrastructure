@@ -1950,17 +1950,7 @@ ORT's MIGraphX EP, GStreamer's `hip` plugin, torch and every HIP build use the s
 ([§ The rocm image ships one ROCm, ours](#the-rocm-image-ships-one-rocm-ours)), so
 `torch.utils.cpp_extension.ROCM_HOME` and the HIP torch runs on agree.
 
-**A GPU run on a Windows host** (2026-10-21, Rancher Desktop's WSL VM). WSL has no `/dev/kfd`;
-ROCm reaches the GPU through `/dev/dxg` and `librocdxg`, which `/opt/rocm` ships. Run with
-`--device /dev/dxg -v /usr/lib/wsl:/usr/lib/wsl:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib`, as uid 1001:
-
-| Check | Result |
-| --- | --- |
-| `rocminfo` | the Ryzen 9 9950X's iGPU (gfx1036). The RX 9070 XT (gfx1201) is not enumerated over DXG on this host |
-| A HIP program from `hipcc`, roots set | builds and runs on gfx1036: 64 of 64 values right |
-| The same, roots unset (as published) | does not link |
-| The smoke's Add graph through ORT's MIGraphX EP | MIGraphX compiles and serves it, roots set or not |
-| torch 2.14.1+rocm7.14 (the image then took pytorch.org's wheels) | sees the iGPU, then `hipErrorInvalidImage`: its wheels carry no gfx1036 kernels. The chain torch builds them |
+**A GPU run on a Windows host** goes through WSL: [linux-amd-wsl.md](linux-amd-wsl.md).
 
 ### The rocm image ships one ROCm, ours
 
@@ -1990,15 +1980,15 @@ download.pytorch.org has no ROCm 10 line, and its `rocm7.x` wheels bring a secon
   are off. Each is a later step.
 - The HIP device passes go through sccache (`compiler_cache_gpu_launcher HIP`). torchvision's
   few kernels build without a launcher, because `cpp_extension` drops it for a HIP torch.
-- OrchestrANT's `pytorch-rocm10` extra is a CPU stand-in, so the app still locks. The wrapper
-  keeps the extra for its other packages and holds its torch out with `--no-install-package`.
+- OrchestrANT's `pytorch-rocm10` extra locks PyPI's CUDA torch. The wrapper keeps the
+  extra's other packages and holds out that torch and its CUDA stack.
 
 | Gate | Runs in | Fails when |
 | --- | --- | --- |
 | `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+rocm<ROCM_VERSION>` wheel; a `Requires-Dist` on `rocm*`, `triton*` or `mkl*`; a ROCm or MKL library inside a wheel |
 | `repair-wheels.sh` | media final | it skips auditwheel for a `+rocm` wheel: a repair would copy `/opt/rocm`'s libraries into it |
-| `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*` or `triton*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
-| `check-gpu-runtime.sh` | the wrapper smoke | `hipcc`'s clang is not `/opt/rocm`'s |
+| `smoke-torch-venv.sh` `assert_rocm_torch` | the wrapper smoke | `torch.version.hip` is not `hipconfig`'s; `torch.version.rocm` is not `ROCM_VERSION`; a `ROCM_GFX_TARGETS` entry is missing from `_cuda_getArchFlags()`; a loaded ROCm library is outside `/opt/rocm`; a `rocm*`, `triton*`, `cuda*` or `nvidia*` distribution is in the venv; a core ROCm library file exists outside `/opt/rocm` |
+| `check-gpu-runtime.sh` | the wrapper smoke | `hipconfig` or `hipcc`'s clang is not `/opt/rocm`'s |
 
 The Windows lane builds its own torch against its own pinned SDK:
 [`windows-rocm.md`](windows-rocm.md).
