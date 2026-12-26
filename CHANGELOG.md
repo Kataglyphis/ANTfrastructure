@@ -666,6 +666,11 @@
   sources. The script now runs the recorder as its command, before it removes them.
 - `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
 
+## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+
+- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
+  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
 - `SQLITE3_WASM_VERSION` and its checksum follow the `sqlite3` Dart package. A consumer moves its lock to 3.9.4 in the
@@ -749,6 +754,13 @@
 - Both arches of the nvidia android stage failed on `libc6:i386`: ports had 2.43-2ubuntu2.9, the archive still 2.8.
   `android-sdk.sh` now names `libc-gconv-modules-extra:i386` in the same install. Proven on both media images while
   the drift lasted.
+
+## 2026-12-24 — An OBS setup whose blurred background follows you
+
+- `shared/obs/` holds a profile, the scenes and a filter that shows the room only as a blurred area around the person,
+  with floating dust that swirls when you speak. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
+  finds the webcam and the microphone and leaves other scenes alone.
+- The installed template recorded a moving test picture in OBS 33.0.3 with an RTX 2080, with no lost frames reported.
 
 ## 2026-12-23 — A running CUDA build can use the idle cores
 

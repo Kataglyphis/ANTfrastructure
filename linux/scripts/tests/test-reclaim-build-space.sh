@@ -34,7 +34,7 @@ cat > "${work}/bin/nerdctl-more" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   "images -q --filter dangling=true") printf 'aaa\n' ;;
-  "volume ls -q --filter dangling=true") [ -z "${FAKE_NO_DANGLING}" ] || { echo 'level=fatal msg="invalid filter"' >&2; exit 1; }; printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
+  "volume ls -q --filter dangling=true") [ -z "${FAKE_NO_DANGLING}" ] || { echo 'level=fatal msg="invalid filter"' >&2; exit 1; }; printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\nforgejo-bb-data\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
   "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
 esac
@@ -177,6 +177,7 @@ t_assert_grep "${calls}" '^nerdctl volume rm anon1$'
 t_assert_grep "${calls}" '^nerdctl volume rm ox-target$'
 t_assert_no_grep "${calls}" 'volume rm lane-var-cache-sccache'
 t_assert_no_grep "${calls}" 'volume rm llm_open-webui-data'
+t_assert_no_grep "${calls}" 'volume rm forgejo-bb-data'
 for kept in bb-build bb-sccache ox-cargo-home bb-cargo repo-uv-cache; do
   t_assert_no_grep "${calls}" "volume rm ${kept}\$"
 done
