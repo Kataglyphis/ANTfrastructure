@@ -37,14 +37,14 @@ function Add-XnnpackArmFeature {
     param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$SourceDir)
     # Per TU, never blanket, and longest token first, because the names nest; see docs/windows-cross-builds.md § Cross machinery the LiteRT branch added
     $xnnFeatureMap = [ordered]@{
-        'neoni8mmbf16'  = 'i8mm+bf16'
+        'neoni8mmbf16'  = 'i8mm+fp16+bf16'
         'neonbf16'      = 'bf16'
         'neondotfp16arith' = 'dotprod+fp16'
         'neondot'       = 'dotprod'
         'neonfp16arith' = 'fp16'
         'neonfp16'      = 'fp16'
         'fp16arith'     = 'fp16'
-        'neoni8mm'      = 'i8mm'
+        'neoni8mm'      = 'i8mm+fp16'
         'neonsme2'      = ''   # SME needs armv9 + streaming mode: skip, dispatcher-gated out
         'neonsme'       = ''
     }
