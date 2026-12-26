@@ -292,7 +292,7 @@ The default is one named file per mount. A directory mount re-keys its RUN on an
 | `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |
-| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libcamera`; `linux/scripts/patches/libyuv` |
+| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libyuv` |
 | `Dockerfile.media` | `opencv-gst` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core` |
 | `Dockerfile.media` | `deepstream` | `linux/scripts/01-core`; `linux/deepstream-sbsa` |
 | `Dockerfile.media` | `final` | `linux/scripts/03-media/runtime`; `linux/scripts/01-core` |
