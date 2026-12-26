@@ -2450,15 +2450,13 @@ uses today. All numbers are from the owner's board:
       commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
       `libspine_tcm.so`, at the same accuracy. Left:
       1. A chain run that publishes the image.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. The day of full load it needs before it is a default passed on
+         2026-12-26.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
       publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
       taking the image's programs instead of building its own.
-- [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
-      Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
-      run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
 - [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.

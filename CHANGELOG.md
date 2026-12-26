@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
+
+- 24 hours of language models on all eight A100 cores of the owner's K3: no stall, 50 °C at most, the live camera healthy
+  throughout, and the last runs as fast as the first. So SpacemiT's plugin may become a default. The numbers:
+  [k3-benchmarks.md](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/docs/source/k3-benchmarks.md).
+
 ## 2026-12-25 — An AMD card beside processor graphics works under WSL
 
 - `Dockerfile.amd` rebuilds `librocdxg` from ROCm 10.2's source with AMD's own later fix. As shipped, a program on the
