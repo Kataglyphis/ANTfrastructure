@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — GCC's header units follow their headers
+
+- `gcc_header_unit_launcher.py` builds its units again when a listed header changes. Until now a kept build directory
+  went on importing the old header, and GCC called a new function in it undeclared.
+
 ## 2026-12-25 — The patch register matches upstream again
 
 - Every GitHub ref in `docs/patches/` was compared with upstream, and the GitLab, FFmpeg and forum refs by hand.
