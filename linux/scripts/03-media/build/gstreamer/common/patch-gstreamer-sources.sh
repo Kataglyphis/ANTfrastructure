@@ -19,11 +19,6 @@ patch_gstreamer_sources() {
     return 1
   }
 
-  # 002: Tighten LAME probe (require libmp3lame, not just header)
-  [ -f "${repo_root}/subprojects/gst-plugins-good/ext/lame/meson.build" ] && \
-    bash "${_apply_patch}" "${_patch_dir}/002-lame-probe-tighten.patch" "${repo_root}" \
-      "LAME probe tightening"
-
   # 005a: OpenCV 5 — gstsegmentation geometry.hpp include
   [ -f "${repo_root}/subprojects/gst-plugins-bad/ext/opencv/gstsegmentation.cpp" ] && \
     bash "${_apply_patch}" "${_patch_dir}/005a-opencv5-segmentation-geometry-include.patch" "${repo_root}" \

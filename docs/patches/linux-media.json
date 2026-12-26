@@ -1,28 +1,5 @@
 [
  {
-  "id": "4",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "libcamera/libcamera",
-  "change": "apps_lib declares its libtiff dependency",
-  "paths": [
-   "linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch",
-   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch"
-  ],
-  "class": "required",
-  "importance": "nothing in our build; only `lc-compliance` lacks libtiff, and the cross build has it off",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "master still lacks it"
-  },
-  "retired_by": "LIBCAMERA_VERSION at the first release listing libtiff in apps_lib",
-  "next": "test a riscv64 build without it",
-  "evidence": [
-   "docs/upstream-patches-media.md#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it"
-  ]
- },
- {
   "id": "16",
   "group": "linux-media",
   "lane": "linux",

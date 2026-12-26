@@ -20,7 +20,6 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | gstreamer/gstreamer | the lame probe requires the library | `linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch` | required | a sysroot with `lame.h` but no `libmp3lame` fails at link | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | test a media build without it; draft MR if it is needed |
 | [10](#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 header includes | `linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch`, `linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch` | required | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
 | [11](#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 cascade elements removed | `linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch` | workaround | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; upstream keeps the elements | GSTREAMER_VERSION 1.29.3 or later | drop after the bump; three elements return |
 | [12](#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream) | gstreamer/gstreamer | gst-libav defines codec IDs FFmpeg 8 removed | `linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch` | required | gst-libav fails to compile against FFmpeg 8 | fixed-upstream; [gstreamer/gstreamer!12217](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12217) merged; in 1.28.6, not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
@@ -38,31 +37,6 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [57](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | spandsp fetched from the fdo mirror | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR` | workaround | spandsp's host redirects to an unrelated site | draft-ready | GSTREAMER_VERSION once the recipe names the mirror | the owner sends the patch in `linux/upstream/cerbero-spandsp-mirror` |
 
 <!-- generated:patch-register.linux-gstreamer:end -->
-
-## 5. GStreamer: the lame probe checks the header and ignores the library
-
-`linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch`, applied by
-`03-media/build/gstreamer/common/patch-gstreamer-sources.sh`.
-
-`subprojects/gst-plugins-good/ext/lame/meson.build` does:
-
-```meson
-lame_dep = cc.find_library('mp3lame', required: false)
-have_lame = cc.has_header_symbol('lame/lame.h', 'lame_init')
-```
-
-`lame_dep` is looked up and then never consulted. A cross sysroot with `lame/lame.h` but no linkable
-`libmp3lame` configures the plugin, which then fails at link. The fix requires both. The same "probe
-the header, forget the library" shape is worth a look across the other `ext/` probes. No open MR
-covers it ([`meson.build:27`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-good/ext/lame/meson.build#L27)).
-
-```
-lame: require the library, not just the header
-
-have_lame is set from cc.has_header_symbol() alone; lame_dep is looked up and
-then never consulted. On a sysroot that carries lame/lame.h but no linkable
-libmp3lame the plugin is configured and fails at link.
-```
 
 ## 10. GStreamer: OpenCV 5 moved symbols into new headers (fixed upstream)
 

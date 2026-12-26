@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Two more dead patches go
+
+- Entry 4, libcamera's libtiff dependency: v0.8.0's `cam` and `qcam` name libtiff themselves. A riscv64 cross build of
+  `cam` with DNG output links without the patch; arm64 never had it.
+- Entry 5, GStreamer's lame probe: header and library come from the same `libmp3lame-dev`, on ports too, so a sysroot with only
+  the header does not occur.
+- Not proven: a full riscv64 media image without the two.
+
 ## 2026-12-26 — Every pin moves, and the patches the new releases carry go
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
