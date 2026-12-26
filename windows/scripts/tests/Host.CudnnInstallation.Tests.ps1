@@ -36,6 +36,21 @@ Describe 'Install-Cuda cuDNN verification' {
     }
 }
 
+Describe 'Install-Cuda header verification' {
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Install-Cuda.ps1' -FunctionName 'Assert-CudaHeaders')
+
+    It 'names each header the installer did not deliver (mutation)' {
+        Invoke-InTestDir {
+            param($dir)
+            foreach ($header in 'cccl\cub\cub.cuh', 'nv\target', 'crt\host_config.h') {
+                Assert-Throws { Assert-CudaHeaders -IncludeDir $dir 6>$null } -MessagePattern ([regex]::Escape($header))
+                New-Item -ItemType File -Force -Path (Join-Path $dir $header) | Out-Null
+            }
+            Assert-Match 'verified present' (Assert-CudaHeaders -IncludeDir $dir 6>&1 | Out-String)
+        }
+    }
+}
+
 Describe 'Install-Cuda network installer package list' {
     It 'names only subpackages the pinned installer ships, with CCCL from cccl (mutation)' {
         # See docs/windows-gpu-ml-failures.md § The CUDA network installer exits 0xE0E00019.

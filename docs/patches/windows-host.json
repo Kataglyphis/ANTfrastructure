@@ -337,7 +337,7 @@
   "group": "windows-host-tools",
   "lane": "windows",
   "repo": "NVIDIA CUDA",
-  "change": "the network installer with a component list; stub `nv/target` headers",
+  "change": "the network installer with a component list; a stub `nv/target.h`",
   "paths": [
    "windows/scripts/host/Install-Cuda.ps1::nv/target.h"
   ],
@@ -348,7 +348,7 @@
    "refs": []
   },
   "retired_by": "n/a: closed source, no public tracker",
-  "next": "drop the `nv/target` and `crt/host_config.h` stubs, dead at CUDA 13.5; test a build without `nv/target.h`",
+  "next": "test an nvidia build without `nv/target.h`",
   "evidence": [
    "docs/upstream-windows-host.md#wh15"
   ]

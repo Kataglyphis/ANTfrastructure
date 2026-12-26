@@ -593,9 +593,9 @@
    "note": "by another author"
   },
   "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194",
-  "next": "refresh the patch from #32194's head, then wait for the merge",
+  "next": "wait for the merge; the patch is #32194 at 07b12b5c",
   "evidence": [
-   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
+   "docs/upstream-patches-ml.md#143-and-144-llamacpp-on-spacemits-ai-cores"
   ]
  },
  {
@@ -622,34 +622,7 @@
   "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #35658",
   "next": "wait for #35658",
   "evidence": [
-   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
-  ]
- },
- {
-  "id": "145",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "ggml-org/llama.cpp",
-  "change": "`vfwmadot` written as its word",
-  "paths": [
-   "linux/scripts/patches/llama-cpp/003-spacemit-vfwmadot-word.patch"
-  ],
-  "class": "required",
-  "importance": "clang 23.1.7 rejects the bare `vfwmadot` that patch 143 uses",
-  "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "ggml-org/llama.cpp#32194",
-     "upstream": "open"
-    }
-   ],
-   "note": "fixed in the PR on 2026-12-25"
-  },
-  "retired_by": "LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194; earlier if patch 143 is refreshed from it",
-  "next": "refresh 143, build riscv64, delete this one",
-  "evidence": [
-   "docs/upstream-patches-ml.md#143-to-145-llamacpp-on-spacemits-ai-cores"
+   "docs/upstream-patches-ml.md#143-and-144-llamacpp-on-spacemits-ai-cores"
   ]
  },
  {
