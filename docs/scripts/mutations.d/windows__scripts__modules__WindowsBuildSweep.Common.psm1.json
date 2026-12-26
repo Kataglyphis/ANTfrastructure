@@ -46,5 +46,157 @@
   "replace": "$platformArgs = (Get-LinuxRunPlatformArgs",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
   "why": "an empty result unrolls to $null, which splats as one empty argument into the engine call"
+ },
+ {
+  "id": "host.sweep-marks-container",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "$defaults = @('KATAGLYPHIS_IN_CONTAINER=1')",
+  "replace": "$defaults = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the consumers' lane scripts refuse a run without the marker"
+ },
+ {
+  "id": "host.sweep-caller-env-wins",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "($defaults + $Env)",
+  "replace": "($Env + $defaults)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the last -e wins, so the runner's own value would override the caller's"
+ },
+ {
+  "id": "host.sweep-rootless-runs-as-root",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "    $User = '0:0'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "on a rootless engine the image's user cannot write the checkout"
+ },
+ {
+  "id": "host.sweep-rootless-tar-owners",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "    $defaults += 'TAR_OPTIONS=--no-same-owner'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "as root, tar restores an owner beyond the subuid range and the extraction fails"
+ },
+ {
+  "id": "host.sweep-rootless-linux-host-only",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "  $LinuxHost -and \"$(& $Exe info",
+  "replace": "  \"$(& $Exe info",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a rootless VM on Windows maps no host user, and its lane would run as root unlike CI's"
+ },
+ {
+  "id": "host.sweep-volume-owner-is-user",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "-exec chown -h $Owner '{}'",
+  "replace": "-exec chown -h 1001:1001 '{}'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a run as another user could not write its own volumes"
+ },
+ {
+  "id": "host.sweep-volume-owner-once",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "    if (@(& $Exe @find @owned) -contains '/v') { continue }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "every start of a lane would walk through its whole build tree"
+ },
+ {
+  "id": "host.sweep-volume-root-last",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": " -depth -exec chown",
+  "replace": " -exec chown",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a change that was cut off would leave the root done and never start again"
+ },
+ {
+  "id": "host.sweep-replace-leftover",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "[switch]$Keep)\n  & $Exe rm --force $Name 2>&1 | Out-Null\n",
+  "replace": "[switch]$Keep)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a container left by an interrupted run keeps its name, and the next run fails"
+ },
+ {
+  "id": "host.sweep-replace-after-interrupt",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "  try { & $Exe @RunArgs; $code = $LASTEXITCODE }\n  finally {",
+  "replace": "  & $Exe @RunArgs; $code = $LASTEXITCODE\n  if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "an interrupted client would leave its container running"
+ },
+ {
+  "id": "host.sweep-replace-after-debugger-quit",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "try { & $Exe @RunArgs; $code = $LASTEXITCODE }",
+  "replace": "try { & $Exe @RunArgs }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "Ctrl+Break and q would leave the container, and it blocks the next lane"
+ },
+ {
+  "id": "host.sweep-replace-keeps-exit-code",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "    $global:LASTEXITCODE = $code\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the removal's exit code would stand for the run's, so a red lane could read green"
+ },
+ {
+  "id": "host.sweep-replace-needs-name",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($Replace -and -not $Name) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "without a name the engine would be asked to remove a container called nothing"
+ },
+ {
+  "id": "host.sweep-argument-list-as-is",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($PSCmdlet.ParameterSetName -eq 'ArgumentList') { $ArgumentList }",
+  "replace": "if ($false) { $ArgumentList }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the container would run an empty bash command and pass"
+ },
+ {
+  "id": "host.sweep-argument-list-empty",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($PSCmdlet.ParameterSetName -eq 'ArgumentList') { $ArgumentList }",
+  "replace": "if ($ArgumentList) { $ArgumentList }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a list with one empty argument is false, so an empty bash command would run and pass"
+ },
+ {
+  "id": "host.sweep-replace-empty-argument",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "[Parameter(Mandatory)][AllowEmptyString()][string[]]$RunArgs",
+  "replace": "[Parameter(Mandatory)][string[]]$RunArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a lane with an empty argument would start in a new container but not in a replaced one"
+ },
+ {
+  "id": "host.sweep-step-one-result",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "& $Action | Out-Host",
+  "replace": "& $Action",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a line of output in the caller's list has no Ok, so a passing sweep would end red"
+ },
+ {
+  "id": "host.sweep-volume-owner-failed",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"the volume",
+  "replace": "    if ($false) { throw \"the volume",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the lane would start and fail later at a volume it cannot write"
+ },
+ {
+  "id": "host.sweep-volume-third-part",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($malformed.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "a volume meant read-only would be mounted writable without a word"
  }
 ]

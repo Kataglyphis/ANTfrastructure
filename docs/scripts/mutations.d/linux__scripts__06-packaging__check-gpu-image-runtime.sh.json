@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.gpu-image-headers",
+  "target": "linux/scripts/06-packaging/check-gpu-image-runtime.sh",
+  "find": "[[ -f \"${lib}/../include/onnxruntime_cxx_api.h\" ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-gpu-image-runtime.sh",
+  "why": "a build against an image without the runtime's headers fails only after the pull and the setup"
+ },
+ {
+  "id": "packaging.gpu-image-wheel",
+  "target": "linux/scripts/06-packaging/check-gpu-image-runtime.sh",
+  "find": "ort_package_wheel_texts \"${provider}\" \"${work}\" \"${libraries[@]}\" ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-gpu-image-runtime.sh",
+  "why": "a runtime that no chain wheel holds has no known source and no texts"
+ },
+ {
+  "id": "packaging.gpu-image-cuda-provider",
+  "target": "linux/scripts/06-packaging/check-gpu-image-runtime.sh",
+  "find": " libonnxruntime_providers_cuda.so) ;;",
+  "replace": ") ;;",
+  "test": "bash linux/scripts/tests/test-check-gpu-image-runtime.sh",
+  "why": "the CUDA provider is part of the runtime that must match the wheel"
+ },
+ {
+  "id": "packaging.gpu-image-plugin-module",
+  "target": "linux/scripts/06-packaging/check-gpu-image-runtime.sh",
+  "find": "[[ -f \"${module}\" ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-gpu-image-runtime.sh",
+  "why": "an AMD image without the plugin module can only build a CPU package"
+ },
+ {
+  "id": "packaging.gpu-image-plugin-texts",
+  "target": "linux/scripts/06-packaging/check-gpu-image-runtime.sh",
+  "find": "stage_plugin_ep_notices \"$(ort_amdgpu_ep_root)\" \"${work}/plugin\" ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-check-gpu-image-runtime.sh",
+  "why": "a package must carry the plugin's texts, so the image must have them"
+ }
+]

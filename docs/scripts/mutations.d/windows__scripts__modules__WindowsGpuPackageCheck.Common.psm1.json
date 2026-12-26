@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.gpu-check-python-exit",
+  "target": "windows/scripts/modules/WindowsGpuPackageCheck.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw $Refusal }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.PackageCheck.Tests.ps1",
+  "why": "PowerShell goes on after a failed program, so a refused package would get its receipt"
+ },
+ {
+  "id": "packaging.gpu-check-one-file",
+  "target": "windows/scripts/modules/WindowsGpuPackageCheck.Common.psm1",
+  "find": "    if ($files.Count -ne 1) {",
+  "replace": "    if ($files.Count -lt 1) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.PackageCheck.Tests.ps1",
+  "why": "with two ZIPs or two profiles the check would judge one of them only"
+ },
+ {
+  "id": "packaging.gpu-check-adapter",
+  "target": "windows/scripts/modules/WindowsGpuPackageCheck.Common.psm1",
+  "find": "if ($env:GPU_PROVIDER -ne 'directml') { return }",
+  "replace": "return",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.PackageCheck.Tests.ps1",
+  "why": "DirectML also runs on the software adapter, and that run would pass as a GPU run"
+ },
+ {
+  "id": "packaging.gpu-check-profile-provider",
+  "target": "windows/scripts/modules/WindowsGpuPackageCheck.Common.psm1",
+  "find": "'--device', $env:GPU_PROVIDER\n    )",
+  "replace": "'--device', 'cpu'\n    )",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Gpu.PackageCheck.Tests.ps1",
+  "why": "a model that ran on the CPU only would pass as a GPU run"
+ }
+]

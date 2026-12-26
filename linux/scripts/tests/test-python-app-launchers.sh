@@ -3,8 +3,9 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-SUBJECT="${TESTS_DIR}/../06-packaging/python-app-bundle.sh"
-CHECKER="${TESTS_DIR}/../06-packaging/python-app-deb-depends.py"
+SCRIPT_DIR="${TESTS_DIR}/../06-packaging"
+SUBJECT="${SCRIPT_DIR}/python-app-bundle.sh"
+CHECKER="${SCRIPT_DIR}/python-app-deb-depends.py"
 # The builder's own path constant, so flet_launcher_env writes the export the copy uses.
 eval "$(grep '^FLET_BUNDLE_DIR=' "${SUBJECT}")"
 for fn in flet_launcher_env gst_launcher_env entry_launcher; do eval "$(t_fn_src "${SUBJECT}" "${fn}")"; done
@@ -36,6 +37,9 @@ for gst in false true; do
     t_assert_eq "True" "$(_entry_ready "$(_bundle "variant-${gst}-${flet}" "${gst}" "${flet}")" demo-cli)" "GStreamer ${gst}, Flet ${flet}"
   done
 done
+
+t_case "GStreamer's launcher lines fail where gstreamer-bundle.sh refuses to write them"
+t_assert_fails gst_launcher_env 'demo app' true
 
 t_case "a launcher line the builder does not write fails the entry check"
 dir="$(_bundle extra true true)"

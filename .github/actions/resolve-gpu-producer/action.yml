@@ -46,10 +46,15 @@ runs:
           if (process.env.RUNNER_OS !== 'Linux' || !['linux', 'windows'].includes(process.env.GPU_PLATFORM)) {
             throw new Error('GPU producer resolution requires a Linux runner and supported platform');
           }
-          const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-            ...context.repo, run_id: context.runId, per_page: 100
-          });
-          const matched = artifacts.filter(item => item.name === process.env.GPU_ARTIFACT_NAME && item.expired === false);
+          let matched = [];
+          // GitHub's listing can lag a large upload that has only just ended.
+          for (let tries = 10; tries > 0 && matched.length === 0; tries -= 1) {
+            if (tries < 10) await new Promise(resolve => setTimeout(resolve, 15000));
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: context.runId, per_page: 100
+            });
+            matched = artifacts.filter(item => item.name === process.env.GPU_ARTIFACT_NAME && item.expired === false);
+          }
           if (matched.length !== 1 || !matched[0].digest) {
             throw new Error('Expected one current-run artifact with a digest');
           }

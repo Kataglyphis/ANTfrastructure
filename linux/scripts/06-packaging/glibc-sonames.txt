@@ -1,0 +1,18 @@
+# glibc's own libraries, one name per line; from CMake: file(STRINGS glibc-sonames.txt names REGEX "^[^#]").
+# What is listed and what is not: docs/linux-package-launchers.md#one-list-of-glibcs-libraries
+ld-linux*.so*
+libc.so.6
+libm.so.6
+libmvec.so.1
+libpthread.so.0
+libdl.so.2
+librt.so.1
+libresolv.so.2
+libutil.so.1
+libanl.so.1
+libnsl.so.1
+libnss_files.so.2
+libnss_dns.so.2
+libnss_compat.so.2
+libnss_db.so.2
+libnss_hesiod.so.2

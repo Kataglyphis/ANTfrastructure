@@ -164,7 +164,7 @@
   "target": "linux/Dockerfile.amd",
   "find": "    bash /opt/scripts/03-media/build/rocdxg/build-image.sh /opt/rocm; \\\n",
   "replace": "",
-  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py ImageWiringTests.test_actual_run_shell_cleans_successful_work_and_drains",
   "why": "without the step the image ships AMD's library, which hangs on a card beside processor graphics"
  }
 ]

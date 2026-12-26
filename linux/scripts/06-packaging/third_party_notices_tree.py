@@ -23,7 +23,14 @@ from typing import Any
 
 # A consumer runs this file by path under python3 -I, which keeps its directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from third_party_notices_catalogue import (
+    CATALOGUE,
+    Catalogue,
+    is_catalogue_row,
+    packaged_name,
+)
 from third_party_notices_core import (
+    SOURCE_LICENSE,
     NoticeError,
     native_kind,
     parse_pairs,
@@ -36,6 +43,9 @@ PE_SUFFIXES = (".dll", ".exe", ".pyd")
 COMMON_LICENSE = re.compile(
     r"/usr/share/common-licenses/([A-Za-z0-9](?:[A-Za-z0-9.+_-]*[A-Za-z0-9+])?)"
 )
+
+
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 
 
 @dataclass
@@ -51,6 +61,12 @@ class Component:
     notice: str = ""
     files: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
+
+
+def crate_source(package: dict[str, Any]) -> str:
+    """Where the source of exactly this crate lies; a git source names its repository and commit itself."""
+    name, version, source = package["name"], package["version"], package.get("source") or ""
+    return f"https://static.crates.io/crates/{name}/{name}-{version}.crate" if source == CRATES_IO else source
 
 
 def is_elf(path: Path) -> bool:
@@ -105,7 +121,7 @@ def validate_inventory(inventory: dict[str, Any]) -> None:
     for entry in inventory["components"]:
         if not isinstance(entry, dict) or not all(
             isinstance(entry.get(key), str) and entry[key]
-            for key in ("id", "name", "spdx")
+            for key in (("id",) if is_catalogue_row(entry) else ("id", "name", "spdx"))
         ):
             raise NoticeError(f"component needs id, name and spdx: {entry!r}")
         if entry["id"] in seen:
@@ -136,6 +152,14 @@ class Stager:
         self.variables.update(parse_pairs(args.define, "--define"))
         self.inventory = json.loads(args.manifest.read_text(encoding="utf-8"))
         validate_inventory(self.inventory)
+        rows = self.inventory["components"]
+        # An inventory of full rows only stays independent of the catalogue.
+        self.catalogue = (
+            Catalogue(args.catalogue) if any(map(is_catalogue_row, rows)) else None
+        )
+        if self.catalogue:
+            for entry in rows:
+                self.catalogue.check_row(entry)
         self.components: dict[str, Component] = {}
         self.unaccounted: list[str] = []
         self.common_licenses: set[str] = set()
@@ -148,6 +172,8 @@ class Stager:
         """Create or reuse the listed component for an inventory entry."""
         ident = entry["id"]
         if ident not in self.components:
+            if is_catalogue_row(entry) and self.catalogue:
+                entry = self.catalogue.complete(entry, self.platform)
             component = Component(
                 ident,
                 entry["name"],
@@ -157,6 +183,11 @@ class Stager:
                 entry.get("source", ""),
                 entry.get("notice", ""),
             )
+            named = entry.get("source_version", component.version)
+            if named != component.version:
+                raise NoticeError(
+                    f"{ident}: the license catalogue has the source of {named}, but the package has {component.version}"
+                )
             texts = platform_texts(entry, self.platform)
             if not texts and not component.notice:
                 raise NoticeError(f"{ident}: needs license texts or a notice")
@@ -168,6 +199,11 @@ class Stager:
     def add_text(self, component: Component, text: dict[str, str]) -> None:
         """Installed texts are referenced in place; every other text is copied beside the list."""
         root_name, relative = text.get("root"), text.get("path") or text.get("tree")
+        if root_name == "catalogue" and self.catalogue and relative:
+            self.copy_text(
+                component, packaged_name(relative), self.catalogue.read(relative)
+            )
+            return
         if root_name not in self.roots or not relative:
             raise NoticeError(
                 f"{component.ident}: unknown text root {root_name!r} or empty path"
@@ -216,6 +252,17 @@ class Stager:
             if matches(name, entry.get("binaries", []), self.platform):
                 return entry
         return None
+
+    def held_entries(self, entry: dict[str, Any], name: str) -> list[dict[str, Any]]:
+        """Rows for the components that the catalogue knows to be linked into this file; the inventory's own row wins."""
+        if not (is_catalogue_row(entry) and self.catalogue):
+            return []
+        own = {row["id"]: row for row in self.inventory["components"]}
+        return [
+            own.get(held["id"], {"id": held["id"]})
+            for held in self.catalogue.held(entry["id"], [self.platform])
+            if matches(name, held["binaries"], self.platform)
+        ]
 
     def add_assets(self) -> None:
         """List declared data assets and require their accompanying license texts."""
@@ -269,22 +316,31 @@ class Stager:
         ident = f"deb-{package}"
         if ident not in self.components:
             result = subprocess.run(
-                [self.args.dpkg_query, "-W", "-f=${Version}", package],
+                [
+                    self.args.dpkg_query,
+                    "-W",
+                    "-f=${Version} ${source:Package} ${source:Version}",
+                    package,
+                ],
                 check=False,
                 capture_output=True,
                 text=True,
             )
-            if result.returncode != 0 or not result.stdout.strip():
+            version, *source = result.stdout.split() or [""]
+            if result.returncode != 0 or not version:
                 raise NoticeError(f"{package}: dpkg-query has no version")
             copyright_file = self.args.doc_root / package / "copyright"
             data = read_text(copyright_file, package)
             component = Component(
                 ident,
                 package,
-                result.stdout.strip(),
+                version,
                 "see copyright",
                 f"https://packages.ubuntu.com/search?keywords={package}",
-                f"the distribution's {package} source package",
+                # The stand-in of a repository's older test answers with the version alone.
+                f"https://launchpad.net/ubuntu/+source/{'/'.join(source)}"
+                if len(source) == 2
+                else f"the distribution's {package} source package",
             )
             target = self.dest / "third-party" / ident / "copyright"
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -328,7 +384,8 @@ class Stager:
         if entry is None:
             self.unaccounted.append(self.relative(binary))
             return
-        self.component(entry).files.append(self.relative(binary))
+        for listed in (entry, *self.held_entries(entry, name)):
+            self.component(listed).files.append(self.relative(binary))
 
     def add_linked(self) -> None:
         """Statically linked components ship inside the project's own binaries."""
@@ -380,7 +437,7 @@ class Stager:
                     package["version"],
                     package.get("license") or "see license files",
                     package.get("repository") or "",
-                    package.get("source") or "",
+                    crate_source(package),
                 )
                 component.files.append(
                     "(in the Cargo dependency graph of this project's Rust static library)"
@@ -396,6 +453,19 @@ class Stager:
                         f"{ident}: Cargo collector returned no license text"
                     )
                 self.components[ident] = component
+
+    def check_sources(self) -> None:
+        """A recipient of GNU, Mozilla or like code must learn where its source lies."""
+        silent = [
+            f"{item.ident} ({item.spdx})"
+            for item in self.components.values()
+            if SOURCE_LICENSE.search(item.spdx) and not item.source
+        ]
+        if silent:
+            raise NoticeError(
+                "components whose license asks for a source address, but the inventory gives none: "
+                + ", ".join(silent)
+            )
 
     def write(self) -> Path:
         """Write the human list and the machine inventory."""
@@ -488,6 +558,7 @@ class Stager:
             )
         self.add_linked()
         self.add_cargo()
+        self.check_sources()
         self.copy_common_licenses()
         return self.write()
 
@@ -519,6 +590,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="append",
         default=[],
         help="NAME=DIR for manifest text roots",
+    )
+    parser.add_argument(
+        "--catalogue", type=Path, default=CATALOGUE, help="license catalogue, for tests"
     )
     parser.add_argument("--versions-env", type=Path, action="append", default=[])
     parser.add_argument(

@@ -1,0 +1,82 @@
+[
+ {
+  "id": "packaging.clean-host-commands-wanted",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "if not any(text in words for _good, words in starts)]",
+  "replace": "if not starts]",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_a_start_that_lost_what_the_repository_asks_for_fails",
+  "why": "a package would pass although its command lost the check that the repository asks for"
+ },
+ {
+  "id": "packaging.clean-host-commands-failure",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "                if host.run(number, status)[0]:\n",
+  "replace": "                if host.run(number, status)[0] and not words:\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_a_failure_that_the_job_would_not_see_fails",
+  "why": "with || true the job is green whatever the package does"
+ },
+ {
+  "id": "packaging.clean-host-commands-early-end",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "(\"1\", \"0\") if good == STILL_UP else (\"1\",)",
+  "replace": "(\"1\",)",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_a_failure_that_the_job_would_not_see_fails",
+  "why": "an app that closes at once without an error would count as started"
+ },
+ {
+  "id": "packaging.clean-host-commands-every-variant",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "    if missing := sorted(set(rows) - checked):\n",
+  "replace": "    if missing := sorted(set(rows) - checked) if not rows else ():\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_every_linux_package_needs_a_call_with_three_commands",
+  "why": "a variant that no call checks would never get its receipt"
+ },
+ {
+  "id": "packaging.clean-host-commands-every-package",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "                    if not text or \"\\n\" in",
+  "replace": "                    if \"\\n\" in",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_every_linux_package_needs_a_call_with_three_commands",
+  "why": "the clean host skips a package without a command, and the job is green"
+ },
+ {
+  "id": "packaging.clean-host-commands-one-line",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": " or \"\\n\" in lint.entry(path, conventions.line_of(given, key)):",
+  "replace": ":",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_every_linux_package_needs_a_call_with_three_commands",
+  "why": "only the first line of a folded command would be proven"
+ },
+ {
+  "id": "packaging.clean-host-commands-scan-elves",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "                if call.given.get(\"scan-elves\") != \"false\":\n",
+  "replace": "                if call.given.get(\"scan-elves\") == \"\":\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_every_linux_package_needs_a_call_with_three_commands",
+  "why": "the clean host would refuse every GPU library that leaves its vendor's runtime to the host"
+ },
+ {
+  "id": "packaging.clean-host-commands-scripts",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "            if not (real / name).is_file():\n",
+  "replace": "            if not name:\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_a_script_that_is_gone_or_a_command_that_cannot_work_fails",
+  "why": "a script that was renamed would have a stand-in here and be missing on the clean host"
+ },
+ {
+  "id": "packaging.clean-host-commands-works",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "        if not passes:\n",
+  "replace": "        if not passes and not said:\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_a_script_that_is_gone_or_a_command_that_cannot_work_fails",
+  "why": "a command that always fails would count as one that notices every failure"
+ },
+ {
+  "id": "packaging.clean-host-commands-list",
+  "target": "linux/scripts/verify_clean_host_commands.py",
+  "find": "    if not packages.clean_host:\n",
+  "replace": "    if not packages.packages:\n",
+  "test": "python3 shared/python/tests/test_clean_host_commands.py CleanHostCommandsTest.test_the_command_line_says_what_is_wrong",
+  "why": "a repository that lists nothing would pass whatever its commands start"
+ }
+]

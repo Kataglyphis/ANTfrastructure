@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # CPack must retain glibc and any explicitly byte-matched runtime or helper payloads.
 set -euo pipefail
+# shellcheck source=glibc-sonames.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/glibc-sonames.sh"
+glibc_names=()
+glibc_sonames glibc_names || exit 1
 keep_ort=0
 keep_names=()
 while :; do
@@ -18,9 +22,12 @@ for name in "${keep_names[@]}"; do
   [[ "${target##*/}" != "${name}" ]] || exit 0
 done
 for arg in "$@"; do
-  case "$(basename -- "${arg}")" in
-    ld-linux*.so* | libc.so.6 | libm.so.6 | libmvec.so.1 | libpthread.so.0 | libdl.so.2 | librt.so.1 | \
-      libresolv.so.2 | libutil.so.1 | libanl.so.1 | libnss_*.so.2) exit 0 ;;
+  file="$(basename -- "${arg}")"
+  for name in "${glibc_names[@]}"; do
+    # shellcheck disable=SC2254  # the glob is the point: ld-linux*.so*
+    case "${file}" in ${name}) exit 0 ;; esac
+  done
+  case "${file}" in
     libonnxruntime*.so*|libmigraphx-ep.so) if [[ "${keep_ort}" == 1 ]]; then exit 0; fi ;;
   esac
 done

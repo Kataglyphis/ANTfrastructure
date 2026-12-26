@@ -1,0 +1,42 @@
+[
+ {
+  "id": "workflow-lint.sha-pin-full-sha",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{40}$\")",
+  "replace": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{7,40}$\")",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "an abbreviated SHA can collide with a later commit, so only the full 40 hex digits pin"
+ },
+ {
+  "id": "workflow-lint.sha-pin-leaves-hub-refs",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "    if uses.startswith(\"./\") or HUB_REF.match(uses):\n",
+  "replace": "    if uses.startswith(\"./\"):\n",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "the fleet follows develop, so an armed sha-pin that grades hub refs turns every consumer red"
+ },
+ {
+  "id": "workflow-lint.hub-ref-develop-only",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "uses.partition(\"@\")[2] == \"develop\"",
+  "replace": "uses.partition(\"@\")[2] != \"main\"",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "nine GPU steps stayed on one old commit, because the only rule about refs exempted the hub"
+ },
+ {
+  "id": "workflow-lint.hub-ref-caseless",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "(?=[/@]|$)\", re.IGNORECASE)",
+  "replace": "(?=[/@]|$)\")",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "GitHub runs a lower-case spelling of the same action, which would pass both rules unread"
+ },
+ {
+  "id": "workflow-lint.hub-ref-checkout",
+  "target": "linux/scripts/workflow_ref_checks.py",
+  "find": "    if ref.removeprefix(\"refs/heads/\") == \"develop\" or \"${{\" in ref:\n",
+  "replace": "    if ref != \"main\":\n",
+  "test": "bash linux/scripts/tests/test-workflow-hub-ref.sh",
+  "why": "a checkout without a ref takes main, which lags the hub that the job's other steps call"
+ }
+]

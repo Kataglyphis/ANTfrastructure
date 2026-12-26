@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.clean-host-cpu-mode",
+  "target": ".github/workflows/clean-host.yml",
+  "find": "          max-compression-ratio: ${{ inputs.gpu-vendor && '1000' }}\n",
+  "replace": "          max-compression-ratio: '1000'\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "the action refuses a CPU check that has only a part of the receipt's inputs"
+ }
+]

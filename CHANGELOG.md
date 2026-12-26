@@ -23,6 +23,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-25 — the delete guard no longer reads `grep -ri` as a delete
+
+- `guard-destructive-deletes.ps1` counts `ri` only as a command of its own, not as an option behind a dash. A test holds
+  both sides: the search passes, and `ri` after a pipe, a semicolon or a brace is still stopped.
+
+## 2026-12-25 — the profile's front page keeps its own shape
+
+- `readme-structure.census` holds rows for Kataglyphis: three paragraphs before the first section and six sections of its
+  own. It is the account's front page and no project README. The owner decided it.
+
+## 2026-12-25 — A Windows binary wheel can be built from the checkout
+
+- New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
+- OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
+
 ## 2026-12-25 — The patch register matches upstream again
 
 - Every GitHub ref in `docs/patches/` was compared with upstream, and the GitLab, FFmpeg and forum refs by hand.
@@ -89,6 +104,20 @@
 - `Repair-WslDisk.ps1 -Rewrite` stopped at once when a running PowerShell called it: its progress check was a closure
   and could not see the script's own functions.
 
+## 2026-12-25 — The shared plugin helpers name CUDA's and SpacemiT's plugins
+
+- A C++ program registers ONNX Runtime's CUDA plugin with `ort_plugins::cuda`, a Rust one with `CUDA`, and SpacemiT's
+  with `SPACEMIT`. The names stood in OxidANT only. Python names neither: the wheel registers CUDA itself.
+- `shared/contracts/ort-plugins.json` holds each plugin's name, root variable and file, and each helper's test compares
+  its rows with it ([how it works](docs/consumer-image-contract.md#the-cuda-plugin-ep)).
+- A plugin without a root variable is found beside ONNX Runtime, and no message names an empty variable.
+- The C++ registry takes the card that CUDA counts as N for index N. The plugin lists the cards in the system's order.
+- `lacks_cuda_kernel` in all three helpers tells a card without a CUDA kernel. The plugin's error no longer holds the
+  name `cudaErrorNoKernelImageForDevice` that the consumers looked for; the contract file holds both texts
+  ([the rule](docs/linux-accelerator-images.md#a-card-without-a-cuda-kernel)).
+- All three helpers report no device when another library registered the plugin and it lists none. They said "already
+  registered".
+
 ## 2026-12-25 — renovate-npm pins domutils 4.1.0 (six Dependabot alerts)
 
 - Two high and four medium alerts name `domutils` 3.2.2, which `node-html-parser` 9.0.7 takes in through `css-select` 5. An override takes it to 4.1.0, like `css-what`'s.
@@ -144,6 +173,22 @@
 - CON371 is closed: the package `spacemit-tcm` names no licence, so the image does not ship `libspine_tcm.so`.
   [The K3 section](docs/riscv64-rva23-baseline.md#llamacpp-on-the-k3s-ai-cores) says how a board gets it.
 - CON370 now lists what a build of SpacemiT's ONNX Runtime plugin needs.
+
+## 2026-12-25 — Stricter source addresses in the license catalogue
+
+- A package now also stops when the catalogue has only a project's general address for a GNU or Mozilla library, or the
+  address of another version. Before, only the hub's own suite saw that.
+- A repository whose test answers for `dpkg-query` with the version alone keeps working after a move of its hub pin.
+- libcamera's address led to a sign-in page. ONNX Runtime's and GenAI's addresses name the family's patches.
+- A pin can no longer move in the catalogue while the files read at the old version stay.
+- New notices: the SEED cipher in OpenSSL and the CRC-32 code in libnice.
+
+## 2026-12-25 — Every notice names the source of the shipped version
+
+- The notices of an installed tree gave a project's repository, or only its homepage, for a GNU or Mozilla library. The
+  catalogue's new `sources` holds, for each platform, the address of the version that ships and of the family's patches.
+- The tree reader fails for such a component without an address, and for a version whose address the catalogue lacks. It
+  names a Debian library's source package on Launchpad, and a crate's own archive in place of the registry's index.
 
 ## 2026-12-25 — The tiny GenAI model runs on DirectML
 
@@ -327,6 +372,146 @@
   another build. The new `msi-frame` job of `windows-x64.yml` uses both.
 - `upgrade-released-msi: true` makes `container-ci-windows.yml` install the MSI of the caller's latest release first, which
   the new one must replace. Only OmniAccelerANT tested that so far.
+
+## 2026-12-25 — GPU packages ship with a receipt from the owner's machine
+
+- A repository names its GPU packages in `.github/gpu-packages.json`. Then it uploads them with `upload-gpu-candidate`,
+  checks them with `clean-host.yml` or `windows-clean-host.yml`, and promotes them with `gpu-promote.yml`
+  ([the whole way](docs/gpu-hand-receipts.md)).
+- `gpu_hand_run.py RUN_ID VARIANT` is the one command for the check on your own GPU, on Linux and Windows. It files the
+  receipt through `gpu-receipt.yml`. After a stop, give the same command again: it keeps a whole download and a receipt
+  that is not filed yet. The check sees only the chosen GPU and no GitHub token, and ends after an hour.
+- Each scope of a run has a receipt of its own. Of several the newest counts, also after a rerun, and the promotion's log
+  names the others.
+- `WindowsGpuPackageCheck.Common.psm1` has the steps that the repositories' own checks on Windows share
+  ([list](docs/gpu-hand-receipts.md#shared-steps-of-a-windows-check)). `check_detector_parity.py` leaves its results in
+  the evidence of a run by hand.
+- No job waits for a self-hosted runner any more ([decision](docs/decisions.md)). The older actions keep working.
+- The workflow lint gains `gpu-packages`, for a repository with that file. Every other upload beside a candidate must
+  have a name that no release takes, and no upload elsewhere may be named like a GPU package. Each job that publishes must
+  ask for the success of the promotion and of all its other needs
+  ([what it compares](docs/gpu-hand-receipts.md#what-the-lint-compares)).
+- `verify_clean_host_commands.py` runs a repository's clean-host commands with stand-ins. A command fails there when it
+  hides a failure, or never starts what `clean-host` in `gpu-packages.json` lists
+  ([how](docs/gpu-hand-receipts.md#prove-the-commands)).
+- `gpu_packages.py matrix` fails in the first job when the pinned hub lacks something that the repository calls. For
+  `shipped` it gives the variants with a release name.
+- `resolve-gpu-producer` waits up to two minutes for an upload that GitHub does not list yet.
+- `compare_detector_parity.py` also takes a program's own report that holds the result under `detected`.
+
+## 2026-12-25 — Two shared checks of a GPU package's ONNX Runtime
+
+- `check-gpu-image-runtime.sh` checks a GPU image before the build: its ONNX Runtime is one chain wheel's, and AMD's
+  plugin and its texts are there ([how](docs/linux-gpu-package-checks.md#check-the-image-first)).
+- `check-packaged-ort.sh` checks a package on a host without a GPU. The package must load its own ONNX Runtime, refuse the
+  GPU by name and go on with the CPU ([how](docs/linux-gpu-package-checks.md#check-which-onnx-runtime-loads)). Only a
+  library of the vendor's runtime may be missing.
+- The commands of the `clean-host-package-check` action find the hub at `$ANTFRASTRUCTURE_DIR`. A clean-host job can call
+  both without a submodule.
+
+## 2026-12-25 — A proof of GPU packages before their upload
+
+- New `gpu_producer_proof.py`: a build records its packages, checks them, and proves that it uploads the same bytes
+  ([steps](docs/gpu-hand-receipts.md#prove-the-bytes-before-the-upload)). It works before an artifact id exists. The
+  receipt checks refuse such a proof.
+
+## 2026-12-25 — One table of the GPU variants
+
+- `shared/contracts/gpu-variants.json` holds platform, architecture, vendor, image tag and provider of each GPU variant.
+  Python, Bash and PowerShell each have a small reader ([how](docs/gpu-hand-receipts.md#the-gpu-variants)). All of them
+  refuse the same broken tables.
+- `verify-gpu-packages.sh` reads it instead of its own table. A variant that no image builds still exits 2, with a
+  message that lists the known ones.
+
+## 2026-12-25 — The hub is called at develop and nowhere else
+
+- The workflow lint gains `hub-ref`, armed in every repository: a hub action or reusable workflow at any reference but
+  `develop` fails, and so does an `actions/checkout` of the hub. A path into the submodule stays allowed
+  ([rule](docs/consumer-workflow-refs.md)).
+- Two repositories pinned nine GPU steps to one commit. OxidANT still has six of them, and moves them before its next
+  hub pin.
+
+## 2026-12-25 — A sweep step returns its result alone
+
+- `Invoke-SweepStep` handed the step's own output back beside its result. BeschleunigerBallett's `Test-AllConfigs.ps1` counted it
+  as failed steps and ended with exit 1 after a passing container run. The output now goes to the console.
+
+## 2026-12-25 — PowerShell's container runner can start a whole CI lane
+
+- `Invoke-InLinuxContainerBuild` takes `-ArgumentList` (a program and its arguments, without a shell), `-User` and `-Replace`,
+  which removes a leftover container of the same name. OmniAccelerANT's `Invoke-LinuxLane.ps1` builds its own `nerdctl run`
+  because these were missing ([the options](docs/linux-containers-on-windows.md#the-powershell-runner)).
+- Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, as in the CI action. A caller's `-Env` still wins.
+- On a rootless Linux engine the run is root by default. As the image's user it could not write the checkout.
+- A named volume changes its owner once, not with a `chown -R` before every run. If that fails, the run stops.
+- `-NamedVolumes` refuses a third part such as `:ro`. It was dropped without a word, so the volume stayed writable.
+
+## 2026-12-25 — A PowerShell reader for data locks
+
+- `Get-DataLockFile` returns the file names that a data lock pins: all of them, the one with a given ending, or a model with its
+  licence texts. OxidANT, OmniAccelerANT and OrchestrANT each have a reader of their own for this
+  ([the calls](docs/data-repositories.md#names-from-the-lock)).
+- It refuses malformed rows as the fetcher does. The three readers skip them or take what stands in the second column.
+
+## 2026-12-25 — GStreamer plugins and the VC++ runtime for Windows packages
+
+- `Copy-GStreamerPlugin` copies plugins by name and stops when one is missing. `Get-GStreamerPluginFile` and
+  `Get-GStreamerPluginScanner` return the paths. AccelerANTgine, OxidANT and OmniAccelerANT each have their own loop for this
+  ([the functions](docs/windows-package-runtime.md)).
+- They look beside `GSTREAMER_BIN`. `GSTREAMER_PLUGIN_DIR` still works.
+- `Copy-MsvcRuntime` copies the VC++ runtime DLLs that a package imports from Visual Studio's redistributable, and throws for
+  one that is not there. `Copy-PythonAppRuntimeClosure` uses it, so a Python app fails there already and no longer at the
+  import walk.
+- `Get-MsvcRedistSearchPath` takes the newest installed toolset. With two of them it took the first one listed, the older.
+
+## 2026-12-25 — One script puts GStreamer into a Linux package
+
+- `gstreamer-bundle.sh` gets three steps: `scanner`, `nss` and `env`. They copy `gst-plugin-scanner`, copy the NSS modules that
+  WebRTC's encryption opens at run time, and print the launcher lines. A missing file fails the build. AccelerANTgine and
+  OmniAccelerANT have their own copies of these steps, which skip a missing NSS module without a word
+  ([the steps](docs/linux-package-launchers.md#gstreamer-in-a-bundle)).
+- `env` also unsets the `_1_0` names, which GStreamer reads first. A host that sets `GST_PLUGIN_PATH_1_0` no longer replaces the
+  package's plugins.
+- `python-app-bundle.sh` takes its launcher lines from `env`, all but that one. They are the same bytes as before.
+
+## 2026-12-25 — A package's launcher can set and unset variables
+
+- `bundle-loader.sh --default-env NAME=VALUE` sets a variable that the user has not set, and `--unset-env NAME` removes
+  one. `kataglyphis_install_linux_closure` takes `UNSET_ENV <names>`. OxidANT and AccelerANTgine can drop the scripts
+  that rewrite the finished launcher for this. Without the options a launcher is unchanged
+  ([the options](docs/linux-package-launchers.md#the-launchers-environment)).
+- Two defaults for one name are refused, and so are names that the launcher needs or that Bash keeps readonly.
+
+## 2026-12-25 — One list of glibc's libraries
+
+- `elf-closure.sh`, `bundle-loader.sh` and `patchelf-keep-glibc.sh` read the names from `glibc-sonames.txt`. Each had its
+  own list, and no two were the same ([what is listed](docs/linux-package-launchers.md#one-list-of-glibcs-libraries)).
+- What changes in a package: a program that needs `libmvec.so.1` gets glibc's own, no longer a copy in the package's
+  `lib/`. The bundled glibc brings `libnsl.so.1`, `libnss_compat.so.2` and `libnss_hesiod.so.2` too, together 171 KB on
+  amd64 and 269 KB on arm64.
+- `elf-closure.sh --glibc-system` leaves glibc to the host and still carries the GL dispatch libraries.
+
+## 2026-12-25 — One license catalogue for the native libraries
+
+- `shared/licenses/` holds the name, license, copyright and texts of 95 native libraries that the family's packages
+  ship. Each answer comes from the license files of the version that ships, and names the file. A row of a repository's
+  inventory now needs only an `id` and its files ([native-license-catalogue.md](docs/native-license-catalogue.md)).
+- A Python app copies those texts into its bundle with one `catalogue` row in `app.json`, on Linux and on Windows.
+  `Test-NvidiaOpenCvRuntime.ps1` finds NVIDIA's texts there too.
+- A library that is linked into another one is listed too: dav1d, libvpl, x264 and x265 in FFmpeg's libraries, and libvpx
+  in GStreamer's vpx plugin, and OpenSSL, SQLite and others in the Python that uv installs. A package that ships those
+  files gets their licenses and texts without a row.
+- `test-native-license-catalogue.sh` fails when a pinned version moves whose license files were read, and names it. The
+  same holds for the fallback fonts of `fallback-fonts.lock`.
+- `verify_native_licenses.py` checks a repository's inventories. It names an answer or a text that the catalogue has too.
+- `deps.json` takes 21 licenses from the catalogue. GStreamer now lists its LGPL 2.0 and 2.1, BSD, MIT, ISC and Apache 2.0
+  parts, oneDNN its BSD and Boost parts, and FFmpeg, OpenCV, ONNX Runtime, GenAI, OpenVINO, the Rust plugins and AMD's
+  MIGraphX plugin the code linked into them, on the license pages and in the SBOM. `generate_sbom.py` declares a license
+  id outside SPDX's list with the text that the catalogue stores.
+- A package's list says which part of a library has which license. Thirty-two libraries also carry a notice that stands
+  only in a source file, such as the libjingle code in libnice. The suite fails for a part outside the GNU and Mozilla
+  licenses whose notice is not stored for each platform that builds it.
+- An inventory that has only full rows keeps working unchanged.
 
 ## 2026-12-25 — The ROCm media stage proves its free-threaded torch
 

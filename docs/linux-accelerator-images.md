@@ -441,10 +441,10 @@ published `:latest-nvidia` passed as an image without TensorRT, and failed the S
 ## A card without a CUDA kernel
 
 `CUDA_ARCHITECTURES` decides which cards run; no PTX falls back, so any other card fails. ONNX
-Runtime still creates its CUDA session on such a card, and the first node then stops with
-`cudaErrorNoKernelImageForDevice`, too late for a caller to choose the CPU. So every consumer
-that creates a CUDA session first runs one kernel on the selected card: a 59-byte model with one
-float `Relu`, ONNX Runtime's own CUDA code rather than a vendor library that carries its own kernels.
+Runtime still creates its CUDA session there, and the first node then stops with
+`CUDA error: no kernel image is available for execution on the device`, too late to choose the CPU.
+So every consumer first runs one kernel on the selected card: a 59-byte model with one float `Relu`,
+ONNX Runtime's own CUDA code rather than a vendor library with its own kernels.
 
 | Consumer | Probe | On no kernel |
 | --- | --- | --- |
@@ -454,10 +454,11 @@ float `Relu`, ONNX Runtime's own CUDA code rather than a vendor library that car
 | OmniAccelerANT | through its OxidANT pin | as OxidANT |
 
 The failure names the card and its compute capability, read from the driver, and the way to the
-CPU. Only that error code stops anything: every other probe failure, such as no GPU or no CUDA
-library, is left to the real session to report. The behaviour needs no list of architectures, so
-it stays right when `CUDA_ARCHITECTURES` changes. Three languages keep three small copies, as they
-do for the MIGraphX probe, since no runtime code crosses them; the model bytes are:
+CPU. Only a missing kernel stops anything: the real session reports every other failure, such as no
+GPU or no CUDA library. The plugin's error lacks the name `cudaErrorNoKernelImageForDevice`, which the
+built-in provider wrote. [`ort-plugins.json`](../shared/contracts/ort-plugins.json) holds the texts to
+look for, which `lacks_cuda_kernel` in each `ort_plugin_eps` helper knows. The probe needs no list of
+architectures. Each language keeps its own copy; the model bytes are:
 
 ```text
 08083a330a0c0a0178120179220452656c751201705a0f0a0178120a0a08080112040a020801620f0a0179120a0a08080112040a0208014202100d

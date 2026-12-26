@@ -1,0 +1,15 @@
+{
+ "_comment": "One row for each ONNX Runtime plugin that a program registers through ort_plugin_eps. The C++, Rust and Python bindings each name the plugins their consumers load, and each binding's test compares every one with its row.",
+ "schema_version": 1,
+ "fields": "name is what a program registers the module under, and what the plugin's devices are called. root_variable names the folder an image keeps the plugin in: the module lies in its lib on Linux and in the folder itself on Windows. It is null for a plugin that lies only beside ONNX Runtime; a package carries every plugin there. linux and windows are the module's file names, null where the plugin does not exist. no_kernel_errors, on CUDA's row, are the texts of a run error of which any one says that the card has no kernel in this ONNX Runtime: the plugin writes only the first, the provider built into ONNX Runtime the second as well. already_registered_error is the text of a registration error that says that another library of the process took the name",
+ "already_registered_error": "EP library is already registered",
+ "plugins": [
+  {"name": "MIGraphX", "root_variable": "ORT_AMDGPU_EP_ROOT",
+   "linux": "libmigraphx-ep.so", "windows": "migraphx-ep.dll"},
+  {"name": "CUDAExecutionProvider", "root_variable": null,
+   "linux": "libonnxruntime_providers_cuda.so", "windows": "onnxruntime_providers_cuda.dll",
+   "no_kernel_errors": ["no kernel image is available", "cudaErrorNoKernelImageForDevice"]},
+  {"name": "SpacemiTExecutionProvider", "root_variable": "ORT_SPACEMIT_EP_ROOT",
+   "linux": "libonnxruntime_ep_spacemit.so", "windows": null}
+ ]
+}
