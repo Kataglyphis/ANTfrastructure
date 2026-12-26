@@ -10,9 +10,9 @@ platform lane runs on every push. What each repository runs today is in
 CI runs in three tiers, since runner slots are scarce.
 
 1. `develop` is the default branch.
-2. **Tier 1: a pull request or a push to `develop` or `main`.** The cheap gates (lint,
+2. **Tier 1: a pull request or a push to `develop` or `main`.** Cheap gates (lint,
    static checks, security audit, Renovate entry point, `submodule-pins.yml`, docs type
-   check), one fast build-and-test configuration and a mutation run over the change.
+   check), a build with [quick tests](quick-and-full-tests.md) and a mutation run over the change.
 3. **Tier 2: nightly, when `develop` moved.** Every heavy lane: other build configurations,
    sanitizers, coverage, all mutation shards, license mutations, `code-quality-report`, the
    docs site, Windows x64. It ends in `Nightly verdict` ([Nightly](#nightly)).

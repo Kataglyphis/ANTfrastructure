@@ -208,4 +208,19 @@ lc_call out rc "${LIB}" 'CTEST_RUN_DEFAULT_BUILD_DIR=out ctest_run_main --help'
 t_assert_eq "0" "${rc}"
 t_assert_contains "${out}" "--build-dir DIR          build tree to run ctest in (default: out)"
 
+t_case "TEST_TIER=quick leaves out the listed tests beside the lane's own exclusion; any other tier runs them"
+mkdir -p "${_work}/scripts"
+printf 'keep Suite.Kept\nSuite.Slow # 90 s\n' > "${_work}/scripts/nightly-tests.txt"
+lc_stub git 'case "$*" in *grep*) printf "Slow\nKept\n" ;; esac'
+lc_reset
+lc_call out rc "${LIB}" 'TEST_TIER=quick ctest_run_main --ctest-exclude ^GUI'
+t_assert_eq "0" "${rc}" "${out}"
+t_assert_contains "$(lc_argv)" '-E (^GUI)|^(Suite\.Slow)$ --timeout'
+lc_reset
+lc_call out rc "${LIB}" 'TEST_TIER=full ctest_run_main'
+t_assert_eq "0" "$(lc_argv | grep -c Slow)"
+lc_reset
+lc_call out rc "${LIB}" 'TEST_TIER=fast ctest_run_main'
+t_assert_eq "1" "${rc}" "a tier that does not exist must not run everything as if nothing was wrong"
+
 t_summary

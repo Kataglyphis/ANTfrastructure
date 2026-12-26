@@ -9,7 +9,7 @@ SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 IMAGE_PY="$(sed -n 's/^PYTHON_VERSION=\([0-9][0-9]*\.[0-9][0-9]*\)\..*/\1/p' "${SCRIPTS}/01-core/versions.env")"
 
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
-python_ci_tests_fixture "${_work}" "${SCRIPTS}" 02-toolchain/python/ci_build_docs.sh || exit 1
+python_ci_tests_fixture "${_work}" "${SCRIPTS}" 02-toolchain/python/ci_build_docs.sh test_tier.py || exit 1
 REC="${CALLS}"
 mkdir -p "${WS}/docs"
 printf '#!/usr/bin/env bash\nprintf "make %%s\\n" "$*" >> "${REC}"\n' > "${_work}/bin/make"; chmod +x "${_work}/bin/make"
@@ -187,6 +187,20 @@ export PYTEST_PATHS=tests/unit,tests/integration
 t_assert_ok _driver ci_tests
 unset PYTEST_PATHS
 t_assert_contains "$(cat "${REC}")" "run pytest tests/unit tests/integration -v"
+
+t_case "TEST_TIER=quick leaves out the listed slow tests, and a list with a renamed test stops the run"
+mkdir -p "${WS}/scripts" "${WS}/tests"
+echo 'def test_slow(): pass' > "${WS}/tests/test_x.py"
+echo 'tests/test_x.py::test_slow # 90 s' > "${WS}/scripts/nightly-tests.txt"
+git -C "${WS}" init -q && git -C "${WS}" add tests/test_x.py
+export TEST_TIER=quick
+t_assert_ok _driver ci_tests
+t_assert_contains "$(cat "${REC}")" "--deselect=tests/test_x.py::test_slow"
+echo 'tests/test_x.py::test_renamed' > "${WS}/scripts/nightly-tests.txt"
+t_assert_fails _driver ci_tests
+unset TEST_TIER
+t_assert_ok _driver ci_tests
+t_assert_eq "0" "$(grep -c deselect "${REC}")" "without a tier every test runs"
 
 t_case "FREE_THREADED_SYNC_EXTRAS makes the free-threaded leg sync only those extras, the GIL leg all of them"
 export FREE_THREADED_SYNC_EXTRAS=test

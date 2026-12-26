@@ -158,6 +158,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
+| Quick tests for every change, all tests every night | [`quick-and-full-tests.md`](quick-and-full-tests.md) |
 | Bundling small changes; skipping a build that the pull request proved | [`save-runner-time.md`](save-runner-time.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
