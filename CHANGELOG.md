@@ -25,6 +25,8 @@
 
 ## 2026-12-26 — LiteRT-LM 0.21.0 builds with CMake, on arm64 too
 
+- Windows: a chain's second stage keeps the versions the driver passed. `Import-Versions.ps1` took them for baked values and
+  put the base image's old ones back.
 - Windows builds `litert_lm_main.exe` with upstream's CMake presets, clang-cl and sccache. The Bazel lane is gone.
 - WL12 to WL18 are gone with it: the Highway pin and its AVX-512 switch, the Dawn hash, the minizip mirror, the Android
   edits, the `python3` shim and Bazel's clang-cl setup. Thirteen pins left `versions.env`.

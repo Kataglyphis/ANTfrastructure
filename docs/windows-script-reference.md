@@ -121,13 +121,13 @@ checks the shipped `ffi-7.dll` with `Assert-LibffiTypeExport` before the plugin 
 Reads `C:\temp\versions.env` and sets matching process env vars, so Windows build scripts consume
 the same canonical versions as Linux.
 
+- **A build-arg wins** over the file, for every stage of a chain. The first load notes the names it kept in
+  `KATAGLYPHIS_VERSION_OVERRIDES` (process scope), because it also bakes their values into the machine scope.
 - **The file** is `windows/generated/versions.env`, which `Build-Buildkit.ps1` writes from
-  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`): the same
-  keys in the same order, minus comments and the Linux-only keys nothing under `windows/` names, so
-  a riscv64 or Android pin bump no longer re-keys the base and every stage above it. A Linux-only
-  key is one `$script:LinuxOnlyVersionKeyPattern` matches; a key that also says `WINDOWS`, or that a
-  Windows script, Dockerfile or mounted Linux file names, always stays, so a gap in the pattern
-  costs a rebuild and never a missing pin.
+  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`), without comments and
+  Linux-only keys, so a Linux pin bump re-keys no Windows stage. A Linux-only key matches
+  `$script:LinuxOnlyVersionKeyPattern`; one that says `WINDOWS`, or that a Windows script, Dockerfile
+  or mounted Linux file names, always stays.
 - **Overrides.** A key counts as an explicit override only when its process value differs from its
   Machine value: the base bakes every key into the Machine environment and every container process
   inherits it, so presence alone proves nothing. An override wins the RUN and is also written back
