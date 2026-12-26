@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Every pin moves, and the patches the new releases carry go
+
+- `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
+
 ## 2026-12-25 — sccache 0.23.0, with three small emcc patches
 
 - Windows pins mozilla's 0.23.0. It is a security release: ten advisories, most of them in `sccache-dist`.
