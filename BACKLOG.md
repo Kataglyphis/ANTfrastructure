@@ -1652,6 +1652,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      **2026-12-25:** the hang was AMD's `librocdxg`, which mapped system memory for the first adapter only. Rebuilt
+      with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
+      ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
+      and the full model on `gfx1036`.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
@@ -2446,15 +2450,13 @@ uses today. All numbers are from the owner's board:
       commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
       `libspine_tcm.so`, at the same accuracy. Left:
       1. A chain run that publishes the image.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. The day of full load it needs before it is a default passed on
+         2026-12-26.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
       publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
       taking the image's programs instead of building its own.
-- [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
-      Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
-      run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
 - [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
