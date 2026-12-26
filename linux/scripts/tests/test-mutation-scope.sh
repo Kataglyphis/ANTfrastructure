@@ -56,6 +56,7 @@ _change README.md 'text'
 _out="$(_scope HEAD~2...HEAD)"
 t_assert_contains "${_out}" "scope=selected"
 t_assert_contains "${_out}" "selected=0"
+t_assert_contains "${_out}" "reason=every changed path maps to its entries" "prose is no unknown path"
 
 _members=(.github/workflows/ci.yml linux/scripts/tests/fixtures/case/data.json windows/scripts/tests/Other.Tests.ps1 deploy/compose.yaml)
 t_case "a workflow, fixture, Pester suite or compose file no recipe reads selects nothing"
@@ -63,6 +64,7 @@ for _m in "${_members[@]}"; do _change "${_m}" 'v1'; done
 _out="$(_scope HEAD~4...HEAD)"
 t_assert_contains "${_out}" "scope=selected" "${_out}"
 t_assert_contains "${_out}" "selected=0"
+t_assert_contains "${_out}" "reason=every changed path maps to its entries"
 
 t_case "once a recipe reads a member, by file name or a longer path, it is an unknown path again"
 _put plain-test.sh 'grep -q v1 fixtures/case/data.json .github/workflows/ci.yml compose.yaml'
@@ -112,6 +114,7 @@ git -C "${_r}" commit -qam recipe
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=selected"
 t_assert_contains "${_out}" "selected=1"
+t_assert_contains "${_out}" "reason=every changed path maps to its entries"
 
 t_case "a failed diff prints scope=full in CI, while the hook's run still refuses it"
 _out="$(_scope nosuchref...HEAD)"; _rc=$?
