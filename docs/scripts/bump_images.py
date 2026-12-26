@@ -306,6 +306,15 @@ def spec_flutter_rust_bridge(cur: str) -> SpecResult:
     return v, (bv.web_lane_pins("flutter_rust_bridge_codegen", v) if v != cur and bv.WRITE_MODE else {})
 
 
+def spec_cxxbridge(cur: str) -> SpecResult:
+    """OxidANT's lock decides, not the newest crate: Corrosion builds its own cxxbridge unless the image's is at the locked cxx."""
+    lock = bv.http_text("https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock")
+    locked = set(re.findall(r'^name = "cxx"\nversion = "([^"]+)"$', lock, re.MULTILINE))
+    if len(locked) != 1:
+        raise RuntimeError(f"OxidANT's Cargo.lock holds {len(locked)} versions of cxx, expected exactly 1")
+    return locked.pop(), {}
+
+
 def gitleaks_pins(v: str) -> dict[str, str]:
     return bv._asset_pins("gitleaks/gitleaks", f"v{v}", [
         ("GITLEAKS_LINUX_X64_SHA256", f"gitleaks_{v}_linux_x64.tar.gz"),
@@ -754,7 +763,7 @@ def spec_windows_ltsc(cur: str) -> SpecResult:
         if newest != cur:
             print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
         return cur, {}
-    return newest, {"WINDOWS_BASE_DIGEST": bv.mcr_manifest_digest("windows/servercore", f"ltsc{newest}")}
+    return newest, {"WINDOWS_BASE_DIGEST": bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{newest}")}
 
 
 def spec_flutter_riscv64_main(cur: str) -> SpecResult:

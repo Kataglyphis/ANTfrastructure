@@ -42,7 +42,7 @@ _consumer_contract_symptom() {
     [cargo-qa-tools]='every OxidANT security and coverage step cargo-installs cargo-audit, cargo-deny and cargo-tarpaulin from crates.io first, minutes of compiles per run, and its weekly rust-mutants.yml runs nothing'
     [free-threaded-python]='every X.Yt leg has uv download a free-threaded CPython first, its patch version unpinned'
     [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted, and an offline secret scan downloads gitleaks and fails'
-    [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job'
+    [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, psutil and pyyaml under QEMU: 108 min of a 6 h job'
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
     [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
     [auditwheel]='the packaging driver warns "no auditwheel on PATH" and ships a linux_x86_64 wheel unrepaired, its host libraries ungrafted'

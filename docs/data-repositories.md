@@ -53,7 +53,7 @@ One line per file, `#` for comments, whitespace-separated:
 
 ## The hub's fetcher
 
-`linux/scripts/lib/fetch-data-lock.py --lock FILE [--dest DIR] [--extract] [--only NAME]...
+`linux/scripts/lib/fetch-data-lock.py --lock FILE [--dest DIR] [--extract] [--only NAME]... [--skip-suffix=END]
 [--cache DIR]` is stdlib Python, so every lane on both systems runs the same code;
 `cmake/KataglyphisFetchData.cmake`'s `kataglyphis_fetch_data(LOCK <file> [DEST <dir>] [EXTRACT]
 [ONLY <name>...])` runs it at configure or in `cmake -P`, and stops on any failure.
@@ -99,6 +99,9 @@ configure fetches before the install rules run.
 ## Names from the lock
 
 A script that packages a model asks the lock for the file name and does not repeat it, so a new model changes one line.
+`fetch-data-lock.py --lock FILE --list` prints the names and fetches nothing. `--suffix .onnx` prints the one with this ending,
+and `--first` takes the first of several.
+
 PowerShell has a reader of its own. A caller in a Windows container has no Bash, and a test job may lack the fetcher's Python.
 `Get-DataLockFile` (`WindowsDataLock.Common`) returns names:
 

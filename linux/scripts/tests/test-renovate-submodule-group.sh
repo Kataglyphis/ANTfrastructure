@@ -55,14 +55,19 @@ HUB=https://github.com/Kataglyphis/ANTfrastructure.git
 t_case "every third_party digest but the hub pin shares one group, so a repository gets one pull request"
 t_assert_eq '"submodule digests"' "$(_rule third_party/imgui https://github.com/ocornut/imgui.git groupName)"
 t_assert_eq '"submodule digests"' "$(_rule third_party/DocumANTation https://github.com/Kataglyphis/DocumANTation.git groupName)"
-t_assert_eq '["before 6am"]' "$(_rule third_party/imgui https://github.com/ocornut/imgui.git schedule)" "one pull request a day, not one every three days"
+t_assert_eq '["after 1am and before 5am"]' "$(_rule third_party/imgui https://github.com/ocornut/imgui.git schedule)" "one pull request a day, not one every three days"
 t_assert_eq '["submodules"]' "$(_rule third_party/imgui https://github.com/ocornut/imgui.git addLabels)"
 
 t_case "the hub pin stays in its own pull request that merges itself"
 for url in "${HUB}" git@github.com:Kataglyphis/ANTfrastructure https://github.com/kataglyphis/antfrastructure/; do
   t_assert_eq "null" "$(_rule third_party/ANTfrastructure "${url}" groupName)" "a group with other pins would hold the hub pin back from its automerge"
   t_assert_eq "true" "$(_rule third_party/ANTfrastructure "${url}" automerge)"
+  t_assert_eq '["after 1am and before 5am"]' "$(_rule third_party/ANTfrastructure "${url}" schedule)"
 done
+
+t_case "no open submodule pull request moves outside its schedule"
+t_assert_eq "false" "$(_rule third_party/imgui https://github.com/ocornut/imgui.git updateNotScheduled)"
+t_assert_eq "false" "$(_rule third_party/ANTfrastructure "${HUB}" updateNotScheduled)" "each rebase starts all workflows of the consumer"
 
 t_case "a submodule outside third_party is left as it was"
 t_assert_eq "null" "$(_rule external/foo https://github.com/x/foo.git groupName)"

@@ -19,15 +19,39 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from gpu_release_fixture import RUN_ID, SLUG, GitHub, Repository, without_job
+from gpu_release_fixture import CONFIG, RUN_ID, SLUG, GitHub, Repository, without_job
 
 hand_run = importlib.import_module("gpu_hand_run")
 staging = importlib.import_module("stage_gpu_artifact")
-LINUX, WINDOWS = "linux-nvidia-x64", "windows-amd-x64"
+LINUX, WINDOWS, AMD = "linux-nvidia-x64", "windows-amd-x64", "linux-amd-x64"
 CANDIDATE = f"unverified-app-{LINUX}-attempt-2"
+# rocminfo's text for a processor, its own graphics and a card, as far as the command reads it.
+AGENT = """*******
+Agent {}
+*******
+  Name:                    {}
+  Marketing Name:          {}
+  Device Type:             {}
+  Chip ID:                 {}
+  BDFID:                   {}
+  Memory Properties:       {}
+  ISA Info:
+    ISA 1
+      Name:                    amdgcn-amd-amdhsa--{}
+"""
+CPU, GRAPHICS, CARD = (
+    ("a processor", "A Processor", "CPU", "0(0x0)", 0, "", "none"),
+    ("gfx1036", "AMD Radeon(TM) Graphics", "GPU", "5056(0x13c0)", 4096, "APU", "gfx1036"),
+    ("gfx1201", "AMD Radeon RX 9070 XT", "GPU", "30032(0x7550)", 768, "", "gfx1201"),
+)
 TOKENS = {"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret"}
 # A child in the background that shows for half a minute that it lives.
 BEAT = 'for beat in {{1..150}}; do echo "$beat" > "{}"; sleep 0.2; done & wait\n'
+
+
+def rocminfo(*agents: tuple[object, ...]) -> str:
+    """What rocminfo prints for these agents."""
+    return "ROCk module\n" + "".join(AGENT.format(number, *agent) for number, agent in enumerate(agents, 1)) + "*** Done ***\n"
 
 
 class HandRunTest(unittest.TestCase):
@@ -203,7 +227,7 @@ class HandRunTest(unittest.TestCase):
                 raise KeyboardInterrupt
 
         with mock.patch.object(subprocess, "Popen", Interrupted), self.assertRaises(KeyboardInterrupt):
-            hand_run.run_limited(["bash", "-c", hand_run.LIMITED, "60", BEAT.format(alive)], self.folder, dict(os.environ))
+            hand_run.run_limited(["bash", "-c", hand_run.LIMITED, "60", BEAT.format(alive)], self.folder, dict(os.environ), 60)
         self.assertGone(alive)
 
     def assertGone(self, alive: Path) -> None:
@@ -292,12 +316,6 @@ class HandRunTest(unittest.TestCase):
         with mock.patch.object(hand_run.shutil, "which", lambda tool: None if tool in {"gh", "bash"} else tool):
             self.refused("missing: gh, bash")
         self.refused("ships no linux-nvidia-arm64", "linux-nvidia-arm64")
-        self.wsl.touch()
-        with (
-            mock.patch.object(hand_run.platform, "system", return_value="Linux"),
-            self.assertRaisesRegex(ValueError, "hangs under WSL"),
-        ):
-            hand_run.check_host(hand_run.config.table.variant("linux-amd-x64"))
         self.assertFalse(self.work.exists())
 
     def test_the_checkout_is_the_runs_clean_commit(self) -> None:
@@ -374,28 +392,167 @@ class HandRunTest(unittest.TestCase):
 
     def test_under_wsl_the_check_runs_in_the_familys_image(self) -> None:
         self.wsl.touch()
-        self.refused("GPU_CUDA_LIBS must name a folder")
+        os.environ.update(XDG_CACHE_HOME=str(self.folder / "cache"), LOCALAPPDATA="")
+        self.refused("the libraries of CUDA and cuDNN, and .*cuda-[0-9.]+-cudnn-[0-9.]+ is not there; add --copy-cuda once")
+        self.assertFalse((self.work / "candidate.zip").exists())
         libraries = self.folder / "cuda"
         libraries.mkdir()
         os.environ["GPU_CUDA_LIBS"] = str(libraries)
         root, work = Path("/checkout"), Path("/work")
-        command = hand_run.in_image(root, work, ["bash", "-c", "check"], ["GPU_VENDOR"])
+        variant = hand_run.config.table.variant
+        command = hand_run.in_image(root, work, variant(LINUX), ["bash", "-c", "check"], ["GPU_VENDOR"])
         self.assertEqual(command[0], "/usr/bin/nerdctl")
         self.assertRegex(command[-4], r"^ghcr\.io/.+:latest$")
         self.assertEqual(command[-3:], ["bash", "-c", "check"])
         mounts = [word for flag, word in itertools.pairwise(command) if flag == "-v"]
-        self.assertEqual(mounts, ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{libraries}:/cuda:ro", f"{root}:{root}:ro", f"{work}:{work}"])
-        self.assertIn("GPU_VENDOR", command)
+        self.assertEqual(mounts, ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{root}:{root}:ro", f"{work}:{work}", f"{libraries}:/cuda:ro"])
+        self.assertLessEqual({"GPU_VENDOR", "LD_LIBRARY_PATH=/cuda:/usr/lib/wsl/lib"}, set(command))
+        del os.environ["GPU_CUDA_LIBS"]
+        os.environ["GPU_CUDA_LIBS"] = str(libraries)
         self.work = self.folder / "in-image"
         with (
-            mock.patch.object(hand_run, "in_image", side_effect=lambda _root, _work, words, _names: words) as inside,
+            mock.patch.object(hand_run, "in_image", side_effect=lambda _root, _work, _variant, words, _names: words) as inside,
             mock.patch.dict(os.environ, {**TOKENS, "GITHUB_PAT": "secret"}),
         ):
             self.assertEqual(self.start(LINUX, "--device-index", "1")[0], 0)
-        _root, _work, words, names = inside.call_args.args
+        *_, words, names = inside.call_args.args
         self.assertEqual(words[:4], ["bash", "-c", hand_run.LIMITED, "3600"])
         self.assertLessEqual({"GPU_PACKAGE_DIR", "GPU_EVIDENCE_DIR", "CUDA_VISIBLE_DEVICES", *hand_run.JOB}, set(names))
         self.assertEqual({name for name in names if name.startswith("GITHUB_")}, set(hand_run.JOB))
+
+    def test_under_wsl_an_amd_check_gets_the_rocm_image_and_what_it_lacks(self) -> None:
+        self.wsl.touch()
+        root, variant = Path("/checkout"), hand_run.config.table.variant(AMD)
+        command = hand_run.in_image(root, self.folder, variant, ["bash"], [])
+        self.assertRegex(command[-2], r"^ghcr\.io/.+:latest-rocm$")
+        given = {word for flag, word in itertools.pairwise(command) if flag == "-e"}
+        self.assertEqual(given, {"LD_LIBRARY_PATH=/usr/lib/wsl/lib", "ROCR_DISABLE_WAIT_TIMEOUT=1", "ORT_DYLIB_PATH="})
+        always = ["/usr/lib/wsl:/usr/lib/wsl:ro", f"{root}:{root}:ro", f"{self.folder}:{self.folder}"]
+        self.assertEqual([word for flag, word in itertools.pairwise(command) if flag == "-v"], always)
+        (self.folder / "pci").mkdir()
+        library = self.folder / "librocdxg.so.1"
+        os.environ["GPU_ROCDXG_LIB"] = str(library)
+        with self.assertRaisesRegex(ValueError, "GPU_ROCDXG_LIB is no file: "):
+            hand_run.host_of(variant)
+        library.touch()
+        command = hand_run.in_image(root, self.folder, variant, ["bash"], [])
+        extra = [f"{self.folder / 'pci'}:/sys/bus/pci/devices:ro", f"{library}:/opt/rocm/lib/librocdxg.so.1:ro"]
+        self.assertEqual([word for flag, word in itertools.pairwise(command) if flag == "-v"], always + extra)
+
+    def test_under_wsl_the_first_card_is_no_processor_graphics(self) -> None:
+        for agents, wanted, index, address in (
+            ((CPU, GRAPHICS, CARD), None, 1, "0000:03:00.0"),
+            ((CPU, CARD, GRAPHICS), None, 0, "0000:03:00.0"),
+            ((CPU, GRAPHICS, CARD), 0, 0, "0000:10:00.0"),
+        ):
+            card = hand_run.choose_card(hand_run.list_cards(rocminfo(*agents)), wanted)
+            self.assertEqual((card.index, card.address), (index, address))
+        for agents, wanted, shown in (((CPU, GRAPHICS), None, "0 is AMD Radeon"), ((CPU, CARD), 1, "0 is AMD Radeon RX"), ((CPU,), None, "none")):
+            with self.assertRaisesRegex(ValueError, f"no such graphics card under WSL. Its GPUs: {shown}.* --device-index"):
+                hand_run.choose_card(hand_run.list_cards(rocminfo(*agents)), wanted)
+
+    def test_the_libraries_of_cuda_are_copied_once_and_only_whole(self) -> None:
+        self.wsl.touch()
+        os.environ.update(XDG_CACHE_HOME=str(self.folder / "cache"), LOCALAPPDATA="")
+        ask, copies = hand_run.ask, []
+
+        def engine(command: list[str], hint: str, **options: Any) -> str:
+            if command[1] != "run":
+                return ask(command, hint, **options)
+            copies.append(command)
+            Path(command[command.index("-v") + 1].removesuffix(":/copy"), "libcudart.so.13").touch()
+            if len(copies) == 1:
+                raise ValueError("no space left")
+            return ""
+
+        def in_image(_root: Path, _work: Path, variant: Any, words: list[str], _names: list[str]) -> list[str]:
+            mount = hand_run.host_of(variant)[1]
+            self.assertTrue(Path(mount.removesuffix(":/cuda:ro"), "libcudart.so.13").is_file())
+            return words
+
+        with mock.patch.object(hand_run, "ask", engine), mock.patch.object(hand_run, "in_image", in_image):
+            self.refused("no space left", LINUX, "--copy-cuda")
+            self.assertEqual(list((self.folder / "cache/gpu-receipts").iterdir()), [])
+            for words in (("--copy-cuda",), ("--copy-cuda",), ()):
+                self.work = Path(tempfile.mkdtemp(dir=self.folder))
+                self.assertEqual(self.start(LINUX, *words)[::2], (0, ""))
+        self.assertEqual(len(copies), 2)
+        self.assertRegex(copies[1][-4], r"^ghcr\.io/.+:latest-nvidia$")
+        self.assertIn("/usr/local/cuda/lib64/lib*.so.* /usr/lib/*-linux-gnu/libcudnn*.so.* /copy/", copies[1][-1])
+
+    def amd_under_wsl(self, copy: str, *words: str) -> tuple[int, str, list[str]]:
+        """Check an AMD candidate under WSL with a command in place of the copy, and list what ran in the image."""
+        if AMD not in hand_run.config.load(self.repository.root).packages:
+            shipped = {"candidate": f"unverified-app-{AMD}", "release": f"app-gpu-{AMD}", "profile": 'bash check.sh "$GPU_PACKAGE_DIR"'}
+            config = {**CONFIG, "variants": {**CONFIG["variants"], AMD: shipped}}
+            self.repository.write(".github/gpu-packages.json", json.dumps(config))
+            self.rebuild()
+            self.build(AMD)
+            self.wsl.touch()
+        (self.folder / "rocminfo.txt").write_text(rocminfo(CPU, GRAPHICS, CARD), encoding="utf-8")
+        ran, build, show = [], hand_run.in_image, hand_run.show_card
+
+        def in_image(root: Path, work: Path, variant: Any, inside: list[str], names: list[str]) -> list[str]:
+            command = build(root, work, variant, inside, names)
+            handed = [word for flag, word in itertools.pairwise(command) if flag == "-e"]
+            if "rocminfo" in inside:
+                ran.append("rocminfo")
+                return ["bash", "-c", 'cat "$0"', (self.folder / "rocminfo.txt").as_posix()]
+            self.assertIn(f"{work / 'pci'}:/sys/bus/pci/devices:ro", command)
+            ran.append("copy" if "python3" in inside else "check")
+            started = [*inside[:3], "bash", "-c", copy] if "python3" in inside else inside
+            # A container knows only what it is handed.
+            kept = " ".join(f'{name}="${{{name}:-}}"' for name in handed if "=" not in name)
+            return ["bash", "-c", f'exec env -i PATH="$PATH" {kept} "$@"', "_", *(word for word in handed if "=" in word), *started]
+
+        def show_card(folder: Path, card: Any) -> None:
+            # Windows takes no colon in a name.
+            show(folder, card if os.name == "posix" else card._replace(address=card.address.replace(":", "-")))
+
+        with mock.patch.object(hand_run, "in_image", in_image), mock.patch.object(hand_run, "show_card", show_card):
+            code, _, wrong = self.start(AMD, *words)
+        return code, wrong, ran
+
+    def test_under_wsl_an_amd_card_that_hangs_ends_the_run_before_the_download(self) -> None:
+        with mock.patch.object(hand_run, "CARD_TIMEOUT", 2):
+            code, wrong, ran = self.amd_under_wsl("sleep 60")
+        self.assertEqual((code, ran, self.github.filed), (1, ["rocminfo", "copy"], []))
+        self.assertFalse((self.work / "candidate.zip").exists())
+        self.assertRegex(wrong, "RX 9070 XT hangs: .* over 2 seconds.* Pull the image again.*build-rocdxg.sh NEW_DIR.*GPU_ROCDXG_LIB=NEW_DIR/")
+
+    def test_under_wsl_an_amd_card_that_answers_still_needs_the_whole_check(self) -> None:
+        code, wrong, ran = self.amd_under_wsl("exit 1")
+        self.assertEqual((code, ran, self.github.filed), (1, ["rocminfo", "copy"], []))
+        self.assertRegex(wrong, "RX 9070 XT took no HIP copy.*build-rocdxg.sh")
+        answers = '[ "$ROCR_VISIBLE_DEVICES $HIP_VISIBLE_DEVICES $ROCR_DISABLE_WAIT_TIMEOUT" = "1 0 1" ]'
+        self.assertEqual(self.amd_under_wsl(answers), (0, "", ["rocminfo", "copy", "check"]))
+        self.assertEqual([filed["variant"] for filed in self.github.filed], [AMD])
+        self.repository.write("check.sh", "exit 3\n")
+        self.rebuild()
+        self.build(AMD)
+        code, wrong, ran = self.amd_under_wsl(answers)
+        self.assertEqual((code, ran, len(self.github.filed)), (1, ["rocminfo", "copy", "check"], 1))
+        self.assertIn("failed with exit status 3", wrong)
+
+    def test_under_wsl_the_check_sees_the_card_that_the_copy_reached(self) -> None:
+        names = ("ROCR_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "GPU_DEVICE_INDEX", "PROFILE_GPU_TIMEOUT")
+        self.assertEqual(self.amd_under_wsl("exit 0")[0], 0)
+        values = " ".join(f"${{{name}:-none}}" for name in names)
+        self.repository.write("check.sh", f'echo "{values}" > "$GPU_EVIDENCE_DIR/seen.txt"\n')
+        for words, seen in (((), "1 0 0 2700"), (("--device-index", "0"), "0 0 0 2700")):
+            self.rebuild()
+            self.build(AMD)
+            with mock.patch.dict(os.environ, {"ROCR_VISIBLE_DEVICES": "7", "HIP_VISIBLE_DEVICES": "7"}):
+                self.assertIn("needs the results of the hand run", self.amd_under_wsl("exit 0", *words)[1])
+            self.assertEqual((self.evidence / "seen.txt").read_text(encoding="utf-8").strip(), seen)
+        [entry] = (self.work / "try-1/pci").iterdir()
+        facts = {path.name: path.read_text(encoding="utf-8") for path in entry.iterdir()}
+        self.assertEqual(facts, {"class": "0x030000\n", "vendor": "0x1002\n", "device": "0x13c0\n"})
+
+    def test_a_check_that_compiles_for_the_card_gets_more_time(self) -> None:
+        names = ("PROFILE_GPU_TIMEOUT",)
+        self.assertEqual((self.shown(names, {}), self.shown(names, {names[0]: "9000"})), ("2700", "9000"))
+        self.assertEqual([hand_run.limit_of(provider) for provider in ("cuda", "directml", "migraphx")], [3600, 3600, 14400])
 
 
 if __name__ == "__main__":

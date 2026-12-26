@@ -1478,6 +1478,7 @@
         {"what": "the CRC-32 code of the STUN messages, from FreeBSD", "spdx": "LicenseRef-Brown-crc32", "texts": ["libnice/stuncrc32.c.txt"]}
       ],
       "open": "COPYING carries the tag LGPL-2.1-or-later OR MPL-1.1, but its text and the file headers name LGPL version 2.1 alone. The narrower answer stands until upstream settles it.",
+      "notice": "This package uses the library under the GNU Lesser General Public License, version 2.1.",
       "evidence": [
         {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://gitlab.freedesktop.org/libnice/libnice/-/raw/0.1.23/COPYING", "sha256": "e5504e5ffe894870ea1a652df957a120ead9c3f9a5e9d314ca41ba06f2d72024", "texts": ["libnice/COPYING"]},
         {"platforms": ["linux", "windows"], "version": "0.1.23", "url": "https://gitlab.freedesktop.org/libnice/libnice/-/raw/0.1.23/COPYING.LGPL", "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861", "texts": ["standard/LGPL-2.1.txt"]},

@@ -78,5 +78,21 @@
   "replace": "kinds = {None} if args.graph_scope",
   "test": "bash linux/scripts/tests/test-stage-cargo-licenses.sh",
   "why": "A forbidden build dependency in the tree scope must print the build edge that reaches it."
+ },
+ {
+  "id": "rust.cargo-license-source-address",
+  "target": "linux/scripts/06-packaging/stage-cargo-licenses.py",
+  "find": "if source == CRATES_IO else source",
+  "replace": "if False else source",
+  "test": "bash linux/scripts/tests/test-stage-cargo-licenses.sh",
+  "why": "A crate under MPL-2.0 would ship with the registry's index as its only address, not with that of its source."
+ },
+ {
+  "id": "rust.cargo-license-policy-root",
+  "target": "linux/scripts/06-packaging/stage-cargo-licenses.py",
+  "find": "collect_sources(selected, policy_root,",
+  "replace": "collect_sources(selected, workspace,",
+  "test": "bash linux/scripts/tests/test-stage-cargo-licenses.sh",
+  "why": "A repository that builds another one's crates would look for that one's license texts in its own folder."
  }
 ]

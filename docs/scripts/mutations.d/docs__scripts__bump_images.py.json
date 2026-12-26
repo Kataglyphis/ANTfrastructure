@@ -126,5 +126,13 @@
   "replace": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", \"\")",
   "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
   "why": "the release binaries' sha256 is taken only when GCS's published md5 matches"
+ },
+ {
+  "id": "lib.bump-cxxbridge-ambiguous-lock",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if len(locked) != 1:\n        raise RuntimeError(f\"OxidANT's Cargo.lock",
+  "replace": "    if not locked:\n        raise RuntimeError(f\"OxidANT's Cargo.lock",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "with two cxx versions in the lock, set.pop() would pin either one, and Corrosion would build the other again"
  }
 ]

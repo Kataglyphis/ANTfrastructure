@@ -16,7 +16,25 @@ case "${APP_PYTHON_RUNTIME}" in
   *) err "PYTHON_APP_PYTHON_RUNTIME must be image or standalone" ;;
 esac
 
-PYTHON_VERSION="${1:-${PYTHON_VERSION:-${DEFAULT_PYTHON_VERSION:?no pinned Python: keep versions.env beside python_uv.sh, or pass a version}}}"
+# ci_packaging.sh [X.Y] [--binary-wheel-source sdist|checkout]; docs/python-ci.md#what-a-binary-wheel-is-built-from
+REQUESTED_VERSION=""
+BINARY_WHEEL_SOURCE=sdist
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --binary-wheel-source) BINARY_WHEEL_SOURCE="${2:?--binary-wheel-source needs sdist or checkout}"; shift ;;
+    *) REQUESTED_VERSION="${REQUESTED_VERSION:-$1}" ;;
+  esac
+  shift
+done
+# With both flags uv builds the wheel from the checkout; with neither it unpacks the sdist and builds from that.
+BINARY_SOURCE_ARGS=()
+case "${BINARY_WHEEL_SOURCE}" in
+  sdist) ;;
+  checkout) BINARY_SOURCE_ARGS=(--sdist --wheel) ;;
+  *) err "--binary-wheel-source must be sdist or checkout, not '${BINARY_WHEEL_SOURCE}'" ;;
+esac
+
+PYTHON_VERSION="${REQUESTED_VERSION:-${PYTHON_VERSION:-${DEFAULT_PYTHON_VERSION:?no pinned Python: keep versions.env beside python_uv.sh, or pass a version}}}"
 info "Using Python version: $PYTHON_VERSION"
 
 prepare_ci_workspace --cd
@@ -102,6 +120,7 @@ packaging_cross_env() {
 # Cross wheels go through pip: uv refuses the target platform tag, so only the build command may see _PYTHON_HOST_PLATFORM.
 package_build() {
   local venv="$1"
+  shift
   if [ -n "${CROSS_TARGET}" ]; then
     python_ci_cached_command uv build --sdist
     # A subshell: the venv syncs build their own sdists for the host, so the target toolchain reaches only this wheel.
@@ -111,7 +130,7 @@ package_build() {
     )
   else
     # uv build ignores the venv; +gil, as a plain request may take the image's free-threaded python.
-    python_ci_cached_command uv build --python "$(uv_python_request "${PYTHON_VERSION}")"
+    python_ci_cached_command uv build --python "$(uv_python_request "${PYTHON_VERSION}")" "$@"
   fi
 }
 
@@ -155,7 +174,7 @@ build_free_threaded_wheel() {
     err "no ${FT_VERSION} interpreter for the free-threaded wheel (the image ships python${FT_VERSION}); PYTHON_FREE_THREADED_WHEEL=off skips it"
   info "free-threaded wheel: building with ${FT_PYTHON}"
   rm -rf "${out}"
-  python_ci_cached_command uv build --python "${FT_PYTHON}" --out-dir "${out}" || err "the free-threaded build failed"
+  python_ci_cached_command uv build --python "${FT_PYTHON}" --out-dir "${out}" "${BINARY_SOURCE_ARGS[@]}" || err "the free-threaded build failed"
   wheels=("${out}"/*.whl)
   [ "${#wheels[@]}" -eq 1 ] || err "the free-threaded build left ${#wheels[@]} wheels in ${out}, not one"
   name="${wheels[0]##*/}"
@@ -207,7 +226,7 @@ uv_venv_ensure "$VENV_BINARIES" "$PYTHON_VERSION" "binary packaging venv"
 
 python_ci_cached_command uv_sync_project
 
-package_build "$VENV_BINARIES"
+package_build "$VENV_BINARIES" "${BINARY_SOURCE_ARGS[@]}"
 
 mkdir -p dist repaired
 shopt -s nullglob

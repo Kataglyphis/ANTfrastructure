@@ -46,9 +46,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (166 files)"
+  t_assert_contains "$1" "ty quality gate: clean (167 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (166 files)"
+  t_assert_contains "$1" "Linux Python report: clean (167 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -175,6 +175,7 @@ printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scr
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/01-core/manifest-annotation.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/01-core/registry-config-label.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/01-core/registry-digest.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/01-core/registry_client.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/02-toolchain/oci-layers-extract.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/02-toolchain/python/wheel-smoke.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/tests/test-wheel-rewrite.py"
@@ -248,9 +249,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (173 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (173 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (160 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (174 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (174 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (161 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -530,7 +531,7 @@ parameter_targets=(
   linux/host-config/ghcr_metadata.py \
   linux/scripts/01-core/manifest-base-layer.py linux/scripts/01-core/manifest-annotation.py \
   linux/scripts/01-core/registry-config-label.py \
-  linux/scripts/01-core/registry-digest.py linux/scripts/02-toolchain/oci-layers-extract.py \
+  linux/scripts/01-core/registry-digest.py linux/scripts/01-core/registry_client.py linux/scripts/02-toolchain/oci-layers-extract.py \
   linux/scripts/tests/lint_scope_init_tests.py \
   linux/scripts/tests/command_callback_scope_tests.py \
   linux/scripts/tests/onnx_fetch_receipt_tests.py \

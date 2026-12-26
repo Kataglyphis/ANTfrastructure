@@ -615,7 +615,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
 | `free-threaded-python` | every `3.15t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
-| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
+| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, psutil and pyyaml under QEMU: 108 min of a 6 h job |
 | `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
@@ -903,8 +903,8 @@ own error, so a missing tool never reads as a missing fact. No arch is exempt.
 
 ### The riscv64 uv cache seed
 
-PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, line-profiler,
-psutil or pyyaml, and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
+PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, psutil or pyyaml,
+and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
 every run's `uv sync --extra test`: 108 min of a 6 h job, numpy alone 107 min
 (2026-10-07). The image ships the result instead (CON83), for the GIL and the
 free-threaded leg (CON110).

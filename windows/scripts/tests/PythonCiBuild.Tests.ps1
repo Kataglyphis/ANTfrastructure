@@ -90,12 +90,17 @@ Describe 'Invoke-PythonCiBuild.ps1' {
         }
     }
 
-    It 'gates on a failed leg and on static analysis, but not on a demo or an experimental free-threaded leg' {
+    It 'gates on a failed leg and on static analysis, but not on the benchmarks or an experimental free-threaded leg' {
         Invoke-InTestDir { param($d)
             New-CiBuildFixture $d -Settings "@{ PythonVersions = 'pinned pinnedt' }"
-            $r = Invoke-CiBuildFixture -Dir $d -Fail 'report-9\.87t\.xml|bench/demo_cprofile'
+            $r = Invoke-CiBuildFixture -Dir $d
+            Assert-Match 'No bench/ directory; benchmark suite skipped' $r.Text
+            Assert-True (-not @($r.Calls -match 'bench')) 'nothing runs from a bench/ that is not there'
+            $null = New-Item -ItemType Directory -Path (Join-Path $d 'repo' 'bench')
+            $r = Invoke-CiBuildFixture -Dir $d -Fail 'report-9\.87t\.xml|bench/'
             Assert-Equal 0 $r.Code $r.Text
-            Assert-Match 'demo_cprofile\.py skipped \(exit 1\)' $r.Text
+            Assert-Equal 1 @($r.Calls -eq 'uv run pytest bench/').Count 'the whole folder, on the leg whose tests pass'
+            Assert-Match 'pytest bench/ exited 1; the Linux lane gates on it' $r.Text
             Assert-Match 'Python 9\.87t - Tests' $r.Text 'the experimental leg is reported'
             Assert-Equal 'demo-dist' ([regex]::Match(($r.Calls -join '|'), '--cov=([^ ]+)').Groups[1].Value) 'the package name from pyproject.toml'
             foreach ($case in @(@{ fail = 'report-9\.87\.xml'; step = 'Python 9.87 - Tests' }, @{ fail = '^static$'; step = 'Static Analysis' },

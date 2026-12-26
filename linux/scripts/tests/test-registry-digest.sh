@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# registry_pin_ref pins what the registry serves for a tag, an index's own digest and never its first child; see docs/addon-images.md#has-no-linuxamd64-child
+# The registry client and its three scripts. registry_pin_ref pins an index's own digest and never its first child; see docs/addon-images.md#has-no-linuxamd64-child
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-# test-deps: linux/scripts/01-core/*.sh
+# test-deps: linux/scripts/01-core/*.sh linux/scripts/01-core/registry*.py linux/scripts/02-toolchain/registry-platform-digest.py
 FIX="${TESTS_DIR}/fixtures/registry-digest"
-PINNING="${TESTS_DIR}/../01-core/digest-pinning.sh"
+CORE="${TESTS_DIR}/../01-core"
+PINNING="${CORE}/digest-pinning.sh"
 WORK="$(t_mktemp -d)"
 export DOCKER_CONFIG="${WORK}/docker" STUB_CALLS="${WORK}/calls"
 mkdir -p "${DOCKER_CONFIG}"
@@ -15,12 +16,12 @@ PORT=""
 sha_of() { printf 'sha256:%s' "$(sha256sum "$1" | cut -d' ' -f1)"; }
 child() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[int(sys.argv[2])]["Descriptor"]["digest"])' "${FIX}/verbose-index.json" "$1"; }
 
-# <manifest file> [mode]: (re)starts the loopback registry serving that file.
+# <manifest file> [mode] [blob file]: (re)starts the loopback registry serving that file.
 serve() {
   stop_registry
   rm -f "${WORK}/port"
   : > "${WORK}/registry.log"
-  python3 "${FIX}/registry_stub.py" --manifest "$1" --mode "${2:-normal}" \
+  python3 "${FIX}/registry_stub.py" --manifest "$1" --mode "${2:-normal}" --blob "${3:-}" \
     --port-file "${WORK}/port" --log "${WORK}/registry.log" &
   STUB_PID=$!
   t_wait_file "${WORK}/port" 50 || return 1
@@ -58,6 +59,24 @@ printf '{"auths":{"127.0.0.1:%s":{"auth":"%s"}}}' "${PORT}" "$(printf 'user:secr
 pin "${FIX}/verbose-index.json" latest >/dev/null
 t_assert_grep "${WORK}/registry.log" "^token Basic $(printf 'user:secret' | base64)$"
 
+# <auths object>: the login that reaches the token endpoint when the config holds only that.
+token_login() {
+  printf '{"auths":%s}' "$1" > "${DOCKER_CONFIG}/config.json"
+  : > "${WORK}/registry.log"
+  pin "${FIX}/verbose-index.json" latest >/dev/null
+  sed -n 's/^token //p' "${WORK}/registry.log"
+}
+_login="$(printf 'user:secret' | base64)"
+
+t_case "a login counts for exactly its registry, never for one whose name only contains it"
+for _key in "not-127.0.0.1:${PORT}" "https://proxy.example/127.0.0.1:${PORT}" "127.0.0.1"; do
+  t_assert_contains "$(token_login "{\"${_key}\":{\"auth\":\"${_login}\"}}")" "anonymous" "${_key}"
+done
+
+t_case "a login stored under the registry's address, or as user name and password, counts too"
+t_assert_eq "Basic ${_login}" "$(token_login "{\"https://127.0.0.1:${PORT}/v2/\":{\"auth\":\"${_login}\"}}")"
+t_assert_eq "Basic ${_login}" "$(token_login "{\"127.0.0.1:${PORT}\":{\"username\":\"user\",\"password\":\"secret\"}}")"
+
 t_case "a one-child index, which nerdctl prints as one descriptor with a platform, pins the index"
 serve "${FIX}/index-one-child.json"
 t_assert_eq "127.0.0.1:${PORT}/kataglyphis/image@$(sha_of "${FIX}/index-one-child.json")" "$(pin "${FIX}/verbose-one-child.json" rocm)"
@@ -92,6 +111,48 @@ out="$(NERDCTL_BIN="${FIX}/nerdctl" STUB_VERBOSE="${FIX}/verbose-index.json" STU
 t_assert_contains "${out}" "from 127.0.0.1:${PORT}/kataglyphis/image@$(sha_of "${FIX}/index.json")"
 t_assert_contains "${out}" "amd64: from 127.0.0.1:${PORT}/kataglyphis/image@$(child 1)"
 t_assert_contains "${out}" "arm64: from 127.0.0.1:${PORT}/kataglyphis/image@$(child 0)"
+
+t_case "the platform lookup prints that platform's child of the index the registry serves"
+_lookup() { python3 "${TESTS_DIR}/../02-toolchain/registry-platform-digest.py" "127.0.0.1:${PORT}/kataglyphis/image:latest" "$1" 2>"${WORK}/stderr"; }
+t_assert_eq "$(child 1)" "$(_lookup linux/amd64)"
+t_assert_eq 1 "$(t_rc _lookup linux/s390x)"
+t_assert_grep "${WORK}/stderr" "0 manifests for linux/s390x"
+
+# <key>: registry-config-label.py on the served image; prints the value and its exit code.
+label() {
+  local rc=0
+  python3 "${CORE}/registry-config-label.py" "127.0.0.1:${PORT}/kataglyphis/image:latest" "$1" 2>"${WORK}/stderr" || rc=$?
+  printf ' rc=%s' "${rc}"
+}
+printf '{"config":{"Labels":{"org.example.revision":"abc123"}}}' > "${WORK}/config.json"
+printf '{"config":{"digest":"%s"}}' "$(sha_of "${WORK}/config.json")" > "${WORK}/image.json"
+
+t_case "an index has no label of its own, which is unreadable and not absent"
+t_assert_eq " rc=1" "$(label org.example.revision)"
+t_assert_grep "${WORK}/stderr" "is not one image"
+
+t_case "a label comes from the config blob, and the storage host behind it never sees the login"
+serve "${WORK}/image.json" normal "${WORK}/config.json"
+t_assert_eq "abc123 rc=0" "$(label org.example.revision)"
+t_assert_grep "${WORK}/registry.log" "^storage auth=none$"
+t_assert_eq " rc=2" "$(label org.example.other)" "a label the image does not have"
+
+t_case "a config blob whose bytes are not the manifest's digest is refused"
+serve "${WORK}/image.json" normal "${FIX}/index.json"
+t_assert_eq " rc=1" "$(label org.example.revision)"
+t_assert_grep "${WORK}/stderr" "announced $(sha_of "${WORK}/config.json") but its bytes hash to"
+
+t_case "an unreachable registry or a name without one is unreadable, never absent"
 stop_registry
+t_assert_eq " rc=1" "$(label org.example.revision)"
+t_assert_eq 1 "$(t_rc python3 "${CORE}/registry-config-label.py" image:latest org.example.revision 2>/dev/null)"
+
+t_case "a reference splits by Docker's rules, and a digest wins over the tag beside it"
+_split() { PYTHONPATH="${CORE}" python3 -c 'import registry_client, sys; print(*registry_client.split_ref(sys.argv[1]))' "$1"; }
+t_assert_eq "ghcr.io k/img sha256:abc" "$(_split ghcr.io/k/img:tag@sha256:abc)"
+t_assert_eq "ghcr.io k/img latest" "$(_split ghcr.io/k/img)"
+t_assert_eq "localhost:5000 img tag" "$(_split localhost:5000/img:tag)"
+t_assert_eq "registry-1.docker.io library/ubuntu 26.04" "$(_split ubuntu:26.04)"
+t_assert_eq "registry-1.docker.io grafana/loki latest" "$(_split grafana/loki)"
 
 t_summary

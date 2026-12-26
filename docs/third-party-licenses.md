@@ -310,15 +310,15 @@ the target-filtered normal Cargo dependency graph after the locked dependencies
 are available offline; copies must carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `--root-package`, `--target`,
 `--policy` and a new `--output-dir`. Its version-1 JSON policy maps
 `packages["name@version"].files` to `root` (`package` or `workspace`), `path`,
-`sha256` and `provenance`; an SPDX `AND` expression also needs an explicitly
-reviewed matching `reviewed_expression`. Missing, empty, symlinked or
-hash-mismatched sources fail, and a notice alone cannot stand in for a license.
+`sha256` and `provenance`. A `workspace` path starts at `--policy-root` (default: the workspace). An SPDX
+`AND` expression needs a matching `reviewed_expression`. Missing, empty, symlinked or
+hash-mismatched sources fail, and so does a notice without a license.
 A `package` text keeps its path under `<name@version>/package/`; a `workspace` text
 lands as `<name@version>/workspace/<file name>`, so two workspace texts of one
 package need distinct names (a Windows installer path must stay under 260 characters).
 The optional `--graph-scope tree-normal-build` runs live `cargo tree` for the
-specified root and target and includes normal and build edges; pass exactly the
-same feature flags as the build. Every selected name and version must resolve to
+root and target and includes normal and build edges; pass the build's own
+feature flags. Every selected name and version must resolve to
 one metadata source. The manifest records both the selected IDs and the
 conservative metadata graph, feature flags, Cargo version, compiler host,
 package sources and file hashes. Resolve the graph on each relevant build host;
@@ -643,7 +643,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.129 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
-| cxxbridge (crate cxxbridge-cmd) | 1.0.205 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
+| cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
 | mingw-w64 GCC (`gcc-mingw-w64-x86-64`, amd64) | Ubuntu apt | [www.mingw-w64.org](https://www.mingw-w64.org/) | GCC: GPLv3+ with the GCC runtime exception; mingw-w64 runtime: ZPL 2.1 and public domain |

@@ -257,8 +257,7 @@ class Tree(unittest.TestCase):
                         self.assertIn(f"asks for a source address, but the inventory gives none: zlib ({spdx})", stderr.getvalue())
 
     def test_a_crate_is_listed_with_the_address_of_its_own_source(self) -> None:
-        rows = [{"name": "serialport", "version": "4.10.1", "license": "MPL-2.0", "source": tree.CRATES_IO, "repository": "https://example.org/repo"},
-                {"name": "forked", "version": "1.0.0", "license": "MPL-2.0", "source": "git+https://example.org/forked?rev=ab12#ab12"}]
+        rows = [{"name": "serialport", "version": "4.10.1", "license": "MPL-2.0", "source_address": "https://example.org/serialport-4.10.1.crate", "repository": "https://example.org/repo"}]
         stager = self.base / "stager.py"
         stager.write_text(
             "import json, pathlib, sys\n"
@@ -271,8 +270,7 @@ class Tree(unittest.TestCase):
                                     "--cargo-target", "t", "--cargo-policy", "p"), 0)
         notices = (root / "licenses" / "THIRD-PARTY-NOTICES.txt").read_text()
         self.assertIn("serialport (Rust crate)\n  Version: 4.10.1\n  License: MPL-2.0\n  Homepage: https://example.org/repo\n"
-                      "  Source: https://static.crates.io/crates/serialport/serialport-4.10.1.crate\n", notices)
-        self.assertIn("  Source: git+https://example.org/forked?rev=ab12#ab12\n", notices)
+                      "  Source: https://example.org/serialport-4.10.1.crate\n", notices)
 
     def test_a_distribution_package_is_listed_with_its_source_package(self) -> None:
         stager = tree.Stager.__new__(tree.Stager)

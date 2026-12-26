@@ -34,6 +34,13 @@ instead. Moving a suite moves every recipe that names it.
 `test-mutation-lane.sh` covers the selection and the delegation on Linux. Not covered: the
 Windows job itself, which runs only in CI.
 
+## A recipe starts on a Windows host
+
+`mutation_manifest.py` refuses a hub recipe that no Windows host can start. There `cmd` reads the
+`test` command: it knows no `NAME=value` before a program, and its `mkdir` refuses `-p`. So begin
+with the program, and put `env` before a setting. A harness-style Windows suite runs through
+`Invoke-HarnessSuite.ps1`, which writes no result file.
+
 ## The lane-marker gate (`pester-lane`)
 
 A suite can pass on Linux and still hide tests from it. An `It` inside `if ($IsWindows)` is

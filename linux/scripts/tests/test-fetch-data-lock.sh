@@ -90,6 +90,23 @@ t_assert_fails test -e "${w}/d5/model.onnx"
 t_assert_fails fetch --lock "${w}/models.lock" --dest "${w}/d5" --only nope.onnx
 t_assert_contains "$(log)" "nope.onnx not in"
 
+# listed [options...]: the names --list prints, on one line.
+listed() { fetch --list "$@" || return 1; log | paste -sd' '; }
+t_case "--list prints the locked names and fetches nothing; --suffix takes the one name with that ending"
+t_assert_eq "model.onnx model.LICENSE" "$(listed --lock "${w}/models.lock" --dest "${w}/d10")"
+t_assert_fails test -e "${w}/d10"
+t_assert_eq "scene bad" "$(listed --lock "${w}/assets.lock" --extract)"
+t_assert_eq model.onnx "$(listed --lock "${w}/models.lock" --suffix .onnx)"
+{ cat "${w}/models.lock"; line model.onnx | sed 's/model\.onnx/second.onnx/'; } > "${w}/two.lock"
+t_assert_fails listed --lock "${w}/two.lock" --suffix .onnx
+t_assert_contains "$(log)" "pins 2 file(s) ending in .onnx, not one"
+t_assert_eq model.onnx "$(listed --lock "${w}/two.lock" --suffix .onnx --first)"
+t_assert_fails listed --lock "${w}/models.lock" --suffix .onnxx
+printf '# no row\n' > "${w}/none.lock"
+t_assert_fails listed --lock "${w}/none.lock"
+t_assert_eq 2 "$(t_rc fetch --lock "${w}/models.lock" --suffix .onnx)"
+t_assert_eq 2 "$(t_rc fetch --lock "${w}/models.lock" --list --first)"
+
 # refused <message> <lock line>: a lock holding that line fails and names why.
 refused() {
   printf '%s\n' "$2" > "${w}/bad.lock"
@@ -105,6 +122,43 @@ $(line model.onnx)"
 refused "only https, http and file URLs" "$(line model.onnx "ftp://127.0.0.1:9/model.onnx")"
 refused "offline, put the file at ${w}/cache/${model_sha}-model.onnx" "$(line model.onnx "file://${w}/nowhere/model.onnx")"
 t_assert_eq 2 "$(t_rc "${PY}" -I "${FETCH}" --lock "${w}/no.lock")"
+
+t_case "a refused request is closed at each attempt, so no caller's test sees a leaked response"
+_rc=0
+_out="$("${PY}" - "${FETCH}" "${w}" 2>&1 <<'PY_CASE'
+import io
+import runpy
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+tool = runpy.run_path(sys.argv[1])
+bodies, answers = [], []
+def refuse(url, timeout):
+    bodies.append(io.BytesIO(b"busy"))
+    # Kept, because Python closes a forgotten answer itself, with the warning that this is about.
+    answers.append(urllib.error.HTTPError(url, 503, "busy", None, bodies[-1]))
+    raise answers[-1]
+urllib.request.urlopen = refuse
+tool["download"].__globals__["RETRY_DELAY_SECONDS"] = 0
+try:
+    tool["download"]("https://example.invalid/model.onnx", Path(sys.argv[2]) / "refused.part", Path("hint"))
+except tool["FetchError"] as exc:
+    assert "503" in str(exc), exc
+else:
+    raise SystemExit("a refused download passed")
+print(len(bodies), all(body.closed for body in bodies))
+PY_CASE
+)" || _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_eq "3 True" "${_out}" "three attempts, each response closed"
+
+t_case "--skip-suffix leaves out the names with that ending, and --only still fetches one"
+t_assert_ok fetch --lock "${w}/models.lock" --dest "${w}/d9" --skip-suffix=.LICENSE
+t_assert_eq model.onnx "$(ls "${w}/d9")"
+t_assert_ok fetch --lock "${w}/models.lock" --dest "${w}/d9" --skip-suffix=.LICENSE --only model.LICENSE
+t_assert_ok test -f "${w}/d9/model.LICENSE"
 
 t_case "the cache is KATAGLYPHIS_MODEL_CACHE, or KATAGLYPHIS_ASSET_CACHE with --extract"
 t_assert_ok env KATAGLYPHIS_MODEL_CACHE="${w}/model-cache" "${PY}" -I "${FETCH}" --lock "${w}/models.lock" --dest "${w}/d7"

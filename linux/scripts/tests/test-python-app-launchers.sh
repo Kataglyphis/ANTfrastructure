@@ -38,6 +38,9 @@ for gst in false true; do
   done
 done
 
+t_case "a host's versioned GStreamer names do not reach the program"
+t_assert_contains "$(cat "$(_bundle names true false)/bin/demo-cli")" $'\nunset GST_PLUGIN_PATH_1_0 GST_PLUGIN_SCANNER_1_0 GST_REGISTRY_1_0\n' "GStreamer reads them before the plain ones"
+
 t_case "GStreamer's launcher lines fail where gstreamer-bundle.sh refuses to write them"
 t_assert_fails gst_launcher_env 'demo app' true
 

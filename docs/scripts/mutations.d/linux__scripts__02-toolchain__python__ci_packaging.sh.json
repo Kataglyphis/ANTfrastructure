@@ -50,8 +50,8 @@
  {
   "id": "python.packaging.gil-build-asks-for-gil",
   "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
-  "find": "    python_ci_cached_command uv build --python \"$(uv_python_request \"${PYTHON_VERSION}\")\"\n",
-  "replace": "    python_ci_cached_command uv build\n",
+  "find": "    python_ci_cached_command uv build --python \"$(uv_python_request \"${PYTHON_VERSION}\")\" \"$@\"\n",
+  "replace": "    python_ci_cached_command uv build \"$@\"\n",
   "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
   "why": "uv build ignores the venv, so the image's python3.14t becomes a candidate for the GIL wheel, which then ships cp314t only, as on Windows on 2026-10-01"
  },
@@ -170,8 +170,8 @@
  {
   "id": "python.compile-cache.ft-wheel-scope",
   "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
-  "find": "  python_ci_cached_command uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
-  "replace": "  uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
+  "find": "  python_ci_cached_command uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" \"${BINARY_SOURCE_ARGS[@]}\" || err \"the free-threaded build failed\"",
+  "replace": "  uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" \"${BINARY_SOURCE_ARGS[@]}\" || err \"the free-threaded build failed\"",
   "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
   "why": "Every selected wheel-building branch retains compiler-cache transport."
  },
@@ -206,5 +206,37 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
   "why": "a cross PyO3 build without a version falls back to its oldest supported API instead of the pinned interpreter's"
+ },
+ {
+  "id": "python.packaging.gil-wheel-from-checkout",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "package_build \"$VENV_BINARIES\" \"${BINARY_SOURCE_ARGS[@]}\"",
+  "replace": "package_build \"$VENV_BINARIES\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the GIL wheel would lose the native part its sdist does not carry"
+ },
+ {
+  "id": "python.packaging.free-threaded-wheel-from-checkout",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "--out-dir \"${out}\" \"${BINARY_SOURCE_ARGS[@]}\"",
+  "replace": "--out-dir \"${out}\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the free-threaded wheel would lose the native part its sdist does not carry"
+ },
+ {
+  "id": "python.packaging.binary-wheels-from-the-sdist-by-default",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "BINARY_WHEEL_SOURCE=sdist\n",
+  "replace": "BINARY_WHEEL_SOURCE=checkout\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "every consumer's binary wheel would change its source"
+ },
+ {
+  "id": "python.packaging.binary-wheel-source-is-validated",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  *) err \"--binary-wheel-source must be sdist or checkout, not '${BINARY_WHEEL_SOURCE}'\" ;;\n",
+  "replace": "  *) ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a typo would build from the sdist and ship a wheel without its native part"
  }
 ]

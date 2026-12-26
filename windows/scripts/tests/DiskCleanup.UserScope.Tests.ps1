@@ -15,9 +15,11 @@ function Invoke-UserScopeRun {
     $calls = Join-Path $Sandbox 'daemon-calls'
     $null = New-Item -ItemType Directory -Force -Path $bin
     foreach ($tool in 'docker', 'buildctl') {
+        # Windows asks the user for an app when a program has no extension.
+        if ($IsWindows) { $null = New-TestBatchTool -Directory $bin -Name "$tool.cmd" -Line ">>`"$calls`" echo $tool %*"; continue }
         $stub = Join-Path $bin $tool
         Set-Content -LiteralPath $stub -Value "#!/bin/sh`necho $tool `"`$@`" >> '$calls'"
-        if (-not $IsWindows) { & chmod +x $stub }
+        & chmod +x $stub
     }
     $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
     # The host's own live buildctl must not decide a case; the live-build refusal is not what this suite tests.

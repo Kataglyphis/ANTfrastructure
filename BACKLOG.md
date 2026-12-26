@@ -1641,8 +1641,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `rocr::core::BusyWaitSignal::WaitRelaxed` in `libhsa-runtime64`. `HSA_ENABLE_SDMA=0`, `HSA_ENABLE_INTERRUPT=0`,
       both together, `HSA_ENABLE_PEER_SDMA=0`, `HIP_FORCE_DEV_KERNARG=0`, `DEBUG_HIP_DYNAMIC_QUEUES=0`,
       `GPU_MAX_HW_QUEUES=1` and `HIP_HOST_COHERENT=1` change nothing. Windows driver `32.0.32015.7029`, reached over
-      Remote Desktop. The cause in the driver or `librocdxg` is unknown, and this says nothing about native Linux. So
-      this card cannot prove a Linux AMD package under WSL. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
+      Remote Desktop. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
       `fcb936f` turn the hang into an error after 30 seconds, with one copy in a child process; `auto` in OrchestrANT and
       OxidANT moves on to the CPU. AccelerANTgine and OrchestrANT copy to the selected device index, OxidANT to device 0,
       which is the only index it gives MIGraphX. All three were run on the card. Omni `6e2738cb` pins both.
@@ -1656,6 +1655,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
       ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
       and the full model on `gfx1036`.
+      **2026-12-26:** OmniAccelerANT's package passed its check on the RX 9070 XT under WSL with that library.
+      `gpu_hand_run.py` does the same steps ([how](docs/gpu-hand-receipts.md#under-wsl)), but has not run on a card yet.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
@@ -2499,7 +2500,7 @@ uses today. All numbers are from the owner's board:
 
 - [ ] **CON145 — `cxxbridge` in the Linux and Windows images** [S, ★★]. Found 2026-10-21 with
       BeschleunigerBallett 7f54642c, whose configure ran an unpinned `cargo install cxxbridge-cmd` at build time.
-      `CXXBRIDGE_CMD_VERSION=1.0.205` matches OxidANT's lock; the two must match. **Windows:** `:winamd64`, `:winarm64`,
+      `CXXBRIDGE_CMD_VERSION` follows the `cxx` in OxidANT's lock (`spec_cxxbridge`). **Windows:** `:winamd64`, `:winarm64`,
       `:winamd64-nvidia` and `:winamd64-rocm` of 2026-10-28/29 carry that ARG in their history, and
       `Test-Container.ps1:455` asserts the binary. **BB deleted that helper on 2026-11-19:** nothing read its result, and
       Corrosion takes a `cxxbridge` at the lock's `cxx` version or builds exactly that one. Left:
@@ -3515,6 +3516,11 @@ Waiting for upstream:
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
+- [ ] **CON376 — the build writes the crate list of GStreamer's Rust plugins** [M, ★]. The license catalogue keeps
+      that list by hand. `stage-cargo-licenses.py` cannot write it yet: it refuses the 29 crates from git, whose license
+      files are symlinks (a Windows checkout may turn them into files that hold only a path), and crates without a text.
+      Linux builds the two plugins with Meson's features, Windows with Cargo's defaults, so each needs its own list.
+      Try it inside an image build first, because a refusal there stops the media stage.
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
@@ -3526,6 +3532,7 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
       other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
       exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-12-26:** FreeType is used under the FreeType License, libnice under LGPL-2.1.
       **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
       texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
       MSVC runtime still needs someone who can judge it; until then the question stays open here.
