@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — Renovate moves its pull requests at night only
+
+- The shared preset sets `updateNotScheduled` to false, and submodule digests move between 1 and 5 am UTC. Before, every
+  push to develop rebased the open hub pin pull request of each repository and started its workflows again.
+
 ## 2026-12-25 — The workflow lint sees more ways to make a release by hand
 
 - The rule `gpu-packages` also finds `gh release` with more blanks or with an option before `create`, and a `gh api` call

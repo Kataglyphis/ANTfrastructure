@@ -82,10 +82,18 @@
  {
   "id": "renovate.submodule-group-daily",
   "target": "default.json",
-  "find": "      \"groupName\": \"submodule digests\",\n      \"schedule\": [\"before 6am\"]",
+  "find": "      \"groupName\": \"submodule digests\",\n      \"schedule\": [\"after 1am and before 5am\"]",
   "replace": "      \"groupName\": \"submodule digests\"",
   "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
   "why": "the grouped digests then wait on the three-day schedule instead of moving daily"
+ },
+ {
+  "id": "renovate.no-update-outside-the-schedule",
+  "target": "default.json",
+  "find": "  \"updateNotScheduled\": false,\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "Renovate then rebases the hub pin's pull request after every push to develop, and each rebase starts all workflows"
  },
  {
   "id": "renovate.submodule-group-third-party-only",
