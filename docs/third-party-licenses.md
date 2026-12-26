@@ -28,7 +28,7 @@ refreshed; linked destinations and linked output files refuse.
 builder's existing checksum and optional signature verification. The source archive
 is not shipped by this step. Keep corresponding sources separately.
 
-This stages two original texts, not the licences of everything GCC links. Consumers must
+This stages two texts only. Consumers must
 still carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
@@ -49,8 +49,8 @@ actual checkout, matching release tag and unchanged original notice bytes. Any
 other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
-commit and the tracked `source.patch`. Reviewed original context files remain
-separate from `working-context/`, which retains the actual build's wrap/manifests.
+commit and the tracked `source.patch`. Original context files stay
+apart from `working-context/`, the build's wrap and manifests.
 Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
 The record verifies no signature, holds no complete corresponding source and maps no
@@ -94,9 +94,9 @@ and the record itself with the finished artifact. Supply `--originals DIR` and
 `--prefix INSTALLED/ORIGINALS/PATH`; `--appimage-arch ARCH` uses the shared native
 extractor without 7-Zip. The generic byte reader handles directory, TAR, DEB,
 ZIP/MSIX/wheel, MSI and Flatpak inputs; Flatpak shares the licence reader's private
-OSTree import/checkout and requires both existing host tools. Import is not install.
+OSTree import/checkout and requires both existing host tools.
 
-The generic byte reader still rejects empty source files by default. Its explicit
+The generic byte reader rejects empty source files by default. Its explicit
 `--allow-empty EXACT_MEMBER` applies only to selected exact names; duplicate or
 unselected allowances refuse. The native binary AppImage wrapper accepts the
 prefix option `--allow-empty-source` for its one selected member. The source-original
