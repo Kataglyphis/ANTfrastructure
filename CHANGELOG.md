@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — The WebDAV downloader takes the current client
+
+- `WEBDAVCLIENT_REF` is `4d9f0473`, the head of WebDavClient's `develop`. An install no longer brings NumPy and Cython.
+- The client refuses four more names that Windows reserves: `CONIN$`, `CONOUT$`, `COM0` and `LPT0`.
+
 ## 2026-12-26 — A crate policy can belong to another folder
 
 - `stage-cargo-licenses.py --policy-root DIR` reads the policy's `workspace` texts from `DIR`, by default from the workspace.
