@@ -4,7 +4,7 @@
   "target": "windows/scripts/host/Add-SshHostKey.ps1",
   "find": "if ($line -notmatch '",
   "replace": "if ($false -and $line -notmatch '",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SshHostKey.Tests.ps1 -ResultFile logs/code-quality/ssh-host-key-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.SshHostKey.Tests.ps1",
   "why": "a quote in the key line would end the string of the remote command"
  },
  {
@@ -12,7 +12,7 @@
   "target": "windows/scripts/host/Add-SshHostKey.ps1",
   "find": "/inheritance:r /grant",
   "replace": "/grant",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.SshHostKey.Tests.ps1 -ResultFile logs/code-quality/ssh-host-key-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.SshHostKey.Tests.ps1",
   "why": "sshd ignores the administrators key file while other accounts may write it"
  }
 ]

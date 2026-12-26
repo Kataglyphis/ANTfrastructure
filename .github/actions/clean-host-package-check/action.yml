@@ -6,7 +6,8 @@ description: >-
   show a missing one (2026-10-16: AccelerANTgine 0.0.1's packages needed
   GCC 16.2's libstdc++ and ONNX Runtime and carried neither). Run it on
   `ubuntu-26.04` / `ubuntu-26.04-arm`, the image's own base. Every ELF the
-  package installs must resolve; each command runs with LD_BIND_NOW=1.
+  package installs must resolve; each command runs with LD_BIND_NOW=1 and
+  finds this hub at ANTFRASTRUCTURE_DIR.
 
 inputs:
   artifact:

@@ -22,6 +22,8 @@ windows/scripts/** -text
 windows/downloads/** -text
 # Both image lanes mount it, and bash reads its pins: the stored LF bytes, never CRLF.
 shared/upstream/llguidance/** -text
+# The catalogue pins the hash of each upstream license text.
+shared/licenses/** -text
 
 # Extensionless bash entry points; same reason as *.sh.
 linux/host-config/git-hooks/* text eol=lf

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-variants-bash-own-tree",
+  "target": "linux/scripts/lib/gpu-variants.sh",
+  "find": "\"$(dirname \"${BASH_SOURCE[0]}\")/../../../shared/python/gpu_variants.py\"",
+  "replace": "\"shared/python/gpu_variants.py\"",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "a repository calls it from its own root, where the hub's shared/ is not"
+ }
+]

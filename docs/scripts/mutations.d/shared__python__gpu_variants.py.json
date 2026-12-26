@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.gpu-variants-unknown-name",
+  "target": "shared/python/gpu_variants.py",
+  "find": "    if name not in known:\n",
+  "replace": "    if not known:\n",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "a misspelt variant must say which ones there are"
+ },
+ {
+  "id": "packaging.gpu-variants-schema",
+  "target": "shared/python/gpu_variants.py",
+  "find": "type(data[\"schema_version\"]) is not int or data[\"schema_version\"] != 1:",
+  "replace": "data[\"schema_version\"] < 1:",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "a reader of version 1 must not guess what a later version means"
+ },
+ {
+  "id": "packaging.gpu-variants-double-row",
+  "target": "shared/python/gpu_variants.py",
+  "find": "    if len(known) != len(rows):\n",
+  "replace": "    if not known:\n",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "the last of two rows would win here, while the PowerShell reader refuses the table"
+ },
+ {
+  "id": "packaging.gpu-variants-facts",
+  "target": "shared/python/gpu_variants.py",
+  "find": "    if not rows or not all(isinstance(fact, str) and fact for row in rows for fact in row):\n",
+  "replace": "    if rows is None:\n",
+  "test": "bash linux/scripts/tests/test-gpu-variants-contract.sh",
+  "why": "an empty provider would reach a build, which then falls back to the CPU"
+ }
+]

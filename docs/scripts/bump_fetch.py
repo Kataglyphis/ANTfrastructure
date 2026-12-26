@@ -7,12 +7,17 @@ import json
 import os
 import re
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "linux/scripts/01-core"))
+import registry_client
 
 UA = {"User-Agent": "kataglyphis-bump-versions"}
 
@@ -63,15 +68,6 @@ def http_text(url: str) -> str:
 def http_bytes(url: str) -> bytes:
     with bv._urlopen(urllib.request.Request(url, headers=bv._headers(url)), 60) as r:
         return r.read()
-
-
-def http_header(url: str, header: str, accept: str, auth: str | None = None) -> str:
-    extra = {"Accept": accept}
-    if auth:
-        extra["Authorization"] = auth
-    req = urllib.request.Request(url, headers=bv._headers(url, extra), method="HEAD")
-    with bv._urlopen(req, 60) as r:
-        return r.headers.get(header, "")
 
 
 def url_present(url: str, ranged_get: bool = False) -> bool:
@@ -209,24 +205,8 @@ def asset_sha256(repo: str, tag: str, asset: str, sums: tuple[str, ...] = ()) ->
     return bv.sha256_of_url(base + asset)
 
 
-def dockerhub_manifest_digest(repo: str, tag: str) -> str:
-    tok = bv.http_json(
-        f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull"
-    )["token"]
-    return bv.http_header(
-        f"https://registry-1.docker.io/v2/{repo}/manifests/{tag}",
-        "Docker-Content-Digest",
-        "application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.index.v1+json",
-        auth=f"Bearer {tok}",
-    )
-
-
-def mcr_manifest_digest(repo: str, tag: str) -> str:
-    return bv.http_header(
-        f"https://mcr.microsoft.com/v2/{repo}/manifests/{tag}",
-        "Docker-Content-Digest",
-        "application/vnd.docker.distribution.manifest.list.v2+json",
-    )
+def manifest_digest(ref: str) -> str:
+    return registry_client.manifest(ref)[0]
 
 
 def nvidia_redist_latest(product: str) -> str:

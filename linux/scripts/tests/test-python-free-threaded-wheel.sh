@@ -72,12 +72,13 @@ _pyproject() {
   joined="$(printf '%s, ' "$@")"
   printf '[project]\nname = "fixture_app"\nclassifiers = [%s]\n' "${joined%, }" > "${WS}/pyproject.toml"
 }
+DRIVER_ARGS=(3.14)
 # _run [VAR=value...]: the driver on a bare PATH, so a host auditwheel cannot stand in for the fixture's.
 _run() {
   : > "${CALLS}"
   rm -rf "${WS}/dist" "${WS}/build" "${WS}/.venv_packaging_binaries"
   env CALLS="${CALLS}" FIXTURE_WS="${WS}" FAKE_BIN="${BIN}" PATH="${BIN}:/usr/bin:/bin" "$@" \
-    bash "${TREE}/02-toolchain/python/ci_packaging.sh" 3.14 > "${OUT}" 2>&1
+    bash "${TREE}/02-toolchain/python/ci_packaging.sh" "${DRIVER_ARGS[@]}" > "${OUT}" 2>&1
 }
 _dist() { (cd "${WS}/dist" 2>/dev/null && LC_ALL=C ls -1 -- *.whl 2>/dev/null) | tr '\n' ' '; }
 
@@ -96,6 +97,23 @@ t_assert_ok test ! -e "${WS}/.venv_packaging_free_threaded"
 
 t_case "both GIL builds ask uv for +gil, since uv build never looks at the venv"
 t_assert_eq "2" "$(grep -c '^uv build --python 3.14+gil$' "${CALLS}")"
+
+t_case "--binary-wheel-source checkout builds the two binary wheels from the checkout, the pure one from the sdist"
+_ft_build="uv build --python ${BIN}/python3.14t --out-dir ${WS}/build/free-threaded-dist"
+t_assert_eq "1" "$(grep -cxF "${_ft_build}" "${CALLS}")" "without the option every wheel comes from the sdist"
+DRIVER_ARGS=(3.14 --binary-wheel-source checkout)
+t_assert_ok _run
+t_assert_eq $'uv build --python 3.14+gil\nuv build --python 3.14+gil --sdist --wheel\n'"${_ft_build} --sdist --wheel" "$(grep '^uv build' "${CALLS}")"
+# The consumers' workflow passes an empty version for the pin.
+DRIVER_ARGS=("" --binary-wheel-source checkout)
+t_assert_ok _run PYTHON_VERSION=3.14
+t_assert_contains "$(cat "${CALLS}")" "uv build --python 3.14+gil --sdist --wheel"
+DRIVER_ARGS=(3.14 --binary-wheel-source tree)
+t_assert_fails _run
+t_assert_contains "$(cat "${OUT}")" "--binary-wheel-source must be sdist or checkout, not 'tree'"
+DRIVER_ARGS=(3.14 --binary-wheel-source)
+t_assert_fails _run
+DRIVER_ARGS=(3.14)
 
 t_case "the packaging venv's auditwheel repairs when PATH has none"
 t_assert_ok _run

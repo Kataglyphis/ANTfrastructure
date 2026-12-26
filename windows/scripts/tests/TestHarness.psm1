@@ -223,6 +223,21 @@ function Get-TestJsonFile {
     return (Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json)
 }
 
+# deps.json, where a row that names a component takes its spdx id from the licence catalogue, as docs/scripts/deps_table.py does.
+function Get-TestDependencyRegister {
+    param([Parameter(Mandatory)][string]$Root)
+    $licenses = @{}
+    foreach ($component in (Get-TestJsonFile -Path (Join-Path $Root 'shared\licenses\native-components.json')).components) {
+        $licenses[$component.id] = $component.spdx
+    }
+    $register = Get-TestJsonFile -Path (Join-Path $Root 'docs\deps\deps.json')
+    foreach ($entry in @($register.sections.subsections.entries | Where-Object { $_.PSObject.Properties['component'] })) {
+        if (-not $licenses.ContainsKey($entry.component)) { throw "deps.json row '$($entry.name)': no component '$($entry.component)' in the catalogue" }
+        $entry | Add-Member -NotePropertyName spdx -NotePropertyValue $licenses[$entry.component]
+    }
+    return $register
+}
+
 function Get-TestDockerfileStages {
     param([Parameter(Mandatory)][string]$Text, [switch]$JoinContinuations, [switch]$IgnoreComments,
         [switch]$TrimLines, [switch]$StrictFromHeader)
@@ -285,7 +300,7 @@ function Invoke-InTestScriptDir {
 
 Export-ModuleMember -Function Invoke-InTestScriptDir
 
-Export-ModuleMember -Function Get-TestFileTreeEntry, Write-TestFileTree, Get-TestOrdinalListing, Get-TestJsonFile, Get-TestDockerfileStages, Get-TestDockerfileStagesFromPath, Get-TestDockerfileStageFacts
+Export-ModuleMember -Function Get-TestFileTreeEntry, Write-TestFileTree, Get-TestOrdinalListing, Get-TestJsonFile, Get-TestDependencyRegister, Get-TestDockerfileStages, Get-TestDockerfileStagesFromPath, Get-TestDockerfileStageFacts
 
 function New-TestBatchTool {
     param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$Name,

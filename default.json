@@ -4,12 +4,14 @@
     "Kataglyphis shared Renovate preset. Adopt with: { \"extends\": [\"github>Kataglyphis/ANTfrastructure\"] }",
     "It lives at the repository ROOT as default.json because that is the only filename `github>Kataglyphis/ANTfrastructure` resolves to (a preset under .github/ would need the explicit `github>Kataglyphis/ANTfrastructure:<name>` form).",
     "Renovate reads it from ANTfrastructure's DEFAULT BRANCH, including for ANTfrastructure itself, so a change here only reaches any consumer - or the hub - once it is merged.",
+    "updateNotScheduled false: an open pull request moves only inside its schedule. Renovate otherwise rebases one that merges itself after every push to develop, and each rebase starts all its workflows (owner, 2026-12-26). See docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request",
     "cloneSubmodules: a lock that takes a package by path from a submodule (the hub's docs/uv.lock, a consumer's pubspec.lock or firmware Cargo.lock) cannot be refreshed without that submodule in Renovate's clone, so every repo clones its submodules (owner decision, over the cost of cloning large ones).",
     "This preset replaced the consumers' Dependabot configs (Dependabot is off family-wide, owner 2026-10-20); it is a preset rather than copies because the git-submodules line below is the part everyone forgets."
   ],
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "dependencyDashboard": true,
   "schedule": ["every 3 days"],
+  "updateNotScheduled": false,
   "labels": ["dependencies"],
   "cloneSubmodules": true,
   "vulnerabilityAlerts": {
@@ -69,7 +71,7 @@
       "matchDepNames": ["third_party/**"],
       "matchPackageNames": ["!/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
       "groupName": "submodule digests",
-      "schedule": ["before 6am"]
+      "schedule": ["after 1am and before 5am"]
     },
     {
       "description": [
@@ -78,7 +80,7 @@
       ],
       "matchManagers": ["git-submodules"],
       "matchPackageNames": ["/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
-      "schedule": ["before 6am"],
+      "schedule": ["after 1am and before 5am"],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true

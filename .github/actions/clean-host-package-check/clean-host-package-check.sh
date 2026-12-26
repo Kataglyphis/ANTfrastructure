@@ -3,6 +3,8 @@
 set -euo pipefail
 
 dir="${PACKAGES_DIR:?}"
+# The checks of this hub, for the commands: a clean-host job checks out no submodule.
+hub="${ANTFRASTRUCTURE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 failures=0
 
 # A glob matching two packages would test one of them silently, so exactly one is required.
@@ -58,7 +60,7 @@ scan_elves() {
 run() {
   printf '+ %s\n' "$1"
   # LD_BIND_NOW: an undefined symbol fails at start, not on the first call that needs it.
-  if ! (cd "${2:-.}" && LD_BIND_NOW=1 bash -c "$1"); then
+  if ! (cd "${2:-.}" && LD_BIND_NOW=1 ANTFRASTRUCTURE_DIR="${hub}" bash -c "$1"); then
     printf '::error::%s failed on a clean host\n' "$1"
     failures=$((failures + 1))
   fi

@@ -12,6 +12,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Generator
 from pathlib import Path
@@ -93,6 +94,8 @@ def download(url: str, part: Path, offline_hint: Path) -> None:
             ):
                 shutil.copyfileobj(response, out, CHUNK)
         except OSError as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
             if attempt == attempts:
                 raise FetchError(f"download failed: {url}: {exc}; offline, put the file at {offline_hint}") from exc
             time.sleep(RETRY_DELAY_SECONDS * attempt)
@@ -208,8 +211,21 @@ def cache_lock(cache: Path) -> Generator[None, None, None]:
         yield
 
 
-def fetch(lock: Path, dest: Path, cache: Path, archives: bool, only: list[str]) -> int:
-    """Every row of the lock (or of --only) into dest; returns how many it had to write."""
+def locked_names(lock: Path, archives: bool, suffix: str, first: bool) -> list[str]:
+    """The names the lock pins, an archive as its <name>; with a suffix the one ending in it, or the first of several."""
+    names = [archive_name(name) if archives else name for _, name, _ in read_lock(lock)]
+    if not names:
+        raise FetchError(f"{lock} pins no file")
+    if not suffix:
+        return names
+    found = [name for name in names if name.endswith(suffix)]
+    if not found or (len(found) > 1 and not first):
+        raise FetchError(f"{lock} pins {len(found)} file(s) ending in {suffix}, not one")
+    return found[:1]
+
+
+def fetch(lock: Path, dest: Path, cache: Path, archives: bool, only: list[str], skip_suffix: str = "") -> int:
+    """Every row of the lock (or of --only, else without --skip-suffix) into dest; returns how many it had to write."""
     rows = read_lock(lock)
     names = {(archive_name(name) if archives else name): (sha, name, url) for sha, name, url in rows}
     missing = [name for name in only if name not in names]
@@ -220,7 +236,7 @@ def fetch(lock: Path, dest: Path, cache: Path, archives: bool, only: list[str]) 
     written = 0
     with cache_lock(cache):
         for key, (sha, name, url) in names.items():
-            if only and key not in only:
+            if (key not in only) if only else (skip_suffix and key.endswith(skip_suffix)):
                 continue
             target = dest / key
             if (up_to_date(target, sha) if archives else matches(target, sha)):
@@ -244,14 +260,25 @@ def main(argv: list[str] | None = None) -> int:
                         help="each file is an archive unpacking to <name>/, stamped with its sha256 and file count")
     parser.add_argument("--only", action="append", default=[], metavar="NAME",
                         help="fetch only this file (an archive: its <name>); repeatable")
+    parser.add_argument("--skip-suffix", default="", metavar="END",
+                        help="leave out the names that end so, unless --only names them; write --skip-suffix=-dml")
+    parser.add_argument("--list", action="store_true", help="print the names the lock pins, one per line, and fetch nothing")
+    parser.add_argument("--suffix", default="", metavar="END", help="with --list: the one name that ends so; none or several fail")
+    parser.add_argument("--first", action="store_true", help="with --suffix: the first of several")
     parser.add_argument("--cache", type=Path, help="default: $KATAGLYPHIS_MODEL_CACHE, or $KATAGLYPHIS_ASSET_CACHE with --extract")
     args = parser.parse_args(argv)
+    if (args.suffix and not args.list) or (args.first and not args.suffix):
+        parser.error("--suffix needs --list, and --first needs --suffix")
     if not args.lock.is_file():
         sys.stderr.write(f"no lock file {args.lock}\n")
         return 2
     dest = args.dest if args.dest is not None else args.lock.parent
     try:
-        fetch(args.lock, dest, args.cache or default_cache(args.extract), args.extract, args.only)
+        if args.list:
+            # Bytes, because Windows' text output would end each name in a carriage return.
+            sys.stdout.buffer.write("".join(f"{name}\n" for name in locked_names(args.lock, args.extract, args.suffix, args.first)).encode())
+            return 0
+        fetch(args.lock, dest, args.cache or default_cache(args.extract), args.extract, args.only, args.skip_suffix)
     except FetchError as exc:
         sys.stderr.write(f"{exc}\n")
         return 1

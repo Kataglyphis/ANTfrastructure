@@ -835,9 +835,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       runs and its sysconfig `AR` exists. Left:
       1. `:latest-rocm` `05518138…` is on 3.15.0: OrchestrANT run 41491524238's x64 job pulled that digest and installed
          `onnxruntime_migraphx-1.31.0-cp315` with `ORT-CENSUS PASS`. Left: relocation. That job still takes the standalone
-         Python (OrchestrANT `linux-gpu-inventory.yml:115`); prove the image's interpreter relocates by the normal consumer
-         bundle path, and recheck OrchestrANT's notice inventory against its native closure. Do not suppress the notice
-         check. That job turns the free-threaded wheel off, so it does not read the twins.
+         Python (`app-python-runtime` in OrchestrANT's `linux-gpu-inventory.yml`); prove the image's interpreter
+         relocates by the normal consumer bundle path, and recheck OrchestrANT's notice inventory against its native
+         closure. Do not suppress the notice check. That job turns the free-threaded wheel off, so it does not read the twins.
       2. Retain explicit per-ABI wheel/store verdicts on foreign arches; the x64 consumer runs
          do not prove every arm64/riscv64 wheel or free-threaded leg.
       3. PGO on arm64 needs a native arm64 toolchain build; cross arches currently get LTO alone.
@@ -1637,8 +1637,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `rocr::core::BusyWaitSignal::WaitRelaxed` in `libhsa-runtime64`. `HSA_ENABLE_SDMA=0`, `HSA_ENABLE_INTERRUPT=0`,
       both together, `HSA_ENABLE_PEER_SDMA=0`, `HIP_FORCE_DEV_KERNARG=0`, `DEBUG_HIP_DYNAMIC_QUEUES=0`,
       `GPU_MAX_HW_QUEUES=1` and `HIP_HOST_COHERENT=1` change nothing. Windows driver `32.0.32015.7029`, reached over
-      Remote Desktop. The cause in the driver or `librocdxg` is unknown, and this says nothing about native Linux. So
-      this card cannot prove a Linux AMD package under WSL. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
+      Remote Desktop. OxidANT `921d8e8`, AccelerANTgine `5e89bb7` and OrchestrANT
       `fcb936f` turn the hang into an error after 30 seconds, with one copy in a child process; `auto` in OrchestrANT and
       OxidANT moves on to the CPU. AccelerANTgine and OrchestrANT copy to the selected device index, OxidANT to device 0,
       which is the only index it gives MIGraphX. All three were run on the card. Omni `6e2738cb` pins both.
@@ -1652,6 +1651,8 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
       ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
       and the full model on `gfx1036`.
+      **2026-12-26:** OmniAccelerANT's package passed its check on the RX 9070 XT under WSL with that library.
+      `gpu_hand_run.py` does the same steps ([how](docs/gpu-hand-receipts.md#under-wsl)), but has not run on a card yet.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
@@ -2288,10 +2289,10 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       (f) **NVIDIA.** The contract says the classic CUDA append is gone for C++ and Rust on the new image. The
       published `:latest-nvidia` is `d5d72bea…` (revision `b224ed00`, 2026-11-28), whose ORT builds CUDA as the
       plugin. Owner, 2026-11-12: the consumers move CUDA when that image is published; each has a BACKLOG entry and
-      builds its registration so that CUDA is one more row.
-      (g) **The runner.** Three consumers label the AMD runner `gpu-amd-rocm`, OrchestrANT `gpu-amd-linux-x64`, and
-      `docs/gpu-artifact-receipts.md` (245-246) says no such runner exists: the by-hand run is the acceptance
-      until one does.
+      builds its registration so that CUDA is one more row. OxidANT registers it since its #191. The shared C++ and
+      Rust helpers name it since 2026-12-25, which AccelerANTgine's C++ needs for its own move.
+      (g) **The runner. Settled 2026-12-25:** no repository waits for one. The by-hand run is the acceptance and
+      files a receipt ([how](docs/gpu-hand-receipts.md)).
       (h) **Stale text.** `docs/linux-accelerator-images.md` 322-330 still has the runtime gate checking that ORT
       lists `MIGraphXExecutionProvider` and `TensorrtExecutionProvider`, and its line 189 uses `${ORT_GPU_DIR}`,
       which nothing defines; `docs/consumer-image-contract.md` 1114-1116 points every GPU consumer at
@@ -2495,7 +2496,7 @@ uses today. All numbers are from the owner's board:
 
 - [ ] **CON145 — `cxxbridge` in the Linux and Windows images** [S, ★★]. Found 2026-10-21 with
       BeschleunigerBallett 7f54642c, whose configure ran an unpinned `cargo install cxxbridge-cmd` at build time.
-      `CXXBRIDGE_CMD_VERSION=1.0.205` matches OxidANT's lock; the two must match. **Windows:** `:winamd64`, `:winarm64`,
+      `CXXBRIDGE_CMD_VERSION` follows the `cxx` in OxidANT's lock (`spec_cxxbridge`). **Windows:** `:winamd64`, `:winarm64`,
       `:winamd64-nvidia` and `:winamd64-rocm` of 2026-10-28/29 carry that ARG in their history, and
       `Test-Container.ps1:455` asserts the binary. **BB deleted that helper on 2026-11-19:** nothing read its result, and
       Corrosion takes a `cxxbridge` at the lock's `cxx` version or builds exactly that one. Left:
@@ -3510,6 +3511,11 @@ Waiting for upstream:
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
+- [ ] **CON376 — the build writes the crate list of GStreamer's Rust plugins** [M, ★]. The license catalogue keeps
+      that list by hand. `stage-cargo-licenses.py` cannot write it yet: it refuses the 29 crates from git, whose license
+      files are symlinks (a Windows checkout may turn them into files that hold only a path), and crates without a text.
+      Linux builds the two plugins with Meson's features, Windows with Cargo's defaults, so each needs its own list.
+      Try it inside an image build first, because a refusal there stops the media stage.
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
@@ -3521,6 +3527,7 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
       other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
       exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-12-26:** FreeType is used under the FreeType License, libnice under LGPL-2.1.
       **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
       texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
       MSVC runtime still needs someone who can judge it; until then the question stays open here.

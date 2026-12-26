@@ -78,5 +78,13 @@
   "replace": "        parser.exit(0, f\"Windows detector parity failed: {error}\\n\")",
   "test": "bash linux/scripts/tests/test-detector-parity.sh",
   "why": "The lanes read only the exit code."
+ },
+ {
+  "id": "packaging.detector-parity-hand-evidence",
+  "target": "shared/python/check_detector_parity.py",
+  "find": " or os.environ.get(\"GPU_EVIDENCE_DIR\")",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-detector-parity.sh",
+  "why": "a run by hand would leave its detections in the temporary folder instead of the evidence"
  }
 ]

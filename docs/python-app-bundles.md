@@ -53,12 +53,11 @@ When `icon` is set, the Windows builder compiles it once and links the resource
 into each launcher; an omitted icon retains the old behavior. `WindowsIcon.Common`
 imports `WindowsMsix.Common` and its `WindowsScripts.Shared` companion to decode
 the PNG and reject corrupt or fully transparent images.
-A `data` row copies one file `from` → `to`; a `lock` row copies a `sha256 file url` lock and
-every file it names from the lock's directory into the `to` directory, so the bundled model's
-file name has one owner and the app reads it from the shipped lock. An empty lock, a row naming
-a path or a named file the checkout lacks fails the build. Linux runs the rows through
-`06-packaging/python-app-data.py` (`test-python-app-data.sh`), Windows through
-`New-PythonAppBundle.ps1` (`PythonApp.BundleLockData.Tests.ps1`).
+A `data` row copies one file `from` → `to`. A `lock` row copies a `sha256 file url` lock and every file it
+names into `to`, so the app reads the model's file name from the shipped lock. An empty lock, a row naming
+a path or a missing file fails the build. A `catalogue` row copies the license texts of a native inventory's
+components into `to` ([the shared catalogue](native-license-catalogue.md#take-a-component)). Linux runs the
+rows through `python-app-data.py`, Windows through `New-PythonAppBundle.ps1`.
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
 An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
@@ -426,8 +425,8 @@ libxext6`. GLib, ICE, SM and X11 now travel in the bundle
 
 ## GStreamer
 
-A package's GStreamer is the image's and loads from the package alone; the rule and the four
-variables that enforce it are
+A package's GStreamer is the image's and loads from the package alone; the rule and the five
+settings that enforce it are
 [`linux-build-basics.md` § GStreamer loads from the package alone](linux-build-basics.md#gstreamer-loads-from-the-package-alone).
 An app that starts GStreamer names what it needs in `app.json`:
 

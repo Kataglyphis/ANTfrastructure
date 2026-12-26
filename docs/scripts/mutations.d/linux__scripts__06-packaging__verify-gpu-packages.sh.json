@@ -32,14 +32,6 @@
   "why": "a caller that refuses linked libraries must get that rule"
  },
  {
-  "id": "packaging.gpu-packages-plugin-core",
-  "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
-  "find": "kind=migraphx cores+=(\"${ORT_PLUGIN_CORE}\")",
-  "replace": "kind=migraphx",
-  "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
-  "why": "AMD's plugin module loads libonnxruntime.so.1 whatever the program itself loads"
- },
- {
   "id": "packaging.gpu-packages-core-name",
   "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
   "find": "ort_core_name \"$2\" || usage; cores+=(\"$2\")",
@@ -112,11 +104,11 @@
   "why": "with two top directories the check could grade the wrong one"
  },
  {
-  "id": "packaging.gpu-packages-amd-architecture",
+  "id": "packaging.gpu-packages-plugin-core",
   "target": "linux/scripts/06-packaging/verify-gpu-packages.sh",
-  "find": "  amd:amd64) kind=migraphx",
-  "replace": "  amd:*) kind=migraphx",
+  "find": "  cores+=(\"${ORT_PLUGIN_CORE}\")\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-verify-gpu-packages.sh",
-  "why": "no image builds AMD packages for arm64, so such a candidate is a mistake"
+  "why": "AMD's plugin module loads libonnxruntime.so.1 whatever the program itself loads"
  }
 ]

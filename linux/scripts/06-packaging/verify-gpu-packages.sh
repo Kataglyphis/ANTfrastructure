@@ -6,6 +6,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${here}/../01-core/platform.sh"
 # shellcheck source=linux/scripts/lib/gpu-profile-env.sh
 source "${here}/../lib/gpu-profile-env.sh"
+# shellcheck source=linux/scripts/lib/gpu-variants.sh
+source "${here}/../lib/gpu-variants.sh"
 # shellcheck source=linux/scripts/06-packaging/ort-runtime-bundle.sh
 source "${here}/ort-runtime-bundle.sh"
 # shellcheck source=linux/scripts/06-packaging/ort-package-proof.sh
@@ -50,11 +52,11 @@ done
 vendor="$1" arch="$(arch_normalize "$2")"
 shift 2
 [[ ${#cores[@]} -gt 0 ]] || cores=(libonnxruntime.so.1)
-case "${vendor}:${arch}" in
-  nvidia:amd64 | nvidia:arm64) kind=cuda ;;
-  amd:amd64) kind=migraphx cores+=("${ORT_PLUGIN_CORE}"); [[ -n "${plugin_notices}" ]] || usage ;;
-  *) printf 'No GPU packages for %s on %s\n' "${vendor}" "${arch}" >&2; exit 2 ;;
-esac
+kind="$(gpu_variant_fact "linux-${vendor}-${arch/#amd64/x64}" provider)" || exit 2
+if [[ "${kind}" == migraphx ]]; then
+  cores+=("${ORT_PLUGIN_CORE}")
+  [[ -n "${plugin_notices}" ]] || usage
+fi
 
 # Usage: application_dir DIR; prints where the open package keeps the application.
 application_dir() {
