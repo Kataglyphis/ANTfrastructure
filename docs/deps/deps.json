@@ -1973,7 +1973,7 @@
       ]
     },
     {
-      "title": "Host Build Infrastructure (runs on the build host, not inside any image)",
+      "title": "Host Build Infrastructure (runs on the build host)",
       "subsections": [
         {
           "title": "Container Engines & Builders",
@@ -2038,6 +2038,19 @@
               "url": "https://github.com/astral-sh/ty",
               "license": "MIT",
               "spdx": "MIT"
+            },
+            {
+              "name": "gersemi",
+              "var": null,
+              "version_fixed": "locked in quality/gersemi/uv.lock",
+              "url": "https://github.com/BlankSpruce/gersemi",
+              "license": "MPL 2.0",
+              "spdx": "MPL-2.0",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/BlankSpruce/gersemi",
+                "ref": "locked in quality/gersemi/uv.lock"
+              }
             },
             {
               "name": "markdown-it-py (quality analysis)",

@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Shared tool configuration
 
-Canonical `.clang-format`, `.clang-tidy`, `.cmake-format.yaml`, `gcovr.cfg` and
+Canonical `.clang-format`, `.clang-tidy`, `.gersemirc`, `gcovr.cfg` and
 `.pre-commit-config.yaml` for Kataglyphis C++ projects, the bootstrap templates in
 `shared/windows/templates/` and `shared/linux/templates/`, and a few files that are
 read in place. `shared-assets.manifest` next to this file lists the copied ones; a
@@ -38,14 +38,9 @@ VS Code, clangd and every IDE format-on-save look for `.clang-format` in the
 tree. Dropping the local copy would silently stop formatting in the editor while
 CI kept passing, which is worse than the duplication.
 
-`.cmake-format.yaml` is not even reachable by an explicit path today: both
-runners hard-code the consumer-root name. `code-quality.sh` defaults
-`CODE_QUALITY_CMAKE_FORMAT_CONFIG` to a bare `.cmake-format.yaml` resolved
-against the search root, and `WindowsFormatting.Common.psm1` builds it as
-`Join-Path $WorkspacePath '.cmake-format.yaml'`. Remove the consumer's copy and
-`cmake-format` silently falls back to its built-in defaults — 80-column instead
-of 120, no `additional_commands` — reformatting every `CMakeLists.txt` it
-touches without one error message.
+`.gersemirc` is found the same way by an editor. The runners fail without it, because gersemi's default
+is 80 columns. `code_quality_run_gersemi` reads it in the current folder, `Invoke-CmakeFormatStep` in the
+workspace.
 
 So those copies stay, and a gate finds every drift:
 
@@ -98,12 +93,29 @@ metadata stay local. Its checks are `linux/scripts/tests/test-wheel-rewrite.sh`.
 Edit it here, then run `-Write` in each consumer and commit both. Editing a
 consumer's copy directly is what the check exists to catch.
 
-That includes this repository. Its own root `.cmake-format.yaml` is a consumer copy,
+That includes this repository. Its own root `.gersemirc` is a consumer copy,
 because its runners resolve the config at the repo root, like every consumer's.
 Refresh it with the same `-Write` run. `linux/scripts/preflight.sh` (slug `shared-config`) goes red when it drifts
 from — or goes missing against — the canonical file here. It declares what it
 takes the same way every consumer does, in the root
 `.antfrastructure-shared.manifest`.
+
+## From cmake-format to gersemi
+
+Until a consumer moves, a new hub pin changes nothing. `code_quality_gate_cmake_format` and
+`Invoke-CmakeFormatStep` run the old tool where `.cmake-format.yaml` exists and `.gersemirc` does not.
+To move:
+
+1. In `.antfrastructure-shared.manifest`, write `gersemi` for `cmake-format`. Delete
+   `.cmake-format.yaml` and sync with `--write`.
+2. In the scripts, check with `code_quality_gate_cmake_format`, and rewrite with `code_quality_run_gersemi`
+   after `code_quality_ensure_gersemi`. On Windows, call `Invoke-CmakeFormatStep` with `quality/gersemi` as
+   `-UvProjectPath`. Then search for `cmake-format` in tool checks, error texts, test stubs, the
+   pre-commit hook, `pyproject.toml` and `uv.lock`.
+3. Reformat the CMake files, and fix each test and mutation recipe that searches their text.
+
+A row leaves `shared-assets.manifest` only when no consumer's manifest names its id. The
+[consumer inventory](../../docs/consumer-inventory.md) does not count those rows, so search.
 
 ## MISSING is not DRIFTED
 
@@ -158,7 +170,7 @@ declaration is the record of the exception, and it lives in the consumer next to
 the files it describes rather than in a flag inside somebody's CI YAML.
 
 A boundary case first: **OrchestrANT takes none of the five configs.** It is
-Python-only, so the clang tools, `cmake-format` and `gcovr` have nothing to read. Its
+Python-only, so the clang tools, `gersemi` and `gcovr` have nothing to read. Its
 `.pre-commit-config.yaml` is its own ruff configuration, not a divergent copy
 of the canonical C++ one. Its manifest names none of the five, so nothing looks at
 its ruff file.

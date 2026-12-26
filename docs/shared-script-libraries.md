@@ -2461,7 +2461,7 @@ or container execution.
 coverage callers retain argument order, duplicate values and whitespace inside
 arguments. Empty values remain omitted; gcovr excludes keep their per-value
 prefix. Copied libraries carry this companion alongside their existing logging
-and tool-check dependencies. The CMake-format fixture explicitly copies it;
+and tool-check dependencies. The preflight gate fixture copies it;
 repository and submodule consumers already resolve the complete library tree.
 
 `01-core/lint-root.sh` shares scope initialization and root publication without

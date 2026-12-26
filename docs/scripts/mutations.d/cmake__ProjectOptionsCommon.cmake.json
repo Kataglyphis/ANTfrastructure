@@ -26,8 +26,8 @@
  {
   "id": "cmake-options.modules-requirement-dropped",
   "target": "cmake/ProjectOptionsCommon.cmake",
-  "find": "  if(NOT myproject_CPP_MODULES_SUPPORTED)\n    message(FATAL_ERROR",
-  "replace": "  if(FALSE)\n    message(FATAL_ERROR",
+  "find": "  if(NOT myproject_CPP_MODULES_SUPPORTED)\n    message(\n      FATAL_ERROR",
+  "replace": "  if(FALSE)\n    message(\n      FATAL_ERROR",
   "test": "bash linux/scripts/tests/test-cmake-project-options.sh",
   "why": "an old compiler would fail deep in the build instead of at the configure"
  }

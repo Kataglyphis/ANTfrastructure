@@ -1,24 +1,14 @@
 include(CMakeParseArguments)
 
 function(kataglyphis_collect_module_interfaces out_var base_dir)
-  string(
-    REGEX
-    REPLACE "/+$"
-            ""
-            base_dir
-            "${base_dir}")
-  file(
-    GLOB_RECURSE _module_interface_relative_files
-    RELATIVE "${base_dir}"
-    "${base_dir}/*.ixx")
+  string(REGEX REPLACE "/+$" "" base_dir "${base_dir}")
+  file(GLOB_RECURSE _module_interface_relative_files RELATIVE "${base_dir}" "${base_dir}/*.ixx")
   list(SORT _module_interface_relative_files)
 
   set(_module_interface_files "${_module_interface_relative_files}")
   list(TRANSFORM _module_interface_files PREPEND "${base_dir}/")
 
-  set(${out_var}
-      "${_module_interface_files}"
-      PARENT_SCOPE)
+  set(${out_var} "${_module_interface_files}" PARENT_SCOPE)
 endfunction()
 
 function(kataglyphis_set_module_scan target)
@@ -26,14 +16,8 @@ function(kataglyphis_set_module_scan target)
 endfunction()
 
 function(kataglyphis_join_list out_var glue)
-  string(
-    REPLACE ";"
-            "${glue}"
-            _joined_value
-            "${ARGN}")
-  set(${out_var}
-      "${_joined_value}"
-      PARENT_SCOPE)
+  string(REPLACE ";" "${glue}" _joined_value "${ARGN}")
+  set(${out_var} "${_joined_value}" PARENT_SCOPE)
 endfunction()
 
 macro(kataglyphis_append_prefixed_files list_var prefix)
@@ -49,21 +33,18 @@ endmacro()
 
 function(kataglyphis_apply_runtime_compile_definitions target)
   set(options)
-  set(oneValueArgs
-      RESOURCE_PATH_NON_MSVC
-      RESOURCE_PATH_MSVC
-      INCLUDE_PATH_NON_MSVC
-      INCLUDE_PATH_MSVC
-      IMGUI_FONTS_PATH_NON_MSVC
-      IMGUI_FONTS_PATH_MSVC
-      SHADER_INCLUDES_STRING)
+  set(
+    oneValueArgs
+    RESOURCE_PATH_NON_MSVC
+    RESOURCE_PATH_MSVC
+    INCLUDE_PATH_NON_MSVC
+    INCLUDE_PATH_MSVC
+    IMGUI_FONTS_PATH_NON_MSVC
+    IMGUI_FONTS_PATH_MSVC
+    SHADER_INCLUDES_STRING
+  )
   set(multiValueArgs)
-  cmake_parse_arguments(
-    KAT
-    "${options}"
-    "${oneValueArgs}"
-    "${multiValueArgs}"
-    ${ARGN})
+  cmake_parse_arguments(KAT "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
   set(_compile_defs)
   if(MSVC)

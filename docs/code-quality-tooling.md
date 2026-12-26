@@ -30,9 +30,9 @@ Moved to [Gate operations](gate-operations.md#git-bash-symlink-prerequisites).
 
 Moved to [Gate operations](gate-operations.md#preserved-local-proof-workflows).
 
-## C++ formatters and linters (clang-format, clang-tidy, cmake-format)
+## C++ formatters and linters (clang-format, clang-tidy, gersemi)
 
-Moved to [C++ and Python tooling](cpp-and-python-tooling.md#c-formatters-and-linters-clang-format-clang-tidy-cmake-format).
+Moved to [C++ and Python tooling](cpp-and-python-tooling.md#c-formatters-and-linters-clang-format-clang-tidy-gersemi).
 
 #### Dart file enumeration
 

@@ -11,7 +11,9 @@ CORE="${TESTS_DIR}/../01-core"
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 _sbin="${_work}/sbin"
-mkdir -p "${_sbin}" "${_work}/gates/quality"
+mkdir -p "${_sbin}"
+_gersemi_project="${TESTS_DIR}/../../../quality/gersemi/pyproject.toml"
+install -D "${_gersemi_project}" "${_work}/gates/quality/gersemi/pyproject.toml"
 for _tool in bash env id sed head mktemp rm mkdir printf cat dirname chmod; do
   _path="$(command -v "${_tool}")" && ln -s "${_path}" "${_sbin}/${_tool}"
 done
@@ -36,7 +38,7 @@ _stub hadolint 'Haskell Dockerfile Linter 2.15.1'
 _stub gitleaks 'gitleaks version 8.30.1'
 _stub ruff 'ruff 0.17.7'
 _stub ty 'ty 0.0.115 (abc 2026-12-01)'
-_stub cmake-format '0.6.13'
+_stub gersemi "gersemi $(grep -o '[0-9][0-9.]*[0-9]"\]' "${_gersemi_project}" | tr -d '"]')"
 _stub git 'git version 2'
 printf '#!/usr/bin/env bash\necho 1\n' > "${_sbin}/jq"
 printf '#!/usr/bin/env bash\nexit "${FAKE_PY_RC:-0}"\n' > "${_sbin}/python3"
@@ -54,7 +56,7 @@ chmod +x "${_sbin}/jq" "${_sbin}/python3" "${_sbin}/uv"
 
 _smoke() {
   env -i PATH="${_sbin}" RUNTIME_UID="$(id -u)" LOAD_VERSIONS_ENV="${CORE}/load-versions-env.sh" \
-    FAKE_SHELLCHECK="${FAKE_SHELLCHECK:-}" FAKE_RUFF="${FAKE_RUFF:-}" FAKE_TY="${FAKE_TY:-}" \
+    FAKE_SHELLCHECK="${FAKE_SHELLCHECK:-}" FAKE_RUFF="${FAKE_RUFF:-}" FAKE_TY="${FAKE_TY:-}" FAKE_GERSEMI="${FAKE_GERSEMI:-}" \
     FAKE_PY_RC="${FAKE_PY_RC:-0}" FAKE_UV_RC="${FAKE_UV_RC:-0}" FAKE_UV_PLANT="${FAKE_UV_PLANT-ruff ty}" \
     bash "${SMOKE}" "${_work}/pins.env" "${_work}/gates" 2>&1
 }
@@ -62,10 +64,16 @@ _smoke() {
 t_case "every row passes on a good image, and the summary counts them"
 t_assert_contains "$(_smoke)" "gates-smoke: 14 ok, 0 failed"
 
-t_case "a tool off its tool-pins.env pin fails its row"
+t_case "a tool off its pin fails its row"
 t_assert_contains "$(FAKE_SHELLCHECK=$'ShellCheck\nversion: 0.11.0' _smoke)" "FAIL shellcheck-pin"
 t_assert_contains "$(FAKE_RUFF='ruff 0.16.4' _smoke)" "FAIL ruff-pin"
 t_assert_contains "$(FAKE_TY='ty 0.0.114' _smoke)" "FAIL ty-pin"
+t_assert_contains "$(FAKE_GERSEMI='gersemi 0.0.1' _smoke)" "FAIL gersemi-pin"
+
+t_case "a pin the row cannot read fails it, even beside a tool that prints no version"
+sed 's/\["gersemi/[\n"gersemi/' "${_gersemi_project}" > "${_work}/gates/quality/gersemi/pyproject.toml"
+t_assert_contains "$(FAKE_GERSEMI=crashed _smoke)" "FAIL gersemi-pin"
+cp "${_gersemi_project}" "${_work}/gates/quality/gersemi/pyproject.toml"
 
 t_case "a tool missing from PATH fails its row"
 mv "${_sbin}/actionlint" "${_work}/actionlint.off"

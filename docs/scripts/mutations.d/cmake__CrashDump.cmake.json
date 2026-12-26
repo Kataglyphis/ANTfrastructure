@@ -26,8 +26,8 @@
  {
   "id": "windows-lane.crash-dump-keeps-consumer-warnings-off",
   "target": "cmake/CrashDump.cmake",
-  "find": "    PROPERTIES COMPILE_OPTIONS \"/w\"\n               SKIP_LINTING ON\n",
-  "replace": "    PROPERTIES SKIP_LINTING ON\n",
+  "find": "      COMPILE_OPTIONS \"/w\"\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-crash-dump.sh",
   "why": "a consumer's /WX and its warning set would fail its build on the hub's handler"
  },
@@ -42,7 +42,7 @@
  {
   "id": "windows-lane.crash-dump-executables-only",
   "target": "cmake/CrashDump.cmake",
-  "find": "  if(NOT\n     _type\n     STREQUAL\n     \"EXECUTABLE\")\n",
+  "find": "  if(NOT _type STREQUAL \"EXECUTABLE\")\n",
   "replace": "  if(FALSE)\n",
   "test": "bash linux/scripts/tests/test-cmake-crash-dump.sh",
   "why": "a library would take the handler's static initializer into every executable that links it"

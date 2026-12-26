@@ -68,7 +68,7 @@ summary JSON beside it. Around them it moves `CI_COMPILER_CACHE`'s sccache in an
 3. **Environment Setup**, with a LLVM directory only. It puts that directory and the Scoop shims at the
    front of PATH. When the directory is missing, clang-cl's own directory goes instead.
 4. **Tool versions**, with `Build.Toolchain`.
-5. **Format**: a clang-format check, or a cmake-format and clang-format rewrite.
+5. **Format**: a clang-format check, or a gersemi and clang-format rewrite.
 6. For each selected configuration, in `Build.Order`:
    - **Configure/Build**, plus the CPack `package` target for `Build.ProductRow`;
    - **Warning census**, under `-WarningCensus`;

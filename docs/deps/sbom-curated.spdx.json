@@ -2731,7 +2731,7 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3661f830",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--nerdctl-Li-afe90f93",
       "name": "nerdctl (Linux builds & container runs)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/containerd/nerdctl",
@@ -2740,11 +2740,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cb1b5f9d",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--containerd-702d031d",
       "name": "containerd",
       "versionInfo": "host install",
       "downloadLocation": "https://containerd.io/",
@@ -2753,11 +2753,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--4b8fae79",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--BuildKit-b-caf5a2f6",
       "name": "BuildKit (buildkitd)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/moby/buildkit",
@@ -2766,11 +2766,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--05cce0d0",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Stevedore--fcd2f574",
       "name": "Stevedore (Windows builds — bundled docker.exe)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/slonopotamus/stevedore",
@@ -2779,11 +2779,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d56fdd5c",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--GenieX-on--77fcb46a",
       "name": "GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server)",
       "versionInfo": "host install (GenieX CLI v0.6.1)",
       "downloadLocation": "https://github.com/qualcomm/GenieX",
@@ -2792,11 +2792,11 @@
       "licenseDeclared": "BSD-3-Clause",
       "licenseConcluded": "BSD-3-Clause",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ruff-2faf05e7",
       "name": "Ruff",
       "versionInfo": "0.17.8",
       "downloadLocation": "https://github.com/astral-sh/ruff",
@@ -2805,11 +2805,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--ed347a45",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e",
       "name": "ty",
       "versionInfo": "1.5.0",
       "downloadLocation": "https://github.com/astral-sh/ty",
@@ -2818,11 +2818,24 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--e3fc17ab",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c",
+      "name": "gersemi",
+      "versionInfo": "locked in quality/gersemi/uv.lock",
+      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44",
       "name": "markdown-it-py (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/executablebooks/markdown-it-py",
@@ -2831,11 +2844,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--32f4ea9f",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Playwright-cc84d3a9",
       "name": "Playwright (Flutter browser smoke and quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/microsoft/playwright-python",
@@ -2844,11 +2857,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--70b0c1db",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--greenlet-P-127539d4",
       "name": "greenlet (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/python-greenlet/greenlet",
@@ -2857,11 +2870,11 @@
       "licenseDeclared": "MIT AND PSF-2.0",
       "licenseConcluded": "MIT AND PSF-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--9a46b853",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pyee-Playw-d79f7d4d",
       "name": "pyee (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/jfhbrook/pyee",
@@ -2870,11 +2883,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--542be3e2",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--typing-ext-e692efca",
       "name": "typing-extensions (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/python/typing_extensions",
@@ -2883,11 +2896,11 @@
       "licenseDeclared": "PSF-2.0",
       "licenseConcluded": "PSF-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3c7f46b3",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pytest-qua-03f01b12",
       "name": "pytest (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/pytest-dev/pytest",
@@ -2896,11 +2909,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d23fc132",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--PyYAML-qua-704ee350",
       "name": "PyYAML (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/yaml/pyyaml",
@@ -2909,7 +2922,7 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     }
   ],
@@ -3942,72 +3955,77 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3661f830"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--nerdctl-Li-afe90f93"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cb1b5f9d"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--containerd-702d031d"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--4b8fae79"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--BuildKit-b-caf5a2f6"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--05cce0d0"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Stevedore--fcd2f574"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d56fdd5c"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--GenieX-on--77fcb46a"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ruff-2faf05e7"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--ed347a45"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--e3fc17ab"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--32f4ea9f"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--70b0c1db"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Playwright-cc84d3a9"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--9a46b853"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--greenlet-P-127539d4"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--542be3e2"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pyee-Playw-d79f7d4d"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3c7f46b3"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--typing-ext-e692efca"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d23fc132"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pytest-qua-03f01b12"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--PyYAML-qua-704ee350"
     }
   ]
 }

@@ -26,33 +26,31 @@ refreshed; linked destinations and linked output files refuse.
 `source.sha512` names the original tarball and its measured SHA512;
 `source.url` retains its canonical release URL. These records do not replace the
 builder's existing checksum and optional signature verification. The source archive
-is not shipped by this step. Preserve corresponding sources and modifications
-separately where required.
+is not shipped by this step. Keep corresponding sources separately.
 
-This stages two original texts, not the licences of everything GCC links. Consumers must
+This stages two texts only. Consumers must
 still carry the texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
 The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
-monorepo checkout. `monorepo/` contains the release's root `LICENSE`, six selected
+monorepo checkout. `monorepo/` has the release's root `LICENSE`, six selected
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
-records the native standalone source. Each retains the three root Rust license
-files, GTK4's own MPL text and both Cargo manifests. The GTK4 package's version
-comes from its workspace manifest; the GStreamer release tag is a separate value.
+records the native standalone source. Each has the three root Rust license
+files, GTK4's MPL text and both Cargo manifests. The GTK4 package's version
+comes from its workspace manifest, not from the GStreamer tag.
 
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
-actual checkout, matching release tag and unchanged original notice bytes. Missing,
-empty, linked, rewritten or oversized inputs and reused or linked outputs abort the
-setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
+actual checkout, matching release tag and unchanged original notice bytes. Any
+other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile retains the GStreamer directory and a narrow mount for that shared file companion.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
-commit and the tracked `source.patch`. Reviewed original context files remain
-separate from `working-context/`, which retains the actual build's wrap/manifests.
+commit and the tracked `source.patch`. Original context files stay
+apart from `working-context/`, the build's wrap and manifests.
 Updating `GSTREAMER_VERSION` requires
 reviewing the new commits and exact original files before updating that policy.
 The record verifies no signature, holds no complete corresponding source and maps no
@@ -95,11 +93,11 @@ file's hash/size and the exact staged tree, then compares the selected raw bytes
 and the record itself with the finished artifact. Supply `--originals DIR` and
 `--prefix INSTALLED/ORIGINALS/PATH`; `--appimage-arch ARCH` uses the shared native
 extractor without 7-Zip. The generic byte reader handles directory, TAR, DEB,
-ZIP/MSIX/wheel, MSI and Flatpak inputs; Flatpak shares the licence reader's private
-OSTree import/checkout and requires both existing host tools. Import is not install.
+ZIP/MSIX/wheel, MSI and Flatpak inputs. Flatpak shares the licence reader's private
+OSTree checkout and needs both host tools.
 
-The generic byte reader still rejects empty source files by default. Its explicit
-`--allow-empty EXACT_MEMBER` applies only to selected exact names; duplicate or
+The generic byte reader rejects empty source files by default.
+`--allow-empty EXACT_MEMBER` applies only to selected exact names. Duplicate or
 unselected allowances refuse. The native binary AppImage wrapper accepts the
 prefix option `--allow-empty-source` for its one selected member. The source-original
 checker emits these permissions only for recorded empty GStreamer `source.patch`
@@ -250,7 +248,7 @@ This checks only the rules supplied:
 it does not discover linked libraries, prove provenance, or establish
 that all legal obligations have been satisfied. Compare an inventory of the actual
 shipped dependencies and their exact source/build provenance before declaring the
-third-party notices complete; an unrelated wheel's notices do not prove a separately
+third-party notices complete. An unrelated wheel's notices do not prove a separately
 built native library's coverage.
 
 For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
@@ -834,7 +832,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | smile (fork of LukasPietzschmann/smile) | git submodule | [github.com/Kataglyphis/smile](https://github.com/Kataglyphis/smile) | BSD 3-Clause |
 
 
-## Host Build Infrastructure (runs on the build host, not inside any image)
+## Host Build Infrastructure (runs on the build host)
 
 ### Container Engines & Builders
 
@@ -852,6 +850,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
+| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1189,6 +1188,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://archive.ubuntu.com/ubuntu/>
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
+
+### gersemi — Host Build Infrastructure (runs on the build host)
+
+- **Licence:** MPL-2.0
+- **Source:** <https://github.com/BlankSpruce/gersemi>
+- **Revision:** locked in quality/gersemi/uv.lock
 
 
 ## Modified components

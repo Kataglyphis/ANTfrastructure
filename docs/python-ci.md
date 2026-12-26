@@ -523,7 +523,7 @@ holds them to `versions.env`. Every lane tests and packages only that X.Y and X.
 and not replaced, as the rule asks.
 
 **Not covered:** tool venvs built from requirement files (`uv_pip_install_requirements` /
-`Install-UvRequirements`: cmake-format, docs), `uvx` / `uv tool`, pip calls outside these helpers,
+`Install-UvRequirements`: gersemi, docs), `uvx` / `uv tool`, pip calls outside these helpers,
 ORT vendored under another import name, and runners that are not our images (they get the notice
 only). The Windows chain wheel importing in a plain consumer venv, without the app venv's
 DLL-directory shim, has not been run inside `:winamd64` yet.
@@ -1067,7 +1067,7 @@ are met. Name `:latest`:
 
 Rules for uv installs and the free-threaded smoke pool. Each item is one rule.
 
-- Locked tool installs also require `uv-image-overlay.sh` beside `python_uv.sh`. Copied code-quality libraries carry `quality/cmake-format/{pyproject.toml,uv.lock}` and retain the Python 3.15 lexer patch.
+- Locked tool installs also require `uv-image-overlay.sh` beside `python_uv.sh`. Copied code-quality libraries carry `quality/gersemi/{pyproject.toml,uv.lock}`.
 - Image-backed uv overlays validate the complete active lock and isolated install plan against image packages before installation. Preserve pinned runtime provenance and reject non-venv targets. Overlay and locked-tool uv calls ignore inherited project and working-directory overrides so relative paths retain their caller meaning.
 - Consumer pin checks parse pyproject TOML and ignore only uv's exclusion list. Genuine dependency pins, overrides and malformed manifests retain their fatal verdicts.
 - `uv_sync_project --only-group` excludes the project, default groups and extras. When the chain store is active, reject an unreadable lock or any ORT in it before syncing.

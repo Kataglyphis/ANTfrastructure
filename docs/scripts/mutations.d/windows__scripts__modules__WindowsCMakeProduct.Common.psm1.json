@@ -50,10 +50,10 @@
  {
   "id": "windows-lane.cmake-product-format-uv-project",
   "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
-  "find": "$cmakeFormatProject = Join-Path $WorkspacePath 'third_party\\ANTfrastructure\\quality\\cmake-format'",
-  "replace": "$cmakeFormatProject = Join-Path $WorkspacePath 'quality\\cmake-format'",
+  "find": "$cmakeFormatProject = Join-Path $WorkspacePath 'third_party\\ANTfrastructure\\quality\\gersemi'",
+  "replace": "$cmakeFormatProject = Join-Path $WorkspacePath 'quality\\gersemi'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
-  "why": "cmake-format would run from a project other than the Linux lane's pinned one, and the two lanes would format different bytes"
+  "why": "gersemi would run from a project other than the Linux lane's pinned one, and the two lanes would format different bytes"
  },
  {
   "id": "windows-lane.cmake-product-producer-critical",

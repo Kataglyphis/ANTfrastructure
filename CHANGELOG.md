@@ -35,6 +35,26 @@
 - `TcpMaxDataRetransmissions` = 8 on the host is the answer, not a patch: `docs/sccache-standard.md`. It needs a restart,
   and the test after the restart is still open.
 
+## 2026-12-26 — gersemi formats the CMake files
+
+- gersemi 0.30.0, locked in `quality/gersemi`, replaces cmake-format, whose last release is from 2020 and needs our
+  lexer patch on CPython 3.15. The preflight slug `cmake-format` is now `gersemi`, the root `.gersemirc` replaces
+  `.cmake-format.yaml`, and the gates image carries the new tool. `docs/cpp-and-python-tooling.md#gersemi`.
+- `code_quality_gate_cmake_format` is the one CMake formatter gate, for the hub and for consumers. Where
+  `.cmake-format.yaml` exists and `.gersemirc` does not, it still runs cmake-format, as `Invoke-CmakeFormatStep` does on
+  Windows, and `Test-CmakeUvProjectWiring.ps1` accepts either project. So this pin alone changes no consumer;
+  `shared/config/README.md#from-cmake-format-to-gersemi` has the steps to move.
+- `code_quality_ensure_gersemi` accepts only the locked release and never builds one from source.
+  `code_quality_run_gersemi` fails on a missing `.gersemirc`, on a key gersemi does not know and on a CR or a BOM, which
+  gersemi itself accepts; its rewrite removes both. On both systems each run gets an empty cache of its own, because
+  gersemi's cache passes a file by size and time.
+- `test-gersemi.sh` (47 assertions) and 26 recipes are new. The recipes `cmake-format.gate-runs`,
+  `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are now `gersemi.*`.
+- Three commits format 36 of the 40 CMake files, and only whitespace changed. 35 recipes follow the new text;
+  `.git-blame-ignore-revs` names the three commits. The next Linux chain compiles ONNX Runtime Web once more, because
+  `wasm.cmake` is part of its cache key.
+- Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
+
 ## 2026-12-26 — Every pin moves, and the patches the new releases carry go
 
 - `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
