@@ -354,6 +354,11 @@
   sources. The script now runs the recorder as its command, before it removes them.
 - `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
 
+## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+
+- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
+  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
 - `SQLITE3_WASM_VERSION` and its checksum follow the `sqlite3` Dart package. A consumer moves its lock to 3.9.4 in the

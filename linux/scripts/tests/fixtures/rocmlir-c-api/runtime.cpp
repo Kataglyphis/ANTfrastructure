@@ -66,7 +66,7 @@ MlirDialect mlirDialectHandleLoadDialect(MlirDialectHandle, MlirContext context)
 MlirStringRef mlirDialectGetNamespace(MlirDialect) {
   trace("namespace");
   return {fault("null-name") ? nullptr : (fault("namespace") ? "foreignx" : "migraphx"),
-          fault("length") ? 7 : 8};
+          fault("length") ? size_t{7} : size_t{8}};
 }
 
 MlirPassManager mlirPassManagerCreate(MlirContext) {
