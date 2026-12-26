@@ -78,7 +78,7 @@ The images' register, `docs/deps/deps.json`, takes its licenses from here too. A
 | `copyright` | The holders that the texts name, without mail addresses |
 | `parts` | Which part has which license, when the expression joins several, and the stored `texts` with the part's notice |
 | `holds` | The components that are linked into this one's files, with the platforms and the file patterns |
-| `notice` | What a package must say besides the texts |
+| `notice` | What a package must say besides the texts, such as the license chosen where upstream offers two |
 | `open` | A question that upstream's files do not settle |
 | `evidence` | One entry per upstream file that was read |
 

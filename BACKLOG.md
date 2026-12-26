@@ -3514,6 +3514,11 @@ Waiting for upstream:
 
 Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
+- [ ] **CON376 — the build writes the crate list of GStreamer's Rust plugins** [M, ★]. The license catalogue keeps
+      that list by hand. `stage-cargo-licenses.py` cannot write it yet: it refuses the 29 crates from git, whose license
+      files are symlinks (a Windows checkout may turn them into files that hold only a path), and crates without a text.
+      Linux builds the two plugins with Meson's features, Windows with Cargo's defaults, so each needs its own list.
+      Try it inside an image build first, because a refusal there stops the media stage.
 - [ ] **CON227 — GPL parts beside the MSVC runtime in Windows installers** [S, ★]. Very low priority (owner, 2026-11-05). Check which GPL parts the consumers' installers really ship;
       the Windows FFmpeg build reports `GPL version 3 or later`, and older Visual Studio terms forbid putting Distributable Code under a licence that requires source disclosure. Nothing is decided: if a GPL part ships, ask someone who can judge it.
       Left separately, before a release: the installer's licence wording for the end-user terms.
@@ -3525,6 +3530,7 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       `vcruntime140.dll` in `runtime/`, and carries no FFmpeg, x264 or x265 licence text or source offer. The two
       other GPL texts it carries are bundled notices (Pillow's FreeType FTL/GPL choice, NumPy's GCC runtime
       exception). The FFmpeg flags come from the hub's Windows build, so `:winamd64` consumers inherit them.
+      **Owner decision 2026-12-26:** FreeType is used under the FreeType License, libnice under LGPL-2.1.
       **Owner decision 2026-11-26:** keep the GPL build. Every package that carries the image's FFmpeg ships the GPLv3
       texts of FFmpeg, x264 and x265 and a source offer for the exact revisions. Whether GPL parts may sit beside the
       MSVC runtime still needs someone who can judge it; until then the question stays open here.

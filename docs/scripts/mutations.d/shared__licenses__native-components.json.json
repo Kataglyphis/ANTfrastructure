@@ -86,5 +86,13 @@
   "replace": "\"FFMPEG_VERSION\": \"n9.2\"",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a pin could move while the license files of the new version stay unread"
+ },
+ {
+  "id": "packaging.licenses-choice-not-said",
+  "target": "shared/licenses/native-components.json",
+  "find": "      \"notice\": \"This package uses the library under the GNU Lesser General Public License, version 2.1.\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a package would offer two licenses for libnice and not say which one applies"
  }
 ]

@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — The license of libnice and FreeType is chosen
+
+- The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.
+- FreeType in Pillow's Windows wheels is used under the FreeType License.
+
 ## 2026-12-26 — The WebDAV downloader takes the current client
 
 - `WEBDAVCLIENT_REF` is `4d9f0473`, the head of WebDavClient's `develop`. An install no longer brings NumPy and Cython.
