@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — The data fetcher prints the names of a lock
+
+- `fetch-data-lock.py --list` prints the file names that a lock pins and fetches nothing. `--suffix .onnx` prints the one with
+  this ending, `--first` the first of several. Bash scripts no longer need a reader of their own.
+- `--skip-suffix=-dml` leaves out the archives with this ending. An archive that `--only` names still comes.
+
 ## 2026-12-26 — A Python app bundle keeps out a host's versioned GStreamer names
 
 - Its launchers unset `GST_PLUGIN_PATH_1_0`, `GST_PLUGIN_SCANNER_1_0` and `GST_REGISTRY_1_0`, as the other packages' do. The
