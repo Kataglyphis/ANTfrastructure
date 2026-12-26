@@ -22,6 +22,7 @@ CI runs in three tiers, since runner slots are scarce.
 6. **Tier 3: a push to `main` runs every lane** in `release.yml` and releases if all pass.
 7. CodeQL runs weekly and on a push to `main`.
 8. Renovate's hub-pin pull requests come daily, run tier 1 and merge themselves.
+9. Bundle small changes, push seldom and skip proved builds ([how](save-runner-time.md)).
 
 Triggers, concurrency groups and the CodeQL caller:
 [ci-build-triggers.md § The tiers](ci-build-triggers.md#the-tiers).
@@ -54,7 +55,7 @@ workflow file on `develop`, through the Actions API:
 - A failed API read fails the job. A gate that cannot read the history never skips the
   lanes.
 
-The API needs no state of its own: no cache to evict and no marker file. A dispatch or a
+A dispatch or a
 rerun of the same commit counts like a scheduled run.
 
 The last job is `Nightly verdict`. It runs with `if: always()`, needs the gate and every
