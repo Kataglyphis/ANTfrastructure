@@ -254,5 +254,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
   "why": "an unwired verdict cannot fail"
+ },
+ {
+  "id": "gpu-runtime.rocm-core-inside-root",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "case \"${core}/\" in \"${root}\"/*) ;;",
+  "replace": "case \"${core}/\" in *) ;;",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a bin link that leaves /opt/rocm is a second ROCm"
+ },
+ {
+  "id": "gpu-runtime.hipconfig-names-core",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ \"$(_gpur \"${probe}\" HIPROCMPATH)\" = \"${core}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a hipconfig from a pip SDK on PATH builds against another ROCm"
  }
 ]

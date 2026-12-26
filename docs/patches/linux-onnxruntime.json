@@ -11,16 +11,17 @@
   "class": "required",
   "importance": "configure stops at Unsupported architecture on riscv64",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#3115",
-     "upstream": "open"
+     "upstream": "merged"
     }
-   ]
+   ],
+   "note": "merged after v0.20.0"
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
-  "next": "address review feedback",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release after v0.20.0",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -65,10 +66,10 @@
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "mozilla/sccache#3307", "upstream": "draft"}]
+   "refs": [{"ref": "mozilla/sccache#3307", "upstream": "open"}]
   },
   "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3307",
-  "next": "the owner words the PR and marks it ready",
+  "next": "address review feedback",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]
@@ -134,17 +135,17 @@
   "class": "required",
   "importance": "nvcc fails under GCC 16 on uint32_t",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34748",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "not rebuilt with the fix on `main`"
+   "note": "merged after v1.32.0"
   },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
-  "next": "address review feedback",
+  "retired_by": "ONNXRUNTIME_VERSION at the first release with #34748",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]

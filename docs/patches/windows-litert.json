@@ -440,8 +440,13 @@
     {
      "ref": "google-ai-edge/LiteRT-LM#3245",
      "upstream": "closed"
+    },
+    {
+     "ref": "google-ai-edge/LiteRT-LM#5234",
+     "upstream": "open"
     }
-   ]
+   ],
+   "note": "#5234 drops minja"
   },
   "retired_by": "n/a: dormant CMake lane; goes with it",
   "next": "keep local while the lane stays dormant",

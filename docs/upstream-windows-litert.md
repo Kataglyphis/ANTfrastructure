@@ -81,7 +81,8 @@ Pins: `LITERT_LM_VERSION`, `LITERT_LM_BAZEL_WINDOWS_VERSION`. Repo:
 
 [LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245), now closed, reported that
 the CMake lane is stale against Bazel; [LiteRT-LM#5234](https://github.com/google-ai-edge/LiteRT-LM/pull/5234)
-carries what still broke its preset builds. The rows filed under #3245 were part of that report. Their anchors
+carries what still broke its preset builds, and
+[LiteRT-LM#5235](https://github.com/google-ai-edge/LiteRT-LM/pull/5235) makes its sentencepiece patcher safe to re-run. The rows filed under #3245 were part of that report. Their anchors
 target an older release, and most only warn on a miss, so several may be silent no-ops at the pin.
 Re-check them before filing any of them. Two sentencepiece edits went: upstream fixed both.
 
@@ -90,7 +91,7 @@ Re-check them before filing any of them. Two sentencepiece edits went: upstream 
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [WL19](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | minja `MINJA_EXAMPLE_ENABLE` typo | `windows/scripts/build/Build-LitertLmFromSource.ps1::MINJA_EXAMPLE_ENABLE` | workaround | minja's examples fail their `-Werror` | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) closed | n/a: dormant CMake lane; goes with it | keep local while the lane stays dormant |
+| [WL19](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | minja `MINJA_EXAMPLE_ENABLE` typo | `windows/scripts/build/Build-LitertLmFromSource.ps1::MINJA_EXAMPLE_ENABLE` | workaround | minja's examples fail their `-Werror` | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) closed, [google-ai-edge/LiteRT-LM#5234](https://github.com/google-ai-edge/LiteRT-LM/issues/5234) open; #5234 drops minja | n/a: dormant CMake lane; goes with it | keep local while the lane stays dormant |
 | [WL20](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | missing protos, stale abseil tag and LiteRT commit | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmDependencyPinPatches` | workaround | the tag's CMake lane cannot configure | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) closed | n/a: dormant CMake lane; goes with it | keep local while the lane stays dormant |
 | [WL21](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | native `flatc`; the inner build forced to Release | `windows/scripts/build/Build-LitertLmFromSource.ps1::native win flatc`, `windows/scripts/build/Build-LitertLmFromSource.ps1::force-release-buildtype` | workaround | Debug's STL breaks protobuf's constinit string | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) closed | n/a: dormant CMake lane; goes with it | keep local while the lane stays dormant |
 | [WL22](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `engine_impl.cc` rename, placeholders, orphan sources | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmCoreEnginePatch`, `windows/scripts/build/Export-LitertLmBridge.ps1::Add-LiteRtLmV014OrphanSources` | workaround | the engine library misses sources | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) closed | n/a: dormant CMake lane; goes with it | keep local while the lane stays dormant |

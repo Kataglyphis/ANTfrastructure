@@ -43,7 +43,13 @@ t_assert_contains "$(_run)" "XX  torchvision 0.29.2+cpu is the chain's +rocm10.2
 _site "${_GOOD[@]:0:2}" "gfx1200 gfx1201" "${_GOOD[3]}"
 t_assert_contains "$(_run)" "XX  torch's kernels cover ROCM_GFX_TARGETS" "an RDNA4-only build leaves the RDNA2 iGPU without kernels"
 _site "${_GOOD[@]}" rocm-sdk-core=10.2.0
-t_assert_contains "$(_run)" "XX  no AMD runtime distribution in the venv: ['rocm-sdk-core']"
+t_assert_contains "$(_run)" "XX  no second GPU runtime distribution in the venv: ['rocm-sdk-core']"
+for _cuda in triton=3.9.0 nvidia-cublas=13.4.1 cuda-toolkit=13.2.2; do
+  _site "${_GOOD[@]}" "${_cuda}"
+  t_assert_contains "$(_run)" "XX  no second GPU runtime distribution in the venv: ['${_cuda%%=*}']" "the CUDA stack of PyPI's torch"
+done
+_site "${_GOOD[@]}" nvidia-ml-py=13.0
+t_assert_contains "$(_run)" "PASS rocm torch" "the management bindings are no runtime"
 _site "${_GOOD[@]}" triton-rocm=3.5.0
 t_assert_contains "$(_run)" "triton-rocm" "pytorch-rocm's triton brings its own ROCm"
 _site "${_GOOD[@]}"

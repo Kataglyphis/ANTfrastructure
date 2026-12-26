@@ -34,8 +34,8 @@ MLAS force-include and NEON-alias fixes.
 
 | Directory | Upstream | Branch | Pull request |
 |---|---|---|---|
-| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747) |
-| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | `5.x` | [opencv#31834](https://github.com/opencv/opencv/pull/31834) |
+| [`onnxruntime-cuda-softmax-alt-token`](onnxruntime-cuda-softmax-alt-token/PR.md) | microsoft/onnxruntime | `main` | [onnxruntime#34747](https://github.com/microsoft/onnxruntime/pull/34747), merged |
+| [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | `5.x` | [opencv#31834](https://github.com/opencv/opencv/pull/31834), merged |
 | [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | `5.x` | [opencv#31836](https://github.com/opencv/opencv/pull/31836) |
 | [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | `main` | [iree#25531](https://github.com/iree-org/iree/pull/25531) |
 | [`iree-ukernel-i8mm-linkage`](iree-ukernel-i8mm-linkage/PR.md) | iree-org/iree | `main` | [iree#25532](https://github.com/iree-org/iree/pull/25532) |
@@ -47,13 +47,12 @@ MLAS force-include and NEON-alias fixes.
 
 | Directory | Why |
 |---|---|
-| [`onnxruntime-dml-clangcl-tokens`](onnxruntime-dml-clangcl-tokens/PR.md) | [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741) already carries byte-identical hunks |
+| [`onnxruntime-dml-clangcl-tokens`](onnxruntime-dml-clangcl-tokens/PR.md) | [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741) carries byte-identical hunks and is merged |
 | [`onnxruntime-dml-abstractoperatordesc`](onnxruntime-dml-abstractoperatordesc/PR.md) | same PR, same out-of-line shape, same stated reason |
 | [`gstreamer-vulkan-host-libdir`](gstreamer-vulkan-host-libdir/PR.md) | GStreamer `main` dropped the Windows SDK branch for meson's own `vulkan` dependency; the inline edit goes with the next `GSTREAMER_VERSION` bump |
 
 The two ORT entries are kept as the record of what `onnxruntime/003-dml-clangcl-compat.patch`
-carries and when it can be retired. The useful action there is a comment on
-#29741 confirming an independent reproduction — not a competing PR.
+carries. #29741 is merged, so that patch goes at the first ORT release with it.
 
 ## Five things that are easy to get wrong
 

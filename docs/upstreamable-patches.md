@@ -29,13 +29,12 @@ Build scripts cite it. The pins are in `linux/scripts/01-core/versions.env`.
 
 Each is small and open upstream:
 
-1. ONNX Runtime 27 and 100; the AMD GPU EP's 104 and 105 as issues with the patch.
-2. GenAI 3 and llguidance 111.
+1. GStreamer 5, 22, 52, 146 and 147, and cerbero 17 and 57.
+2. libcamera 4.
 3. GCC 1: reply on its `gcc-patches@` thread.
-4. GStreamer 5, 22 and 52, and cerbero 17 and 57.
-5. libcamera 4 and Arm NN 75.
-6. sccache 32; upstream merged 30 and 31, which leave at the next sccache pin.
-7. pthreadpool and XNNPACK 37, slang-rhi 40, LLVM 28 and DeepStream 90.
+4. LLVM 28: the owner writes the PR.
+5. sccache 33: the lost S3 writes, as an issue.
+6. llama.cpp 145: a report on its open pull request.
 
 Before filing, run [the checklist](patch-register.md#before-filing-anything). Upstream fixed
 entries 2, 10, 11 and 12 before we looked.

@@ -628,7 +628,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
       gate the order ([the failure](docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
-      `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
+      `linux/upstream/flutter-unwinder-cherry-pick/` is posted and waits for the `cp:` labels.
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
       of it builds the Linux app, so the gate is not wired there. OmniAccelerANT's `lane-native-linux.sh` runs the
       hub's gate. Keep both until a stable release exports no `_Unwind_*`; libgcc_s first stays harmless after that.
@@ -1648,6 +1648,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `libmigraphx_gpu.so`. The owner runs the packages under Ubuntu on this machine.
       Inside the image, `ORT_DYLIB_PATH` points at `/usr/local/lib/onnxruntime-cpu`, which a package then loads instead
       of its own (`MIGraphXExecutionProvider is absent`). Unset it for any package check in the image.
+      **2026-12-25:** the hang was AMD's `librocdxg`, which mapped system memory for the first adapter only. Rebuilt
+      with AMD's fix, the plain HIP program returns 42 on `gfx1201` too, and the image now carries it
+      ([§ the rebuilt librocdxg](docs/linux-amd-wsl.md#the-rebuilt-librocdxg)). Left: the published image,
+      and the full model on `gfx1036`.
       Blocked 2026-12-08: needs the WSL host with the gfx1036 GPU.
 
 - [ ] **CON203 — preserve Linux ROCm runtime provenance and notice handoff** [M, ★★★].
@@ -2442,15 +2446,13 @@ uses today. All numbers are from the owner's board:
       commit takes the DEIM detector from 236 ms on the X100 cores to 59 ms, and to 43 ms with the board's
       `libspine_tcm.so`, at the same accuracy. Left:
       1. A chain run that publishes the image.
-      2. A `spacemit` device in OxidANT, so ObservANT can choose it. No default uses it until CON373 passes.
+      2. A `spacemit` device in OxidANT, so ObservANT can choose it. The day of full load it needs before it is a default passed on
+         2026-12-26.
       Done when the image's own plugin and ONNX Runtime give the detector's X100 results on a K3 in under 60 ms.
 - [ ] **CON372 — llama.cpp in the riscv64 image: the published image and the consumer** [S, ★★].
       The media stage `llama-cpp` builds it since 2026-12-25, by the owner's decision of that day. Left: a chain run that
       publishes it, a run of `/opt/llama-cpp/bin/llama-server` from that image on a K3, and OmniAccelerANT's `k3-llama.sh`
       taking the image's programs instead of building its own.
-- [b] **CON373 — a day of full load on the A100 cores** [S, ★★★].
-      Another owner [reports stalls](https://github.com/spacemit-com/linux-6.18/issues/17) under long load; our longest
-      run took 16 minutes, with breaks. No default may use these cores before that. Blocked on the owner: a free day on the board.
 - [ ] **CON374 — more speed on the K3 without the plugin** [M, ★★].
       ONNX Runtime's `onnxruntime_USE_RVV_ZVFH` is off in our build. Measure the half-precision detector on the X100 cores
       with it. Also open: an 8-bit detector with its accuracy on 500 COCO pictures, and both kinds of cores at once.
@@ -3489,19 +3491,20 @@ The release exists, so the bump is ours to make:
 
 Waiting for upstream:
 
-- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, WM1, WM2, WM5, WM6, WM7.
+- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, 148, WM1, WM2, WM5, WM6, WM7.
 - [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
-- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534).
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534). The 3.16.0 pre-releases have both.
 - [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
 - [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
 - [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.
 - [b] **dartdoc 10.1.0**: 48.
-- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it.
+- [b] **Flutter stable with flutter#196451**: 50. 3.50.4 lacks it; the beta 3.52.0-0.2.pre has it.
 - [b] **DeepStream with DeepStream#117**: 92. 9.2.0 lacks it.
 - [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
-- [b] **onnxruntime-genai after 0.20.0**: WO27.
+- [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
+- [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO1, WO2, WO3, WO4. 1.32.0 lacks all three.
 
 ## Optional and later
 

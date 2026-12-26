@@ -583,8 +583,7 @@ runtime_build_chain() {
   export RUN_NERDCTL_LOG
 
   # One && chain, since run_parallel_arch_loop's `if !` disables errexit for the whole tree.
-  if _runtime_timed base "${arch}" runtime_build_base_image "${arch}" &&
-    _runtime_timed package "${arch}" runtime_build_package_image "${arch}" &&
+  if _runtime_build_parents "${arch}" &&
     _runtime_smoke_start "${arch}" &&
     _runtime_timed wrapper "${arch}" "${wrapper[@]}"; then
     return 0

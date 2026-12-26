@@ -38,8 +38,7 @@ the sweep could not tell.
 | 5 | ONNX Runtime | DirectML `MatMul` by a 1-D vector rewritten | ModelANT `scripts/onnx_compat.py` | #34750 open | — | watch #34750 |
 | 6 | ONNX Runtime quantizer | tied embedding shares the int8 `lm_head` | ModelANT `scripts/export_genai.py` | open | B | optional feature request |
 | 7 | opencv-python | `scikit-build<1.0` build constraint | OrchestrANT `pyproject.toml` | #1298 open | — | watch #1298 |
-| 8 | mlflow | `pyarrow>=26` override | OrchestrANT `pyproject.toml` | fixed in 3.18.1 | ✔ | drop, re-lock |
-| 9 | corrosion | commit pin past v0.6.1 | BeschleunigerBallett `third_party/CMakeLists.txt` | on master, unreleased | ✔ | move to the next tag |
+| 9 | corrosion | commit pin past v0.6.1 | the hub's `cmake/FamilyDependencies.cmake`, for BeschleunigerBallett | on master, unreleased | ✔ | move to the next tag |
 | 10 | nlohmann/json | GCC TU-local warnings waived on the module | AccelerANTgine `Src/CMakeLists.txt` | open | B | capture, report |
 | 11 | abseil-cpp or LLVM | Abseil not `SYSTEM` under clang-cl | AccelerANTgine, BeschleunigerBallett `third_party/CMakeLists.txt` | open, cause unknown | B | reduce, then pick the project |
 | 12 | abseil-cpp | `-Wno-error=nullability-extension` | AccelerANTgine `Src/CMakeLists.txt` | — | C | keep |
@@ -119,12 +118,11 @@ Separately, the git source has no ref, so it builds whatever `master` is; pin a 
 
 ## 8. mlflow: pyarrow cap
 
-OrchestrANT overrides mlflow's old `pyarrow<26` cap. The locked mlflow 3.18.1 allows `pyarrow<27`,
-so the override is stale. Remove it, run `uv lock` and confirm that pyarrow 26 still resolves.
+Retired: mlflow allows `pyarrow<27` since 3.18.1. OrchestrANT dropped its override and locks pyarrow 26.
 
 ## 9. corrosion: unreleased fixes
 
-BeschleunigerBallett pins corrosion to a master commit for the `CARGO_HOME` and `cxxbridge-cmd`
+The hub pins corrosion for BeschleunigerBallett to a master commit for the `CARGO_HOME` and `cxxbridge-cmd`
 fixes, which v0.6.1 lacks. Move to the first tag after v0.6.1, or ask upstream for a release.
 
 ## 10. nlohmann/json: GCC TU-local warnings

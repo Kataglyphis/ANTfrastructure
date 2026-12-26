@@ -45,6 +45,9 @@ FOLLOWS: dict[str, str] = {
 
 # Pins with no feed a spec could read, each moved by hand on its own.
 STANDALONE: dict[str, str] = {
+    "ROCDXG_ROCM_VERSION": "checked by hand at each ROCM_VERSION move: the rebuild goes once that release has the fix",
+    "ROCDXG_SOURCE_COMMIT": "the commit of ROCDXG_ROCM_VERSION's tag in ROCm/rocm-systems",
+    "ROCDXG_WINDOWS_SDK_VERSION": "headers for that one rebuild; any release that compiles will do",
     "ORT_AMDGPU_EP_COMMIT": "the plugin's main commit; upstream tags no releases",
     "ORT_TENSORRT_EP_COMMIT": "the plugin's newest main commit; upstream tags no releases",
     "ORT_QNN_EP_VERSION": "Qualcomm's fork tag, coupled to QAIRT and the chain ORT",

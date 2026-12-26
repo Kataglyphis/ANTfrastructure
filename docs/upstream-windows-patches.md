@@ -65,7 +65,7 @@ moves past the fix. Its `retired_by` names the pin.
 | microsoft/hcsshim | [#2855](https://github.com/microsoft/hcsshim/pull/2855) configurable teardown timeouts | closed by us 2026-12-18: not needed since Windows build 26300.10253 |
 | microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | closed; fixed by the host update to build 26300.10253, nothing local to drop |
 | google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | closed; [#5234](https://github.com/google-ai-edge/LiteRT-LM/pull/5234) carries what still broke |
-| microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | open |
+| microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | merged after v1.32.0; `onnxruntime/003` goes at the next ORT release |
 | mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed. The deadlock was a broken cache mount. The watchdog stays. |
 | opencv/opencv | [#29788](https://github.com/opencv/opencv/issues/29788) dnn ORT `char*` against `ORTCHAR_T` | closed; it was already fixed upstream |
 

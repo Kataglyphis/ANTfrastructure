@@ -12,16 +12,16 @@
   "class": "required",
   "importance": "clang-cl in MS mode fails on the ISO-646 keyword",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#34747",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "address review feedback",
+  "retired_by": "ONNXRUNTIME_VERSION at the first release with #34747",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo1"
   ]
@@ -39,17 +39,17 @@
   "class": "required",
   "importance": "clang rejects an incomplete-type cycle in the DirectML EP",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "someone else's PR carries our hunks"
+   "note": "someone else's PR carries our hunks; merged after v1.32.0"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop the hunks when #29741 merges",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo2"
   ]
@@ -66,16 +66,16 @@
   "class": "required",
   "importance": "a token paste onto nothing fails outside MSVC",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop with #29741",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo3"
   ]
@@ -92,16 +92,16 @@
   "class": "required",
   "importance": "clang rejects the template argument type mismatch",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "microsoft/onnxruntime#29741",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop with #29741",
+  "next": "drop after the bump",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo4"
   ]
@@ -229,7 +229,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with the fix",
-  "next": "address review feedback",
+  "next": "wait for the approval; the first review found nothing",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo9"
   ]
