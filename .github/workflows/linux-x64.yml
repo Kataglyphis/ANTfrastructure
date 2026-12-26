@@ -212,7 +212,7 @@ jobs:
         if: steps.receipt.outputs.proved != 'true'
         id: python
         uses: ./.github/actions/setup-pinned-python
-      # A failed selection prints scope=full, like a core file or an unknown path: the shards then prove every entry.
+      # A failed selection prints scope=full, like a core file: the shards then prove every entry.
       - name: Mutation scope of the pull request
         id: scope
         if: steps.receipt.outputs.proved != 'true'

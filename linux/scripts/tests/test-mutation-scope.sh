@@ -71,7 +71,7 @@ git -C "${_r}" add -A
 git -C "${_r}" commit -qm readers
 for _m in "${_members[@]}"; do _change "${_m}" 'v2'; done
 _out="$(_scope HEAD~4...HEAD)"
-t_assert_contains "${_out}" "scope=full"
+t_assert_contains "${_out}" "scope=selected"
 t_assert_contains "${_out}" "unknown path .github/workflows/ci.yml: a recipe reads this workflow" "named whole by a suite a command names"
 t_assert_contains "${_out}" "unknown path linux/scripts/tests/fixtures/case/data.json: a recipe reads this test fixture" "named by its trailing parts"
 t_assert_contains "${_out}" "unknown path windows/scripts/tests/Other.Tests.ps1: a recipe reads this Pester suite" "read by a suite passed to -Only"
@@ -85,12 +85,11 @@ git -C "${_r}" commit -qm helper
 _change linux/scripts/tests/fixtures/case/helper.json 'v1'
 t_assert_contains "$(_scope)" "unknown path linux/scripts/tests/fixtures/case/helper.json: a recipe reads this test fixture"
 
-t_case "a path no entry names fails open to the whole manifest, and says which"
+t_case "a path no entry names waits for the nightly run, and CI says which"
 _change config/settings.toml 'x'
 _out="$(_scope)"
-t_assert_contains "${_out}" "scope=full"
-t_assert_contains "${_out}" "selected=2" "full means every entry"
-t_assert_contains "${_out}" "selection_sha256=$(printf '' | sha256sum | cut -d' ' -f1)" "the digest names what --push-range runs, not the shards"
+t_assert_contains "${_out}" "scope=selected"
+t_assert_contains "${_out}" "selected=0"
 t_assert_contains "${_out}" "reason=unknown path config/settings.toml: no entry's target or test command names it"
 
 t_case "docs/scripts holds code and data, so a file there is not prose"
@@ -101,6 +100,8 @@ t_case "a core file fails open, though it also selects nothing by name"
 _change docs/scripts/mutation_push.py '# edit'
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=full"
+t_assert_contains "${_out}" "selected=2" "full means every entry"
+t_assert_contains "${_out}" "selection_sha256=$(printf '' | sha256sum | cut -d' ' -f1)" "the digest names what --push-range runs, not the shards"
 t_assert_contains "${_out}" "reason=core file docs/scripts/mutation_push.py"
 _change linux/scripts/tests/test-harness.sh '# edit'
 t_assert_contains "$(_scope)" "reason=core file linux/scripts/tests/test-harness.sh"
