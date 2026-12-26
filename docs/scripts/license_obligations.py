@@ -63,6 +63,7 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "BSD-1-Clause": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-Source-Code": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-2-Clause-Views": (KEEP_NOTICE, INCLUDE_TEXT),
+    "BSD-2-Clause-Patent": (KEEP_NOTICE, INCLUDE_TEXT),
     "BSD-3-Clause-Open-MPI": (KEEP_NOTICE, INCLUDE_TEXT),
     "HPND": (KEEP_NOTICE, INCLUDE_TEXT),
     "IJG": (KEEP_NOTICE, INCLUDE_TEXT),

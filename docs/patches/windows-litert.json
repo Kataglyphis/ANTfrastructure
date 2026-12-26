@@ -217,27 +217,6 @@
   ]
  },
  {
-  "id": "WL11",
-  "group": "windows-litert-trees",
-  "lane": "windows",
-  "repo": "protocolbuffers/protobuf",
-  "change": "objectivec and rust generators dropped from protoc",
-  "paths": [
-   "windows/scripts/build/Build-LitertWheelBazel.ps1::objectivec"
-  ],
-  "class": "optimisation",
-  "importance": "unknown; copied from LiteRT's own Windows script",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "build the wheel once without it, then drop it",
-  "evidence": [
-   "docs/upstream-windows-litert.md#trees-the-litert-wheel-fetches"
-  ]
- },
- {
   "id": "WL43",
   "group": "windows-litert-lm",
   "lane": "windows",

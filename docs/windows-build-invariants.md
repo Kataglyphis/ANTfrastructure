@@ -116,7 +116,7 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 
 - [TVM builds its OWN minimal LLVM — do not "simplify" it away](#tvm-builds-its-own-minimal-llvm--do-not-simplify-it-away)
 - [freedesktop/videolan GitLab downloads must go through `Invoke-WrapDownload`](#freedesktopvideolan-gitlab-downloads-must-go-through-invoke-wrapdownload)
-- [graphene needs `-Dgraphene:sse2=false` plus the meson.build patch](#graphene-needs--dgraphenesse2false-plus-the-mesonbuild-patch)
+- [graphene needs the meson.build patch](#graphene-needs-the-mesonbuild-patch)
 - [In `RUN --mount=...,from=<stage>` the SOURCE path is Unix-style](#in-run---mountfromstage-the-source-path-is-unix-style)
 - [A whole-directory `modules` mount puts EVERY module in the cache key](#a-whole-directory-modules-mount-puts-every-module-in-the-cache-key)
 - [A file bind mount the image lacks leaves a directory behind](#a-file-bind-mount-the-image-lacks-leaves-a-directory-behind)
@@ -858,14 +858,10 @@ Also strip `.git` from GitLab `/-/archive/` URLs (with it, GitLab serves
 HTML even to curl). Both burned a merge run each on 2026-08-17; do not
 "unify" wrap fetching back onto the shared helper.
 
-### graphene needs `-Dgraphene:sse2=false` plus the meson.build patch
+### graphene needs the meson.build patch
 
-**graphene builds only with `-Dgraphene:sse2=false` plus the post-setup
-meson.build patch** dropping its `-Werror=undef` (it outranks our c_args —
-last flag wins; clang-cl defines no `__GNUC__`, and its MSVC SIMD path
-calls SSE4.1 intrinsics unguarded). graphene entered the build for the
-FIRST time when #88 made every wrap actually arrive — expect more
-first-ever subprojects to surface clang-cl corners after wrap fixes.
+**graphene builds only with the post-setup meson.build patch** dropping its `-Werror=undef`: it outranks our c_args,
+because the last flag wins, and clang-cl defines no `__GNUC__`.
 
 ### In `RUN --mount=...,from=<stage>` the SOURCE path is Unix-style
 

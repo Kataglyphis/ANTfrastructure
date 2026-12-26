@@ -1,0 +1,12 @@
+diff --git a/stun/tools/stund.c b/stun/tools/stund.c
+index 18f7a35..f90b398 100644
+--- a/stun/tools/stund.c
++++ b/stun/tools/stund.c
+@@ -54,6 +54,7 @@
+ #include <sys/types.h>
+ 
+ #ifdef _WIN32
++#include <io.h>
+ #include <winsock2.h>
+ #else
+ #include <sys/socket.h>

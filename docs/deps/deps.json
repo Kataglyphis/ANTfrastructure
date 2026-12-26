@@ -1397,6 +1397,14 @@
               }
             },
             {
+              "name": "SVT-JPEG-XS (GStreamer svtjpegxs plugin, amd64)",
+              "var": null,
+              "version_fixed": "0.9.0, per GStreamer's wrap file",
+              "url": "https://github.com/OpenVisualCloud/SVT-JPEG-XS",
+              "license": "BSD-2-Clause Plus Patent",
+              "spdx": "BSD-2-Clause-Patent"
+            },
+            {
               "name": "GStreamer meson subprojects (glib, orc, libnice, x264, openh264, \u2026)",
               "var": null,
               "version_fixed": "per wrap files",

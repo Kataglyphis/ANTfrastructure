@@ -1228,7 +1228,7 @@
       "url": "https://libcamera.org/",
       "source": "https://gitlab.freedesktop.org/camera/libcamera",
       "sources": {
-        "linux": "https://gitlab.freedesktop.org/camera/libcamera/-/tree/v0.8.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/libcamera"
+        "linux": "https://gitlab.freedesktop.org/camera/libcamera/-/tree/v0.8.0"
       },
       "copyright": [
         "2018, Google Inc.",

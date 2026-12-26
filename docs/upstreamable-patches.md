@@ -43,10 +43,6 @@ entries 2, 10, 11 and 12 before we looked.
 
 Build scripts cite these numbers; the detail is on the project pages.
 
-### 4. libcamera: apps_lib uses libtiff but does not depend on it
-
-[Detail](upstream-patches-media.md#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it).
-
 ### 13. LiteRT: the pip build script hardcodes what a cross build must override
 
 [Detail](upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override).

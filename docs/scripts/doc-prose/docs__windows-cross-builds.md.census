@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 docs/windows-cross-builds.md | avg-sentence | 21.4
-docs/windows-cross-builds.md | long-share | 19.7
-docs/windows-cross-builds.md | ids-per-k | 7.2
+docs/windows-cross-builds.md | long-share | 19.5
+docs/windows-cross-builds.md | ids-per-k | 7.1
 docs/windows-cross-builds.md | bold-per-k | 14.2
-docs/windows-cross-builds.md | words | 18337
+docs/windows-cross-builds.md | words | 18236

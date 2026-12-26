@@ -171,15 +171,6 @@ function Invoke-LitertExternalRewrite {
     if (-not $re.IsMatch($cc)) { throw "rewrite anchor missing in $um.cc: the InsertField template" }
     [IO.File]::WriteAllText("$um.cc", $re.Replace($cc, ([IO.File]::ReadAllText($InsertFieldFile).Replace("`r`n", "`n").TrimEnd()), 1))
     Edit-ExternalText "$pb\json\internal\unparser_traits.h" 'return &msg.Get<Msg>(f->proto().number())[idx];' 'return msg.GetMessage(f->proto().number(), idx);'
-    foreach ($gen in 'objectivec', 'rust') {
-        Edit-ExternalText "$pb\compiler\BUILD.bazel" "        `"//src/google/protobuf/compiler/$gen`",`n" ''
-    }
-    foreach ($line in '#include "google/protobuf/compiler/objectivec/generator.h"', '#include "google/protobuf/compiler/rust/generator.h"',
-        '  objectivec::ObjectiveCGenerator objc_generator;', '  cli.RegisterGenerator("--objc_out", "--objc_opt", &objc_generator,',
-        '                        "Generate Objective-C header and source.");', '  rust::RustGenerator rust_generator;',
-        '  cli.RegisterGenerator("--rust_out", "--rust_opt", &rust_generator,', '                        "Generate Rust sources.");') {
-        Edit-ExternalText "$pb\compiler\main.cc" $line ''
-    }
 }
 
 function Get-LitertGetMessageSource {
