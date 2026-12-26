@@ -38,6 +38,7 @@ MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 PACKAGE_PATTERN = re.compile(r"^[A-Za-z0-9_.+*?\[\]!-]+$")
 
 
@@ -363,6 +364,12 @@ def collect_sources(
     return inventory
 
 
+def crate_source(package: dict[str, Any]) -> str:
+    """Where the source of exactly this crate lies; a git source names its repository and commit itself."""
+    name, version, source = package["name"], package["version"], package.get("source") or ""
+    return f"https://static.crates.io/crates/{name}/{name}-{version}.crate" if source == CRATES_IO else source
+
+
 def publish_directory(staging: Path, output: Path) -> None:
     if os.name == "nt":
         os.rename(staging, output)
@@ -420,6 +427,7 @@ def stage_inventory(
                     "version": package["version"],
                     "id": package["id"],
                     "source": package.get("source"),
+                    "source_address": crate_source(package),
                     "repository": package.get("repository"),
                     "license": package.get("license"),
                     "target_kinds": sorted(

@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-26 — The crate list names where each crate's source lies
+
+- `stage-cargo-licenses.py` writes `source_address` for each crate into `manifest.json`: its archive on crates.io, or the
+  repository and commit of a git source. A crate under MPL-2.0 ships with that address, also where only this list travels.
+- The third-party notices read it from there, so the rule stands in one place.
+
 ## 2026-12-26 — Linux wheels can be built from the checkout, too
 
 - `ci_packaging.sh --binary-wheel-source checkout` builds the GIL and the free-threaded wheel from the checkout, as

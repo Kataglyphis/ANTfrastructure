@@ -29,8 +29,9 @@ Each shipped binary is one of these:
 Anything else fails the run and is named. So does a component under a GNU or Mozilla license without a source address,
 since the recipient must learn where its source lies. The catalogue gives the address for the version that it names, and
 a row with another version is refused. A Debian package is listed with its source package on Launchpad, and a crate
-with its archive on crates.io. On Windows a shipped binary is a `.dll`, `.exe` or `.pyd`, and names
-compare case-insensitively. On Linux it is any file with the ELF magic. A symbolic link shares its target's notice.
+with its archive on crates.io (`source_address` in the stager's `manifest.json`). On Windows a shipped binary is a
+`.dll`, `.exe` or `.pyd`, and names compare case-insensitively. On Linux it is any file with the ELF magic. A symbolic
+link shares its target's notice.
 
 The run writes two files to `--dest`:
 - `THIRD-PARTY-NOTICES.txt`, the list people read;
