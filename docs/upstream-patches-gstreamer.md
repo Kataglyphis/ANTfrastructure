@@ -36,9 +36,7 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
 | [17](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | gstreamer/cerbero | glib declares libiconv on Android at every API level | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_glib_libiconv_dep` | workaround | Android glib may fail on `undefined symbol: libiconv_open` | not-filed; main still has it | GSTREAMER_VERSION once `glib.recipe` declares the dependency | draft MR |
 | [18](#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream) | gstreamer/cerbero | soundtouch checksum re-pinned | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_soundtouch_codeberg_checksum` | workaround | the Android build fails the soundtouch checksum | fixed-upstream; [gstreamer/cerbero#587](https://gitlab.freedesktop.org/gstreamer/cerbero/-/issues/587) closed; not in 1.29.2 | GSTREAMER_VERSION past 1.29.2 | delete after the bump |
-| [19](#19-cerbero-the-pkg-config-redirect-a-withdrawn-report) | gstreamer/cerbero | pkg-config sources redirected to macports | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::PKGCFG-MIRROR` | policy | nothing breaks; an availability choice | wont-file; our 404 came from a path cerbero never uses | n/a: local availability choice | drop the drafted issue |
 | [57](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | spandsp fetched from the fdo mirror | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR` | workaround | spandsp's host answers 403 | not-filed | GSTREAMER_VERSION once the recipe names the mirror | MR moving the URL to the mirror |
-| [58](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | zbar fetched from the Wayback Machine | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::ZBAR-MIRROR` | workaround | an intermittent bot check failed the zbar fetch | wont-file; the mirror copy exists and the host answers again | n/a: nothing broken upstream | test without the redirect, then drop it |
 
 <!-- generated:patch-register.linux-gstreamer:end -->
 
@@ -187,16 +185,10 @@ for the record.
 | recipe pins | `e07abf20ce8f95850c280132e1f61ad400fc1f4011b7fac698a503de6aab6733` |
 | Codeberg serves | `35d404e6e8c2ebd12fb4000da6fadd75c99e37eed2126a04721828c11c0377ec` |
 
-## 19. cerbero: the pkg-config redirect, a withdrawn report
+## 19. cerbero: the pkg-config redirect (retired)
 
-`build-android-from-source.sh` rewrites the pkg-config source URLs in every recipe that has them, to
-`distfiles.macports.org`. The freedesktop primary answers. The redirect stays local as an
-availability choice. Nothing is broken upstream: our 404 came from the flat
-`src/mirror/pkg-config-0.29.2.tar.gz`, but cerbero falls back to `src/mirror/pkg-config/`, which
-answers, so there is nothing to report
-([`source.py:109`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/build/source.py#L109),
-[`config.py:45`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/config.py#L45),
-[mirror copy](https://gstreamer.freedesktop.org/src/mirror/pkg-config/pkg-config-0.29.2.tar.gz)).
+The primary answers with the recipe's sha256, and cerbero falls back to
+[the freedesktop mirror](https://gstreamer.freedesktop.org/src/mirror/pkg-config/pkg-config-0.29.2.tar.gz).
 
 ## 52 to 54. GStreamer build workarounds
 
@@ -226,14 +218,10 @@ answers, so there is nothing to report
 
 ## 57 and 58. cerbero source hosts
 
-`cerbero_redirect_source_host` in `build-android-from-source.sh` moves two recipe URLs:
+`cerbero_redirect_source_host` in `build-android-from-source.sh` moves one recipe URL:
 
 - 57. spandsp's host, soft-switch.org, answers 403; the freedesktop mirror serves the same tarball.
   Send an MR moving the recipe there, as upstream did for soundtouch in
   [cerbero!2308](https://gitlab.freedesktop.org/gstreamer/cerbero/-/merge_requests/2308)
   ([`spandsp.recipe:10`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/spandsp.recipe#L10)).
-- 58. zbar's host sits behind an intermittent bot check, and we fetch from the Wayback Machine. The
-  The fdo mirror now holds zbar with the right sha256, cerbero falls back to it, and the primary
-  answers cerbero's user agent again, so test without the redirect and drop it
-  ([mirror copy](https://gstreamer.freedesktop.org/src/mirror/zbar/zbar-0.23.93.tar.gz),
-  [`zbar.recipe:11`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/zbar.recipe#L11)).
+- 58. Retired: linuxtv.org serves zbar again with the recipe's sha256, and cerbero falls back to the fdo mirror's copy.

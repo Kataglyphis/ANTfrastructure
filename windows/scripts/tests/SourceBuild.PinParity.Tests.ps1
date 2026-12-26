@@ -145,9 +145,7 @@ Describe 'SourceBuild pin parity (W1): -DefaultValue fallbacks vs versions.env' 
 
     # Non-version defaults only; '' defaults are pin-free and need no entry.
     function Get-PinParityAllowlist {
-        return @(
-            'Build-LitertLmFromSource.ps1|VCPKG_ROOT'   # local toolchain root, not a version
-        )
+        return @()
     }
 
     # Literal-'' defaults are dropped: they bake nothing that can drift.
@@ -209,11 +207,7 @@ Describe 'SourceBuild pin parity (W1): -DefaultValue fallbacks vs versions.env' 
                 'Build-TvmFromSource.ps1|TVM_COMMIT',
                 'Build-IreeFromSource.ps1|IREE_VERSION',
                 'Build-LitertFromSource.ps1|LITERT_VERSION',
-                'Export-LitertLmBridge.ps1|LITERT_VERSION',
-                'Build-LitertLmFromSource.ps1|LITERT_LM_VERSION',
                 'Build-LitertLmBazel.ps1|LITERT_LM_VERSION',
-                'Build-LitertLmFromSource.ps1|PROTOC_VERSION',
-                'Build-LitertLmFromSource.ps1|JRE_VERSION',
                 'Build-OpencvFromSource.ps1|OPENCV_VERSION',
                 'Build-FfmpegFromSource.ps1|FFMPEG_VERSION',
                 'Build-FfmpegFromSource.ps1|FFMPEG_SHA256',
@@ -247,28 +241,6 @@ Describe 'SourceBuild pin parity (W1): -DefaultValue fallbacks vs versions.env' 
             -DescribeUnknown { param($site) "$($site.Script):$($site.Line): -DefaultValue '$($site.Default)' resolves via [$(@($site.EnvVars) -join ', ')] and none is a versions.env key - add the pin to versions.env, or (non-version values ONLY) extend Get-PinParityAllowlist in this suite" }
     }
 
-    It 'LITERT_VERSION twin defaults (Build-LitertFromSource.ps1 + Export-LitertLmBridge.ps1) both equal the canonical tag' {
-        $pins = Get-PinParityPins
-        Assert-True ($pins.Contains('LITERT_VERSION')) 'LITERT_VERSION is pinned in versions.env'
-        $canonical = [string]$pins['LITERT_VERSION']
-        $twins = @(Get-PinTwinSite -Sites @(Get-PinParitySite) -Scripts 'Build-LitertFromSource.ps1', 'Export-LitertLmBridge.ps1' -Key LITERT_VERSION -KeyProperty EnvVars)
-        Assert-PinTwinLiterals -Sites $twins -DisplayName LiteRT -CountMessage 'exactly the two twin LITERT_VERSION default sites exist (build script + export bridge)' -Check { param($s)
-            # Neither twin uses -StripVPrefix, so the default must carry the v prefix too.
-            Assert-True ($s.Default -ceq $canonical) "$($s.Script):$($s.Line): -DefaultValue '$($s.Default)' != versions.env LITERT_VERSION=$canonical - the two LiteRT defaults must be bumped together"
-        }
-    }
-
-    # This static pin gate cannot prove the build driver forwards the environment variable at runtime.
-    It 'LiteRT-LM CMake and Bazel resolve the same environment pin and literal default' {
-        $pins = Get-PinParityPins
-        $canonical = [string]$pins['LITERT_LM_VERSION']
-        $twins = @(Get-PinTwinSite -Sites @(Get-PinParitySite) -Scripts 'Build-LitertLmFromSource.ps1', 'Build-LitertLmBazel.ps1' -Key LITERT_LM_VERSION -KeyProperty EnvVars)
-        Assert-PinTwinLiterals -Sites $twins -DisplayName LiteRT-LM -CountMessage 'exactly the two LiteRT-LM default sites exist' -Check { param($s)
-            Assert-True ((@($s.EnvVars) -join ',') -ceq 'LITERT_LM_VERSION') "$($s.Script):$($s.Line): unexpected environment pin order"
-            Assert-True ($s.Default -ceq $canonical) "$($s.Script):$($s.Line): default differs from versions.env LITERT_LM_VERSION=$canonical"
-            Assert-True (-not $s.StripV) "$($s.Script):$($s.Line): unexpected v-prefix stripping"
-        }
-    }
 }
 
 # W1b: the same drift through Resolve-ContainerImageValue, whose -DefaultValue wins whenever the env pin is not forwarded.

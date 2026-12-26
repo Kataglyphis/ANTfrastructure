@@ -253,28 +253,6 @@
   ]
  },
  {
-  "id": "106",
-  "group": "linux-onnxruntime",
-  "lane": "linux",
-  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
-  "change": "`-D__HIP_PLATFORM_AMD__=1` in CXXFLAGS",
-  "paths": [
-   "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::-D__HIP_PLATFORM_AMD__=1"
-  ],
-  "class": "workaround",
-  "importance": "HIP headers may miss the platform define",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "upstream's scripts set it too"
-  },
-  "retired_by": "n/a: upstream's own scripts set the same flag",
-  "next": "drop it after a build without it passes",
-  "evidence": [
-   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
-  ]
- },
- {
   "id": "107",
   "group": "linux-onnxruntime",
   "lane": "linux",

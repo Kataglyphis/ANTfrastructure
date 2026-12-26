@@ -360,8 +360,6 @@ this repo's former cp314 pin).
   `Export-LitertLmBridge.ps1` (dot-sourced — it leaks, or is a no-op); moving
   `Export-`/`Import-BuildHandoff` off the hot facade (they are the #149 rollback
   payload). Full reasoning in the 2026-08-31 archive § Backlog wave.
-- **GES `_commit` retry is DORMANT INSURANCE** (#77): re-open only if its
-  retry marker reappears in a gstreamer build.
 - **Restore `disk,webdav` only after WCOW cache mounts are PROVEN** (#99
   re-verification recipe in the archive; also listed under Pending).
 

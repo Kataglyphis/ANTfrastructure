@@ -44,8 +44,7 @@ Paths are under `windows/scripts/`.
 ## The compiler toolchain
 
 The patched clang and lld are the [LLVM rows](upstream-windows-native.md#llvmllvm-project). The MSVC STL
-`yvals_core.h` edit is WO31 on [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md), which owns the
-GenAI build that makes it.
+stays as installed.
 
 <!-- generated:patch-register.windows-toolchain:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->

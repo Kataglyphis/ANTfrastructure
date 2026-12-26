@@ -400,7 +400,7 @@ ARG QNN_SDK_VERSION="2.52.1.261105"
 ENV QNN_SDK_VERSION="${QNN_SDK_VERSION}"
 # The disk-only diagnostic switch; the cache endpoints are the RUN's secret mounts, which no history records.
 ARG SCCACHE_FORCE_LOCAL
-# bazel's output_base stays container-local (rename-heavy, and the cache mount is rename-hostile); the CMake fallback stays mounted.
+# bazel's output_base stays container-local (rename-heavy, and the cache mount is rename-hostile).
 RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=secret,id=sccache_s3_key_id,env=AWS_ACCESS_KEY_ID --mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY `
     --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT --mount=type=secret,id=sccache_multilevel_chain,env=SCCACHE_MULTILEVEL_CHAIN `
@@ -411,9 +411,6 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/build/Build-LitertAll.ps1,target=C:\bkmnt\Build-LitertAll.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-LitertFromSource.ps1,target=C:\bkmnt\Build-LitertFromSource.ps1 `
     --mount=type=bind,source=windows/scripts/build/Build-LitertLmBazel.ps1,target=C:\bkmnt\Build-LitertLmBazel.ps1 `
-    --mount=type=bind,source=windows/scripts/build/Build-LitertLmFromSource.ps1,target=C:\bkmnt\Build-LitertLmFromSource.ps1 `
-    --mount=type=bind,source=windows/scripts/build/Export-LitertLmBridge.ps1,target=C:\bkmnt\Export-LitertLmBridge.ps1 `
-    --mount=type=bind,source=windows/scripts/build/Debug-LitertlmLink.ps1,target=C:\bkmnt\Debug-LitertlmLink.ps1 `
     --mount=type=bind,source=windows/scripts/build/Import-Versions.ps1,target=C:\bkmnt\Import-Versions.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsNative.Common.psm1,target=C:\bkmnt\modules\WindowsNative.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsPythonWheel.Common.psm1,target=C:\bkmnt\modules\WindowsPythonWheel.Common.psm1 `
@@ -423,8 +420,6 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/modules/WindowsSourceBuild.Patches.psm1,target=C:\bkmnt\modules\WindowsSourceBuild.Patches.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\bkmnt\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=windows/qnn-sdk,target=C:\temp\qnn-sdk --mount=type=cache,target=C:\qnn-sdk-cache,id=qnn-sdk-winamd64,sharing=shared `
-    --mount=type=bind,source=windows/scripts/shims,target=C:\bkmnt\shims `
-    --mount=type=bind,source=windows/scripts/patches/litert-lm,target=C:\bkmnt\patches\litert-lm `
     --mount=type=bind,source=windows/scripts/modules/WindowsBazel.Common.psm1,target=C:\bkmnt\bazelmods\WindowsBazel.Common.psm1 `
     $env:BAZEL_REPO_CACHE = 'C:\bzl-repo-cache'; & 'C:\bkmnt\Build-LitertAll.ps1' -ScriptDir 'C:\bkmnt' -ScrubAfter
 

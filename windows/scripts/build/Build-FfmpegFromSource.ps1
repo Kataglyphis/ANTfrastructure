@@ -304,18 +304,13 @@ function Set-FfmpegVersionFiles {
     }
 
     # lib*.version: libversion.sh's awk writes them empty under Git-Bash, so write them here (LF, no BOM; make includes them).
-    $ffLibs = 'avutil', 'avcodec', 'avformat', 'avdevice', 'avfilter', 'swscale', 'swresample', 'postproc'
-    foreach ($ffLib in $ffLibs) {
+    foreach ($ffLib in 'avutil', 'avcodec', 'avformat', 'avdevice', 'avfilter', 'swscale', 'swresample', 'postproc') {
         $ffLibDir = Join-Path $srcDir "lib$ffLib"
         if (-not (Test-Path $ffLibDir)) { continue }
-        $ffLibText = ''
-        foreach ($h in @((Join-Path $ffLibDir 'version_major.h'), (Join-Path $ffLibDir 'version.h'))) {
-            if (Test-Path $h) { $ffLibText += [System.IO.File]::ReadAllText($h) + "`n" }
+        $ffLibText = (Get-ChildItem $ffLibDir -Filter 'version*.h' | Get-Content -Raw) -join "`n"
+        $ffMaj, $ffMin, $ffMic = 'MAJOR', 'MINOR', 'MICRO' | ForEach-Object {
+            [regex]::Match($ffLibText, "#define\s+LIB$($ffLib.ToUpper())_VERSION_$_\s+(\d+)").Groups[1].Value
         }
-        $ffLibUc = "LIB$($ffLib.ToUpper())"
-        $ffMaj = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MAJOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMin = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MINOR\s+(\d+)") { $Matches[1] } else { '' }
-        $ffMic = if ($ffLibText -match "#define\s+${ffLibUc}_VERSION_MICRO\s+(\d+)") { $Matches[1] } else { '' }
         if (-not ($ffMaj -and $ffMin -and $ffMic)) {
             throw "lib$ffLib version macros not found in version(.major).h (upstream layout changed?) - refusing to write a broken .version file"
         }

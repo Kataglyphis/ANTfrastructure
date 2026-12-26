@@ -74,17 +74,6 @@ cerbero_redirect_source_host() {
     echo "cerbero: ${dead} -> ${live} (${patched} file(s) patched, ${tag})"
 }
 
-override_pkgconfig_dead_mirror() {
-    # PKGCFG-MIRROR: macports serves the byte-identical tarball.
-    cerbero_redirect_source_host PKGCFG-MIRROR https://gstreamer.freedesktop.org/src/mirror/pkg-config https://distfiles.macports.org/pkgconfig/pkg-config
-    cerbero_redirect_source_host PKGCFG-MIRROR https://pkgconfig.freedesktop.org/releases https://distfiles.macports.org/pkgconfig
-    if [ -f recipes/pkg-config.recipe ]; then
-        echo "cerbero: pkg-config mirror override → $(grep -m1 "url = " recipes/pkg-config.recipe | tr -d ' ') (PKGCFG-MIRROR)"
-    else
-        echo "WARNING: recipes/pkg-config.recipe missing — the pkg-config mirror override found no recipe" >&2
-    fi
-}
-
 # A textual read of executable python: callers must refuse whatever it cannot parse.
 _cerbero_recipe_str() {
     sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*f\\{0,1\\}['\"]\\([^'\"]*\\)['\"].*/\\1/p" "$1" | head -1
@@ -239,11 +228,8 @@ fi
 
 patch_cerbero_system_m4_usage
 override_soundtouch_codeberg_checksum
-override_pkgconfig_dead_mirror
 # SPANDSP-MIRROR: soft-switch.org now redirects to an unrelated site and serves HTML; GStreamer's mirror has the recipe's tarball.
 cerbero_redirect_source_host SPANDSP-MIRROR https://www.soft-switch.org/downloads/spandsp/ https://gstreamer.freedesktop.org/src/mirror/
-# ZBAR-MIRROR: linuxtv.org answers every non-browser client with a JavaScript bot challenge (2026-10-29); the Wayback Machine's id_ view serves the recipe's byte-identical tarball.
-cerbero_redirect_source_host ZBAR-MIRROR https://linuxtv.org/downloads/zbar/ https://web.archive.org/web/2025id_/https://linuxtv.org/downloads/zbar/
 override_glib_libiconv_dep
 
 # Python venv
