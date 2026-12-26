@@ -580,18 +580,19 @@ function Enter-VsDevCmdEnvironment {
 function Invoke-WithHostArchLibraryEnvironment {
     # lld-link reads only LIB and a second VsDevCmd appends to it, so a host-tool pass swaps the lib dirs.
     param([Parameter(Mandatory)][scriptblock]$ScriptBlock)
-    $hostDir   = (Get-WindowsTargetArchInfo -Arch (Get-WindowsHostArch)).MsvcTargetLibDir
-    $targetDir = (Get-WindowsTargetArchInfo).MsvcTargetLibDir
-    if ($hostDir -eq $targetDir) { return (& $ScriptBlock) }
-    $environment = @{}
+    # The block of a chain-run script sees these locals, so their names must not hide the script's own.
+    $hostLibDirName   = (Get-WindowsTargetArchInfo -Arch (Get-WindowsHostArch)).MsvcTargetLibDir
+    $targetLibDirName = (Get-WindowsTargetArchInfo).MsvcTargetLibDir
+    if ($hostLibDirName -eq $targetLibDirName) { return (& $ScriptBlock) }
+    $libraryEnvironment = @{}
     foreach ($name in 'LIB', 'LIBPATH') {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
-        $environment[$name] = if ([string]::IsNullOrWhiteSpace($value)) { $value } else {
-            @($value -split ';' | ForEach-Object { $_ -replace "\\$targetDir(\\|$)", "\$hostDir`$1" }) -join ';'
+        $libraryEnvironment[$name] = if ([string]::IsNullOrWhiteSpace($value)) { $value } else {
+            @($value -split ';' | ForEach-Object { $_ -replace "\\$targetLibDirName(\\|$)", "\$hostLibDirName`$1" }) -join ';'
         }
     }
-    Invoke-WithProcessEnvironment -Environment $environment -ScriptBlock {
-        Write-Host "Host-arch library environment: LIB/LIBPATH \$targetDir -> \$hostDir for the duration of the host-tool pass"
+    Invoke-WithProcessEnvironment -Environment $libraryEnvironment -ScriptBlock {
+        Write-Host "Host-arch library environment: LIB/LIBPATH \$targetLibDirName -> \$hostLibDirName for the duration of the host-tool pass"
         & $ScriptBlock
     }.GetNewClosure()
 }

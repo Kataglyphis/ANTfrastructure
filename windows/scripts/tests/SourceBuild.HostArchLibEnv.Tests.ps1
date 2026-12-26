@@ -43,6 +43,16 @@ Describe 'Invoke-WithHostArchLibraryEnvironment' {
         Assert-Equal 'C:\VS\lib\x64;C:\weird\arm64' $inside 'nothing rewritten when the host is the target'
     }
 
+    It 'keeps the variables of a script that a chain runs in the module scope (mutation)' {
+        $env:WINDOWS_TARGET_ARCH = 'arm64'
+        $env:LIB = 'C:\VS\lib\arm64'
+        $seen = & (Get-Module WindowsSourceBuild.Common) {
+            $environment = 'env'; $hostDir = 'host'; $targetDir = 'target'
+            Invoke-WithHostArchLibraryEnvironment { "$environment $hostDir $targetDir" }
+        }
+        Assert-Equal 'env host target' $seen 'the helper must not hide the names of the calling script'
+    }
+
     # A defined-empty LIB makes lld-link skip MSVC/SDK auto-detection, so an unset LIB must end up unset.
     It 'leaves LIB and LIBPATH UNSET after the block when they were unset before (not defined-empty)' {
         $env:WINDOWS_TARGET_ARCH = 'arm64'
