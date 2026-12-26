@@ -6,15 +6,15 @@
 # Import-Versions.ps1 over a stand-in environment: it writes Machine scope, which no test may touch.
 Import-Module (Join-Path $PSScriptRoot 'TestHarness.psm1') -Force
 
-# The real script text; only [Environment] becomes a class over $global:TestVersionScopes.
+# The real script text; only [Environment] becomes a class over the AppDomain's TestVersionScopes.
 function New-ImportVersionsFixture {
     param([Parameter(Mandatory)][string]$Dir)
     $modules = New-Item -ItemType Directory -Path (Join-Path $Dir 'modules')
     Copy-Item (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') $modules
     $fake = @(
         'class TestVersionEnvironment {'
-        '    static [string] GetEnvironmentVariable([string]$n, [string]$s) { return $global:TestVersionScopes[$s][$n] }'
-        '    static [void] SetEnvironmentVariable([string]$n, [string]$v, [string]$s) { $global:TestVersionScopes[$s][$n] = $v }'
+        '    static [string] GetEnvironmentVariable([string]$n, [string]$s) { return [AppDomain]::CurrentDomain.GetData(''TestVersionScopes'')[$s][$n] }'
+        '    static [void] SetEnvironmentVariable([string]$n, [string]$v, [string]$s) { [AppDomain]::CurrentDomain.GetData(''TestVersionScopes'')[$s][$n] = $v }'
         '}'
     ) -join "`n"
     $text = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/build/Import-Versions.ps1'))
@@ -30,15 +30,15 @@ function Invoke-ImportVersionsLoad {
         param($dir)
         $script = New-ImportVersionsFixture -Dir $dir
         [IO.File]::WriteAllLines((Join-Path $dir 'versions.env'), @($File.Keys | ForEach-Object { "$_=$($File[$_])" }))
-        $global:TestVersionScopes = @{ Machine = $Machine; Process = $Process }
+        [AppDomain]::CurrentDomain.SetData('TestVersionScopes', @{ Machine = $Machine; Process = $Process })
         $tempDir = $env:TEMP_DIR
         try {
             $env:TEMP_DIR = $dir
             1..$Times | ForEach-Object { & $script 6>$null }
-            return $global:TestVersionScopes.Process
+            return $Process
         } finally {
             $env:TEMP_DIR = $tempDir
-            Remove-Variable -Name TestVersionScopes -Scope Global
+            [AppDomain]::CurrentDomain.SetData('TestVersionScopes', $null)
         }
     }
 }

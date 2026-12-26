@@ -449,7 +449,7 @@ them last. Restarting the daemon is the BKD1 remedy above wearing a disk costume
 The second arm64 package stage of the nvidia chain failed DeepStream's soname
 closure with 105 rows and `FOREIGN-TRT … libnvinfer.so.11`. Two causes, both the Jetson route's:
 the Jetson `.deb`'s libraries carry no RUNPATH, because L4T puts `/usr/lib/aarch64-linux-gnu/tegra`
-on `ld.so.conf`, while the amd64 `.deb`'s carry `RUNPATH=…/deepstream-9.1/lib:/usr/local/cuda/lib64`
+on `ld.so.conf`, while the amd64 `.deb`'s carry `RUNPATH=…/deepstream-9.2/lib:/usr/local/cuda/lib64`
 and the image keeps DeepStream's lib dir off `ld.so.conf` (`libnvv4l2.so` carries the SONAME
 `libv4l2.so.0`); and the cross components linked TensorRT 11, because the sysflags'
 `-L/usr/lib/aarch64-linux-gnu` (TensorRT 11's dev links) preceded the SDK's `-L` on the compiler

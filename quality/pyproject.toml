@@ -8,9 +8,9 @@ dependencies = [
   "playwright==1.66.1",
   "pytest==9.2.0",
   "pyyaml==6.0.5",
-  "ruff==0.17.7",
+  "ruff==0.17.8",
   "sphinx==9.2.0",
-  "ty==0.0.115",
+  "ty==1.5.0",
 ]
 
 [tool.uv]

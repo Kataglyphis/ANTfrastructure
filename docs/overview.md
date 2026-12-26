@@ -164,7 +164,7 @@ into it, not into a variant:
 | Hailo-10H (HailoRT, `hailortcli`, `hailonet`, TAPPAS, pyhailort: a real module in images built with the `HAILO_PYHAILORT_IPO` switch at its default, which fails the build on a module without `PyInit__pyhailort`; `import hailo_platform` on the image's Python is checked but only warns, proven on 3.14 and amd64 only (the 3.15 pin is not built yet), [`hailo-support.md`](hailo-support.md#pyhailort)) | always | amd64, arm64 (riscv64: no upstream support) |
 | Qualcomm QNN (ORT QNN EP) | only when a QAIRT zip is staged in `linux/qnn-sdk/` at build time ([`qnn-linux.md`](qnn-linux.md)) - **the current release was built without it** | arm64 |
 | NVIDIA CUDA / AMD ROCm | no - `:latest-nvidia` / `:latest-rocm`; published variant platforms are listed above | NVIDIA: amd64 and arm64 (SBSA); ROCm: amd64 |
-| NVIDIA DeepStream 9.1 | no - enabled in NVIDIA builds; arm64 uses the staged [SBSA payload](linux-accelerator-images.md#deepstream-on-arm64-sbsa), with `ENABLE_DEEPSTREAM=false` as the explicit opt-out | amd64, arm64 (SBSA) |
+| NVIDIA DeepStream 9.2 | no - enabled in NVIDIA builds; arm64 uses the staged [SBSA payload](linux-accelerator-images.md#deepstream-on-arm64-sbsa), with `ENABLE_DEEPSTREAM=false` as the explicit opt-out | amd64, arm64 (SBSA) |
 
 **`:latest-nvidia` carries compiled kernels for the compute capabilities `CUDA_ARCHITECTURES`
 names and nothing else** (86, 87, 89 and 120; owner decision 2026-09-23). There is no PTX to fall

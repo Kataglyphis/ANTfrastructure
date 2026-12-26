@@ -133,7 +133,7 @@ t_case "the pin is set, peeled, and matches LLVM_RELEASE's tag"
 _VERS="${_CORE}/versions.env"
 _vers_val() { sed -n "s/^$1=//p" "${_VERS}" | head -1; }
 t_assert_eq "23.1.8" "$(_vers_val LLVM_RELEASE)"
-t_assert_eq "6532c21545b74e8dbc62183785d397da73e2442e" "$(_vers_val LLVM_COMMIT)" \
+t_assert_eq "8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3" "$(_vers_val LLVM_COMMIT)" \
   "refs/tags/llvmorg-23.1.8^{} — the PEELED sha, per the convention above the key"
 t_assert_eq "40" "$(printf '%s' "$(_vers_val LLVM_COMMIT)" | wc -c | tr -d ' ')"
 
