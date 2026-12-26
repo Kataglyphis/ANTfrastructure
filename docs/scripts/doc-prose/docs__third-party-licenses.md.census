@@ -1,5 +1,5 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/third-party-licenses.md | avg-sentence | 14.0
+docs/third-party-licenses.md | avg-sentence | 13.9
 docs/third-party-licenses.md | long-share | 2.3
 docs/third-party-licenses.md | ids-per-k | 0.9
 docs/third-party-licenses.md | bold-per-k | 0.7

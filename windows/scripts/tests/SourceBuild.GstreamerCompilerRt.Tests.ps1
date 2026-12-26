@@ -41,11 +41,13 @@ Describe 'GStreamer meson options that clang-cl no longer needs turned off' {
         Get-GstMesonSetupArgs -resolvedBuildDir 'b' -gstSrcDir 's' -resolvedInstallDir 'i' -gstCrossArg '' -linkArgElems '' -requiredPlugins @() -gpuEnv @{} -mesonCrossArgs @() -MesonSetupArgs @()
     }
 
-    It 'builds opus with SIMD on amd64 and scalar on arm64, never with run-time detection' {
+    It 'builds the SIMD code of opus and SVT-JPEG-XS on amd64 only' {
         foreach ($case in @{ Arch = 'amd64'; Want = 'enabled' }, @{ Arch = 'arm64'; Want = 'disabled' }) {
             $line = @(Get-GstLaneArg -Arch $case.Arch)
             Assert-True ($line -contains "-Dopus:intrinsics=$($case.Want)") "$($case.Arch): opus intrinsics $($case.Want)"
+            Assert-True ($line -contains "-Dgst-plugins-bad:svtjpegxs=$($case.Want)") "$($case.Arch): svtjpegxs $($case.Want)"
             Assert-True ($line -contains '-Dopus:rtcd=disabled') "$($case.Arch): aarch64 detection needs MSVC's __emit"
+            Assert-True ($line -contains '-Dsvtjpegxs:c_args=-fcommon') "$($case.Arch): -march would override the wrap's AVX-512 flags"
         }
     }
 

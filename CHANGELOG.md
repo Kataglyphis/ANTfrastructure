@@ -31,6 +31,8 @@
 - WM13 shrinks. Our stub `unistd.h` had switched subprojects to their Unix branch, and five POSIX defines repaired that. One
   define remains, and the forced `io.h` is now WM46.
 - `nvcodec` is on: GStreamer decodes and encodes on NVIDIA GPUs. opus gets its SIMD code on amd64 (WM27).
+- `svtjpegxs` is on for amd64: the wrapped SVT-JPEG-XS 0.9.0 (BSD-2-Clause-Patent). 30 frames of 720p go through encoder and
+  decoder at a quarter of the size and come back within 0.03 of 255 on average.
 - WN25 stays: without it `iree-profile.exe` misses `__udivti3`. A two-line IREE fix replaces it.
 - Three drafts wait in `windows/upstream`: IREE's 128-bit division, GStreamer's flex argument, libnice's `io.h`.
 - GStreamer compiles whole for amd64. For arm64 only the four OpenSSL links fail, because the probe skips the step that finds the

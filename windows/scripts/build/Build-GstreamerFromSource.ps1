@@ -815,8 +815,9 @@ function Get-GstMesonSetupArgs {
         '-Dgst-plugins-bad:mediafoundation=enabled',
         # wasapi v1 needs Core Audio GUIDs no SDK import lib carries; wasapi2 is built by default.
         '-Dgst-plugins-bad:wasapi=disabled',
-        # SVT-JPEG-XS: see docs/upstream-windows-media.md#wm17.
-        '-Dgst-plugins-bad:svtjpegxs=disabled',
+        # x86-64 only. Its own c_args keep our ISA floor from overriding its AVX-512 flags (docs/upstream-windows-media.md#wm17).
+        "-Dgst-plugins-bad:svtjpegxs=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
+        '-Dsvtjpegxs:c_args=-fcommon',
         # cairo's win32 backend crashes clang-cl (LLVM 22), and cairo has no option to drop it, so every cairo requester is off.
         '-Dgst-plugins-good:cairo=disabled',
         '-Dgst-plugins-base:pango=disabled',

@@ -375,14 +375,14 @@
   "group": "windows-gstreamer",
   "lane": "windows",
   "repo": "cairo/cairo",
-  "change": "`wasapi`, `svtjpegxs` and the cairo users disabled",
+  "change": "`wasapi` and the cairo users disabled, SVT-JPEG-XS without our ISA floor",
   "paths": [
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:wasapi=disabled",
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:svtjpegxs=disabled",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dsvtjpegxs:c_args=-fcommon",
    "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled"
   ],
   "class": "workaround",
-  "importance": "wasapi misses its GUIDs, SVT-JPEG-XS loses its AVX-512 flag to our ISA floor; cairo 1.18.4 breaks clang's headers",
+  "importance": "wasapi misses its GUIDs, our ISA floor overrides SVT-JPEG-XS' AVX-512 flags; cairo 1.18.4 breaks clang's headers",
   "status": {
    "state": "not-filed",
    "refs": [],
