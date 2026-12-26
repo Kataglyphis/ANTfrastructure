@@ -639,7 +639,7 @@
    "refs": []
   },
   "retired_by": "GSTREAMER_VERSION at a release with the fix",
-  "next": "draft MR with its test",
+  "next": "run its test on Linux; then the owner sends the patch in `windows/upstream`",
   "evidence": [
    "docs/upstream-windows-media.md#wm29"
   ]

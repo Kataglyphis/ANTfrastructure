@@ -1167,7 +1167,7 @@
    ]
   },
   "retired_by": "n/a: the import-lib half once every sdist uses a fixed setuptools; the CRT half never",
-  "next": "the import-lib fix is ready for pypa/distutils",
+  "next": "post the import-lib fix in `windows/upstream/distutils-pcbuild-base-exec-prefix`",
   "evidence": [
    "docs/upstream-windows-native.md#wn50"
   ]

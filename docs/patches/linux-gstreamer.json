@@ -365,11 +365,11 @@
   "class": "workaround",
   "importance": "spandsp's host redirects to an unrelated site",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": []
   },
   "retired_by": "GSTREAMER_VERSION once the recipe names the mirror",
-  "next": "MR moving the URL to the mirror",
+  "next": "the owner sends the patch in `linux/upstream/cerbero-spandsp-mirror`",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
   ]
