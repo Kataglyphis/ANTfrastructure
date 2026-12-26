@@ -43,6 +43,17 @@ _out="$(_as_host env TMPDIR="${_work}" RUN_TESTS_JOBS=1 bash "${_work}/rt/script
 t_assert_contains "${_out}" "All linux script test suites passed (1 suites, 1 assertions)"
 _home_untouched
 
+t_case "a directory the host trusts stays trusted in both private configs, so a mounted checkout still answers"
+git config --file "${FAKE_HOME}/.gitconfig" --add safe.directory /mounted/checkout
+cp "${FAKE_HOME}/.gitconfig" "${_work}/gitconfig.trusting"
+_probe='git config --global --get-all safe.directory'
+t_assert_eq /mounted/checkout "$(_as_host bash -c "source '${TESTS_DIR}/test-harness.sh'; ${_probe}")"
+printf '%s\n' "[ \"\$(${_probe})\" = /mounted/checkout ] || exit 1" 'printf "  1 assertion(s) passed\n"' > "${_work}/rt/scripts/tests/test-plain.sh"
+_out="$(_as_host env TMPDIR="${_work}" RUN_TESTS_JOBS=1 bash "${_work}/rt/scripts/tests/run-tests.sh" 2>&1)"
+t_assert_contains "${_out}" "All linux script test suites passed (1 suites, 1 assertions)"
+t_assert_ok cmp -s "${_work}/gitconfig.trusting" "${FAKE_HOME}/.gitconfig"
+cp "${_work}/gitconfig.before" "${FAKE_HOME}/.gitconfig"
+
 t_case "verify_mutations.py runs a recipe's test with its own global config"
 _out="$(unset GIT_CONFIG_GLOBAL; export HOME="${FAKE_HOME}" PYTHONPATH="${REPO_ROOT}/docs/scripts"
   t_gate_probe "${REPO_ROOT}/docs/scripts/verify_mutations.py" <<PY 2>&1
