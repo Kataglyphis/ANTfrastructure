@@ -48,6 +48,14 @@
     "why": "A genuinely absent external device requires registration before final selection."
   },
   {
+    "id": "lib.ort-plugin-native-existing-any-device",
+    "target": "shared/native/ort_plugin_eps.hpp",
+    "find": "            if (requested || !require_match) { selected = device; }",
+    "replace": "            if (requested) { selected = device; }",
+    "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+    "why": "Any device another library listed shows the module is registered, whichever number CUDA gives it."
+  },
+  {
     "id": "lib.ort-plugin-native-existing-suite-reuse",
     "target": "shared/native/tests/ort_plugin_eps_test.cpp",
     "find": "        existing_device_reuse(bundle);",

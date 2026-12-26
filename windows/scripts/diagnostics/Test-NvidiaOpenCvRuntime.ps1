@@ -42,6 +42,13 @@ function Assert-NvidiaRuntimeGroup {
     }
 }
 
+# A bundle takes its text from the license catalogue, or still ships a copy of its own that names the version.
+function Get-BundledLicense([string]$Id, [string]$Version) {
+    $shared = Join-Path $Bundle "licenses\$Id\LICENSE"
+    if (Test-Path -LiteralPath $shared -PathType Leaf) { return $shared }
+    return Join-Path $Bundle "licenses\nvidia-$Id-$Version-LICENSE.txt"
+}
+
 $bin = Join-Path $Bundle 'runtime\Lib\site-packages\cv2\bin'
 if (-not (Test-Path -LiteralPath $bin -PathType Container)) { throw "The bundled OpenCV DLL directory is missing: $bin" }
 $cuda = [Collections.Generic.List[IO.FileInfo]]::new()
@@ -51,7 +58,7 @@ foreach ($file in Get-ChildItem -LiteralPath $bin -Filter '*.dll' -File) {
     if ($file.Name -match '^cudnn.*\.dll$') { $cudnn.Add($file) }
 }
 Assert-NvidiaRuntimeGroup -Label CUDA -Root $env:CUDA_PATH -Version $CudaVersion `
-    -License (Join-Path $Bundle "licenses\nvidia-cuda-$CudaVersion-LICENSE.txt") -Files $cuda
+    -License (Get-BundledLicense -Id cuda -Version $CudaVersion) -Files $cuda
 Assert-NvidiaRuntimeGroup -Label cuDNN -Root $env:CUDNN_ROOT -Version $CudnnVersion `
-    -License (Join-Path $Bundle "licenses\nvidia-cudnn-$CudnnVersion-LICENSE.txt") -Files $cudnn
+    -License (Get-BundledLicense -Id cudnn -Version $CudnnVersion) -Files $cudnn
 Write-Host "OpenCV NVIDIA runtime provenance verified: CUDA=$($cuda.Count), cuDNN=$($cudnn.Count)."

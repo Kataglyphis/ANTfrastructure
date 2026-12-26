@@ -1,0 +1,146 @@
+[
+ {
+  "id": "packaging.gst-scanner-required",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "|| err \"gst-plugin-scanner is not in '${scanner_dir}'\"",
+  "replace": "|| return 0",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a package without the scanner would build, and its WebRTC stream would have no codec on some hosts"
+ },
+ {
+  "id": "packaging.gst-scanner-bundled-libraries",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "--library-path \"\\$here/$(dirname -- \"${loader}\")\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the scanner would load the host's libraries under the bundled loader and register nothing"
+ },
+ {
+  "id": "packaging.gst-nss-module-required",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "|| err \"NSS module ${module} is not beside ${nss}\"",
+  "replace": "|| continue",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "without softokn and freebl a WebRTC package cannot encrypt a stream, and the build would stay green"
+ },
+ {
+  "id": "packaging.gst-nss-unreadable-plugin",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "needed=\"$(ldd \"${file}\")\" || err \"ldd cannot read ${file}\"",
+  "replace": "needed=\"$(ldd \"${file}\" || true)\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a plugin that ldd cannot read would count as one that links no NSS"
+ },
+ {
+  "id": "packaging.gst-env-scanner-keeps-fork",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "scan=\"GST_PLUGIN_SCANNER=\\\"\\$${root}/${scanner}\\\"\"",
+  "replace": "scan=\"GST_PLUGIN_SCANNER=\\\"\\$${root}/${scanner}\\\" GST_REGISTRY_FORK=no\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "an in-process scan can register webrtcsink before its encoders, and the stream then has no codec"
+ },
+ {
+  "id": "packaging.gst-env-registry-yields",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "${GST_REGISTRY:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/%s}",
+  "replace": "${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/%s",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a systemd unit names a registry in its state directory; elsewhere the service may not write"
+ },
+ {
+  "id": "packaging.gst-env-no-host-plugins",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "GST_PLUGIN_SYSTEM_PATH= GST_PLUGIN_SYSTEM_PATH_1_0= %s\\n' \"${root}\"",
+  "replace": "%s\\n' \"${root}\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "GStreamer would add the host's plugins, which are built against another version"
+ },
+ {
+  "id": "packaging.gst-env-literal",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "  [[ \"$2\" =~ ^[A-Za-z0-9_+-][A-Za-z0-9_./+-]*$ ]] || err",
+  "replace": "  [[ -n \"$2\" ]] || err",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a path with $( or a backtick would run as code on every start of the package"
+ },
+ {
+  "id": "packaging.gst-nss-any-position",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "    [ -z \"${nss}\" ] || break\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a plugin after the one that links NSS would hide it, and a stream then carries no media"
+ },
+ {
+  "id": "packaging.gst-scanner-folder-name",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "; _launcher_path \"--dest with --loader\" \"${dest##*/}\"; }",
+  "replace": "; }",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the folder's name becomes code of the scanner's wrapper"
+ },
+ {
+  "id": "packaging.gst-env-versioned-names",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "  printf 'unset %s\\n' \"${host}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "GStreamer reads GST_PLUGIN_PATH_1_0 first, so a host that sets it would replace the package's plugins"
+ },
+ {
+  "id": "packaging.gst-env-versioned-scanner",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "GST_PLUGIN_SCANNER_1_0 GST_REGISTRY_1_0",
+  "replace": "GST_REGISTRY_1_0",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the host's scanner is built against another GStreamer"
+ },
+ {
+  "id": "packaging.gst-env-host-fork",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "    host+=\" GST_REGISTRY_FORK\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a host with GST_REGISTRY_FORK=no would scan in process, and webrtcsink can come before its encoders"
+ },
+ {
+  "id": "packaging.gst-option-unknown",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "case \"${known}\" in *\" $1 \"*) ;; *) usage >&2; return 2 ;; esac",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a misspelt option would be taken and the package built without what it asked for"
+ },
+ {
+  "id": "packaging.gst-option-required",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "    [ -n \"${!name}\" ] || { usage >&2; return 2; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a forgotten --dest would put the scanner into the working folder"
+ },
+ {
+  "id": "packaging.gst-scanner-missing",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "  [ -f \"${scanner_dir}/gst-plugin-scanner\" ] || err \"gst-plugin-scanner is not in '${scanner_dir}'\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the build would end with cp's message, which does not say where the scanner was looked for"
+ },
+ {
+  "id": "packaging.gst-scanner-link",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "cp -L \"${scanner_dir}/gst-plugin-scanner\"",
+  "replace": "cp -P \"${scanner_dir}/gst-plugin-scanner\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "a link in the package points at the image, which no host has"
+ },
+ {
+  "id": "packaging.gst-check-versioned-names",
+  "target": "linux/scripts/06-packaging/gstreamer-bundle.sh",
+  "find": "env -u GST_PLUGIN_PATH_1_0 -u GST_PLUGIN_SCANNER_1_0 -u GST_REGISTRY_1_0 ",
+  "replace": "env -u GST_PLUGIN_PATH_1_0 ",
+  "test": "bash linux/scripts/tests/test-gstreamer-bundle.sh",
+  "why": "the check would ask another registry than the one it empties"
+ }
+]

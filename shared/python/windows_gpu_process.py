@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Kataglyphis. All rights reserved.
 # SPDX-License-Identifier: MIT
-"""Run trusted GPU checks and clean up their Windows process tree on timeout."""
+"""Run trusted GPU checks and clean up their Windows process tree after a timeout or Ctrl+C."""
 
 import os
 import subprocess
@@ -17,9 +17,10 @@ def run_process(
     process = subprocess.Popen(command, cwd=cwd, env=env)
     try:
         status = process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired as error:
+    except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
         cleanup_failed = False
-        if os.name == "nt":
+        # Ctrl+C reaches the process as well, and it may be gone by now.
+        if os.name == "nt" and process.poll() is None:
             taskkill = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
             try:
                 subprocess.run(
@@ -36,7 +37,7 @@ def run_process(
         process.wait(timeout=30)
         if cleanup_failed:
             raise RuntimeError(
-                "timed-out GPU process tree could not be fully terminated"
+                "the process tree of the stopped GPU check could not be fully terminated"
             ) from error
         raise
     if status:

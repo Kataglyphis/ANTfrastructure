@@ -4,7 +4,7 @@
   "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
   "find": "if (-not $Principal.IsInRole(",
   "replace": "if ($false -and -not $Principal.IsInRole(",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsHostElevation.Common.Tests.ps1",
   "why": "a process outside the Administrators role must be refused before it touches a disk"
  },
  {
@@ -12,7 +12,7 @@
   "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
   "find": "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
   "replace": "IsInRole([Security.Principal.WindowsBuiltInRole]::User)",
-  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsHostElevation.Common.Tests.ps1",
   "why": "the guard must ask for the Administrators role, not any role the user holds"
  }
 ]

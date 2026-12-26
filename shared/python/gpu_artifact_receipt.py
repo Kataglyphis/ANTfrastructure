@@ -38,6 +38,8 @@ IDENTITY = (
     "vendor",
     "check",
 )
+# A proof from before the upload, when no artifact exists yet.
+PROOF_IDENTITY = tuple(key for key in IDENTITY if not key.startswith("artifact_"))
 
 
 def valid_filename(name: str) -> bool:
@@ -139,8 +141,8 @@ def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def read_receipt(path: Path) -> dict[str, Any]:
-    """Read an untrusted receipt with strict schema and duplicate-key checks."""
+def read_receipt(path: Path, keys: tuple[str, ...] = IDENTITY) -> dict[str, Any]:
+    """Read an untrusted receipt whose identity has exactly these keys, with strict schema and duplicate-key checks."""
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     if not isinstance(data, dict) or set(data) != {
         "schema_version",
@@ -155,11 +157,24 @@ def read_receipt(path: Path) -> dict[str, Any]:
         or data["status"] != "passed"
     ):
         raise ValueError("receipt is not a passed schema version 1 check")
-    if not isinstance(data["identity"], dict) or set(data["identity"]) != set(IDENTITY):
+    if not isinstance(data["identity"], dict) or set(data["identity"]) != set(keys):
         raise ValueError("invalid receipt identity")
     if not isinstance(data["files"], dict):
         raise TypeError("invalid receipt file manifest")
     return data
+
+
+def write_receipt(path: Path, identity: dict[str, str], hashes: dict[str, str]) -> None:
+    """Write a new passed receipt; an existing file belongs to another check."""
+    data = {
+        "schema_version": 1,
+        "identity": identity,
+        "status": "passed",
+        "files": hashes,
+    }
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(data, stream, indent=2, sort_keys=True)
+        stream.write("\n")
 
 
 def execute(args: argparse.Namespace) -> None:
@@ -173,15 +188,7 @@ def execute(args: argparse.Namespace) -> None:
         raise ValueError("receipt must be outside the package directory")
     hashes = package_hashes(directory, names)
     if args.operation == "create":
-        data = {
-            "schema_version": 1,
-            "identity": identity,
-            "status": "passed",
-            "files": hashes,
-        }
-        with receipt.open("x", encoding="utf-8", newline="\n") as stream:
-            json.dump(data, stream, indent=2, sort_keys=True)
-            stream.write("\n")
+        write_receipt(receipt, identity, hashes)
     else:
         data = read_receipt(receipt)
         if data["identity"] != identity:

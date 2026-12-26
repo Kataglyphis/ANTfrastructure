@@ -4,6 +4,7 @@
 """Compare packaged CPU and GPU detector results for the known two-cats image.
 
 The first result is the CPU baseline of every other one; the others are compared with each other too, pairwise.
+A program's own report may hold its result under the key "detected".
 """
 
 import argparse
@@ -33,6 +34,8 @@ def number(value: Any) -> bool:
 
 def load(path: str | Path) -> dict[str, Any]:
     data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique)
+    if isinstance(data, dict) and "detected" in data:
+        data = data["detected"]
     if not isinstance(data, dict) or set(data) != {
         "schema_version",
         "width",

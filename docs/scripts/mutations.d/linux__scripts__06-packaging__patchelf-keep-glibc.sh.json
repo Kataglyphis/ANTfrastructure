@@ -38,5 +38,21 @@
   "replace": "\"${KATAGLYPHIS_PATCHELF:-patchelf}\" \"$@\" || true",
   "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
   "why": "Unselected targets retain the real patchelf failure status."
+ },
+ {
+  "id": "packaging.patchelf-keeps-every-glibc-library",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "case \"${file}\" in ${name}) exit 0 ;; esac",
+  "replace": "case \"${file}\" in ld-linux*.so* | libc.so.6) exit 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "a glibc library that CPack patches no longer matches the loader it was built with"
+ },
+ {
+  "id": "packaging.patchelf-list-unreadable",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "glibc_sonames glibc_names || exit 1",
+  "replace": "glibc_sonames glibc_names || true",
+  "test": "bash linux/scripts/tests/test-glibc-sonames.sh",
+  "why": "with an empty list CPack's AppImage generator patches the loader, which then crashes"
  }
 ]

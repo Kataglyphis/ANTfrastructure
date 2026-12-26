@@ -55,8 +55,10 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| Checking finished Linux GPU packages: the whole candidate, your layout, a run, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| A GPU package from the build to the release: the variants, the names, the clean host, the check on your own machine, the promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| Checking finished Linux GPU packages: the image, the whole candidate, your layout, which ONNX Runtime loads, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
+| GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
 | Proving in CMake that ONNX Runtime and GenAI are the chain's; AMD's plugin module | [`chain-onnxruntime-in-cmake.md`](chain-onnxruntime-in-cmake.md) |
@@ -65,6 +67,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
 | A product package's third-party notices, its inventory and the tree reader | [`third-party-notices.md`](third-party-notices.md) |
+| A native library's license, copyright and texts; a version pin that moved | [`native-license-catalogue.md`](native-license-catalogue.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |
 | Known vulnerabilities: `security-audit.sh`, `grype` | [`vulnerability-scanning.md`](vulnerability-scanning.md) |
 | The SBOM, its curated half ([`deps/sbom-curated.spdx.json`](deps/sbom-curated.spdx.json), from [`scripts/generate_sbom.py`](scripts/generate_sbom.py)) and its scanner half ([`sbom.yml`](../.github/workflows/sbom.yml)) | [`sbom.md`](sbom.md) |
@@ -75,6 +78,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Building in the Linux image, presets, rootless lanes, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
+| Package launchers: the list of glibc's libraries, a launcher's environment, GStreamer in a bundle | [`linux-package-launchers.md`](linux-package-launchers.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
 | Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
 | The autopilot pinned to one commit; why `:latest` never moves backwards | [`chain-autopilot-pin.md`](chain-autopilot-pin.md) |
@@ -158,7 +162,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
 | Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
-| Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
+| Hub references in consumer workflows, `@develop` and nothing else | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
 | Weekly fleet health | [`fleet-health.md`](fleet-health.md) |
 | The shared Bash libraries, shell safety, `run-lint-gates.sh`, `run-in-ci-image.sh`, the API generator | [`shared-script-libraries.md`](shared-script-libraries.md) |

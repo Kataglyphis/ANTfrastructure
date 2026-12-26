@@ -615,7 +615,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
 | `free-threaded-python` | every `3.15t` leg has uv download a free-threaded CPython first, its patch version unpinned |
 | `lint-tools` | `shellcheck` and `hadolint` are not on `PATH`, so OrchestrANT's coding bench grades every bash and Dockerfile answer with `[shellcheck SKIPPED: not on PATH]` |
-| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, line-profiler, psutil and pyyaml under QEMU: 108 min of a 6 h job |
+| `uv-cache-seed` | the riscv64 Python lane's `uv sync` of the `test` extra builds numpy, matplotlib, contourpy, pillow, psutil and pyyaml under QEMU: 108 min of a 6 h job |
 | `gnu-time` | `/usr/bin/time` is missing, so a lane that measures peak RSS wraps its command in a Python `getrusage(RUSAGE_CHILDREN)` script ([why](#gnu-time-measures-peak-rss)) |
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
@@ -903,8 +903,8 @@ own error, so a missing tool never reads as a missing fact. No arch is exempt.
 
 ### The riscv64 uv cache seed
 
-PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, line-profiler,
-psutil or pyyaml, and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
+PyPI has no cp314 riscv64 wheel for numpy, matplotlib, contourpy, pillow, psutil or pyyaml,
+and no cp314t one either. OrchestrANT's riscv64 lane therefore built all of them under QEMU in
 every run's `uv sync --extra test`: 108 min of a 6 h job, numpy alone 107 min
 (2026-10-07). The image ships the result instead (CON83), for the GIL and the
 free-threaded leg (CON110).
@@ -1302,6 +1302,16 @@ the name `CUDAExecutionProvider` once per process before it creates a session
 (`Ort::Env::RegisterExecutionProviderLibrary`; in Rust `Environment::register_ep_library`, `ort` 2.0.0-rc.15);
 the legacy `OrtSessionOptionsAppendExecutionProvider_CUDA` bridge is gone with `GetProvider`.
 
+The shared C++ helper names it `ort_plugins::cuda`, the Rust one `CUDA`. It has no root variable, so they look
+beside the ONNX Runtime that the process loaded. The Python helper does not name it, because the wheel registers it.
+[`ort-plugins.json`](../shared/contracts/ort-plugins.json) holds name, root variable and file of each plugin a
+helper names, and each helper's test compares its rows with it.
+
+Device index N is the card that CUDA counts as N. The plugin lists the cards in the system's order, takes the card
+from the chosen device and ignores the option `device_id`. CUDA's number is `cuda_device_id` in the device's
+metadata: the C++ registry picks by it, and a Rust adapter sorts its devices by it. This is read in ORT 1.31.1's
+source, not run with two cards.
+
 ## NVIDIA's plugin TensorRT EP
 
 `:latest-nvidia` ships NVIDIA's standalone TensorRT plugin EP
@@ -1434,12 +1444,8 @@ It returns UTF-8 failure text and consumes failed statuses instead of entering a
 `ORT_NO_EXCEPTIONS` C++ wrappers. Without an advertised root it resolves the loaded
 core from an address in that API, then finds a bundled module beside it;
 callers may supply an explicit absolute bundle directory. An advertised image root
-still wins. Missing optional modules and dangling bundle links remain distinct; fallback
-compares the queried file-status enum, allowing exact mirrors under conservative consumer
-filesystem guards. Registration and V2 attachment
-are separate from session creation and real operator placement. The compiled fake API
-suite proves policy, and a real-header object checks signatures; neither proves a new
-runtime image, packaged inference or Windows loading.
+still wins. Missing optional modules and dangling bundle links remain distinct. Registration and V2 attachment
+are separate from session creation and real operator placement.
 
 An append that must coexist with another library's registration can pass `true` as
 the final `reuse_existing` argument to `append_provider`. The default append and
@@ -1448,16 +1454,10 @@ the module and any registry-owned name/path binding first, then attaches the sel
 matching device already offered by the same environment without registering twice.
 Enumeration and append failures remain fatal. Such devices do not enter
 `registered_libraries()`: reuse neither authenticates the external factory's module
-nor proves inference, and it does not coordinate external unregistration.
+nor proves inference.
 
 `test-ort-plugin-native-mutation-controls.sh` compiles and links every external-device
-mutation before requiring a policy assertion or a lower independent check count.
-Compiler warnings, link failures, crashes and malformed reports cannot satisfy that
-control. Its own negative controls reject those outcomes and an unchanged passing
-fixture. The ordinary native suite stays separate so a failing compiler cannot mask
-a registration-policy test; both suites share the fixture compiler and result parser.
-Object compilation and linking are separate, allowing the supplied compiler cache
-to store compilation results. These fake API fixtures do not prove ORT ABI or GPU use.
+mutation before it requires a failed check, so a mutant that does not build proves nothing.
 
 The Rust policy owner is `shared/rust/ort_plugin_eps.rs`, the exact
 `ort-plugin-registration-rust` asset. Its adapter receives the owning environment, returns
@@ -1469,9 +1469,7 @@ environment and never replace a successfully registered name with another canoni
 `append_provider_reusing_external` attaches a device another library of the process already
 registered, as the native helper's `reuse_existing` does. It never records that registration as
 its own and keeps an enumeration failure an error; ordinary `append_provider` always registers.
-The prepared OxidANT adapter holds a weak environment reference and resolves its bundled module
-beside the actual loaded C API owner. Its fake-adapter tests prove policy/concurrency only;
-actual crate compilation, runtime teardown and finished-package inference remain separate checks.
+OxidANT's adapter is `crates/inference/src/ort_plugin.rs`.
 
 `shared/rust/loaded_module.rs` resolves a symbol's owning loaded file on Linux and Windows. Linux preserves filename bytes and spaces, prefers the kernel mapping link and refuses ambiguous escaped newlines in its text fallback. This locates a path; it neither authenticates mapped bytes nor retains a module lifetime. The Dart fixture loads the library relatively, changes cwd, and independently rejects an expected path naming a different existing module.
 
@@ -1494,13 +1492,14 @@ installed-bridge, package or hardware acceptance. Details and the original negat
 Repeated registration never silently changes the path behind a name. The helper
 coordinates its own calls only; it does not coordinate external unregistration.
 Fake-binding and shared-copy tests prove these policies, not native ABI compatibility,
-a working driver, operator placement or packaged inference. The consumer integrations
-and hardware profile criteria above remain required.
+a working driver, operator placement or packaged inference.
 
 ### Which module a package loads
 
 The three shared helpers look for the module in one order. A native package that registers the
-plugin with code of its own keeps the same order:
+plugin with code of its own keeps the same order. The steps name AMD's plugin; every other plugin follows them
+with the variable and the file of its row in `ort-plugins.json`. One without a variable, such as CUDA's, starts
+at step 2:
 
 1. `ORT_AMDGPU_EP_ROOT` set and not empty: `${ORT_AMDGPU_EP_ROOT}/lib/libmigraphx-ep.so` and nothing
    else. A relative root, a root that is no directory and a missing module are errors. None of them

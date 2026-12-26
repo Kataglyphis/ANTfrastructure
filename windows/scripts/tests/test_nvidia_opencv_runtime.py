@@ -101,6 +101,16 @@ class NvidiaOpenCvRuntimeTest(unittest.TestCase):
         (self.cudnn / "LICENSE").unlink()
         self.assertNotEqual(self.run_check().returncode, 0)
 
+    def test_the_license_catalogue_s_texts_are_compared_too(self) -> None:
+        for own, ident in (("cuda-13.4", "cuda"), ("cudnn-9.27.0.42", "cudnn")):
+            (self.licenses / ident).mkdir()
+            old = self.licenses / f"nvidia-{own}-LICENSE.txt"
+            old.rename(self.licenses / ident / "LICENSE")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        (self.licenses / "cudnn/LICENSE").write_bytes(b"wrong license")
+        self.assertNotEqual(self.run_check().returncode, 0)
+
     def test_missing_original_or_changed_runtime_is_rejected(self) -> None:
         original = self.cuda / "bin/x64/cublas64_13.dll"
         original.unlink()

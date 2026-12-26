@@ -20,7 +20,7 @@
   "target": "linux/scripts/lint-shell.sh",
   "find": "if [ \"${LIST_FILES}\" -eq 1 ]; then",
   "replace": "if [ \"${LIST_FILES}\" -eq 1 ] && [ \"${#CHECK[@]}\" -gt 0 ]; then",
-  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "test": "env SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
   "why": "--list-files output is a file list; falling through to the 'no shell scripts' banner makes an ANSI line a scope entry"
  },
  {
@@ -28,7 +28,7 @@
   "target": "linux/scripts/lint-shell.sh",
   "find": "| head -n 1 | tr -d '\\r')\" in",
   "replace": "| head -n 1)\" in",
-  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "test": "env SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
   "why": "a wholly-CRLF extension-less script leaves the CR on the shebang, matches no arm, and is invisible to this gate and to crlf-guard, which reads its scope from here"
  },
  {

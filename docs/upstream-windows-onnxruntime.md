@@ -84,6 +84,7 @@ against `main` and the newer v0.20.0 release.
 | [WO28](#wo28) | microsoft/onnxruntime-genai | generated setup.py depends on plain onnxruntime | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::_onnxruntime_dependency` | policy | the wheel requires a PyPI ORT the bundle never stages | wont-file | n/a: the bundle ships one combined ORT wheel | keep |
 | [WO29](#wo29) | microsoft/onnxruntime-genai | ENABLE_TELEMETRY=OFF and `-Xcompiler=/wd4996` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::wd4996` | workaround | bundled zlib fails -Werror; CUDA 13 deprecations fail the build | wont-file; [microsoft/onnxruntime-genai#1877](https://github.com/microsoft/onnxruntime-genai/issues/1877) open | n/a: telemetry stays off by policy | keep; the deprecation is genai#1877 |
 | [WO30](#wo30) | microsoft/onnxruntime-genai | build.ninja drops `/Qspectre` and `/WX` | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Qspectre` | workaround | cl-only flags turn into clang-cl errors | wont-file | n/a: toolchain choice, never retires | keep |
+| [WO31](#wo31) | microsoft/onnxruntime-extensions | the extensions build as C++20 | `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Install-GenaiExtensionsCxx20Patch` | required | as C++17, `winrt/base.h` takes a header the STL refuses under clang (STL1009) | not-filed | ONNXRUNTIME_GENAI_VERSION at a release whose extensions build as C++20 | keep |
 | [WO32](#wo32) | microsoft/onnxruntime-genai | clone falls back to our mirror, then CodeLinaro forks | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::ONNXRUNTIME_GENAI_MIRROR_REPO` | policy | a failed upstream clone stops the lane | wont-file | n/a: local choice, never retires | keep |
 
 <!-- generated:patch-register.windows-genai:end -->
@@ -139,5 +140,5 @@ Each record links here; the links name the upstream code that was checked.
   release still has the `emplace()`
   ([`config.cpp:3236`](https://github.com/microsoft/onnxruntime-genai/blob/v0.19.0/src/config.cpp#L3236)).
 - <a id="wo28"></a><a id="wo29"></a><a id="wo30"></a><a id="wo32"></a>WO28 to WO30 and WO32: local.
-- WO31, the installed STL's `_EMIT_STL_ERROR`: retired. GenAI builds as C++20, where `<coroutine>` and WIL compile
-  under clang-cl with the untouched MSVC 14.52 STL; only `<experimental/coroutine>` still refuses clang.
+- <a id="wo31"></a>WO31: onnxruntime-extensions defaults to C++17, where `winrt/base.h` takes `<experimental/coroutine>`.
+  The STL refuses that header under clang. As C++20 it takes `<coroutine>`, and the installed STL stays untouched.

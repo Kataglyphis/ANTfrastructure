@@ -92,7 +92,19 @@ function Get-GenaiExtensionsCmakeArgs {
     param([Parameter(Mandatory)][string]$SourceDir)
     $extensions = Copy-GenaiPinnedDep -SourceDir $SourceDir -Name onnxruntime_extensions -Leaf 'extensions-source' `
         -RepoUrl 'https://github.com/microsoft/onnxruntime-extensions.git' -FallbackRepoUrl (Get-OrtSourceFallbackRepoUrl -Name onnxruntime-extensions) -Label extensions
+    Install-GenaiExtensionsCxx20Patch -ExtensionsDir $extensions
     return "-DFETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS:PATH=$($extensions.Replace('\', '/'))"
+}
+
+function Install-GenaiExtensionsCxx20Patch {
+    param([Parameter(Mandatory)][string]$ExtensionsDir)
+
+    # As C++17, winrt/base.h takes <experimental/coroutine>, which the STL refuses under clang (STL1009).
+    [void](Invoke-InlineRegexPatch -Path (Join-Path $ExtensionsDir 'CMakeLists.txt') -Guard 'CMAKE_CXX_STANDARD 17' `
+            -SkipIfMatch 'else\(\)\r?\n  set\(CMAKE_CXX_STANDARD 20\)' `
+            -Pattern 'set\(CMAKE_CXX_STANDARD 17\)' -Replacement 'set(CMAKE_CXX_STANDARD 20)' `
+            -AssertGone 'CMAKE_CXX_STANDARD 17' `
+            -Description 'onnxruntime-extensions: C++20 for clang-cl')
 }
 
 function Install-GenaiSourcePatches {
@@ -362,6 +374,8 @@ $cmakeExtraGenAi = @(
     '-DBUILD_EXAMPLES=OFF', '-DBUILD_TESTING=OFF'
     # ENABLE_TESTS, not BUILD_TESTING, gates test\, and a CPU build cannot link unit_tests (unexported internals).
     '-DENABLE_TESTS=OFF'
+    # No source here uses modules, and the C++20 scan does not find clang's own headers.
+    '-DCMAKE_CXX_SCAN_FOR_MODULES=OFF'
     "-DCMAKE_CXX_FLAGS:STRING=/GR /EHsc $(Get-WarningNoiseSuppressionFlags)$genaiTargetFlag"
 ) + $genaiPythonArgs + $genaiPyLinkArgs + $genaiCudaArgs + @(Get-GenaiGuidanceCmakeArgs -TargetArch $genaiTargetArch)
 # `Python_*` for genai's find_package(Python), `PYTHON_*` for its vendored pybind11's FindPythonLibsNew.
