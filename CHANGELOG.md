@@ -29,6 +29,7 @@
   second adapter stopped at its first copy. Measured on an RX 9070 XT: copy, kernel and copy back return the right values.
 - `gpu_source_profile.py` re-pins `Dockerfile.amd`, which gained that one step.
 - `build-rocdxg.sh` builds the library out of an image that does not have it yet.
+- The page on AMD under WSL names a second fault of ROCm 10.2, a false hang after a pause, and AMD's switch against it.
 
 ## 2026-12-25 — The rocm image leaves NVIDIA's CUDA libraries out
 
