@@ -69,6 +69,36 @@ One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-c
 1. Run `windows\scripts\host\Install-NewHost.ps1`. It sets up the dufs server that serves level 0.
 2. Store the key with `windows\scripts\host\Set-SccacheS3Level.ps1 -Endpoint <url> -AccessKeyId <id>`. Use `-ReportOnly` to see what is stored and `-Clear` to remove it.
 3. Open a new shell, then run `windows\scripts\host\Test-HostSetup.ps1`. The S3 line must read PASS, not WARN.
+4. Set `TcpMaxDataRetransmissions` to 8 and restart, so a busy uplink does not break uploads: [the section below](#keep-uploads-alive-on-a-busy-uplink-windows).
+
+## Keep uploads alive on a busy uplink (Windows)
+
+A cold build sends hundreds of objects at once and fills the uplink, so packets get lost. Windows resends a lost packet five times, about 19 s in total, and then drops the connection. sccache does not repeat the upload, so the object never reaches the bucket. The server log says `An existing connection was forcibly closed by the remote host. (os error 10054)`, although the bucket's server closed nothing.
+
+The build stays green and the object stays in level 0. Only another host has to compile it again. In cold builds this hit 1 to 2 % of the uploads.
+
+Raise the limit once per Windows host. No script does it. In an elevated shell:
+
+```pwsh
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters TcpMaxDataRetransmissions 8 -Type DWord
+Restart-Computer    # a shutdown is not enough while fast startup is on
+```
+
+- Why 8: the wait doubles with each attempt, starting at 300 ms. Five attempts end after about 19 s, eight after about 153 s.
+- The cost: the value holds for every program on the host. A dead connection is noticed after about two and a half minutes.
+- Containers use the host's TCP stack ([`TcpTimedWaitDelay`](windows-host-setup.md#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails) works the same way), so the value should reach them. That is not measured.
+- To undo it, run `Remove-ItemProperty` with the same path and name, then restart.
+
+The test on 2026-12-21 ran 120 parallel uploads on a full uplink. Half of the connections kept the Windows limit. The other half had 150 s set on the socket (`TCP_MAXRT`).
+
+| Host value | Uploads broken with the Windows limit | With 150 s on the socket |
+|---|---|---|
+| Not set | 14 of 419 | 0 of 461 |
+| Set to 8, not restarted yet | 19 of 441 | 0 of 467 |
+
+The value does nothing before the restart. The test after the restart is still open. [Microsoft's article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/modify-tcp-ip-maximum-retransmission-time-out) covers Windows Server and does not name Windows 11.
+
+Linux needs no change. It resends 15 times, and about 2,270 test uploads from WSL lost none.
 
 ## Best practices
 
@@ -85,6 +115,7 @@ One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-c
 | `S3 level: fail the server reports no per-level stats (no multi-level chain)` | The server started without level 1, because the bucket refused a connection at that moment. | Check the route to the bucket, stop the server, and run the probe again. |
 | `S3 level: not configured, disk only` | There is no key file and no mount. | Store the key, as in step 3 above. |
 | `GNU GCC is used, using ccache instead of sccache.` | The repo's pin of ANTfrastructure predates the rule that GNU compilers use sccache too. | Bump the `third_party/ANTfrastructure` pin in that repo. |
+| `L1 (s3) write failures` on Windows, with `forcibly closed by the remote host. (os error 10054)` in the server log | Windows gives up on lost packets after about 19 s, and sccache does not repeat an upload. The build is fine; the object is missing in the bucket. | Set `TcpMaxDataRetransmissions` to 8 and restart: [the section below](#keep-uploads-alive-on-a-busy-uplink-windows). |
 | A server that started before the key was stored | It keeps running without level 1. | Run `sccache --stop-server`. |
 | `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. Fixed in `sccache-s3-level.sh` by hub #703. | Use the fixed hub, stop the server, and run the probe again. |
 | `cache full (… of … MiB) with … hits … the cap is below this build's working set`, or `Cache size` equal to `Max cache size` with no hits | One run's entries outgrow `SCCACHE_CACHE_SIZE`, so LRU evicts the build's first entries before the run ends and the next run finds none. | Run the lane once uncapped, read `Cache size`, and set the cap above it within the repository's cache quota: [build-cache-tiers](build-cache-tiers.md#a-full-cache-that-misses-is-a-cap-below-the-working-set). |

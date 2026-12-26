@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-21 — Why uploads to the shared cache break on Windows, and the host value against it
+
+- Windows gives up on a lost TCP segment after about 19 s. On a full uplink that broke 14 of 419 test uploads to the bucket, and 0 of 461 with a 150 s limit on the socket. sccache does not repeat an upload, so those objects were missing in the bucket.
+- `docs/sccache-standard.md` gains a section on `TcpMaxDataRetransmissions` = 8, with the setup step and the symptom. The value needs a restart; the test after the restart is still open. `docs/windows-compile-failures.md` names it as the likely cause of the resets in the chain.
+- `docs/decisions.md` records that sccache gets no patch for it.
+
 ## 2026-12-21 — Native builds on a developer host use disk plus S3
 
 - `linux/host-config/sccache-host-server.sh` and `windows/scripts/host/Set-SccacheHostServer.ps1` keep the host's own sccache server on `disk,s3` while the bucket answers and on disk alone otherwise, checked at logon and every 5 minutes. A static config with S3 was measured first: with the bucket down, a start took about 34 s against the client's 10 s limit, so compiles failed, and each miss waited at least 31 s.
