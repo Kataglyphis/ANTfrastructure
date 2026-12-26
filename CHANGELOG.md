@@ -721,6 +721,12 @@ A second pass over the register removed what has no effect at our pins:
   whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
   four times without a check.
 
+## 2026-12-24 — Agents delete merged branches without asking
+
+- `AGENTS.md` has the rule for every family repository, and `docs/repository-family.md` § Merged branches the
+  conditions. An agent still asks about every branch with unmerged work.
+- *Automatically delete head branches* is on in every active family repository.
+
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
 - `deploy-over-ftp` uploads a second time, one minute after a failed upload. A second failure still fails the job.
