@@ -149,6 +149,11 @@
 - The Linux page's "What to send first" lists only what is still unsent. The consumer page drops the mlflow row.
 - sccache 0.23.0 is out. `0003-emcc-launcher-detection.patch` does not apply on it.
 
+## 2026-12-26 — GCC's coverage counts survive threads
+
+- `myproject_enable_coverage` adds `-fprofile-update=atomic` under GCC. Two threads counting one line could leave a
+  negative count. gcovr then ended with 64 after 1161 passed tests (BeschleunigerBallett #160).
+
 ## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
 
 - 24 hours of language models on all eight A100 cores of the owner's K3: no stall, 50 °C at most, the live camera healthy

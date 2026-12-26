@@ -6,5 +6,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
   "why": "a clang-cl coverage build would fail to link its instrumented tests"
+ },
+ {
+  "id": "coverage.gcc-counts-atomically",
+  "target": "cmake/Tests.cmake",
+  "find": "--coverage -fprofile-update=atomic -O0",
+  "replace": "--coverage -O0",
+  "test": "bash linux/scripts/tests/test-cmake-pgo.sh",
+  "why": "a threaded test could leave a negative count, and gcovr then fails a run whose tests all passed"
  }
 ]
