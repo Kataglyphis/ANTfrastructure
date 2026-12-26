@@ -22,5 +22,13 @@
   "replace": "        static_cast<void>(&existing_device_paths);",
   "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
   "why": "The independent external-case counter rejects a compile-valid omitted fixture group."
+ },
+ {
+  "id": "lib.ort-plugin-native-contract-covers-every-row",
+  "target": "shared/native/tests/ort_plugin_eps_test.cpp",
+  "find": "for (const auto &plugin : { plugins::migraphx, plugins::cuda }) {",
+  "replace": "for (const auto &plugin : { plugins::migraphx }) {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A plugin the header names but the driver does not print would escape the contract."
  }
 ]

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# python-app-data.py's file and lock rows against a scratch project; not covered: the bundle build around it or Windows' twin.
+# python-app-data.py's file, lock and catalogue rows against a scratch project; not covered: the bundle build around it or Windows' twin.
 set -u
+# test-deps: shared/licenses/* linux/scripts/06-packaging/third_party_notices_*.py
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_PY="${TESTS_DIR}/../06-packaging/python-app-data.py"
 # shellcheck source=linux/scripts/tests/test-harness.sh
@@ -47,5 +48,26 @@ _project $'aa  ../escape.onnx  https://example.invalid/x\n'
 out="$(_copy)"; rc=$?
 t_assert_eq "1" "${rc}" "a lock row may not reach outside its directory"
 t_assert_contains "${out}" "names a path, not a file: ../escape.onnx" "the offending row is named"
+
+# _inventory <component id>: a project whose app.json ships the license texts of one native library.
+_inventory() {
+  _project "${LOCK}"
+  printf '[[component]]\nid = "%s"\nplatforms = ["linux"]\n' "$1" > "${work}/p/native.toml"
+  printf '{"data": [{"catalogue": "native.toml", "to": "licenses"}, {"from": "NOTICE.txt", "to": "NOTICE.txt"}]}\n' \
+    > "${work}/p/app.json"
+}
+
+t_case "a catalogue row ships the license texts of the inventory's components on Linux"
+_inventory gmp
+out="$(_copy)"; rc=$?
+t_assert_eq "0" "${rc}" "a known component copies: ${out}"
+t_assert_ok cmp "${TESTS_DIR}/../../../shared/licenses/texts/standard/LGPL-3.0.txt" "${work}/p/out/licenses/gmp/LGPL-3.0.txt"
+t_assert_eq "notice" "$(cat "${work}/p/out/NOTICE.txt")" "the row after it still copies"
+
+t_case "a component the catalogue lacks fails the build"
+_inventory no-such-library
+out="$(_copy)"; rc=$?
+t_assert_eq "1" "${rc}" "a package must not ship without the texts of a component"
+t_assert_contains "${out}" "no-such-library: the license catalogue has no such component" "the component is named"
 
 t_summary

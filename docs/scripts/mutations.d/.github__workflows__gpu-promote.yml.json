@@ -1,0 +1,106 @@
+[
+ {
+  "id": "packaging.gpu-promote-attempt",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "${{ matrix.candidate }}-attempt-${{ github.run_attempt }}",
+  "replace": "${{ matrix.candidate }}-attempt-1",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "a rerun would promote the packages of the first attempt"
+ },
+ {
+  "id": "packaging.gpu-promote-staged",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          path: ${{ runner.temp }}/staged/*\n",
+  "replace": "          path: ${{ runner.temp }}/archive/*\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "only the staged files were compared with the receipts"
+ },
+ {
+  "id": "packaging.gpu-promote-shipped",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": " matrix shipped\n",
+  "replace": " matrix all\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "a variant without a check on the GPU would block every release"
+ },
+ {
+  "id": "packaging.gpu-promote-expired",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": " && item.expired === false",
+  "replace": "",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "an expired receipt cannot be downloaded, and an older one may still be there"
+ },
+ {
+  "id": "packaging.gpu-promote-own-workflow",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "if (run.path !== `.github/workflows/${workflow}` || ",
+  "replace": "if (",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "another workflow could upload a file under the receipt's name"
+ },
+ {
+  "id": "packaging.gpu-promote-clean-receipt",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          clean-receipt: ${{ runner.temp }}/clean-host/clean-host-receipt.json\n",
+  "replace": "          clean-receipt: ${{ runner.temp }}/producer/producer-receipt.json\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_the_promotion_stages_what_the_clean_host_and_the_owner_checked",
+  "why": "the promotion would refuse every package, in the first real release"
+ },
+ {
+  "id": "packaging.gpu-promote-gpu-receipt",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          gpu-receipt: ${{ runner.temp }}/hand/receipt.json\n",
+  "replace": "          gpu-receipt: ${{ runner.temp }}/clean-host/clean-host-receipt.json\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_the_promotion_stages_what_the_clean_host_and_the_owner_checked",
+  "why": "the promotion would refuse every package, in the first real release"
+ },
+ {
+  "id": "packaging.gpu-promote-vendor",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          artifact-files: ${{ steps.producer.outputs.artifact-files }}\n          gpu-platform: ${{ matrix.platform }}\n          gpu-vendor: ${{ matrix.vendor }}\n",
+  "replace": "          artifact-files: ${{ steps.producer.outputs.artifact-files }}\n          gpu-platform: ${{ matrix.platform }}\n          gpu-vendor: nvidia\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_the_promotion_stages_what_the_clean_host_and_the_owner_checked",
+  "why": "the promotion would refuse every AMD package, in the first real release"
+ },
+ {
+  "id": "packaging.gpu-promote-overwrite",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "          overwrite: false\n",
+  "replace": "          overwrite: true\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_the_promotion_stages_what_the_clean_host_and_the_owner_checked",
+  "why": "another upload of the same name could be replaced, and nobody would see which one ships"
+ },
+ {
+  "id": "packaging.gpu-promote-own-upload",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "-${{ matrix.variant }}-${{ steps.producer.outputs.artifact-id }}\n",
+  "replace": "-${{ matrix.variant }}\n",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_a_filed_receipt_has_the_name_the_promotion_looks_for",
+  "why": "two scopes of a variant would look for one receipt, and only one of them could ship"
+ },
+ {
+  "id": "packaging.gpu-promote-rerun",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": ".sort((a, b) => b.id - a.id)",
+  "replace": "",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "after a rerun GitHub lists the upload of every attempt, in no promised order"
+ },
+ {
+  "id": "packaging.gpu-promote-newest-only",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "              if (!newest) continue;\n",
+  "replace": "              if (!newest || older.length) continue;\n",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "a receipt that was filed again would vanish, and the release would ask for one more"
+ },
+ {
+  "id": "packaging.gpu-promote-since",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": ", created: `>=${since}`",
+  "replace": "",
+  "test": "node shared/python/tests/test_gpu_promote_receipt_list.js",
+  "why": "every promotion would ask GitHub about each receipt that was ever filed"
+ }
+]

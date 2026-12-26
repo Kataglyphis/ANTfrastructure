@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: MIT
 """Test one immutable image against frozen consumer checkouts and record its receipt."""
 import argparse
-import base64
 import hashlib
 import importlib
 import json
@@ -19,6 +18,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Protocol, TypedDict
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "01-core"))
+import registry_client
 
 
 class ConsumerSpec(TypedDict):
@@ -99,29 +101,19 @@ class Registry:
         scope = f"repository:{repository}:pull" + (",push" if write else "")
         headers = {}
         if write:
-            username, password = self.credentials()
-            auth = base64.b64encode(f"{username}:{password}".encode()).decode()
-            headers["Authorization"] = "Basic " + auth
+            headers["Authorization"] = "Basic " + self.credentials()
         url = "https://ghcr.io/token?" + urllib.parse.urlencode({"service": "ghcr.io", "scope": scope})
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
             self.token = json.load(response)["token"]
 
     @staticmethod
-    def credentials() -> tuple[str, str] | list[str]:
+    def credentials() -> str:
         if os.environ.get("GHCR_TOKEN"):
-            return os.environ.get("GITHUB_ACTOR", "oauth2"), os.environ["GHCR_TOKEN"]
-        config_path = Path(os.environ.get("DOCKER_CONFIG", str(Path.home() / ".docker"))) / "config.json"
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-        entry = config.get("auths", {}).get("ghcr.io", {})
-        if entry.get("auth"):
-            return base64.b64decode(entry["auth"]).decode().split(":", 1)
-        helper = config.get("credHelpers", {}).get("ghcr.io") or config.get("credsStore")
-        if helper and re.fullmatch(r"[A-Za-z0-9_.-]+", helper):
-            result = subprocess.run([f"docker-credential-{helper}", "get"], input="ghcr.io\n",
-                                    text=True, capture_output=True, check=True, timeout=30)
-            value = json.loads(result.stdout)
-            return value["Username"], value["Secret"]
-        raise ValueError("promotion needs GHCR_TOKEN or existing GHCR login credentials")
+            return registry_client.basic(os.environ.get("GITHUB_ACTOR", "oauth2"), os.environ["GHCR_TOKEN"])
+        stored = registry_client.credentials("ghcr.io")
+        if not stored:
+            raise ValueError("promotion needs GHCR_TOKEN or existing GHCR login credentials")
+        return stored
 
     def manifest(self, ref: str) -> tuple[bytes, str, str]:
         url = f"https://ghcr.io/v2/{self.repository}/manifests/{ref}"

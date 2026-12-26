@@ -32,7 +32,7 @@ function Write-Decision {
 
 $verbPattern =
     '(?<!git )(?:\bremove-item\b|\bremove-itemproperty\b|\bclear-content\b|' +
-    '\brmdir\b|\brd\b|\bdel\b|\berase\b|\bunlink\b|\brm\b|\bri\b|' +
+    '\brmdir\b|\brd\b|\bdel\b|\berase\b|\bunlink\b|\brm\b|(?<![-\w])ri\b|' +
     '\bclear-disk\b|\bremove-partition\b|\bformat-volume\b|\bdiskpart\b|\bsystemreset\b|' +
     '\bremove-appxpackage\b|\buninstall-package\b|\buninstall-module\b|\bmsiexec[^\r\n]*/x|' +
     '\bcipher[^\r\n]*/w|robocopy[^\r\n]*/mir|' +

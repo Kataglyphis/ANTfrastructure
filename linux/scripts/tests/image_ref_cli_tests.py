@@ -71,6 +71,7 @@ def run_case(core: Path, api: str, config: dict[str, Any]) -> dict[str, Any]:
             "digest-pinning.sh",
             "elf-strip.sh",
             "registry-digest.py",
+            "registry_client.py",
             "image-ref-args.sh",
         ):
             if (core / name).is_file():

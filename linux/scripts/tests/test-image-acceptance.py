@@ -2,9 +2,11 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 """Prove failed or incomplete consumer receipts cannot promote an image."""
+import base64
 import copy
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -12,6 +14,7 @@ import tempfile
 import types
 import unittest
 import urllib.error
+import urllib.request
 from collections.abc import Sequence
 from email.message import Message
 from pathlib import Path
@@ -172,6 +175,27 @@ class ReceiptTests(unittest.TestCase):
                 self.promote_index(error=urllib.error.HTTPError("https://ghcr.io/tag", code, "failed", Message(), None))
         with self.assertRaises(urllib.error.URLError):
             self.promote_index(error=urllib.error.URLError("network unavailable"))
+
+    def test_a_promotion_logs_in_with_the_token_or_the_stored_login_and_never_without(self) -> None:
+        logins: list[str | None] = []
+
+        def answer(request: urllib.request.Request, timeout: int) -> io.BytesIO:
+            del timeout
+            logins.append(request.get_header("Authorization"))
+            return io.BytesIO(b'{"token":"write"}')
+
+        stored = base64.b64encode(b"user:secret").decode()
+        config = Path(self.directory.name) / "config.json"
+        config.write_text(json.dumps({"auths": {"ghcr.io": {"auth": stored}}}), encoding="utf-8")
+        for environment in ({"GHCR_TOKEN": "token", "GITHUB_ACTOR": "actor"}, {}):
+            environment["DOCKER_CONFIG"] = self.directory.name
+            with patch.dict(os.environ, environment, clear=True), patch.object(module.urllib.request, "urlopen", answer):
+                module.Registry("kataglyphis/test", write=True)
+                module.Registry("kataglyphis/test")
+        self.assertEqual(logins, ["Basic " + base64.b64encode(b"actor:token").decode(), None, "Basic " + stored, None])
+        config.unlink()
+        with patch.dict(os.environ, {"DOCKER_CONFIG": self.directory.name}, clear=True), self.assertRaisesRegex(ValueError, "GHCR_TOKEN"):
+            module.Registry("kataglyphis/test", write=True)
 
     def test_index_rejects_unknown_entries_without_a_bound_attestation(self) -> None:
         for change in (lambda entry: entry.pop("annotations"),

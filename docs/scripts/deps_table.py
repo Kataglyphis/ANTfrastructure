@@ -8,10 +8,22 @@ from strict_json import loads as strict_loads
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEPS_JSON_PATH = REPO_ROOT / "docs/deps/deps.json"
+CATALOGUE_PATH = REPO_ROOT / "shared/licenses/native-components.json"
 
 
 def load_deps_metadata() -> dict:
-    return strict_loads(DEPS_JSON_PATH.read_text(encoding="utf-8"))
+    """The register; an entry that names a `component` takes its spdx from the native license catalogue."""
+    metadata = strict_loads(DEPS_JSON_PATH.read_text(encoding="utf-8"))
+    catalogue = strict_loads(CATALOGUE_PATH.read_text(encoding="utf-8"))
+    licenses = {component["id"]: component["spdx"] for component in catalogue["components"]}
+    entries = [e for section in metadata["sections"] for sub in section["subsections"] for e in sub["entries"]]
+    for entry in entries:
+        if "component" not in entry:
+            continue
+        if "spdx" in entry or entry["component"] not in licenses:
+            raise KeyError(f"deps.json entry {entry['name']!r}: give a component of shared/licenses/native-components.json or an spdx, not both")
+        entry["spdx"] = licenses[entry["component"]]
+    return metadata
 
 
 def read_dependency_versions(versions_path: Path) -> dict[str, str]:
@@ -95,14 +107,14 @@ def render_source_offer_lines(versions: dict[str, str]) -> list[str]:
     import license_obligations as lo
 
     metadata = load_deps_metadata()
-    rows: list[tuple[str, str, dict]] = []
+    rows: list[tuple[str, dict, dict]] = []
     for section in metadata["sections"]:
         for subsection in section["subsections"]:
             for entry in subsection["entries"]:
                 if lo.requires_source(entry["spdx"]) and entry.get("source"):
                     # Qualified by image: FFmpeg and GStreamer ship different patch sets per section.
                     label = f"{entry['name']} — {section['title']}"
-                    rows.append((label, entry["spdx"], entry["source"]))
+                    rows.append((label, entry, entry["source"]))
 
     lines = ["", "## Corresponding source", "",
              ("The components below are copyleft-licensed, so their source must accompany the "
@@ -112,18 +124,19 @@ def render_source_offer_lines(versions: dict[str, str]) -> list[str]:
              ("If a link ever fails to resolve, the obligation stands: request the corresponding "
               "source and it will be provided."), ""]
     seen: dict[tuple[str, str, str], str] = {}
-    for name, spdx, src in rows:
+    for name, entry, src in rows:
         ref = _resolve_ref(src, versions)
         url = src.get("url", "")
         lines.append(f"### {name}")
         lines.append("")
-        lines.append(f"- **Licence:** {spdx}")
-        # The same upstream at the same revision and flags in a second image points at the first entry.
+        # A component at the same revision and flags in a second image points at the first entry.
         key = (url, ref, src.get("build_flags", ""))
-        if key[2] and key in seen:
-            lines.append(f"- **Source, revision and build configuration:** as [{seen[key]}](#{_anchor(seen[key])})")
+        if entry.get("component") and key in seen:
+            same = "Licence, source, revision and build configuration" if key[2] else "Licence, source and revision"
+            lines.append(f"- **{same}:** as [{seen[key]}](#{_anchor(seen[key])})")
         else:
             seen[key] = name
+            lines.append(f"- **Licence:** {entry['spdx']}")
             _source_lines(lines, url, ref, src.get("build_flags", ""))
         if src.get("patches"):
             lines.append(f"- **Patches applied:** {', '.join(f'`{p}`' for p in src['patches'])}")

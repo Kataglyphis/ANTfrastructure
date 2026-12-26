@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.clean-host-windows-limit",
+  "target": ".github/workflows/windows-clean-host.yml",
+  "find": "max-uncompressed-bytes: '8589934592'",
+  "replace": "max-uncompressed-bytes: '4294967296'",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py",
+  "why": "the clean host would refuse a package that the hand run accepts"
+ }
+]

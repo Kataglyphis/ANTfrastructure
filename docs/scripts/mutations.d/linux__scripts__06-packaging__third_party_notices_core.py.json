@@ -46,5 +46,13 @@
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-third-party-notices.sh",
   "why": "a distribution's SPDX expression would lose to a free-text License field or the classifiers"
+ },
+ {
+  "id": "packaging.notices-source-licenses",
+  "target": "linux/scripts/06-packaging/third_party_notices_core.py",
+  "find": "(?:[AL]?GPL|MPL|CPL)-",
+  "replace": "(?:L?GPL)-",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a component under MPL-2.0 would pass without a source address"
  }
 ]

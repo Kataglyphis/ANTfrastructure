@@ -98,7 +98,7 @@
  {
   "id": "msvc-notice.redist-search-needs-crt",
   "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
-  "find": "    if (-not $CrtDirectory) { throw \"No $PackageArch VC++ redist CRT directory; pass -CrtDirectory\" }\n",
+  "find": "    if (-not $CrtDirectory) { throw \"No $PackageArch VC++ redist CRT directory below $($VsRoot -join ', '); pass -CrtDirectory (to Copy-MsvcRuntime: -RedistDirectory)\" }\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
   "why": "without a CRT folder the bundle would ship no VC++ runtime and fail only on a clean PC"
@@ -166,5 +166,77 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CrossBundle.LicenseTexts.Tests.ps1",
   "why": "an installer that lost a text would be copied out"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-names-missing",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "if ($missing.Count -gt 0) { throw \"$Root imports $($missing -join ', '), which is not in $($RedistDirectory -join ', ').\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "a PC without the VC++ redist cannot start the program, and the building machine can"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-own-names",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "$present = @($native + $copied | Split-Path -Leaf)",
+  "replace": "$present = @($copied | Split-Path -Leaf)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "a wheel that carries its own renamed msvcp140 would stop the bundle"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-given-folder",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "if (-not $RedistDirectory -and $env:VCToolsRedistDir) {",
+  "replace": "if ($env:VCToolsRedistDir) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "-VcRuntimeDir would be ignored and the runtime taken from whatever Visual Studio is installed"
+ },
+ {
+  "id": "msvc-notice.redist-search-newest-toolset",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": " |\n            Sort-Object { $_.Parent.Parent.Name -as [version] } -Descending | Select-Object -First 1",
+  "replace": " | Select-Object -First 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "with two toolsets installed the older runtime would ship, and it lacks what the newer compiler's code imports"
+ },
+ {
+  "id": "msvc-notice.redist-search-version-not-text",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "Sort-Object { $_.Parent.Parent.Name -as [version] } -Descending",
+  "replace": "Sort-Object { $_.Parent.Parent.Name } -Descending",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "as text 14.9 is newer than 14.52"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-searches-vs",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    if (-not $RedistDirectory) { $RedistDirectory = Get-MsvcRedistSearchPath -PackageArch $packageArch -VsRoot $VsRoot }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "outside a developer shell no runtime would be found"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-variable-without-target",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "        if (-not $RedistDirectory) { throw \"VCToolsRedistDir='$env:VCToolsRedistDir' holds no $packageArch VC++ runtime; install that target's, or pass -RedistDirectory\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "the package would silently get the runtime of another toolset"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-target",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "-SearchDirectory $RedistDirectory -Destination $Root -Arch (Get-WindowsTargetArch -Arch $Arch)",
+  "replace": "-SearchDirectory $RedistDirectory -Destination $Root",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "the closure takes arm64 by default, so an x64 package would find no runtime"
+ },
+ {
+  "id": "msvc-notice.runtime-copy-delay-load",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "Get-PeImportNames -Path $_ -IncludeDelayLoad } | Sort-Object -Unique |\n            Where-Object { (Test",
+  "replace": "Get-PeImportNames -Path $_ } | Sort-Object -Unique |\n            Where-Object { (Test",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only CrossBundle.Common.Tests.ps1 -ResultFile logs/code-quality/cross-bundle-mutation.json",
+  "why": "a runtime DLL that is loaded late would be missing on the user's machine alone"
  }
 ]

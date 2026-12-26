@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Eight fleet workflow conventions (the CHECKS below), asserted; push-scope and concurrency live in workflow_trigger_checks.py.
+"""Ten fleet workflow conventions (the CHECKS below), asserted, with the three workflow_*_checks.py modules.
 
 Usage: verify_workflow_conventions.py [<consumer root>]; see docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 Not covered: what a pinned SHA contains, actions fetched inside run: blocks, and container image digests.
@@ -17,6 +17,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Never, TypeAlias
 
+from workflow_gpu_checks import calls, check_gpu_packages
+from workflow_ref_checks import hub_checkout_fault, hub_ref_fault, sha_pin_fault
 from workflow_trigger_checks import check_concurrency, check_push_scope
 
 HERE = Path(__file__).resolve().parent
@@ -25,11 +27,11 @@ ALLOW = HERE / "workflow-conventions.allow"
 CONSUMERS = HUB_ROOT / ".github" / "consumers.json"
 
 CHECKS = ("runner-ban", "job-timeout", "permissions", "artifact-error", "sha-pin", "run-filter", "push-scope",
-          "concurrency")
+          "concurrency", "hub-ref", "gpu-packages")
 # Pseudo-check for an unreadable file: never ramped, counted or excused, since nothing graded it.
 PARSE = "parse"
-# Armed with no knob: measured clean, or a silent never-trigger, or (push-scope, concurrency) a held runner slot.
-ALWAYS_ARMED = frozenset({"runner-ban", "run-filter", "push-scope", "concurrency"})
+# Armed with no knob: measured clean, a silent never-trigger, a held runner slot, or a hub ref that never moves again.
+ALWAYS_ARMED = frozenset({"runner-ban", "run-filter", "push-scope", "concurrency", "hub-ref", "gpu-packages"})
 # Checks that grade triggers and jobs, which a composite action has none of.
 WORKFLOW_ONLY = frozenset({"job-timeout", "permissions", "run-filter", "push-scope", "concurrency"})
 # Advisory without a census row: armed only by the repositories measured clean of it.
@@ -44,10 +46,6 @@ LATEST_LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*-latest$", re.IGNORECASE)
 # `runs-on` plus the input and matrix-column names this fleet feeds it through.
 RUNNER_KEYS = frozenset({"runs-on", "runs_on", "runner", "os"})
 EXPRESSION = "${{"
-SHA_REF = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
-# The fleet tracks the hub at develop by owner directive, so that one moving ref is the exemption.
-HUB_REF = re.compile(r"^Kataglyphis/ANTfrastructure(?:/[^@\s]*)?@develop$")
-DOCKER_REF = re.compile(r"^docker://[^@\s]+@sha256:[0-9a-f]{64}$")
 
 
 class ParseError(Exception):
@@ -428,22 +426,23 @@ def check_artifact_error(rel: str, doc: YamlDocument) -> list[Finding]:
     return out
 
 
-def _unpinned(uses: str) -> bool:
-    if uses.startswith("./") or HUB_REF.match(uses):
-        return False
-    if uses.startswith("docker://"):
-        return not DOCKER_REF.match(uses)
-    return not SHA_REF.match(uses)
-
-
-def check_sha_pin(rel: str, doc: YamlDocument) -> list[Finding]:
+def _uses(doc: YamlDocument) -> list[tuple[str, int]]:
+    """Every action and reusable workflow the document calls, with its line."""
     steps: list[YamlDocument] = []
     _steps(doc, steps)
     refs = [(value(step, "uses"), line_of(step, "uses")) for step in steps]
     refs += [(value(job, "uses"), line_of(job, "uses", num)) for _jid, (job, num) in _jobs(doc)]
-    return [(rel, "sha-pin", uses, num,
-             f"`uses: {uses}` is not pinned to a 40-hex commit SHA; a moved tag runs code nobody reviewed")
-            for uses, num in refs if isinstance(uses, str) and _unpinned(uses)]
+    return [(uses, num) for uses, num in refs if isinstance(uses, str)]
+
+
+def check_sha_pin(rel: str, doc: YamlDocument) -> list[Finding]:
+    return [(rel, "sha-pin", uses, num, why) for uses, num in _uses(doc) if (why := sha_pin_fault(uses))]
+
+
+def check_hub_ref(rel: str, doc: YamlDocument) -> list[Finding]:
+    found = [(uses, num, hub_ref_fault(uses)) for uses, num in _uses(doc)]
+    found += [(call.uses, call.line, hub_checkout_fault(call.uses, call.given)) for call in calls(rel, doc)]
+    return [(rel, "hub-ref", uses, num, why) for uses, num, why in found if why]
 
 
 # GitHub's filter grammar: '?' and '+' repeat the character before them, '[...]' takes only a-z, A-Z and 0-9 ranges.
@@ -516,6 +515,7 @@ CHECKERS: dict[str, Callable[[str, YamlDocument], list[Finding]]] = {
     "run-filter": check_run_filter,
     "push-scope": check_push_scope,
     "concurrency": check_concurrency,
+    "hub-ref": check_hub_ref,
 }
 
 
@@ -630,7 +630,7 @@ def armed() -> frozenset[str]:
 def yaml_files(root: Path) -> list[Path]:
     gh = root / ".github"
     found = sorted(gh.glob("workflows/*.yml")) + sorted(gh.glob("workflows/*.yaml"))
-    return found + sorted(gh.glob("actions/*/action.yml")) + sorted(gh.glob("actions/*/action.yaml"))
+    return found + sorted(gh.glob("actions/**/action.yml")) + sorted(gh.glob("actions/**/action.yaml"))
 
 
 def workflow_names(root: Path, files: list[Path]) -> list[str]:
@@ -649,24 +649,24 @@ def workflow_names(root: Path, files: list[Path]) -> list[str]:
 
 
 def collect(root: Path, files: list[Path]) -> list[Finding]:
-    findings = []
+    findings, documents = [], {}
     WORKFLOW_NAMES[:] = workflow_names(root, files)
     for path in files:
         rel = path.relative_to(root).as_posix()
         try:
-            doc = load_yaml(path)
+            doc = documents[rel] = load_yaml(path)
         except ParseError as exc:
             findings.append((rel, PARSE, "-", 0,
                              (f"cannot be read by this gate ({exc}), so NONE of the "
-                              "eight conventions was graded over it")))
+                              "ten conventions was graded over it")))
             continue
         # A composite action has no jobs, permissions or triggers, so only the step-shaped checks apply.
         is_action = rel.startswith(".github/actions/")
-        for name in CHECKS:
+        for name, checker in CHECKERS.items():
             if is_action and name in WORKFLOW_ONLY:
                 continue
-            findings.extend(CHECKERS[name](rel, doc))
-    return findings
+            findings.extend(checker(rel, doc))
+    return findings + check_gpu_packages(root, documents)
 
 
 def grade_findings(

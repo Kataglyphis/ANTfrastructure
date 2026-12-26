@@ -188,8 +188,8 @@ when `nerdctl info` reports `name=rootless` on a Linux host; every file the lane
 host user's. As root, GNU tar also restores an archive's owners, and one beyond the engine's 65,536
 subuids fails the extraction (Flutter's `gradle-wrapper.tgz` carries uid 397546: `Cannot change
 ownership to uid 397546, gid 5000: Invalid argument`), so `TAR_OPTIONS=--no-same-owner` goes with
-the user. CI and wslc need neither. `run-in-ci-image.sh` passes both only for a root image.
-Otherwise it runs the image's user on a copy
+the user. CI and wslc need neither. `Invoke-InLinuxContainerBuild` passes both.
+`run-in-ci-image.sh` does so only for a root image, and otherwise runs the image's user on a copy
 ([how](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 
 ## Optional Ubuntu Apt Mirror Workaround
@@ -358,10 +358,12 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 - **Host SDK dependencies:** `--direct-only GLOB` limits matching bundle files to their direct
   NEEDED entries; `--reject-source-root DIR` refuses to copy from a host-runtime source tree.
   Only use these with explicitly declared host dependencies and a clean-host package test.
-- **Never copied:** the built-in system list (`--no-default-system` drops it, for a bundle that
-  carries its C runtime), `--system` (the package's `Depends` bring it) and `--exclude` (the
-  target's own copy has to load: libcamera, whose IPA and tuning match the target's kernel).
-- <a id="the-default-system-list"></a>The default system list is glibc and the GL dispatch
+- **Never copied:** the built-in system list, `--system` (the package's `Depends` bring it) and
+  `--exclude` (the target's own copy has to load: libcamera, whose IPA and tuning match the target's
+  kernel). `--no-default-system` drops the built-in list, for a bundle that carries its C runtime.
+  `--glibc-system` keeps its glibc half.
+- <a id="the-default-system-list"></a>The default system list is glibc
+  ([by name](linux-package-launchers.md#one-list-of-glibcs-libraries)) and the GL dispatch
   libraries (`libGL`, `libEGL`, `libGLX`, `libOpenGL`). The host's driver plugs into those. GLib,
   GObject, X11, ICE and SM travel, since a clean Ubuntu 26.04 has none of them. An AMD package that
   left GLib to the host did not start there. The bundled copies come from the image, which is never
@@ -389,9 +391,8 @@ for, and by default an `$ORIGIN` RUNPATH to them.
 | A Flutter bundle | `--relocatable --no-runpath --no-default-system --system <its list> --from 'libonnxruntime*=<chain dir>' --from 'libstdc++.so.6=<compiler dir>' --from 'libgcc_s.so.1=<compiler dir>' --search <GStreamer libdir> --ldconfig` |
 | A container-less GStreamer bundle | `--ldd --no-default-system --no-runpath --exclude 'libcamera.so.*' --exclude 'libcamera-base.so.*' --exclude 'libonnxruntime.so*'` |
 
-Run against OmniAccelerANT's Flutter and ObservANT walkers and OxidANT's host-libcamera walker on
-bundles of `:latest`'s own libraries (2026-10-19), each call above produced the same files, byte for
-byte. Suite `tests/test-elf-closure.sh`; the `packaging.elf-closure-*` mutations prove it.
+Suites `tests/test-elf-closure.sh` and `tests/test-glibc-sonames.sh`; the `packaging.elf-closure-*`
+mutations prove them.
 
 ### The ELF hardening gate
 
@@ -491,8 +492,8 @@ SDK libraries while putting the bundle's private library directory first. It sup
 normal layout or `--beside`, on both host and bundled glibc paths. CMake callers opt in with
 `kataglyphis_install_linux_closure(LOADER EXTERNAL_LIBRARY_PATH ...)`. An existing launcher made
 without the option must be restaged. Specify the vendor libraries separately as host dependencies.
-An empty path element never adds the current directory to the loader search. The staging and closure
-suites exercise these behaviors, but do not establish GPU compatibility or runtime redistribution.
+An empty path element never adds the current directory. The staging and closure suites exercise
+this, but prove neither GPU compatibility nor redistribution.
 
 `bundle-loader.sh --library-path DIR[:DIR...]` puts bundle directories on both glibc paths of the
 launcher. The bundled loader gets them after `<lib>` in its `--library-path`. The host-glibc `exec`
@@ -502,6 +503,7 @@ the closure and the bundle proof are told is the one the launcher writes. A reru
 `bundle-loader.sh --gcc-unwinder` preloads the bundle's `libgcc_s.so.1` so GCC's unwinder owns
 `_Unwind_*` ahead of a Flutter engine's own; an AMD bundle needs it
 ([the failure](linux-cross-failures.md#a-flutter-app-on-rocm-aborts-with-filesystem_error)).
+Two more options [set or unset variables](linux-package-launchers.md#the-launchers-environment).
 
 `LOADER` turns `dpkg-shlibdeps` off, because that reads the bundled glibc as the system's and pins
 `libc6 (<< 2.44)`. So `DEBIAN_DEPENDS` names what the system still brings. `LOADER` also hands CPack's
@@ -518,19 +520,20 @@ Prove every finished format afterwards ([linux-gpu-package-checks.md](linux-gpu-
 
 ### GStreamer loads from the package alone
 
-The family's packages carry the image's own GStreamer, never the host's (owner rule, 2026-10-17):
-a host's `/usr/lib/*/gstreamer-1.0` plugins are built against another GStreamer. Four settings
+The family's packages carry the image's own GStreamer, never the host's (owner rule):
+a host's `/usr/lib/*/gstreamer-1.0` plugins are built against another GStreamer. Five settings
 make GStreamer use the package and nothing else:
 
 | Variable | Value | Why |
 | --- | --- | --- |
-| `GST_PLUGIN_PATH` | the package's `gstreamer-1.0/` | the bundled plugins |
-| `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0` | empty | unset, GStreamer adds the host's plugin directories |
-| `GST_REGISTRY_FORK` | `no`, only where no `gst-plugin-scanner` travels | GStreamer scans in-process instead of warning `External plugin loader failed` |
-| `GST_REGISTRY` | one file per installed copy, under `$XDG_CACHE_HOME` | a copy never reads a registry another GStreamer wrote |
+| `GST_PLUGIN_PATH` | the package's `gstreamer-1.0/` | its plugins |
+| `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SYSTEM_PATH_1_0` | empty | unset, GStreamer adds the host's directories |
+| other `_1_0` names | unset | GStreamer reads them first |
+| `GST_REGISTRY_FORK` | `no`, where no `gst-plugin-scanner` travels | scans in-process instead of warning `External plugin loader failed` |
+| `GST_REGISTRY` | one per installed copy, under `$XDG_CACHE_HOME` | no other GStreamer wrote it |
 
 A launcher can write them (a Python app bundle's do:
-[`python-app-bundles.md` § GStreamer](python-app-bundles.md#gstreamer)), or the library that starts
+[`python-app-bundles.md` § GStreamer](python-app-bundles.md#gstreamer)). Or the library that starts
 GStreamer sets them from an ELF constructor when unset, so a user's value wins
 (AccelerANTgine's `bundled_gstreamer.cpp`; OmniAccelerANT's `runtime_paths.cc`, without `GST_REGISTRY`). The plugins'
 libraries come through the closure; the image reaches `/opt/gstreamer/lib`, `/opt/ffmpeg/lib` and
@@ -545,17 +548,11 @@ plugin is not in `/opt/libcamera/lib/gstreamer-1.0`. It does not prove that a ca
 
 **A package with `webrtcsink` ships the scanner and names it in `GST_PLUGIN_SCANNER`, without the
 fork setting.** An in-process scan of a fresh registry can register `webrtcsink` before its encoders,
-so a filesystem listing that plugin first ends the stream with `No codec available`. Pass the scanner
-to `bundle-loader.sh`, which leaves a launcher that picks the same glibc as the executables
-(AccelerANTgine's `CPackOptions.cmake`). A broken scanner falls back in process with only the warning
-above, so a check has to fail on that warning.
+so a filesystem listing that plugin first ends the stream with `No codec available`. A broken scanner
+falls back in process with only the warning above, so a check must fail on it.
 
-`06-packaging/gstreamer-bundle.sh copy --dest DIR --plugin NAME...` copies the named plugins out of
-the image (a missing `--plugin` fails, a missing `--optional` is named). `gstreamer-bundle.sh check
---plugins DIR ELEMENT...` asks the image's `gst-inspect-1.0` for each element under exactly the
-environment above and fails on one that no bundled plugin provides or that loads from elsewhere. A
-new element in a pipeline goes into the check's list and its plugin into the copy's, or the build
-fails.
+`06-packaging/gstreamer-bundle.sh` copies the plugins, the scanner and WebRTC's NSS modules, prints
+the launcher lines and checks the elements ([its steps](linux-package-launchers.md#gstreamer-in-a-bundle)).
 
 ### The proof
 

@@ -10,5 +10,5 @@ status=0
 python3 "${TESTS_DIR}/ort_plugin_native_tests.py" --mutation-controls >"${result}" 2>&1 || status=$?
 cat "${result}"
 t_assert_eq 0 "${status}"
-t_assert_grep "${result}" '^native mutation controls: 9 semantic cases$'
+t_assert_grep "${result}" '^native mutation controls: 10 semantic cases$'
 t_summary
