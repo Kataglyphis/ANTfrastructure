@@ -166,5 +166,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
   "why": "the Rust floor must not leak past the GenAI build into later cargo calls (CON265)"
+ },
+ {
+  "id": "lib.genai-extensions-cxx17",
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "find": "-Replacement 'set(CMAKE_CXX_STANDARD 20)' `",
+  "replace": "-Replacement 'set(CMAKE_CXX_STANDARD 23)' `",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiExtensionsCxx20.Tests.ps1 -ResultFile logs/code-quality/genai-extensions-mutation.json",
+  "why": "as C++17 the extensions include a coroutine header the STL refuses under clang (STL1009)"
  }
 ]

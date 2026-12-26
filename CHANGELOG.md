@@ -34,10 +34,10 @@
 - LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
 - OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
 - The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
-- GenAI's edit of the installed STL (WO31): GenAI builds as C++20, where `<coroutine>` and WIL accept clang-cl.
+- GenAI's edit of the installed STL (WO31): the onnxruntime-extensions build as C++20 instead, where `<coroutine>` accepts clang-cl.
 - FFmpeg's hand-written version files (WM38) stay: the image build without them ended with `Version: ..` in
   `libavcodec.pc`. A test holds them now.
-- WO31 still needs an image build as proof.
+- WO31 builds standalone on x64 with DirectML. The image build still has to prove CUDA, the Python bindings and arm64.
 
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
