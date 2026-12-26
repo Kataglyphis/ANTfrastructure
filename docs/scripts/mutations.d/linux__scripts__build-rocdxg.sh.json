@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.rocdxg-host-build-checks-its-result",
+  "target": "linux/scripts/build-rocdxg.sh",
+  "find": "[[ -f \"${out}/librocdxg.so.1\" ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-rocdxg-replace.sh",
+  "why": "a container that left nothing would be reported as built"
+ }
+]

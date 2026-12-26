@@ -158,5 +158,13 @@
   "replace": "    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
   "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key"
+ },
+ {
+  "id": "lib.mgx-image-rebuilds-rocdxg",
+  "target": "linux/Dockerfile.amd",
+  "find": "    bash /opt/scripts/03-media/build/rocdxg/build-image.sh /opt/rocm; \\\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py ImageWiringTests.test_actual_run_shell_cleans_successful_work_and_drains",
+  "why": "without the step the image ships AMD's library, which hangs on a card beside processor graphics"
  }
 ]

@@ -169,7 +169,7 @@ Describe 'Copy-MsvcRuntime' {
             $vs = "$app\..\vs"
             $null = New-Item -ItemType Directory -Force -Path "$vs\VC\Redist\MSVC\14.52.1"
             Copy-Item -LiteralPath $redist -Destination "$vs\VC\Redist\MSVC\14.52.1" -Recurse
-            foreach ($folder in 'C:\no-such-redist', $app) {
+            foreach ($folder in "$app\no-such-redist", $app) {
                 $env:VCToolsRedistDir = $folder
                 Assert-Throws { Copy-MsvcRuntime -Root $app -Arch arm64 -VsRoot $vs } -MessagePattern "^VCToolsRedistDir='$([regex]::Escape($folder))' holds no arm64 .* -RedistDirectory"
             }
