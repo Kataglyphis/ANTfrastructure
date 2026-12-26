@@ -42,7 +42,7 @@ The file names are one per platform and arch
   GitHub refuses that upload while the default setup is on.
 - A consumer may pin a hub commit once tier 1 is green on that commit. It waits for no nightly or
   release run. The shared `default.json` opens the ANTfrastructure gitlink pull request daily
-  before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
+  before 5am UTC. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
   [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
   request workflow without a group (`concurrency`). The same check fails a caller of

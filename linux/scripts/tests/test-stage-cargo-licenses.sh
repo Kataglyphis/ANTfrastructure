@@ -58,6 +58,7 @@ bad = json.loads(json.dumps(metadata)); bad["resolve"]["nodes"][0]["deps"][0]["d
 bad = json.loads(json.dumps(metadata)); bad["workspace_root"] = str(work); save("wrong-workspace.json", bad)
 bad = json.loads(json.dumps(metadata)); bad["packages"][1]["license_file"] = str(workspace / "LICENSE"); save("outside-license.json", bad)
 bad = json.loads(json.dumps(metadata)); bad["packages"][1]["manifest_path"] = str(crate / "missing.toml"); save("missing-manifest.json", bad)
+published = json.loads(json.dumps(metadata)); published["packages"][1]["source"] = "registry+https://github.com/rust-lang/crates.io-index"; save("crates-io.json", published)
 deep = workspace / "packaging" / "licenses" / "cargo" / "vendor-1234"; deep.mkdir(parents=True); (deep / "LICENSE-MIT").write_bytes(b"vendored license\n")
 nested = json.loads(json.dumps(policy)); nested["packages"]["app@1.0.0"]["files"].append({"root": "workspace", "path": "packaging/licenses/cargo/vendor-1234/LICENSE-MIT", "sha256": sha(deep / "LICENSE-MIT"), "provenance": "vendor commit 1234"}); save("nested-workspace.json", nested)
 (workspace / "packaging" / "LICENSE").write_bytes(b"workspace license\n")
@@ -82,6 +83,11 @@ save("graph.json", graph)
 (work / "graph-normal-tree.txt").write_text("app v1.0.0 (/workspace/app)\ncrate v1.2.0\nmacro v1.0.0\ngfx-core v0.3.0\n")
 PY
 
+cargo_case() {
+  t_case "$1"
+  t_needs 'a python3 that starts the shell stand-in for cargo' t_posix_python
+}
+
 run_collector() {
   python3 "$SCRIPT" --workspace "$work/workspace" --root-package app --target x86_64-pc-windows-msvc \
     --metadata "$work/${1}" --policy "$work/${2}" --output-dir "$work/${3}" "${@:4}"
@@ -105,10 +111,32 @@ assert m["packages"][0]["files"][0]["provenance"] == "workspace commit abc"
 assert len(m["packages"][1]["files"]) == 2
 PY
 
+t_case 'the manifest gives the address of the source of each crate'
+t_assert_rc 0 run_collector crates-io.json policy.json crates-io
+t_assert_ok python3 - "$work/crates-io/manifest.json" "$work/good/manifest.json" <<'PY'
+import json
+import pathlib
+import sys
+
+published, other = (json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["packages"] for path in sys.argv[1:])
+assert [p["source_address"] for p in published] == ["", "https://static.crates.io/crates/crate/crate-1.2.0.crate"]
+assert other[1]["source_address"] == "registry+https://example.test/index"
+PY
+
 t_case 'a nested workspace text is staged under its name alone, keeping Windows install paths short'
 t_assert_rc 0 run_collector metadata.json nested-workspace.json nested
 t_assert_ok cmp "$work/workspace/packaging/licenses/cargo/vendor-1234/LICENSE-MIT" "$work/nested/app@1.0.0/workspace/LICENSE-MIT"
 t_assert_fails test -e "$work/nested/app@1.0.0/workspace/packaging"
+
+t_case '--policy-root takes the texts of the policy from another folder, and no longer from the workspace'
+mkdir -p "$work/shared/packaging"
+mv "$work/workspace/packaging/licenses" "$work/shared/packaging/licenses"
+cp "$work/workspace/LICENSE" "$work/shared/LICENSE"
+t_assert_rc 1 run_collector metadata.json nested-workspace.json no-policy-root
+t_assert_rc 0 run_collector metadata.json nested-workspace.json policy-root --policy-root "$work/shared"
+t_assert_eq 'vendored license' "$(cat "$work/policy-root/app@1.0.0/workspace/LICENSE-MIT")"
+t_assert_rc 1 run_collector metadata.json nested-workspace.json missing-policy-root --policy-root "$work/nowhere"
+t_assert_fails test -e "$work/missing-policy-root"
 
 t_case 'missing, altered and unproven sources fail before publishing any output'
 for policy in wrong-sha.json no-and-policy.json unreviewed-and.json no-workspace-policy.json traversal.json windows-traversal.json windows-drive.json windows-unc.json no-provenance.json duplicate.json workspace-name-clash.json; do
@@ -122,7 +150,7 @@ if [[ -L "$work/registry/crate/licenses/link.txt" ]]; then
   t_assert_fails test -e "$work/symlink-out"
 fi
 
-t_case 'the production path asks Cargo for locked offline target-filtered metadata'
+cargo_case 'the production path asks Cargo for locked offline target-filtered metadata'
 mkdir -p "$work/bin"
 cat > "$work/bin/cargo" <<'SH'
 #!/usr/bin/env bash
@@ -178,22 +206,25 @@ live_run() {
     --output-dir "$work/${out}" "$@" 2>&1
 }
 
-t_case 'the runtime budget counts the live normal-edge tree, not the staged metadata graph or build edges'
-out="$(live_run budget-ok --max-runtime-packages 4)"; rc=$?
-t_assert_eq 0 "$rc"
-t_assert_contains "$out" 'license files for 5 Cargo packages'
-t_assert_contains "$out" 'PASS: 4 runtime Cargo packages, within the budget of 4'
+# live_stages <packages> <output> <options...>: a passing run that stages this many crates and counts 4 at run time.
+live_stages() {
+  local out rc
+  out="$(live_run "${@:2}")"; rc=$?
+  t_assert_eq 0 "$rc"
+  t_assert_contains "$out" "license files for $1 Cargo packages"
+  t_assert_contains "$out" 'PASS: 4 runtime Cargo packages, within the budget of 4'
+}
+
+cargo_case 'the runtime budget counts the live normal-edge tree, not the staged metadata graph or build edges'
+live_stages 5 budget-ok --max-runtime-packages 4
 out="$(live_run budget-over --max-runtime-packages 3)"; rc=$?
 t_assert_eq 1 "$rc"
 t_assert_contains "$out" 'FAIL: Cargo graph gate:'
 t_assert_contains "$out" '4 runtime Cargo packages exceed the budget of 3'
 t_assert_fails test -e "$work/budget-over"
 
-t_case 'the live tree scope forbids a build dependency with its path and still budgets only normal edges'
-out="$(live_run tree-ok --graph-scope tree-normal-build --max-runtime-packages 4)"; rc=$?
-t_assert_eq 0 "$rc"
-t_assert_contains "$out" 'license files for 6 Cargo packages'
-t_assert_contains "$out" 'PASS: 4 runtime Cargo packages, within the budget of 4'
+cargo_case 'the live tree scope forbids a build dependency with its path and still budgets only normal edges'
+live_stages 6 tree-ok --graph-scope tree-normal-build --max-runtime-packages 4
 out="$(live_run tree-cc --graph-scope tree-normal-build --forbid-package cc)"; rc=$?
 t_assert_eq 1 "$rc"
 t_assert_contains "$out" 'forbidden Cargo package cc@1.0.0 (cc): app@1.0.0 -> cc@1.0.0'

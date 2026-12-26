@@ -1368,7 +1368,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd",
       "name": "cxxbridge (crate cxxbridge-cmd)",
-      "versionInfo": "1.0.205",
+      "versionInfo": "1.0.206",
       "downloadLocation": "https://github.com/dtolnay/cxx",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

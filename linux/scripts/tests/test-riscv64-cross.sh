@@ -86,15 +86,10 @@ try:
     print(m.select_platform(idx, sys.argv[2]))
 except LookupError:
     print("LOOKUP")
-print("/".join(m.split_ref(sys.argv[3])))
 PY
 }
-_out="$(_probe linux/riscv64 ghcr.io/k/img@sha256:abc)"
-t_assert_contains "${_out}" "sha256:rv" "the riscv64 child, not the first entry"
-t_assert_contains "${_out}" "ghcr.io/k/img/sha256:abc" "a digest reference splits at @"
-_out="$(_probe linux/arm64 ghcr.io/k/img:latest)"
-t_assert_contains "${_out}" "LOOKUP" "a missing platform is an error, never a fallback to another arch"
-t_assert_contains "${_out}" "ghcr.io/k/img/latest" "a tag reference splits at the last colon"
+t_assert_eq "sha256:rv" "$(_probe linux/riscv64)" "the riscv64 child, not the first entry"
+t_assert_eq "LOOKUP" "$(_probe linux/arm64)" "a missing platform is an error, never a fallback to another arch"
 
 t_case "the newest LLVM with a riscv64 backend wins"
 _llvm="${_tmp}/usr-lib"

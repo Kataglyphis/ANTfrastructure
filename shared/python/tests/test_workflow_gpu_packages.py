@@ -292,11 +292,31 @@ class RuleTests(unittest.TestCase):
         self.files["release.yml"] = self.files["release.yml"].replace(RELEASE, "")
         self.files["publish.yml"] = HEAD + RELEASE.replace("needs: [gpu-linux, gpu-promote]", "needs: gpu-linux")
         self.refuses("publish.yml:11 job 'release' publishes without a need of a job of the same file that calls gpu-promote.yml")
-        for step in ("run: gh release create v1 dist/*", "run: gh release upload v1 dist/*", "uses: softprops/action-gh-release@v2"):
+        for step in (
+            "run: gh release create v1 dist/*",
+            "run: gh release upload v1 dist/*",
+            "run: gh  release   create v1",
+            "run: gh release -R a/b create v1",
+            "run: gh release --repo=a/b create v1",
+            'run: gh release -R "${{ github.repository }}" upload v1 app.deb',
+            "run: gh release -R ${{ github.repository }} create v1",
+            "run: gh api repos/a/b/releases -f tag_name=v1",
+            "run: gh api -X POST /repos/a/b/releases --input release.json",
+            "run: gh api --method=PATCH repos/a/b/releases/1",
+            "run: |\n          gh api repos/a/b/releases \\\n            -F tag_name=v1",
+            "uses: softprops/action-gh-release@v2",
+        ):
             self.files["publish.yml"] = HEAD + f"  own:\n    runs-on: ubuntu-26.04\n    steps:\n      - {step}\n"
-            self.refuses("publish.yml:9 a release of its own waits for no promotion")
-        self.files["publish.yml"] = HEAD + "  own:\n    runs-on: ubuntu-26.04\n    steps:\n      # gh release create is not used\n      - run: gh release view\n"
-        self.assertEqual(self.findings(), [])
+            self.refuses(f"publish.yml:{10 if '|' in step else 9} a release of its own waits for no promotion")
+        for step in (
+            "gh release view",
+            "gh release -R a/b download v1 --pattern create.zip",
+            "gh api repos/a/b/releases/latest --jq .tag_name",
+            "gh api -X GET repos/a/b/releases -f per_page=100",
+            "gh api repos/a/b/issues -f title=new",
+        ):
+            self.files["publish.yml"] = HEAD + f"  own:\n    runs-on: ubuntu-26.04\n    steps:\n      # gh release create is not used\n      - run: {step}\n"
+            self.assertEqual(self.findings(), [], step)
 
     def test_the_receipt_file_hands_on_what_the_hand_command_sends(self) -> None:
         expected = ".github/workflows/gpu-receipt.yml:0 it must hand run-id, variant, receipt, results on"

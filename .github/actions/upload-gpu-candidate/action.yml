@@ -35,6 +35,10 @@ outputs:
 runs:
   using: composite
   steps:
+    # A build that cleans the disk takes Windows' own Python off PATH, and what is left opens the store.
+    - name: Python for a Windows runner
+      if: ${{ inputs.gpu-platform == 'windows' }}
+      uses: Kataglyphis/ANTfrastructure/.github/actions/setup-pinned-python@develop
     - name: Collect the packages
       id: stage
       shell: bash
@@ -46,7 +50,7 @@ runs:
         PACKAGE_LAYOUT: ${{ inputs.package-layout }}
       run: |
         set -euo pipefail
-        # A Windows runner may have python alone, or a python3 that only opens the store.
+        # Windows may have python alone, or a python3 that only opens the store.
         for python in python3 python; do "$python" -I -c '' 2>/dev/null && break; done
         # A name of its own for each call, because one job may upload two candidates.
         folder="$RUNNER_TEMP/gpu-candidate-$RANDOM$RANDOM"
