@@ -63,13 +63,13 @@ nerdctl run --rm -v ~/rv/sysroot:/opt/riscv64-sysroot:ro -e RISCV64_SYSROOT=/opt
 
 On `:latest` index `1a913b84` (amd64 `502a5e9d`, riscv64 `d5e4db6b`).
 
-**Compiler: the distro clang, not the image's.** The image's clang 23.1.1
-(`/usr/local/llvm-target`) is built for X86 only: `llc --version` lists `x86` and `x86-64`,
-and `--target=riscv64-linux-gnu` fails with `No available targets are compatible with
-triple "riscv64-unknown-linux-gnu"`. Ubuntu's clang 22.1.2 (`/usr/lib/llvm-22`, installed
-by the package stage as the LLVM floor) has the RISCV backend, `ld.lld`, `llvm-ar` and
-`clang-scan-deps`. `riscv64_cross_llvm_dir` picks the newest `/usr/lib/llvm-*` whose `llc`
-lists `riscv64`, so a later distro LLVM takes over by itself.
+The compiler is the image's own clang, as on x64. `riscv64_cross_llvm_dir` takes
+`/usr/local/llvm-target` when its `llc` lists `riscv64`. An image without that backend falls
+back to the newest `/usr/lib/llvm-*` that has it, Ubuntu's clang 22.1.2. That one refuses valid
+code: beside a header module it reports `std::__detail::__common_cmp_cat` with `different
+definitions in different modules` when a file orders a `std::pair`.
+The same files compile with the image's clang 23, so a riscv64 lane that shows this error runs the
+fallback. The lane's log names the clang that it took.
 
 **The amd64 image's cross GCC cannot be used as it ships** (CON22: no binutils, no
 sysroot). `riscv64-linux-gnu-gcc` 16.2.0 is there and its default `-march` is the
