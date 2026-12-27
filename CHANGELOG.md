@@ -30,6 +30,11 @@
 - `./vulkansdk` runs with `--skip-deps`, so the SDK stage writes no apt setting that answers every prompt with yes (entry 43).
 - The OpenVINO plugin ships from its own install rule, without the empty run path entry the packaging pass removed (entry 99).
 
+## 2026-12-27 — An x64 Windows lane can run its tests in jobs of their own
+
+- `container-ci-windows.yml` uploads a `test-artifact-dir` on amd64 too. BeschleunigerBallett's GPU suites take over two
+  hours there, and behind the build they hit the job's limit of four.
+
 ## 2026-12-27 — riscv64 cross builds use the image's own clang
 
 - `riscv64_cross_llvm_dir` takes the image's clang 23, the x64 lane's compiler, and Ubuntu's clang 22 only without it.
