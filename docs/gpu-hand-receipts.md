@@ -287,6 +287,11 @@ takes up to nine minutes on an idle machine.
 A package for Windows leaves CUDA and cuDNN to its host. The check looks for them on `PATH`, before the download. If they
 are not installed, name a folder with their libraries in `GPU_CUDA_LIBS`.
 
+### Error 1304 or 1603 while an MSI unpacks
+
+Windows Installer writes no path over 259 characters, whatever `LongPathsEnabled` says. The default folder leaves room for
+a Flutter app. If yours still fails, give a short folder: `--work C:\card`.
+
 ### Under WSL
 
 A run under WSL counts like one on native Linux. The command runs your check in an image of the family there. The check
