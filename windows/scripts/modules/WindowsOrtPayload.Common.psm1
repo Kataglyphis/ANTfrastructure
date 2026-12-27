@@ -308,6 +308,8 @@ function New-OrtProvenPayload {
     Get-ChildItem -LiteralPath $exeDir -Filter '*.dll' -File |
         Where-Object { $loadsOrt -or -not (Test-OrtFamilyName -Name $_.Name) } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $Destination }
+    # The NPU's code is no DLL; without it QnnHtp.dll finds no device.
+    Get-ChildItem -LiteralPath $exeDir -File | Where-Object Name -Match '^libqnnhtpv\d+(skel\.so|\.cat)$' | Copy-Item -Destination $Destination
     $included = [string[]]@(foreach ($name in @($IncludeDirectory | Select-Object -Unique)) {
             $source = Join-Path $exeDir $name
             if (-not (Test-Path -LiteralPath $source -PathType Container)) { continue }

@@ -54,5 +54,13 @@
   "replace": "$script:QnnHexagon = @('73')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
   "why": "a Snapdragon X2 would get no NPU"
+ },
+ {
+  "id": "lib.ort-payload-qnn-ships",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "(skel\\.so|\\.cat)$'",
+  "replace": "(\\.cat)$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "why": "a packed program would ship an NPU without its code"
  }
 ]

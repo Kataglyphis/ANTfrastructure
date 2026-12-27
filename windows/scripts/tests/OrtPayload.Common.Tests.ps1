@@ -58,6 +58,15 @@ function Get-SortedLeaf {
 }
 
 Describe 'WindowsOrtPayload.Common: staging' {
+    It 'ships the NPU files beside QnnHtp.dll, and no other file of the exe folder' {
+        Invoke-PayloadCase { param($c)
+            foreach ($name in 'libQnnHtpV73Skel.so', 'libqnnhtpv73.cat', 'notes.txt') { Set-Content -LiteralPath "$($c.Release)\$name" -Value $name }
+            $null = New-OrtProvenPayload -ExePath $c.Exe -Destination $c.Payload
+            foreach ($name in 'libQnnHtpV73Skel.so', 'libqnnhtpv73.cat') { Assert-True (Test-Path -LiteralPath "$($c.Payload)\$name") $name }
+            Assert-False (Test-Path -LiteralPath "$($c.Payload)\notes.txt")
+        }
+    }
+
     It 'resolves a chain DLL from lib or bin with the same precedence as staging' {
         Invoke-PayloadCase -Unstaged { param($c)
             $name = 'onnxruntime_providers_cuda.dll'
