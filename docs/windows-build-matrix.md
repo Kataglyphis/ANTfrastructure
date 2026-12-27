@@ -990,7 +990,7 @@ while signals with none still worked. `ffi_prep_cif` in the image's `ffi-7.dll` 
 `FFI_BAD_TYPEDEF`, and the DLL's exported `ffi_type_*` descriptors were all zero:
 `ffi_type_sint32 size=0 align=0 type=0`.
 
-**Cause.** The libffi meson port (`LIBFFI_MESON_VERSION` 3.2.9999.4, and .5 alike) defines
+**Cause.** The libffi meson port (3.2.9999.5 too) defines
 `FFI_EXTERN` as a bare `__declspec(dllexport)` when it builds the DLL. Every libffi file that
 includes `ffi.h` therefore holds a tentative definition of each of the twelve types; only `types.c`
 holds the real, initialized ones. MSVC's `cl` turns tentative definitions into COMMON symbols and
@@ -1065,8 +1065,7 @@ and CC and CXX to the real `clang-cl` (`-RustcWrapper`, `-ClangCl`). The trap st
   Measured: the whole fetch and build took 3 min 7 s.
 - **Network.** The merge RUN already fetches the GStreamer tarball, the wraps and rust-std, and the
   toolchain stage runs `cargo install` from crates.io, so cargo fetches at build time like
-  everything else here; nothing is vendored. TLS verification stays on for this clone and for
-  cargo: the `GIT_SSL_NO_VERIFY` the script sets for meson's wrap fetches is lifted for the step.
+  everything else here; nothing is vendored. Certificates are checked for every fetch.
   (The `-Dgst-devtools:dots-viewer=disabled` comment's "fetch fails offline" is not about this RUN's
   network: at 1.29.2 the option is spelled `dots_viewer`.)
 - **Layer hygiene.** Phase 10 removes the checkout, the target tree and only the cargo

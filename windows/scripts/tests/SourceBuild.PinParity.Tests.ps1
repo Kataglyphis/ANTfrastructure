@@ -458,7 +458,6 @@ Describe 'SourceBuild pin parity (W1c): if($env:KEY){...}else{<literal>} fallbac
         } -Scanner 'env-else-literal' -Expected @(
                 'Build-FfmpegFromSource.ps1|NV_CODEC_HEADERS_REF',
                 'Build-TorchApp.ps1|APP_REF',
-                'Build-GstreamerFromSource.ps1|LIBFFI_MESON_VERSION',
                 'Build-ToolchainAll.ps1|NUGET_VERSION',
                 'Install-Vcpkg.ps1|VCPKG_REF',
                 'Install-Vs.ps1|VISUAL_STUDIO_VERSION',

@@ -66,7 +66,12 @@
   "importance": "nothing breaks; every CUDA compile misses the cache",
   "status": {
    "state": "filed",
-   "refs": [{"ref": "mozilla/sccache#3307", "upstream": "open"}]
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3307",
+     "upstream": "open"
+    }
+   ]
   },
   "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3307",
   "next": "address review feedback",
@@ -117,8 +122,8 @@
    "refs": [],
    "note": "the official wheel has only $ORIGIN"
   },
-  "retired_by": "n/a: CMake ends each build-tree run path with an empty entry, and we copy plugins from the build tree",
-  "next": "install or fix the OpenVINO plugin instead of copying it, then drop the pass",
+  "retired_by": "n/a: our own pass, gone after the first image build where it rewrites 0 libraries",
+  "next": "drop the pass once an image build logs that it rewrote 0 libraries",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -191,7 +196,7 @@
    "note": "ORT installs it through install(EXPORT)"
   },
   "retired_by": "n/a: upstream installs one; our staging drops it",
-  "next": "fix our staging of the prefix",
+  "next": "keep: ORT's own package needs a `cmake --install` of the core, which costs more than this target",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]

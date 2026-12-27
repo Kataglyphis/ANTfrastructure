@@ -455,7 +455,6 @@ MANUAL = [
     # The uv that writes flet-build.requirements.txt: a hand pin; the lock step refuses any other uv (CON305).
     "FLET_LOCK_UV_VERSION",
     "OPENCV_VERSION", "FFMPEG_VERSION",
-    "LIBFFI_MESON_VERSION",
     # The libvpx release GStreamer's vpx.wrap ports at LIBVPX_MESON_COMMIT, moved with GSTREAMER_VERSION.
     "LIBVPX_VERSION",
     # Deliberate pins and non-versions

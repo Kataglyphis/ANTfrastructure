@@ -25,6 +25,7 @@ install_vulkan_prereqs() {
     ocaml ninja-build pkg-config libxml2-dev
     wayland-protocols python3-jsonschema clang-format qtbase5-dev qt6-base-dev
     libxcb-xinput0 libxcb-xinerama0 libxcb-cursor-dev
+    cmake libxcb-glx0-dev ocaml-core python-is-python3 python3-venv qt6-wayland-dev
   )
   local -a target_pkgconfig_packages=(
     libpng-dev

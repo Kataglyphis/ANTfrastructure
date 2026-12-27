@@ -111,7 +111,6 @@ function Get-OpencvBaseCmakeArgs {
 
     $cmakeExtra = $cudaRspArgs + $ocvBaselineArgs + @(
         # Silence CMake policy deprecation warnings baked into OpenCV's own CMakeLists.
-        '-DCMAKE_POLICY_DEFAULT_CMP0146=NEW',
         '-DCMAKE_POLICY_DEFAULT_CMP0177=NEW',
         '-DCMAKE_CXX_STANDARD=17',
         "-DCMAKE_C_FLAGS:STRING=$simdFlags",

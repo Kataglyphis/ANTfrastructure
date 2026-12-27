@@ -46,8 +46,8 @@ shipped the raw core: its test sourced the helper alone, under the default `IFS`
 ## The packaging pass is the safety net
 
 `06-packaging/normalize-ort-run-paths.sh` runs as the last RUN of `Dockerfile.torch`, over the runtime
-gate's roots. It drops empty entries from libraries no chain proof names, such as the OpenVINO plugin's
-`/opt/openvino/runtime/lib/intel64:`. It refuses, and leaves untouched, any library beside a chain core
+gate's roots. It drops empty entries from libraries no chain proof names. The plugins should have none:
+MIGraphX's links its install run path, and OpenVINO's ships from its install rule. It refuses, and leaves untouched, any library beside a chain core
 (a `libonnxruntime.so*` in the same directory) that still has an empty entry. The provenance manifest
 names those bytes, so a rewrite there would only move the failure to the census.
 

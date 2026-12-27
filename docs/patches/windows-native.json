@@ -79,28 +79,6 @@
   ]
  },
  {
-  "id": "WN4",
-  "group": "windows-opencv",
-  "lane": "windows",
-  "repo": "opencv/opencv",
-  "change": "CMP0146 set to `NEW`",
-  "paths": [
-   "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
-  ],
-  "class": "workaround",
-  "importance": "CMake 4 deprecation noise",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "patch 001, hunk 1"
-  },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn5"
-  ]
- },
- {
   "id": "WN6",
   "group": "windows-opencv",
   "lane": "windows",
@@ -165,11 +143,11 @@
   "class": "workaround",
   "importance": "carotene misses `M_PI`",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": []
   },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
+  "retired_by": "OPENCV_VERSION at the first release whose carotene defines M_PI on Windows arm64",
+  "next": "propose the define for carotene to OpenCV",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
   ]

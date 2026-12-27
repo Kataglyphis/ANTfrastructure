@@ -47,6 +47,12 @@ ovep_sources() {
   plugin_ep_assert_seeded "${declared}" "${seeded}" ""
 }
 
+# <work dir> <file name>: the module from the plugin's own install rule; the build tree's copy has an empty run path entry.
+ovep_installed_module() {
+  cmake --install "$1/build/plugin" --prefix "$1/install" >&2 || return 1
+  plugin_ep_built_module "$1/install" "$2"
+}
+
 # Configure against the chain ORT and /opt/openvino, build, and name the module in OVEP_SO_PATH.
 ovep_compile() {
   local work="${OVEP_WORK_DIR}" ort_prefix
@@ -57,7 +63,7 @@ ovep_compile() {
     -DOVEP_PLUGIN_PRODUCTION_BUILD=ON -DOVEP_PLUGIN_BUILD_TESTS=OFF -DOVEP_PLUGIN_BUILD_TOOLS=OFF
   info ">>> OpenVINO plugin EP ${OVEP_VERSION}: ${#OVEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, OpenVINO at ${OVEP_OPENVINO_DIR}"
   ONNXRUNTIME_ROOT_DIR="${ort_prefix}" INTEL_OPENVINO_DIR="${OVEP_OPENVINO_DIR}" plugin_ep_configure_and_build "${work}" cmake_args OVEP_DEFINES
-  OVEP_SO_PATH="$(readlink -f "$(plugin_ep_built_module "${work}/build" "${OVEP_SO}.${OVEP_VERSION}")")"
+  OVEP_SO_PATH="$(readlink -f "$(ovep_installed_module "${work}" "${OVEP_SO}.${OVEP_VERSION}")")"
 }
 
 # Install the module under its loader name with every licence text linked into it, write the provenance, and pass G2.
