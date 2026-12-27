@@ -575,8 +575,7 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      with its NTSTATUS name, e.g. `exit -1073741819 (0xC0000005 STATUS_ACCESS_VIOLATION)`.
      When the runner's event log has a Windows Error Reporting record for that binary, the
      faulting module, offset and exception code come with it, read from the record's data,
-     not its localized message. OxidANT's arm64 WARP crash (run 36889467167) left only
-     `running 39 tests` before this. A crash looks again each second for up to
+     not its localized message. A crash looks again each second for up to
      `-CrashEventWaitSeconds` (15), in case the record comes late. OxidANT's arm64 fail-fast
      abort (`0xC0000409`) gets none at all: run 44804439631 waited the full 15 s and found no
      event 1000, while an access violation is named at once (run 44739816593). A gtest entry may
@@ -586,7 +585,8 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      An empty list refuses every skip; the field on a `cargo`, `pytest` or `exitcode` entry is an
      error. An entry's `debug_crt` names the arch of a `/MDd` suite. The runner resolves that
      arch's debug CRT and `ucrtbased.dll` before the first test, and puts them first on PATH only
-     while that entry runs. A runner without them fails before any test starts.
+     while that entry runs. A runner without them fails before any test starts. A binary
+     crashing inside a `rerun_on_fault` module, such as `d3d10warp.dll`, runs once more.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
      printing it when a test failed or none passed.  `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and

@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — A crash in Microsoft's software renderer gets one more run
+
+- `Invoke-StagedTests.ps1` runs a test binary once more when Windows names a module of its `rerun_on_fault` list as the
+  place of the crash. The first crash stays visible as a warning, and a second one fails the lane.
+
 ## 2026-12-27 — riscv64 cross builds use the image's own clang
 
 - `riscv64_cross_llvm_dir` takes the image's clang 23, the x64 lane's compiler, and Ubuntu's clang 22 only without it.
