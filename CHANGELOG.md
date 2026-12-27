@@ -29,6 +29,12 @@
 - `Install-PinnedSlang` reads version and hash from `versions.env` alone. An older image set only the version, and the
   download then failed its hash.
 
+## 2026-12-27 — A card test on Windows finds CUDA first
+
+- `gpu_hand_run.py` looks for CUDA on `PATH` before it downloads a Windows NVIDIA package, and names the missing library. Such a
+  check failed after a download of 456 MB, with a loader error deep in the app's output. `GPU_CUDA_LIBS` now names the folder
+  on Windows too.
+
 ## 2026-12-27 — One badge set for every repository
 
 - `readme_badge_table.py` writes the same badges with the same labels in the same order everywhere. A badge appears when

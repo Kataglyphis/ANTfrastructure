@@ -282,6 +282,11 @@ takes up to nine minutes on an idle machine.
 
 [What a Linux machine needs](gpu-artifact-receipts.md#on-linux) is on the other page.
 
+### NVIDIA on Windows
+
+A package for Windows leaves CUDA and cuDNN to its host. The check looks for them on `PATH`, before the download. If they
+are not installed, name a folder with their libraries in `GPU_CUDA_LIBS`.
+
 ### Under WSL
 
 A run under WSL counts like one on native Linux. The command runs your check in an image of the family there. The check

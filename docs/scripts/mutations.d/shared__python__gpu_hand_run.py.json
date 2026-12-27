@@ -270,5 +270,21 @@
   "replace": "{**env, ",
   "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_check_that_compiles_for_the_card_gets_more_time",
   "why": "a script's own shorter limit would end a cold compile"
+ },
+ {
+  "id": "packaging.gpu-hand-run-windows-cuda-missing",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    if not any((Path(folder) / library).is_file() for folder in path.split(os.pathsep) if folder):\n",
+  "replace": "    if False:\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_windows_check_on_nvidia_finds_cuda_before_the_download",
+  "why": "without CUDA the check fails after the whole download, deep in the app's own output"
+ },
+ {
+  "id": "packaging.gpu-hand-run-windows-cuda-path",
+  "target": "shared/python/gpu_hand_run.py",
+  "find": "    return {**chosen, \"PATH\": path}\n",
+  "replace": "    return chosen\n",
+  "test": "python3 shared/python/tests/test_gpu_hand_run.py HandRunTest.test_a_windows_check_on_nvidia_finds_cuda_before_the_download",
+  "why": "the named folder would be checked, and the app would still not find CUDA"
  }
 ]
