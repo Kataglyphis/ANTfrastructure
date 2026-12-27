@@ -99,6 +99,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | onnxruntime-genai on riscv64 | [`gen1-riscv64-genai.md`](gen1-riscv64-genai.md) |
 | IREE's two-stage cross build | [`iree-two-stage-build.md`](iree-two-stage-build.md) |
 | QNN and QAIRT on Linux arm64 | [`qnn-linux.md`](qnn-linux.md) |
+| The NPU of a Snapdragon PC: packaging, options, speed | [`qnn-windows.md`](qnn-windows.md) |
 | GStreamer tensor inference | [`gstreamer-tensor-inference.md`](gstreamer-tensor-inference.md) |
 | Runtime services, raw `gst-launch-1.0` pipelines, Android GStreamer, the webserver image | [`runtime-services.md`](runtime-services.md) |
 | The offline secret scan per arch | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
