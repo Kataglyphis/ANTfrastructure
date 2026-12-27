@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Writes a README's badge block: a two-column table, one row per group, a status badge per workflow.
+"""Writes a README's badge block: a two-column table, one row per group, the family's one badge set.
 
 Usage: readme_badge_table.py --root DIR [--write | --check] [--repo OWNER/NAME] [--branch NAME]
 docs/code-quality-tooling.md#readme-badge-table-readme_badge_tablepy
@@ -21,60 +21,48 @@ from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from verify_readme_badges import ALLOW, README, call_only, load_allow, workflows
 from verify_readme_badges import MARKER as START
+from verify_readme_badges import README, workflows
 from verify_workflow_conventions import ParseError, YamlNode, load_yaml, value
 
 HUB = Path(__file__).resolve().parents[2]
 COMMUNITY = HUB / "shared" / "config" / "readme-community.json"
 OVERRIDES = Path(".github") / "readme-badges.json"
 END = "<!-- readme-badges:end -->"
-GROUPS = ("Build", "Release", "Quality", "Security", "Tools", "Community")
-# First match wins, on the workflow's name, then its file name; a group keeps this order, then the file name.
-RULES: tuple[tuple[str, str], ...] = (
-    (r"^on request\b", "Release"),
-    (r"^release\b", "Release"),
-    (r"\bsecurity\b|\baudit\b", "Security"),
-    (r"\bcodeql\b", "Security"),
-    (r"\bdependenc", "Security"),
-    (r"\brenovate\b", "Security"),
-    (r"\blint", "Quality"),
-    (r"\bpins?\b", "Quality"),
-    (r"\bcode quality\b", "Quality"),
-    (r"\bmutation", "Quality"),
-    (r"\bstatic\b", "Quality"),
-    (r"\bformat", "Quality"),
-    (r"\bpowershell\b", "Quality"),
-    (r"\bquality\b", "Quality"),
-    (r"\blinux\b.*\b(x64|x86_64|amd64)\b", "Build"),
-    (r"\blinux\b.*\b(arm64|aarch64)\b", "Build"),
-    (r"\blinux\b", "Build"),
-    (r"\bwindows\b.*\b(x64|amd64)\b", "Build"),
-    (r"\bwindows\b.*\b(arm64|aarch64)\b", "Build"),
-    (r"\bwindows\b", "Build"),
-    (r"\bmacos\b", "Build"),
-    (r"\bbuild\b|\btests?\b|\blanes?\b", "Build"),
+GROUPS = ("Build", "Platforms", "Release", "Quality", "Security", "Community")
+# The set every repository shows, in this order: group, label, and the file names that carry it; the first one present wins.
+CORE: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("Build", "Build", ("linux-x64.yml", "check.yml", "web.yml")),
+    ("Build", "Nightly", ("nightly.yml",)),
+    ("Build", "Docs", ("docs.yml",)),
+    ("Release", "Release", ("release.yml",)),
+    ("Quality", "Lint gates", ("lint-gates.yml",)),
+    ("Quality", "Code quality", ("code-quality-report.yml",)),
+    ("Quality", "Python static", ("python-static.yml",)),
+    ("Quality", "PowerShell", ("powershell-quality.yml",)),
+    ("Quality", "Submodule pins", ("submodule-pins.yml",)),
+    ("Security", "Security audit", ("security-audit.yml",)),
+    ("Security", "CodeQL", ("codeql.yml",)),
+    ("Security", "Renovate", ("renovate-entrypoint.yml",)),
 )
-# A name says Release only at its head ("Fuzz · before a release" is no release); a file name anywhere.
-FILE_RULES = {0: r"\bon request\b", 1: r"\brelease\b"}
-OTHER = "Tools"
-# The hub prescribes these file names, and each workflow's own name is too long for a badge or says less.
-LABELS = {
-    "code-quality-report.yml": "Code quality",
-    "powershell-quality.yml": "PowerShell",
-    "python-refactor.yml": "Refactor preview",
-    "python-static.yml": "Python static",
-    "renovate-entrypoint.yml": "Renovate",
-    "retry-disk-refusal.yml": "Disk retry",
-}
-PLATFORM = re.compile(r"(?i)^(linux|windows|macos|android|ios|web|ci)\b")
-BUILD_TAIL = re.compile(r"(?i)^(cross )?(build|tests?)( (\+|and) tests?)?$")
+# A platform lane runs inside Nightly, so its own status is the last manual run's; the badge names it and claims none.
+PLATFORMS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Linux x64", ("linux-x64.yml",)),
+    ("Linux arm64", ("linux-arm64.yml",)),
+    ("Linux riscv64", ("linux-riscv64.yml",)),
+    ("Windows x64", ("windows-x64.yml",)),
+    ("Windows arm64", ("windows-arm64.yml", "windows-arm64-cross.yml")),
+    ("Android", ("android.yml",)),
+    ("Web", ("web.yml", "web-browser.yml")),
+    ("Linux GPU", ("linux-gpu-candidates.yml", "linux-gpu-candidate.yml", "linux-gpu-inventory.yml")),
+    ("Windows GPU", ("windows-gpu-candidates.yml", "windows-directml.yml")),
+)
 SHIELD = "https://img.shields.io/github/actions/workflow/status"
 ENDPOINT = "https://img.shields.io/endpoint"
 RELEASE = "https://img.shields.io/github/v/release"
-KEYS = {"repo", "branch", "community", "workflows", "extra", "endpoints"}
-ENTRY_KEYS = {"label", "group", "branch"}
-ENDPOINT_KEYS = ENTRY_KEYS | {"url", "link"}
+STATIC = "https://img.shields.io/badge"
+KEYS = {"repo", "branch", "community", "endpoints"}
+ENDPOINT_KEYS = {"label", "url", "link"}
 
 
 class TableError(Exception):
@@ -84,39 +72,28 @@ class TableError(Exception):
 @dataclass(frozen=True)
 class Badge:
     group: str
-    rank: int
-    key: str
     html: str
 
 
-def first_rule(*texts: str, file: str = "") -> tuple[str, int]:
-    """(group, rule index) of the first rule a text matches; texts are tried in turn, the file name last."""
-    for text, patterns in [(t, {}) for t in texts] + ([(file, FILE_RULES)] if file else []):
-        low = re.sub(r"[-_]", " ", text.lower())
-        for index, (pattern, group) in enumerate(RULES):
-            if re.search(patterns.get(index, pattern), low):
-                return group, index
-    return OTHER, len(RULES)
+def reported(doc: YamlNode, branch: str) -> tuple[str | None, str | None] | None:
+    """(branch, event) of the runs that speak for the default branch; None when nothing starts the workflow by itself.
 
-
-def default_label(name: str, file: str, group: str) -> str:
-    """The hub's label, or the name without a build-and-test suffix; past a platform head, the rest, except in Build."""
-    if file in LABELS:
-        return LABELS[file]
-    if not name:
-        stem = re.sub(r"[-_]+", " ", Path(file).stem)
-        return stem[:1].upper() + stem[1:]
-    head, sep, tail = (part.strip() for part in name.partition(" · "))
-    if not sep or not tail or BUILD_TAIL.match(tail) or group == "Build":
-        return head
-    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head
-
-
-def main_only(doc: YamlNode) -> bool:
-    """A workflow pushed only on main (a release) reports main's status, not the default branch's."""
+    A pull request from develop to main has develop as its head too, so a pushed workflow counts its push runs only.
+    """
     on = value(doc, "on")
-    branches = value(value(on, "push"), "branches")
-    return isinstance(on, dict) and branches == ["main"] and not {"pull_request", "pull_request_target"} & set(on)
+    events = [on] if isinstance(on, str) else on
+    if not isinstance(events, (dict, list)):
+        return None
+    push = value(on, "push")
+    names, tags = value(push, "branches"), value(push, "tags")
+    pushed = [names] if isinstance(names, str) else names or []
+    if "push" in events and (branch in pushed or not (pushed or tags)):
+        return branch, "push"
+    if "schedule" in events:
+        return branch, None
+    if "main" in pushed:
+        return "main", "push"
+    return (None, "push") if tags else None
 
 
 def link(href: str, label: str, src: str) -> str:
@@ -124,9 +101,14 @@ def link(href: str, label: str, src: str) -> str:
             f'src="{html.escape(src)}"></a>')
 
 
-def status(slug: str, path: str, label: str, branch: str | None) -> str:
-    query = (f"branch={quote(branch, safe='')}&" if branch else "") + f"label={quote(label, safe='')}&style=flat-square"
-    return link(f"https://github.com/{slug}/actions/workflows/{path}", label, f"{SHIELD}/{slug}/{path}?{query}")
+def status(slug: str, path: str, label: str, branch: str | None, event: str | None) -> str:
+    query = "".join(f"{key}={quote(text, safe='')}&" for key, text in (("branch", branch), ("event", event)) if text)
+    return link(f"https://github.com/{slug}/actions/workflows/{path}", label,
+                f"{SHIELD}/{slug}/{path}?{query}label={quote(label, safe='')}&style=flat-square")
+
+
+def static(href: str, label: str, color: str) -> str:
+    return link(href, label, f"{STATIC}/{quote(label, safe='')}-{color}?style=flat-square")
 
 
 def git(root: Path, *args: str) -> str:
@@ -165,86 +147,54 @@ def load_config(root: Path) -> dict:
     return config
 
 
-def checked(entry: object, where: str, keys: set[str]) -> dict:
-    if not isinstance(entry, dict) or set(entry) - keys:
-        raise TableError(f"{OVERRIDES}: {where} takes {sorted(keys)} only")
-    group = entry.get("group")
-    if group is not None and group not in GROUPS[:-1]:
-        raise TableError(f"{OVERRIDES}: {where} names group {group!r}, not one of {list(GROUPS[:-1])}")
-    return entry
-
-
-def group_of(entry: dict, name: str, file: str) -> str:
-    return entry.get("group") or first_rule(name, file=file)[0]
-
-
-def rank_of(entry: dict, group: str, name: str, file: str, label: str) -> int:
-    """The rule that placed it; a group override ranks by the first rule its label or name matches, of any group."""
-    found, rank = first_rule(name, file=file)
-    return rank if group == found else first_rule(label, name)[1]
-
-
-def workflow_badges(root: Path, slug: str, branch: str, config: dict) -> list[Badge]:
-    folder = root / ".github" / "workflows"
-    names = [n for n in workflows(root) if not call_only(folder / n)]
-    exempt = set(load_allow(root / ALLOW)[0]) if (root / ALLOW).is_file() else set()
-    overrides = config.get("workflows", {})
-    for file in overrides:
-        if file not in names or file in exempt:
-            raise TableError(f"{OVERRIDES}: workflows.{file} names no badged workflow; delete it")
+def core_badges(root: Path, slug: str, branch: str) -> list[Badge]:
+    folder, present = root / ".github" / "workflows", set(workflows(root))
     badges = []
-    for file in (n for n in names if n not in exempt):
-        try:
-            doc = load_yaml(folder / file)
-        except (ParseError, UnicodeDecodeError):
-            doc = {}
-        name = str(value(doc, "name") or "")
-        entry = checked(overrides.get(file, {}), f"workflows.{file}", ENTRY_KEYS)
-        group = group_of(entry, name, Path(file).stem)
-        label = entry.get("label") or default_label(name, file, group)
-        ref = entry.get("branch") or ("main" if main_only(doc) else branch)
-        rank = rank_of(entry, group, name, Path(file).stem, label)
-        badges.append(Badge(group, rank, file, status(slug, file, label, ref)))
+    for group, label, files in CORE:
+        for file in (f for f in files if f in present):
+            try:
+                runs = reported(load_yaml(folder / file), branch)
+            except (ParseError, UnicodeDecodeError):
+                runs = None
+            if runs:
+                badges.append(Badge(group, status(slug, file, label, *runs)))
+                break
     return badges
 
 
-def extra_badges(slug: str, config: dict) -> list[Badge]:
-    """GitHub's dynamic workflows have no file; their badge carries no branch unless one is given."""
-    badges = []
-    for num, raw in enumerate(config.get("extra", [])):
-        entry = checked(raw, f"extra[{num}]", ENTRY_KEYS | {"path"})
-        path, label = entry.get("path"), entry.get("label")
-        if not path or not label:
-            raise TableError(f"{OVERRIDES}: extra[{num}] needs a path and a label")
-        group = group_of(entry, label, path)
-        badges.append(Badge(group, rank_of(entry, group, label, path, label), path,
-                            status(slug, path, label, entry.get("branch"))))
-    return badges
-
-
-def endpoint_badges(config: dict) -> list[Badge]:
-    """A shields.io endpoint badge for a JSON file the repository publishes (its own results, not a workflow's).
-
-    The file is shields' schema: schemaVersion, label, message and color. `link` is where the badge goes.
-    """
-    badges = []
-    for num, raw in enumerate(config.get("endpoints", [])):
-        entry = checked(raw, f"endpoints[{num}]", ENDPOINT_KEYS)
+def endpoints(config: dict) -> dict[str, str]:
+    """A platform's own result, by label: a shields.io endpoint badge for a JSON file the repository publishes."""
+    badges = {}
+    for num, entry in enumerate(config.get("endpoints", [])):
+        where = f"{OVERRIDES}: endpoints[{num}]"
+        if not isinstance(entry, dict) or set(entry) - ENDPOINT_KEYS:
+            raise TableError(f"{where} takes {sorted(ENDPOINT_KEYS)} only")
         url, label = entry.get("url"), entry.get("label")
-        if not isinstance(url, str) or not url.startswith("https://") or not label:
-            raise TableError(f"{OVERRIDES}: endpoints[{num}] needs an https url and a label")
-        group = group_of(entry, label, url)
-        src = f"{ENDPOINT}?url={quote(url, safe='')}&style=flat-square"
-        badges.append(Badge(group, rank_of(entry, group, label, url, label), url,
-                            link(entry.get("link") or url, label, src)))
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise TableError(f"{where} needs an https url")
+        if label not in {name for name, _ in PLATFORMS}:
+            raise TableError(f"{where} needs a platform's label, not {label!r}")
+        badges[label] = link(entry.get("link") or url, label,
+                             f"{ENDPOINT}?url={quote(url, safe='')}&style=flat-square")
+    return badges
+
+
+def platform_badges(root: Path, slug: str, config: dict) -> list[Badge]:
+    present, results = set(workflows(root)), endpoints(config)
+    badges = []
+    for label, files in PLATFORMS:
+        file = next((f for f in files if f in present), None)
+        if file:
+            page = f"https://github.com/{slug}/actions/workflows/{file}"
+            badges.append(Badge("Platforms", results.get(label) or static(page, label, "blue")))
     return badges
 
 
 def release_badge(slug: str) -> Badge:
     """The newest release GitHub calls latest, ahead of the release workflows."""
     label = "Latest release"
-    return Badge("Release", -1, "", link(f"https://github.com/{slug}/releases/latest", label,
-                                         f"{RELEASE}/{slug}?label={quote(label)}&style=flat-square"))
+    return Badge("Release", link(f"https://github.com/{slug}/releases/latest", label,
+                                 f"{RELEASE}/{slug}?label={quote(label)}&style=flat-square"))
 
 
 def community_badges(slug: str, config: dict) -> list[Badge]:
@@ -253,18 +203,19 @@ def community_badges(slug: str, config: dict) -> list[Badge]:
     owner, repo = slug.split("/")
     rows = json.loads(COMMUNITY.read_text(encoding="utf-8"))["badges"]
     fill = {"owner": owner, "repo": repo}
-    return [Badge("Community", num, "", link(row["href"].format(**fill), row["label"], row["src"].format(**fill)))
-            for num, row in enumerate(rows)]
+    return [Badge("Community", link(row["href"].format(**fill), row["label"], row["src"].format(**fill)))
+            for row in rows]
 
 
 def table(root: Path, repo: str | None = None, branch: str | None = None) -> str:
     config = load_config(root)
     slug = repo_slug(root, repo, config)
-    badges = ([release_badge(slug)] + workflow_badges(root, slug, default_branch(root, branch, config), config)
-              + extra_badges(slug, config) + endpoint_badges(config) + community_badges(slug, config))
+    every = Badge("Build", static(f"https://github.com/{slug}/actions", "All workflows", "lightgrey"))
+    badges = ([release_badge(slug), *core_badges(root, slug, default_branch(root, branch, config)), every]
+              + platform_badges(root, slug, config) + community_badges(slug, config))
     rows = ['<table align="center">']
     for group in GROUPS:
-        cells = [b.html for b in sorted((b for b in badges if b.group == group), key=lambda b: (b.rank, b.key))]
+        cells = [b.html for b in badges if b.group == group]
         if cells:
             rows.append(f'<tr><td align="right"><b>{group}</b></td><td>{" ".join(cells)}</td></tr>')
     rows.append("</table>")

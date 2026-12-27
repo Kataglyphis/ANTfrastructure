@@ -50,125 +50,92 @@ _order() {
   done
 }
 
-_section_group() {
-  local d
-  t_case "each workflow lands in the group its name says"
-  d="$(_repo)"
-  _wf "${d}" linux-x64.yml "Linux x64 · build + test"
-  _wf "${d}" release.yml "Release · tag" $'on:\n  push:\n    branches: [main]'
-  _wf "${d}" lint.yml "Lint gates"
-  _wf "${d}" audit.yml "Security audit"
-  _wf "${d}" chores.yml "Housekeeping"
-  t_assert_contains "$(_row "${d}" Build)" "/linux-x64.yml"
-  t_assert_contains "$(_row "${d}" Release)" "/release.yml"
-  t_assert_contains "$(_row "${d}" Quality)" "/lint.yml"
-  t_assert_contains "$(_row "${d}" Security)" "/audit.yml"
-  t_assert_contains "$(_row "${d}" Tools)" "/chores.yml"
-  t_assert_contains "$(_gen "${d}")" '<table align="center">'
+# _status <file> <query> <label>: the badge a core workflow gets.
+_status() {
+  printf '<a href="https://github.com/o/r/actions/workflows/%s"><img alt="%s" src="https://img.shields.io/github/actions/workflow/status/o/r/%s?%slabel=%s&amp;style=flat-square"></a>' \
+    "$1" "$3" "$1" "$2" "${3// /%20}"
+}
 
-  t_case "the name wins over the file name, which decides only when the name says nothing"
+_section_set() {
+  local d out
+  t_case "every repository shows the same badges in the same order, whatever its workflows are called"
   d="$(_repo)"
-  _wf "${d}" lint.yml "Linux x64 · build"
-  _wf "${d}" renovate.yml ""
-  t_assert_contains "$(_row "${d}" Build)" "/lint.yml"
-  t_assert_eq "" "$(_row "${d}" Quality)" "no Quality row when its only candidate builds"
-  t_assert_contains "$(_row "${d}" Security)" "/renovate.yml"
+  _wf "${d}" renovate-entrypoint.yml "Chore"
+  _wf "${d}" python-static.yml "Ruff and ty"
+  _wf "${d}" lint-gates.yml "Quality gates"
+  _wf "${d}" security-audit.yml "Audit"
+  _wf "${d}" release.yml "Ship it"
+  _wf "${d}" nightly.yml "All of it"
+  _wf "${d}" linux-x64.yml "Lanes"
+  out="$(_gen "${d}")"
+  t_assert_contains "${out}" '<table align="center">'
+  t_assert_rc 0 _order "${out}" '<b>Build</b>' 'alt="Build"' 'alt="Nightly"' 'alt="All workflows"' '<b>Platforms</b>' 'alt="Linux x64"' \
+    '<b>Release</b>' 'alt="Latest release"' 'alt="Release"' '<b>Quality</b>' 'alt="Lint gates"' 'alt="Python static"' \
+    '<b>Security</b>' 'alt="Security audit"' 'alt="Renovate"' '<b>Community</b>'
+  t_assert_eq "${out}" "$(_gen "${d}")" "a second run writes the same block"
 
-  t_case "a workflow_call-only workflow has no badge, an empty group no row, an exempt workflow neither"
+  t_case "a workflow outside the set has no badge of its own; one badge leads to all of them"
+  _wf "${d}" speed-probe.yml "Speed probe"
+  t_assert_eq "${out}" "$(_gen "${d}")"
+  t_assert_contains "$(_row "${d}" Build)" '<a href="https://github.com/o/r/actions"><img alt="All workflows" src="https://img.shields.io/badge/All%20workflows-lightgrey?style=flat-square"></a>'
+
+  t_case "the first file that runs by itself carries the badge; a group without a badge has no row"
   d="$(_repo)"
-  _wf "${d}" ci.yml "Linux x64 · build + test"
-  _wf "${d}" reusable.yml "Reusable" 'on: workflow_call'
-  _wf "${d}" manual.yml "Manual chore"
-  printf 'manual.yml\n' > "${d}/readme-badges.allow"
-  t_assert_eq 3 "$(_gen "${d}" | grep -c '<b>')" "Build, Release and Community, no Tools row"
-  t_assert_contains "$(_gen "${d}")" "<b>Community</b>" "Community is a row of its own"
-  t_assert_rc 0 _lacks "$(_gen "${d}")" reusable.yml
-  t_assert_rc 0 _lacks "$(_gen "${d}")" manual.yml
-  rm "${d}/readme-badges.allow"
-  t_assert_contains "$(_row "${d}" Tools)" "/manual.yml" "without its allow row the workflow is badged"
+  _wf "${d}" linux-x64.yml "Lanes" 'on: workflow_dispatch'
+  _wf "${d}" check.yml "Check"
+  t_assert_contains "$(_row "${d}" Build)" "$(_status check.yml 'branch=develop&amp;event=push&amp;' Build)"
+  t_assert_rc 0 _lacks "$(_gen "${d}")" "status/o/r/linux-x64.yml"
+  t_assert_rc 0 _lacks "$(_gen "${d}")" "<b>Quality</b>"
+  _wf "${d}" linux-x64.yml "Lanes"
+  t_assert_contains "$(_row "${d}" Build)" "/status/o/r/linux-x64.yml"
+  t_assert_rc 0 _lacks "$(_gen "${d}")" "/status/o/r/check.yml"
 
   t_case "the latest release stands first in Release, also without a release workflow"
   d="$(_repo)"
   t_assert_contains "$(_row "${d}" Release)" '<a href="https://github.com/o/r/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/o/r?label=Latest%20release&amp;style=flat-square"></a>'
-  _wf "${d}" release.yml "Release"
-  t_assert_rc 0 _order "$(_row "${d}" Release)" 'alt="Latest release"' 'alt="Release"'
-
-  t_case "a name says Release only at its head; a file name says it anywhere"
-  d="$(_repo)"
-  _wf "${d}" fuzz.yml "Fuzz · before a release"
-  _wf "${d}" build-release.yml ""
-  _wf "${d}" on-request.yml ""
-  _wf "${d}" release-notes.yml "Release notes"
-  t_assert_rc 0 _lacks "$(_row "${d}" Release)" "/fuzz.yml"
-  t_assert_contains "$(_row "${d}" Tools)" "/fuzz.yml" "a release mentioned past the head is no release"
-  t_assert_contains "$(_row "${d}" Release)" "/build-release.yml"
-  t_assert_contains "$(_row "${d}" Release)" "/on-request.yml"
-  t_assert_contains "$(_row "${d}" Release)" "/release-notes.yml"
 }
 
-_section_label() {
-  local d out
-  t_case "a build-and-test suffix goes, the platform stays"
+_section_runs() {
+  local d form
+  t_case "a pushed workflow counts its push runs, not those of a pull request from develop to main"
   d="$(_repo)"
-  _wf "${d}" linux-x64.yml "Linux x64 · build + test"
-  _wf "${d}" windows-arm64-cross.yml "Windows arm64 · cross build + test"
-  t_assert_contains "$(_row "${d}" Build)" 'alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/o/r/linux-x64.yml?branch=develop&amp;label=Linux%20x64&amp;style=flat-square"'
-  t_assert_contains "$(_row "${d}" Build)" 'alt="Windows arm64"'
+  for form in $'on:\n  push:' $'on:\n  push:\n    branches: [main, develop]\n  pull_request:' $'on:\n  push:\n    branches: develop' 'on: push' 'on: [push, workflow_dispatch]' \
+    $'on:\n  push:\n    branches: [develop]\n  schedule:\n    - cron: "1 1 * * *"'; do
+    _wf "${d}" lint-gates.yml "Lint" "${form}"
+    t_assert_eq "$(_status lint-gates.yml 'branch=develop&amp;event=push&amp;' 'Lint gates')" "$(_row "${d}" Quality)"
+  done
 
-  t_case "a platform head goes when the rest says more; another head stays; no name takes the file name"
-  d="$(_repo)"
-  _wf "${d}" mutation.yml "Linux x64 · mutation gates"
-  _wf "${d}" on-request.yml "On request · [ci <lane>] in a commit message"
-  _wf "${d}" disk-retry.yml ""
-  t_assert_contains "$(_row "${d}" Quality)" 'alt="Mutation gates"'
-  t_assert_contains "$(_row "${d}" Release)" 'alt="On request"'
-  t_assert_contains "$(_row "${d}" Tools)" 'alt="Disk retry"'
+  t_case "a scheduled one reports the default branch, also when main starts it too"
+  for form in $'on:\n  schedule:\n    - cron: "1 1 * * *"' $'on:\n  push:\n    branches: [main]\n  schedule:\n    - cron: "1 1 * * *"'; do
+    _wf "${d}" lint-gates.yml "Lint" "${form}"
+    t_assert_eq "$(_status lint-gates.yml 'branch=develop&amp;' 'Lint gates')" "$(_row "${d}" Quality)"
+  done
 
-  t_case "in Build a platform head is the label; elsewhere the rest is"
-  d="$(_repo)"
-  _json "${d}" '{"workflows": {"lane.yml": {"group": "Build"}, "ci.yml": {"group": "Tools"}}}'
-  _wf "${d}" wheels.yml "Windows arm64 · test + wheels"
-  _wf "${d}" lane.yml "Linux x64 · lint + tests"
-  _wf "${d}" ci.yml "Linux x64 · build + test"
-  out="$(_gen "${d}")"
-  t_assert_contains "${out}" 'alt="Windows arm64" src="https://img.shields.io/github/actions/workflow/status/o/r/wheels.yml'
-  t_assert_contains "${out}" 'alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/o/r/lane.yml'
-  t_assert_rc 0 _lacks "${out}" 'alt="Test + wheels"'
-  t_assert_contains "${out}" 'alt="Linux x64" src="https://img.shields.io/github/actions/workflow/status/o/r/ci.yml'
-  echo '{}' > "${d}/.github/readme-badges.json"
-  t_assert_contains "$(_gen "${d}")" 'alt="Lint + tests"'
+  t_case "one pushed only on main reports main, one pushed only as a tag no branch"
+  _wf "${d}" lint-gates.yml "Lint" $'on:\n  push:\n    branches: ["main"]\n  workflow_dispatch:'
+  t_assert_eq "$(_status lint-gates.yml 'branch=main&amp;event=push&amp;' 'Lint gates')" "$(_row "${d}" Quality)"
+  _wf "${d}" lint-gates.yml "Lint" $'on:\n  push:\n    tags: ["*-v*"]'
+  t_assert_eq "$(_status lint-gates.yml 'event=push&amp;' 'Lint gates')" "$(_row "${d}" Quality)"
 
-  t_case "a workflow pushed only on main reports main; one with pull requests too, the default branch"
-  d="$(_repo)"
-  _wf "${d}" release.yml "Release" $'on:\n  push:\n    branches: ["main"]\n  workflow_dispatch:'
-  t_assert_contains "$(_row "${d}" Release)" "release.yml?branch=main&amp;"
-  _wf "${d}" release.yml "Release" $'on:\n  push:\n    branches: [main]\n  pull_request:'
-  t_assert_contains "$(_row "${d}" Release)" "release.yml?branch=develop&amp;"
+  t_case "one that nothing starts by itself has no status to show"
+  for form in 'on: workflow_dispatch' $'on:\n  workflow_call:\n  pull_request:' $'on:\n  push:\n    branches: ["renovate/**"]' $'on: &a\n  push:'; do
+    _wf "${d}" lint-gates.yml "Lint" "${form}"
+    t_assert_eq "" "$(_row "${d}" Quality)"
+  done
 }
 
-_section_hub_labels() {
-  local d out file name label rows=""
-  t_case "a workflow the hub prescribes has its label without a row"
+_section_platforms() {
+  local d row
+  t_case "a platform lane is named and linked, without a status that only a manual run would set"
   d="$(_repo)"
-  while IFS='|' read -r file name label; do
-    _wf "${d}" "${file}" "${name}"
-    t_assert_contains "$(_gen "${d}" < /dev/null)" "alt=\"${label}\" src=\"https://img.shields.io/github/actions/workflow/status/o/r/${file}?"
-    rows="${rows:+${rows}, }\"${file}\": {\"label\": \"${label}\"}"
-  done <<'WORKFLOWS'
-code-quality-report.yml|Linux x64 · code quality measurements|Code quality
-powershell-quality.yml|Windows x64 · PowerShell quality|PowerShell
-python-refactor.yml|Python · refactor preview|Refactor preview
-python-static.yml|Linux x64 · Python static analysis|Python static
-renovate-entrypoint.yml|Renovate entrypoint|Renovate
-retry-disk-refusal.yml|CI · retry a runner disk refusal|Disk retry
-WORKFLOWS
-
-  t_case "an equal row changes nothing, and another label in a row still wins"
-  out="$(_gen "${d}")"
-  _json "${d}" "{\"workflows\": {${rows}}}"
-  t_assert_eq "${out}" "$(_gen "${d}")" "a repository keeps its table while its rows are still there"
-  _json "${d}" '{"workflows": {"python-static.yml": {"label": "Ruff and ty"}}}'
-  t_assert_contains "$(_row "${d}" Quality)" 'alt="Ruff and ty"'
+  _wf "${d}" windows-arm64-cross.yml "Cross" 'on: [workflow_call, workflow_dispatch]'
+  _wf "${d}" linux-arm64.yml "Arm" 'on: [workflow_call, workflow_dispatch]'
+  _wf "${d}" linux-x64.yml "Linux"
+  row="$(_row "${d}" Platforms)"
+  t_assert_rc 0 _order "${row}" 'alt="Linux x64"' 'alt="Linux arm64"' 'alt="Windows arm64"'
+  t_assert_contains "${row}" '<a href="https://github.com/o/r/actions/workflows/windows-arm64-cross.yml"><img alt="Windows arm64" src="https://img.shields.io/badge/Windows%20arm64-blue?style=flat-square"></a>'
+  t_assert_rc 0 _lacks "${row}" "/status/"
+  t_assert_rc 0 _lacks "${row}" "Android"
 }
 
 # A refused override exits 2; the message $3 is checked when the case names one.
@@ -180,104 +147,40 @@ _refused() {
 
 _section_override() {
   local d
-  t_case "the override file sets a workflow's label, group and branch"
-  d="$(_repo)"
-  _wf "${d}" ci.yml "Linux x64 · build + test"
-  _json "${d}" '{"workflows": {"ci.yml": {"label": "CI", "group": "Tools", "branch": "next"}}}'
-  t_assert_contains "$(_row "${d}" Tools)" 'alt="CI" src="https://img.shields.io/github/actions/workflow/status/o/r/ci.yml?branch=next&amp;label=CI&amp;'
-  t_assert_eq "" "$(_row "${d}" Build)" "the group override moves it out of Build"
-
   t_case "community false drops the Community row; the default keeps it"
+  d="$(_repo)"
   _json "${d}" '{"community": false}'
   t_assert_eq "" "$(_row "${d}" Community)"
   _json "${d}" '{}'
   t_assert_contains "$(_row "${d}" Community)" 'href="https://github.com/o/r"><img alt="Top language" src="https://img.shields.io/github/languages/top/o/r?style=flat-square"'
 
-  t_case "an override for no badged workflow, an unknown key or group is refused"
-  _refused "${d}" '{"workflows": {"gone.yml": {"label": "x"}}}' "workflows.gone.yml names no badged workflow"
-  _refused "${d}" '{"workflows": {"ci.yml": {"colour": "red"}}}'
-  _refused "${d}" '{"workflows": {"ci.yml": {"group": "Community"}}}'
-  _refused "${d}" '{"badges": []}'
-  _json "${d}" '{"workflows": {"ci.yml": {"group": "Release"}}}'
-  t_assert_rc 0 _gen "${d}"
-}
-
-_section_extra() {
-  local d
-  t_case "an extra badge of a dynamic workflow names its path and no branch"
-  d="$(_repo)"
-  _json "${d}" '{"extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}]}'
-  t_assert_contains "$(_row "${d}" Security)" '<a href="https://github.com/o/r/actions/workflows/github-code-scanning/codeql"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/o/r/github-code-scanning/codeql?label=CodeQL&amp;style=flat-square"></a>'
-
-  t_case "an extra takes a group and a branch; one without a label is refused"
-  _json "${d}" '{"extra": [{"path": "a/b", "label": "Pages", "group": "Tools", "branch": "gh"}]}'
-  t_assert_contains "$(_row "${d}" Tools)" 'a/b?branch=gh&amp;label=Pages'
-  _refused "${d}" '{"extra": [{"path": "a/b"}]}' "extra[0] needs a path and a label"
+  t_case "no repository renames, moves or adds a badge"
+  _refused "${d}" '{"workflows": {"ci.yml": {"label": "CI"}}}' "an object of ['branch', 'community', 'endpoints', 'repo'] only"
+  _refused "${d}" '{"extra": [{"path": "a/b", "label": "Pages"}]}'
 }
 
 # An endpoint badge reads a JSON file the repository publishes, so its image is shields' endpoint, not a workflow's.
 _section_endpoints() {
   local d url
   url='https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json'
-  t_case "an endpoint badge names its json and its link, in the group it is given"
+  t_case "a published result takes its platform's place"
   d="$(_repo)"
-  _json "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}]}'
-  t_assert_contains "$(_row "${d}" Release)" '<a href="https://github.com/o/r/actions/workflows/on-request.yml"><img alt="Web" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fgh-pages%2Fbadges%2Fweb.json&amp;style=flat-square">'
-  t_assert_eq "" "$(_row "${d}" Tools)" "no other row"
+  _wf "${d}" web.yml "Web" 'on: workflow_dispatch'
+  _json "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Web", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}]}'
+  t_assert_eq '<a href="https://github.com/o/r/actions/workflows/on-request.yml"><img alt="Web" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fo%2Fr%2Fgh-pages%2Fbadges%2Fweb.json&amp;style=flat-square"></a>' \
+    "$(_row "${d}" Platforms)"
 
-  t_case "an endpoint without an https url or a label is refused"
-  _refused "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}' "endpoints[0] needs an https url and a label"
-  _json "${d}" '{"endpoints": [{"url": "'"${url}"'"}]}'
-  t_assert_rc 2 _gen "${d}"
-}
-
-_section_order() {
-  local d out
-  t_case "a group keeps the rule table's order, then the file name, run after run"
-  d="$(_repo)"
-  _wf "${d}" windows-x64.yml "Windows x64 · build + test"
-  _wf "${d}" linux-arm64.yml "Linux arm64 · build + test"
-  _wf "${d}" linux-x64.yml "Linux x64 · build + test"
-  _wf "${d}" b.yml "Chore b"
-  _wf "${d}" a.yml "Chore a"
-  _json "${d}" "$(t_records_json extra path label dependency-graph/auto-submission 'Dependency graph' github-code-scanning/codeql CodeQL)"
-  _wf "${d}" renovate.yml "Renovate entrypoint"
-  _wf "${d}" audit.yml "Security audit"
-  out="$(_gen "${d}")"
-  t_assert_rc 0 _order "${out}" linux-x64.yml linux-arm64.yml windows-x64.yml
-  t_assert_rc 0 _order "${out}" /a.yml /b.yml
-  t_assert_rc 0 _order "${out}" audit.yml codeql dependency-graph renovate.yml
-  t_assert_rc 0 _order "${out}" '<b>Build</b>' '<b>Security</b>' '<b>Tools</b>' '<b>Community</b>'
-  t_assert_rc 1 _order "${out}" windows-x64.yml linux-x64.yml
-  t_assert_eq "${out}" "$(_gen "${d}")" "a second run writes the same block"
-
-  t_case "a group override ranks by the first rule its label or name matches, of any group"
-  d="$(_repo)"
-  _wf "${d}" arm.yml "Linux arm64 · build + test"
-  _wf "${d}" win.yml "Windows x64 · build + test"
-  _wf "${d}" zz.yml "Linux x64 · lint + tests"
-  _wf "${d}" a.yml "Chore a"
-  _wf "${d}" z-lint.yml "Lint gates"
-  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build"}, "z-lint.yml": {"group": "Tools"}}}'
-  out="$(_gen "${d}")"
-  t_assert_rc 0 _order "${out}" zz.yml arm.yml win.yml
-  t_assert_rc 0 _order "${out}" z-lint.yml /a.yml
-  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build", "label": "Nightly"}, "z-lint.yml": {"group": "Tools"}}}'
-  # the label matches no rule, so the name ranks it
-  t_assert_rc 0 _order "$(_gen "${d}")" zz.yml arm.yml
-  # matching nothing, it goes last
-  _wf "${d}" zz.yml "Nightly"
-  t_assert_rc 0 _order "$(_gen "${d}")" win.yml zz.yml
-  # the label ranks before the name
-  _json "${d}" '{"workflows": {"zz.yml": {"group": "Build", "label": "Linux x64"}, "z-lint.yml": {"group": "Tools"}}}'
-  t_assert_rc 0 _order "$(_gen "${d}")" zz.yml arm.yml win.yml
+  t_case "an endpoint without an https url, for no platform or with an unknown key is refused"
+  _refused "${d}" '{"endpoints": [{"url": "http://insecure/x.json", "label": "Web"}]}' "endpoints[0] needs an https url"
+  _refused "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Moon"}]}' "endpoints[0] needs a platform's label, not 'Moon'"
+  _refused "${d}" '{"endpoints": [{"url": "'"${url}"'", "label": "Web", "group": "Build"}]}' "endpoints[0] takes ['label', 'link', 'url'] only"
 }
 
 _section_check() {
   local d
   t_case "--write fills the markers and keeps the rest; --check then passes"
   d="$(_repo)"
-  _wf "${d}" ci.yml "Linux x64 · build + test"
+  _wf "${d}" linux-x64.yml "Linux x64 · build + test"
   t_assert_rc 1 _gen "${d}" --check
   t_assert_rc 0 _gen "${d}" --write
   t_assert_rc 0 _gen "${d}" --check
@@ -286,20 +189,20 @@ _section_check() {
   t_assert_eq "${START}" "$(sed -n 3p "${d}/README.md")"
   t_assert_eq '<table align="center">' "$(sed -n 4p "${d}/README.md")"
 
-  t_case "a hand edit or a new workflow is drift, named"
-  sed -i 's/label=Linux%20x64/label=Hand/' "${d}/README.md"
+  t_case "a hand edit or a new core workflow is drift, named"
+  sed -i 's/label=Build/label=Hand/' "${d}/README.md"
   t_assert_rc 1 _gen "${d}" --check
   t_assert_contains "$(_gen "${d}" --check 2>&1)" "README.md's badge block is stale"
   _gen "${d}" --write >/dev/null
-  _wf "${d}" lint.yml "Lint gates"
+  _wf "${d}" lint-gates.yml "Lint gates"
   t_assert_rc 1 _gen "${d}" --check
 
   t_case "the branch and repository come from origin when not given"
   d="$(_repo)"
-  _wf "${d}" ci.yml "CI"
+  _wf "${d}" check.yml "CI"
   git -C "${d}" remote add origin git@github.com:Owner/Name.git
   git -C "${d}" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
-  t_assert_contains "$("${PY}" "${TABLE}" --root "${d}")" "status/Owner/Name/ci.yml?branch=trunk&amp;"
+  t_assert_contains "$("${PY}" "${TABLE}" --root "${d}")" "status/Owner/Name/check.yml?branch=trunk&amp;"
   git -C "${d}" remote remove origin
   t_assert_rc 2 "${PY}" "${TABLE}" --root "${d}"
   t_assert_contains "$("${PY}" "${TABLE}" --root "${d}" 2>&1)" "no GitHub repository"
@@ -330,11 +233,13 @@ _section_gate() {
   t_case "readme-badges grades a marked block against the generator"
   d="$(_repo)"
   _json "${d}" '{"repo": "o/r", "branch": "develop"}'
-  _wf "${d}" lint.yml "Lint gates"
+  _wf "${d}" lint-gates.yml "Lint gates"
+  _wf "${d}" chore.yml "Outside the set"
   t_assert_rc 1 "${PY}" "${GATE}" --root "${d}"
   t_assert_contains "$("${PY}" "${GATE}" --root "${d}" 2>&1)" "badge block differs from what readme_badge_table.py writes"
   _gen "${d}" --write >/dev/null
   t_assert_rc 0 "${PY}" "${GATE}" --root "${d}"
+  t_assert_contains "$("${PY}" "${GATE}" --root "${d}")" "README.md badges the family set"
 
   t_case "a block the generator cannot write fails the gate, named"
   _json "${d}" '{"repo": "o/r", "colour": 1}'
@@ -349,9 +254,10 @@ _section_gate() {
   : > "${d}/readme-badges.allow"
   t_assert_rc 1 "${PY}" "${GATE}" --root "${d}"
   sed -i "/readme-badges:/d" "${d}/README.md"
+  rm "${d}/.github/workflows/chore.yml"
   t_assert_rc 0 "${PY}" "${GATE}" --root "${d}"
 }
 
-t_sections _section_group _section_label _section_hub_labels _section_override _section_extra _section_endpoints _section_order _section_check \
+t_sections _section_set _section_runs _section_platforms _section_override _section_endpoints _section_check \
   _section_markers _section_gate -- "$@"
 t_summary
