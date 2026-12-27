@@ -18,7 +18,7 @@
  {
   "id": "release.data-item-revision-bytes",
   "target": "shared/python/release_data_item_common.py",
-  "find": "    return _git(root, [\"cat-file\", \"blob\", f\"{revision}:{entry.path.as_posix()}\"])",
+  "find": "    return _git(root, [\"cat-file\", \"blob\", entry.oid])",
   "replace": "    return (root / entry.path).read_bytes()",
   "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_dirty_metadata_and_license_sources_cannot_change_revision_bytes",
   "why": "Dirty worktree bytes must never replace objects from the requested revision."
@@ -42,9 +42,25 @@
  {
   "id": "release.data-item-unicode-normalization",
   "target": "shared/python/release_data_item_common.py",
-  "find": "    return unicodedata.normalize(\"NFKC\", name).casefold()",
-  "replace": "    return name.casefold()",
-  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_unicode_normalization_and_casefold_archive_collisions_are_rejected",
-  "why": "Unicode normalization collisions need more than a casefold comparison."
+  "find": "    return unicodedata.normalize(\"NFKC\", value)",
+  "replace": "    return value",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_normalized_archive_paths_are_validated_in_both_forms AssetArchiveTest.test_unicode_normalization_and_casefold_archive_collisions_are_rejected AssetArchiveTest.test_stable_and_safe_compatibility_unicode_names_are_allowed",
+  "why": "Raw and NFKC forms need independent safety checks without banning stable Unicode names."
+ },
+ {
+  "id": "release.data-item-git-no-replace",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    command = [\"git\", \"--no-replace-objects\", \"-C\", str(root), *arguments]",
+  "replace": "    command = [\"git\", \"-C\", str(root), *arguments]",
+  "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_replace_refs_cannot_change_revision_or_publish_dirty_payload",
+  "why": "Replacement refs must not alter any Git object read for a release."
+ },
+ {
+  "id": "release.data-item-exact-blob-oid",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    return _git(root, [\"cat-file\", \"blob\", entry.oid])",
+  "replace": "    return _git(root, [\"cat-file\", \"blob\", f\"{revision}:{entry.path.as_posix()}\"])",
+  "test": "python3 shared/python/tests/test_release_data_item.py GitCommandTest.test_revision_reads_exact_oid_without_replacements",
+  "why": "Revision reads must use the exact regular blob OID verified in the tree entry."
  }
 ]

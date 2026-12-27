@@ -317,6 +317,9 @@ class AssetArchiveTest(FixtureTest):
             "demo/lpt9.tar",
             "demo/AUX.jpg",
             "demo/NUL",
+            "demo/CONIN$",
+            "demo/CONOUT$.txt",
+            "demo/CLOCK$",
         )
         for member in members:
             with self.subTest(member=member), tempfile.TemporaryDirectory() as temporary:
@@ -326,12 +329,46 @@ class AssetArchiveTest(FixtureTest):
                 self.assertInvalid(fixture, "dot or space|alternate-data|reserved|unsafe")
                 self.assertFalse((fixture.root.parent / "scene.obj").exists())
 
+    def test_normalized_archive_paths_are_validated_in_both_forms(self) -> None:
+        members = (
+            "demo/．．／escape",
+            "demo/．/scene.obj",
+            "demo/scene.obj：stream",
+            "demo/scene.obj．",
+            "demo/scene.obj　",
+            "demo/COM¹",
+            "demo/LPT².txt",
+            "demo/ＣＯＮ",
+            "／escape",
+            "demo＼escape",
+        )
+        for member in members:
+            with self.subTest(member=member), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "asset", "asset")
+                content = archive_bytes(asset_entries(fixture) + [(member, b"hostile")], "xz")
+                fixture.replace_asset_archive(content)
+                self.assertInvalid(fixture, "unsafe|dot or space|alternate-data|reserved|top level|trailing slash")
+                self.assertFalse((fixture.root.parent / "escape").exists())
+
+    def test_stable_and_safe_compatibility_unicode_names_are_allowed(self) -> None:
+        fixture = self.fixture(kind="asset", variant="asset")
+        names = ("demo/café.obj", "demo/東京.obj", "demo/①.obj", "demo/ｏｔｈｅｒ.obj")
+        entries = asset_entries(fixture) + [(name, b"stable") for name in names]
+        fixture.replace_asset_archive(archive_bytes(entries, "xz"))
+        prepared = fixture.prepare()
+        prepared.close()
+        with tarfile.open(fixture.payload / "demo.tar.xz", mode="r:xz") as archive:
+            members = subject.safe_tar_members(archive, "demo")
+        for name in names:
+            self.assertIn(name, members)
+
     def test_unicode_normalization_and_casefold_archive_collisions_are_rejected(self) -> None:
         pairs = (
             ("demo/caf\u00e9.obj", "demo/cafe\u0301.obj"),
             ("demo/\uff25.obj", "demo/e.obj"),
             ("demo/scene.obj", "demo/SCENE.OBJ"),
             ("demo/Scene", "demo/scene/child.obj"),
+            ("demo/Ｓcene", "demo/scene/child.obj"),
         )
         for first, second in pairs:
             with self.subTest(first=first, second=second), tempfile.TemporaryDirectory() as temporary:

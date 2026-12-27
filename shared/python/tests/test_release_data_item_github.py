@@ -346,6 +346,49 @@ class GitHubTest(FixtureTest):
         )
         self.assertForbiddenCommandsAbsent(fake)
 
+    def test_final_snapshot_check_follows_tag_without_an_extra_pass(self) -> None:
+        fake = self.fake()
+        revalidate = subject.revalidate_snapshot
+        calls = 0
+        def recording(prepared: subject.Prepared) -> None:
+            nonlocal calls
+            calls += 1
+            fake.events.append(("snapshot", calls))
+            revalidate(prepared)
+        with mock.patch.object(subject, "revalidate_snapshot", side_effect=recording):
+            self.assertTrue(subject.finalize(REPO, fake.prepared, publish=True))
+        self.assertEqual(calls, 3)
+        tag = fake.events.index(("tag", 1))
+        create = fake.events.index(("create", 1))
+        self.assertEqual(fake.events[tag:create + 1], [("tag", 1), ("snapshot", 2), ("create", 1)])
+        self.assertEqual(fake.events[0], ("snapshot", 1))
+        self.assertEqual(
+            [event for event in fake.events if event[0] in ("list", "tag", "create")],
+            [("list", 1), ("list", 2), ("tag", 1), ("create", 1), ("list", 3), ("tag", 2)],
+        )
+
+    def test_mutation_after_final_tag_is_caught_before_create(self) -> None:
+        fake = self.fake()
+        remote_tag = subject._remote_tag
+        def mutate_after_tag(repo: str, tag: str, revision: str) -> None:
+            remote_tag(repo, tag, revision)
+            directory = fake.prepared.directory
+            directory.chmod(0o700)
+            snapshot = directory / "demo.onnx"
+            snapshot.chmod(0o644)
+            snapshot.write_bytes(b"changed after remote tag\n")
+            (directory / "SHA256SUMS").chmod(0o644)
+            rebuild_sums(directory)
+        with (
+            mock.patch.object(subject, "_remote_tag", side_effect=mutate_after_tag),
+            self.assertRaisesRegex(subject.ReleaseError, "immutable payload snapshot changed"),
+        ):
+            subject.finalize(REPO, fake.prepared, publish=True)
+        self.assertEqual(fake.list_count, 2)
+        self.assertEqual(fake.tag_count, 1)
+        self.assertEqual(fake.create_count, 0)
+        self.assertForbiddenCommandsAbsent(fake)
+
     def test_absence_recheck_verifies_a_racing_existing_release_without_create(self) -> None:
         fake = self.fake()
         def appear(count: int) -> None:

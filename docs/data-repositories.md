@@ -78,8 +78,9 @@ Online modes peel lightweight and annotated tags to the required revision.
 
 Metadata, licenses, contracts and optional license sources come from Git objects at `FULL_COMMIT`.
 Every source must be a regular, non-symlink blob at that revision. HEAD must still equal it.
-Dirty or untracked worktree files cannot change those bytes or satisfy a missing source.
-Payload copies made from dirty files fail instead. Ignored build outputs do not matter.
+Every Git query disables replacement objects. Reads use the exact blob OID returned by `ls-tree`.
+Replace refs therefore cannot substitute metadata or other sources. Dirty or untracked files cannot satisfy a missing source.
+Payload copies made from dirty or replaced files fail instead. Ignored build outputs do not matter.
 
 ### Check the exact payload
 
@@ -101,8 +102,10 @@ Copied metadata, LICENSE and NOTICE files must be byte-identical to the revision
 
 The payload directory must be flat and nonempty. Every entry must be a safe-named, nonempty, regular, non-symlink file.
 Local and published names share the same ASCII and Win32 rules. Unicode NFKC/casefold collisions fail.
-Every tar component rejects trailing dots or spaces, colons and alternate-data-stream syntax.
-Reserved devices such as `CON`, `COM1` and `LPT9`, including extensions, fail. Parent-path collisions also fail.
+Raw and NFKC tar forms are independently checked for separators, traversal, trailing dots or spaces, ADS colons,
+controls, top-level identity and reserved devices. The denylist includes `CONIN$`, `CONOUT$`, `CLOCK$`,
+and normalized COM/LPT digits. Raw names remain comparison keys. Parent-path collisions also fail.
+Stable Unicode and safe compatibility names remain valid.
 `SHA256SUMS` splits only on literal LF and rejects every other ASCII control. Rows use strict lowercase hashes.
 It names every other payload file exactly once, with no missing or extra rows.
 The finalizer independently hashes every listed file. Duplicate, malformed and mismatched rows fail.
@@ -116,6 +119,8 @@ Revision `assets/<name>/licenses` files must survive as byte-identical `<name>/L
 Preparation copies the candidate into a private, read-only immutable snapshot. It reruns every payload check.
 The snapshot's checksums and notes must equal the original candidate's. Only snapshot paths reach creation and comparisons.
 Downloaded releases also pass the full payload layer before their bytes are compared with that snapshot.
+Every payload mode closes its snapshot explicitly before reporting success. Cleanup failure returns nonzero.
+Operation exceptions are preserved, and destructors are only best-effort fallbacks. Tests inject errors at `Prepared.close`.
 
 ### Render deterministic notes
 
@@ -134,7 +139,8 @@ Those bytes must independently pass every checksum, pin, archive and metadata ch
 Notes may differ only in line endings and trailing newlines.
 There is no upload, clobber, delete, edit or repair path for an existing release.
 
-For an absent publish, the final order is snapshot revalidation, absence recheck, remote tag peel, then creation.
+For an absent publish, initial snapshot revalidation precedes the absence recheck and remote tag peel.
+A final snapshot revalidation immediately precedes creation, without adding another full hash pass.
 The create retains `--verify-tag --target REVISION`, explicit title and notes, and sorted files. It never uses `--clobber`.
 `--verify-tag` proves existence, not an atomic target revision. GitHub has no atomic tag-SHA compare-and-swap.
 A residual tag race remains. Full post-publish verification detects it without repair.
@@ -156,7 +162,7 @@ The runner, actions and timeout are pinned. The YAML contains no direct release 
 
 `bash linux/scripts/tests/test-release-data-item.sh` uses disposable fixtures and a fail-closed `gh` shim.
 It covers all three formats, hostile payloads and archives, notes, remote races and the workflow contract.
-Real isolated commands and disposable Git repositories cover dirty sources and symlink blobs.
+Real isolated commands and disposable Git repositories cover dirty sources, symlink blobs and replacement refs.
 It does not build real data items or contact GitHub.
 The adjacent [mutation fragment](scripts/mutations.d/shared__python__release_data_item.py.json) proves the checks can fail.
 

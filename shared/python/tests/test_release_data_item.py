@@ -179,7 +179,7 @@ class CheckedHeadTest(unittest.TestCase):
         subject.checked_head(root, SHA)
         self.assertEqual(
             run.call_args.args[0],
-            ["git", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
+            ["git", "--no-replace-objects", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
         )
         run.return_value = subprocess.CompletedProcess([], 0, stdout="b" * 40 + "\n", stderr="")
         with self.assertRaisesRegex(subject.ReleaseError, "HEAD"):
@@ -190,6 +190,31 @@ class CheckedHeadTest(unittest.TestCase):
         with self.assertRaises(subject.ReleaseError):
             subject.checked_head(Path("C:/disposable-checkout"), "A" * 40)
         run.assert_not_called()
+
+
+class GitCommandTest(unittest.TestCase):
+    """Every revision query disables replacements and reads the verified blob OID."""
+
+    @mock.patch.object(subject.common.subprocess, "run")
+    def test_revision_reads_exact_oid_without_replacements(self, run: mock.MagicMock) -> None:
+        oid = "1" * 40
+        root = Path("C:/disposable-checkout")
+        relative = Path("models/demo/model.json")
+        record = f"100644 blob {oid}\t{relative.as_posix()}\0".encode()
+        run.side_effect = (
+            subprocess.CompletedProcess([], 0, stdout=record, stderr=b""),
+            subprocess.CompletedProcess([], 0, stdout=b"original bytes\n", stderr=b""),
+        )
+        self.assertEqual(subject.read_revision_bytes(root, SHA, relative), b"original bytes\n")
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(
+            commands[0],
+            ["git", "--no-replace-objects", "-C", str(root), "ls-tree", "-z", SHA, "--", relative.as_posix()],
+        )
+        self.assertEqual(
+            commands[1],
+            ["git", "--no-replace-objects", "-C", str(root), "cat-file", "blob", oid],
+        )
 
 
 class OfflineCliTest(FixtureTest):
@@ -231,6 +256,48 @@ class OfflineCliTest(FixtureTest):
         self.assertEqual(result, 0)
         self.assertNotIn("SHA-256:", output.getvalue())
         run.assert_not_called()
+
+    def test_cleanup_failure_changes_every_payload_mode_to_failure(self) -> None:
+        for mode in ("--local", "--notes-only", "--verify-existing", "--publish"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "model", "detector")
+                arguments = self.arguments(fixture, mode) + ["--payload", str(fixture.payload)]
+                if mode in ("--verify-existing", "--publish"):
+                    arguments += ["--repo", "owner/repo"]
+                output, errors = io.StringIO(), io.StringIO()
+                with (
+                    mock.patch.object(subject.Prepared, "close", side_effect=OSError("injected cleanup failure")) as close,
+                    mock.patch.object(subject, "finalize", return_value=False),
+                    redirect_stdout(output),
+                    redirect_stderr(errors),
+                ):
+                    result = subject.main(arguments)
+                self.assertEqual(result, 1)
+                self.assertEqual(output.getvalue(), "")
+                self.assertIn("snapshot cleanup failed", errors.getvalue())
+                self.assertIn("injected cleanup failure", errors.getvalue())
+                close.assert_called()
+
+    def test_cleanup_failure_preserves_unexpected_operation_exception(self) -> None:
+        fixture = self.fixture()
+        arguments = self.arguments(fixture, "--publish") + [
+            "--payload", str(fixture.payload), "--repo", "owner/repo",
+        ]
+        errors = io.StringIO()
+        with (
+            mock.patch.object(subject.Prepared, "close", side_effect=OSError("injected cleanup failure")),
+            mock.patch.object(subject, "finalize", side_effect=RuntimeError("original operation failure")),
+            redirect_stderr(errors),
+            self.assertRaisesRegex(RuntimeError, "original operation failure"),
+        ):
+            subject.main(arguments)
+        self.assertIn("snapshot cleanup failed", errors.getvalue())
+        self.assertIn("injected cleanup failure", errors.getvalue())
+
+    def test_destructor_cleanup_is_best_effort_only(self) -> None:
+        prepared = self.fixture().prepare()
+        with mock.patch.object(subject.Prepared, "close", side_effect=OSError("ignored cleanup failure")):
+            prepared.__del__()
 
     def test_finalize_is_an_explicit_alias_for_publish(self) -> None:
         fixture = self.fixture()
@@ -289,6 +356,41 @@ class RealGitCliTest(unittest.TestCase):
 
 class RevisionBindingTest(unittest.TestCase):
     """Real Git objects, not dirty working files, define every released source byte."""
+
+    def test_replace_refs_cannot_change_revision_or_publish_dirty_payload(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="data-item-replace-") as temporary:
+            git = GitFixture(Path(temporary) / "checkout")
+            fixture = git.fixture
+            relative = Path("models/demo/model.json")
+            original = fixture.spec_path.read_bytes()
+            alternative = original.replace(b"A disposable detector summary.", b"Replacement summary.")
+            self.assertNotEqual(alternative, original)
+            self.assertEqual(subject.parse_json(alternative, "replacement")["summary"], "Replacement summary.")
+            original_oid = git.git("rev-parse", f"HEAD:{relative.as_posix()}")
+            alternative_oid = git.git("hash-object", "-w", "--stdin", input_bytes=alternative)
+            git.git("replace", original_oid, alternative_oid)
+            revision = git.revision
+            replaced_view = git.git_bytes("cat-file", "blob", f"{revision}:{relative.as_posix()}")
+            self.assertEqual(replaced_view, alternative)
+            self.assertEqual(subject.read_revision_bytes(fixture.root, revision, relative), original)
+            self.assertEqual(git.item().spec["summary"], "A disposable detector summary.")
+            prepared = git.prepare()
+            self.assertIn("A disposable detector summary.", prepared.notes)
+            prepared.close()
+            fixture.spec_path.write_bytes(alternative)
+            (fixture.payload / "demo.model.json").write_bytes(alternative)
+            rebuild_sums(fixture.payload)
+            with self.assertRaisesRegex(subject.ReleaseError, "metadata copy"):
+                git.prepare()
+            arguments = [
+                *git.arguments(), "--payload", str(fixture.payload), "--repo", "owner/repo", "--publish",
+            ]
+            with (
+                mock.patch.object(subject, "finalize") as finalize,
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(subject.main(arguments), 1)
+            finalize.assert_not_called()
 
     def test_dirty_metadata_and_license_sources_cannot_change_revision_bytes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="data-item-dirty-") as temporary:

@@ -146,8 +146,8 @@
  {
   "id": "release.data-item-final-tag-order",
   "target": "shared/python/release_data_item.py",
-  "find": "        _remote_tag(repo, item.tag, item.revision)\n        try:\n            subprocess.run(command, check=True, capture_output=True, text=True)",
-  "replace": "        try:\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "find": "        _remote_tag(repo, item.tag, item.revision)\n        try:\n            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "replace": "        try:\n            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
   "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_publish_rechecks_then_uses_exact_sorted_create_flags",
   "why": "The final absence recheck must be followed by an immediate tag peel before creation."
  },
@@ -174,5 +174,29 @@
   "replace": "    controls = False\n    if not raw.endswith(b\"\\n\") or controls:\n        raise ReleaseError(\"SHA256SUMS must use only literal LF separators and no other ASCII controls\")\n    try:\n        text = raw.decode(\"ascii\")\n    except UnicodeDecodeError as error:\n        raise ReleaseError(\"SHA256SUMS must be ASCII\") from error\n    rows: dict[str, str] = {}\n    seen: set[str] = set()\n    for line in text.splitlines():\n",
   "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_checksum_rows_are_strict_and_complete",
   "why": "Checksum rows must not regain splitlines or non-LF ASCII control separators."
+ },
+ {
+  "id": "release.data-item-head-no-replace",
+  "target": "shared/python/release_data_item.py",
+  "find": "        [\"git\", \"--no-replace-objects\", \"-C\", str(root), \"rev-parse\", \"--verify\", \"HEAD^{commit}\"],",
+  "replace": "        [\"git\", \"-C\", str(root), \"rev-parse\", \"--verify\", \"HEAD^{commit}\"],",
+  "test": "python3 shared/python/tests/test_release_data_item.py CheckedHeadTest.test_head_command_and_comparison",
+  "why": "HEAD resolution must ignore replacement refs just like every revision-source query."
+ },
+ {
+  "id": "release.data-item-explicit-cleanup",
+  "target": "shared/python/release_data_item.py",
+  "find": "        else:\n            try:\n                prepared.close()\n            except OSError as error:\n                raise ReleaseError(f\"snapshot cleanup failed: {error}\") from error",
+  "replace": "        else:\n            pass",
+  "test": "python3 shared/python/tests/test_release_data_item.py OfflineCliTest.test_cleanup_failure_changes_every_payload_mode_to_failure",
+  "why": "Every payload mode must close its snapshot explicitly and fail when cleanup fails."
+ },
+ {
+  "id": "release.data-item-final-snapshot-check",
+  "target": "shared/python/release_data_item.py",
+  "find": "            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "replace": "            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_mutation_after_final_tag_is_caught_before_create",
+  "why": "The last full snapshot check must occur after the tag peel and immediately before create."
  }
 ]

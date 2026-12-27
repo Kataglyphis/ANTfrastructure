@@ -22,7 +22,7 @@ FLAT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 REGULAR_MODES = frozenset({"100644", "100755"})
 RESERVED_DEVICES = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$"}
     | {f"COM{number}" for number in range(1, 10)}
     | {f"LPT{number}" for number in range(1, 10)}
 )
@@ -93,13 +93,17 @@ def load_sibling(name: str) -> ModuleType:
 helpers = load_sibling("attach_release_assets")
 
 
+def normalized_form(value: str) -> str:
+    """Return the NFKC form used for every safety-relevant comparison."""
+    return unicodedata.normalize("NFKC", value)
+
+
 def name_key(name: str) -> str:
     """Return the compatibility-normalized, case-insensitive collision key."""
-    return unicodedata.normalize("NFKC", name).casefold()
+    return normalized_form(name).casefold()
 
 
-def validate_component(component: str) -> None:
-    """Reject traversal, Win32 device/ADS names and trailing dots or spaces."""
+def _validate_component_form(component: str) -> None:
     if not component or component in (".", "..") or "/" in component or "\\" in component:
         raise ReleaseError(f"unsafe path component: {component!r}")
     if component != component.rstrip(" ."):
@@ -111,6 +115,14 @@ def validate_component(component: str) -> None:
     device = component.split(".", 1)[0].rstrip(" .").upper()
     if device in RESERVED_DEVICES:
         raise ReleaseError(f"Win32 reserved device name: {component!r}")
+
+
+def validate_component(component: str) -> None:
+    """Reject unsafe raw and NFKC forms without banning stable Unicode names."""
+    normalized = normalized_form(component)
+    _validate_component_form(component)
+    if normalized != component:
+        _validate_component_form(normalized)
 
 
 def validate_flat_name(name: Any) -> None:
@@ -131,8 +143,7 @@ def validate_names(names: list[str]) -> None:
         seen.add(key)
 
 
-def archive_name(raw: str, directory: bool) -> str:
-    """Validate one tar member without extracting it and return its flat key."""
+def _archive_form(raw: str, directory: bool) -> str:
     if not raw or raw.startswith("/") or "\\" in raw:
         raise ReleaseError(f"unsafe archive member: {raw!r}")
     trailing = raw.endswith("/")
@@ -147,6 +158,19 @@ def archive_name(raw: str, directory: bool) -> str:
     return name
 
 
+def archive_names(raw: str, directory: bool) -> tuple[str, str]:
+    """Validate raw and NFKC tar paths and return both without extraction."""
+    normalized = normalized_form(raw)
+    raw_name = _archive_form(raw, directory)
+    normalized_name = _archive_form(normalized, directory)
+    return raw_name, normalized_name
+
+
+def archive_name(raw: str, directory: bool) -> str:
+    """Return the raw member name after dual-form validation."""
+    return archive_names(raw, directory)[0]
+
+
 def _source_relative(relative: Path) -> str:
     text = relative.as_posix()
     if relative.is_absolute() or not text or text == ".":
@@ -157,7 +181,7 @@ def _source_relative(relative: Path) -> str:
 
 
 def _git(root: Path, arguments: list[str], input_bytes: bytes | None = None) -> bytes:
-    command = ["git", "-C", str(root), *arguments]
+    command = ["git", "--no-replace-objects", "-C", str(root), *arguments]
     try:
         result = subprocess.run(command, input=input_bytes, check=True, capture_output=True)
     except subprocess.CalledProcessError as error:
@@ -207,7 +231,7 @@ def read_revision_bytes(root: Path, revision: str, relative: Path) -> bytes:
     """Read bytes only from a regular blob in the requested commit, never the worktree."""
     entries = revision_entries(root, revision, relative)
     entry = entries[0]
-    return _git(root, ["cat-file", "blob", f"{revision}:{entry.path.as_posix()}"])
+    return _git(root, ["cat-file", "blob", entry.oid])
 
 
 def github_failure(action: str, error: subprocess.CalledProcessError) -> GitHubError:

@@ -19,6 +19,7 @@ import sys
 import tarfile
 import tempfile
 import zlib
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,7 @@ _download_release = common.download_release
 _remote_assets = common.remote_assets
 _remote_tag = common.remote_tag
 archive_name = common.archive_name
+archive_names = common.archive_names
 find_release = common.find_release
 list_releases = common.list_releases
 name_key = common.name_key
@@ -94,7 +96,8 @@ class Prepared:
             self.temporary.cleanup()
 
     def __del__(self) -> None:
-        self.close()
+        with suppress(OSError):
+            self.close()
 
 
 def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -166,7 +169,7 @@ def checked_head(root: Path, revision: str) -> None:
     if not helpers.SHA.fullmatch(revision):
         raise ReleaseError("revision must be exactly 40 lowercase hexadecimal characters")
     result = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
+        ["git", "--no-replace-objects", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
         check=True,
         capture_output=True,
         text=True,
@@ -408,13 +411,14 @@ def safe_tar_members(archive: tarfile.TarFile, top_level: str | None = None) -> 
     for entry in archive:
         if entry.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
             raise ReleaseError(f"archive link or special entry is forbidden: {entry.name}")
-        name = archive_name(entry.name, entry.isdir())
-        if top_level is not None and (name.split("/")[0] != top_level or (name == top_level and not entry.isdir())):
-            raise ReleaseError(f"archive must have exactly one {top_level}/ top level")
-        key = name_key(name)
-        if name in members or key in normalized:
-            raise ReleaseError(f"duplicate or normalized archive-member collision: {name}")
-        members[name], normalized[key] = entry, entry
+        raw_name, normalized_name = archive_names(entry.name, entry.isdir())
+        for name in (raw_name, normalized_name):
+            if top_level is not None and (name.split("/")[0] != top_level or (name == top_level and not entry.isdir())):
+                raise ReleaseError(f"archive must have exactly one {top_level}/ top level")
+        key = name_key(normalized_name)
+        if raw_name in members or key in normalized:
+            raise ReleaseError(f"duplicate or normalized archive-member collision: {raw_name}")
+        members[raw_name], normalized[key] = entry, entry
     for key, entry in normalized.items():
         parts = key.split("/")
         for end in range(1, len(parts)):
@@ -687,13 +691,13 @@ def finalize(repo: str, prepared: Prepared, publish: bool) -> bool:
         raise ReleaseNotFound(f"release not found: {item.tag}")
     with tempfile.TemporaryDirectory(prefix="data-item-create-") as temporary:
         command = _create_command(repo, prepared, Path(temporary))
-        revalidate_snapshot(prepared)
         raced = find_release(repo, item.tag)
         if raced is not None:
             verify_release(repo, prepared, raced)
             return False
         _remote_tag(repo, item.tag, item.revision)
         try:
+            revalidate_snapshot(prepared)
             subprocess.run(command, check=True, capture_output=True, text=True)
         except subprocess.CalledProcessError as error:
             raise _creation_failure(repo, prepared, error) from error
@@ -738,13 +742,26 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{item.tag} {item.revision} {item.spec_path.relative_to(item.root)}")
             return 0
         prepared = prepare_payload(item, args.payload)
-        if args.mode == "notes":
-            sys.stdout.write(prepared.notes)
-        elif args.mode == "local":
-            print(f"OK {item.tag}: {len(prepared.files)} payload files")
+        try:
+            if args.mode == "notes":
+                output = prepared.notes
+            elif args.mode == "local":
+                output = f"OK {item.tag}: {len(prepared.files)} payload files\n"
+            else:
+                created = finalize(args.repo, prepared, args.mode == "publish")
+                output = f"{'Published and verified' if created else 'Verified'} {args.repo} {item.tag}\n"
+        except BaseException:
+            try:
+                prepared.close()
+            except OSError as cleanup_error:
+                print(f"Release data item: snapshot cleanup failed: {cleanup_error}", file=sys.stderr)
+            raise
         else:
-            created = finalize(args.repo, prepared, args.mode == "publish")
-            print(f"{'Published and verified' if created else 'Verified'} {args.repo} {item.tag}")
+            try:
+                prepared.close()
+            except OSError as error:
+                raise ReleaseError(f"snapshot cleanup failed: {error}") from error
+        sys.stdout.write(output)
     except (
         OSError, KeyError, TypeError, ValueError, tarfile.TarError, lzma.LZMAError,
         subprocess.CalledProcessError, EOFError, zlib.error,

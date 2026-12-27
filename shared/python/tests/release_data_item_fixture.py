@@ -265,15 +265,19 @@ class GitFixture:
         self.git("config", "core.autocrlf", "false")
         self.commit("disposable fixture")
 
-    def git(self, *arguments: str, input_bytes: bytes | None = None) -> str:
-        """Run one local Git command without hooks, signing or network access."""
+    def git_bytes(self, *arguments: str, input_bytes: bytes | None = None) -> bytes:
+        """Return exact local Git bytes, including any active replacement view."""
         result = subprocess.run(
             ["git", "-C", str(self.fixture.root), *arguments],
             input=input_bytes,
             check=True,
             capture_output=True,
         )
-        return result.stdout.decode("utf-8").strip()
+        return result.stdout
+
+    def git(self, *arguments: str, input_bytes: bytes | None = None) -> str:
+        """Run one local Git command without hooks, signing or network access."""
+        return self.git_bytes(*arguments, input_bytes=input_bytes).decode("utf-8").strip()
 
     @property
     def revision(self) -> str:
