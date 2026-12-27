@@ -13,16 +13,16 @@ RISCV64_CROSS_MARCH="rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond"
 # The image's riscv64 glibc needs RVV 1.0, which QEMU's rv64 and rva22u64 models lack (SIGILL).
 RISCV64_CROSS_QEMU_CPU="rva23u64"
 
-# riscv64_cross_llvm_dir [root]: the newest LLVM under root/llvm-* that has a riscv64 backend.
+# riscv64_cross_llvm_dir [root] [own]: the image's own LLVM, else the newest under root/llvm-*, that has a riscv64 backend.
 riscv64_cross_llvm_dir() {
-  local root="${1:-/usr/lib}" d
+  local root="${1:-/usr/lib}" own="${2:-/usr/local/llvm-target}" d
   while IFS= read -r d; do
     [ -n "${d}" ] || continue
     if "${d}/bin/llc" --version 2>/dev/null | grep -q -e ' riscv64 '; then
       printf '%s' "${d}"
       return 0
     fi
-  done < <(find "${root}" -maxdepth 1 -name 'llvm-*' 2>/dev/null | sort -V -r)
+  done < <(printf '%s\n' "${own}"; find "${root}" -maxdepth 1 -name 'llvm-*' 2>/dev/null | sort -V -r)
   return 1
 }
 
@@ -74,7 +74,7 @@ riscv64_cross_env() {
     warn "riscv64-cross: no riscv64 sysroot at ${sysroot}; build one with linux/scripts/02-toolchain/riscv64-sysroot.sh"
     return 1
   fi
-  llvm="$(riscv64_cross_llvm_dir)" || { warn "riscv64-cross: no LLVM with a riscv64 backend under /usr/lib/llvm-*"; return 1; }
+  llvm="$(riscv64_cross_llvm_dir)" || { warn "riscv64-cross: no LLVM with a riscv64 backend in /usr/local/llvm-target or /usr/lib/llvm-*"; return 1; }
   riscv64_cross_write_wrappers "${bin}" "${llvm}" "${sysroot}" || return 1
 
   export RISCV64_SYSROOT="${sysroot}" RISCV64_CROSS_BIN="${bin}" RISCV64_CROSS_LLVM="${llvm}" RISCV64_CROSS_MARCH

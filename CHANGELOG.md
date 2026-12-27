@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — riscv64 cross builds use the image's own clang
+
+- `riscv64_cross_llvm_dir` takes the image's clang 23, the x64 lane's compiler, and Ubuntu's clang 22 only without it.
+  Ubuntu's refused three of BeschleunigerBallett's test files that compile with ours.
+
 ## 2026-12-27 — Slang goes back to 2026.23.1
 
 - 2026.24.2 writes WGSL that naga 30.0.2 refuses in four of OxidANT's shaders, so the pin is held.
