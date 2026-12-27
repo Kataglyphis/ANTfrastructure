@@ -66,6 +66,14 @@ for asset in \
   t_assert_contains "${OUT}" "DRIFTED ${asset_target}"
 done
 
+t_case ".gersemirc is an exact asset: a copy with its own header comment is DRIFTED"
+_d="$(_consumer)"
+printf 'gersemi\n' >> "${_d}/.antfrastructure-shared.manifest"
+{ printf '# a comment this consumer added\n'; cat "${HUB}/shared/config/.gersemirc"; } > "${_d}/.gersemirc"
+_check "${_d}"
+t_assert_eq "1" "${rc}"
+t_assert_contains "${OUT}" "DRIFTED .gersemirc" "one line length and indent for the family"
+
 t_case "an 'exact' asset is byte for byte: even an added HEADER COMMENT is DRIFTED"
 # 'body' mode would forgive this, so it also pins .clang-format's manifest row as exact.
 _d="$(_consumer)"
