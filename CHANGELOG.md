@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — Slang goes back to 2026.23.1
+
+- 2026.24.2 writes WGSL that naga 30.0.2 refuses in four of OxidANT's shaders, so the pin is held.
+- `Install-PinnedSlang` reads version and hash from `versions.env` alone. An older image set only the version, and the
+  download then failed its hash.
+
 ## 2026-12-27 — One badge set for every repository
 
 - `readme_badge_table.py` writes the same badges with the same labels in the same order everywhere. A badge appears when
