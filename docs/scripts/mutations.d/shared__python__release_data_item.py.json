@@ -1,0 +1,122 @@
+[
+ {
+  "id": "release.data-item-checksum-independent",
+  "target": "shared/python/release_data_item.py",
+  "find": "if file.name != \"SHA256SUMS\" and hash_file(file) != rows[file.name]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Every payload byte needs an independent hash check, not just a parsed row."
+ },
+ {
+  "id": "release.data-item-checkpoint-pin",
+  "target": "shared/python/release_data_item.py",
+  "find": "if hash_file(by_name[checkpoint[\"file\"]]) != checkpoint[\"sha256\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "A detector checkpoint must match its upstream pin even after checksums are refreshed."
+ },
+ {
+  "id": "release.data-item-metadata-copies",
+  "target": "shared/python/release_data_item.py",
+  "find": "if not same_bytes(payload / name, _source(item.root, source.relative_to(item.root))):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Released metadata and license texts must be the checked-out bytes."
+ },
+ {
+  "id": "release.data-item-archive-special",
+  "target": "shared/python/release_data_item.py",
+  "find": "if entry.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Archive links and special entries cannot become extraction paths."
+ },
+ {
+  "id": "release.data-item-asset-credit",
+  "target": "shared/python/release_data_item.py",
+  "find": "if values != [item.spec[field]]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "The archive credit must match the asset metadata."
+ },
+ {
+  "id": "release.data-item-asset-license-bytes",
+  "target": "shared/python/release_data_item.py",
+  "find": "if content != source.read_bytes():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Optional license texts must survive packing byte for byte."
+ },
+ {
+  "id": "release.data-item-existing-draft",
+  "target": "shared/python/release_data_item.py",
+  "find": "if release.get(\"tag_name\") != item.tag or release.get(\"draft\") is not False:",
+  "replace": "if release.get(\"tag_name\") != item.tag:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "A draft is not an immutable published release and cannot be repaired in place."
+ },
+ {
+  "id": "release.data-item-remote-revision",
+  "target": "shared/python/release_data_item.py",
+  "find": "if actual != revision:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "The peeled remote tag must identify the caller's full revision."
+ },
+ {
+  "id": "release.data-item-absence-recheck",
+  "target": "shared/python/release_data_item.py",
+  "find": "raced = find_release(repo, item.tag)",
+  "replace": "raced = None",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "A release appearing before creation must be verified, never overwritten."
+ },
+ {
+  "id": "release.data-item-create-verify-tag",
+  "target": "shared/python/release_data_item.py",
+  "find": "\"--repo\", repo, \"--verify-tag\", \"--target\", item.revision,",
+  "replace": "\"--repo\", repo, \"--target\", item.revision,",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Creation must ask gh to verify the existing tag and its target revision."
+ },
+ {
+  "id": "release.data-item-post-publish-verify",
+  "target": "shared/python/release_data_item.py",
+  "find": "    verify_existing(repo, prepared)\n    return True",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Creation is not success until the published release passes full verification."
+ },
+ {
+  "id": "release.data-item-published-bytes",
+  "target": "shared/python/release_data_item.py",
+  "find": "if not same_bytes(local, remote[local.name]):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Matching asset names cannot hide different published bytes."
+ },
+ {
+  "id": "release.data-item-notes-limit",
+  "target": "shared/python/release_data_item.py",
+  "find": "if len(notes) > MAX_NOTES_CHARACTERS:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Oversized notes must fail before any GitHub call."
+ },
+ {
+  "id": "release.data-item-checksum-name-reserved",
+  "target": "shared/python/release_data_item.py",
+  "find": " or \"sha256sums\" in folded",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Metadata cannot turn the checksum manifest into a payload file."
+ },
+ {
+  "id": "release.data-item-license-directory-link",
+  "target": "shared/python/release_data_item.py",
+  "find": "if base.is_symlink():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-release-data-item.sh",
+  "why": "Even a broken license-directory link cannot stand in for checked-out texts."
+ }
+]

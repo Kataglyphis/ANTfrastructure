@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Local identity, happy-path payloads, deterministic notes and offline CLI modes."""
+
+from __future__ import annotations
+
+import io
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from release_data_item_fixture import SHA, Fixture, FixtureTest, subject
+
+
+def set_or_pop(spec: dict[str, Any], key: str, value: Any) -> None:
+    """Set one metadata value, or remove it when the case uses None."""
+    if value is None:
+        spec.pop(key)
+    else:
+        spec[key] = value
+
+
+class HappyPathTest(FixtureTest):
+    """The three producer formats retain their exact names and notes."""
+
+    def test_detector_payload_and_notes(self) -> None:
+        fixture = self.fixture()
+        prepared = fixture.prepare()
+        self.assertEqual(
+            {path.name for path in prepared.files},
+            {
+                "demo.onnx", "upstream.pth", "demo.LICENSE", "demo.NOTICE",
+                "demo.model.json", "demo.contract.tar.gz", "SHA256SUMS",
+            },
+        )
+        expected = (
+            "A disposable detector summary.\n\n"
+            "License: Apache-2.0 (see demo.LICENSE and demo.NOTICE).\n\n"
+            "Obligations when redistributing:\n- Display the model credit.\n\n"
+            "SHA-256:\n```\n" + prepared.checksums + "```\n"
+        )
+        self.assertEqual(prepared.notes, expected)
+        self.assertEqual(fixture.prepare().notes, prepared.notes)
+
+    def test_detector_without_obligations_keeps_one_blank_line(self) -> None:
+        fixture = self.fixture()
+        fixture.update_spec(lambda spec: spec.pop("license_obligations"))
+        prepared = fixture.prepare()
+        self.assertNotIn("Obligations", prepared.notes)
+        self.assertIn("demo.NOTICE).\n\nSHA-256:\n```\n", prepared.notes)
+
+    def test_genai_uses_only_metadata_derived_packages(self) -> None:
+        fixture = self.fixture(variant="genai", version=3)
+        prepared = fixture.prepare()
+        self.assertEqual(fixture.item().tag, "demo-v3")
+        self.assertEqual(
+            {path.name for path in prepared.files},
+            {
+                "demo-cpu.tar.xz", "disposable-model_3_all.deb",
+                "disposable-model-3-x86_64.flatpak", "disposable-model-3-aarch64.flatpak",
+                "demo.LICENSE", "demo.NOTICE", "demo.model.json",
+                "demo.contract.tar.gz", "SHA256SUMS",
+            },
+        )
+        self.assertNotIn("upstream.pth", {path.name for path in prepared.files})
+        self.assertIn("A disposable GenAI summary.\n\nLicense: Apache-2.0", prepared.notes)
+
+    def test_asset_payload_credit_and_notes(self) -> None:
+        fixture = self.fixture(kind="asset", variant="asset", version=2)
+        prepared = fixture.prepare()
+        self.assertEqual({path.name for path in prepared.files}, {"demo.tar.xz", "demo.asset.json", "SHA256SUMS"})
+        expected = (
+            "A disposable asset summary.\n\n"
+            "License: CC0-1.0. Attribution: Disposable Author.\n\n"
+            "Disposable release notes.\n\n"
+            "`tar -xJf demo.tar.xz` gives `demo/`, with its credit in `demo/ATTRIBUTION.txt`.\n\n"
+            "SHA-256:\n```\n" + prepared.checksums + "```\n"
+        )
+        self.assertEqual(prepared.notes, expected)
+
+    def test_asset_without_optional_notes(self) -> None:
+        fixture = self.fixture(kind="asset", variant="asset")
+        fixture.update_spec(lambda spec: spec.__setitem__("notes", ""))
+        prepared = fixture.prepare()
+        self.assertNotIn("Disposable release notes.", prepared.notes)
+        self.assertIn("Disposable Author.\n\n`tar -xJf", prepared.notes)
+
+
+class IdentityTest(FixtureTest):
+    """Tag, metadata version and revision identity fail closed."""
+
+    def test_name_derivation_uses_the_final_version_suffix(self) -> None:
+        fixture = self.fixture(name="demo-v2_scene", version=12)
+        item = fixture.item()
+        self.assertEqual((item.name, item.version, item.tag), ("demo-v2_scene", 12, "demo-v2_scene-v12"))
+
+    def test_malformed_tags_are_rejected(self) -> None:
+        fixture = self.fixture()
+        for tag in ("v1", "demo-v0", "demo-v01", "demo-v-1", "demo-v1extra", "demo-V1", "bad/name-v1", "demo-v1\n"):
+            with self.subTest(tag=tag), self.assertRaises(subject.ReleaseError):
+                fixture.item(tag=tag)
+
+    def test_metadata_name_must_match(self) -> None:
+        fixture = self.fixture()
+        fixture.update_spec(lambda spec: spec.__setitem__("name", "other"))
+        with self.assertRaisesRegex(subject.ReleaseError, "metadata name"):
+            fixture.item()
+
+    def test_asset_version_is_a_non_boolean_integer_equal_to_the_tag(self) -> None:
+        cases = (None, True, False, 1.0, "1", 0, -1, 2)
+        for value in cases:
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "asset", "asset")
+                fixture.update_spec(partial(set_or_pop, key="version", value=value))
+                with self.assertRaises(subject.ReleaseError):
+                    fixture.item()
+
+    def test_detector_has_no_version_and_validates_any_release(self) -> None:
+        for key, value in (("version", 1), ("release", True), ("release", 2), ("release", "1")):
+            with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "model", "detector")
+                fixture.update_spec(partial(set_or_pop, key=key, value=value))
+                with self.assertRaises(subject.ReleaseError):
+                    fixture.item()
+        fixture = self.fixture(version=4)
+        fixture.update_spec(lambda spec: spec.__setitem__("release", 4))
+        self.assertEqual(fixture.item().version, 4)
+
+    def test_genai_requires_matching_integer_release_and_package(self) -> None:
+        for value in (None, True, 2, "1"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "model", "genai")
+                fixture.update_spec(partial(set_or_pop, key="release", value=value))
+                with self.assertRaises(subject.ReleaseError):
+                    fixture.item()
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture = Fixture(Path(temporary) / "checkout", "model", "genai")
+            fixture.update_spec(lambda spec: spec.pop("package"))
+            with self.assertRaisesRegex(subject.ReleaseError, "package"):
+                fixture.item()
+
+    def test_revision_is_exactly_40_lowercase_hex_characters(self) -> None:
+        fixture = self.fixture()
+        for revision in ("", "a" * 39, "a" * 41, "A" * 40, "g" * 40, SHA + "\n"):
+            with self.subTest(revision=revision), self.assertRaisesRegex(subject.ReleaseError, "revision"):
+                fixture.item(revision=revision)
+
+    def test_duplicate_json_keys_and_non_finite_numbers_are_rejected(self) -> None:
+        for raw in ('{"name":"demo","name":"other"}\n', '{"name":"demo","version":NaN}\n'):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "model", "detector")
+                fixture.spec_path.write_text(raw, encoding="utf-8")
+                with self.assertRaises(subject.ReleaseError):
+                    fixture.item()
+
+
+class CheckedHeadTest(unittest.TestCase):
+    """The real HEAD probe compares the checkout, not a caller-supplied label."""
+
+    @mock.patch.object(subject.subprocess, "run")
+    def test_head_command_and_comparison(self, run: mock.MagicMock) -> None:
+        run.return_value = subprocess.CompletedProcess([], 0, stdout=SHA + "\n", stderr="")
+        root = Path("C:/disposable-checkout")
+        subject.checked_head(root, SHA)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["git", "-C", str(root), "rev-parse", "--verify", "HEAD^{commit}"],
+        )
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="b" * 40 + "\n", stderr="")
+        with self.assertRaisesRegex(subject.ReleaseError, "HEAD"):
+            subject.checked_head(root, SHA)
+
+    @mock.patch.object(subject.subprocess, "run")
+    def test_invalid_revision_makes_no_git_call(self, run: mock.MagicMock) -> None:
+        with self.assertRaises(subject.ReleaseError):
+            subject.checked_head(Path("C:/disposable-checkout"), "A" * 40)
+        run.assert_not_called()
+
+
+class OfflineCliTest(FixtureTest):
+    """Offline modes render and validate without any GitHub process."""
+
+    def arguments(self, fixture: Fixture, mode: str) -> list[str]:
+        """Common CLI arguments for one fixture."""
+        return [
+            "--kind", fixture.kind, "--root", str(fixture.root), "--tag", fixture.tag,
+            "--revision", SHA, mode,
+        ]
+
+    def test_identity_only_needs_no_payload_or_github(self) -> None:
+        fixture = self.fixture()
+        output = io.StringIO()
+        with mock.patch.object(subject.subprocess, "run") as run, redirect_stdout(output):
+            result = subject.main(self.arguments(fixture, "--identity-only"))
+        self.assertEqual(result, 0)
+        self.assertIn(fixture.tag, output.getvalue())
+        run.assert_not_called()
+
+    def test_notes_only_prints_exact_notes_without_github(self) -> None:
+        for kind, variant in (("model", "detector"), ("model", "genai"), ("asset", "asset")):
+            with self.subTest(kind=kind, variant=variant), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", kind, variant)
+                expected = fixture.prepare().notes
+                output = io.StringIO()
+                with mock.patch.object(subject.subprocess, "run") as run, redirect_stdout(output):
+                    result = subject.main(self.arguments(fixture, "--notes-only") + ["--payload", str(fixture.payload)])
+                self.assertEqual(result, 0)
+                self.assertEqual(output.getvalue(), expected)
+                run.assert_not_called()
+
+    def test_local_mode_validates_without_printing_notes_or_calling_github(self) -> None:
+        fixture = self.fixture()
+        output = io.StringIO()
+        with mock.patch.object(subject.subprocess, "run") as run, redirect_stdout(output):
+            result = subject.main(self.arguments(fixture, "--local") + ["--payload", str(fixture.payload)])
+        self.assertEqual(result, 0)
+        self.assertNotIn("SHA-256:", output.getvalue())
+        run.assert_not_called()
+
+    def test_finalize_is_an_explicit_alias_for_publish(self) -> None:
+        fixture = self.fixture()
+        arguments = self.arguments(fixture, "--finalize") + [
+            "--payload", str(fixture.payload), "--repo", "owner/repo",
+        ]
+        self.assertEqual(subject.parse_args(arguments).mode, "publish")
+
+    def test_no_mode_is_an_error_and_never_defaults_to_publish(self) -> None:
+        fixture = self.fixture()
+        arguments = self.arguments(fixture, "--local")
+        arguments.remove("--local")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            subject.parse_args(arguments + ["--payload", str(fixture.payload)])
+        self.assertEqual(caught.exception.code, 2)
+
+
+class RealGitCliTest(unittest.TestCase):
+    """Exercise the offline CLI against a real disposable checkout."""
+
+    def test_actual_head_and_moved_head(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="data-item-real-git-") as temporary:
+            fixture = Fixture(Path(temporary) / "checkout", "model", "detector")
+
+            def git(*args: str) -> str:
+                result = subprocess.run(
+                    ["git", "-C", str(fixture.root), *args],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                return result.stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Disposable Test")
+            git("config", "user.email", "disposable@example.invalid")
+            git("config", "commit.gpgsign", "false")
+            git("config", "core.hooksPath", str(fixture.root / "no-hooks"))
+            git("add", "--", ".")
+            git("commit", "-q", "-m", "disposable fixture")
+            revision = git("rev-parse", "HEAD")
+            arguments = [
+                "--kind", "model", "--root", str(fixture.root), "--tag", fixture.tag,
+                "--revision", revision,
+            ]
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(subject.main([*arguments, "--identity-only"]), 0)
+                self.assertEqual(subject.main([*arguments, "--payload", str(fixture.payload), "--local"]), 0)
+                self.assertEqual(subject.main([*arguments, "--payload", str(fixture.payload), "--notes-only"]), 0)
+            (fixture.root / "HEAD-moved").write_text("new revision\n", encoding="utf-8")
+            git("add", "--", "HEAD-moved")
+            git("commit", "-q", "-m", "move HEAD")
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(subject.main([*arguments, "--identity-only"]), 1)
+
+
+class NotesLimitTest(FixtureTest):
+    """The character limit is enforced before online finalization starts."""
+
+    def resized_fixture(self, target: int) -> tuple[Fixture, int]:
+        """Resize a summary by the measured note-length delta."""
+        fixture = self.fixture()
+        baseline = len(fixture.prepare().notes)
+        summary_length = len(fixture.item().spec["summary"]) + target - baseline
+        fixture.update_spec(lambda spec: spec.__setitem__("summary", "x" * summary_length))
+        return fixture, summary_length
+
+    def test_exactly_125000_characters_passes(self) -> None:
+        fixture, _ = self.resized_fixture(subject.MAX_NOTES_CHARACTERS)
+        self.assertEqual(len(fixture.prepare().notes), subject.MAX_NOTES_CHARACTERS)
+
+    def test_one_more_character_fails_before_any_github_call(self) -> None:
+        fixture, _ = self.resized_fixture(subject.MAX_NOTES_CHARACTERS + 1)
+        arguments = [
+            "--kind", "model", "--root", str(fixture.root), "--tag", fixture.tag,
+            "--revision", SHA, "--payload", str(fixture.payload), "--repo", "owner/repo", "--publish",
+        ]
+        with mock.patch.object(subject.subprocess, "run") as run, redirect_stderr(io.StringIO()):
+            self.assertEqual(subject.main(arguments), 1)
+        run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

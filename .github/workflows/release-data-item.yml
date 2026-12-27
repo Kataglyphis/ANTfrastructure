@@ -1,0 +1,55 @@
+# Finalize one caller-built immutable data item through its pinned hub submodule.
+name: Finalize a data item (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: Data-item family, model or asset
+        required: true
+        type: string
+      artifact:
+        description: Name of the flat payload artifact from the caller's build
+        required: true
+        type: string
+      revision:
+        description: Full commit checked out by the caller and pinned by the data-item tag
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  finalization:
+    name: Verify or finalize the data item
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the caller and its pinned hub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          submodules: true
+          persist-credentials: false
+
+      - name: Download the caller's flat payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/data-item-payload
+
+      - name: Finalize through the shared Python layer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DATA_ITEM_TAG: ${{ github.ref_name }}
+          KIND: ${{ inputs.kind }}
+          REVISION: ${{ inputs.revision }}
+          PAYLOAD: ${{ runner.temp }}/data-item-payload
+        run: |
+          set -euo pipefail
+          python3 -I third_party/ANTfrastructure/shared/python/release_data_item.py \
+            --kind "${KIND}" --root . --tag "${DATA_ITEM_TAG}" --revision "${REVISION}" \
+            --payload "${PAYLOAD}" --repo "${GH_REPO}" --publish
