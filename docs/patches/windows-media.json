@@ -753,27 +753,6 @@
   ]
  },
  {
-  "id": "WM40",
-  "group": "windows-ffmpeg",
-  "lane": "windows",
-  "repo": "FFmpeg/nv-codec-headers",
-  "change": "cloned by tag, no hash",
-  "paths": [
-   "windows/scripts/build/Build-FfmpegFromSource.ps1::nv-codec-headers clone"
-  ],
-  "class": "policy",
-  "importance": "nothing breaks; the fetch is unhashed",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "pin the commit",
-  "evidence": [
-   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
-  ]
- },
- {
   "id": "WM41",
   "group": "windows-ffmpeg",
   "lane": "windows",

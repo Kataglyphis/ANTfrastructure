@@ -134,5 +134,13 @@
   "replace": "    if not locked:\n        raise RuntimeError(f\"OxidANT's Cargo.lock",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "with two cxx versions in the lock, set.pop() would pin either one, and Corrosion would build the other again"
+ },
+ {
+  "id": "lib.bump-nv-codec-commit",
+  "target": "docs/scripts/bump_images.py",
+  "find": "bv.read_env()[\"NV_CODEC_HEADERS_REF\"]), {}",
+  "replace": "\"master\"), {}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the commit must follow the tag Renovate wrote, or both lanes keep the old headers"
  }
 ]
