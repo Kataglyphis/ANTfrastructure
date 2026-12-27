@@ -10,6 +10,8 @@
    "linux": "libonnxruntime_providers_cuda.so", "windows": "onnxruntime_providers_cuda.dll",
    "no_kernel_errors": ["no kernel image is available", "cudaErrorNoKernelImageForDevice"]},
   {"name": "SpacemiTExecutionProvider", "root_variable": "ORT_SPACEMIT_EP_ROOT",
-   "linux": "libonnxruntime_ep_spacemit.so", "windows": null}
+   "linux": "libonnxruntime_ep_spacemit.so", "windows": null},
+  {"name": "QNNExecutionProvider", "root_variable": "ORT_QNN_EP_ROOT",
+   "linux": "libonnxruntime_providers_qnn.so", "windows": "onnxruntime_providers_qnn.dll"}
  ]
 }
