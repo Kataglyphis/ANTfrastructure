@@ -257,8 +257,9 @@ function Get-UnfinishedRepoReason {
 function Get-UnfinishedScratchReason {
     # '' when the folder may go: no running program inside it and every git tree in it finished.
     param([Parameter(Mandatory)][string]$Path)
-    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Test-PathInFolder -Path $_.Path -Folder $Path) })
-    if ($running.Count) { return "a running program: $($running[0].Path)" }
+    # One read per program: its path is empty once it has exited.
+    $running = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Path } | Where-Object { $_ -and (Test-PathInFolder -Path $_ -Folder $Path) })
+    if ($running.Count) { return "a running program: $($running[0])" }
     try { $marks = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -Filter '.git' -ErrorAction Stop) } catch { return 'unreadable tree' }
     foreach ($mark in $marks) {
         $why = Get-UnfinishedRepoReason -Repo (Split-Path -Parent $mark.FullName) -Folder $Path
