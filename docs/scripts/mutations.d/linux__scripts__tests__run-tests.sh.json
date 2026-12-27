@@ -75,7 +75,7 @@
  {
   "id": "script-tests.run-tests-stops-background-maintenance",
   "target": "linux/scripts/tests/run-tests.sh",
-  "find": "  printf '[maintenance]\\n\\tauto = false\\n' > \"${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\"\n",
+  "find": "[maintenance]\\n\\tauto = false\\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a lock file that git's background maintenance made and removed failed a suite that was walking its clone"
@@ -184,5 +184,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-consumer-suites.sh",
   "why": "the suites that need the image would be left out inside the image"
+ },
+ {
+  "id": "script-tests.run-tests-keeps-trusted-directories",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "--get-regexp '^safe\\.directory$'",
+  "replace": "--get-regexp '^no\\.such$'",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "git refuses a checkout mounted from Windows, and suites that ask git about it fail there"
  }
 ]

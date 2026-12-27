@@ -86,7 +86,15 @@ _g commit -qm notes
 _out="$(_push)"; _rc=$?
 t_assert_eq "0" "${_rc}" "${_out}"
 t_assert_contains "${_out}" "nothing selected"
-t_assert_contains "${_out}" "CI proves the whole manifest for this range: unknown path notes.txt" "the hook names the path that sends CI to the shards"
+t_assert_contains "${_out}" "The nightly run proves the rest for this range: unknown path notes.txt" "the hook names the path that no recipe reads"
+
+t_case "a push that changes the runner proves its selection here and names why CI proves every entry"
+_rig
+echo '# edit' >> "${_work}/repo/docs/scripts/mutation_shards.py"
+_g commit -qam runner
+_out="$(_push)"; _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "CI proves the whole manifest for this range: core file docs/scripts/mutation_shards.py"
 
 t_case "uncommitted edits are not push scope"
 _rig

@@ -29,6 +29,14 @@
 - `Install-PinnedSlang` reads version and hash from `versions.env` alone. An older image set only the version, and the
   download then failed its hash.
 
+## 2026-12-27 — One badge set for every repository
+
+- `readme_badge_table.py` writes the same badges with the same labels in the same order everywhere. A badge appears when
+  the repository has the workflow; the rest is behind `All workflows`. An override file can no longer rename or add one.
+- A status badge counts push runs on the default branch only. A cancelled pull request from `develop` to `main` turned
+  seven badges of AccelerANTgine red.
+- A platform lane runs inside Nightly, so its badge names the platform instead of the last manual run's result.
+
 ## 2026-12-26 — Windows patches tried one by one
 
 - Each patch was left out of a small build in the toolchain image (clang-cl 23.1.7), not in a full media image.

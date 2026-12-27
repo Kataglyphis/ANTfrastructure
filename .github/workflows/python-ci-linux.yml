@@ -42,6 +42,13 @@ on:
         required: false
         type: string
         default: ''
+      test-tier:
+        description: >-
+          quick leaves out the slow tests of the caller's scripts/nightly-tests.txt, full runs
+          every test (docs/quick-and-full-tests.md).
+        required: false
+        type: string
+        default: full
       test-paths:
         description: >-
           Comma-separated pytest paths. Empty (the default) runs the project's own
@@ -370,6 +377,7 @@ jobs:
           extra-args: >-
             --platform ${{ matrix.platform }}
             -e PYTEST_PATHS=${{ inputs.test-paths }}
+            -e TEST_TIER=${{ inputs.test-tier }}
             -e PYTHON_COVERAGE_MIN=${{ inputs.coverage-min }}
             -e PYTHON_COVERAGE_EXTRA=${{ inputs.coverage-extra }}
             -e FREE_THREADED_SYNC_EXTRAS=${{ inputs.free-threaded-extras }}
