@@ -43,7 +43,8 @@
 - G6 (`Test-OrtProvenanceTree`) knows the image's QNN plugin as a reference. It called the copy in a program `UNPROVEN`.
 - `ort-plugins.json` and the Rust helper name Qualcomm's plugin. `Copy-ChainQnnBeside` puts it into a Windows arm64 package, with
   the NPU files of Snapdragon X and X2 and their licences; `Get-OrtPayloadFinding` knows it as a chain file.
-- First run on a real NPU, a Snapdragon X: the detector needs 22 ms a picture there, 165 ms on the CPU and 54 ms on DirectML.
+- First run on a real NPU, a Snapdragon X: the detector needs 22 ms a picture there, 34 ms on the CPU and 55 ms on DirectML.
+  Measure on the desktop: a program started over SSH needs 152 ms on the CPU.
 
 ## 2026-12-27 — A crash in Microsoft's software renderer gets one more run
 
