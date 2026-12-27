@@ -16,6 +16,7 @@ _tree() {
   cp "${REPO_ROOT}"/shared/config/.clang-format \
      "${REPO_ROOT}"/shared/config/.clang-tidy \
      "${REPO_ROOT}"/shared/config/.cmake-format.yaml \
+     "${REPO_ROOT}"/shared/config/.gersemirc \
      "${REPO_ROOT}"/shared/config/gcovr.cfg \
      "${REPO_ROOT}"/shared/config/.pre-commit-config.yaml \
      "${REPO_ROOT}"/shared/config/Sync-SharedConfig.ps1 \
@@ -23,20 +24,20 @@ _tree() {
      "${REPO_ROOT}"/shared/config/sync-shared-config.sh \
      "${TREE}/shared/config/"
   cp "${REPO_ROOT}/.antfrastructure-shared.manifest" "${TREE}/.antfrastructure-shared.manifest"
-  cp "${REPO_ROOT}/shared/config/.cmake-format.yaml" "${TREE}/.cmake-format.yaml"
+  cp "${REPO_ROOT}/shared/config/.gersemirc" "${TREE}/.gersemirc"
 }
 
 OUT=""; rc=0
 _guard() { preflight_gate_fixture_run OUT rc "${TREE}"; }
 
 
-t_case "a root copy identical to canonical passes; the other four are not mentioned"
+t_case "a root copy identical to canonical passes; the undeclared ones are not mentioned"
 _tree clean; _guard
 t_assert_eq "0" "${rc}" "identical root copy must be in sync"
 t_assert_contains "${OUT}" "Shared config in sync." "the pass must be the script's verdict, not silence"
-t_assert_contains "${OUT}" "OK      .cmake-format.yaml" \
+t_assert_contains "${OUT}" "OK      .gersemirc" \
   "the one declared asset must be reported, or 'in sync' could be over nothing"
-for _n in .clang-format .clang-tidy gcovr.cfg .pre-commit-config.yaml; do
+for _n in .clang-format .clang-tidy .cmake-format.yaml gcovr.cfg .pre-commit-config.yaml; do
   t_assert_eq "" "$(printf '%s\n' "${OUT}" | grep -F -- "${_n}" || true)" \
     "${_n} is not declared here and must not be mentioned at all -- reporting it as MISSING is what made this gate unrunnable for three of four consumers"
 done
@@ -45,17 +46,17 @@ t_assert_eq "" "$(printf '%s\n' "${OUT}" | grep -F 'legacy -Ignore list' || true
 
 t_case "a perturbed root copy is DRIFTED and fails"
 _tree drift
-printf '# drift\n' >> "${TREE}/.cmake-format.yaml"
+printf '# drift\n' >> "${TREE}/.gersemirc"
 _guard
 t_assert_eq "1" "${rc}" "printing is not enough; a drifted root copy must fail"
-t_assert_contains "${OUT}" "DRIFTED .cmake-format.yaml" "the offender must be named"
+t_assert_contains "${OUT}" "DRIFTED .gersemirc" "the offender must be named"
 
-t_case "a deleted root copy is MISSING and fails -- .cmake-format.yaml IS declared"
+t_case "a deleted root copy is MISSING and fails -- .gersemirc IS declared"
 _tree gone
-rm "${TREE}/.cmake-format.yaml"
+rm "${TREE}/.gersemirc"
 _guard
 t_assert_eq "1" "${rc}" "an accidentally deleted root copy must fail, not skip"
-t_assert_contains "${OUT}" "MISSING .cmake-format.yaml" "the missing file must be named"
+t_assert_contains "${OUT}" "MISSING .gersemirc" "the missing file must be named"
 
 t_case "an undeclared asset is invisible, but a manifest that names it is not"
 _tree declared

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # The OBS setup
 
 Records you in the bottom right corner of a 1080p picture. The room is visible only as a blurred area
-around you. That area follows you when you move, and the dust in it swirls when you speak.
+around you. That area follows you when you move.
 
 ## Install
 
@@ -37,7 +37,7 @@ without an NVIDIA card. `-Force` replaces an installed copy and keeps the old on
 
 ## Adjust it
 
-- **Area and dust:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
+- **Area:** *Webcam silhouette* > *Filters* > *Silhouette*. Each effect has a slider, and 0
   turns it off.
 - **Blur:** *Webcam* > *Filters* > *Blur background*.
 - **Voice:** speak 5 to 10 cm from the microphone. Speech should reach about -16 LUFS. If not, change
@@ -53,10 +53,9 @@ smooths it over time and shows the webcam only inside it. The optional line is o
 - *Line* is off. Set it to 0.45 for a fine mint line. The bright spot on it is the sun. It crosses from left to right between 6 and 18 o'clock by the
   computer's clock. In the other twelve hours it is the moon.
 - *Polarised sky* is off. Its bars use the formula of [`sky-compass.js`](../web/javascript/sky-compass.js), so they turn with the sun.
-- The line glows where the shape changes. It dims after two silent seconds and comes back when you speak.
+- The line glows where the shape changes. It dims after two silent seconds and comes back when you speak:
+  the filter reads the level of the source *Microphone*.
 - The space around you drifts slowly, in waves of 12 to 20 seconds. Line and ant move with it.
-- The dust swirls and glows with your voice: the filter reads the level of the source *Microphone*.
-- A few specks of dust float through that space. They keep a margin around the cut-out, which misses fine hair.
 - The room fades to a greyed mint, and you get softer highlights, a little warmth and a fine grain.
 - A small desert ant walks along the edge over your shoulders and rests at the sun. The next one comes 90 seconds later.
 - Keep the source name *Webcam*, or change it in the filter too.

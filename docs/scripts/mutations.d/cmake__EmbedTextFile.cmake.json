@@ -10,8 +10,8 @@
  {
   "id": "lib.embed-text-crlf",
   "target": "cmake/EmbedTextFile.cmake",
-  "find": "    REPLACE \"'\\\\x0d','\\\\x0a',\"\n            \"'\\\\x0a',\"",
-  "replace": "    REPLACE \"'\\\\x0d','\\\\x0a',\"\n            \"'\\\\x0d','\\\\x0a',\"",
+  "find": "string(REPLACE \"'\\\\x0d','\\\\x0a',\" \"'\\\\x0a',\"",
+  "replace": "string(REPLACE \"'\\\\x0d','\\\\x0a',\" \"'\\\\x0d','\\\\x0a',\"",
   "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
   "why": "A CRLF checkout must embed the LF text every other lane embeds."
  },
@@ -26,8 +26,8 @@
  {
   "id": "lib.embed-text-row",
   "target": "cmake/EmbedTextFile.cmake",
-  "find": "    112\n",
-  "replace": "    111\n",
+  "find": "string(REPEAT \".\" 112 _row)",
+  "replace": "string(REPEAT \".\" 111 _row)",
   "test": "bash linux/scripts/tests/test-cmake-embed-text-file.sh",
   "why": "A row that is no multiple of a byte's seven characters breaks a char in two."
  }

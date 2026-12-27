@@ -11,10 +11,7 @@ function(kataglyphis_add_crash_dump target)
     message(FATAL_ERROR "kataglyphis_add_crash_dump: '${target}' is not a target.")
   endif()
   get_target_property(_type "${target}" TYPE)
-  if(NOT
-     _type
-     STREQUAL
-     "EXECUTABLE")
+  if(NOT _type STREQUAL "EXECUTABLE")
     message(FATAL_ERROR "kataglyphis_add_crash_dump: '${target}' is a ${_type}, not an executable.")
   endif()
   if(NOT WIN32)
@@ -29,12 +26,15 @@ function(kataglyphis_add_crash_dump target)
   target_sources("${target}" PRIVATE "${_source}")
   # The consumer's warning, lint, unity and module policies are for its own code.
   set_source_files_properties(
-    "${_source}" TARGET_DIRECTORY "${target}"
-    PROPERTIES COMPILE_OPTIONS "/w"
-               SKIP_LINTING ON
-               SKIP_PRECOMPILE_HEADERS ON
-               SKIP_UNITY_BUILD_INCLUSION ON
-               CXX_SCAN_FOR_MODULES OFF)
+    "${_source}"
+    TARGET_DIRECTORY "${target}"
+    PROPERTIES
+      COMPILE_OPTIONS "/w"
+      SKIP_LINTING ON
+      SKIP_PRECOMPILE_HEADERS ON
+      SKIP_UNITY_BUILD_INCLUSION ON
+      CXX_SCAN_FOR_MODULES OFF
+  )
   # Release links no PDB by default; one with public symbols names the module+RVA frames.
   target_link_options("${target}" PRIVATE "$<$<CONFIG:Release,MinSizeRel>:/DEBUG;/OPT:REF;/OPT:ICF>")
 endfunction()

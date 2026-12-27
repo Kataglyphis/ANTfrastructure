@@ -11,17 +11,11 @@ function(kataglyphis_flutter_unwinder_first target)
     message(FATAL_ERROR "kataglyphis_flutter_unwinder_first: '${target}' is not a target.")
   endif()
   get_target_property(_type "${target}" TYPE)
-  if(NOT
-     _type
-     STREQUAL
-     "EXECUTABLE")
+  if(NOT _type STREQUAL "EXECUTABLE")
     message(FATAL_ERROR "kataglyphis_flutter_unwinder_first: '${target}' is a ${_type}, not an executable.")
   endif()
   # Only an ELF runner has a NEEDED list; the Windows and macOS runners load no libgcc_s.
-  if(NOT
-     CMAKE_SYSTEM_NAME
-     STREQUAL
-     "Linux")
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()
   endif()
   get_target_property(_libs "${target}" LINK_LIBRARIES)
@@ -32,8 +26,9 @@ function(kataglyphis_flutter_unwinder_first target)
     if(_lib STREQUAL "flutter" OR _lib MATCHES "libflutter_linux_gtk\\.so$")
       message(
         FATAL_ERROR
-          "kataglyphis_flutter_unwinder_first: '${target}' already links ${_lib}, so libgcc_s would come after "
-          "Flutter's unwinder. Call it before target_link_libraries(${target} PRIVATE flutter).")
+        "kataglyphis_flutter_unwinder_first: '${target}' already links ${_lib}, so libgcc_s would come after "
+        "Flutter's unwinder. Call it before target_link_libraries(${target} PRIVATE flutter)."
+      )
     endif()
   endforeach()
   # --no-as-needed keeps the entry: the runner itself calls no _Unwind_* function.

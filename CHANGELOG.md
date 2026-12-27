@@ -31,6 +31,38 @@
   seven badges of AccelerANTgine red.
 - A platform lane runs inside Nightly, so its badge names the platform instead of the last manual run's result.
 
+## 2026-12-26 — An image pull that hangs in WSL has its entry
+
+- Docker's settings name `wincred.exe`, and `nerdctl` waits for it before the first byte.
+  [What to do](docs/windows-failures.md#an-image-pull-hangs-before-the-first-byte).
+
+## 2026-12-26 — Why uploads to the shared cache break on Windows, and the host value against it
+
+- Windows gives up on a lost TCP segment after about 19 s. On a full uplink that broke 14 of 419 test uploads to the
+  bucket, and 0 of 461 with a 150 s limit on the socket. sccache does not repeat an upload.
+- `TcpMaxDataRetransmissions` = 8 on the host is the answer, not a patch: `docs/sccache-standard.md`. It needs a restart,
+  and the test after the restart is still open.
+
+## 2026-12-26 — gersemi formats the CMake files
+
+- gersemi 0.30.0, locked in `quality/gersemi`, replaces cmake-format, whose last release is from 2020 and needs our
+  lexer patch on CPython 3.15. The preflight slug `cmake-format` is now `gersemi`, the root `.gersemirc` replaces
+  `.cmake-format.yaml`, and the gates image carries the new tool. `docs/cpp-and-python-tooling.md#gersemi`.
+- `code_quality_gate_cmake_format` is the one CMake formatter gate, for the hub and for consumers. Where
+  `.cmake-format.yaml` exists and `.gersemirc` does not, it still runs cmake-format, as `Invoke-CmakeFormatStep` does on
+  Windows, and `Test-CmakeUvProjectWiring.ps1` accepts either project. So this pin alone changes no consumer;
+  `shared/config/README.md#from-cmake-format-to-gersemi` has the steps to move.
+- `code_quality_ensure_gersemi` accepts only the locked release and never builds one from source.
+  `code_quality_run_gersemi` fails on a missing `.gersemirc`, on a key gersemi does not know and on a CR or a BOM, which
+  gersemi itself accepts; its rewrite removes both. On both systems each run gets an empty cache of its own, because
+  gersemi's cache passes a file by size and time.
+- `test-gersemi.sh` (47 assertions) and 26 recipes are new. The recipes `cmake-format.gate-runs`,
+  `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are now `gersemi.*`.
+- Three commits format 36 of the 40 CMake files, and only whitespace changed. 35 recipes follow the new text;
+  `.git-blame-ignore-revs` names the three commits. The next Linux chain compiles ONNX Runtime Web once more, because
+  `wasm.cmake` is part of its cache key.
+- Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
+
 ## 2026-12-26 — Windows patches tried one by one
 
 - Each patch was left out of a small build in the toolchain image (clang-cl 23.1.7), not in a full media image.
@@ -854,7 +886,7 @@ A second pass over the register removed what has no effect at our pins:
 ## 2026-12-24 — An OBS setup whose blurred background follows you
 
 - `shared/obs/` holds a profile, the scenes and a filter that shows the room only as a blurred area around the person,
-  with floating dust that swirls when you speak. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
+  which follows every move. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
   finds the webcam and the microphone and leaves other scenes alone.
 - The installed template recorded a moving test picture in OBS 33.0.3 with an RTX 2080, with no lost frames reported.
 

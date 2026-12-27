@@ -27,7 +27,7 @@ here has gone stale, and `ls` answers faster.
 | Directory | What lives there |
 |---|---|
 | `cmake/` | The shared CMake modules consumers `include()` — sanitizers, static analysers, cache, tests. |
-| `shared/config/` | The canonical `.clang-format`, `.clang-tidy`, `.cmake-format.yaml`, `gcovr.cfg`, `.pre-commit-config.yaml`, plus the sync tool and the manifest that says which of them a consumer takes. `analysis_options.yaml` is the Dart analyzer config, which Dart consumers `include:` by reference instead. [README](../shared/config/README.md) |
+| `shared/config/` | The canonical `.clang-format`, `.clang-tidy`, `.gersemirc`, `gcovr.cfg`, `.pre-commit-config.yaml`, plus the sync tool and the manifest that says which of them a consumer takes. `analysis_options.yaml` is the Dart analyzer config, which Dart consumers `include:` by reference instead. [README](../shared/config/README.md) |
 | `shared/linux/templates/` | Copy-and-edit bash: the `antfrastructure.sh` bootstrap, the `renovate-local.sh` wrapper, the consumer `git-hooks/`. [README](../shared/linux/templates/README.md) |
 | `shared/windows/` | The `Resolve-BuildModule.ps1` bootstrap template and the shared Pester suites consumers run (`Submodule.Pins.Tests.ps1`). [README](../shared/windows/templates/README.md) |
 | `shared/templates/` | The consumer `AGENTS.md` skeleton. [README](../shared/templates/README.md) |

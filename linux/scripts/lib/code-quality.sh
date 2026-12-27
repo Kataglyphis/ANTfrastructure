@@ -18,10 +18,10 @@ _code_quality_project_root() {
 # shellcheck source=cli-value-options.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cli-value-options.sh" || { unset _CODE_QUALITY_SH_LOADED; return 1; }
 
-# cmake-format availability; paths resolve from this file, so a vendored checkout works too.
+# The CMake formatters are the hub's locked quality/<tool> projects; paths resolve from this file, so a vendored checkout works too.
 _CQ_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _CQ_CORE="${_CQ_LIB_DIR}/../01-core"
-_CQ_PROJECT="${_CQ_LIB_DIR}/../../../quality/cmake-format"
+_CQ_QUALITY="${_CQ_LIB_DIR}/../../../quality"
 
 _code_quality_default_venv_create() {
   # shellcheck source=../01-core/python_uv.sh
@@ -33,21 +33,21 @@ _code_quality_default_venv_create() {
 _code_quality_default_install_requirements() {
   # shellcheck source=../01-core/python_uv.sh
   source "${_CQ_CORE}/python_uv.sh"
-  uv_pip_install_locked_project "${venv_dir}" "${_CQ_PROJECT}"
+  # In gersemi's own folder uv obeys its [tool.uv] and never builds it; cmake-format stays here for a relative TMPDIR or UV_* path.
+  [[ "${tool}" != gersemi ]] || { venv_dir="$(cd "${venv_dir}" && pwd)" && cd "${_CQ_QUALITY}/${tool}"; } || return 1
+  uv_pip_install_locked_project "${venv_dir}" "${_CQ_QUALITY}/${tool}"
 }
 
 _code_quality_apply_default_bootstrap() {
-  [[ -f "${_CQ_PROJECT}/pyproject.toml" && -f "${_CQ_PROJECT}/uv.lock" ]] || err "cmake-format not found and the hub's locked project ${_CQ_PROJECT} is missing."
+  local project="${_CQ_QUALITY}/${tool}"
+  [[ -f "${project}/pyproject.toml" && -f "${project}/uv.lock" ]] || err "${tool} not found and the hub's locked project ${project} is missing."
   [[ -n "${create_script}" ]] || create_script=_code_quality_default_venv_create
   [[ -n "${install_script}" ]] || install_script=_code_quality_default_install_requirements
 }
 
-code_quality_ensure_cmake_format() {
-  if has_tool cmake-format; then
-    return 0
-  fi
-
-  local root venv_dir create_script install_script
+# <tool>: puts the hub's locked quality/<tool> on PATH through a venv.
+_code_quality_provision() {
+  local tool="$1" root venv_dir create_script install_script
   root="$(_code_quality_project_root)"
   venv_dir="${CODE_QUALITY_VENV_DIR:-${root}/.venv}"
   create_script="${CODE_QUALITY_UV_VENV_CREATE_SCRIPT:-}"
@@ -60,7 +60,7 @@ code_quality_ensure_cmake_format() {
     err "Required tool not found: uv (needed to manage ${venv_dir} and install requirements)"
   fi
 
-  info "cmake-format not found. Preparing Python environment..."
+  info "${tool} not found. Preparing Python environment..."
 
   # A venv from the other platform dies in uv with "Exec format error"; probe and recreate.
   if [[ -d "${venv_dir}" ]]; then
@@ -79,10 +79,12 @@ code_quality_ensure_cmake_format() {
   fi
   (cd "${root}" && "${install_script}")
 
-  # cmake-format 0.6.13 dies on 3.15's re.Scanner; the helper patches its lexer and is a no-op below 3.15.
-  local venv_py="${venv_dir}/bin/python"
-  [[ -x "${venv_py}" ]] || venv_py="${venv_dir}/Scripts/python.exe"
-  "${venv_py}" -I "${_CQ_LIB_DIR}/cmakelang-py315.py" || err "cmakelang-py315.py could not patch cmake-format in ${venv_dir}."
+  if [[ "${tool}" == cmake-format ]]; then
+    # cmake-format 0.6.13 dies on 3.15's re.Scanner; the helper patches its lexer and is a no-op below 3.15.
+    local venv_py="${venv_dir}/bin/python"
+    [[ -x "${venv_py}" ]] || venv_py="${venv_dir}/Scripts/python.exe"
+    "${venv_py}" -I "${_CQ_LIB_DIR}/cmakelang-py315.py" || err "cmakelang-py315.py could not patch cmake-format in ${venv_dir}."
+  fi
 
   # A Windows-created venv has Scripts/; neither existing is a broken venv, failed by name.
   local activate="${venv_dir}/bin/activate"
@@ -93,9 +95,28 @@ code_quality_ensure_cmake_format() {
   # shellcheck disable=SC1090
   source "${activate}"
 
-  if ! has_tool cmake-format; then
-    err "cmake-format is still not available after installing requirements."
+  if ! has_tool "${tool}"; then
+    err "${tool} is still not available after installing requirements."
   fi
+}
+
+# True when the gersemi on PATH is the locked release; another one may format differently.
+_code_quality_gersemi_is_locked() {
+  local pin
+  pin="$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/\1/p' "${_CQ_QUALITY}/gersemi/pyproject.toml" 2>/dev/null)"
+  # Not grep -q: it stops reading early, and pipefail then turns gersemi's SIGPIPE into a mismatch.
+  gersemi --version 2>/dev/null | grep -Fx "gersemi ${pin:-without a pin}" > /dev/null
+}
+
+code_quality_ensure_gersemi() {
+  _code_quality_gersemi_is_locked && return 0
+  _code_quality_provision gersemi
+  _code_quality_gersemi_is_locked || err "The gersemi on PATH is not the release ${_CQ_QUALITY}/gersemi pins."
+}
+
+# For a consumer that has not moved to gersemi yet; see shared/config/README.md
+code_quality_ensure_cmake_format() {
+  has_tool cmake-format || _code_quality_provision cmake-format
 }
 
 # File enumeration
@@ -129,7 +150,7 @@ CODE_QUALITY_CMAKE_DEFAULT_EXCLUDES=(
   "${CODE_QUALITY_UNTRACKED_EXCLUDES[@]}"
 )
 
-# Paths stay relative to the search root, as cmake-format wants them.
+# Paths stay relative to the search root, so a report names the file as the caller sees it.
 code_quality_find_cmake_files() {
   local root="${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}"
   local find_args=("${root}" -type f '(' -name 'CMakeLists.txt' -o -name '*.cmake' ')')
@@ -201,6 +222,33 @@ code_quality_find_tracked_files() {
 }
 
 # Formatting steps. A leading --check reports drift (non-zero, offenders on stderr) without writing.
+code_quality_run_gersemi() {
+  local mode=-i status=0 unclean=() cache cr=$'\r' bom=$'\xef\xbb\xbf'
+  if [[ "${1:-}" == "--check" ]]; then
+    mode=--check
+    shift
+  fi
+  [[ $# -gt 0 ]] || return 0
+
+  # gersemi passes a CR or a BOM, so the family's LF rule is held here; in variables, as Git Bash loses $'\r' inside <( ).
+  mapfile -t unclean < <(grep -lU -e "${cr}" -e "^${bom}" -- "$@")
+  if [[ ${#unclean[@]} -eq 0 ]]; then
+    :
+  elif [[ "${mode}" == --check ]]; then
+    printf 'CR line endings or a BOM: %s\n' "${unclean[@]}" >&2
+    status=1
+  else
+    sed -i -e "s/^${bom}//" -e 's/\r\+$//' -e 's/\r/\n/g' -- "${unclean[@]}"
+  fi
+
+  # gersemi's cache passes a file by size and time, so each run gets an empty one.
+  cache="$(mktemp -d)" || return 1
+  # Without --config a missing .gersemirc means 80 columns, and a misspelt key in it is only a warning.
+  gersemi --cache-dir "${cache}" "${mode}" --warnings-as-errors --config .gersemirc -- "$@" || status=$?
+  rm -rf -- "${cache}"
+  return "${status}"
+}
+
 code_quality_run_cmake_format() {
   local mode=(-i)
   if [[ "${1:-}" == "--check" ]]; then
@@ -433,13 +481,18 @@ code_quality_gate_clang_format() {
 
 # Every CMake file the walk finds; it checks and never rewrites the checkout.
 code_quality_gate_cmake_format() {
-  local files=() config="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
+  local files=() ensure=code_quality_ensure_gersemi run=code_quality_run_gersemi config=.gersemirc
+  local legacy="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
+  # A consumer that has not moved to gersemi keeps cmake-format, as in Invoke-CmakeFormatStep; see shared/config/README.md
+  if [[ -f "${legacy}" && ! -f .gersemirc ]]; then
+    ensure=code_quality_ensure_cmake_format run=code_quality_run_cmake_format config="${legacy}"
+  fi
   mapfile -t files < <(code_quality_find_cmake_files)
-  _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" cmake-format || return 1
-  code_quality_ensure_cmake_format || return 1
+  _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" "CMake format" || return 1
+  "${ensure}" || return 1
   info "checking ${#files[@]} CMake file(s) against ${config}"
-  if ! code_quality_run_cmake_format --check "${files[@]}"; then
-    err "CMake file(s) deviate from ${config}; rewrite them with cmake-format -i."
+  if ! "${run}" --check "${files[@]}"; then
+    err "CMake file(s) deviate from ${config}; rewrite them with ${run} from ${BASH_SOURCE[0]}."
     return 1
   fi
 }

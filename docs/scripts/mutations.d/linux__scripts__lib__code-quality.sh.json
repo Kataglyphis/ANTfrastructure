@@ -13,7 +13,7 @@
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' -o -name '*.cmake' ')')",
   "replace": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' ')')",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
   "why": "the walk covers *.cmake as well as CMakeLists.txt; dropping the module half hides every .cmake file in the tree from the format gate",
   "timeout": 900
  },
@@ -80,6 +80,141 @@
   "replace": ": \"${venv_py}\" || err",
   "test": "bash linux/scripts/tests/test-cmake-format.sh",
   "why": "cmake-format 0.6.13 dies on Python 3.15's re.Scanner unless the bootstrap patches its lexer"
+ },
+ {
+  "id": "lib.gersemi-check-does-not-rewrite",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    mode=--check\n",
+  "replace": "    mode=-i\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "with -i the gate rewrites the offending file and exits 0, so formatting drift can never fail a build",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-config-is-passed",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "--warnings-as-errors --config .gersemirc -- ",
+  "replace": "--warnings-as-errors -- ",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "without --config a missing .gersemirc is no error, and gersemi reformats everything to 80 columns",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-warnings-are-errors",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "\"${mode}\" --warnings-as-errors ",
+  "replace": "\"${mode}\" ",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi only warns about a key it does not know, so a misspelt line_length would grade the tree at 80 columns",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-cr-is-drift",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    printf 'CR line endings or a BOM: %s\\n' \"${unclean[@]}\" >&2\n    status=1\n",
+  "replace": "    printf 'CR line endings or a BOM: %s\\n' \"${unclean[@]}\" >&2\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi passes a CRLF file as clean, so only this status turns it red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-rewrite-gives-lf",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    sed -i -e \"s/^${bom}//\" -e 's/\\r\\+$//' -e 's/\\r/\\n/g' -- \"${unclean[@]}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi -i keeps CRLF, so the rewrite the gate asks for would leave the gate red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-bom-is-drift",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " -e \"^${bom}\" -- \"$@\")",
+  "replace": " -- \"$@\")",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi passes a file with a BOM as clean, so only this pattern finds it",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-rewrite-drops-bom",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " -e \"s/^${bom}//\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi -i keeps a BOM, so the rewrite the gate asks for would leave the gate red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-rewrite-cr-cr-lf",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "'s/\\r\\+$//'",
+  "replace": "'s/\\r$//'",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "the second CR of CR CR LF would become an empty line after every line",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-rewrite-lone-cr",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " -e 's/\\r/\\n/g' --",
+  "replace": " --",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "a CR inside a line would survive the rewrite and leave the gate red",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-own-cache",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "gersemi --cache-dir \"${cache}\" \"${mode}\"",
+  "replace": "gersemi \"${mode}\"",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "gersemi's own cache passes a file by size and time, so a drifted file that kept both would be green",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-cache-is-removed",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  rm -rf -- \"${cache}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "every run would leave a folder in the temp path",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-verdict-outlives-cleanup",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " || status=$?\n  rm -rf -- \"${cache}\"",
+  "replace": "\n  rm -rf -- \"${cache}\"",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "the cleanup after gersemi would replace its verdict, and drift would be green",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-release-is-checked",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "| grep -Fx \"gersemi ${pin:-without a pin}\" > /dev/null",
+  "replace": "| grep -F \"gersemi \" > /dev/null",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "any gersemi on PATH would grade the tree, and releases format differently",
+  "timeout": 900
+ },
+ {
+  "id": "lib.gersemi-is-never-built",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  [[ \"${tool}\" != gersemi ]] || { venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\"; } || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gersemi.sh",
+  "why": "outside the project's folder uv ignores no-build-package and compiles the sdist with whatever Rust the host has",
+  "timeout": 900
+ },
+ {
+  "id": "lib.cmake-format-install-stays-in-place",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  [[ \"${tool}\" != gersemi ]] || {",
+  "replace": "  {",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "a consumer's relative TMPDIR, UV_CONFIG_FILE or UV_CACHE_DIR would point into the hub's folder",
+  "timeout": 900
  },
  {
   "id": "lib.code-quality-units-hold-modules",
@@ -316,18 +451,42 @@
  {
   "id": "lib.gate-cmake-format-checks",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if ! code_quality_run_cmake_format --check \"${files[@]}\"; then",
-  "replace": "  if ! code_quality_run_cmake_format \"${files[@]}\"; then",
+  "find": "  if ! \"${run}\" --check \"${files[@]}\"; then",
+  "replace": "  if ! \"${run}\" \"${files[@]}\"; then",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "without --check it rewrites the CI checkout and stays green; 11 files drifted that way in BeschleunigerBallett"
  },
  {
   "id": "lib.gate-cmake-format-empty",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  _code_quality_require_files \"${#files[@]}\" \"CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}\" cmake-format || return 1\n",
+  "find": "  _code_quality_require_files \"${#files[@]}\" \"CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}\" \"CMake format\" || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "an exclude that swallows every file would leave the gate green over nothing"
+ },
+ {
+  "id": "lib.gate-cmake-format-legacy-consumer",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a consumer takes the hub pin first and moves later; gersemi would fail its lane on the missing .gersemirc"
+ },
+ {
+  "id": "lib.gate-cmake-format-moved-consumer",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if [[ -f \"${legacy}\" ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a consumer that moved but still has its .cmake-format.yaml would be graded by the old tool"
+ },
+ {
+  "id": "lib.gate-cmake-format-missing-config",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
+  "replace": "  if [[ ! -f .gersemirc ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
+  "why": "a tree that lost its .gersemirc would be graded by cmake-format's defaults instead of failing"
  },
  {
   "id": "lib.gate-absolute-units",

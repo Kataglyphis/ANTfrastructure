@@ -34,7 +34,7 @@
  {
   "id": "probe.wasm-webgpu-target-system",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
-  "find": "NOT\n     CMAKE_SYSTEM_NAME\n     STREQUAL\n     \"Emscripten\"",
+  "find": "NOT CMAKE_SYSTEM_NAME STREQUAL \"Emscripten\"",
   "replace": "FALSE",
   "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
   "why": "The hook refuses a foreign target or legacy WebGPU configuration."

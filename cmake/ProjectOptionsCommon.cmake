@@ -14,27 +14,20 @@ set(MYPROJECT_PROJECT_OPTIONS_COMMON_VERSION 2)
 
 # Require consumer-specific defaults so a missing argument cannot silently disable a check.
 function(myproject_define_core_options)
-  cmake_parse_arguments(
-    _MPCO
-    ""
-    "ASAN_DEFAULT;UBSAN_DEFAULT;TSAN_DEFAULT;CPPCHECK_DEFAULT"
-    ""
-    ${ARGN})
+  cmake_parse_arguments(_MPCO "" "ASAN_DEFAULT;UBSAN_DEFAULT;TSAN_DEFAULT;CPPCHECK_DEFAULT" "" ${ARGN})
 
   if(_MPCO_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "myproject_define_core_options: unexpected argument(s): ${_MPCO_UNPARSED_ARGUMENTS}")
   endif()
 
   # An empty value would reach option() as a missing default and silently become OFF.
-  foreach(
-    _mpco_required IN
-    ITEMS ASAN_DEFAULT
-          UBSAN_DEFAULT
-          TSAN_DEFAULT
-          CPPCHECK_DEFAULT)
+  foreach(_mpco_required IN ITEMS ASAN_DEFAULT UBSAN_DEFAULT TSAN_DEFAULT CPPCHECK_DEFAULT)
     if(NOT DEFINED _MPCO_${_mpco_required} OR "${_MPCO_${_mpco_required}}" STREQUAL "")
-      message(FATAL_ERROR "myproject_define_core_options: ${_mpco_required} is required and must not be empty. "
-                          "Pass an explicit ON/OFF - an empty value would silently default the option to OFF.")
+      message(
+        FATAL_ERROR
+        "myproject_define_core_options: ${_mpco_required} is required and must not be empty. "
+        "Pass an explicit ON/OFF - an empty value would silently default the option to OFF."
+      )
     endif()
   endforeach()
 
@@ -76,7 +69,8 @@ function(myproject_mark_core_options_advanced)
     myproject_ENABLE_COVERAGE
     myproject_ENABLE_PCH
     myproject_ENABLE_CACHE
-    ${ARGN})
+    ${ARGN}
+  )
 endfunction()
 
 # Toolchain probes
@@ -109,8 +103,11 @@ endmacro()
 macro(myproject_require_cpp_modules)
   myproject_cpp_modules_supported()
   if(NOT myproject_CPP_MODULES_SUPPORTED)
-    message(FATAL_ERROR "This project is configured for C++ modules only. Use a module-capable toolchain "
-                        "(Clang >= 17, GCC >= 14, or MSVC >= 19.34 with CMake >= 3.28).")
+    message(
+      FATAL_ERROR
+      "This project is configured for C++ modules only. Use a module-capable toolchain "
+      "(Clang >= 17, GCC >= 14, or MSVC >= 19.34 with CMake >= 3.28)."
+    )
   endif()
   message(STATUS "C++ modules are enabled for compiler '${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}'.")
 endmacro()
@@ -154,13 +151,7 @@ macro(myproject_create_option_targets)
   target_compile_features(myproject_options INTERFACE cxx_std_${CMAKE_CXX_STANDARD})
 
   include(CompilerWarnings)
-  myproject_set_project_warnings(
-    myproject_warnings
-    ${myproject_WARNINGS_AS_ERRORS}
-    ""
-    ""
-    ""
-    "")
+  myproject_set_project_warnings(myproject_warnings ${myproject_WARNINGS_AS_ERRORS} "" "" "" "")
 endmacro()
 
 # Per-target application of the options
@@ -186,10 +177,11 @@ endfunction()
 
 # CPU profiling for RelWithDebInfo on non-Windows GCC/Clang: gperftools if installed, else -pg.
 macro(myproject_enable_profiling target)
-  if(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo"
-     AND (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-     AND NOT WIN32)
-
+  if(
+    CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo"
+    AND (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    AND NOT WIN32
+  )
     find_library(PROFILER_LIB profiler)
 
     if(PROFILER_LIB)
@@ -217,7 +209,8 @@ macro(myproject_apply_sanitizers target)
     ${myproject_ENABLE_SANITIZER_LEAK}
     ${myproject_ENABLE_SANITIZER_UNDEFINED}
     ${myproject_ENABLE_SANITIZER_THREAD}
-    ${myproject_ENABLE_SANITIZER_MEMORY})
+    ${myproject_ENABLE_SANITIZER_MEMORY}
+  )
 endmacro()
 
 # Unity build, precompiled headers and the compiler cache.
@@ -225,12 +218,7 @@ macro(myproject_apply_unity_pch_cache target)
   set_target_properties(${target} PROPERTIES UNITY_BUILD ${myproject_ENABLE_UNITY_BUILD})
 
   if(myproject_ENABLE_PCH)
-    target_precompile_headers(
-      ${target}
-      INTERFACE
-      <vector>
-      <string>
-      <utility>)
+    target_precompile_headers(${target} INTERFACE <vector> <string> <utility>)
   endif()
 
   if(myproject_ENABLE_CACHE)
@@ -252,7 +240,9 @@ macro(myproject_apply_static_analysis target)
   endif()
 
   if(myproject_ENABLE_CPPCHECK)
-    myproject_enable_cppcheck(${myproject_WARNINGS_AS_ERRORS} "" # override cppcheck options
+    myproject_enable_cppcheck(
+      ${myproject_WARNINGS_AS_ERRORS}
+      "" # override cppcheck options
     )
   endif()
 

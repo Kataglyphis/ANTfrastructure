@@ -18,8 +18,8 @@
  {
   "id": "lib.mgx-sdk-version",
   "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
-  "find": "find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)",
-  "replace": "find_package(\n      ${mgx_package}\n      \n      QUIET\n      CONFIG)",
+  "find": "find_package(${mgx_package} \"${mgx_version}\" QUIET CONFIG)",
+  "replace": "find_package(${mgx_package} QUIET CONFIG)",
   "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
   "why": "Both versioned development packages satisfy their requested minimum."
  },
@@ -50,8 +50,8 @@
  {
   "id": "lib.mgx-sdk-namespace",
   "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
-  "find": "function(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT\n     \"${mgx_version}\"\n     STREQUAL\n     \"\")\n    find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found\n      \"${${mgx_package}_FOUND}\"\n      PARENT_SCOPE)\nendfunction()",
-  "replace": "macro(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT\n     \"${mgx_version}\"\n     STREQUAL\n     \"\")\n    find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found\n      \"${${mgx_package}_FOUND}\"\n     )\nendmacro()",
+  "find": "function(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT \"${mgx_version}\" STREQUAL \"\")\n    find_package(${mgx_package} \"${mgx_version}\" QUIET CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found \"${${mgx_package}_FOUND}\" PARENT_SCOPE)\nendfunction()",
+  "replace": "macro(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT \"${mgx_version}\" STREQUAL \"\")\n    find_package(${mgx_package} \"${mgx_version}\" QUIET CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found \"${${mgx_package}_FOUND}\")\nendmacro()",
   "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_provider_variables_cannot_erase_an_earlier_missing_fact",
   "why": "A provider config cannot erase a previous missing-package fact from the caller."
  }

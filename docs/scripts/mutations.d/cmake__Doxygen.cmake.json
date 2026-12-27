@@ -10,7 +10,7 @@
  {
   "id": "lib.doxygen-shared-settings",
   "target": "cmake/Doxygen.cmake",
-  "find": "      configure_file(${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Doxyfile.base.in ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile.base\n                     @ONLY)\n",
+  "find": "      configure_file(\n        ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Doxyfile.base.in\n        ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile.base\n        @ONLY\n      )\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-doxygen.sh",
   "why": "A project's Doxyfile.in includes the shared settings from Doxygen's working directory."
