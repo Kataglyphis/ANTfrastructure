@@ -12,7 +12,14 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from release_data_item_fixture import SHA, TAG_OBJECT, Fixture, FixtureTest, subject
+from release_data_item_fixture import (
+    SHA,
+    TAG_OBJECT,
+    Fixture,
+    FixtureTest,
+    rebuild_sums,
+    subject,
+)
 
 REPO = "owner/repo"
 
@@ -27,6 +34,7 @@ class FakeGitHub:
 
     def __init__(self, prepared: subject.Prepared) -> None:
         self.prepared = prepared
+        self.source_payload = prepared.directory
         self.release: dict[str, Any] | None = None
         self.remote_files: dict[str, bytes] = {}
         self.tag_revision = SHA
@@ -39,6 +47,7 @@ class FakeGitHub:
         self.asset_error: subprocess.CalledProcessError | None = None
         self.tag_error: subprocess.CalledProcessError | None = None
         self.create_error: subprocess.CalledProcessError | None = None
+        self.create_error_after = False
         self.commands: list[list[str]] = []
         self.events: list[tuple[str, int]] = []
         self.list_count = 0
@@ -118,7 +127,7 @@ class FakeGitHub:
         """Create fake state once, or retain a planted race failure."""
         self.create_count += 1
         self.events.append(("create", self.create_count))
-        if self.create_error is not None:
+        if self.create_error is not None and not self.create_error_after:
             raise self.create_error
         files: list[str] = []
         index = 4
@@ -134,6 +143,8 @@ class FakeGitHub:
         self.asset_pages = None
         if self.after_create is not None:
             self.after_create()
+        if self.create_error is not None:
+            raise self.create_error
         return self.result(command)
 
     def __call__(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -160,6 +171,7 @@ class GitHubTest(FixtureTest):
         fixture = Fixture(Path(temporary.name) / "checkout", kind, variant)
         prepared = fixture.prepare()
         fake = FakeGitHub(prepared)
+        fake.source_payload = fixture.payload
         patcher = mock.patch.object(subject.subprocess, "run", side_effect=fake)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -245,7 +257,7 @@ class GitHubTest(FixtureTest):
                 self.assertForbiddenCommandsAbsent(fake)
 
     def test_wrong_missing_extra_and_colliding_remote_assets_fail(self) -> None:
-        for mode in ("wrong", "missing", "extra", "unsafe", "collision"):
+        for mode in ("wrong", "missing", "extra", "unsafe", "device", "trailing", "unicode", "collision"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory():
                 fake = self.fake()
                 fake.exist()
@@ -258,6 +270,11 @@ class GitHubTest(FixtureTest):
                     fake.remote_files["extra"] = b"extra"
                 elif mode == "unsafe":
                     fake.remote_files["../unsafe"] = b"unsafe"
+                elif mode in ("device", "trailing", "unicode"):
+                    name = next(iter(fake.remote_files))
+                    fake.remote_files.pop(name)
+                    bad = {"device": "CON", "trailing": "demo.", "unicode": "é"}[mode]
+                    fake.remote_files[bad] = b"unsafe"
                 else:
                     name = next(iter(fake.remote_files))
                     fake.remote_files[name.upper()] = b"collision"
@@ -314,6 +331,7 @@ class GitHubTest(FixtureTest):
         count = len(files)
         self.assertEqual(command[:4], ["gh", "release", "create", fake.prepared.item.tag])
         self.assertEqual(command[4:4 + count], [str(path) for path in files])
+        self.assertTrue(all(Path(name).parent == fake.prepared.directory for name in command[4:4 + count]))
         flags = command[4 + count:]
         self.assertEqual(
             flags[:-1],
@@ -324,7 +342,7 @@ class GitHubTest(FixtureTest):
         self.assertNotIn("--clobber", command)
         self.assertEqual(
             [event for event in fake.events if event[0] in ("list", "tag", "create")],
-            [("list", 1), ("tag", 1), ("list", 2), ("create", 1), ("list", 3), ("tag", 2)],
+            [("list", 1), ("list", 2), ("tag", 1), ("create", 1), ("list", 3), ("tag", 2)],
         )
         self.assertForbiddenCommandsAbsent(fake)
 
@@ -352,24 +370,116 @@ class GitHubTest(FixtureTest):
         self.assertEqual(fake.create_count, 0)
         self.assertForbiddenCommandsAbsent(fake)
 
-    def test_wrong_remote_tag_prevents_the_absence_recheck_and_create(self) -> None:
+    def test_absence_recheck_precedes_the_final_tag_peel_and_create(self) -> None:
         fake = self.fake()
         fake.tag_revision = "c" * 40
         with self.assertRaisesRegex(subject.ReleaseError, "remote tag"):
             subject.finalize(REPO, fake.prepared, publish=True)
-        self.assertEqual(fake.list_count, 1)
+        self.assertEqual(fake.list_count, 2)
         self.assertEqual(fake.create_count, 0)
+        self.assertEqual([event for event in fake.events if event[0] in ("list", "tag")], [("list", 1), ("list", 2), ("tag", 1)])
 
-    def test_create_race_failure_is_final_and_never_retried_or_repaired(self) -> None:
+    def test_create_error_rechecks_absence_and_remains_failed(self) -> None:
         fake = self.fake()
         fake.create_error = failure(["gh", "release", "create"], "gh: release already exists")
-        with self.assertRaisesRegex(subject.GitHubError, "no repair"):
+        with self.assertRaises(subject.GitHubError) as caught:
             subject.finalize(REPO, fake.prepared, publish=True)
+        message = str(caught.exception)
+        self.assertIn("release creation failed", message)
+        self.assertIn("post-create recheck: release remains absent", message)
+        self.assertIn("no repair", message)
         self.assertEqual(fake.create_count, 1)
-        self.assertEqual(fake.list_count, 2)
+        self.assertEqual(fake.list_count, 3)
         self.assertEqual(fake.download_count, 0)
-        self.assertEqual(fake.events[-1], ("create", 1))
+        self.assertEqual(fake.events[-1], ("list", 3))
         self.assertForbiddenCommandsAbsent(fake)
+
+    def test_create_error_rechecks_and_reports_partial_publication(self) -> None:
+        fake = self.fake()
+        fake.create_error = failure(["gh", "release", "create"], "gh: asset upload failed")
+        fake.create_error_after = True
+        def corrupt() -> None:
+            name = next(iter(fake.remote_files))
+            fake.remote_files[name] += b"partial upload"
+        fake.after_create = corrupt
+        with self.assertRaises(subject.GitHubError) as caught:
+            subject.finalize(REPO, fake.prepared, publish=True)
+        message = str(caught.exception)
+        self.assertIn("asset upload failed", message)
+        self.assertIn("post-create recheck: verification failed:", message)
+        self.assertEqual(fake.create_count, 1)
+        self.assertEqual(fake.list_count, 3)
+        self.assertEqual(fake.download_count, 1)
+        self.assertForbiddenCommandsAbsent(fake)
+
+    def test_complete_after_create_error_still_fails_then_rerun_verifies(self) -> None:
+        fake = self.fake()
+        fake.create_error = failure(["gh", "release", "create"], "gh: late upload error")
+        fake.create_error_after = True
+        with self.assertRaises(subject.GitHubError) as caught:
+            subject.finalize(REPO, fake.prepared, publish=True)
+        message = str(caught.exception)
+        self.assertIn("late upload error", message)
+        self.assertIn("a complete release verified; operation remains failed", message)
+        self.assertEqual(fake.create_count, 1)
+        self.assertEqual(fake.download_count, 1)
+        self.assertFalse(subject.finalize(REPO, fake.prepared, publish=True))
+        self.assertEqual(fake.create_count, 1)
+        self.assertEqual(fake.download_count, 2)
+        self.assertForbiddenCommandsAbsent(fake)
+
+    def test_original_mutation_after_prepare_cannot_change_uploaded_bytes(self) -> None:
+        fake = self.fake()
+        snapshot = fake.prepared.directory / "demo.onnx"
+        expected = snapshot.read_bytes()
+        original = fake.source_payload / "demo.onnx"
+        original.write_bytes(b"changed after preparation\n")
+        rebuild_sums(fake.source_payload)
+        self.assertTrue(subject.finalize(REPO, fake.prepared, publish=True))
+        self.assertEqual(fake.remote_files["demo.onnx"], expected)
+        self.assertNotEqual(fake.remote_files["demo.onnx"], original.read_bytes())
+        for name, content in fake.remote_files.items():
+            self.assertEqual(content, (fake.prepared.directory / name).read_bytes())
+
+    def test_snapshot_mutation_fails_before_any_online_work(self) -> None:
+        fake = self.fake()
+        fake.prepared.directory.chmod(0o700)
+        snapshot = fake.prepared.directory / "demo.onnx"
+        snapshot.chmod(0o644)
+        snapshot.write_bytes(b"changed snapshot\n")
+        (fake.prepared.directory / "SHA256SUMS").chmod(0o644)
+        rebuild_sums(fake.prepared.directory)
+        with self.assertRaises(subject.ReleaseError):
+            subject.finalize(REPO, fake.prepared, publish=True)
+        self.assertEqual(fake.list_count, 0)
+        self.assertEqual(fake.create_count, 0)
+        self.assertForbiddenCommandsAbsent(fake)
+
+    def test_downloaded_payload_is_revalidated_not_only_byte_compared(self) -> None:
+        fake = self.fake()
+        fake.exist()
+        validate = subject._validate_payload
+        calls: list[Path] = []
+        def recording(item: subject.Item, directory: Path) -> subject.Prepared:
+            calls.append(directory)
+            return validate(item, directory)
+        with mock.patch.object(subject, "_validate_payload", side_effect=recording):
+            subject.verify_existing(REPO, fake.prepared)
+        self.assertEqual(calls[0], fake.prepared.directory)
+        self.assertEqual(len(calls), 2)
+        self.assertNotEqual(calls[1], fake.prepared.directory)
+        self.assertTrue(calls[1].name.startswith("data-item-published-"))
+
+    def test_published_byte_comparison_is_independent_of_full_validation(self) -> None:
+        fake = self.fake()
+        fake.exist()
+        name = next(iter(fake.remote_files))
+        fake.remote_files[name] += b"tampered"
+        with (
+            mock.patch.object(subject, "_validate_payload", return_value=fake.prepared),
+            self.assertRaisesRegex(subject.ReleaseError, "published asset bytes differ"),
+        ):
+            subject._verify_downloaded_bytes(REPO, fake.prepared)
 
     def test_post_publish_verification_detects_tampering_without_repair(self) -> None:
         for mode in ("notes", "bytes", "assets"):

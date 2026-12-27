@@ -19,25 +19,12 @@ from release_data_item_fixture import (
     add_archive_entry,
     archive_bytes,
     attribution,
+    contract_entries,
     open_archive,
     read_json,
     rebuild_sums,
     subject,
 )
-
-
-def contract_entries() -> list[tuple[str, bytes | None]]:
-    """The declared project and fixture texts in a valid contract."""
-    return [
-        ("LICENSE", b"project license\n"),
-        ("NOTICE", b"project notice\n"),
-        ("contracts", None),
-        ("contracts/inference-v1.json", b"{}\n"),
-        ("contracts/fixtures", None),
-        ("contracts/fixtures/LICENSE", b"fixture license\n"),
-        ("contracts/fixtures/NOTICE", b"fixture notice\n"),
-        ("contracts/fixtures/two_cats.jpg", b"fixture image"),
-    ]
 
 
 def asset_entries(fixture: Fixture) -> list[tuple[str, bytes | None]]:
@@ -124,6 +111,14 @@ class PayloadTest(FixtureTest):
         with self.assertRaisesRegex(subject.ReleaseError, "collide"):
             subject.prepare_payload(fixture.item(), directory)
 
+    def test_win32_and_unicode_flat_names_use_the_shared_rules(self) -> None:
+        for name in ("CON", "con.txt", "COM1", "LPT9.flatpak", "demo.", "demo:stream", "demo ", "é"):
+            with self.subTest(name=name), self.assertRaises(subject.ReleaseError):
+                subject.validate_flat_name(name)
+        with self.assertRaisesRegex(subject.ReleaseError, "collision"):
+            subject.validate_names(["demo", "DEMO"])
+        self.assertEqual(subject.name_key("caf\u00e9"), subject.name_key("cafe\u0301"))
+
     def test_payload_symlinks_are_rejected(self) -> None:
         fixture = self.fixture()
         try:
@@ -138,6 +133,13 @@ class PayloadTest(FixtureTest):
 
         cases: dict[str, Callable[[str], bytes]] = {
             "crlf": lambda text: text.replace("\n", "\r\n").encode(),
+            "vertical-tab": lambda text: text.replace("\n", "\v", 1).encode(),
+            "form-feed": lambda text: text.replace("\n", "\f", 1).encode(),
+            "file-separator": lambda text: text.replace("\n", "\x1c", 1).encode(),
+            "group-separator": lambda text: text.replace("\n", "\x1d", 1).encode(),
+            "record-separator": lambda text: text.replace("\n", "\x1e", 1).encode(),
+            "unit-separator": lambda text: text.replace("\n", "\x1f", 1).encode(),
+            "delete": lambda text: text.replace("\n", "\x7f", 1).encode(),
             "no-final-newline": lambda text: text.rstrip("\n").encode(),
             "one-space": lambda text: text.replace("  ", " ", 1).encode(),
             "binary-marker": lambda text: text.replace("  ", " *", 1).encode(),
@@ -222,7 +224,7 @@ class ContractTest(FixtureTest):
                     else:
                         entries = [(member, content) for member, content in entries if member != name]
                     fixture.replace_contract(archive_bytes(entries, "gz"))
-                    self.assertInvalid(fixture, "declared texts")
+                    self.assertInvalid(fixture, "declared texts|contract files differ|contract member differs")
 
     def test_contract_rejects_traversal_absolute_paths_and_special_entries(self) -> None:
         cases: dict[str, bytes] = {
@@ -298,7 +300,46 @@ class AssetArchiveTest(FixtureTest):
             os.symlink(fixture.root / "missing-license-target", licenses, target_is_directory=True)
         except OSError as error:
             self.skipTest(f"host cannot create the required symlink fixture: {error}")
-        self.assertInvalid(fixture, "licenses must be a real directory")
+        self.assertInvalid(fixture, "licenses must be a real directory|source link")
+
+    def test_win32_archive_components_are_rejected_without_extraction(self) -> None:
+        members = (
+            "demo/scene.obj.",
+            "demo/scene.obj ",
+            "demo./scene.obj",
+            "demo /scene.obj",
+            "demo/scene.obj:stream",
+            "dem:o/scene.obj",
+            "CON/scene.obj",
+            "demo/CON",
+            "demo/con.txt",
+            "demo/COM1",
+            "demo/lpt9.tar",
+            "demo/AUX.jpg",
+            "demo/NUL",
+        )
+        for member in members:
+            with self.subTest(member=member), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "asset", "asset")
+                content = archive_bytes(asset_entries(fixture) + [(member, b"hostile")], "xz")
+                fixture.replace_asset_archive(content)
+                self.assertInvalid(fixture, "dot or space|alternate-data|reserved|unsafe")
+                self.assertFalse((fixture.root.parent / "scene.obj").exists())
+
+    def test_unicode_normalization_and_casefold_archive_collisions_are_rejected(self) -> None:
+        pairs = (
+            ("demo/caf\u00e9.obj", "demo/cafe\u0301.obj"),
+            ("demo/\uff25.obj", "demo/e.obj"),
+            ("demo/scene.obj", "demo/SCENE.OBJ"),
+            ("demo/Scene", "demo/scene/child.obj"),
+        )
+        for first, second in pairs:
+            with self.subTest(first=first, second=second), tempfile.TemporaryDirectory() as temporary:
+                fixture = Fixture(Path(temporary) / "checkout", "asset", "asset")
+                entries = [entry for entry in asset_entries(fixture) if entry[0] != "demo/scene.obj"]
+                entries += [(first, b"one"), (second, b"two")]
+                fixture.replace_asset_archive(archive_bytes(entries, "xz"))
+                self.assertInvalid(fixture, "collision")
 
     def test_invalid_compression_is_a_controlled_cli_failure(self) -> None:
         fixture = self.fixture(kind="asset", variant="asset")

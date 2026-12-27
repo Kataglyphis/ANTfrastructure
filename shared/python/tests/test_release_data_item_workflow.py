@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -34,6 +35,10 @@ class WorkflowContractTest(unittest.TestCase):
         self.steps = self.job["steps"]
         marker = "      - name: Finalize through the shared Python layer\n"
         self.final_run = self.text.split(marker, 1)[1]
+        guard_marker = "      - name: Require a tag ref before checkout\n"
+        checkout_marker = "      - name: Check out the caller and its pinned hub\n"
+        guard = self.text.split(guard_marker, 1)[1].split(checkout_marker, 1)[0]
+        self.guard_run = guard.split("        run: |\n", 1)[1]
 
     def step(self, action: str) -> dict[str, Any]:
         """Find one step by its action prefix."""
@@ -52,6 +57,20 @@ class WorkflowContractTest(unittest.TestCase):
         self.assertIn("model or asset", inputs["kind"]["description"])
         self.assertNotIn("concurrency", self.data)
         self.assertNotIn("concurrency", self.job)
+
+    def test_tag_type_guard_precedes_checkout_and_rejects_branch_name_collisions(self) -> None:
+        guard = self.steps[0]
+        self.assertEqual(guard["name"], "Require a tag ref before checkout")
+        self.assertNotIn("uses", guard)
+        self.assertNotIn("if", guard)
+        self.assertEqual(guard["env"]["REF_TYPE"], "${{ github.ref_type }}")
+        self.assertTrue(self.steps[1]["uses"].startswith("actions/checkout@"))
+        self.assertNotIn("github.ref_name", self.guard_run)
+        for ref_type, expected in (("branch", 1), ("tag", 0)):
+            with self.subTest(ref_type=ref_type):
+                script = f"REF_TYPE={ref_type}\nGITHUB_REF_NAME=demo-v1\nexport REF_TYPE GITHUB_REF_NAME\n{self.guard_run}"
+                result = subprocess.run(["bash"], input=script.encode("utf-8"), capture_output=True, check=False)
+                self.assertEqual(result.returncode, expected, result.stderr.decode("utf-8"))
 
     def test_checkout_uses_the_caller_revision_and_pinned_hub_submodule(self) -> None:
         checkout = self.step("actions/checkout")

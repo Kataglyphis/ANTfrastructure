@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -67,6 +68,20 @@ def archive_bytes(entries: list[tuple[str, bytes | None]], compression: str) -> 
         for name, content in entries:
             add_archive_entry(archive, name, content)
     return output.getvalue()
+
+
+def contract_entries() -> list[tuple[str, bytes | None]]:
+    """Build the complete project and fixture contract from revision sources."""
+    return [
+        ("LICENSE", b"project license\n"),
+        ("NOTICE", b"project notice\n"),
+        ("contracts", None),
+        ("contracts/inference-v1.json", b"{}\n"),
+        ("contracts/fixtures", None),
+        ("contracts/fixtures/LICENSE", b"fixture license\n"),
+        ("contracts/fixtures/NOTICE", b"fixture notice\n"),
+        ("contracts/fixtures/two_cats.jpg", b"fixture image"),
+    ]
 
 
 def rebuild_sums(payload: Path) -> None:
@@ -154,6 +169,8 @@ class Fixture:
             self.root / "NOTICE": b"project notice\n",
             self.root / "contracts/fixtures/LICENSE": b"fixture license\n",
             self.root / "contracts/fixtures/NOTICE": b"fixture notice\n",
+            self.root / "contracts/inference-v1.json": b"{}\n",
+            self.root / "contracts/fixtures/two_cats.jpg": b"fixture image",
             model / "LICENSE": b"model license\n",
             model / "NOTICE": b"model notice\n",
         }
@@ -176,19 +193,7 @@ class Fixture:
             spec["release"] = self.version
             spec["package"] = {"name": "disposable-model"}
         write_json(self.spec_path, spec)
-        contract = archive_bytes(
-            [
-                ("LICENSE", texts[self.root / "LICENSE"]),
-                ("NOTICE", texts[self.root / "NOTICE"]),
-                ("contracts", None),
-                ("contracts/inference-v1.json", b"{}\n"),
-                ("contracts/fixtures", None),
-                ("contracts/fixtures/LICENSE", texts[self.root / "contracts/fixtures/LICENSE"]),
-                ("contracts/fixtures/NOTICE", texts[self.root / "contracts/fixtures/NOTICE"]),
-                ("contracts/fixtures/two_cats.jpg", b"fixture image"),
-            ],
-            "gz",
-        )
+        contract = archive_bytes(contract_entries(), "gz")
         self.payload.mkdir()
         (self.payload / spec["file"]).write_bytes(b"transformed model bytes\n")
         if self.variant == "detector":
@@ -247,16 +252,113 @@ class Fixture:
         rebuild_sums(self.payload)
 
 
+class GitFixture:
+    """A real disposable Git checkout with deterministic local commit helpers."""
+
+    def __init__(self, root: Path, kind: str = "model", variant: str = "detector") -> None:
+        self.fixture = Fixture(root, kind, variant)
+        self.git("init", "-q")
+        self.git("config", "user.name", "Disposable Test")
+        self.git("config", "user.email", "disposable@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", str(root / "no-hooks"))
+        self.git("config", "core.autocrlf", "false")
+        self.commit("disposable fixture")
+
+    def git(self, *arguments: str, input_bytes: bytes | None = None) -> str:
+        """Run one local Git command without hooks, signing or network access."""
+        result = subprocess.run(
+            ["git", "-C", str(self.fixture.root), *arguments],
+            input=input_bytes,
+            check=True,
+            capture_output=True,
+        )
+        return result.stdout.decode("utf-8").strip()
+
+    @property
+    def revision(self) -> str:
+        """Return the currently checked-out full commit ID."""
+        return self.git("rev-parse", "HEAD")
+
+    def commit_staged(self, message: str) -> str:
+        """Commit the index without refreshing it from the working tree."""
+        self.git("commit", "-q", "-m", message)
+        return self.revision
+
+    def commit(self, message: str) -> str:
+        """Stage every disposable fixture change and commit it locally."""
+        self.git("add", "--", ".")
+        return self.commit_staged(message)
+
+    def item(self) -> subject.Item:
+        """Load identity from this checkout's actual HEAD."""
+        return self.fixture.item(revision=self.revision)
+
+    def prepare(self) -> subject.Prepared:
+        """Prepare this checkout's payload against its actual HEAD."""
+        return subject.prepare_payload(self.item(), self.fixture.payload)
+
+    def arguments(self) -> list[str]:
+        """Return the common real-CLI identity arguments."""
+        return [
+            "--kind", self.fixture.kind, "--root", str(self.fixture.root),
+            "--tag", self.fixture.tag, "--revision", self.revision,
+        ]
+
+    def symlink_blob(self, relative: Path, target: str = "missing-target") -> None:
+        """Commit mode 120000 while leaving a regular working-tree file in place."""
+        oid = self.git("hash-object", "-w", "--stdin", input_bytes=target.encode())
+        self.git("update-index", "--add", "--cacheinfo", f"120000,{oid},{relative.as_posix()}")
+        self.commit_staged("disposable symlink blob")
+
+
+def working_revision_bytes(root: Path, revision: str, relative: Path) -> bytes:
+    """Emulate revision reads for fast units; real Git tests exercise the actual probe."""
+    path = root / relative
+    if path.is_symlink() or not path.is_file():
+        raise subject.ReleaseError(f"source is not a regular revision blob: {relative}")
+    return path.read_bytes()
+
+
+def working_revision_entries(root: Path, revision: str, relative: Path, recursive: bool = False) -> list[Any]:
+    """Emulate Git tree entries while retaining working-tree link failures in units."""
+    base = root / relative
+    if base.is_symlink():
+        raise subject.ReleaseError(f"source link is forbidden: {relative}")
+    if not base.exists():
+        if recursive:
+            return []
+        raise subject.ReleaseError(f"source is absent: {relative}")
+    if not recursive and base.is_dir():
+        return [subject.RevisionEntry(relative, "040000", SHA)]
+    paths = list(base.rglob("*")) if recursive and base.is_dir() else [base]
+    entries = []
+    for path in paths:
+        if path.is_symlink():
+            raise subject.ReleaseError(f"source link is forbidden: {path}")
+        if path.is_dir():
+            continue
+        if not path.is_file():
+            raise subject.ReleaseError(f"source is not regular: {path}")
+        entries.append(subject.RevisionEntry(path.relative_to(root), "100644", SHA))
+    return entries
+
+
 class FixtureTest(unittest.TestCase):
-    """A temporary fixture with only the local HEAD probe mocked."""
+    """Fast fixtures mock Git probes; disposable real-Git tests cover their security."""
 
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory(prefix="data-item-test-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name) / "checkout"
-        self.head = mock.patch.object(subject, "checked_head", return_value=None)
-        self.head.start()
-        self.addCleanup(self.head.stop)
+        patches = (
+            mock.patch.object(subject, "checked_head", return_value=None),
+            mock.patch.object(subject, "read_revision_bytes", side_effect=working_revision_bytes),
+            mock.patch.object(subject, "revision_entries", side_effect=working_revision_entries),
+        )
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def fixture(self, kind: str = "model", variant: str = "detector", name: str = "demo", version: int = 1) -> Fixture:
         """Build one fresh disposable item below this test's temporary directory."""

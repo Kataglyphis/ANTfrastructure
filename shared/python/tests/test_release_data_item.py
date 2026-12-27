@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -13,7 +15,16 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from release_data_item_fixture import SHA, Fixture, FixtureTest, subject
+from release_data_item_fixture import (
+    SHA,
+    Fixture,
+    FixtureTest,
+    GitFixture,
+    archive_bytes,
+    contract_entries,
+    rebuild_sums,
+    subject,
+)
 
 
 def set_or_pop(spec: dict[str, Any], key: str, value: Any) -> None:
@@ -238,42 +249,126 @@ class OfflineCliTest(FixtureTest):
 
 
 class RealGitCliTest(unittest.TestCase):
-    """Exercise the offline CLI against a real disposable checkout."""
+    """Exercise the actual isolated script and offline CLI in a real Git checkout."""
 
-    def test_actual_head_and_moved_head(self) -> None:
+    def test_isolated_help_identity_local_and_moved_head(self) -> None:
         with tempfile.TemporaryDirectory(prefix="data-item-real-git-") as temporary:
-            fixture = Fixture(Path(temporary) / "checkout", "model", "detector")
-
-            def git(*args: str) -> str:
-                result = subprocess.run(
-                    ["git", "-C", str(fixture.root), *args],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                )
-                return result.stdout.strip()
-
-            git("init", "-q")
-            git("config", "user.name", "Disposable Test")
-            git("config", "user.email", "disposable@example.invalid")
-            git("config", "commit.gpgsign", "false")
-            git("config", "core.hooksPath", str(fixture.root / "no-hooks"))
-            git("add", "--", ".")
-            git("commit", "-q", "-m", "disposable fixture")
-            revision = git("rev-parse", "HEAD")
-            arguments = [
-                "--kind", "model", "--root", str(fixture.root), "--tag", fixture.tag,
-                "--revision", revision,
-            ]
+            git = GitFixture(Path(temporary) / "checkout")
+            fixture = git.fixture
+            arguments = git.arguments()
+            original_arguments = list(arguments)
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(subject.main([*arguments, "--identity-only"]), 0)
                 self.assertEqual(subject.main([*arguments, "--payload", str(fixture.payload), "--local"]), 0)
                 self.assertEqual(subject.main([*arguments, "--payload", str(fixture.payload), "--notes-only"]), 0)
+            environment = dict(os.environ)
+            environment.pop("PYTHONPATH", None)
+            script = Path(subject.__file__).resolve()
+            commands = (
+                ["--help"],
+                [*arguments, "--identity-only"],
+                [*arguments, "--payload", str(fixture.payload), "--local"],
+            )
+            for command_arguments in commands:
+                with self.subTest(arguments=command_arguments):
+                    result = subprocess.run(
+                        [sys.executable, "-I", str(script), *command_arguments],
+                        cwd=fixture.root,
+                        env=environment,
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertNotIn("ModuleNotFoundError", result.stderr)
             (fixture.root / "HEAD-moved").write_text("new revision\n", encoding="utf-8")
-            git("add", "--", "HEAD-moved")
-            git("commit", "-q", "-m", "move HEAD")
+            git.commit("move HEAD")
             with redirect_stderr(io.StringIO()):
-                self.assertEqual(subject.main([*arguments, "--identity-only"]), 1)
+                self.assertEqual(subject.main([*original_arguments, "--identity-only"]), 1)
+
+
+class RevisionBindingTest(unittest.TestCase):
+    """Real Git objects, not dirty working files, define every released source byte."""
+
+    def test_dirty_metadata_and_license_sources_cannot_change_revision_bytes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="data-item-dirty-") as temporary:
+            git = GitFixture(Path(temporary) / "checkout")
+            fixture = git.fixture
+            baseline = git.prepare().notes
+            fixture.spec_path.write_bytes(b'{"name":"other"}\n')
+            (fixture.spec_path.parent / "LICENSE").write_bytes(b"dirty model license\n")
+            (fixture.root / "LICENSE").write_bytes(b"dirty project license\n")
+            (fixture.root / "contracts/fixtures/LICENSE").write_bytes(b"dirty fixture license\n")
+            (fixture.root / "contracts/inference-v1.json").write_bytes(b"dirty contract\n")
+            self.assertEqual(git.item().spec["name"], "demo")
+            self.assertEqual(git.prepare().notes, baseline)
+            (fixture.payload / "demo.model.json").write_bytes(fixture.spec_path.read_bytes())
+            (fixture.payload / "demo.LICENSE").write_bytes(b"dirty model license\n")
+            rebuild_sums(fixture.payload)
+            with self.assertRaisesRegex(subject.ReleaseError, "metadata copy"):
+                git.prepare()
+
+    def test_contract_built_from_dirty_sources_fails_revision_comparison(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="data-item-dirty-contract-") as temporary:
+            git = GitFixture(Path(temporary) / "checkout")
+            fixture = git.fixture
+            for relative in ("LICENSE", "contracts/fixtures/LICENSE", "contracts/inference-v1.json"):
+                (fixture.root / relative).write_bytes(b"dirty source\n")
+            entries = [
+                (name, b"dirty source\n" if name in {"LICENSE", "contracts/fixtures/LICENSE", "contracts/inference-v1.json"} else content)
+                for name, content in contract_entries()
+            ]
+            fixture.replace_contract(archive_bytes(entries, "gz"))
+            with self.assertRaisesRegex(subject.ReleaseError, "contract member differs"):
+                git.prepare()
+
+    def test_non_declared_contract_byte_cannot_differ_from_revision(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="data-item-contract-json-") as temporary:
+            git = GitFixture(Path(temporary) / "checkout")
+            fixture = git.fixture
+            relative = "contracts/inference-v1.json"
+            (fixture.root / relative).write_bytes(b"dirty non-declared contract\n")
+            entries = [
+                (name, b"dirty non-declared contract\n" if name == relative else content)
+                for name, content in contract_entries()
+            ]
+            fixture.replace_contract(archive_bytes(entries, "gz"))
+            with self.assertRaisesRegex(subject.ReleaseError, "contract member differs"):
+                git.prepare()
+
+    def test_untracked_required_sources_are_absent_from_the_revision(self) -> None:
+        relatives = (
+            Path("models/demo/model.json"),
+            Path("models/demo/LICENSE"),
+            Path("LICENSE"),
+            Path("contracts/fixtures/LICENSE"),
+        )
+        for relative in relatives:
+            with self.subTest(relative=relative), tempfile.TemporaryDirectory(prefix="data-item-untracked-") as temporary:
+                git = GitFixture(Path(temporary) / "checkout")
+                git.git("rm", "--cached", "-q", relative.as_posix())
+                git.commit_staged("remove source from revision")
+                self.assertTrue((git.fixture.root / relative).is_file())
+                with self.assertRaises(subject.ReleaseError):
+                    git.prepare()
+
+    def test_symlink_blobs_fail_even_when_worktree_files_are_regular(self) -> None:
+        cases = (
+            ("model", "detector", Path("models/demo/model.json")),
+            ("model", "detector", Path("models/demo/LICENSE")),
+            ("model", "detector", Path("LICENSE")),
+            ("model", "detector", Path("contracts/fixtures/LICENSE")),
+            ("asset", "asset", Path("assets/demo/licenses/MIT.txt")),
+        )
+        for kind, variant, relative in cases:
+            with self.subTest(relative=relative), tempfile.TemporaryDirectory(prefix="data-item-symlink-") as temporary:
+                git = GitFixture(Path(temporary) / "checkout", kind, variant)
+                source = git.fixture.root / relative
+                git.symlink_blob(relative, source.read_text(encoding="utf-8"))
+                self.assertTrue(source.is_file())
+                self.assertFalse(source.is_symlink())
+                with self.assertRaisesRegex(subject.ReleaseError, "regular non-symlink"):
+                    git.prepare()
 
 
 class NotesLimitTest(FixtureTest):

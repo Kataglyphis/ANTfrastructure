@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run data-item tests only against disposable fixtures, mocked subprocesses and a fail-closed gh shim.
 
-# test-deps: shared/python/release_data_item.py shared/python/attach_release_assets.py shared/python/tests/*.py linux/scripts/verify_package_license.py linux/scripts/verify_workflow_conventions.py linux/scripts/workflow_*_checks.py .github/workflows/release-data-item.yml
+# test-deps: shared/python/release_data_item.py shared/python/release_data_item_common.py shared/python/attach_release_assets.py shared/python/tests/*.py linux/scripts/verify_package_license.py linux/scripts/verify_workflow_conventions.py linux/scripts/workflow_*_checks.py .github/workflows/release-data-item.yml
 set -euo pipefail
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,4 +23,5 @@ if [[ -n "${PREFLIGHT_PYTHON:-}" ]]; then
 else
   python=(python3)
 fi
+"${python[@]}" -I shared/python/release_data_item.py --help >/dev/null
 "${python[@]}" -m unittest discover -s shared/python/tests -p 'test_release_data_item*.py' -v

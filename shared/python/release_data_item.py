@@ -8,20 +8,50 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import io
 import json
 import lzma
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import attach_release_assets as helpers
+
+def _load_common() -> Any:
+    path = Path(__file__).resolve().with_name("release_data_item_common.py")
+    spec = importlib.util.spec_from_file_location("_data_item_common", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load shared module: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+common = _load_common()
+helpers = common.helpers
+ReleaseError = common.ReleaseError
+ReleaseNotFound = common.ReleaseNotFound
+GitHubError = common.GitHubError
+RevisionEntry = common.RevisionEntry
+_github_failure = common.github_failure
+_download_release = common.download_release
+_remote_assets = common.remote_assets
+_remote_tag = common.remote_tag
+archive_name = common.archive_name
+find_release = common.find_release
+list_releases = common.list_releases
+name_key = common.name_key
+read_revision_bytes = common.read_revision_bytes
+revision_entries = common.revision_entries
+validate_flat_name = common.validate_flat_name
+validate_names = common.validate_names
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 TAG = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)-v(?P<version>[1-9][0-9]*)\Z")
@@ -30,18 +60,6 @@ CHECKSUM_ROW = re.compile(r"(?P<shaft>[0-9a-f]{64})  (?P<name>[A-Za-z0-9][A-Za-z
 MAX_NOTES_CHARACTERS = 125000
 MAX_ATTRIBUTION_BYTES = 16 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
-
-
-class ReleaseError(ValueError):
-    """A release candidate or published release violates the data-item contract."""
-
-
-class ReleaseNotFound(ReleaseError):
-    """A successful GitHub listing contained no release with the requested tag."""
-
-
-class GitHubError(ReleaseError):
-    """GitHub failed; this is distinct from a successful listing with no match."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +85,16 @@ class Prepared:
     files: tuple[Path, ...]
     checksums: str
     notes: str
+    directory: Path
+    temporary: Any = field(default=None, repr=False, compare=False)
+
+    def close(self) -> None:
+        """Release the private snapshot explicitly when its owner is discarded."""
+        if self.temporary is not None:
+            self.temporary.cleanup()
+
+    def __del__(self) -> None:
+        self.close()
 
 
 def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -82,21 +110,22 @@ def _constant(value: str) -> None:
     raise ReleaseError(f"invalid JSON number: {value}")
 
 
+def parse_json(raw: bytes, source: str) -> dict[str, Any]:
+    """Parse strict UTF-8 JSON, rejecting duplicate keys and non-finite numbers."""
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_object, parse_constant=_constant)
+    except (json.JSONDecodeError, UnicodeError) as error:
+        raise ReleaseError(f"invalid JSON in {source}: {error}") from error
+    if not isinstance(value, dict):
+        raise ReleaseError(f"metadata must be a JSON object: {source}")
+    return value
+
+
 def read_json(path: Path) -> dict[str, Any]:
-    """Read strict UTF-8 JSON, rejecting duplicate keys and non-finite numbers."""
+    """Read one regular JSON file for compatibility with local callers."""
     if path.is_symlink() or not path.is_file():
         raise ReleaseError(f"metadata is not a regular file: {path}")
-    try:
-        value = json.loads(
-            path.read_text(encoding="utf-8"),
-            object_pairs_hook=_object,
-            parse_constant=_constant,
-        )
-    except (json.JSONDecodeError, UnicodeError) as error:
-        raise ReleaseError(f"invalid JSON in {path}: {error}") from error
-    if not isinstance(value, dict):
-        raise ReleaseError(f"metadata must be a JSON object: {path}")
-    return value
+    return parse_json(path.read_bytes(), str(path))
 
 
 def _text(spec: dict[str, Any], key: str, *, empty: bool = False) -> str:
@@ -109,6 +138,7 @@ def _text(spec: dict[str, Any], key: str, *, empty: bool = False) -> str:
 def _safe_name(value: Any, field: str) -> str:
     if not isinstance(value, str) or not helpers.ASSET.fullmatch(value):
         raise ReleaseError(f"metadata {field} is not a safe flat file name")
+    validate_flat_name(value)
     return value
 
 
@@ -123,6 +153,7 @@ def parse_tag(tag: str) -> tuple[str, int]:
     match = TAG.fullmatch(tag)
     if match is None or not NAME.fullmatch(match["name"]):
         raise ReleaseError("tag must be <name>-v<N>, with N positive and no leading zero")
+    validate_flat_name(match["name"])
     try:
         version = int(match["version"])
     except ValueError as error:
@@ -203,7 +234,7 @@ def load_item(kind: str, root: Path, tag: str, revision: str) -> Item:
     checked_head(root, revision)
     relative = Path("models" if kind == "model" else "assets") / name / ("model.json" if kind == "model" else "asset.json")
     spec_path = root / relative
-    spec = read_json(spec_path)
+    spec = parse_json(read_revision_bytes(root, revision, relative), str(relative))
     if spec.get("name") != name:
         raise ReleaseError(f"metadata name {spec.get('name')!r} does not match tag item {name!r}")
     _safe_name(spec.get("file"), "file")
@@ -232,9 +263,9 @@ def expected_names(item: Item) -> list[str]:
                 [f"{package}_{release}_all.deb"]
                 + [f"{package}-{release}-{arch}.flatpak" for arch in ("x86_64", "aarch64")]
             )
-    folded = {name.casefold() for name in names}
-    if len(names) != len(set(names)) or len(folded) != len(names) or "sha256sums" in folded:
-        raise ReleaseError("metadata-derived payload names are duplicated, collide or reserve SHA256SUMS")
+    if name_key("SHA256SUMS") in {name_key(name) for name in names}:
+        raise ReleaseError("metadata-derived payload names reserve SHA256SUMS")
+    validate_names(names)
     return names
 
 
@@ -261,22 +292,27 @@ def same_bytes(left: Path, right: Path) -> bool:
 
 
 def parse_checksums(path: Path, files: tuple[Path, ...]) -> str:
-    """Require one strict row per other payload file and independently verify every hash."""
+    """Require LF-only strict rows and independently verify every payload hash."""
     raw = path.read_bytes()
-    if not raw.endswith(b"\n") or b"\r" in raw:
-        raise ReleaseError("SHA256SUMS must use LF line endings and end with a newline")
+    controls = any((byte < 32 and byte != 10) or byte == 127 for byte in raw)
+    if not raw.endswith(b"\n") or controls:
+        raise ReleaseError("SHA256SUMS must use only literal LF separators and no other ASCII controls")
     try:
         text = raw.decode("ascii")
     except UnicodeDecodeError as error:
         raise ReleaseError("SHA256SUMS must be ASCII") from error
     rows: dict[str, str] = {}
-    for line in text.splitlines():
+    seen: set[str] = set()
+    for line in text[:-1].split("\n"):
         match = CHECKSUM_ROW.fullmatch(line)
         if match is None:
             raise ReleaseError(f"malformed SHA256SUMS row: {line!r}")
         name, shaft = match["name"], match["shaft"]
-        if name in rows or name.casefold() in {key.casefold() for key in rows}:
+        validate_flat_name(name)
+        key = name_key(name)
+        if key in seen:
             raise ReleaseError(f"duplicate SHA256SUMS row: {name}")
+        seen.add(key)
         rows[name] = shaft
     expected = {file.name for file in files if file.name != "SHA256SUMS"}
     if set(rows) != expected or len(rows) != len(expected):
@@ -288,26 +324,34 @@ def parse_checksums(path: Path, files: tuple[Path, ...]) -> str:
     return text
 
 
-def _source(root: Path, relative: Path) -> Path:
-    path = root / relative
-    if path.is_symlink() or not path.is_file():
-        raise ReleaseError(f"checkout source is not a regular file: {path}")
-    return path
+def matches_bytes(path: Path, content: bytes) -> bool:
+    """Compare a file with revision bytes in bounded chunks."""
+    if path.stat().st_size != len(content):
+        return False
+    offset = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(CHUNK_BYTES):
+            if chunk != content[offset : offset + len(chunk)]:
+                return False
+            offset += len(chunk)
+    return offset == len(content)
 
 
 def _verify_copies(item: Item, payload: Path) -> None:
+    spec_relative = item.spec_path.relative_to(item.root)
     if item.kind == "asset":
-        copies = {f"{item.name}.asset.json": item.spec_path}
+        copies = {f"{item.name}.asset.json": spec_relative}
     else:
-        directory = item.spec_path.parent
+        directory = spec_relative.parent
         copies = {
-            f"{item.name}.model.json": item.spec_path,
+            f"{item.name}.model.json": spec_relative,
             f"{item.name}.LICENSE": directory / "LICENSE",
             f"{item.name}.NOTICE": directory / "NOTICE",
         }
-    for name, source in copies.items():
-        if not same_bytes(payload / name, _source(item.root, source.relative_to(item.root))):
-            raise ReleaseError(f"payload metadata copy differs from checkout: {name}")
+    for name, relative in copies.items():
+        expected = read_revision_bytes(item.root, item.revision, relative)
+        if not matches_bytes(payload / name, expected):
+            raise ReleaseError(f"payload metadata copy differs from revision: {name}")
 
 
 def _load_license_verifier() -> Any:
@@ -320,57 +364,63 @@ def _load_license_verifier() -> Any:
     return module
 
 
+def _contract_sources(item: Item) -> dict[str, bytes]:
+    relatives = [Path("LICENSE"), Path("NOTICE")]
+    entries = revision_entries(item.root, item.revision, Path("contracts"), recursive=True)
+    if not entries or any(entry.path == Path("contracts") for entry in entries):
+        raise ReleaseError("contracts must be a non-empty directory at the requested revision")
+    relatives.extend(entry.path for entry in entries)
+    return {
+        relative.as_posix(): read_revision_bytes(item.root, item.revision, relative)
+        for relative in relatives
+    }
+
+
 def verify_contract(item: Item, archive_path: Path) -> None:
-    """Apply ModelANT's declared project and fixture text checks to the contract archive."""
+    """Bind every contract byte to the revision and apply the declared text verifier."""
+    sources = _contract_sources(item)
     with tarfile.open(archive_path, mode="r:gz") as archive:
-        safe_tar_members(archive)
+        members = safe_tar_members(archive)
+        actual = {name for name, entry in members.items() if entry.isreg()}
+        if actual != set(sources):
+            missing, extra = sorted(set(sources) - actual), sorted(actual - set(sources))
+            raise ReleaseError(f"contract files differ from revision; missing={missing}, extra={extra}")
+        for name, content in sources.items():
+            if not _member_matches(archive, members[name], content):
+                raise ReleaseError(f"contract member differs from revision: {name}")
     verifier = _load_license_verifier()
-    root = item.root
-    declarations = (
-        ("LICENSE", root / "LICENSE"),
-        ("NOTICE", root / "NOTICE"),
-        ("contracts/fixtures/LICENSE", root / "contracts/fixtures/LICENSE"),
-        ("contracts/fixtures/NOTICE", root / "contracts/fixtures/NOTICE"),
-    )
+    declarations = ("LICENSE", "NOTICE", "contracts/fixtures/LICENSE", "contracts/fixtures/NOTICE")
     rules: list[tuple[str, bytes]] = []
-    for member, source in declarations:
-        source = _source(root, source.relative_to(root))
-        with source.open("rb") as stream:
-            expected = verifier.normalized(verifier.limited_read(stream))
+    for member in declarations:
+        expected = verifier.normalized(verifier.limited_read(io.BytesIO(sources[member])))
         if not expected:
-            raise ReleaseError(f"empty declared license text: {source}")
+            raise ReleaseError(f"empty declared license text: {member}")
         rules.append((member, expected))
     missing = verifier.check_package(archive_path, rules)
     if missing:
         raise ReleaseError(f"contract archive has missing or incorrect declared texts: {missing}")
 
 
-def _archive_name(raw: str, directory: bool) -> str:
-    if not raw or raw.startswith("/") or "\\" in raw or any(ord(char) < 32 for char in raw):
-        raise ReleaseError(f"unsafe archive member: {raw!r}")
-    trailing = raw.endswith("/")
-    if trailing and not directory:
-        raise ReleaseError(f"regular archive member has a trailing slash: {raw!r}")
-    name = raw[:-1] if trailing else raw
-    parts = name.split("/")
-    if not name or any(part in ("", ".", "..") for part in parts) or ":" in parts[0]:
-        raise ReleaseError(f"unsafe archive member: {raw!r}")
-    return name
-
-
 def safe_tar_members(archive: tarfile.TarFile, top_level: str | None = None) -> dict[str, tarfile.TarInfo]:
     """Read tar metadata only; reject traversal, links, special entries and ambiguous names."""
     members: dict[str, tarfile.TarInfo] = {}
-    folded: set[str] = set()
+    normalized: dict[str, tarfile.TarInfo] = {}
     for entry in archive:
         if entry.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
             raise ReleaseError(f"archive link or special entry is forbidden: {entry.name}")
-        name = _archive_name(entry.name, entry.isdir())
+        name = archive_name(entry.name, entry.isdir())
         if top_level is not None and (name.split("/")[0] != top_level or (name == top_level and not entry.isdir())):
             raise ReleaseError(f"archive must have exactly one {top_level}/ top level")
-        if name in members or name.casefold() in folded:
-            raise ReleaseError(f"duplicate or case-colliding archive member: {name}")
-        members[name], folded = entry, folded | {name.casefold()}
+        key = name_key(name)
+        if name in members or key in normalized:
+            raise ReleaseError(f"duplicate or normalized archive-member collision: {name}")
+        members[name], normalized[key] = entry, entry
+    for key, entry in normalized.items():
+        parts = key.split("/")
+        for end in range(1, len(parts)):
+            parent = normalized.get("/".join(parts[:end]))
+            if parent is not None and not parent.isdir():
+                raise ReleaseError(f"archive file and parent have a normalized collision: {entry.name}")
     if not members:
         raise ReleaseError("archive is empty")
     return members
@@ -387,25 +437,28 @@ def _member_bytes(archive: tarfile.TarFile, entry: tarfile.TarInfo, limit: int) 
         return content
 
 
+def _member_matches(archive: tarfile.TarFile, entry: tarfile.TarInfo, content: bytes) -> bool:
+    stream = archive.extractfile(entry)
+    if stream is None:
+        raise ReleaseError(f"cannot read archive member: {entry.name}")
+    offset = 0
+    with stream:
+        while chunk := stream.read(CHUNK_BYTES):
+            if chunk != content[offset : offset + len(chunk)]:
+                return False
+            offset += len(chunk)
+    return offset == len(content)
+
+
 def _license_sources(item: Item) -> dict[str, Path]:
-    base = item.root / "assets" / item.name / "licenses"
-    if base.is_symlink():
-        raise ReleaseError("asset licenses must be a real directory")
-    if not base.exists():
-        return {}
-    if not base.is_dir():
-        raise ReleaseError("asset licenses must be a real directory")
-    result: dict[str, Path] = {}
-    for path in base.rglob("*"):
-        if path.is_symlink():
-            raise ReleaseError(f"asset license link is forbidden: {path}")
-        if path.is_dir():
-            continue
-        if not path.is_file():
-            raise ReleaseError(f"asset license is not a regular file: {path}")
-        relative = path.relative_to(base).as_posix()
-        result[f"{item.name}/LICENSES/{relative}"] = path
-    return result
+    base = Path("assets") / item.name / "licenses"
+    entries = revision_entries(item.root, item.revision, base, recursive=True)
+    if any(entry.path == base for entry in entries):
+        raise ReleaseError("asset licenses must be a directory at the requested revision")
+    return {
+        f"{item.name}/LICENSES/{entry.path.relative_to(base).as_posix()}": entry.path
+        for entry in entries
+    }
 
 
 def verify_asset_archive(item: Item, archive_path: Path) -> None:
@@ -422,16 +475,19 @@ def verify_asset_archive(item: Item, archive_path: Path) -> None:
         except UnicodeDecodeError as error:
             raise ReleaseError("ATTRIBUTION.txt must be UTF-8") from error
         lines = attribution.splitlines()
-        for field in ("license", "attribution"):
-            prefix = field.capitalize() + ":"
+        for credit in ("license", "attribution"):
+            prefix = credit.capitalize() + ":"
             values = [line.partition(":")[2].strip() for line in lines if line.startswith(prefix)]
-            if values != [item.spec[field]]:
-                raise ReleaseError(f"ATTRIBUTION.txt has incorrect {field} credit")
-        for name, source in _license_sources(item).items():
-            if name not in members or not members[name].isreg():
-                raise ReleaseError(f"asset archive lacks preserved license: {name}")
-            content = _member_bytes(archive, members[name], MAX_ATTRIBUTION_BYTES)
-            if content != source.read_bytes():
+            if values != [item.spec[credit]]:
+                raise ReleaseError(f"ATTRIBUTION.txt has incorrect {credit} credit")
+        sources = _license_sources(item)
+        prefix = f"{item.name}/LICENSES/"
+        preserved = {name for name, entry in members.items() if entry.isreg() and name.startswith(prefix)}
+        if preserved != set(sources):
+            raise ReleaseError("asset archive preserved license files differ from the requested revision")
+        for name, relative in sources.items():
+            expected = read_revision_bytes(item.root, item.revision, relative)
+            if not _member_matches(archive, members[name], expected):
                 raise ReleaseError(f"asset archive changed preserved license: {name}")
 
 
@@ -461,12 +517,19 @@ def render_notes(item: Item, checksums: str) -> str:
     return notes
 
 
-def prepare_payload(item: Item, directory: Path) -> Prepared:
-    """Validate the complete local payload before any online finalization work."""
+def flat_files(directory: Path) -> tuple[Path, ...]:
+    """Apply regular-file checks and the shared local/remote name rules."""
     try:
         files = tuple(helpers.assets(directory))
     except ValueError as error:
         raise ReleaseError(str(error)) from error
+    validate_names([path.name for path in files])
+    return files
+
+
+def _validate_payload(item: Item, directory: Path) -> Prepared:
+    """Run the complete payload layer against one flat directory."""
+    files = flat_files(directory)
     expected = set(expected_names(item)) | {"SHA256SUMS"}
     actual = {path.name for path in files}
     if actual != expected or len(files) != len(expected):
@@ -482,70 +545,36 @@ def prepare_payload(item: Item, directory: Path) -> Prepared:
         verify_contract(item, by_name[f"{item.name}.contract.tar.gz"])
     else:
         verify_asset_archive(item, by_name[item.spec["file"]])
-    return Prepared(item, files, checksums, render_notes(item, checksums))
+    return Prepared(item, files, checksums, render_notes(item, checksums), directory)
 
 
-def _github_failure(action: str, error: subprocess.CalledProcessError) -> GitHubError:
-    detail = (error.stderr or "").strip()
-    return GitHubError(f"{action} failed{': ' + detail if detail else ''}; no repair was attempted")
-
-
-def list_releases(repo: str) -> list[dict[str, Any]]:
-    """Read every release page; an error is never treated as an absent release."""
-    command = ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"]
+def prepare_payload(item: Item, directory: Path) -> Prepared:
+    """Validate, snapshot, revalidate and retain only immutable payload paths."""
+    original = _validate_payload(item, directory)
+    temporary = common.SnapshotDirectory(prefix="data-item-snapshot-")
     try:
-        result = subprocess.run(command, check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as error:
-        raise _github_failure("GitHub release listing", error) from error
-    try:
-        pages = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise GitHubError("GitHub returned invalid release pages") from error
-    if not isinstance(pages, list) or any(not isinstance(page, list) for page in pages):
-        raise GitHubError("GitHub returned invalid release pages")
-    releases = [release for page in pages for release in page]
-    if any(not isinstance(release, dict) for release in releases):
-        raise GitHubError("GitHub returned an invalid release object")
-    return releases
+        snapshot = temporary.path
+        for source in original.files:
+            target = snapshot / source.name
+            shutil.copyfile(source, target)
+            target.chmod(0o444)
+        snapshot.chmod(0o500)
+        prepared = _validate_payload(item, snapshot)
+        if prepared.checksums != original.checksums or prepared.notes != original.notes:
+            raise ReleaseError("payload changed while its immutable snapshot was created")
+    except BaseException:
+        temporary.cleanup()
+        raise
+    return Prepared(item, prepared.files, prepared.checksums, prepared.notes, snapshot, temporary)
 
 
-def find_release(repo: str, tag: str) -> dict[str, Any] | None:
-    """Find one exact tag in a successful, fully paginated release listing."""
-    matches = [release for release in list_releases(repo) if release.get("tag_name") == tag]
-    if len(matches) > 1:
-        raise GitHubError(f"GitHub returned duplicate releases for {tag}")
-    return matches[0] if matches else None
-
-
-def _remote_tag(repo: str, tag: str, revision: str) -> None:
-    try:
-        actual = helpers.tag_commit(repo, tag)
-    except subprocess.CalledProcessError as error:
-        raise _github_failure("GitHub tag resolution", error) from error
-    except (KeyError, TypeError, ValueError) as error:
-        raise GitHubError(f"GitHub returned an invalid tag object: {error}") from error
-    if actual != revision:
-        raise ReleaseError(f"remote tag {tag} peels to {actual}, not {revision}")
-
-
-def _remote_assets(repo: str, release_id: int) -> list[dict[str, Any]]:
-    try:
-        assets = helpers.release_assets(repo, release_id)
-    except subprocess.CalledProcessError as error:
-        raise _github_failure("GitHub asset listing", error) from error
-    except (KeyError, TypeError, ValueError) as error:
-        raise GitHubError(f"GitHub returned invalid asset pages: {error}") from error
-    if any(not isinstance(asset, dict) or not isinstance(asset.get("name"), str) for asset in assets):
-        raise GitHubError("GitHub returned an invalid asset object")
-    return assets
-
-
-def _download_release(repo: str, tag: str, directory: Path) -> None:
-    command = ["gh", "release", "download", tag, "--repo", repo, "--dir", str(directory)]
-    try:
-        subprocess.run(command, check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as error:
-        raise _github_failure("GitHub release download", error) from error
+def revalidate_snapshot(prepared: Prepared) -> None:
+    """Prove the retained snapshot still passes every check and has the candidate notes."""
+    current = _validate_payload(prepared.item, prepared.directory)
+    names = tuple(path.name for path in current.files)
+    expected = tuple(path.name for path in prepared.files)
+    if names != expected or current.checksums != prepared.checksums or current.notes != prepared.notes:
+        raise ReleaseError("immutable payload snapshot changed after preparation")
 
 
 def _normalized_notes(value: str) -> str:
@@ -556,25 +585,30 @@ def _verify_asset_names(prepared: Prepared, assets: list[dict[str, Any]]) -> Non
     """Require the exact safe asset-name set before downloading anything."""
     names = [asset["name"] for asset in assets]
     expected = [path.name for path in prepared.files]
-    if any(not helpers.ASSET.fullmatch(name) for name in names) or len({name.casefold() for name in names}) != len(names):
-        raise ReleaseError("published asset names are unsafe or collide")
+    try:
+        validate_names(names)
+    except ReleaseError as error:
+        raise ReleaseError(f"published asset names are unsafe or collide: {error}") from error
     if set(names) != set(expected) or len(names) != len(expected):
         raise ReleaseError(f"published assets differ; missing={sorted(set(expected) - set(names))}, extra={sorted(set(names) - set(expected))}")
 
 
 def _verify_downloaded_bytes(repo: str, prepared: Prepared) -> None:
-    """Download into an empty temporary directory and compare every byte."""
+    """Fully revalidate downloaded bytes, then compare them with the snapshot."""
     item = prepared.item
     expected = [path.name for path in prepared.files]
     with tempfile.TemporaryDirectory(prefix="data-item-published-") as temporary:
         downloaded = Path(temporary)
         _download_release(repo, item.tag, downloaded)
         try:
-            remote_files = tuple(helpers.assets(downloaded))
-        except ValueError as error:
+            remote_files = flat_files(downloaded)
+        except ReleaseError as error:
             raise ReleaseError(f"downloaded release assets are invalid: {error}") from error
         if {path.name for path in remote_files} != set(expected) or len(remote_files) != len(expected):
             raise ReleaseError("downloaded release asset names differ from the API listing")
+        candidate = _validate_payload(item, downloaded)
+        if candidate.checksums != prepared.checksums or candidate.notes != prepared.notes:
+            raise ReleaseError("downloaded payload checks or notes differ from the snapshot")
         remote = {path.name: path for path in remote_files}
         for local in prepared.files:
             if not same_bytes(local, remote[local.name]):
@@ -601,32 +635,49 @@ def verify_release(repo: str, prepared: Prepared, release: dict[str, Any]) -> No
 
 def verify_existing(repo: str, prepared: Prepared) -> None:
     """Require an existing published release; absence is not a GitHub transport error."""
+    revalidate_snapshot(prepared)
     release = find_release(repo, prepared.item.tag)
     if release is None:
         raise ReleaseNotFound(f"release not found: {prepared.item.tag}")
     verify_release(repo, prepared, release)
 
 
-def _create_release(repo: str, prepared: Prepared, directory: Path) -> None:
+def _create_command(repo: str, prepared: Prepared, directory: Path) -> list[str]:
     item = prepared.item
     notes = directory / "notes.md"
     notes.write_text(prepared.notes, encoding="utf-8", newline="\n")
-    command = [
+    return [
         "gh", "release", "create", item.tag,
         *[str(path) for path in sorted(prepared.files, key=lambda path: path.name)],
         "--repo", repo, "--verify-tag", "--target", item.revision,
         "--title", item.tag, "--notes-file", str(notes),
     ]
+
+
+def _creation_failure(repo: str, prepared: Prepared, error: subprocess.CalledProcessError) -> GitHubError:
+    """Recheck a possibly partial publication read-only and preserve the create failure."""
+    creation = _github_failure("GitHub release creation", error)
     try:
-        subprocess.run(command, check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as error:
-        raise _github_failure("GitHub release creation", error) from error
+        release = find_release(repo, prepared.item.tag)
+        if release is None:
+            outcome = "release remains absent"
+        else:
+            revalidate_snapshot(prepared)
+            verify_release(repo, prepared, release)
+            outcome = "a complete release verified; operation remains failed"
+    except (
+        OSError, KeyError, TypeError, ValueError, tarfile.TarError, lzma.LZMAError,
+        subprocess.CalledProcessError, EOFError, zlib.error,
+    ) as verification_error:
+        outcome = f"verification failed: {verification_error}"
+    return GitHubError(f"{creation}; post-create recheck: {outcome}")
 
 
 def finalize(repo: str, prepared: Prepared, publish: bool) -> bool:
     """Verify an existing release, or explicitly create an absent one and verify it afterward."""
     if not helpers.REPO.fullmatch(repo):
         raise ReleaseError("repository must be OWNER/REPO")
+    revalidate_snapshot(prepared)
     item = prepared.item
     release = find_release(repo, item.tag)
     if release is not None:
@@ -634,13 +685,18 @@ def finalize(repo: str, prepared: Prepared, publish: bool) -> bool:
         return False
     if not publish:
         raise ReleaseNotFound(f"release not found: {item.tag}")
-    _remote_tag(repo, item.tag, item.revision)
-    raced = find_release(repo, item.tag)
-    if raced is not None:
-        verify_release(repo, prepared, raced)
-        return False
     with tempfile.TemporaryDirectory(prefix="data-item-create-") as temporary:
-        _create_release(repo, prepared, Path(temporary))
+        command = _create_command(repo, prepared, Path(temporary))
+        revalidate_snapshot(prepared)
+        raced = find_release(repo, item.tag)
+        if raced is not None:
+            verify_release(repo, prepared, raced)
+            return False
+        _remote_tag(repo, item.tag, item.revision)
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError as error:
+            raise _creation_failure(repo, prepared, error) from error
     verify_existing(repo, prepared)
     return True
 
