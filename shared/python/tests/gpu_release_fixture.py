@@ -29,6 +29,7 @@ FILES = {
     "linux-nvidia-x64": ("app.deb", "app.tar.gz", "app.AppImage"),
     "linux-amd-x64": ("app.deb", "app.tar.gz", "app.AppImage"),
     "windows-amd-x64": ("app.msi", "app.msix", "app-testcert.cer"),
+    "windows-nvidia-x64": ("app.msi", "app.msix", "app-testcert.cer"),
 }
 CONFIG: dict[str, Any] = {
     "schema_version": 1,
