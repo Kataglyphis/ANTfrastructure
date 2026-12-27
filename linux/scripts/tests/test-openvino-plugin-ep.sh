@@ -68,9 +68,7 @@ _cmk() { local -a _ca=(); append_cmake_cache_linker_args() { local -n _l="$1"; _
 t_assert_eq "-S /s -B /w/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DX=1 LINKER " "$(_cmk)"
 
 t_case "the installed plugin has only \$ORIGIN as run path, where the build tree's copy has an empty entry"
-t_needs cmake command -v cmake
-t_needs c++ command -v c++
-t_needs readelf command -v readelf
+for _tool in cmake c++ readelf; do t_needs "${_tool}" command -v "${_tool}"; done
 _ip="${_T}/installed"; mkdir -p "${_ip}/src/plugin" "${_ip}/ov"
 echo 'int ov() { return 1; }' > "${_ip}/ov.cc"; echo 'int ov(); int ep() { return ov(); }' > "${_ip}/src/plugin/ep.cc"
 c++ -shared -fPIC -o "${_ip}/ov/libov.so" "${_ip}/ov.cc"
