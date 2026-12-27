@@ -543,10 +543,6 @@
   "baseline": 2.02,
   "per_entry": 1.47
  },
- "bash linux/scripts/tests/test-cmake-format.sh": {
-  "baseline": 2.24,
-  "per_entry": 1.57
- },
  "bash linux/scripts/tests/test-cmake-fuzztest.sh": {
   "baseline": 1.72,
   "per_entry": 1.56

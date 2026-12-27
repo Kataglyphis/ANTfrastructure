@@ -11,7 +11,7 @@ Describe 'shared CMake uv project wiring' {
     It 'accepts both consumer entry points with slash or backslash paths' {
         Invoke-CmakeWiringFixture { param($gate, $file)
             foreach ($command in @('Invoke-CmakeFormatStep', 'Initialize-UvVenvPython')) {
-                foreach ($path in @('third_party/ANTfrastructure/quality/gersemi', 'third_party\ANTfrastructure\quality\gersemi', 'third_party/ANTfrastructure/quality/cmake-format')) {
+                foreach ($path in @('third_party/ANTfrastructure/quality/gersemi', 'third_party\ANTfrastructure\quality\gersemi')) {
                     $text = '$project = Join-Path $workspace ' + "'$path'`n" + $command + ' -WorkspacePath $workspace -UvProjectPath $project'
                     Set-Content -LiteralPath $file -Value $text
                     & $gate -ScriptPath $file -CommandName $command
@@ -43,6 +43,7 @@ Invoke-CmakeFormatStep -WorkspacePath $workspace -UvProjectPath $project
                 @{ Find = '-UvProjectPath $project'; Replace = ''; Error = 'UvProjectPath' },
                 @{ Find = '-UvProjectPath $project'; Replace = '-RequirementsPath $project'; Error = 'UvProjectPath' },
                 @{ Find = '-UvProjectPath $project'; Replace = '-UvProjectPath $project -RequirementsPath old'; Error = 'UvProjectPath' },
+                @{ Find = 'quality/gersemi'; Replace = 'quality/cmake-format'; Error = 'hub CMake formatter project' },
                 @{ Find = 'quality/gersemi'; Replace = 'linux/scripts/legacy.requirements.txt'; Error = 'hub CMake formatter project' },
                 @{ Find = 'Join-Path $workspace'; Replace = 'Join-Path $different'; Error = 'WorkspacePath' },
                 @{ Find = 'Join-Path $workspace'; Replace = 'Get-Item $workspace | Join-Path'; Error = 'one Join-Path command' },

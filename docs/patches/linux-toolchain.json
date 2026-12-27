@@ -352,33 +352,6 @@
   ]
  },
  {
-  "id": "47",
-  "group": "linux-toolchain",
-  "lane": "shared",
-  "repo": "cheshirekow/cmake_format",
-  "change": "vendored `re.Scanner` for Python 3.15",
-  "paths": [
-   "linux/scripts/lib/cmakelang-py315.py"
-  ],
-  "class": "workaround",
-  "importance": "cmake-format fails on Python 3.15",
-  "status": {
-   "state": "wont-file",
-   "refs": [
-    {
-     "ref": "cheshirekow/cmake_format#356",
-     "upstream": "closed"
-    }
-   ],
-   "note": "unmaintained; the same fix closed unmerged"
-  },
-  "retired_by": "n/a: goes with cmake-format, once every repository runs gersemi",
-  "next": "delete it with the old half of the CMake format gate",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
-  ]
- },
- {
   "id": "48",
   "group": "linux-toolchain",
   "lane": "linux",

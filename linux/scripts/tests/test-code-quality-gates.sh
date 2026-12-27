@@ -35,23 +35,16 @@ cmake_gate() {
   gate code_quality_gate_cmake_format
 }
 t_case "CMake files: gersemi checks them and never rewrites, also beside the old config or without any"
-for configs in '.gersemirc' '.gersemirc .cmake-format.yaml' ''; do
+for configs in '.gersemirc' '.cmake-format.yaml' ''; do
   # shellcheck disable=SC2086
   t_assert_ok cmake_gate ${configs}
   t_assert_contains "$(cat "${w}/calls")" " --check --warnings-as-errors --config .gersemirc -- ./CMakeLists.txt" "configs: ${configs}"
-  t_assert_no_grep "${w}/calls" "^cmake-format"
 done
-
-t_case "CMake files: a consumer with only .cmake-format.yaml keeps cmake-format"
-t_assert_ok cmake_gate .cmake-format.yaml
-t_assert_eq "cmake-format -c .cmake-format.yaml --check ./CMakeLists.txt" "$(cat "${w}/calls")"
 
 t_case "CMake files: drift names the config and the rewrite, and an empty walk fails"
 STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .gersemirc
 t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .gersemirc; rewrite them with code_quality_run_gersemi from ${LIB_DIR}/code-quality.sh."
 t_assert_eq "" "$(ls -A "${TMPDIR}")" "gersemi's cache must not stay behind, whatever the verdict"
-STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .cmake-format.yaml
-t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .cmake-format.yaml; rewrite them with code_quality_run_cmake_format from "
 CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails cmake_gate .gersemirc
 t_assert_contains "$(cat "${w}/out")" "No CMake file under Src: the CMake format gate would grade nothing."
 

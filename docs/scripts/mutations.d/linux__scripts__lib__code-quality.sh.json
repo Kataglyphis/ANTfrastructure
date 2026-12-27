@@ -1,14 +1,5 @@
 [
  {
-  "id": "lib.cmake-format-check-does-not-rewrite",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "    mode=(--check)",
-  "replace": "    mode=(-i)",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
-  "why": "--check must VERDICT on drift, not silently reformat it away: with -i the gate rewrites the offending file and exits 0, so formatting drift can never fail a build",
-  "timeout": 900
- },
- {
   "id": "lib.cmake-walk-covers-dot-cmake",
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' -o -name '*.cmake' ')')",
@@ -72,14 +63,6 @@
   "replace": "CODE_QUALITY_CMAKE_DEFAULT_EXCLUDES=(\n  '*/.pub-cache/*'\n)",
   "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
   "why": "the CMake walk's defaults must cover node_modules too, or a cmake-js addon's CMakeLists.txt fails the consumer's gate"
- },
- {
-  "id": "lib.cmake-format-py315-fix-runs",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "\"${venv_py}\" -I \"${_CQ_LIB_DIR}/cmakelang-py315.py\" || err",
-  "replace": ": \"${venv_py}\" || err",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
-  "why": "cmake-format 0.6.13 dies on Python 3.15's re.Scanner unless the bootstrap patches its lexer"
  },
  {
   "id": "lib.gersemi-check-does-not-rewrite",
@@ -201,19 +184,10 @@
  {
   "id": "lib.gersemi-is-never-built",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  [[ \"${tool}\" != gersemi ]] || { venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\"; } || return 1\n",
+  "find": "  { venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\"; } || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-gersemi.sh",
   "why": "outside the project's folder uv ignores no-build-package and compiles the sdist with whatever Rust the host has",
-  "timeout": 900
- },
- {
-  "id": "lib.cmake-format-install-stays-in-place",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  [[ \"${tool}\" != gersemi ]] || {",
-  "replace": "  {",
-  "test": "bash linux/scripts/tests/test-cmake-format.sh",
-  "why": "a consumer's relative TMPDIR, UV_CONFIG_FILE or UV_CACHE_DIR would point into the hub's folder",
   "timeout": 900
  },
  {
@@ -430,7 +404,7 @@
   "find": " '*/.claude/worktrees/*'\n",
   "replace": "\n",
   "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
-  "why": "an agent's git worktree under .claude/worktrees is another checkout; cmake-format graded its 11 files and failed the hub's preflight"
+  "why": "an agent's git worktree under .claude/worktrees is another checkout; the formatter graded its 11 files and failed the hub's preflight"
  },
  {
   "id": "lib.gate-clang-format-empty",
@@ -451,8 +425,8 @@
  {
   "id": "lib.gate-cmake-format-checks",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if ! \"${run}\" --check \"${files[@]}\"; then",
-  "replace": "  if ! \"${run}\" \"${files[@]}\"; then",
+  "find": "  if ! code_quality_run_gersemi --check \"${files[@]}\"; then",
+  "replace": "  if ! code_quality_run_gersemi \"${files[@]}\"; then",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "without --check it rewrites the CI checkout and stays green; 11 files drifted that way in BeschleunigerBallett"
  },
@@ -463,30 +437,6 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
   "why": "an exclude that swallows every file would leave the gate green over nothing"
- },
- {
-  "id": "lib.gate-cmake-format-legacy-consumer",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
-  "replace": "  if false; then",
-  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
-  "why": "a consumer takes the hub pin first and moves later; gersemi would fail its lane on the missing .gersemirc"
- },
- {
-  "id": "lib.gate-cmake-format-moved-consumer",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
-  "replace": "  if [[ -f \"${legacy}\" ]]; then",
-  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
-  "why": "a consumer that moved but still has its .cmake-format.yaml would be graded by the old tool"
- },
- {
-  "id": "lib.gate-cmake-format-missing-config",
-  "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  if [[ -f \"${legacy}\" && ! -f .gersemirc ]]; then",
-  "replace": "  if [[ ! -f .gersemirc ]]; then",
-  "test": "bash linux/scripts/tests/test-code-quality-gates.sh",
-  "why": "a tree that lost its .gersemirc would be graded by cmake-format's defaults instead of failing"
  },
  {
   "id": "lib.gate-absolute-units",

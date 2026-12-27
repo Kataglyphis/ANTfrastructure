@@ -29,9 +29,7 @@ and `iwyu_tool` run straight off `PATH`; a missing one surfaces as the shell's o
 The library provisions one tool, the CMake formatter: when the release that
 `quality/gersemi` locks is not on `PATH`, `uv` installs it into a venv at
 `CODE_QUALITY_VENV_DIR`, whose other packages stay. Missing uv, project files or a
-stale lock fail. A consumer that has not
-[moved](../shared/config/README.md#from-cmake-format-to-gersemi) gets cmake-format
-the same way.
+stale lock fail.
 
 ### clang-format
 
@@ -168,7 +166,6 @@ library leaves the caller's shell options alone.
 | `CODE_QUALITY_CMAKE_SEARCH_ROOT` | root of the CMake file walk | `.` |
 | `CODE_QUALITY_CMAKE_EXCLUDE_PATHS` | `find -not -path` globs for that walk, added to the built-in `CODE_QUALITY_UNTRACKED_EXCLUDES` | empty |
 | `CODE_QUALITY_UNTRACKED_EXCLUDES` | the dependency and output trees git never lists, skipped by the C/C++ and CMake walks | `*/node_modules/*` `*/.pub-cache/*` `*/.dart_tool/*` `*/.gradle/*` `*/.cxx/*` `*/.cargo/*` `*/flutter/ephemeral/*` |
-| `CODE_QUALITY_CMAKE_FORMAT_CONFIG` | cmake-format's config; the gate uses it where `.gersemirc` is missing | `.cmake-format.yaml` |
 | `CODE_QUALITY_CPP_FORMAT_EXTENSIONS` | extensions fed to clang-format | clang-tidy's, `h hh hpp hxx ipp inl` |
 | `CODE_QUALITY_CLANG_FORMAT_CANDIDATES` | clang-formats `code_quality_require_pinned_clang_format` tries before `PATH`'s | `/usr/local/llvm-target/bin/clang-format` |
 | `CODE_QUALITY_CLANG_TIDY_EXTENSIONS` | extensions fed to clang-tidy (TUs only) | `c cc cpp cxx ixx cppm ccm cxxm mpp mxx` |
@@ -194,7 +191,7 @@ Each prints its verdict and returns non-zero when it is red, also when it graded
 | Gate | Red on |
 |---|---|
 | `code_quality_gate_clang_format <root>...` | a file the pinned clang-format would change |
-| `code_quality_gate_cmake_format` | a CMake file [gersemi](#gersemi) would change, or cmake-format in a tree with `.cmake-format.yaml` and no `.gersemirc` |
+| `code_quality_gate_cmake_format` | a CMake file [gersemi](#gersemi) would change |
 | `code_quality_gate_clang_tidy <build-dir> <log> <root>...` | clang-tidy's own failure |
 | `code_quality_gate_iwyu <build-dir> <log> <root>...` | a unit IWYU could not read |
 | `code_quality_gate_scan_build <configure-preset> <target> <scan-tree> <report-dir>` | a finding, or a unit the analyzer could not parse |

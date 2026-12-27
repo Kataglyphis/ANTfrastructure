@@ -188,7 +188,7 @@ t_case "without a manifest the legacy --ignore list still works, and SKIPs are n
 _d="$(mktemp -d "${_work}/legacy.XXXXXX")"
 cp "${CANON_EXACT}" "${_d}/.clang-format"
 OUT="$(bash "${SYNC}" --repo-root "${_d}" --check \
-  --ignore .clang-tidy,.cmake-format.yaml,gcovr.cfg,.pre-commit-config.yaml 2>&1)"; rc=$?
+  --ignore .clang-tidy,gcovr.cfg,.pre-commit-config.yaml 2>&1)"; rc=$?
 t_assert_eq "0" "${rc}" "the four ignored names have no copy here; output was: ${OUT}"
 t_assert_contains "${OUT}" "no consumer manifest"
 t_assert_contains "${OUT}" "SKIP  .clang-tidy (project-owned override)" \

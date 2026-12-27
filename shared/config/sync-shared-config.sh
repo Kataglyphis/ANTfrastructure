@@ -8,7 +8,7 @@ set -euo pipefail
 _SSC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _SSC_REGISTRY="${_SSC_DIR}/shared-assets.manifest"
 _SSC_HUB_ROOT="$(cd "${_SSC_DIR}/../.." && pwd)"
-_SSC_LEGACY_NAMES=(.clang-format .clang-tidy .cmake-format.yaml gcovr.cfg .pre-commit-config.yaml)
+_SSC_LEGACY_NAMES=(.clang-format .clang-tidy gcovr.cfg .pre-commit-config.yaml)
 # bash 5.3 skips ANSI-C quoting for $'..' inside ${x%..} in an array assignment, so the CR lives here.
 _SSC_CR=$'\r'
 

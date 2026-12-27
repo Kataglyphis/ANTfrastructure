@@ -15,7 +15,6 @@ _tree() {
   mkdir -p "${TREE}/shared/config"
   cp "${REPO_ROOT}"/shared/config/.clang-format \
      "${REPO_ROOT}"/shared/config/.clang-tidy \
-     "${REPO_ROOT}"/shared/config/.cmake-format.yaml \
      "${REPO_ROOT}"/shared/config/.gersemirc \
      "${REPO_ROOT}"/shared/config/gcovr.cfg \
      "${REPO_ROOT}"/shared/config/.pre-commit-config.yaml \
@@ -37,7 +36,7 @@ t_assert_eq "0" "${rc}" "identical root copy must be in sync"
 t_assert_contains "${OUT}" "Shared config in sync." "the pass must be the script's verdict, not silence"
 t_assert_contains "${OUT}" "OK      .gersemirc" \
   "the one declared asset must be reported, or 'in sync' could be over nothing"
-for _n in .clang-format .clang-tidy .cmake-format.yaml gcovr.cfg .pre-commit-config.yaml; do
+for _n in .clang-format .clang-tidy gcovr.cfg .pre-commit-config.yaml; do
   t_assert_eq "" "$(printf '%s\n' "${OUT}" | grep -F -- "${_n}" || true)" \
     "${_n} is not declared here and must not be mentioned at all -- reporting it as MISSING is what made this gate unrunnable for three of four consumers"
 done

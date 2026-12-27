@@ -226,16 +226,6 @@ function Install-UvRequirements {
     $installArgs += @('-r', $RequirementsPath)
     Invoke-UvCommand -Arguments $installArgs `
         -CommandRunner $CommandRunner -LogInfo $LogInfo
-
-    # cmake-format 0.6.13 dies on 3.15's re.Scanner; the helper patches its lexer and is a no-op without it.
-    $compat = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\linux\scripts\lib\cmakelang-py315.py'))
-    if (-not (Test-Path -LiteralPath $compat -PathType Leaf)) { throw "the hub's $compat is missing: a broken checkout" }
-    if ($CommandRunner) {
-        & $CommandRunner $VenvPython @('-I', $compat)
-        return
-    }
-    & $VenvPython -I $compat
-    if ($LASTEXITCODE -ne 0) { throw "cmakelang-py315.py failed in ${VenvPython} with exit code $LASTEXITCODE" }
 }
 
 function Assert-UvLockedProject {

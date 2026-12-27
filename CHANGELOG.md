@@ -32,6 +32,7 @@
   clang-cl and pass their tests. cerbero builds its own `m4` (15). OpenCV keeps its CMake policy (WN4), which only warns.
 - The OpenVINO plugin ships from its own install rule, without the empty run path entry the packaging pass removed (entry 99).
 - The shared `.pre-commit-config.yaml` formats CMake files with gersemi.
+- cmake-format is gone from the hub: its locked project, its patched lexer (entry 47), its config and the gate's old branch.
 
 ## 2026-12-27 — Snapdragon's NPU for the family's programs
 

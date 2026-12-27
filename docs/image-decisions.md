@@ -103,8 +103,8 @@ These are recorded so nobody files them as gaps:
 - No `actionlint` (owner, 2026-11-03). `lint-workflows.sh` fetches the pinned binary and checks
   its SHA256, so an image copy would only serve offline checks.
 - No added `libgtk-4-dev` in the amd64 GPU images (owner, 2026-11-03, confirmed 2026-11-04). It pulls back the distro GTK
-  and GStreamer runtime that `drop_redundant_distro_gtk4` removes, and OxidANT's CLI links without
-  it on the published `:latest-rocm` and `:latest-nvidia` (amd64, 2026-11-04).
+  and GStreamer runtime that `drop_redundant_distro_gtk4` removes. OxidANT's CLI links without
+  it on the published rocm and nvidia images (amd64, 2026-11-04).
 - `gcc-mingw-w64-x86-64` and the `x86_64-pc-windows-gnu` Rust target in the **amd64** images (owner,
   2026-11-17, reversing 2026-11-03's no; CON239): OxidANT's push type-checks Windows on the GNU target, whose
   `ring` needs mingw's C. 24 of 43 OxidANT commits to Windows-lane paths had been built on Windows only about a
@@ -121,12 +121,11 @@ These are recorded so nobody files them as gaps:
 - The hub's own CI keeps the runner's Python: the preflight and mutation shards on `/usr/bin/python`,
   `stale-docs-check.yml`, `consumer-inventory.yml` and `sbom.yml` on `actions/setup-python` at
   `versions.env`'s X.Y, `llm-stack-serving.yml` on the runner's `python3` (owner, 2026-10-20: not the
-  image, whose pull would cost ~13 GB and ~10 min on every hub push; was CON125).
+  image, whose pull would cost ~13 GB and ~10 min on every hub push).
 - The exception: `develop-red.yml` runs on `actions/setup-python` at `versions.env`'s X.Y, a ~3 s
   download each run, not the image and not an `actions/github-script` port (owner, 2026-10-20).
-- gersemi formats the CMake files (owner, 2026-12-22). It replaces cmake-format, whose last release
-  needs `lib/cmakelang-py315.py`'s lexer patch on CPython 3.15. The patch and the old tool stay only
-  until every consumer has [moved](../shared/config/README.md#from-cmake-format-to-gersemi).
+- gersemi formats the CMake files (owner, 2026-12-22). It replaced cmake-format.
+  That tool had its last release in 2020 and does not run on CPython 3.15.
 - The CUDA arch set is `75;86;87;89;120`, with no PTX.
 - riscv64 is built for the RVA23 baseline.
 - amd64 is built for `x86-64-v3` with `generic` tuning (owner, 2026-11-12, CON264): CPUs without AVX2 are
