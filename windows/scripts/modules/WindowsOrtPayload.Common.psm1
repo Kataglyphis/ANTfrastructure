@@ -15,6 +15,9 @@ foreach ($sibling in 'WindowsOrtProvenance.Common', 'WindowsOnnx.Common') {
 $script:OrtRuntimeFiles = @('onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll')
 $script:OrtFamily = @('onnxruntime*.dll', 'DirectML.dll')
 $script:DnnlProvider = 'onnxruntime_providers_dnnl.dll'
+$script:QnnProvider = 'onnxruntime_providers_qnn.dll'
+# The Hexagon generations of Windows PCs whose NPU computes float models: V73 in Snapdragon X, V81 in X2.
+$script:QnnHexagon = @('73', '81')
 
 function Test-OrtFamilyName {
     <#
@@ -160,12 +163,39 @@ function Copy-ChainGenAiBeside {
         })
 }
 
+function Copy-ChainQnnBeside {
+    <#
+    .SYNOPSIS
+        Copies the chain's QNN plugin, what a Snapdragon's NPU needs of QAIRT, and their texts beside a staged chain ORT; returns the copies.
+    .DESCRIPTION
+        Call it after Copy-ChainOrtBeside, which clears every ORT-family DLL. A missing file throws before anything is copied.
+        QnnHtpPrepare.dll compiles a model for the NPU on the device. QNN looks for the Hexagon files beside QnnHtp.dll.
+    #>
+    param([Parameter(Mandatory)][string]$Destination, [string]$PluginRoot = $env:ORT_QNN_EP_ROOT)
+
+    if ([string]::IsNullOrWhiteSpace($PluginRoot)) { throw 'Copy-ChainQnnBeside: ORT_QNN_EP_ROOT names no chain QNN plugin' }
+    if (-not (Test-Path -LiteralPath (Join-Path $Destination 'onnxruntime.dll') -PathType Leaf)) {
+        throw "Copy-ChainQnnBeside: $Destination has no onnxruntime.dll; stage the chain ORT first"
+    }
+    $files = @($script:QnnProvider, 'QnnHtp.dll', 'QnnHtpPrepare.dll', 'QnnSystem.dll') + @(foreach ($v in $script:QnnHexagon) {
+            "QnnHtpV${v}Stub.dll"; "hexagon-v$v\unsigned\libQnnHtpV${v}Skel.so"; "hexagon-v$v\unsigned\libqnnhtpv$v.cat"
+        })
+    $texts = @('licenses\onnxruntime-qnn\LICENSE', 'licenses\onnxruntime-qnn\ThirdPartyNotices.txt', 'licenses\qairt\LICENSE.pdf')
+    $absent = @(@($files) + @($texts) | Where-Object { -not (Test-Path -LiteralPath (Join-Path $PluginRoot $_) -PathType Leaf) })
+    if ($absent) { throw "Copy-ChainQnnBeside: $PluginRoot has no $($absent -join ', ')" }
+    $copies = [ordered]@{}
+    foreach ($name in $files) { $copies[$name] = Join-Path $Destination (Split-Path -Leaf $name) }
+    foreach ($name in $texts) { $copies[$name] = Join-Path $Destination $name; $null = New-Item -ItemType Directory -Force (Split-Path $copies[$name]) }
+    foreach ($copy in $copies.GetEnumerator()) { Copy-Item -LiteralPath (Join-Path $PluginRoot $copy.Key) -Destination $copy.Value -Force }
+    return [string[]]@($copies.Values)
+}
+
 function Get-OrtPayloadFinding {
     <#
     .SYNOPSIS
         What G6 does not grade, one finding per line: MISSING onnxruntime.dll, STRAY ORT-family DLLs, CHANGED non-ORT bytes.
     .DESCRIPTION
-        The chain installs are ORT's prefix plus, when ONNX_GENAI_ROOT names one, the chain GenAI install.
+        The chain installs are ORT's prefix plus the GenAI install and the QNN plugin that ONNX_GENAI_ROOT and ORT_QNN_EP_ROOT name.
     #>
     [OutputType([string[]])]
     param([Parameter(Mandatory)][string]$OrtDirectory)
@@ -173,7 +203,8 @@ function Get-OrtPayloadFinding {
     $prefix = Get-OrtChainPrefix
     $genAi = @(if ($env:ONNX_GENAI_ROOT) { "$env:ONNX_GENAI_ROOT\lib", "$env:ONNX_GENAI_ROOT\bin" })
     $chain = @{}
-    foreach ($dir in @($genAi) + @("$prefix\lib", "$prefix\bin")) {
+    $qnn = @(if ($env:ORT_QNN_EP_ROOT) { "$env:ORT_QNN_EP_ROOT" })
+    foreach ($dir in @($genAi) + $qnn + @("$prefix\lib", "$prefix\bin")) {
         foreach ($f in (Get-OrtFamilyFile -Directory $dir)) { $chain[$f.Name] = $f.FullName }
     }
     $lines = [System.Collections.Generic.List[string]]::new()
@@ -181,7 +212,7 @@ function Get-OrtPayloadFinding {
         $lines.Add("MISSING $OrtDirectory\onnxruntime.dll: without it a client host loads System32's Windows ML build")
     }
     foreach ($file in (Get-OrtFamilyFile -Directory $OrtDirectory)) {
-        if (-not $chain.ContainsKey($file.Name)) { $lines.Add("STRAY $($file.FullName) is not a file of the chain ORT ($prefix) or GenAI install"); continue }
+        if (-not $chain.ContainsKey($file.Name)) { $lines.Add("STRAY $($file.FullName) is not a file of the chain ORT ($prefix), GenAI install or QNN plugin"); continue }
         # An ORT instance G6 grades byte for byte; DirectML.dll and GenAI's DLL it does not.
         if (Test-OrtInstanceName -Name $file.Name) { continue }
         $same = (Get-FileHash -LiteralPath $chain[$file.Name] -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
@@ -302,5 +333,5 @@ function New-OrtProvenPayload {
     }
 }
 
-Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Copy-ChainGenAiBeside, Get-OrtPayloadFinding,
+Export-ModuleMember -Function Test-OrtFamilyName, Get-OrtFamilyFile, Get-ChainOrtRuntimeFile, Copy-ChainOrtBeside, Copy-ChainGenAiBeside, Copy-ChainQnnBeside, Get-OrtPayloadFinding,
     Assert-ChainOrtTree, Test-ExeLoadsOrt, Test-PayloadLoadsOrt, New-OrtProvenPayload

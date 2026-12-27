@@ -6,7 +6,7 @@ mod policy;
 
 use policy::{
     lacks_cuda_kernel, plugin_library_path, PluginDevice, PluginLibrary, PluginRegistry,
-    RuntimeBinding, ALREADY_REGISTERED_ERROR, CUDA, CUDA_NO_KERNEL_ERRORS, MIGRAPHX, SPACEMIT,
+    RuntimeBinding, ALREADY_REGISTERED_ERROR, CUDA, CUDA_NO_KERNEL_ERRORS, MIGRAPHX, QNN, SPACEMIT,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -216,7 +216,7 @@ fn every_named_plugin_has_its_contract_row() {
     let root = PathBuf::from(std::env::var_os("ORT_PLUGIN_TEST_ROOT").unwrap());
     let contract = std::fs::read_to_string(root.join("plugins.tsv")).unwrap();
     let source = include_str!("../ort_plugin_eps.rs");
-    let named = [MIGRAPHX, CUDA, SPACEMIT];
+    let named = [MIGRAPHX, CUDA, SPACEMIT, QNN];
     assert_eq!(
         source.matches(": PluginLibrary = PluginLibrary {").count(),
         named.len()
