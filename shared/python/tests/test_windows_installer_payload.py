@@ -45,6 +45,14 @@ class WindowsInstallerPayloadTests(unittest.TestCase):
                     self.assertTrue(raises)
                 self.assertFalse(extracted.exists())
 
+    def test_a_flutter_apps_deepest_file_fits_windows_installer(self) -> None:
+        """OmniAccelerANT's MSI in the hand run's default folder, seen on 2026-12-27 at 268 characters."""
+        name = r"PFiles64\OmniAccelerANT AMD\data\flutter_assets\packages\font_awesome_flutter\lib\fonts\Font-Awesome-7-Brands-Regular-400.otf"
+        folder = r"C:\Users\tester\AppData\Local\gpu-receipts\OmniAccelerANT-52071528274-1-windows-amd-x64\try-1\evidence"
+        with payload.msix_payload(self.msix, self.root, floor=0, cushion=0) as root:
+            unpacked = root.parent.name
+        self.assertLess(len("\\".join((folder, unpacked, "msi", name))), 260)
+
     def test_rejects_unsafe_duplicate_and_unavailable_space(self) -> None:
         for index, names in enumerate((("../escape",), ("bin/A", "bin/a"), ("x:y",))):
             path = self.root / f"bad-{index}.msix"

@@ -34,6 +34,11 @@
 - `Install-PinnedSlang` reads version and hash from `versions.env` alone. An older image set only the version, and the
   download then failed its hash.
 
+## 2026-12-27 — An MSI unpacks in the card test's own folder
+
+- The card test of the Windows AMD package failed with error 1603 before it reached the card. A font lay at 268 characters, and
+  Windows Installer writes no path over 259. `windows_installer_payload.py` names its folder shorter, which saves 20.
+
 ## 2026-12-27 — A card test on Windows finds CUDA first
 
 - `gpu_hand_run.py` looks for CUDA on `PATH` before it downloads a Windows NVIDIA package, and names the missing library. Such a
