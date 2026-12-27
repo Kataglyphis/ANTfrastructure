@@ -3483,7 +3483,8 @@ list groups them, so one bump removes all of its patches. Build without them bef
 
 The release exists, so the bump is ours to make:
 
-- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. The bump is not enough: the shaders must use `[vk::invariant]` first.
+- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. Held at 2026.23.1: naga refuses the new WGSL
+  ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). The shaders must use `[vk::invariant]` too.
 
 Waiting for upstream:
 

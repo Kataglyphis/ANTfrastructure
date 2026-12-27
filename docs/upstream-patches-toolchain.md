@@ -167,6 +167,11 @@ the parent already chose survives
 because slangc could not emit the decoration. slang#15222 adds `[vk::invariant]`, released in 2026.24.2.
 Drop the pass when the consumers' shaders use the attribute.
 
+The pin stays at 2026.23.1. 2026.24.2 passes a uniform block to a helper as `ptr<uniform, …>`, and
+naga 30.0.2 refuses that (`InvalidArgumentPointerSpace`) in four of OxidANT's shaders: `cloud_march`,
+`fog_volume`, `forward` and `traced`. Before the pin moves, emit these files with the new slangc and
+validate them with the naga in OxidANT's lock.
+
 ## 45 and 46. TVM
 
 `05-frameworks/tvm.sh` edits TVM's `FindLLVM.cmake` twice and its version script once. FindLLVM
