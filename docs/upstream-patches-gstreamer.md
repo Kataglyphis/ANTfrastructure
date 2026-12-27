@@ -32,7 +32,6 @@ The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-regis
 | [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 prebuild stops: `glib-2.0` names two targets | not-filed; reproduced with 1.12.1, 1.13.0, 1.13.1 and master | n/a: no upstream fix yet | the owner reports it, as meson takes no AI-written text |
 | [55](#55-and-56-gst-plugins-rs-dependencies) | gstreamer/gst-plugins-rs | csound-sys `[0i8; 64usize]` made untyped | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize` | workaround | csound-sys fails where `char` is unsigned | not-filed; gst-plugins-rs locks csound-sys 0.1.2 | GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0 | MR bumping csound |
 | [56](#55-and-56-gst-plugins-rs-dependencies) | rust-skia/rust-skia | skia plugin off on riscv64 | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia` | workaround | rust-skia has no riscv64 prebuilt, and its source build passes a clang-only `--target` to GCC | wont-file; still so on master | n/a: nothing patched | optional issue |
-| [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
 | [18](#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream) | gstreamer/cerbero | soundtouch checksum re-pinned | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_soundtouch_codeberg_checksum` | workaround | the Android build fails the soundtouch checksum | fixed-upstream; [gstreamer/cerbero#587](https://gitlab.freedesktop.org/gstreamer/cerbero/-/issues/587) closed; not in 1.29.2 | GSTREAMER_VERSION past 1.29.2 | delete after the bump |
 | [57](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | spandsp fetched from the fdo mirror | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR` | workaround | spandsp's host redirects to an unrelated site | draft-ready | GSTREAMER_VERSION once the recipe names the mirror | the owner sends the patch in `linux/upstream/cerbero-spandsp-mirror` |
 
@@ -111,15 +110,6 @@ Measured on a K3 on 2026-12-25, `webrtcsink` with a 720p test picture at 30 pict
 Every viewer got all 30 pictures. A test picture with 0.5, 2 and 6 Mbit/s asked came out at 0.52, 2.0 and
 6.1 Mbit/s. A program needs access to `/dev/video8`, so its user belongs to the group `video`. Without
 access the encoder does not appear, and `webrtcsink` encodes in software.
-
-## 15. cerbero: dropping the `m4` build-tool dependency (local only)
-
-`linux/scripts/patches/cerbero/001-drop-m4-dependency.patch`, applied by
-`03-media/build/gstreamer/android/build-android-from-source.sh`, sets `deps = []` on the `autoconf`
-and `libtool` build-tool recipes. Do not file it. cerbero builds its own tools on purpose, so its
-output does not depend on the host. We drop the recipe because the image already has a suitable
-`m4`. The upstream ask, if any, is a feature: let a build tool come from the system above a version
-floor.
 
 ## 18. cerbero: the soundtouch tarball checksum is stale (fixed upstream)
 

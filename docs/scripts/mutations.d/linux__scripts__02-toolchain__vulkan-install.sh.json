@@ -8,7 +8,7 @@
   "why": "a failed verification must not install an older archive left at the download path"
  },
  {
-  "id": "vulkan-install.prereqs-cover-skip-deps",
+  "id": "vulkan.prereqs-cover-skip-deps",
   "target": "linux/scripts/02-toolchain/vulkan-install.sh",
   "find": " qt6-wayland-dev\n",
   "replace": "\n",

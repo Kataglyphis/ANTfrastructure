@@ -8,14 +8,6 @@
   "why": "ANDROID_GSTREAMER_PER_JOB_MB exists because that lane OOMs at the generic budget; dropping it at the call site silently restores the 2000 MB it was tuned away from"
  },
  {
-  "id": "lib.android-patch-dispatch",
-  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
-  "find": "    android_apply_patch cerbero/001-drop-m4-dependency.patch",
-  "replace": "    : cerbero/001-drop-m4-dependency.patch",
-  "test": "bash linux/scripts/tests/test-android-patch-dispatch.sh",
-  "why": "Cerbero patch dispatch must invoke the shared patch owner after both recipe guards pass."
- },
- {
   "id": "lib.host-python-android-profile",
   "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
   "find": "    host_python_path explicit",

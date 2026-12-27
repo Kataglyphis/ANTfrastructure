@@ -354,7 +354,7 @@ Switch-BuildPhase '4. source tarball'
     $tarballUrl = "https://github.com/gstreamer/gstreamer/archive/refs/tags/$GstVersion.tar.gz"
     $tarballPath = Join-Path $resolvedLogDir "gstreamer-$GstVersion.tar.gz"
     log "Downloading GStreamer source tarball from $tarballUrl ..."
-    # The wrap and libffi fetches below stay on cmd/curl: bulk extraction is a different per-item flow.
+    # The wrap fetches below stay on cmd/curl: bulk extraction is a different per-item flow.
     Invoke-DownloadWithRetry -Url $tarballUrl -DestinationPath $tarballPath -Description "GStreamer $GstVersion source tarball"
     log 'Tarball downloaded. Extracting...'
 
@@ -416,22 +416,12 @@ function Install-GstVpxWrap {
 function Initialize-GstWrapSources {
     param([string]$gstSrcDir, [string]$resolvedLogDir)
 Switch-BuildPhase '5. wrap prefetch + meson fixups'
-    # $libffiVer stays in this file: SourceBuild.PinParity finds the pin site by file name.
-    $libffiVer = if ($env:LIBFFI_MESON_VERSION) { $env:LIBFFI_MESON_VERSION } else { '3.2.9999.4' }
     $subprojDir = Join-Path $gstSrcDir 'subprojects'
     Install-GstVpxWrap -SubprojectDir $subprojDir
     # Before provisioning, which deletes the wraps it extracts; this is the manifest's source identity.
     $script:GstWrapInventory = Get-MesonWrapInventory -SubprojectDir $subprojDir
-    # The build ships the pinned port, not the release the bundled wrap names, and no hash is pinned for it.
-    if ($script:GstWrapInventory.ContainsKey('libffi')) {
-        $libffi = $script:GstWrapInventory['libffi']
-        $libffi.Revision = "meson-$libffiVer"
-        $libffi.Url = Get-GstLibffiArchiveUrl -Version $libffiVer
-        $libffi.Sha256 = ''
-    }
     # @(): the helper comma-wraps, but an empty result must still expose .Count.
-    $wrapFailures = @(Invoke-GstWrapProvisioning -SubprojectDir $subprojDir -TempDir $resolvedLogDir `
-        -LibffiVersion $libffiVer -Logger { param($m) log $m })
+    $wrapFailures = @(Invoke-GstWrapProvisioning -SubprojectDir $subprojDir -TempDir $resolvedLogDir -Logger { param($m) log $m })
 
     # Fail closed on any wrap loss: the helper's retries already absorbed transient blips.
     if ($wrapFailures.Count -gt 0) {

@@ -284,27 +284,6 @@
   ]
  },
  {
-  "id": "15",
-  "group": "linux-gstreamer",
-  "lane": "linux",
-  "repo": "gstreamer/cerbero",
-  "change": "`m4` build-tool dependency dropped",
-  "paths": [
-   "linux/scripts/patches/cerbero/001-drop-m4-dependency.patch"
-  ],
-  "class": "optimisation",
-  "importance": "nothing breaks; cerbero builds its own `m4`",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "keep",
-  "evidence": [
-   "docs/upstream-patches-gstreamer.md#15-cerbero-dropping-the-m4-build-tool-dependency-local-only"
-  ]
- },
- {
   "id": "18",
   "group": "linux-gstreamer",
   "lane": "linux",

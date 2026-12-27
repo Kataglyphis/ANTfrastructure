@@ -372,8 +372,8 @@
    ],
    "note": "unmaintained; the same fix closed unmerged"
   },
-  "retired_by": "n/a: upstream is unmaintained",
-  "next": "keep",
+  "retired_by": "n/a: goes with cmake-format, once every repository runs gersemi",
+  "next": "delete it with the old half of the CMake format gate",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

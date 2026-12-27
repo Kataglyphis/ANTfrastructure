@@ -52,17 +52,6 @@ resolve_host_python() {
     host_python_path explicit
 }
 
-patch_cerbero_system_m4_usage() {
-    local autoconf_recipe="recipes/build-tools/autoconf.recipe"
-    local libtool_recipe="recipes/build-tools/libtool.recipe"
-
-    [ -f "${autoconf_recipe}" ] || return 0
-    [ -f "${libtool_recipe}" ] || return 0
-
-    android_apply_patch cerbero/001-drop-m4-dependency.patch \
-      "$(pwd)" "Cerbero drop m4 dependency from autoconf/libtool recipes"
-}
-
 # <tag> <dead url prefix> <live url prefix>: the live host serves the byte-identical tarball, still guarded by the recipe's checksum.
 cerbero_redirect_source_host() {
     local tag="$1" dead="$2" live="$3" f patched=0
@@ -193,7 +182,6 @@ else
     cd cerbero
 fi
 
-patch_cerbero_system_m4_usage
 override_soundtouch_codeberg_checksum
 # SPANDSP-MIRROR: soft-switch.org now redirects to an unrelated site and serves HTML; GStreamer's mirror has the recipe's tarball.
 cerbero_redirect_source_host SPANDSP-MIRROR https://www.soft-switch.org/downloads/spandsp/ https://gstreamer.freedesktop.org/src/mirror/

@@ -252,11 +252,11 @@
   "class": "workaround",
   "importance": "VS 18's STL fails in C++11 mode",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": []
   },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "retired_by": "GSTREAMER_VERSION at the first release whose gst-plugins-bad asks for C++14 or later",
+  "next": "propose C++14 for opencv, dxva, decklink and aja to GStreamer",
   "evidence": [
    "docs/upstream-windows-media.md#gstreamergstreamer"
   ]
@@ -342,7 +342,7 @@
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "next": "keep: libffi's port 3.2.9999.5 still fails to link without it",
   "evidence": [
    "docs/upstream-windows-media.md#gstreamergstreamer",
    "docs/windows-build-matrix.md#libffis-type-exports"
@@ -479,27 +479,6 @@
   "next": "keep; drop `cpp_std` at meson 1.16",
   "evidence": [
    "docs/upstream-windows-media.md#wm22"
-  ]
- },
- {
-  "id": "WM23",
-  "group": "windows-meson-ports",
-  "lane": "windows",
-  "repo": "gstreamer/meson-ports/libffi",
-  "change": "the port tarball replaces the bundled wrap",
-  "paths": [
-   "windows/scripts/modules/WindowsMeson.Common.psm1::Get-GstLibffiArchiveUrl"
-  ],
-  "class": "policy",
-  "importance": "a libffi older than the wrap's; the wrap itself is a hashed archive in 1.29.2",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "test a build with the bundled wrap; else add a sha256 to the pin",
-  "evidence": [
-   "docs/upstream-windows-media.md#meson-subprojects-and-ports"
   ]
  },
  {

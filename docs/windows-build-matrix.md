@@ -990,7 +990,7 @@ while signals with none still worked. `ffi_prep_cif` in the image's `ffi-7.dll` 
 `FFI_BAD_TYPEDEF`, and the DLL's exported `ffi_type_*` descriptors were all zero:
 `ffi_type_sint32 size=0 align=0 type=0`.
 
-**Cause.** The libffi meson port (`LIBFFI_MESON_VERSION` 3.2.9999.4, and .5 alike) defines
+**Cause.** The libffi meson port (3.2.9999.5 too) defines
 `FFI_EXTERN` as a bare `__declspec(dllexport)` when it builds the DLL. Every libffi file that
 includes `ffi.h` therefore holds a tentative definition of each of the twelve types; only `types.c`
 holds the real, initialized ones. MSVC's `cl` turns tentative definitions into COMMON symbols and

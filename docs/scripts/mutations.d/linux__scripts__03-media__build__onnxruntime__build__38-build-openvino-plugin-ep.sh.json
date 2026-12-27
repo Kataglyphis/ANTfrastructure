@@ -32,7 +32,7 @@
   "why": "the plugin records the OpenVINO it was built against, read from that prefix, not a pin the stage never receives"
  },
  {
-  "id": "openvino-ep.ships-the-installed-module",
+  "id": "lib.openvino-ep-ships-the-installed-module",
   "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
   "find": "  plugin_ep_built_module \"$1/install\" \"$2\"",
   "replace": "  plugin_ep_built_module \"$1/build\" \"$2\"",
