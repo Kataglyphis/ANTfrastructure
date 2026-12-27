@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — A full C: no longer damages the WSL disk unnoticed
+
+- Linux and Windows chains start only with 100 GB free on C:, and `run-in-ci-image.sh` only with 50 GB. A build had filled the
+  drive, which turned the distro read-only and stopped WSL from starting. `FORCE_LOW_DISK=1` or `-MinFreeGb` overrides it.
+- `build-cross-chain.sh` starts `Repair-WslDisk.ps1 -Watch` on Windows by itself; `CROSS_HOST_DISK_WATCH=0` turns it off.
+- `Repair-WslDisk.ps1 -Rewrite` holds the scattered free room back, tries a refused write-back again, and stops at 74 % instead
+  of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
+
 ## 2026-12-27 — The disk cleanup survives a program that exits
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.

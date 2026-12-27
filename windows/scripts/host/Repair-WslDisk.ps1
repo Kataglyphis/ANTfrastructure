@@ -11,6 +11,9 @@ param(
     [Parameter(ParameterSetName = 'Compact', Mandatory)][switch]$Compact,
     # Compacts whenever the list fills up, beside a build, until WSL has been idle for a while.
     [Parameter(ParameterSetName = 'Watch', Mandatory)][switch]$Watch,
+    # Returns at once and leaves the watch in a hidden window; its log goes to -LogDir.
+    [Parameter(ParameterSetName = 'Watch')][switch]$Detach,
+    [Parameter(ParameterSetName = 'Watch')][string]$LogDir = (Join-Path $env:USERPROFILE 'claude-logs'),
     # Clears stale offsets that stop Windows from attaching the disk; WSL must be stopped. The old table is saved first.
     [Parameter(ParameterSetName = 'Table', Mandatory)][switch]$FixTable,
     [Parameter(ParameterSetName = 'Table', Mandatory)][string]$BackupPath,
@@ -18,7 +21,7 @@ param(
     [Parameter(ParameterSetName = 'Apply', Mandatory)][switch]$Apply,
     # Stops WSL and rewrites the most scattered regions of the disk; works while a compaction hangs, and needs no elevation.
     [Parameter(ParameterSetName = 'Rewrite', Mandatory)][switch]$Rewrite,
-    [Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 50,
+    [Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 74,
     # The default distro's vhdx; an elevated shell of another account must be told.
     [string]$VhdxPath = '',
     [Parameter(ParameterSetName = 'Install')][string]$ReaderSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
@@ -99,6 +102,28 @@ function Watch-VhdxList {
         if (& $Busy) { $idle = 0 } else { $idle++ }
         & $Sleep
     }
+}
+
+function Invoke-SingleWatch {
+    # Every chain start brings a watch along, and one per session is enough.
+    param([scriptblock]$Watch, [string]$Name = 'Local\KataWslDiskWatch')
+    $mutex = [Threading.Mutex]::new($false, $Name)
+    try {
+        # A killed watch leaves its mutex abandoned, which still hands it over.
+        $mine = try { $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+        if (-not $mine) { Write-Host 'Another watch already runs.'; return }
+        try { & $Watch } finally { $mutex.ReleaseMutex() }
+    } finally { $mutex.Dispose() }
+}
+
+function Start-DetachedWatch {
+    # Nobody may end the watch from outside: a killed compaction can hang for hours, so it runs apart and ends by itself.
+    param([string]$ScriptPath, [string]$Path, [string]$LogDir)
+    $null = New-Item -ItemType Directory -Force -Path $LogDir
+    $log = Join-Path $LogDir "wsl-disk-watch-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+    Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -WindowStyle Hidden -WorkingDirectory $LogDir -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$ScriptPath`"", '-Watch', '-VhdxPath', "`"$Path`"")
+    Write-Host "The watch over the piece list runs beside the build: $log"
 }
 
 function Test-WslBusy {
@@ -212,7 +237,10 @@ switch ($PSCmdlet.ParameterSetName) {
         if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
         Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."
     }
-    'Watch' { Watch-VhdxList -Path $VhdxPath }
+    'Watch' {
+        if ($Detach) { Start-DetachedWatch -ScriptPath $PSCommandPath -Path $VhdxPath -LogDir $LogDir; break }
+        Invoke-SingleWatch -Watch { Watch-VhdxList -Path $VhdxPath }
+    }
     'Compact' {
         Show-VhdxList -Label 'before' -Path $VhdxPath
         Compress-VhdxList -Path $VhdxPath

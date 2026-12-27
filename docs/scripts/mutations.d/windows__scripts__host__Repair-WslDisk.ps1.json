@@ -126,5 +126,21 @@
   "replace": "        & wsl.exe --shutdown\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a rewrite must never stop a running build"
+ },
+ {
+  "id": "host.wsl-watch-only-one",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (-not $mine) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "each chain start would add another watch, and their compactions collide"
+ },
+ {
+  "id": "host.wsl-watch-detached-hidden",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "'-Watch', '-VhdxPath'",
+  "replace": "'-Compact', '-VhdxPath'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "a single compaction does not watch over a build of hours"
  }
 ]

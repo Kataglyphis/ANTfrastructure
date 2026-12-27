@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Host storage policies use the orchestrator's stage selection and logging functions.
 
+# Owned here: the room a build needs on the Windows drive under WSL, 0 for no floor, and the watch over the disk file's piece list.
+: "${CROSS_HOST_MIN_FREE_GB:=100}"
+: "${CROSS_HOST_DISK_WATCH:=1}"
+
 _chain_recover_disk_pressure() {
   local bc_dir="$1" threshold="$2" completed_stage="$3"
       if [ "${free_gb}" -lt "${threshold}" ]; then
@@ -90,13 +94,33 @@ _chain_disk_check() {
   n="$(arch_list_to_words "${TARGET_ARCHES}" | wc -w)"; [ "${n}" -ge 1 ] || n=1
   need="$(_chain_preflight_total_gb "$(_chain_preflight_stage_gb "${n}")")"
   free="$(_disk_guard_free_gb "${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}")"
+  _disk_guard_host_floor "${CROSS_HOST_MIN_FREE_GB}" "a build beside other work" || return 3
   log "disk-check: ${free:-?}G free, ~${need}G needed for ${TARGET_ARCHES} from-stage ${FROM_STAGE}"
   # Unknown free space counts as none: the caller then waits instead of guessing.
   [ "${free:-0}" -ge "${need}" ] || return 3
 }
 
+# Starts the watch over the disk file's piece list on Windows; it ends by itself once WSL idles. See docs/wsl-disk-repair.md
+_chain_host_disk_watch() {
+  local pwsh script drive="${CROSS_HOST_DRIVE:-/mnt/c}"
+  [ "${CROSS_HOST_DISK_WATCH}" = "1" ] || return 0
+  if is_dry_run || [ -z "$(_disk_guard_host_free_gb)" ]; then return 0; fi
+  # A systemd unit's PATH has no Windows folders; the Store installs PowerShell per user.
+  for pwsh in "$(command -v pwsh.exe || true)" "${drive}/Program Files/PowerShell/7/pwsh.exe" "${drive}"/Users/*/AppData/Local/Microsoft/WindowsApps/pwsh.exe; do
+    if [ -n "${pwsh}" ] && { [ -e "${pwsh}" ] || [ -L "${pwsh}" ]; }; then break; fi
+  done
+  script="$(wslpath -w "${REPO_ROOT}/windows/scripts/host/Repair-WslDisk.ps1" 2>/dev/null || true)"
+  if [ -z "${script}" ] || ! (cd "${drive}" && timeout 120 "${pwsh}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${script}" -Watch -Detach) </dev/null; then
+    warn "the watch over the WSL disk's piece list did not start; run Repair-WslDisk.ps1 -Watch on Windows beside this build"
+  fi
+  return 0
+}
+
 _chain_disk_preflight() {
   [ "${DISK_PREFLIGHT:-1}" = "1" ] || return 0
+  if ! is_dry_run; then
+    _disk_guard_host_floor "${CROSS_HOST_MIN_FREE_GB}" "this build" || err "the Windows drive is too full for a build (floor: CROSS_HOST_MIN_FREE_GB)"
+  fi
   # The runtime stage also fills RUNTIME_CONTEXT_ROOT, so measure that filesystem too.
   local rt_root="${RUNTIME_CONTEXT_ROOT:-${XDG_CACHE_HOME:-${HOME:-/root}/.cache}/opencode/runtime-build-contexts}"
   local rt_free_gb

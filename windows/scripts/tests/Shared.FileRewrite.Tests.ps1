@@ -44,7 +44,7 @@ if ($IsWindows) {
     function Get-CombEntry { param($File) @(Get-FileRegionPlan -Path $File.Path -RegionBytes 16MB | Where-Object Offset -EQ 32MB)[0].Entries }
     function Invoke-TestRewrite {
         param($File, [scriptblock]$Enough = { $false }, [int]$Minutes = 5)
-        Invoke-FileRewrite -Path $File.Path -RegionBytes 16MB -Enough $Enough -Deadline (Get-Date).AddMinutes($Minutes)
+        Invoke-FileRewrite -Path $File.Path -RegionBytes 16MB -Enough $Enough -Deadline (Get-Date).AddMinutes($Minutes) -KeepBytes ([long]::MaxValue)
     }
 
     Describe 'WindowsFileRewrite keeps every byte and joins the pieces' {
@@ -56,6 +56,34 @@ if ($IsWindows) {
             Assert-True (Test-Whole $comb) 'every byte is the same'
             Assert-True ((Get-CombEntry $comb) -lt 20) "the comb still has $(Get-CombEntry $comb) entries"
             Assert-Equal 1 @(Get-ChildItem "$($comb.Path)*").Count
+        }
+
+        It 'tries a refused write-back again, but not a damaged copy' {
+            $module = Get-Module WindowsFileRewrite.Common
+            $tries = & $module {
+                $script:tried = 0; $script:refusals = 2; $script:kind = 'IO.IOException'
+                function Restore-FileRegion { param($Path, $Reserve) if ($script:tried++ -lt $script:refusals) { throw (New-Object $script:kind 'full list') } }
+                $script:tried = 0; Restore-FileRegionPatiently -Path 'x' 6>$null; $script:tried
+                $script:refusals = 9; $script:tried = 0; try { Restore-FileRegionPatiently -Path 'x' 6>$null } catch { $script:tried }
+                $script:kind = 'InvalidOperationException'; $script:tried = 0; try { Restore-FileRegionPatiently -Path 'x' 6>$null } catch { $script:tried }
+            }
+            Assert-Equal '3,3,1' ($tries -join ',')
+        }
+
+        It 'holds the freed room back before it writes a region, and lets go of it at the end' {
+            $file = New-ScatteredFile 'held.bin'
+            $module = Get-Module WindowsFileRewrite.Common
+            $asked = & $module {
+                param($File)
+                $script:asked = @()
+                function Open-FreeRoom { param($Reserve, $Bytes) $script:asked += "$($Bytes -gt 5GB) $(Split-Path $Reserve.Path -Leaf) $(Test-Path -LiteralPath $Reserve.Path)" }
+                $script:looks = 0
+                Invoke-FileRewrite -Path $File -RegionBytes 16MB -Enough { $script:looks++ -ge 1 } -Deadline (Get-Date).AddMinutes(5) -KeepBytes ([long]::MaxValue)
+                $script:asked
+            } $file.Path
+            Assert-Equal 'True held.bin.room True|True held.bin.room True' ($asked -join '|') 'once for the copy, once for the write-back'
+            Assert-True (Test-Whole $file)
+            Assert-True (-not (Test-Path -LiteralPath "$($file.Path).room")) 'the held room is free again'
         }
 
         It 'stops at the deadline before it touches anything' {

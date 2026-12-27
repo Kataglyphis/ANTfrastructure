@@ -55,7 +55,7 @@ Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
 }
 
 Describe 'Repair-WslDisk watches the list beside a build' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Watch-VhdxList', 'Compress-FullVhdxList', 'Get-VhdxVerdict'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Watch-VhdxList', 'Compress-FullVhdxList', 'Get-VhdxVerdict', 'Invoke-SingleWatch', 'Start-DetachedWatch'))
     $script:ListWarnPercent = 75
     function Get-VhdxListPercent { param($Path) $script:percent }
     function Compress-VhdxList { param($Path) $script:compactions++; $script:percent = 60 }
@@ -73,6 +73,28 @@ Describe 'Repair-WslDisk watches the list beside a build' {
         $busy = { $script:looks++; $script:looks -notin 2, 3, 5, 6, 7 }
         Watch-VhdxList -Path 'C:\a.vhdx' -Busy $busy -Sleep { if ($script:looks -gt 20) { throw 'endless' } } -IdleLooks 3
         Assert-Equal 7 $script:looks
+    }
+
+    It 'starts apart from the build that asked for it, and names its log' {
+        Set-Item -Path function:local:Start-Process -Value { param($FilePath, $WindowStyle, $WorkingDirectory, $RedirectStandardOutput, $RedirectStandardError, $ArgumentList) $script:started = $ArgumentList -join ' '; $script:log = $RedirectStandardOutput; $script:style = $WindowStyle }
+        $logs = Join-Path ([IO.Path]::GetTempPath()) "wsl-watch-$PID"
+        try { $said = Start-DetachedWatch -ScriptPath '\\wsl.localhost\U\my hub\R.ps1' -Path 'C:\my wsl\ext4.vhdx' -LogDir $logs 6>&1 } finally { [IO.Directory]::Delete($logs) }
+        Assert-Match '-File "\\\\wsl.localhost\\U\\my hub\\R.ps1" -Watch -VhdxPath "C:\\my wsl\\ext4.vhdx"$' $script:started
+        Assert-Equal 'Hidden' $script:style
+        Assert-True ("$said".EndsWith($script:log)) 'the caller learns where the log is'
+    }
+
+    It 'runs once at a time, and again after the first one ended' {
+        $name = "Local\KataWslDiskWatchTest$PID"
+        $script:watched = 0
+        # A mutex belongs to its thread, so the other watch needs one of its own.
+        $other = Start-ThreadJob { $m = [Threading.Mutex]::new($true, $using:name); 'held'; Start-Sleep -Seconds 60; $m.Dispose() }
+        while (-not (Receive-Job $other -Keep)) { Start-Sleep -Milliseconds 50 }
+        try { $said = Invoke-SingleWatch -Name $name -Watch { $script:watched++ } 6>&1 } finally { Remove-Job $other -Force }
+        Assert-Equal 0 $script:watched
+        Assert-Match 'already runs' "$said"
+        foreach ($i in 1, 2) { Invoke-SingleWatch -Name $name -Watch { $script:watched++ } }
+        Assert-Equal 2 $script:watched
     }
 }
 

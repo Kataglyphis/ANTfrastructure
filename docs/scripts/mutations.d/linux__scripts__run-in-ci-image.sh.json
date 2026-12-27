@@ -582,5 +582,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
   "why": "with HOME=/tmp/home git writes no config, so a checkout of another owner is refused as dubious"
+ },
+ {
+  "id": "lib.ci-image-host-floor",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "\"this container run\" || exit 3",
+  "replace": "\"this container run\" || :",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
+  "why": "a container build can fill the Windows drive as well as a chain"
  }
 ]
