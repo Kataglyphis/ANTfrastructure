@@ -122,7 +122,7 @@
  {
   "id": "lint-gates.readme-badges-table-gate-grades-block",
   "target": "linux/scripts/verify_readme_badges.py",
-  "find": "    if MARKER in text:\n",
+  "find": "    if generated:\n",
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k gate",
   "why": "a marked block is held to the generator by the readme-badges gate"
@@ -134,5 +134,13 @@
   "replace": "        return []",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k gate",
   "why": "a block the generator cannot write fails the gate instead of passing"
+ },
+ {
+  "id": "lint-gates.readme-badges-generated-set-is-enough",
+  "target": "linux/scripts/verify_readme_badges.py",
+  "find": "    for name in [] if generated else files:",
+  "replace": "    for name in files:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k gate",
+  "why": "the generated block shows the family's set, not every workflow"
  }
 ]
