@@ -17,7 +17,8 @@ float32. Every operator ran on the NPU, and the two cats of the test picture cam
 
 | Device | One picture |
 |---|---|
-| CPU | 165 ms |
+| CPU, program started on the desktop | 34 ms |
+| CPU, program started over SSH | 152 ms |
 | Graphics unit, DirectML | 54 ms |
 | NPU, no options | 68 ms |
 | NPU, `htp_performance_mode=burst` | 21 ms, and half a CPU core |
