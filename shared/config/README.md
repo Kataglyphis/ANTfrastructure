@@ -169,34 +169,31 @@ its ruff file.
   strategies; forcing either on the other would weaken it.
 - `gcovr.cfg` — coverage excludes follow the directory layout.
 - `.pre-commit-config.yaml` — it runs an extra `clang-tidy` hook on commit,
-  and its CMake format hook predates the canonical one (2026-09-06, which
-  also covers `CMakeLists.txt` — the model's `files:` regex stopped at
-  `\.cmake$`). Which hooks a project runs locally is a workflow choice.
+  and its CMake format hook is older than the canonical one. Which hooks a
+  project runs locally is a workflow choice.
 
 Its `.clang-format` is NOT an override: it was ahead of canonical, and canonical
 was corrected to match (below).
 
 ## The 2026-08-11 correction: canonical was the stale copy
 
-Three canonical files were wrong for **every** C++ consumer, and the drift
-report had been reading as "AccelerANTgine deviates" when it was in fact
-"AccelerANTgine is ahead":
+Three canonical files were wrong for every C++ consumer. The drift report
+said that AccelerANTgine deviates. In fact it was ahead:
 
 - `Standard: c++20` while BeschleunigerBallett sets `CMAKE_CXX_STANDARD 23`.
 - `.pre-commit-config.yaml`'s clang-format `files:` regex omitted `.ixx`, so
-  BeschleunigerBallett's **63 module interface units were never formatted**.
+  BeschleunigerBallett's 63 module interface units were never formatted.
 - `misc-include-cleaner` left enabled, which is noise on module-using code.
 
-All three fixed here and written out to the consumers. The lesson for anyone
-reading a `-Check` failure: confirm which side is actually right before running
-`-Write`.
+All three are fixed here and in the consumers. When `-Check` fails, first find
+out which side is right. Then run `-Write`.
 
 ## `ReflowComments: Never` (2026-10-12)
 
 The family rule is one-line comments (AGENTS.md § *Comments: one line, only the
 why*), and `linux/scripts/verify_comment_size.py` enforces it. With
-`ReflowComments: true` at `ColumnLimit: 120`, clang-format split any one-line
-comment longer than 120 columns into two lines, which that gate then rejects. The
+`ReflowComments: true`, clang-format split any comment longer than 120 columns
+into two lines. That gate then rejects them. The
 OmniAccelerANT plugin sweep hit it in `linux/runtime_paths.cc`. With `Never`,
 clang-format leaves comment text as written, so a long comment stays one line and
 the fix is to shorten it.

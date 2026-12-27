@@ -184,7 +184,7 @@
  {
   "id": "lib.gersemi-is-never-built",
   "target": "linux/scripts/lib/code-quality.sh",
-  "find": "  [[ \"${tool}\" != gersemi ]] || { venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\"; } || return 1\n",
+  "find": "  { venv_dir=\"$(cd \"${venv_dir}\" && pwd)\" && cd \"${_CQ_QUALITY}/${tool}\"; } || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-gersemi.sh",
   "why": "outside the project's folder uv ignores no-build-package and compiles the sdist with whatever Rust the host has",
