@@ -60,7 +60,7 @@
   "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
   "find": "(skel\\.so|\\.cat)$'",
   "replace": "(\\.cat)$'",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Common.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
   "why": "a packed program would ship an NPU without its code"
  }
 ]

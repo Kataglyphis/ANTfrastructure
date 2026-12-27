@@ -38,6 +38,13 @@ Describe 'WindowsOrtPayload.Common: the QNN plugin' {
         }
     }
 
+    It 'names the NPU code of a program folder, which is no DLL' {
+        Invoke-QnnCase { param($c)
+            $null = Copy-ChainQnnBeside -Destination $c.Out -PluginRoot $c.Root
+            Assert-Equal 'libqnnhtpv73.cat,libQnnHtpV73Skel.so,libqnnhtpv81.cat,libQnnHtpV81Skel.so' ((Get-QnnHexagonFile -Directory $c.Out | Sort-Object Name | ForEach-Object Name) -join ',')
+        }
+    }
+
     It 'refuses a missing root, a destination without ONNX Runtime, and an incomplete root before it copies' {
         Invoke-QnnCase { param($c)
             Assert-Throws { Copy-ChainQnnBeside -Destination $c.Out -PluginRoot '' } -MessagePattern 'names no chain QNN plugin'
