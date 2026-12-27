@@ -165,11 +165,11 @@
   "class": "workaround",
   "importance": "carotene misses `M_PI`",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": []
   },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
+  "retired_by": "OPENCV_VERSION at the first release whose carotene defines M_PI on Windows arm64",
+  "next": "propose the define for carotene to OpenCV",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
   ]

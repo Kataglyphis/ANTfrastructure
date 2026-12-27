@@ -122,7 +122,7 @@
    "refs": [],
    "note": "the official wheel has only $ORIGIN"
   },
-  "retired_by": "n/a: CMake ends each build-tree run path with an empty entry, and we copy plugins from the build tree",
+  "retired_by": "n/a: our own pass, gone after the first image build where it rewrites 0 libraries",
   "next": "drop the pass once an image build logs that it rewrote 0 libraries",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
