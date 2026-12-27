@@ -34,6 +34,12 @@
 - The shared `.pre-commit-config.yaml` formats CMake files with gersemi.
 - cmake-format is gone from the hub: its locked project, its patched lexer (entry 47), its config and the gate's old branch.
 
+## 2026-12-27 — Snapdragon's NPU for the family's programs
+
+- `ort-plugins.json` and the Rust helper name Qualcomm's plugin. `Copy-ChainQnnBeside` puts it into a Windows arm64 package, with
+  the NPU files of Snapdragon X and X2 and their licences; `Get-OrtPayloadFinding` knows it as a chain file.
+- First run on a real NPU, a Snapdragon X: the detector needs 22 ms a picture there, 165 ms on the CPU and 54 ms on DirectML.
+
 ## 2026-12-27 — A crash in Microsoft's software renderer gets one more run
 
 - `Invoke-StagedTests.ps1` runs a test binary once more when Windows names a module of its `rerun_on_fault` list as the

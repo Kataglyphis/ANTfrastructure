@@ -70,5 +70,13 @@
   "replace": "\"already registered\"",
   "test": "bash linux/scripts/tests/test-ort-plugin-registration.sh",
   "why": "The Python helper's text for a taken name is the contract's."
+ },
+ {
+  "id": "lib.ort-plugins-qnn-module",
+  "target": "shared/contracts/ort-plugins.json",
+  "find": "\"windows\": \"onnxruntime_providers_qnn.dll\"",
+  "replace": "\"windows\": \"onnxruntime_qnn.dll\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh policy",
+  "why": "The Rust binding's file name is the contract's."
  }
 ]

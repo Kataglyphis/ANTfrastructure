@@ -2065,8 +2065,8 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       **Windows in source 2026-11-08:** amd64 and arm64 build the same fork in the ORT RUN (`Build-OrtQnnEpFromSource.ps1`,
       `-Donnxruntime_ORT_HOME` over the chain DLLs), ship `C:\runtime\lib\onnxruntime-ep-qnn` with `ORT_QNN_EP_ROOT`, drop
       the in-tree EP from ORT and GenAI, and gate it (foreign-core and export checks, census root and reference dir,
-      smoke file contract; [windows-cross-builds.md](docs/windows-cross-builds.md#the-qnn-plugin-ep)). Proven when a
-      Windows chain builds it and `:winarm64` republishes; a Snapdragon run of a registered session is still open.
+      smoke file contract; [windows-cross-builds.md](docs/windows-cross-builds.md#the-qnn-plugin-ep)). `:winarm64` ships it
+      since 2026-12-15, and on 2026-12-27 its detector session ran on a Snapdragon X's NPU. Left: the consumers.
 
 - [ ] **CON233 — move every EP with a plugin to it, CUDA and TensorRT included** [L, ★★].
   - The LLVM/FT source descendant `a4741df7` retains the original historical GPU-profile hashes and validates the later package fixture; targeted20/all26/normal2 pass, and its complete6573/all42 source run remains open. The separate GNU_UNIQUE compiler-planning profile checks this exact lineage, compiler6 reference fingerprints, all seven input deltas and unchanged GNU closure. New and earlier profile controls and actual mutations pass; HOST qualification, actual compiler/SDK/descendant rebuilds, all lanes/full FINAL/Rust-first finished GPU and complete licences remain required.

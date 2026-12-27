@@ -1549,7 +1549,7 @@ The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with th
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
-consumer is BACKLOG CON232; nothing in the fleet has run QNN on a Linux device yet.
+consumer is BACKLOG CON232; [its use and speed](qnn-windows.md); no Linux device ran it.
 
 ## Intel's plugin OpenVINO EP
 
