@@ -1,0 +1,70 @@
+# Publish caller-labelled Shields endpoints to a Pages branch on the caller's default branch only.
+name: Lane badges · publish (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      labels:
+        description: JSON object mapping each lane ID to its nonempty Shields label.
+        type: string
+        required: true
+      results:
+        description: The calling badges job's `toJSON(needs)`, with one result for every labeled lane.
+        type: string
+        required: true
+      pages-branch:
+        description: Branch that holds the README's `badges/<lane>.json` endpoint files.
+        type: string
+        default: gh-pages
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish lane badges
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: lane-badges-${{ github.repository }}-${{ inputs.pages-branch }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out gh-pages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.pages-branch }}
+          path: pages
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Write lane badges
+        id: badges
+        uses: Kataglyphis/ANTfrastructure/.github/actions/publish-lane-badges@develop
+        with:
+          labels: ${{ inputs.labels }}
+          results: ${{ inputs.results }}
+          pages-dir: pages
+
+      - name: Commit and push the badges
+        working-directory: pages
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          WRITTEN: ${{ steps.badges.outputs.written }}
+          PAGES_BRANCH: ${{ inputs.pages-branch }}
+        run: |
+          set -euo pipefail
+          if [ "${WRITTEN}" = 0 ]; then
+            echo "no lane ran; the badges stay"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- badges
+          if git diff --cached --quiet; then
+            echo "the badges are unchanged"
+            exit 0
+          fi
+          git commit -q -m "badges: lane results from run ${GITHUB_RUN_ID}"
+          git push -q origin "${PAGES_BRANCH}"
