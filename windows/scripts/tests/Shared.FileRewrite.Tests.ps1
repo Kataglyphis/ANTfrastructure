@@ -124,6 +124,17 @@ if ($IsWindows) {
             }
         }
 
+        It 'gives back the named ranges only, and counts what they held' {
+            $file = New-ScatteredFile 'given.bin'
+            $before = [IO.File]::ReadAllBytes($file.Path)
+            $held = Clear-FileRange -Path $file.Path -Range @([pscustomobject]@{ Offset = 1MB; Length = 2MB }, [pscustomobject]@{ Offset = 16MB; Length = 1MB }, [pscustomobject]@{ Offset = 80MB; Length = 1MB })
+            Assert-Equal 2MB $held 'a hole holds nothing, and a range past the end is skipped'
+            $after = [IO.File]::ReadAllBytes($file.Path)
+            [Array]::Clear($before, 1MB, 2MB)
+            Assert-True ([Linq.Enumerable]::SequenceEqual([byte[]]$before, [byte[]]$after)) 'every other byte is the same'
+            Assert-Equal 0 (Clear-FileRange -Path $file.Path -Range @([pscustomobject]@{ Offset = 1MB; Length = 2MB }))
+        }
+
         It 'skips a region without data' {
             $empty = New-ScatteredFile 'empty.bin'
             Assert-Equal $false (Save-FileRegion -Path $empty.Path -Offset 16MB -Length 16MB)

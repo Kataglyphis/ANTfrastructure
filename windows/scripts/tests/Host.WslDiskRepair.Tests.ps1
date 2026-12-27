@@ -22,6 +22,21 @@ Describe 'Repair-WslDisk builds one fixed defrag command' {
     }
 }
 
+Describe 'Repair-WslDisk knows a rewrite that was cut short' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Assert-VhdxReady'))
+    function Assert-VhdxPath { param($Path) }
+    $script:readyDisk = Join-Path ([IO.Path]::GetTempPath()) "ready-$PID.vhdx"
+
+    It 'lets only the modes that can finish it go on' {
+        Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode Report } -MessagePattern 'Not found'
+        [IO.File]::WriteAllText("$($script:readyDisk).rewriting", 'x')
+        try {
+            foreach ($mode in 'Rewrite', 'Maintain') { Assert-VhdxReady -Path $script:readyDisk -Mode $mode }
+            foreach ($mode in 'Report', 'Compact', 'Watch', 'Table') { Assert-Throws { Assert-VhdxReady -Path $script:readyDisk -Mode $mode } -MessagePattern 'cut short' }
+        } finally { [IO.File]::Delete("$($script:readyDisk).rewriting") }
+    }
+}
+
 Describe 'Repair-WslDisk grades the piece list, not the number of pieces' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Get-VhdxListPercent', 'Get-VhdxVerdict', 'Compress-VhdxList'))
     $script:ListLimit = 0x40000; $script:ListWarnPercent = 75
@@ -173,7 +188,7 @@ Describe 'Repair-WslDisk reads the installed task and its result' {
 }
 
 Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Stop-IdleWsl', 'Use-HeldDisk', 'Invoke-WslDiskRewrite', 'Move-ReleasedFile'))
     $script:rewriteDisk = Join-Path ([IO.Path]::GetTempPath()) "rewrite-$PID.vhdx"
     function Reset-RewriteDisk {
         foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
@@ -249,4 +264,53 @@ Describe 'Repair-WslDisk rewrites the disk under a name WSL cannot attach' {
     }
 
     foreach ($name in $script:rewriteDisk, "$($script:rewriteDisk).rewriting") { [IO.File]::Delete($name) }
+}
+
+Describe 'Repair-WslDisk -Maintain does everything that is due, in turn' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:repairScript -FunctionName @('Invoke-WslDiskMaintenance', 'Clear-FreedBlock', 'Repair-WslFilesystem', 'Get-VhdxVerdict'))
+    $script:ListWarnPercent = 75
+    $script:maintainDir = Join-Path ([IO.Path]::GetTempPath()) "wsl-maintain-$PID"
+    function Use-HeldDisk { param($Path, $Body) & $Body "$Path.held" }
+    function Repair-VhdxBlockTable { param($Path, $BackupPath) $script:steps += "table $(Split-Path $Path -Leaf)"; 1..$script:stale | Where-Object { $_ -le $script:stale -and $script:stale } }
+    function Get-VhdxFreedRange { param($Path) 'freed' }
+    function Clear-FileRange { param($Path, $Range) $script:steps += "clear $Range"; 2GB }
+    function Get-VhdxListPercent { param($Path) $script:percent }
+    function Invoke-WslDiskRewrite { param($Path, $TargetPercent, $BudgetMinutes) $script:steps += "rewrite $TargetPercent" }
+    function Show-VhdxList { param($Label, $Path) }
+    function wsl.exe { $script:steps += "wsl $args"; $global:LASTEXITCODE = 0 }
+    function Invoke-WslRoot { param($Script, $Argument) $script:steps += "check $Argument".Trim(); $answer, $script:answers = $script:answers; $answer }
+    function Invoke-TestMaintenance {
+        param([int[]]$Answer, [int]$Percent = 60, [int]$Stale = 0)
+        $script:steps = @(); $script:answers = $Answer; $script:percent = $Percent; $script:stale = $Stale
+        $script:said = Invoke-WslDiskMaintenance -Path (Join-Path $script:maintainDir 'a.vhdx') -TargetPercent 74 -BudgetMinutes 1 -BackupDir $script:maintainDir -CheckScript 'c.sh' 6>&1
+    }
+    $trim = 'wsl -u root --cd / -- fstrim -v /'
+
+    It 'leaves a sound disk alone but for the freed room' {
+        Invoke-TestMaintenance -Answer 0
+        Assert-Equal "table a.vhdx.held|check|clear freed|$trim" ($script:steps -join '|')
+        Assert-Match '2[.,]0 GB of blocks' "$script:said"
+    }
+
+    It 'mends recorded errors before it touches the file, and a full list last' {
+        Invoke-TestMaintenance -Answer 3, 0, 0 -Percent 80 -Stale 2
+        Assert-Equal "table a.vhdx.held|check|check --repair|wsl --shutdown|check|clear freed|rewrite 74|$trim" ($script:steps -join '|')
+        Assert-Match 'Cleared 2 stale entries' "$script:said"
+    }
+
+    It 'stops when the file system is worse than a safe repair, or was not checked at all' {
+        Assert-Throws { Invoke-TestMaintenance -Answer 3, 4 } -MessagePattern 'more than it may mend'
+        Assert-Equal 'wsl --shutdown' $script:steps[-1]
+        Assert-Throws { Invoke-TestMaintenance -Answer 1 } -MessagePattern 'could not run'
+        Assert-Throws { Invoke-TestMaintenance -Answer 3, 0, 3 } -MessagePattern 'still records errors'
+        Assert-True ('clear freed' -notin $script:steps) 'nothing is freed on a damaged file system'
+    }
+
+    It 'ends a rewrite that was cut short first' {
+        [IO.File]::WriteAllText((Join-Path $script:maintainDir 'a.vhdx.rewriting'), 'x')
+        Invoke-TestMaintenance -Answer 0
+        Assert-Equal 'rewrite 74' $script:steps[0]
+    }
+
+    [IO.Directory]::Delete($script:maintainDir, $true)
 }

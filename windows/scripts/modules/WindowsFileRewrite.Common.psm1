@@ -106,6 +106,22 @@ function Get-RewriteRange {
     return [pscustomobject]@{ Offset = $offset.ToArray(); Length = $length.ToArray(); Saved = $saved; Bytes = $bytes }
 }
 
+function Clear-FileRange {
+    # Gives the room of these ranges back to the drive and returns how many bytes they held; they read as zeros afterwards.
+    param([string]$Path, [object[]]$Range)
+    $file = [KataFileRegion]::Open($Path, 'Open')
+    try {
+        $held = 0L
+        foreach ($one in $Range) {
+            $used = [KataFileRegion]::AllocatedRanges($file, $one.Offset, $one.Length)
+            if ($used.Count -eq 0) { continue }
+            for ($i = 1; $i -lt $used.Count; $i += 2) { $held += $used[$i] }
+            [KataFileRegion]::Release($file, $one.Offset, $one.Length)
+        }
+        return $held
+    } finally { $file.Dispose() }
+}
+
 function Get-FilePieceLine {
     param([string]$Path)
     $lines = @(& fsutil.exe file queryextents $Path 2>&1)
@@ -215,4 +231,4 @@ function Invoke-FileRewrite {
     } finally { Remove-FreeRoomReserve -Path $reserve.Path }
 }
 
-Export-ModuleMember -Function Get-RewriteRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite
+Export-ModuleMember -Function Get-RewriteRange, Clear-FileRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite

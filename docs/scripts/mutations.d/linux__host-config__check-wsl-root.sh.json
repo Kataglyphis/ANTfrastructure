@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.wsl-root-writable-not-repaired",
+  "target": "linux/host-config/check-wsl-root.sh",
+  "find": "if ! root_read_only; then echo",
+  "replace": "if false; then echo",
+  "test": "bash linux/scripts/tests/test-check-wsl-root.sh",
+  "why": "repairing a file system that is written to destroys it"
+ },
+ {
+  "id": "lib.wsl-root-safe-repair-only",
+  "target": "linux/host-config/check-wsl-root.sh",
+  "find": "e2fsck\" -f -p",
+  "replace": "e2fsck\" -f -y",
+  "test": "bash linux/scripts/tests/test-check-wsl-root.sh",
+  "why": "-y accepts every loss without anyone deciding it"
+ },
+ {
+  "id": "lib.wsl-root-reports-by-default",
+  "target": "linux/host-config/check-wsl-root.sh",
+  "find": "[ \"${REPAIR}\" = 1 ] || exit 3",
+  "replace": "[ \"${REPAIR}\" = 1 ] || :",
+  "test": "bash linux/scripts/tests/test-check-wsl-root.sh",
+  "why": "a report must change nothing"
+ }
+]

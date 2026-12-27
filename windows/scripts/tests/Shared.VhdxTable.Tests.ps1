@@ -71,4 +71,15 @@ Describe 'WindowsVhdxTable clears only offsets of blocks without data' {
     }
 }
 
+Describe 'WindowsVhdxTable names the room of freed blocks' {
+    It 'joins neighbours and leaves out live, shared, offset-less and header blocks' {
+        $path = New-TestVhdx -Name 'freed.vhdx' -Entry @(0x900003, 0x800003, 0xA00002, 0xC00006, 0xC00003, 0xE00003, 0x3, 0x100003, 0xD00007)
+        Assert-Equal '8:3,14:1' ((Get-VhdxFreedRange -Path $path | ForEach-Object { "$($_.Offset / 1MB):$($_.Length / 1MB)" }) -join ',')
+    }
+
+    It 'finds nothing in a table without freed blocks' {
+        Assert-Equal 0 @(Get-VhdxFreedRange -Path (New-TestVhdx -Name 'full.vhdx' -Entry @(0x500006, 0x600006))).Count
+    }
+}
+
 [IO.Directory]::Delete($script:vhdxRoot, $true)

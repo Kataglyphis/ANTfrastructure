@@ -3,6 +3,23 @@
 `windows/scripts/host/Repair-WslDisk.ps1` reports and repairs the `ext4.vhdx` of the default distro.
 Without a switch it changes nothing.
 
+## The one command
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Maintain
+```
+
+It does what is due, in this order, and refuses while a build or an image transfer runs in WSL:
+
+1. Clear stale entries of the block table. The old table goes to `%USERPROFILE%\claude-logs`.
+2. Repair the distro's file system if it recorded errors. `linux/host-config/check-wsl-root.sh` turns the root
+   read-only and runs `e2fsck -f -p`, which mends only what is safe. Anything worse stops the run.
+3. Give back the room of blocks the distro had freed. After write errors the disk file can keep it: 94 GB once,
+   and `fstrim` did not help.
+4. Rewrite the piece list if it is over 75 %, then `fstrim`.
+
+It stops WSL, so ask other sessions first. The rest of this page explains the single steps.
+
 ## Writes fail while C: has room
 
 **Symptom.** The guest's kernel log shows `I/O error, dev sdd` and `potential data loss`. A build may

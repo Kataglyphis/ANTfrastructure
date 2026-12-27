@@ -30,6 +30,8 @@
 - `build-cross-chain.sh` starts `Repair-WslDisk.ps1 -Watch` on Windows by itself; `CROSS_HOST_DISK_WATCH=0` turns it off.
 - `Repair-WslDisk.ps1 -Rewrite` holds the scattered free room back, tries a refused write-back again, and stops at 74 % instead
   of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
+- `Repair-WslDisk.ps1 -Maintain` does everything that is due in one go: block table, `e2fsck -p` on a file system that recorded
+  errors, the room of freed blocks that `fstrim` leaves in the disk file, and the piece list.
 
 ## 2026-12-27 — The disk cleanup survives a program that exits
 
