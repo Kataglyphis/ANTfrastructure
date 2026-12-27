@@ -22,21 +22,5 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsFormatting.UvLocked.Tests.ps1 -ResultFile logs/code-quality/cmake-format-step-mutation.json",
   "why": "every run would leave a folder in the temp path"
- },
- {
-  "id": "windows-lane.cmake-format-step-legacy-workspace",
-  "target": "windows/scripts/modules/WindowsFormatting.Common.psm1",
-  "find": "if ((Test-Path $legacyConfig) -and -not (Test-Path $formatConfig)) {",
-  "replace": "if ($false) {",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsFormatting.UvLocked.Tests.ps1 -ResultFile logs/code-quality/cmake-format-step-mutation.json",
-  "why": "a consumer still on .cmake-format.yaml takes the hub pin first and moves later; its format step must keep its tool"
- },
- {
-  "id": "windows-lane.cmake-format-step-missing-config",
-  "target": "windows/scripts/modules/WindowsFormatting.Common.psm1",
-  "find": "if ((Test-Path $legacyConfig) -and -not (Test-Path $formatConfig)) {",
-  "replace": "if (-not (Test-Path $formatConfig)) {",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsFormatting.UvLocked.Tests.ps1 -ResultFile logs/code-quality/cmake-format-step-mutation.json",
-  "why": "a workspace that lost its .gersemirc would be reformatted by cmake-format's defaults instead of failing"
  }
 ]

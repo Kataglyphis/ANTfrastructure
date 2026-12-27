@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ScriptPath,
     [Parameter(Mandatory)][ValidateSet('Invoke-CmakeFormatStep', 'Initialize-UvVenvPython')][string]$CommandName,
     [ValidateRange(1, 100)][int]$ExpectedCount = 1,
-    [string[]]$ExpectedProjectPath = @('third_party/ANTfrastructure/quality/gersemi', 'third_party/ANTfrastructure/quality/cmake-format')
+    [string[]]$ExpectedProjectPath = @('third_party/ANTfrastructure/quality/gersemi')
 )
 
 Set-StrictMode -Version Latest

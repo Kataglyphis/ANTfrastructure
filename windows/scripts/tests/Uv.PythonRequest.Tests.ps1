@@ -94,12 +94,11 @@ Describe 'Initialize-UvVenv and Install-UvRequirements' {
         Assert-Match '^uv venv --python 9\.87\+gil --clear ' $calls[1] 'then the venv on its GIL build'
     }
 
-    It 'Install-UvRequirements installs, then runs the cmake-format lexer fix for Python 3.15 on the same venv' {
+    It 'Install-UvRequirements installs into the venv it is given' {
         $calls.Clear()
         Install-UvRequirements -VenvPython 'C:\v\Scripts\python.exe' -RequirementsPath 'r.txt' -CommandRunner $runner
-        Assert-Equal 2 $calls.Count 'the install and the fix'
+        Assert-Equal 1 $calls.Count 'only the install'
         Assert-Equal 'uv pip install --python C:\v\Scripts\python.exe -r r.txt' $calls[0] 'the install'
-        Assert-Match '^C:\\v\\Scripts\\python\.exe -I .+\\linux\\scripts\\lib\\cmakelang-py315\.py$' $calls[1] 'the hub''s helper, isolated, on the venv'
     }
 }
 

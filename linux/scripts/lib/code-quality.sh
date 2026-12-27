@@ -18,7 +18,7 @@ _code_quality_project_root() {
 # shellcheck source=cli-value-options.sh
 source "$(dirname "${BASH_SOURCE[0]}")/cli-value-options.sh" || { unset _CODE_QUALITY_SH_LOADED; return 1; }
 
-# The CMake formatters are the hub's locked quality/<tool> projects; paths resolve from this file, so a vendored checkout works too.
+# The CMake formatter is the hub's locked quality/gersemi project; paths resolve from this file, so a vendored checkout works too.
 _CQ_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 _CQ_CORE="${_CQ_LIB_DIR}/../01-core"
 _CQ_QUALITY="${_CQ_LIB_DIR}/../../../quality"
@@ -33,8 +33,8 @@ _code_quality_default_venv_create() {
 _code_quality_default_install_requirements() {
   # shellcheck source=../01-core/python_uv.sh
   source "${_CQ_CORE}/python_uv.sh"
-  # In gersemi's own folder uv obeys its [tool.uv] and never builds it; cmake-format stays here for a relative TMPDIR or UV_* path.
-  [[ "${tool}" != gersemi ]] || { venv_dir="$(cd "${venv_dir}" && pwd)" && cd "${_CQ_QUALITY}/${tool}"; } || return 1
+  # In the tool's own folder uv obeys its [tool.uv] and never builds it.
+  { venv_dir="$(cd "${venv_dir}" && pwd)" && cd "${_CQ_QUALITY}/${tool}"; } || return 1
   uv_pip_install_locked_project "${venv_dir}" "${_CQ_QUALITY}/${tool}"
 }
 
@@ -79,13 +79,6 @@ _code_quality_provision() {
   fi
   (cd "${root}" && "${install_script}")
 
-  if [[ "${tool}" == cmake-format ]]; then
-    # cmake-format 0.6.13 dies on 3.15's re.Scanner; the helper patches its lexer and is a no-op below 3.15.
-    local venv_py="${venv_dir}/bin/python"
-    [[ -x "${venv_py}" ]] || venv_py="${venv_dir}/Scripts/python.exe"
-    "${venv_py}" -I "${_CQ_LIB_DIR}/cmakelang-py315.py" || err "cmakelang-py315.py could not patch cmake-format in ${venv_dir}."
-  fi
-
   # A Windows-created venv has Scripts/; neither existing is a broken venv, failed by name.
   local activate="${venv_dir}/bin/activate"
   [[ -f "${activate}" ]] || activate="${venv_dir}/Scripts/activate"
@@ -112,11 +105,6 @@ code_quality_ensure_gersemi() {
   _code_quality_gersemi_is_locked && return 0
   _code_quality_provision gersemi
   _code_quality_gersemi_is_locked || err "The gersemi on PATH is not the release ${_CQ_QUALITY}/gersemi pins."
-}
-
-# For a consumer that has not moved to gersemi yet; see shared/config/README.md
-code_quality_ensure_cmake_format() {
-  has_tool cmake-format || _code_quality_provision cmake-format
 }
 
 # File enumeration
@@ -247,24 +235,6 @@ code_quality_run_gersemi() {
   gersemi --cache-dir "${cache}" "${mode}" --warnings-as-errors --config .gersemirc -- "$@" || status=$?
   rm -rf -- "${cache}"
   return "${status}"
-}
-
-code_quality_run_cmake_format() {
-  local mode=(-i)
-  if [[ "${1:-}" == "--check" ]]; then
-    mode=(--check)
-    shift
-  fi
-  [[ $# -gt 0 ]] || return 0
-
-  local config="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
-  local args=()
-  if [[ -n "${config}" && -f "${config}" ]]; then
-    args+=(-c "${config}")
-  fi
-  args+=("${mode[@]}")
-
-  cmake-format "${args[@]}" "$@"
 }
 
 # Sets CODE_QUALITY_CLANG_FORMAT to a clang-format of LLVM_RELEASE (the environment's, else versions.env's), or errs: releases format differently.
@@ -481,18 +451,13 @@ code_quality_gate_clang_format() {
 
 # Every CMake file the walk finds; it checks and never rewrites the checkout.
 code_quality_gate_cmake_format() {
-  local files=() ensure=code_quality_ensure_gersemi run=code_quality_run_gersemi config=.gersemirc
-  local legacy="${CODE_QUALITY_CMAKE_FORMAT_CONFIG-.cmake-format.yaml}"
-  # A consumer that has not moved to gersemi keeps cmake-format, as in Invoke-CmakeFormatStep; see shared/config/README.md
-  if [[ -f "${legacy}" && ! -f .gersemirc ]]; then
-    ensure=code_quality_ensure_cmake_format run=code_quality_run_cmake_format config="${legacy}"
-  fi
+  local files=()
   mapfile -t files < <(code_quality_find_cmake_files)
   _code_quality_require_files "${#files[@]}" "CMake file under ${CODE_QUALITY_CMAKE_SEARCH_ROOT:-.}" "CMake format" || return 1
-  "${ensure}" || return 1
-  info "checking ${#files[@]} CMake file(s) against ${config}"
-  if ! "${run}" --check "${files[@]}"; then
-    err "CMake file(s) deviate from ${config}; rewrite them with ${run} from ${BASH_SOURCE[0]}."
+  code_quality_ensure_gersemi || return 1
+  info "checking ${#files[@]} CMake file(s) against .gersemirc"
+  if ! code_quality_run_gersemi --check "${files[@]}"; then
+    err "CMake file(s) deviate from .gersemirc; rewrite them with code_quality_run_gersemi from ${BASH_SOURCE[0]}."
     return 1
   fi
 }

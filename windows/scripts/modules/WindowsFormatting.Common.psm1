@@ -165,33 +165,25 @@ function Invoke-CmakeFormatStep {
     [string[]]$ExcludePattern = @()
   )
 
-  $tool = 'gersemi'
   $formatConfig = Join-Path $WorkspacePath '.gersemirc'
-  $legacyConfig = Join-Path $WorkspacePath '.cmake-format.yaml'
-  # A consumer that has not moved yet keeps cmake-format, from the project beside gersemi's; see shared/config/README.md
-  if ((Test-Path $legacyConfig) -and -not (Test-Path $formatConfig)) {
-    $tool = 'cmake-format'
-    $formatConfig = $legacyConfig
-    if ($UvProjectPath) { $UvProjectPath = Join-Path (Split-Path $UvProjectPath -Parent) $tool }
-  }
 
   $venvPython = Initialize-UvVenvPython -Context $Context -WorkspacePath $WorkspacePath `
     -RequirementsPath $RequirementsPath -UvProjectPath $UvProjectPath
-  $formatter = Join-Path (Split-Path $venvPython -Parent) "$tool.exe"
+  $formatter = Join-Path (Split-Path $venvPython -Parent) 'gersemi.exe'
   if (-not (Test-Path $formatter)) {
-    throw "$tool not found in venv: $formatter"
+    throw "gersemi not found in venv: $formatter"
   }
 
   $cmakeFiles = @(Get-ProjectCmakeFiles -WorkspacePath $WorkspacePath -ExcludePattern $ExcludePattern)
   if ($cmakeFiles.Count -eq 0) {
-    Write-BuildLog -Context $Context -Message "No CMake files found for $tool."
+    Write-BuildLog -Context $Context -Message "No CMake files found for gersemi."
     return
   }
 
   # gersemi's cache passes a file by size and time, so each run gets an empty one.
   $cacheDir = New-TemporaryDirectory -Prefix 'gersemi-cache-'
   # Without --config a missing .gersemirc means 80 columns, and a misspelt key in it is only a warning; gersemi's -c is --check.
-  $options = if ($tool -eq 'gersemi') { @('--cache-dir', $cacheDir, '--warnings-as-errors', '--config', $formatConfig) } else { @('-c', $formatConfig) }
+  $options = @('--cache-dir', $cacheDir, '--warnings-as-errors', '--config', $formatConfig)
   $mode = if ($Check) { '--check' } else { '--in-place' }
   try {
     Invoke-BuildExternal -Context $Context -File $formatter -Parameters ($options + $mode + $cmakeFiles) | Out-Null

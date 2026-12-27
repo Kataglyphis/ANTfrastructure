@@ -83,9 +83,6 @@ The MIGraphX zero-pad patch is applied by both lanes, so it has one shared recor
 
 ## Shader, Vulkan and Python tools
 
-cmake_format's Python 3.15 lexer fix is one file for both lanes; its record is entry 47 on
-[upstream-patches-toolchain.md](upstream-patches-toolchain.md).
-
 <!-- generated:patch-register.windows-tools:start -->
 <!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
 

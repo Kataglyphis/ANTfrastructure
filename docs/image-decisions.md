@@ -124,9 +124,8 @@ These are recorded so nobody files them as gaps:
   image, whose pull would cost ~13 GB and ~10 min on every hub push; was CON125).
 - The exception: `develop-red.yml` runs on `actions/setup-python` at `versions.env`'s X.Y, a ~3 s
   download each run, not the image and not an `actions/github-script` port (owner, 2026-10-20).
-- gersemi formats the CMake files (owner, 2026-12-22). It replaces cmake-format, whose last release
-  needs `lib/cmakelang-py315.py`'s lexer patch on CPython 3.15. The patch and the old tool stay only
-  until every consumer has [moved](../shared/config/README.md#from-cmake-format-to-gersemi).
+- gersemi formats the CMake files (owner, 2026-12-22). It replaced cmake-format, whose last release
+  is from 2020 and does not run on CPython 3.15.
 - The CUDA arch set is `75;86;87;89;120`, with no PTX.
 - riscv64 is built for the RVA23 baseline.
 - amd64 is built for `x86-64-v3` with `generic` tuning (owner, 2026-11-12, CON264): CPUs without AVX2 are
