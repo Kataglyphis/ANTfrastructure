@@ -2,7 +2,7 @@
  {
   "id": "windows-lane.staged-tests-debug-crt-path",
   "target": "windows/scripts/build/Invoke-StagedTests.ps1",
-  "find": "    $env:PATH = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $runnerPath\n",
+  "find": "    $env:PATH = $Path\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
   "why": "the /MDd suite would run without the runner's debug CRT on PATH and die with STATUS_DLL_NOT_FOUND"
@@ -22,5 +22,21 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
   "why": "a runner without the debug CRT would report a DLL crash instead of naming what it lacks"
+ },
+ {
+  "id": "windows-lane.staged-tests-rerun-never",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    if (Test-StagedForeignFault -Entry $entry -Crash $run.Crash) {\n",
+  "replace": "    if ($false) {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.Rerun.Tests.ps1",
+  "why": "one fault in Microsoft's software renderer would turn a night red again"
+ },
+ {
+  "id": "windows-lane.staged-tests-rerun-any-module",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    return @($Entry.rerun_on_fault) -contains $Matches[1]\n",
+  "replace": "    return $true\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.Rerun.Tests.ps1",
+  "why": "a crash in our own code would get a second chance and could stay unseen"
  }
 ]

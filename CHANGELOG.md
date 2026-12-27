@@ -34,6 +34,11 @@
 - The shared `.pre-commit-config.yaml` formats CMake files with gersemi.
 - cmake-format is gone from the hub: its locked project, its patched lexer (entry 47), its config and the gate's old branch.
 
+## 2026-12-27 — A crash in Microsoft's software renderer gets one more run
+
+- `Invoke-StagedTests.ps1` runs a test binary once more when Windows names a module of its `rerun_on_fault` list as the
+  place of the crash. The first crash stays visible as a warning, and a second one fails the lane.
+
 ## 2026-12-27 — An x64 Windows lane can run its tests in jobs of their own
 
 - `container-ci-windows.yml` uploads a `test-artifact-dir` on amd64 too. BeschleunigerBallett's GPU suites take over two
