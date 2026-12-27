@@ -14,5 +14,13 @@
   "replace": "return @('C:\\temp\\onnx-src')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
   "why": "the census would call the plugin FOREIGN: its fork and ort_core build outside onnx-src"
+ },
+ {
+  "id": "lib.ort-g6-plugin-reference",
+  "target": "windows/scripts/modules/WindowsOrtProvenance.Common.psm1",
+  "find": "        $ReferenceDir = @(\"$prefix\\bin\", \"$prefix\\lib\") + @(Get-OrtPluginEpDir)\n",
+  "replace": "        $ReferenceDir = @(\"$prefix\\bin\", \"$prefix\\lib\")\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
+  "why": "G6 would call the image's own QNN plugin UNPROVEN in every program that ships it"
  }
 ]

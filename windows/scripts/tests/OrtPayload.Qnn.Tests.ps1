@@ -45,6 +45,11 @@ Describe 'WindowsOrtPayload.Common: the QNN plugin' {
         }
     }
 
+    It 'is a chain reference for G6 by default, so a program may ship it' {
+        Import-Module (Join-Path $PSScriptRoot '../modules/WindowsOrtProvenance.Common.psm1') -DisableNameChecking
+        Assert-Match '\$ReferenceDir = @\([^\r\n]+\) \+ @\(Get-OrtPluginEpDir\)' (Get-Command Test-OrtProvenanceTree).Definition
+    }
+
     It 'refuses a missing root, a destination without ONNX Runtime, and an incomplete root before it copies' {
         Invoke-QnnCase { param($c)
             Assert-Throws { Copy-ChainQnnBeside -Destination $c.Out -PluginRoot '' } -MessagePattern 'names no chain QNN plugin'

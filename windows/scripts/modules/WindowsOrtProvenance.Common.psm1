@@ -656,7 +656,7 @@ function Test-OrtProvenanceTree {
     Assert-OrtCensusDependency
     if ($ReferenceDir.Count -eq 0 -and $ReferenceWheel.Count -eq 0) {
         $prefix = Get-OrtChainPrefix
-        $ReferenceDir = @("$prefix\bin", "$prefix\lib")
+        $ReferenceDir = @("$prefix\bin", "$prefix\lib") + @(Get-OrtPluginEpDir)
         $ReferenceWheel = @(Get-OrtChainReferenceWheel)
     }
     $census = Invoke-OrtCensus -ContentRoot @($Root) -ReferenceDir $ReferenceDir -ReferenceWheel $ReferenceWheel -TreeAppDir `
