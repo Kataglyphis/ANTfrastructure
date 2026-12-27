@@ -85,7 +85,20 @@
   "importance": "an emsdk bump can hit old objects, and `-s NAME=VALUE` compiles go uncached",
   "status": {
    "state": "wont-file",
-   "refs": [{"ref": "mozilla/sccache#3308", "upstream": "closed"}, {"ref": "mozilla/sccache#3333", "upstream": "closed"}, {"ref": "mozilla/sccache#3334", "upstream": "closed"}],
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3308",
+     "upstream": "closed"
+    },
+    {
+     "ref": "mozilla/sccache#3333",
+     "upstream": "closed"
+    },
+    {
+     "ref": "mozilla/sccache#3334",
+     "upstream": "closed"
+    }
+   ],
    "note": "too narrow for upstream"
   },
   "retired_by": "n/a: ours to keep",
@@ -134,7 +147,12 @@
   "importance": "em++ compiles deadlock the jobserver",
   "status": {
    "state": "wont-file",
-   "refs": [{"ref": "mozilla/sccache#3309", "upstream": "closed"}],
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3309",
+     "upstream": "closed"
+    }
+   ],
    "note": "sccache set twice is our configuration"
   },
   "retired_by": "n/a: the cause is ours",
@@ -275,28 +293,6 @@
   },
   "retired_by": "VULKAN_VERSION at the first SDK with slang v2026.24.1",
   "next": "drop the target at that SDK",
-  "evidence": [
-   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
-  ]
- },
- {
-  "id": "43",
-  "group": "linux-toolchain",
-  "lane": "linux",
-  "repo": "LunarG Vulkan SDK",
-  "change": "global apt `assume-yes` for `./vulkansdk`",
-  "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::90assume-yes"
-  ],
-  "class": "policy",
-  "importance": "`./vulkansdk` aborts at the apt prompt",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "the prompt is intended"
-  },
-  "retired_by": "n/a: the cause is ours",
-  "next": "pass `--skip-deps` instead, after adding the packages `install_vulkan_prereqs` lacks",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]

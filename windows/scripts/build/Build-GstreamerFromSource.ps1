@@ -315,9 +315,8 @@ Switch-BuildPhase '3. clang-cl toolchain + sccache'
         log 'sccache disabled (no remote backend configured or sccache.exe missing)'
     }
 
-    # Scoped to this ephemeral container's meson subproject fetches; Invoke-GitClone never forces it.
+    # A git that asks for a password would hang the build.
     $env:GIT_TERMINAL_PROMPT = '0'
-    $env:GIT_SSL_NO_VERIFY = '1'
 
     # Early presence-only fan-in check: fails in seconds, before any download; the full pre-flight below owns the .pc files.
     if (-not $SkipPluginGate) {
@@ -1076,8 +1075,7 @@ Switch-BuildPhase '8b. gst-plugins-rs (cargo)'
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     # Only caches this run creates, so the cleanup never whites out a lower layer's bytes.
     $rsCargoScratch = @(@('registry', 'git') | ForEach-Object { Join-Path $cargoHome $_ } | Where-Object { -not (Test-Path $_) })
-    # TLS stays verified for this fetch and cargo's: the no-verify above exists for meson's wrap fetches alone.
-    $rsEnv = [ordered]@{ GIT_SSL_NO_VERIFY = $null }
+    $rsEnv = [ordered]@{}
     foreach ($k in $rsPlan.Env.Keys) { $rsEnv[$k] = $rsPlan.Env[$k] }
     $cargoExit = Invoke-WithProcessEnvironment -Environment $rsEnv -ScriptBlock {
         [void](Invoke-GitClone -RepoUrl 'https://github.com/GStreamer/gst-plugins-rs.git' -Tag "gstreamer-$GstVersion" -SourceDir $rsSrcDir)

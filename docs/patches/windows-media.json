@@ -418,27 +418,6 @@
   ]
  },
  {
-  "id": "WM19",
-  "group": "windows-gstreamer",
-  "lane": "windows",
-  "repo": "gstreamer/gstreamer",
-  "change": "TLS verification off for git wrap fetches",
-  "paths": [
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::GIT_SSL_NO_VERIFY"
-  ],
-  "class": "workaround",
-  "importance": "wrap fetches fail on the missing CA store",
-  "status": {
-   "state": "wont-file",
-   "refs": []
-  },
-  "retired_by": "n/a: local choice",
-  "next": "close the backlog security gap",
-  "evidence": [
-   "docs/upstream-windows-media.md#gstreamergstreamer"
-  ]
- },
- {
   "id": "WM20",
   "group": "windows-meson-ports",
   "lane": "windows",

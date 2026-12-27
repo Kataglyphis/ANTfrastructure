@@ -67,4 +67,27 @@ t_case "every plugin configures offline with Ninja and Release, then its own arg
 _cmk() { local -a _ca=(); append_cmake_cache_linker_args() { local -n _l="$1"; _l+=(LINKER); }; plugin_ep_cmake_args _ca /s /w -DX=1; printf '%s ' "${_ca[@]}"; }
 t_assert_eq "-S /s -B /w/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DX=1 LINKER " "$(_cmk)"
 
+t_case "the installed plugin has only \$ORIGIN as run path, where the build tree's copy has an empty entry"
+t_needs cmake command -v cmake
+t_needs c++ command -v c++
+t_needs readelf command -v readelf
+_ip="${_T}/installed"; mkdir -p "${_ip}/src/plugin" "${_ip}/ov"
+echo 'int ov() { return 1; }' > "${_ip}/ov.cc"; echo 'int ov(); int ep() { return ov(); }' > "${_ip}/src/plugin/ep.cc"
+c++ -shared -fPIC -o "${_ip}/ov/libov.so" "${_ip}/ov.cc"
+printf '%s\n' 'cmake_minimum_required(VERSION 3.25)' 'project(p LANGUAGES CXX)' 'add_subdirectory(plugin)' > "${_ip}/src/CMakeLists.txt"
+# The properties of v1.9.0's plugin/CMakeLists.txt: the target fixes BUILD_WITH_INSTALL_RPATH, so a -D cannot change it.
+cat > "${_ip}/src/plugin/CMakeLists.txt" <<EOF
+add_library(ep SHARED ep.cc)
+target_link_libraries(ep PRIVATE ${_ip}/ov/libov.so)
+set_target_properties(ep PROPERTIES INSTALL_RPATH "\$ORIGIN" BUILD_RPATH_USE_ORIGIN TRUE BUILD_WITH_INSTALL_RPATH FALSE)
+install(TARGETS ep RUNTIME DESTINATION "\$<CONFIG>/bin" LIBRARY DESTINATION "\$<CONFIG>/lib")
+EOF
+cmake -S "${_ip}/src" -B "${_ip}/build" -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "${_ip}/build" >/dev/null
+_runpath() { LC_ALL=C readelf -dW "$1" | sed -n 's/^.*(RUNPATH).*: \[\(.*\)\]$/\1/p'; }
+t_assert_contains "$(_runpath "${_ip}/build/plugin/libep.so")" "${_ip}/ov" "the build tree's copy names the link directory"
+_so="$(ovep_installed_module "${_ip}" libep.so 2>/dev/null)"
+t_assert_eq "${_ip}/install/Release/lib/libep.so" "${_so}"
+t_assert_eq "\$ORIGIN" "$(_runpath "${_so}")"
+t_assert_contains "$(declare -f ovep_compile)" "ovep_installed_module" "the build ships the installed module"
+
 t_summary

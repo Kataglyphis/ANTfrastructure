@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — GStreamer's Windows build checks certificates again
+
+- `Build-GstreamerFromSource.ps1` no longer turns off git's certificate check for the whole build (register entry WM19). Other
+  clones in the same containers had it on all along. A test keeps the switch out of every Windows build.
+- `./vulkansdk` runs with `--skip-deps`, so the SDK stage writes no apt setting that answers every prompt with yes (entry 43).
+- The OpenVINO plugin ships from its own install rule, without the empty run path entry the packaging pass removed (entry 99).
+
 ## 2026-12-27 — riscv64 cross builds use the image's own clang
 
 - `riscv64_cross_llvm_dir` takes the image's clang 23, the x64 lane's compiler, and Ubuntu's clang 22 only without it.

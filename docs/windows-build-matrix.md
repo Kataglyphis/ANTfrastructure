@@ -1065,8 +1065,7 @@ and CC and CXX to the real `clang-cl` (`-RustcWrapper`, `-ClangCl`). The trap st
   Measured: the whole fetch and build took 3 min 7 s.
 - **Network.** The merge RUN already fetches the GStreamer tarball, the wraps and rust-std, and the
   toolchain stage runs `cargo install` from crates.io, so cargo fetches at build time like
-  everything else here; nothing is vendored. TLS verification stays on for this clone and for
-  cargo: the `GIT_SSL_NO_VERIFY` the script sets for meson's wrap fetches is lifted for the step.
+  everything else here; nothing is vendored. Certificates are checked for every fetch.
   (The `-Dgst-devtools:dots-viewer=disabled` comment's "fetch fails offline" is not about this RUN's
   network: at 1.29.2 the option is spelled `dots_viewer`.)
 - **Layer hygiene.** Phase 10 removes the checkout, the target tree and only the cargo

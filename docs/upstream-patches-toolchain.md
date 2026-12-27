@@ -28,7 +28,6 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [40](#38-to-43-vulkan-sdk-components) | shader-slang/slang-rhi | empty `SLANG_RHI_DAWN_URL` with WGPU off | `linux/scripts/02-toolchain/vulkan.sh::SLANG_RHI_DAWN_URL` | workaround | riscv64 stops at `Unsupported processor architecture` | filed; [shader-slang/slang-rhi#1052](https://github.com/shader-slang/slang-rhi/issues/1052) open | VULKAN_VERSION once its slang-rhi guards the Dawn block | address review feedback |
 | [41](#38-to-43-vulkan-sdk-components) | SaschaWillems/VulkanCapsViewer | `VULKAN_LOADER_INSTALL_DIR` passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR` | workaround | the viewer links the host's `/lib/libvulkan.so` | filed; [SaschaWillems/VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/issues/292) open; the maintainer takes no PR written with closed AI models | VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)` | wait for the maintainer; #292 was redone with an open-weight model |
 | [42](#38-to-43-vulkan-sdk-components) | shader-slang/slang | extra `copy-gfx-slang-modules` target | `linux/scripts/02-toolchain/vulkan.sh::copy-gfx-slang-modules` | workaround | the SDK ships without the `.slang` modules | fixed-upstream; [shader-slang/slang#15206](https://github.com/shader-slang/slang/issues/15206) merged; in v2026.24.1, not in SDK 1.4.370.0 | VULKAN_VERSION at the first SDK with slang v2026.24.1 | drop the target at that SDK |
-| [43](#38-to-43-vulkan-sdk-components) | LunarG Vulkan SDK | global apt `assume-yes` for `./vulkansdk` | `linux/scripts/02-toolchain/vulkan.sh::90assume-yes` | policy | `./vulkansdk` aborts at the apt prompt | wont-file; the prompt is intended | n/a: the cause is ours | pass `--skip-deps` instead, after adding the packages `install_vulkan_prereqs` lacks |
 | [44](#44-slang-invariant-on-position) | shader-slang/slang | `Invariant` added on `Position` after compile | `linux/scripts/lib/slang-compile.sh::Invariant` | workaround | vertex shaders lack an invariant `Position` | fixed-upstream; [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged; in slang 2026.24.2 | SLANG_VERSION 2026.24.2 or later | drop the pass once consumers use the attribute |
 | [45](#45-and-46-tvm) | apache/tvm-tirx | FindLLVM cross fallback, static pick, `llvm::` kept local | `linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_dylib_fallback` | workaround | the cross build runs the target `llvm-config`; Torch-ROCm crashes | filed; [apache/tvm-tirx#298](https://github.com/apache/tvm-tirx/issues/298) open; covers the cross fallback only | TVM_COMMIT once tvm-tirx carries the fix | address review feedback |
 | [47](#47-to-51-small-host-tools) | cheshirekow/cmake_format | vendored `re.Scanner` for Python 3.15 | `linux/scripts/lib/cmakelang-py315.py` | workaround | cmake-format fails on Python 3.15 | wont-file; [cheshirekow/cmake_format#356](https://github.com/cheshirekow/cmake_format/issues/356) closed; unmaintained; the same fix closed unmerged | n/a: upstream is unmaintained | keep |
@@ -157,9 +156,8 @@ the parent already chose survives
   `copy-gfx-slang-modules` too. slang installs the modules from the source tree since
   [slang#15206](https://github.com/shader-slang/slang/pull/15206), in v2026.24.1 but not in
   SDK 1.4.370.0; drop our target with the next SDK.
-- 43. `./vulkansdk` runs `apt-get install` without `-y`; we write an apt `assume-yes` file. The
-  prompt is intended, so the cause is ours: pass `--skip-deps` instead (`vulkansdk` lines 582 and
-  755 in SDK 1.4.370.0).
+- 43. Retired: the apt `assume-yes` file. `./vulkansdk` runs with `--skip-deps`, and
+  `install_vulkan_prereqs` installs what its `install_deps` names. Compare the two at an SDK bump.
 
 ## 44. slang: `Invariant` on `Position`
 
