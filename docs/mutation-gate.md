@@ -302,16 +302,17 @@ distinct command it holds.
 
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
 `pr-mutations`: the pre-push hook's selection over the base branch, from the same
-`mutation_scope.py`. Selection is not sampling: an entry is in scope exactly when the diff
+`mutation_scope.py`. An entry is in scope exactly when the diff
 changes its target, a file its test command names (a suite passed to `-Only` included), or
 its recipe ([decisions.md](decisions.md)). A fragment under `mutations.d/` is the manifest, never an
 unknown path: only its changed recipes are in scope.
 
 Its first step, `--print-scope`, writes `scope` to the job outputs: `full` on a core file
-(`CORE`), a failed selection, or an unknown path. A path is unknown when no entry names it,
+(`CORE`) or a failed selection, and then the shards run. The nightly run
+proves an unknown path. One is unknown when no entry names it,
 it is not prose (`INERT`), and it is not an unread member of `UNREAD` (workflows, test
 fixtures, Pester suites, compose files). A member is unread while no test command, suite or
-helper beside it spells its name. Then the twelve shards run. The hook refuses a failed selection and names any other reason.
+helper beside it spells its name. The hook refuses a failed selection and names any other reason.
 
 - `shell: bash` sets pipefail: a crashed scope step is red.
 - A [proof receipt](proof-receipts.md#what-ci-accepts) skips the scope step and sets `scope=receipt`.

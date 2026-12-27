@@ -10,6 +10,16 @@ vulkan_env_default_cpu_driver
 # The log and its JUnit land here, so test counts and failures are recorded; an empty value writes neither.
 results="${CARGO_TEST_RESULTS_DIR-logs/test-results}"
 
+if [ "${TEST_TIER:-full}" != full ]; then
+  slow="$(python3 -I "$(dirname "${BASH_SOURCE[0]}")/../../test_tier.py" skip cargo)"
+  if [ -n "${slow}" ]; then
+    mapfile -t slow_args <<<"${slow}"
+    # libtest's own options stand behind one --.
+    [[ " $* " == *" -- "* ]] || set -- "$@" --
+    set -- "$@" "${slow_args[@]}"
+  fi
+fi
+
 # Forward args to cargo test (e.g. --features <feature>)
 if [ -z "${results}" ]; then
   cargo_step "Running cargo tests..." "Tests completed successfully." -- \

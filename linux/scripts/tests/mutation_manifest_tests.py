@@ -145,14 +145,14 @@ class ManifestTests(unittest.TestCase):
         self.split_repo(legacy)
         rows = M.load(str(self.frag))
         split = SCOPE.push_scope(rows, ["base...HEAD"], str(self.tree), str(self.frag))
-        self.assertEqual((split.entries, split.full_reason), ([], ""), "a fragment is the manifest, not an unknown path")
+        self.assertEqual((split.entries, split.full_reason, split.unknown), ([], "", ""), "a fragment is the manifest, not an unknown path")
         self.git("branch", "-f", "base", "HEAD")
         M.save(str(self.frag), [*legacy, recipe("x.b2", "b.sh")])
         self.git("add", "-A")
         self.git("commit", "-qm", "new recipe")
         rows = M.load(str(self.frag))
         picked = SCOPE.push_scope(rows, ["base...HEAD"], str(self.tree), str(self.frag))
-        self.assertEqual(([e["id"] for e in picked.entries], picked.full_reason), (["x.b2"], ""))
+        self.assertEqual(([e["id"] for e in picked.entries], picked.full_reason, picked.unknown), (["x.b2"], "", ""))
 
     def test_the_real_manifest_loads_and_counts(self) -> None:
         rows = M.load(M.default_manifest())

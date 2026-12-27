@@ -1,0 +1,43 @@
+# Whether a push to develop has to build, or its pull request was green on exactly these files. See docs/save-runner-time.md#skip-a-build-that-the-pull-request-proved
+name: Green tree · gate (reusable)
+
+on:
+  workflow_call:
+    outputs:
+      run:
+        description: "'false' when a green pull request run of the calling workflow file tested exactly these files, else 'true'."
+        value: ${{ jobs.compare.outputs.run }}
+
+# The calling job grants actions: read; the runs list of a private repository needs it.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    name: Were these files green in the pull request
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Get the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: green-tree-tools
+          sparse-checkout: linux/scripts/green-tree.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Compare with the pull request's run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: bash green-tree-tools/linux/scripts/green-tree.sh
