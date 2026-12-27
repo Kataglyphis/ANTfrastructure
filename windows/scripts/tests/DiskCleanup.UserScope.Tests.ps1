@@ -206,6 +206,21 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
         }
     }
 
+    It 'survives a program that exits while its path is read, and names one that runs' {
+        Invoke-InTestDir {
+            param($d)
+            $script:exitingPath = Join-Path $d 'tool.exe'
+            Set-Item -Path function:local:Get-Process -Value {
+                $program = [pscustomobject]@{ Reads = 0 }
+                $program | Add-Member -MemberType ScriptProperty -Name Path -Value { $this.Reads++; if ($this.Reads -eq 1) { $script:exitingPath } else { '' } }
+                $program
+            }
+            Assert-Equal "a running program: $($script:exitingPath)" (Get-UnfinishedScratchReason -Path $d)
+            $script:exitingPath = ''
+            Assert-Equal '' (Get-UnfinishedScratchReason -Path $d)
+        }
+    }
+
     It 'applies to idle, finished scratch only' {
         Invoke-InTestDir {
             param($d)
