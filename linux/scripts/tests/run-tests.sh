@@ -82,6 +82,8 @@ if [ -n "${ROOT}" ]; then
 else
   SUITES_HERE=("${TESTS_DIR}"/test-*.sh)
 fi
+# The directories the host trusts stay trusted, or git refuses a checkout that a container mounts from Windows.
+_safe_dirs="$(git config --global --get-regexp '^safe\.directory$' 2>/dev/null | sed 's/^[^ ]* /\tdirectory = /' || true)"
 for suite in "${SUITES_HERE[@]}"; do
   [ -f "${suite}" ] || continue
   [ "$(basename "${suite}")" = "test-harness.sh" ] && continue   # the harness, not a suite
@@ -96,7 +98,7 @@ for suite in "${SUITES_HERE[@]}"; do
   # shellcheck disable=SC2206 # PREFLIGHT_PYTHON may be a command line
   [ "${suite}" = "${suite%.py}" ] || _run=(${PREFLIGHT_PYTHON:-python3} -I)
   # A suite that skips the harness still runs subjects that write `git config --global`, and commits that start git's maintenance.
-  printf '[maintenance]\n\tauto = false\n' > "${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig"
+  printf '[maintenance]\n\tauto = false\n[safe]\n%s\n' "${_safe_dirs}" > "${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig"
   oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" "${_run[@]}" "${suite}"
   SUITE_NAMES+=("$(basename "${suite}")")
 done

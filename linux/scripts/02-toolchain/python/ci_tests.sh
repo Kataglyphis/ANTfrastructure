@@ -103,6 +103,12 @@ extra_coverage_checks() {
   done
 }
 
+slow_args=()
+if [ "${TEST_TIER:-full}" != full ]; then
+  slow="$(python3 -I "$SCRIPT_DIR/../../test_tier.py" --root "$WORKSPACE_ROOT" skip pytest)"
+  [ -z "$slow" ] || mapfile -t slow_args <<< "$slow"
+fi
+
 for V in $PY_VERSIONS; do
   # A free-threaded leg with its own extras is a real leg; its sync can no longer fail on GIL-only wheels.
   leg_extras=""
@@ -162,6 +168,7 @@ for V in $PY_VERSIONS; do
     --md-report-verbose=1
     --md-report-output "$TEST_RESULTS_DIR/pytest-report-${V}.md"
   )
+  pytest_args+=("${slow_args[@]}")
   for spec in "${coverage_extra[@]}"; do pytest_args+=(--cov="$WORKSPACE_ROOT/${spec%%=*}"); done
 
   # A previous leg run cannot certify a new pytest invocation that wrote no report.

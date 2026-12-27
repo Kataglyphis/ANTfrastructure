@@ -110,5 +110,13 @@
   "replace": "  project_env_source_vulkan\n",
   "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
   "why": "CON284: every consumer's ctest in a GPU-less container takes lavapipe, so Mesa's other ICDs neither warn nor leak per test"
+ },
+ {
+  "id": "lib.ctest-run-tier-keeps-exclude",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "CTEST_EXCLUDE=\"${CTEST_EXCLUDE:+(${CTEST_EXCLUDE})|}${_slow}\"",
+  "replace": "CTEST_EXCLUDE=\"${_slow}\"",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "the quick tier would run the tests its lane excludes"
  }
 ]

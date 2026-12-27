@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.test-tier-exact-names",
+  "target": "linux/scripts/test_tier.py",
+  "find": "return [\"^(\" + \"|\".join(",
+  "replace": "return [\"(\" + \"|\".join(",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "a test whose name only starts alike would be left out too"
+ },
+ {
+  "id": "lib.test-tier-only-quick",
+  "target": "linux/scripts/test_tier.py",
+  "find": " and tier == \"quick\":",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "the nightly run would leave tests out, so nothing would ever run them"
+ },
+ {
+  "id": "lib.test-tier-renamed",
+  "target": "linux/scripts/test_tier.py",
+  "find": "    return [test for test in tests if own_name(test) not in words]",
+  "replace": "    return []",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "a renamed slow test would silently return to every pull request"
+ },
+ {
+  "id": "lib.test-tier-kept",
+  "target": "linux/scripts/test_tier.py",
+  "find": "            target, words = kept, words[1:]",
+  "replace": "            words = words[1:]",
+  "test": "python3 linux/scripts/tests/test-test-tier.py",
+  "why": "a test that must stay in the quick tier would leave it"
+ }
+]
