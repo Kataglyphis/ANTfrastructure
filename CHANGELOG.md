@@ -29,6 +29,12 @@
 - FFmpeg's TensorFlow C SDK stops when `TENSORFLOW_C_SHA256` is unset. Before, it warned and fetched the archive unchecked (166). The feature is off by default.
 - `migraphx_sdk_closure_tests.py` takes Git Bash on Windows instead of the WSL launcher. It failed 22 cases there and left files in the repository root; now all 10 tests pass and nothing is left behind.
 
+## 2026-12-28 — Slang 2026.24.2
+
+- `SLANG_VERSION` moves from 2026.23.1 to 2026.24.2. naga 30.0.2 and 31.0.1 take all 85 WGSL files of OxidANT, whose shaders now copy a uniform before a function takes it.
+- That release honours `[vk::invariant]`, which OxidANT's and BeschleunigerBallett's shaders carry. The two passes that add `Invariant` (44, WN45) find nothing to add then. They stay until every image ships the new compiler.
+- `SLANG_SOURCE_COMMIT` lost its `bump:hold`. The commit comes from the version's tag, so the hold let the version move without it, and riscv64's source build would have refused the tag.
+
 ## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
 
 - The Windows GStreamer builds libvpx 1.16.0 (`meson-1.16`), whose C++17 default replaces our `cpp_std` override (WM49). With clang-cl, 1.15.2 fails without the override and 1.16.0 builds, on x64 and arm64. A VP8 and VP9 round trip gives the same sizes and error for both. The bump keeps the pin when a new GStreamer names an older port.

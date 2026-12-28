@@ -411,8 +411,8 @@
    ],
    "note": "in slang 2026.24.2"
   },
-  "retired_by": "SLANG_VERSION 2026.24.2 or later",
-  "next": "once consumers use the attribute, drop the pass only after clean shader compile and naga/runtime validation A/B",
+  "retired_by": "SLANG_VERSION 2026.24.2 in every image",
+  "next": "the shaders use the attribute; drop the pass once the images ship the pinned slangc",
   "evidence": [
    "docs/upstream-patches-toolchain.md#44-slang-invariant-on-position"
   ]
