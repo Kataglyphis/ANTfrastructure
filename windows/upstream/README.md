@@ -17,19 +17,23 @@ upstream has already fixed — is
 
 ## Ready to send
 
-None at the current pins. Every prepared submission below needs current-source and pinned-toolchain
-revalidation before the owner files it.
+Checked against upstream's current source on 2026-12-28. The Windows checks ran with clang-cl 23.1.7, as LLVM 23.1.8
+has no Windows installer yet.
+
+| Directory | Upstream | Record |
+|---|---|---|
+| [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | WM4 |
+| [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | WM13 |
+| [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | WM3 |
+| [`x265-pc-advapi32`](x265-pc-advapi32/PR.md) | multicoreware/x265_git | WM44; checked with MSVC |
 
 ## Drafts needing revalidation — not grade A
 
 | Directory | Why it is not ready to file as it stands |
 |---|---|
-| [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | WM4 proof used clang-cl 23.1.0; revalidate current `main` and pinned 23.1.8. |
-| [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | WM3's compiler version is unidentified; revalidate current source, symbol and application with 23.1.8. |
 | [`meson-clang-cl-compiler-cache`](meson-clang-cl-compiler-cache/PR.md) | Targeted tests pass. Related #10423/#5428/#9428 are not exact fixes. Pinned A/B and full CI remain. |
 | [`gst-plugins-rs-vp8-incomplete-frame`](gst-plugins-rs-vp8-incomplete-frame/PR.md) | No equivalent found; GitLab comments unavailable. Pin suite passes; `main` has four PTS failures. Recovery policy needs review. |
 | [`gst-plugins-rs-basedepay-push-error`](gst-plugins-rs-basedepay-push-error/PR.md) | No equivalent found; GitLab comments unavailable. Pin suite passes; `main` has four PTS failures. Flow contract needs review. |
-| [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | WM13 proof used clang-cl 23.1.7; revalidate current source, symbols and application with 23.1.8. |
 | [`libnice-stund-io-h`](libnice-stund-io-h/PR.md) | WM46 proof used 23.1.7 and `io.h` versus `closesocket` is unresolved; revalidate both with 23.1.8. |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =

@@ -10,9 +10,9 @@ requires the named pin and clean build/artifact/runtime A/B.
 
 ## Evidence
 
-- <a id="wm3"></a>WM3, mediafoundation: the prepared one-line draft still matches the reviewed source, but its compiler version is unidentified. Revalidate current source, symbol and application with pinned LLVM 23.1.8 before owner submission; no MR is filed. [Draft](../windows/upstream/gstreamer-mediafoundation-msvc-gate/PR.md).
+- <a id="wm3"></a>WM3, mediafoundation: on `main` of 2026-12-28 `gstwinrt` still leaves for every compiler but `msvc`, and `mediafoundation` still has no such check. The diff applies. [Draft](../windows/upstream/gstreamer-mediafoundation-msvc-gate/PR.md).
 
-- <a id="wm4"></a>WM4, gst-plugins-base SSE: the draft proof used clang-cl 23.1.0, not the pinned 23.1.8. Revalidate `have_sse`/`have_sse2` against current source and the pinned compiler before owner submission. [Draft](../windows/upstream/gstreamer-base-sse-cpu-family/PR.md).
+- <a id="wm4"></a>WM4, gst-plugins-base SSE: `main`'s own block, run by Meson with clang-cl 23.1.7 for aarch64, sets `have_sse` and `have_sse2`; with the diff it sets neither. LLVM 23.1.8 has no Windows installer yet. [Draft](../windows/upstream/gstreamer-base-sse-cpu-family/PR.md).
 
 - <a id="wm8"></a>WM8, OpenCV seeks: [MR !4280](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/4280) changes one `ftello` call to `ftell` in `MotionCells.cpp`; it does not carry our `_ftelli64`/`_fseeki64` mapping. The open MR is related, not a fix for this record, so the 64-bit mapping stays local.
 
@@ -20,7 +20,7 @@ requires the named pin and clean build/artifact/runtime A/B.
 
 - <a id="wm10"></a>WM10, ext/tflite: the plugin probes only `tensorflow/lite/c/c_api.h`, but LiteRT ships `tflite/c/c_api.h`. Send a second probe path in one MR with Linux entry 52. [`meson.build:54`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/ext/tflite/meson.build#L54)
 
-- <a id="wm13"></a>WM13, flex: `gst/parse/meson.build` passes `--nounistd` only for `msvc`, which clang-cl is not. The draft proof used clang-cl 23.1.7, not pinned 23.1.8; revalidate current source, symbols and application first. [Draft](../windows/upstream/gstreamer-flex-nounistd-clang-cl/PR.md).
+- <a id="wm13"></a>WM13, flex: `gst/parse/meson.build` passes `--nounistd` only for `msvc`, which clang-cl is not. Compiled with clang-cl 23.1.7 on 1.29.2; the diff applies to `main` of 2026-12-28. [Draft](../windows/upstream/gstreamer-flex-nounistd-clang-cl/PR.md).
 
 - <a id="wm14"></a>WM14, warning suppressions: host clang-cl 22.1.3 fails each isolated baseline under `/WX` and passes with its corresponding `-Wno-cast-function-type-mismatch`, `-Wno-incompatible-function-pointer-types` or `-Wno-incompatible-pointer-types`. In non-strict mode, related [LLVM #135660](https://github.com/llvm/llvm-project/pull/135660) and [20.x backport #135798](https://github.com/llvm/llvm-project/pull/135798) avoid only Windows FARPROC-like `-Wcast-function-type-mismatch` diagnostics; [#159216](https://github.com/llvm/llvm-project/pull/159216) only adds `-Wno-incompatible-pointer-types` to one LLVM Objective-C rewriter test. Immutable-pin `SemaCast.cpp` and the two saved test sources contain those changes, but map no GStreamer source and do not prove effective build/artifact/runtime containment. Keep all three local; map each flag to its GStreamer source and run clean pinned build, artifact and runtime A/B before narrowing.
 

@@ -69,7 +69,7 @@
    "refs": []
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "revalidate current source, symbol and patch application with LLVM 23.1.8, then the owner may file the draft MR",
+  "next": "the owner writes the text and files the MR; the diff applies to main of 2026-12-28",
   "evidence": [
    "docs/upstream-windows-media-evidence.md#wm3"
   ]
@@ -90,7 +90,7 @@
    "refs": []
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "revalidate the draft against current source and LLVM 23.1.8, then the owner may file the MR",
+  "next": "the owner writes the text and files the MR; checked against main of 2026-12-28 with clang-cl 23.1.7",
   "evidence": [
    "docs/upstream-windows-media-evidence.md#wm4"
   ]
@@ -303,7 +303,7 @@
    "refs": []
   },
   "retired_by": "GSTREAMER_VERSION at a release with the fix",
-  "next": "revalidate current source, symbols and patch application with LLVM 23.1.8, then the owner may send the prepared patch",
+  "next": "the owner writes the text and files the MR; the diff applies to main of 2026-12-28",
   "evidence": [
    "docs/upstream-windows-media-evidence.md#wm13"
   ]
@@ -1022,11 +1022,11 @@
   "class": "workaround",
   "importance": "FFmpeg's link test misses `RegOpenKeyExA`",
   "status": {
-   "state": "wont-file",
+   "state": "draft-ready",
    "refs": []
   },
-  "retired_by": "n/a: local choice",
-  "next": "keep local",
+  "retired_by": "X265_VERSION at the first release with the fix",
+  "next": "the owner files the Bitbucket pull request",
   "evidence": [
    "docs/upstream-windows-media-ffmpeg.md#wm44"
   ]
