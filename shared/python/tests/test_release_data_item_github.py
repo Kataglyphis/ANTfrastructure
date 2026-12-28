@@ -276,7 +276,7 @@ class GitHubTest(FixtureTest):
                     bad = {"device": "CON", "trailing": "demo.", "unicode": "é"}[mode]
                     fake.remote_files[bad] = b"unsafe"
                 else:
-                    name = next(iter(fake.remote_files))
+                    name = next(name for name in fake.remote_files if name != name.upper())
                     fake.remote_files[name.upper()] = b"collision"
                 with self.assertRaises(subject.ReleaseError):
                     subject.verify_existing(REPO, fake.prepared)
