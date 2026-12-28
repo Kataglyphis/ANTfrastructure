@@ -15,7 +15,28 @@ on:
         description: Also grade the checkout with quality-report.sh against the newest successful develop record
         type: boolean
         default: false
+      quality-report-mode:
+        description: legacy uses quality-report; on/off override it; auto also enables declared CI artifacts
+        type: string
+        default: legacy
   workflow_dispatch:
+    inputs:
+      hub-checkout:
+        description: Check out ANTfrastructure separately when the caller has no submodule
+        type: boolean
+        default: false
+      runner:
+        description: Pinned Linux runner label
+        type: string
+        default: ubuntu-26.04
+      quality-report:
+        description: Also grade the checkout with quality-report.sh against the newest successful develop record
+        type: boolean
+        default: false
+      quality-report-mode:
+        description: legacy uses quality-report; on/off override it; auto also enables declared CI artifacts
+        type: string
+        default: legacy
 
 permissions:
   contents: read
@@ -39,6 +60,52 @@ jobs:
           ref: develop
           path: antfrastructure-tools
           persist-credentials: false
+
+      - name: Resolve quality-report mode
+        id: quality_report
+        shell: bash
+        env:
+          REPORT_LEGACY: ${{ inputs.quality-report }}
+          REPORT_MODE: ${{ inputs.quality-report-mode }}
+          REPORT_HUB_CHECKOUT: ${{ inputs.hub-checkout }}
+        run: |
+          set -euo pipefail
+          hub='third_party/ANTfrastructure'
+          if [ "${GITHUB_REPOSITORY}" = 'Kataglyphis/ANTfrastructure' ]; then hub='.'; fi
+          if [ "${REPORT_HUB_CHECKOUT}" = 'true' ]; then hub='antfrastructure-tools'; fi
+          legacy="${REPORT_LEGACY:-false}"
+          mode="${REPORT_MODE:-legacy}"
+          enabled="${legacy}"
+          case "${enabled}" in
+            true|false) ;;
+            *) printf 'invalid quality-report boolean: %s\n' "${enabled}" >&2; exit 2 ;;
+          esac
+          case "${mode}" in
+            legacy) ;;
+            on) enabled=true ;;
+            off) enabled=false ;;
+            auto)
+              if [ "${enabled}" != 'true' ]; then
+                status=0
+                capability=$(python3 "${hub}/linux/scripts/quality_report.py" \
+                  --root "${GITHUB_WORKSPACE}" --print-capability ci-artifacts) || status=$?
+                case "${status}" in
+                  0)
+                    [ "${capability}" = 'true' ] || exit 2
+                    enabled=true
+                    ;;
+                  1) [ "${capability}" = 'false' ] || exit 2 ;;
+                  *) exit "${status}" ;;
+                esac
+              fi
+              ;;
+            *)
+              printf 'unknown quality-report-mode: %s\n' "${mode}" >&2
+              exit 2
+              ;;
+          esac
+          printf 'enabled=%s\n' "${enabled}" >> "${GITHUB_OUTPUT}"
+          printf 'quality-report: mode=%s enabled=%s\n' "${mode}" "${enabled}"
 
       - name: Measure tracked code
         shell: bash
@@ -85,13 +152,13 @@ jobs:
           done
 
       - name: Install uv for quality-report
-        if: ${{ inputs.quality-report }}
+        if: ${{ steps.quality_report.outputs.enabled == 'true' }}
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: 'false'
 
       - name: Grade the checkout with quality-report
-        if: ${{ inputs.quality-report }}
+        if: ${{ steps.quality_report.outputs.enabled == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,7 +185,7 @@ jobs:
           esac
 
       - name: Upload quality-report measurements
-        if: ${{ always() && inputs.quality-report }}
+        if: ${{ always() && steps.quality_report.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: code-quality-measurements

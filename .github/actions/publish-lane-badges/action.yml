@@ -1,0 +1,33 @@
+name: 'Publish lane badges'
+description: >-
+  Writes Shields endpoint JSON for caller-named lanes. `labels` maps lane IDs to display labels;
+  `results` is the caller's `toJSON(needs)`. A skipped lane keeps its existing endpoint file.
+
+inputs:
+  labels:
+    description: 'JSON object mapping each lane ID to its nonempty Shields label, for example {"linux-arm64":"Linux arm64"}.'
+    required: true
+  results:
+    description: 'JSON object from `toJSON(needs)`; each labeled lane needs a string `result` in its job entry.'
+    required: true
+  pages-dir:
+    description: 'Directory whose `badges/` subdirectory receives the endpoint files.'
+    required: false
+    default: pages
+
+outputs:
+  written:
+    description: 'How many endpoint files were written; skipped lanes are not counted.'
+    value: ${{ steps.write.outputs.written }}
+
+runs:
+  using: composite
+  steps:
+    - name: Write lane badges
+      id: write
+      shell: bash
+      env:
+        LABELS: ${{ inputs.labels }}
+        RESULTS: ${{ inputs.results }}
+        PAGES_DIR: ${{ inputs.pages-dir }}
+      run: bash "${GITHUB_ACTION_PATH}/publish-lane-badges.sh"

@@ -135,33 +135,6 @@
   ]
  },
  {
-  "id": "WN8",
-  "group": "windows-opencv",
-  "lane": "windows",
-  "repo": "opencv/opencv",
-  "change": "`/D_USE_MATH_DEFINES` on the arm64 configure line",
-  "paths": [
-   "windows/scripts/build/Build-OpencvFromSource.ps1::_USE_MATH_DEFINES"
-  ],
-  "class": "workaround",
-  "importance": "carotene misses `M_PI`",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "opencv/opencv#30567",
-     "upstream": "merged"
-    }
-   ],
-   "note": "merged on 5.x; 5.1.0 carries the same carotene guard/define; local /D is broader global C/CXX; detector and removal A/B are unproven"
-  },
-  "retired_by": "OPENCV_VERSION at the first 5.x release verified to contain #30567's CV_CLANG_CL detection and carotene define",
-  "next": "keep the broader flag pending detector verification and clean pinned build + artifact + runtime A/B; do not file a duplicate of #30567",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn8"
-  ]
- },
- {
   "id": "WN9",
   "group": "windows-opencv",
   "lane": "windows",

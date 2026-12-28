@@ -28,6 +28,18 @@
 - *Update the fleet* failed at its last step on 6, 13 and 20 December. systemd refused the timer's path with `..`, and a reboot scheduled first closed SSH for that step. The path is normalized and the timer comes first.
 - The control node now reboots five minutes after the run instead of two, so Semaphore is recreated on its new image before that.
 
+## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
+
+- The Windows GStreamer builds libvpx 1.16.0 (`meson-1.16`), whose C++17 default replaces our `cpp_std` override (WM49). With clang-cl, 1.15.2 fails without the override and 1.16.0 builds, on x64 and arm64. A VP8 and VP9 round trip gives the same sizes and error for both. The bump keeps the pin when a new GStreamer names an older port.
+- `Install-Cuda.ps1` asked for `_cuda13.5-archive.zip` on arm64, a 404. NVIDIA names both platforms by the CUDA major, and the pinned hash was already that file's. The bump now refuses a manifest with another name.
+
+## 2026-12-28 — Four local patches are gone
+
+- vvdec builds without `--allow-shlib-undefined` (161) and `-Wno-error=unused-but-set-variable` (170). v3.3.0 gives the same library, byte for byte, on amd64, arm64 and riscv64. The `maybe-uninitialized` waiver (83) stays: riscv64 fails without it.
+- The arm64 OpenCV lane drops `/D_USE_MATH_DEFINES` (WN8). OpenCV 5.1.0 sets the define itself where it needs it: all modules but one file compiled for arm64 without ours, and that file fails the same way with it.
+- `Install-Cuda.ps1` no longer writes an `nv/target.h` stub (WH19). No header of the pinned CUDA and no source we checked includes it. `Assert-CudaHeaders` still requires the real `nv/target`.
+- Slang stays at 2026.23.1: naga 31.0.1 refuses the WGSL of 2026.24.2 in the same four OxidANT shaders as 30.0.2.
+
 ## 2026-12-28 — Three local patches go upstream
 
 - Filed: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).
@@ -57,6 +69,11 @@
 
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
 - A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
+## 2026-12-28 — Quality reports follow declared CI artifacts
+
+- `code-quality-report.yml` adds `quality-report-mode`: `legacy` preserves every caller, `on` and `off` are explicit, and `auto` ORs the old boolean with the declared `ci-artifacts` capability. Manual dispatch declares the same defaults and accepts every mode. Install, grading and the 90-day upload share the resolved answer; the always-on measurement upload is unchanged.
+- `quality_report.py --print-capability ci-artifacts` reads remote-backed `[[artifact]]` rows without creating report output or fetching artifacts. False, true and malformed input have distinct exit statuses. Malformed schema, UTF-8 and artifact rows fail closed with exit 2, with regression and mutation coverage for the probe and every resolver mode.
 
 ## 2026-12-27 — The disk cleanup survives a program that exits
 

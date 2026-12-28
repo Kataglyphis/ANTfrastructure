@@ -498,8 +498,13 @@ try:
     bv.cuda_windows_arm64_pins(manifest)
 except RuntimeError as e:
     print("refused:", e)
-cudnn = {"cudnn": {"windows-arm64": {"cuda12": {"sha256": "12" * 32}, "cuda13": {"sha256": "13" * 32}}}}
+cudnn = {"cudnn": {"windows-arm64": {m: {"sha256": m[4:] * 32, "relative_path": f"cudnn/windows-arm64/cudnn-windows-arm64-9.9_{n}-archive.zip"}
+                                     for m, n in (("cuda12", "cuda12.8"), ("cuda13", "cuda13"))}}}
 print("cudnn", bv.cudnn_windows_arm64_sha256(cudnn, "cuda13")[:4])
+try:
+    bv.cudnn_windows_arm64_sha256(cudnn, "cuda12")
+except RuntimeError as e:
+    print("refused:", e)
 stanzas = [{"Package": p, "Version": v, "SHA256": f"{p}@{v}"} for p in
            ("libnvinfer10", "libnvinfer-plugin10", "libnvonnxparsers10", "libnvinfer-headers-dev",
             "libnvinfer-headers-plugin-dev", "libnvonnxparsers-dev")
@@ -515,6 +520,7 @@ PY
 t_assert_contains "${_out}" "cuda 20 1.2.1 09" "each arm64 component's version comes from its archive path, its SHA from the manifest"
 t_assert_contains "${_out}" "refused: CUDA redist manifest has no windows-arm64 libnpp" "a missing component is a lookup failure"
 t_assert_contains "${_out}" "cudnn 1313" "the arm64 cuDNN zip is the entry for CUDA_VERSION's major"
+t_assert_contains "${_out}" "refused: Install-Cuda.ps1 cannot name the windows-arm64 cuDNN zip" "a zip named for a CUDA minor is refused"
 t_assert_contains "${_out}" "trt libnvinfer10@10.16.1.11-1+cuda13.2" "the TensorRT deb is the one built for the pinned CUDA"
 t_assert_contains "${_out}" "wrap 1.5.2 abab" "dav1d's version and hash come from GStreamer's wrap at its tag, lower-cased"
 t_assert_contains "${_out}" "protobuf 21.12" "HailoRT's protobuf is the version its FetchContent GIT_TAG names"
@@ -647,7 +653,7 @@ t_assert_contains "${_out}" "('FFmpeg/FFmpeg', 'n9.1')" "and FFMPEG_TAG_COMMIT f
 t_case "LIBVPX_MESON_COMMIT moves once per GStreamer version, with its archive SHA256 (offline)"
 _out="$(_bv_offline <<'PY'
 wrap = {"url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx.git"}
-env = {"GSTREAMER_VERSION": "1.30.0", "LIBVPX_MESON_GSTREAMER_VERSION": "1.30.0"}
+env = {"GSTREAMER_VERSION": "1.30.0", "LIBVPX_MESON_GSTREAMER_VERSION": "1.30.0", "LIBVPX_VERSION": "1.16.0"}
 bv.read_env = lambda: env
 bv.http_text = lambda url: f"[wrap-git]\nurl = {wrap['url']}\nrevision = meson-1.16\n" if "/1.30.0/subprojects/vpx.wrap" in url else ""
 bv.ls_remote_branch_commit = lambda url, branch: "d" * 40
@@ -656,6 +662,8 @@ bv.WRITE_MODE = True
 print("same", bv.spec_libvpx_meson_commit("a" * 40))
 env["LIBVPX_MESON_GSTREAMER_VERSION"] = "1.29.2"
 print("moved", bv.spec_libvpx_meson_commit("a" * 40))
+env["LIBVPX_VERSION"] = "1.17.0"
+print("older", bv.spec_libvpx_meson_commit("a" * 40))
 wrap["url"] = "https://gitlab.example/libvpx.git"
 try:
     bv.spec_libvpx_meson_commit("a" * 40)
@@ -667,6 +675,8 @@ _d40="$(printf 'd%.0s' {1..40})"
 t_assert_contains "${_out}" "same ('$(printf 'a%.0s' {1..40})', {})" "the same GStreamer version keeps the commit, however far the branch moved"
 t_assert_contains "${_out}" "moved ('${_d40}', {'LIBVPX_MESON_GSTREAMER_VERSION': '1.30.0', 'LIBVPX_MESON_SHA256': 'sha:libvpx-${_d40}.tar.gz'})" \
   "a new GStreamer version takes its wrap's branch head, records the version and hashes that archive"
+t_assert_contains "${_out}" "older ('$(printf 'a%.0s' {1..40})', {'LIBVPX_MESON_GSTREAMER_VERSION': '1.30.0'})" \
+  "a wrap naming an older port than the pin keeps the commit"
 t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
 t_case "the ORT source commits follow ONNXRUNTIME_VERSION and GENAI_VERSION, and the Dawn tag follows deps.txt, in the same call (offline, CON305)"
