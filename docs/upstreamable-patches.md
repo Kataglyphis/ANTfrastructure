@@ -8,7 +8,7 @@ The Windows chain has its own [register](upstream-windows-patches.md), with its 
 Windows page, the sccache build on [its own page](../shared/upstream/sccache/README.md), and the
 rest here.
 
-The records, the detail and any ready message are on five pages:
+Records and evidence are on six pages:
 
 - [Compilers, sccache and SDK tools](upstream-patches-toolchain.md): GCC, LLVM, sccache, Vulkan SDK,
   slang, TVM, Flutter engine and small host tools.
@@ -16,6 +16,7 @@ The records, the detail and any ready message are on five pages:
 - [Camera, codec and GPU stack](upstream-patches-media.md): libcamera, libyuv, FFmpeg, libvpl,
   vvdec, DeepStream, Mesa, Flet.
 - [ML libraries](upstream-patches-ml.md): OpenCV, HailoRT, Arm NN, LiteRT, torch, IREE.
+- [ML evidence](upstream-patches-ml-evidence.md): OpenCV, LiteRT, Hailo.
 - [ONNX Runtime, GenAI and MIGraphX](upstream-patches-onnxruntime.md): ONNX Runtime and its plugin EPs,
   GenAI, llguidance, MIGraphX.
 
@@ -33,8 +34,8 @@ Each is small and open upstream:
 2. GStreamer 5, 22, 52, 146 and 147.
 3. libcamera 4.
 4. GCC 1: reply on its `gcc-patches@` thread.
-5. LLVM 28: the owner writes the PR.
-6. sccache 33: the lost S3 writes, as an issue.
+5. LLVM 163: owner files the LLDB `ZLIB::ZLIB` link PR.
+6. sccache 33: coordinate one lost-S3-write issue with Windows WH11.
 
 Before filing, run [the checklist](patch-register.md#before-filing-anything). Upstream fixed
 entries 2, 10, 11 and 12 before we looked.
@@ -45,7 +46,7 @@ Build scripts cite these numbers; the detail is on the project pages.
 
 ### 13. LiteRT: the pip build script hardcodes what a cross build must override
 
-[Detail](upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override).
+[Detail](upstream-patches-ml-evidence.md#13).
 
 ### 22. gst-devtools: the SSIM validate plugin fails init outside gst-validate
 

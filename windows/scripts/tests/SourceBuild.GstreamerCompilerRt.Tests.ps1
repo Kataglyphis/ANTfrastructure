@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # The patched LLVM builds host-arch builtins only, so the arm64 GStreamer link needs aarch64 compiler-rt mined in.
+Import-Module (Join-Path $PSScriptRoot 'WindowsSourceBuild.MesonArgsFixture.psm1') -ErrorAction Stop
 
 Describe 'GStreamer cross-lane compiler-rt self-heal (#135 follow-up)' {
 
@@ -38,7 +39,8 @@ Describe 'GStreamer meson options that clang-cl no longer needs turned off' {
     function Get-GstLaneArg {
         param([Parameter(Mandatory)][string]$Arch)
         $script:GstTargetArch = $Arch; $script:GstCross = $Arch -eq 'arm64'; $script:TfliteIncludeArg = ''; $script:GstTfliteAvailable = $false; $script:SkipPluginGate = $true
-        Get-GstMesonSetupArgs -resolvedBuildDir 'b' -gstSrcDir 's' -resolvedInstallDir 'i' -gstCrossArg '' -linkArgElems '' -requiredPlugins @() -gpuEnv @{} -mesonCrossArgs @() -MesonSetupArgs @()
+        $setup = Get-GstMesonSetupFixture
+        Get-GstMesonSetupArgs @setup
     }
 
     It 'builds the SIMD code of opus and SVT-JPEG-XS on amd64 only' {

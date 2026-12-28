@@ -707,10 +707,10 @@ on x64 only, because an ARM64 link refuses it (`test-cmake-windows-arch.sh`). Ev
 gets `/DYNAMICBASE` and `/guard:cf`: the compiler's `/guard:cf` only emits the checks, and
 without the linker's the image carries no CFG bit, which is how BeschleunigerBallett's Windows
 binaries shipped until CON290 (none of the 13 lld-link lines of its job 136406090876 had it).
-`CPackCommon.cmake` stamps the MSI `arm64` when the package name says `aarch64`. It also
-installs the VC++ runtime without `vcruntime140_1.dll`: the arm64 redist folder carries that
-file as ARM64EC, an x64-machine PE that only x64 and ARM64EC code imports, and the arch gate
-refuses it (measured in AccelerANTgine's first cross build).
+`CPackCommon.cmake` stamps the MSI `arm64` for an `aarch64` package. It installs the VC++ runtime
+without `vcruntime140_1.dll`: the arm64 redist carries ARM64EC machine `0xA641`, not native ARM64
+`0xAA64` or x64 `0x8664`. Target-CPython repair drops that DLL beside native `vcruntime140.dll`
+and refuses other non-target binaries.
 
 A cross lane builds Release, Profile and the Debug (ASan) configuration:
 VS 2026's toolset carries the aarch64 runtime DLL and `lib/arm64` the import libs, and
@@ -937,12 +937,11 @@ This answers #114's Phase-0 Q1 **positively**: VS 18 does ship the ClangCL Platf
 ARM64. The proof is pythoncore's own warning — "Toolset ClangCL is not used for official builds"
 — firing, which requires the toolset to have resolved.
 
-One host-arch artifact still got in, and the extended arch gate earned its keep catching it:
-`vcruntime140_1.dll` has **no ARM64 edition by design** — it exists solely to carry the x64 FH4
-exception helpers, and ARM64 keeps everything in `vcruntime140.dll`. MSBuild's host-blind redist
-copy dropped the **x64** one into the ARM64 output; the gate flagged it as the single violation
-in a 932-binary run, and the stage now self-polices every staged binary's PE machine and drops
-exactly that file, under a tightly-guarded rule rather than a pattern that could grow.
+One host-arch artifact still got in; the extended arch gate caught it. `vcruntime140_1.dll` has
+**no native ARM64 edition**: the redist's ARM64EC copy carries x64 FH4 exception helpers, while
+native ARM64 uses `vcruntime140.dll`. MSBuild's host-blind copy dropped the **x64** DLL into ARM64
+output. The gate flagged the only violation in 932 binaries; the stage now checks every staged PE
+machine and drops exactly that file under a guarded rule.
 
 **What this deliberately did not include at first: the consumers.** They followed the same
 evening as step 2.
@@ -1215,34 +1214,11 @@ entry comes back in the same order.
 
 ### The QNN plugin EP
 
-Owner decision 2026-11-08 (BACKLOG CON232): the QNN EP is Qualcomm's plugin EP on both lanes,
-built from its pinned ORT fork `onnxruntime/onnxruntime-qnn` at `ORT_QNN_EP_VERSION`, whose
-tag tarball is checked against `ORT_QNN_EP_SOURCE_SHA256`. `Build-OrtQnnEpFromSource.ps1`
-runs as the `QNN plugin EP` stage of the ORT RUN, right after the chain ORT is installed, on
-amd64 and arm64 alike (the Community zip carries both QAIRT Windows targets). No QAIRT zip,
-no plugin, with one notice, as before.
+On amd64/arm64, `Build-OrtQnnEpFromSource.ps1` builds Qualcomm's QNN EP after chain ORT installation from `onnxruntime/onnxruntime-qnn` at `ORT_QNN_EP_VERSION`; `ORT_QNN_EP_SOURCE_SHA256` verifies the tag tarball. No QAIRT zip: one notice, no plugin.
 
-- `-Donnxruntime_ORT_HOME` makes the fork build no ORT core of its own. Its `ort-home` holds
-  the chain's `onnxruntime.dll/.lib` and `onnxruntime_providers_shared.dll/.lib` under the
-  names its prebuilt step copies, and `Get-OrtQnnEpForeignCore` fails any core in the build
-  tree whose bytes are not the chain's.
-- The plugin compiles against the ORT headers the fork was developed for: after configure,
-  `Copy-OrtQnnEpHeader` lays the fork's `_deps\ort_core-src` public headers flat into
-  `ort-home\include`. It loads into the chain's ORT through the plugin ABI. Leave the fork's
-  `ort_core` pin alone: Qualcomm validated the plugin against it.
-  `ORT_QNN_EP_CORE_COMMIT` binds that separate release to its full original Git
-  commit. The archive command fixes host autocrlf/eol settings for canonical
-  export bytes and retains repository attributes. The shared source clone verifies its version and recursively pinned
-  submodules. `git archive` packages only committed bytes; the builder replaces
-  exactly one original `ort_core` URL/hash with this local ZIP and its computed
-  SHA256. The matching CMake URL_HASH declaration changes to SHA256; its
-  six patch commands remain unchanged. Its path retains `refs/tags/v<version>.zip` for the fork's version parser.
-  CMake still extracts the archive and applies all six original patches in their
-  original order. No `FETCHCONTENT_SOURCE_DIR_ORT_CORE` override bypasses them.
-  Missing archives, drifted/duplicate dependency entries and failed archive
-  commands refuse. This proves transport only, not plugin compilation or NPU use.
-  The original 1.29.0 commit mapping is recorded in the historical
-  [Apache OpenNLP update](https://github.com/apache/opennlp/pull/1216).
+- WO22 owns plugin pin/tarball verification, `Get-OrtQnnEpForeignCore` non-chain byte rejection (:233-234) and line-161 ORT-import rejection. ORT_HOME setup/staging is shared context, not WO22: ort-home holds chain core/shared DLLs/import libs under prebuilt names; :236-237 enforcement, export/QAIRT behavior and helpers stay shared. PR550 does not retire these checks.
+- WO34 owns ort_core cloning, local ZIP/computed-SHA256 substitution and post-configure `Copy-OrtQnnEpHeader`, flattening `_deps\ort_core-src` public headers into `ort-home\include` for the chain plugin ABI. ORT_HOME suppresses core compilation. The v2.9.0 tag still fetches/patches/populates ort_core and declares ExternalProject. Keep Qualcomm's validated ort_core pin; `ORT_QNN_EP_CORE_COMMIT` identifies that separate release. Clone verifies version/submodule pins; `git archive` normalizes autocrlf/eol and preserves committed bytes/attributes. Replace exactly one original ort_core URL/hash and matching CMake URL_HASH, retaining `refs/tags/v<version>.zip` for version parsing. CMake applies six original patches in order. `FETCHCONTENT_SOURCE_DIR_ORT_CORE` cannot bypass them. Missing archives, drifted/duplicate entries and failed commands refuse. Transport only, not compilation/NPU use. Original 1.29.0 commit mapping: historical [Apache OpenNLP update](https://github.com/apache/opennlp/pull/1216). PR550 adds only prebuilt no-fetch/no-patch/no-ExternalProject-target behavior with a copy custom target. Source mode retains FetchContent/PATCH_COMMAND/SHA1/ExternalProject; deps.txt SHA1 remains, and the split file moves the editor anchor. At containing `ORT_QNN_EP_VERSION`, stage root `VERSION_NUMBER` meeting upstream's minimum for prebuilt binaries before configure. Separately verify complete header provenance before configure for every file in `core/session`, `core/providers/cpu` and `core/framework`; header/chain versions may differ. Rederive or disable the moved editor before configure. Preserve chain-library copying, the `onnxruntime_ORT_HOME` argument and shared export/QAIRT behavior. Clean effective-pin build + artifact + runtime A/B must pass before disabling only WO34 with WO22 retained. Line 213 `Invoke-OrtSourceClone` is QNN call integration only. Shared definitions stay unchanged. No present removal, pin rekeying, core-pin bump or header substitution.
+
 - The fork inherits ORT's MSVC-only `/experimental:external` and its warnings-as-errors; clang-cl reports the switch as
   unused and `-WX` makes that fatal. The ORT build's own fix runs on the fork's `build.ninja` too
   (`Update-NinjaFile -OrtMsvcOnlyFlags`), found by the first arm64 chain of 2026-11-08.

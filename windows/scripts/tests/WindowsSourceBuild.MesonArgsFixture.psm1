@@ -19,4 +19,10 @@ function Invoke-GstMesonSetupArgCases {
     }
 }
 
-Export-ModuleMember -Function Invoke-GstMesonSetupArgCases
+function Get-GstMesonSetupFixture {
+    # Placeholder paths and empty extras: enough for Get-GstMesonSetupArgs to return its own arguments.
+    return @{ resolvedBuildDir = 'b'; gstSrcDir = 's'; resolvedInstallDir = 'i'; gstCrossArg = ''; linkArgElems = ''
+        requiredPlugins = @(); gpuEnv = @{}; mesonCrossArgs = @(); MesonSetupArgs = @() }
+}
+
+Export-ModuleMember -Function Invoke-GstMesonSetupArgCases, Get-GstMesonSetupFixture

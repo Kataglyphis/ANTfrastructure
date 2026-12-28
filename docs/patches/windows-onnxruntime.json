@@ -22,7 +22,7 @@
    "note": "someone else's PR carries our hunks; merged after v1.32.0"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop after the bump; #29741 also refuses clang-cl for arm64 and defaults to the MSVC linker",
+  "next": "at an ORT release with #29741, drop the hunk only after clean DML clang-cl build/EP runtime A/B; recheck its arm64 clang-cl refusal and MSVC linker default",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo2"
   ]
@@ -48,7 +48,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop after the bump",
+  "next": "at an ORT release with #29741, drop the hunk only after a clean DML clang-cl build and EP runtime A/B",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo3"
   ]
@@ -74,7 +74,7 @@
    ]
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #29741",
-  "next": "drop after the bump",
+  "next": "at an ORT release with #29741, drop the hunk only after a clean DML clang-cl build and EP runtime A/B",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo4"
   ]
@@ -254,21 +254,30 @@
  },
  {
   "id": "WO15",
-  "group": "windows-ort-core",
+  "group": "windows-ort-trees",
   "lane": "windows",
-  "repo": "microsoft/onnxruntime",
-  "change": "CUTLASS's specialised `is_reference` is allowed",
+  "repo": "NVIDIA/cutlass",
+  "change": "CUTLASS 4.7's `is_reference` specialization warning is suppressed",
   "paths": [
-   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization"
+   "windows/scripts/build/Build-OnnxFromSource.ps1::invalid-specialization",
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Get-OrtPluginEpCmakeArgs",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1::Get-OrtPluginEpCmakeArgs",
+   "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1::Get-OrtPluginEpCmakeArgs"
   ],
   "class": "workaround",
-  "importance": "CUTLASS and nvcc warnings fail the build",
+  "importance": "CUTLASS 4.7's forbidden STL specialization fails under /WX; plugin EPs share the flag",
   "status": {
-   "state": "wont-file",
-   "refs": []
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "NVIDIA/cutlass#3896",
+     "upstream": "merged"
+    }
+   ],
+   "note": "PR #3896 moved the specialization into cute's own trait in v4.9.0; ORT v1.32.0 deps.txt still pins v4.7.0; host clang-cl 22.1.3 minimal A/B reproduces the old failure and the 4.9 pattern passing"
   },
-  "retired_by": "n/a: goes with CUTLASS v4.9.0 in ORT's deps.txt",
-  "next": "keep",
+  "retired_by": "ONNXRUNTIME_VERSION once its deps.txt pins CUTLASS v4.9.0 or later",
+  "next": "keep the suppression at CUTLASS 4.7.0; at a 4.9+ ORT bump run clean ORT, QNN and TensorRT EP builds without it, and drop only the flag no consumer needs",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo15"
   ]
@@ -333,10 +342,11 @@
   "importance": "KleidiAI's arm64 assembly needs armasm64, which a clang-only cross lacks",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [],
+   "note": "ORT v1.32.0 pins v1.30.0 with no compile rule; v1.31.0 and main add an MSVC cl.exe+armasm64 rule, so the local editor throws for rederivation"
   },
-  "retired_by": "n/a: toolchain choice, never retires",
-  "next": "keep; KleidiAI v1.31.0 sets its own MARMASM rule and our edit throws on it, so re-derive it then",
+  "retired_by": "ONNXRUNTIME_VERSION once its deps.txt moves from KleidiAI v1.30.0; v1.31.0 requires a new toolchain decision",
+  "next": "keep at v1.30.0; at every ORT deps bump re-read KleidiAI CMakeLists and rederive the GNU shim; never overwrite v1.31.0's own MSVC rule",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo20"
   ]
@@ -367,20 +377,27 @@
   "group": "windows-ort-plugins",
   "lane": "windows",
   "repo": "onnxruntime/onnxruntime-qnn",
-  "change": "ort_core repointed to a local archive; SHA1 becomes SHA256",
+  "change": "QNN plugin tarball pin/SHA256, chain-DLL byte identity/foreign-core rejection and Get-OrtQnnEpModuleFinding line-161 ORT-import checks stay local policy",
   "paths": [
-   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1::DEP_SHA1_ort_core"
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:30-39",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:142-153",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:161",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:208",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:210",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:233-234",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:236-237"
   ],
   "class": "policy",
-  "importance": "the fork fetches its own ORT core, against the one-ORT rule",
+  "importance": "unverified plugin source, foreign core bytes or non-chain ORT imports bypass pinned-source/one-ORT policy",
   "status": {
    "state": "wont-file",
    "refs": []
   },
-  "retired_by": "n/a: goes at the first onnxruntime-qnn release after v2.9.0, which can skip the ort_core fetch",
-  "next": "keep; that bump needs VERSION_NUMBER in the ORT home and another header source",
+  "retired_by": "n/a: plugin-pin and chain/one-ORT policy survives upstream fetch changes",
+  "next": "keep; :208/:210 are QNN Get-OrtQnnEpPin/Save-VerifiedSourceArchive call integration only, :233-234 enforce foreign-core rejection, and :236-237 are shared ModuleFinding enforcement context; export/QAIRT checks and shared definitions are not reassigned. Plugin version/tarball hash stay here; deps.txt core version, ORT_QNN_EP_CORE_COMMIT/runtime ZIP digest and ort_core mechanics belong to WO34; rederive anchors after edits",
   "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo22"
+   "docs/upstream-windows-onnxruntime.md#wo22",
+   "docs/onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root"
   ]
  },
  {
@@ -408,7 +425,7 @@
   "id": "WO24",
   "group": "windows-ort-plugins",
   "lane": "windows",
-  "repo": "protocolbuffers/protobuf",
+  "repo": "onnxruntime/onnxruntime-ep-tensorrt",
   "change": "protobuf 21.12 `add_definitions` become C and C++ compile options",
   "paths": [
    "windows/scripts/build/Build-OrtTensorRtEpFromSource.ps1::add_definitions"
@@ -416,12 +433,12 @@
   "class": "workaround",
   "importance": "MSVC flags reach protobuf's own `version.rc`, which clang-cl builds reject",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": [],
-   "note": "protobuf 21.x is out of support"
+   "note": "canonical pins select protobuf 21.12; focused EP searches found no match, not absence"
   },
   "retired_by": "ORT_TENSORRT_EP_PROTOBUF_VERSION once the EP leaves protobuf 21",
-  "next": "ask the EP to move to a newer protobuf",
+  "next": "ask the EP to leave protobuf 21.12; keep C/CXX scoping until both pins move and clean effective-pin build/artifact/runtime A/B passes",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo24"
   ]
@@ -465,10 +482,11 @@
      "ref": "microsoft/onnxruntime-genai#3116",
      "upstream": "merged"
     }
-   ]
+   ],
+   "note": "PR #3116 merged after v0.20.0; the pinned tag and Windows source commit still contain the RuntimeProfile emplace, while main has the exact assignment"
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with the assignment",
-  "next": "drop after the bump",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with #3116's RuntimeProfile assignment",
+  "next": "at a release with the assignment, drop only after a clean GenAI clang-cl build/runtime A/B and the inline skip-guard check",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo27"
   ]
@@ -499,26 +517,48 @@
   "group": "windows-genai",
   "lane": "windows",
   "repo": "microsoft/onnxruntime-genai",
-  "change": "ENABLE_TELEMETRY=OFF and `-Xcompiler=/wd4996`",
+  "change": "ENABLE_TELEMETRY=OFF",
   "paths": [
-   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY",
+   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::ENABLE_TELEMETRY"
+  ],
+  "class": "policy",
+  "importance": "telemetry stays off by local policy",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "telemetry only; the bundled-zlib claim needs a separate repro and is not covered by genai#1877"
+  },
+  "retired_by": "n/a: telemetry stays off by policy",
+  "next": "keep local; capture any bundled-zlib failure separately before assigning it an upstream record",
+  "evidence": [
+   "docs/upstream-windows-onnxruntime.md#wo29"
+  ]
+ },
+ {
+  "id": "WO33",
+  "group": "windows-genai",
+  "lane": "windows",
+  "repo": "microsoft/onnxruntime-genai",
+  "change": "`-Xcompiler=/wd4996` for CUDA 13 deprecations",
+  "paths": [
    "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::wd4996"
   ],
   "class": "workaround",
-  "importance": "bundled zlib fails -Werror; CUDA 13 deprecations fail the build",
+  "importance": "CUDA 13's curand C4996 warnings become errors in the GenAI build",
   "status": {
-   "state": "wont-file",
+   "state": "filed",
    "refs": [
     {
      "ref": "microsoft/onnxruntime-genai#1877",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "genai#1877 shows curand_poisson.h C4996 promoted by C2220; this record covers only the CUDA half; current GenAI v0.20.0/CUDA 13.5.1 has no clean paired A/B"
   },
-  "retired_by": "n/a: telemetry stays off by policy",
-  "next": "keep; the deprecation is genai#1877",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with genai#1877 resolved, paired with CUDA_VERSION at a pin whose clean build passes without /wd4996",
+  "next": "address genai#1877; keep the suppression until the pinned GenAI/CUDA build passes without it",
   "evidence": [
-   "docs/upstream-windows-onnxruntime.md#wo29"
+   "docs/upstream-windows-onnxruntime.md#wo33"
   ]
  },
  {
@@ -531,13 +571,14 @@
    "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::Qspectre"
   ],
   "class": "workaround",
-  "importance": "cl-only flags turn into clang-cl errors",
+  "importance": "`/Qspectre` is unused by clang-cl and becomes an error under `/WX`; stripping `/WX` too is broader than that failure",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [],
+   "note": "host clang-cl 22.1.3 A/B: keeping `/WX` and stripping only `/Qspectre` passes; pinned 23.1.8 GenAI build not run"
   },
-  "retired_by": "n/a: toolchain choice, never retires",
-  "next": "keep",
+  "retired_by": "n/a: local clang-cl workaround; revisit after the pinned GenAI A/B",
+  "next": "keep local; run pinned GenAI Ninja+clang-cl with `/WX` retained and only `/Qspectre` stripped, then narrow if green",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo30"
   ]
@@ -554,11 +595,17 @@
   "class": "required",
   "importance": "as C++17, `winrt/base.h` takes a header the STL refuses under clang (STL1009)",
   "status": {
-   "state": "not-filed",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "microsoft/onnxruntime-extensions#1195",
+     "upstream": "open"
+    }
+   ],
+   "note": "the pull request keeps a standard of 17 or newer that the caller sets; OCOS_USE_WINRT cannot replace the local patch, as its helper rejects Ninja"
   },
-  "retired_by": "ONNXRUNTIME_GENAI_VERSION at a release whose extensions build as C++20",
-  "next": "keep",
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at a release whose extensions build C++20 for Ninja+clang-cl without requiring CppWinRT",
+  "next": "wait for the review; keep the local C++20 patch until the pinned extensions have it",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo31"
   ]
@@ -582,6 +629,42 @@
   "next": "keep",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo32"
+  ]
+ },
+ {
+  "id": "WO34",
+  "group": "windows-ort-plugins",
+  "lane": "windows",
+  "repo": "onnxruntime/onnxruntime-qnn",
+  "change": "QNN ort_core clone/local ZIP/DEP_SHA1_ort_core SHA256 editor and post-configure Copy-OrtQnnEpHeader feed the old prebuilt fetch/patch/ExternalProject-target lifecycle",
+  "paths": [
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:41-47",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:49-58",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:60-68",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:69-71",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:72-87",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:110-125",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:211-215",
+   "windows/scripts/build/Build-OrtQnnEpFromSource.ps1:224"
+  ],
+  "class": "workaround",
+  "importance": "current v2.9.0 ORT_HOME still fetches/patches/populates ort_core and declares ExternalProject despite suppressing core compilation",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "onnxruntime/onnxruntime-qnn#550",
+     "upstream": "merged"
+    }
+   ],
+   "note": "PR550 adds only prebuilt ORT_HOME no-fetch/no-patch/no-ExternalProject-target behavior with a copy custom target; v2.9.0 lacks it; source mode retains FetchContent/PATCH_COMMAND/SHA1/ExternalProject and the deps.txt SHA1 row; no effective-pin A/B"
+  },
+  "retired_by": "ORT_QNN_EP_VERSION at a verified release with PR550's prebuilt no-fetch/no-patch/no-ExternalProject-target branch, after required migration and clean effective-pin build + artifact + runtime A/B",
+  "next": "no present removal, pin rekeying, core-pin bump or header substitution. At a containing pin, before configure, stage root VERSION_NUMBER meeting upstream's minimum for prebuilt binaries and separately verified complete header provenance for every file in core/session, core/providers/cpu and core/framework; header/chain versions may differ. Before configure, rederive or disable the moved CMake editor. Preserve chain-library copying, the onnxruntime_ORT_HOME argument and shared export/QAIRT behavior. After clean effective-pin build + artifact + runtime A/B, disable only WO34 with WO22 retained. Line 213 Invoke-OrtSourceClone is QNN call integration only; shared clone/identity definitions stay unchanged; rederive line anchors after edits",
+  "evidence": [
+   "docs/upstream-windows-onnxruntime.md#wo34",
+   "docs/windows-cross-builds.md#the-qnn-plugin-ep",
+   "docs/onnxruntime-single-source.md#source-pins-and-fork-fallback"
   ]
  }
 ]

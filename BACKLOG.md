@@ -3478,19 +3478,20 @@ Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on ma
 
 ## Local patches that go at a version bump (2026-12-23)
 
-Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin; this
-list groups them, so one bump removes all of its patches. Build without them before deleting.
+Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin and
+required proof; grouping does not authorize a shared deletion. Build without each patch before deleting it.
 
 The release exists, so the bump is ours to make:
 
 - [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. Held at 2026.23.1: naga refuses the new WGSL
   ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). The shaders must use `[vk::invariant]` too.
 
-Waiting for upstream:
+Waiting for a suitable pin and proof:
 
-- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, 148, WM1, WM2, WM5, WM6, WM7.
+- [b] **GStreamer at a verified containing tag**: 10, 11, 12, 18, 148, WM2, WM6 and WM7 have fixes in 1.28.10 but not pinned 1.29.2; WM1 and WM5 are on `main` with no containing tag verified. No 1.29.3 tag exists. Retire each record only after its own clean A/B.
+- [b] **GStreamer cairo wrap and libvpx port**: WM48 needs cairo 1.18.6+ in the wrap; WM49 needs `LIBVPX_MESON_COMMIT` at `95e7e1f9` or later. Current pins lack both; clean configure/build/runtime A/B remains required.
 - [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
-- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534). The 3.16.0 pre-releases have both.
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534), 86 (iree#25544). The 3.16.0 pre-releases have the first two; 86 merged after rc20261228.
 - [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
 - [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
 - [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.

@@ -176,7 +176,7 @@ Get-ChildItem -Path "$effectiveCudaRoot\bin" -ErrorAction SilentlyContinue | Sel
 $cudaIncludeDir = "$effectiveCudaRoot\include"
 Assert-CudaHeaders -IncludeDir $cudaIncludeDir
 
-# A host-only stub for sources that include nv/target.h, which CUDA does not ship.
+# Assert-CudaHeaders requires extensionless nv/target first; this host-only alias covers sources including nv/target.h.
 $nvTargetLines = @(
     '#pragma once',
     '#define NV_IS_DEVICE 0',

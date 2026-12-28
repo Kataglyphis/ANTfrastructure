@@ -357,7 +357,7 @@ $cmakeExtraGenAi = @(
     '-DUSE_TRT_RTX=OFF', $genaiDmlArg
     # $genaiPythonArgs is appended with + below: inline, the array would space-join into one token.
     '-DENABLE_JAVA=OFF'
-    # Telemetry's bundled zlib feeds `-std=c11` to clang-cl under -Werror, and we ship no phone-home.
+    # Telemetry stays off by local policy; any bundled-zlib failure needs its own repro.
     '-DENABLE_TELEMETRY=OFF'
     '-DPUBLISH_JAVA_MAVEN_LOCAL=OFF'
     '-DBUILD_EXAMPLES=OFF', '-DBUILD_TESTING=OFF'

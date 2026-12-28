@@ -159,7 +159,7 @@ function Get-IreeCompilerRtCmakeArgs {
 # The configure args for the cp3XYt twins: the GIL pass's, Python pointed at the free-threaded venv, and no abi3, which X.Yt cannot load.
 function Get-IreeFreeThreadedCmakeArgs {
     param([Parameter(Mandatory)][string[]]$CmakeExtra, [Parameter(Mandatory)][hashtable]$Python, [Parameter(Mandatory)][string]$NumPyIncludeDir,
-        # The cross lane's: CMake 4.4.5's FindPython empties Python_SOABI there, and nanobind reads SKBUILD_SOABI before it.
+        # The reused GIL tree's SOABI needs a current-pin A/B; nanobind reads SKBUILD_SOABI first.
         [string]$Soabi = '')
     # Upstream turns abi3 on unless SOABI starts cpython-NNt, which Windows' cpXYt-win_amd64 never does (CMakeLists.txt:782-791).
     $abi3Off = @('-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF', '-DMLIR_ENABLE_PYTHON_STABLE_ABI=OFF')
