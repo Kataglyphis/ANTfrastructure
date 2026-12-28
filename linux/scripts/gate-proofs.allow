@@ -250,3 +250,5 @@ mutation-family:rustdesk-linux
 mutation-family:rustdesk-windows
 # The end of Update the fleet on the control node; proof: test-fleet-update.sh.
 mutation-family:fleet-update
+# The by-hand PC updates: wiring, reachability and the signed-in check; proof: test-pc-updates.sh.
+mutation-family:pc-updates

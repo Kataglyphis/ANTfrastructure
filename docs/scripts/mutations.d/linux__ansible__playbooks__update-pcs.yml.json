@@ -1,0 +1,26 @@
+[
+ {
+  "id": "pc-updates.signed-in-guard",
+  "target": "linux/ansible/playbooks/update-pcs.yml",
+  "find": "    windows_reboot_when_signed_in: false",
+  "replace": "    windows_reboot_when_signed_in: true",
+  "test": "bash linux/scripts/tests/test-pc-updates.sh",
+  "why": "a restart under a signed-in user loses unsaved work"
+ },
+ {
+  "id": "pc-updates.reachable-only",
+  "target": "linux/ansible/playbooks/update-pcs.yml",
+  "find": "    update_windows_hosts: pcs_reachable",
+  "replace": "    update_windows_hosts: pcs",
+  "test": "bash linux/scripts/tests/test-pc-updates.sh",
+  "why": "a PC that is off must be skipped, not end the run red"
+ },
+ {
+  "id": "pc-updates.disk-guard",
+  "target": "linux/ansible/playbooks/update-pcs.yml",
+  "find": "    windows_min_free_gb: 20",
+  "replace": "    windows_min_free_gb: 0",
+  "test": "bash linux/scripts/tests/test-pc-updates.sh",
+  "why": "on a full disk Windows Update installs nothing and the run stays green"
+ }
+]

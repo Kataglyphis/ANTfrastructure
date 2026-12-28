@@ -421,8 +421,16 @@ class AnsibleWiringTests(unittest.TestCase):
         play_text = (ROOT / self.WINDOWS_PLAY).read_text()
         for name in ("rustdesk_pwsh", "ansible_pwsh_interpreter", "reboot-windows-trusted"):
             self.assertNotIn(name, play_text)
-        last = yaml.safe_load(play_text)[0]["tasks"][-1]
-        self.assertEqual("../tasks/update-rustdesk-windows.yml", last["ansible.builtin.include_tasks"])
+        lane = task_named(self.WINDOWS_PLAY, "Update RustDesk from its GitHub MSI")
+        self.assertEqual("../tasks/update-rustdesk-windows.yml", lane["ansible.builtin.include_tasks"])
+
+    def test_an_msi_reboot_is_left_to_a_signed_in_user(self) -> None:
+        owed = task_named(self.WINDOWS, "Leave the reboot to a signed-in user")
+        self.assertIn("not (windows_restart_allowed | default(true) | bool)", owed["ansible.builtin.set_fact"]["rustdesk_restart_owed"])
+        reboot = task_named(self.WINDOWS, "Reboot when the RustDesk MSI requests it")
+        self.assertEqual(["rustdesk_restart_requested | bool", "not (rustdesk_restart_owed | bool)"], reboot["when"])
+        verify = task_named(self.WINDOWS, "Verify the RustDesk MSI version and service")
+        self.assertEqual("not (rustdesk_restart_owed | bool)", verify["when"])
 
     def test_ssh_gives_up_on_a_dead_connection_within_the_reboot_wait(self) -> None:
         options = dict(

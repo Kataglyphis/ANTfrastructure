@@ -113,8 +113,8 @@ reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no 
 | `disabled_units` | units the host must not run, stopped and masked every night by `monitoring-agents.yml` (`tasks/disabled-units.yml`). On pi-1 `nginx.service`: the webserver container holds port 80. On sbc-1 multipathd (no `dm_multipath` in its kernel) and apport's automatic upload (whoopsie is off) |
 | `manage_ansible_venv` | the pin in [`requirements.txt`](requirements.txt) into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
 
-**Adding a new host** (the `pi-2` and `sbc-1` slots were filled
-this way; any apt-based Linux works, not only Pis):
+**Adding a new host** (any apt-based Linux; a PC that is not always on:
+[`pc-updates.md`](../../docs/pc-updates.md)):
 
 ```bash
 cd linux/ansible
