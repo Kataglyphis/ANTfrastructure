@@ -819,7 +819,7 @@ scope. To spell out the same selection, use `--managers pep621,custom.regex`.
 
 A pin with no annotation at all is a different gap: Renovate never sees it. Most
 of those are slaved to an annotated key (a SHA256, a commit, a URL, MIGraphX to
-ROCm), and their bump rides on that key's. Five were not, and were annotated, each hiding a release at the time: `X265_VERSION` (bitbucket-tags, 4.2),
+ROCm), and their bump rides on that key's. Five were not, and were annotated, each hiding a release at the time: `X265_VERSION` (4.2),
 `FLATPAK_RUNTIME_VERSION` (gitlab-tags on freedesktop-sdk, 25.08 and 26.08),
 `CHROME_FOR_TESTING_VERSION` (the `custom.chrome-for-testing` datasource, Stable
 only), `HAILORT_VERSION` and `TAPPAS_VERSION`. Still deliberately unannotated:
