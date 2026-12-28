@@ -24,6 +24,22 @@
   "why": "A wrap that names another repository must refuse, since the Windows build fetches the fixed meson-ports URL."
  },
  {
+  "id": "lib.bump-libvpx-never-older",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if port and tuple(map(int, port.groups())) <",
+  "replace": "    if False and tuple(map(int, port.groups())) <",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "An older port brings back the C++11 default, and libwebm fails on MSVC's STL 30 minutes into the merge stage."
+ },
+ {
+  "id": "lib.bump-cudnn-arm64-name",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if not entry.get(\"relative_path\", \"\").endswith(",
+  "replace": "    if False and not entry.get(\"relative_path\", \"\").endswith(",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "A renamed cuDNN zip passes the bump with a good hash and is a 404 in the image build."
+ },
+ {
   "id": "lib.bump-ffmpeg-stream-hash",
   "target": "docs/scripts/bump_images.py",
   "find": "extras[\"FFMPEG_SHA256\"] = bv.sha256_of_gz_stream(",

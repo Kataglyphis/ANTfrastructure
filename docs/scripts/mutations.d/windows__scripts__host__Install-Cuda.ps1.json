@@ -22,5 +22,13 @@
   "replace": " |",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
   "why": "without nv/target or crt/host_config.h every nvcc compile fails hours after the install"
+ },
+ {
+  "id": "lib.cuda-cudnn-url-major",
+  "target": "windows/scripts/host/Install-Cuda.ps1",
+  "find": "-f $platform, $CudnnVersion, $cudaMajor\n",
+  "replace": "-f $platform, $CudnnVersion, $CudaVersion\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
+  "why": "NVIDIA's cuDNN zip names carry the CUDA major alone; _cuda13.5 is a 404"
  }
 ]

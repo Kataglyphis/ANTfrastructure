@@ -91,6 +91,14 @@ function Assert-CudaHeaders {
     Write-Host 'CUDA headers verified present (CCCL, nv/target, crt/host_config.h).'
 }
 
+# Both platforms name the CUDA major alone; bump_images.py refuses a manifest that says otherwise.
+function Get-CudnnRedistUrl {
+    param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$CudnnVersion, [Parameter(Mandatory)][string]$CudaVersion)
+    $platform = if ($TargetArch -eq 'amd64') { 'windows-x86_64' } else { 'windows-arm64' }
+    $cudaMajor = $CudaVersion -replace '[^0-9].*', ''
+    return 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $platform, $CudnnVersion, $cudaMajor
+}
+
 function Assert-CudnnInstallation {
     param([Parameter(Mandatory)][string]$Root)
     Write-Host 'Verifying cuDNN installation...'
@@ -183,17 +191,8 @@ if ($TargetArch -ne 'amd64') {
 }
 
 Write-Host ('Downloading cuDNN {0}...' -f $CudnnVersion)
-$cudaMajorVersion = $CudaVersionMajorMinor -replace '[^0-9].*', ''
-# Redist names differ per arch: x64 says _cuda13, arm64 _cuda13.4.
-if ($TargetArch -eq 'amd64') {
-    $cudnnPlatform = 'windows-x86_64'
-    $cudnnUrl = 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $cudnnPlatform, $CudnnVersion, $cudaMajorVersion
-    $cudnnShaKey = 'CUDNN_ZIP_SHA256'
-} else {
-    $cudnnPlatform = 'windows-arm64'
-    $cudnnUrl = 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $cudnnPlatform, $CudnnVersion, $CudaVersionMajorMinor
-    $cudnnShaKey = 'CUDNN_WINDOWS_ARM64_ZIP_SHA256'
-}
+$cudnnUrl = Get-CudnnRedistUrl -TargetArch $TargetArch -CudnnVersion $CudnnVersion -CudaVersion $CudaVersionMajorMinor
+$cudnnShaKey = if ($TargetArch -eq 'amd64') { 'CUDNN_ZIP_SHA256' } else { 'CUDNN_WINDOWS_ARM64_ZIP_SHA256' }
 Write-Host ('Download URL: {0}' -f $cudnnUrl)
 $cudnnArchive = Join-Path $TempDir 'cudnn.zip'
 $cudnnExtracted = Join-Path $TempDir 'cudnn_extracted'

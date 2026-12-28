@@ -36,6 +36,17 @@ Describe 'Install-Cuda cuDNN verification' {
     }
 }
 
+Describe 'Install-Cuda cuDNN download' {
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Install-Cuda.ps1' -FunctionName 'Get-CudnnRedistUrl')
+
+    It 'names the CUDA major alone on both platforms (mutation)' {
+        foreach ($case in @(@{ Arch = 'amd64'; Platform = 'windows-x86_64' }, @{ Arch = 'arm64'; Platform = 'windows-arm64' })) {
+            $url = Get-CudnnRedistUrl -TargetArch $case.Arch -CudnnVersion '9.29.0.40' -CudaVersion '13.5'
+            Assert-Equal "https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/$($case.Platform)/cudnn-$($case.Platform)-9.29.0.40_cuda13-archive.zip" $url $case.Arch
+        }
+    }
+}
+
 Describe 'Install-Cuda header verification' {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Install-Cuda.ps1' -FunctionName 'Assert-CudaHeaders')
 
