@@ -1,6 +1,6 @@
 # [runtime] Avoid the 128-bit division under clang-cl
 
-Filed as a draft: [iree#25575](https://github.com/iree-org/iree/pull/25575), branch `main`, base `28336c8`.
+Filed: [iree#25575](https://github.com/iree-org/iree/pull/25575), branch `main`, base `28336c8`.
 
 ## Checked
 

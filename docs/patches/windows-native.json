@@ -641,13 +641,13 @@
    "refs": [
     {
      "ref": "iree-org/iree#25575",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
-   "note": "draft; on main 28336c8 with clang-cl 22.1.3 both objects need `__udivti3` before the fix and not after, x64 and arm64; no full link of main"
+   "note": "in review; on main 28336c8 with clang-cl 22.1.3 both objects need `__udivti3` before the fix and not after, x64 and arm64; no full link of main"
   },
   "retired_by": "IREE_VERSION at a release with the fix; the DIA half never",
-  "next": "owner marks the draft ready for review; drop the flags only after a clean build without them",
+  "next": "wait for the review; drop the flags only after a clean build without them",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn25"
   ]
@@ -1288,7 +1288,7 @@
    "refs": [
     {
      "ref": "pypa/distutils#452",
-     "upstream": "draft"
+     "upstream": "open"
     },
     {
      "ref": "pypa/setuptools#3325",
@@ -1298,7 +1298,7 @@
    "note": "the new test fails without the fix on main; an extension build in a source-build venv is not proven"
   },
   "retired_by": "n/a: goes once every sdist uses a fixed setuptools",
-  "next": "owner reviews the draft and marks it ready; keep the copy until fixed sdists are universal and a clean source-build venv A/B passes without it",
+  "next": "wait for the review; keep the copy until fixed sdists are universal and a clean source-build venv A/B passes without it",
   "evidence": [
    "docs/upstream-windows-native.md#wn50"
   ]

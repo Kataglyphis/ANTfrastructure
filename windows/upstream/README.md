@@ -53,8 +53,8 @@ MLAS force-include and NEON-alias fixes.
 | [`battery-plus-clangcl-status-event`](battery-plus-clangcl-status-event/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4056](https://github.com/fluttercommunity/plus_plugins/pull/4056) |
 | [`connectivity-plus-clangcl-encodable-value`](connectivity-plus-clangcl-encodable-value/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4057](https://github.com/fluttercommunity/plus_plugins/pull/4057) |
 | [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4058](https://github.com/fluttercommunity/plus_plugins/pull/4058) |
-| [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | [distutils#452](https://github.com/pypa/distutils/pull/452), draft |
-| [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | iree-org/iree | `main` | [iree#25575](https://github.com/iree-org/iree/pull/25575), draft |
+| [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | [distutils#452](https://github.com/pypa/distutils/pull/452) |
+| [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | iree-org/iree | `main` | [iree#25575](https://github.com/iree-org/iree/pull/25575) |
 
 ## Superseded — do NOT file
 

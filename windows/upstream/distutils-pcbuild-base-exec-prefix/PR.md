@@ -1,6 +1,6 @@
 # Look for PCbuild in the base installation
 
-Filed as a draft: [distutils#452](https://github.com/pypa/distutils/pull/452), branch `main`, base `936aa6e`.
+Filed: [distutils#452](https://github.com/pypa/distutils/pull/452), branch `main`, base `936aa6e`.
 
 ## Verified
 
