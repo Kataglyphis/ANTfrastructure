@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — vvdec links with GNU ld again
+
+- `install-vvdec.sh` failed on `develop` since the removal of `--allow-shlib-undefined` (161). That option had also replaced `LDFLAGS`, so vvdec linked with GNU ld. Without it lld ran, and lld cannot read GCC's LTO objects. The script now sets `USE_LLD=false`.
+- The removal had been proven with a plain CMake call, not with the script. The script itself now builds v3.3.0 on amd64, arm64 and riscv64, with the size and exports of the earlier libraries. `test-vvdec-linker.sh` fails without the setting.
+
 ## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
 
 - The Windows GStreamer builds libvpx 1.16.0 (`meson-1.16`), whose C++17 default replaces our `cpp_std` override (WM49). With clang-cl, 1.15.2 fails without the override and 1.16.0 builds, on x64 and arm64. A VP8 and VP9 round trip gives the same sizes and error for both. The bump keeps the pin when a new GStreamer names an older port.
