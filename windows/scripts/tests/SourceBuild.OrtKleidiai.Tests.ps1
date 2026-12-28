@@ -26,7 +26,7 @@ Describe 'Get-OrtKleidiaiDepsEntry' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:sourceModule -FunctionName 'Get-OrtDepsRow', 'Get-OrtKleidiaiDepsEntry')
     $script:row = 'kleidiai;https://github.com/ARM-software/kleidiai/archive/refs/tags/v1.30.0.tar.gz;36aebdd5bd28c40b1943eb93498ae42e703510e5'
 
-    It 'reads the one kleidiai row (the real v1.31.0 line), not the qmx fork beside it' {
+    It 'reads the one kleidiai row (the real v1.30.0 line), not the qmx fork beside it' {
         $e = Get-OrtKleidiaiDepsEntry -DepsLine @('dawn;https://x;0000000000000000000000000000000000000000', $script:row,
             'kleidiai-qmx;https://github.com/qualcomm/kleidiai/archive/2f10c9a8.zip;5e855730a2d69057a569f43dd7532db3b2d2a05c')
         Assert-Equal 'https://github.com/ARM-software/kleidiai/archive/refs/tags/v1.30.0.tar.gz' $e.Url

@@ -1023,13 +1023,12 @@ Each of these is a measured failure of NVIDIA's own `build/build.sh` flow in thi
 - **nvcc and `/usr/include/gstreamer-1.0`.** `gst-nvvideotestsrc` hard-codes the distro
   include path for its CUDA file; the build hands nvcc `/opt/gstreamer`'s through
   `NVCC_CFLAGS`, which that Makefile appends to.
-- **Only plugins in `lib/gst-plugins/`.** Upstream installs `libpostprocess_impl.so` and
-  `libcustom2d_preprocess.so` there. The registry scan `dlclose()`s them. `libpostprocess_impl.so`
-  registers a static quark string, so the next plugin can segfault in
-  `g_quark_from_static_string` (seen with `nvmultistreamtiler`, from a clean registry). The
-  build moves them to `lib/`. NVIDIA's configs still name the old place: measured 2026-10-12,
-  the sample data's `config_preprocess.txt` stops with `Could not parse custom lib path` until
-  its `custom-lib-path` names `lib/libcustom2d_preprocess.so`.
+- **Only plugins in `lib/gst-plugins/`.** The build moves selected helpers to `lib/`. Record 92 owns
+  `libpostprocess_impl.so`'s static-quark failure and PR117's narrow install fix. Record 169 owns the remaining
+  descriptor-selected moves, including `libcustom2d_preprocess.so`, and their config-path consumers as local
+  policy. NVIDIA configs still name the old place; the saved sample `config_preprocess.txt` custom-lib-path
+  failure requires per-consumer A/B, not an assumption that every move is necessary or upstream-fixed
+  ([scope and supporting history](upstream-patches-media.md#90-to-94-deepstream)).
 - **Headers at `sources/includes`**, placed before the build: `ds3d/dataloader/lidarsource`
   includes from there, the full SDK's layout.
 - **`/opt/nvidia/deepstream/deepstream`**, also before the build: `nvmsgbroker`,
@@ -1848,8 +1847,8 @@ the plugin ran the DEIM detector on an RX 9070 XT in 4 ms per frame with detecto
 `FetchContent_Declare` URL of its `src/CMakeLists.txt` are fetched through `download_verified_file` at the
 `ORT_AMDGPU_EP_*` pins and seeded as `FETCHCONTENT_SOURCE_DIR_<NAME>` under `FETCHCONTENT_FULLY_DISCONNECTED`;
 a declaration without a seed at the same URL, or a seed at another URL, fails the build (the Linux twin of
-`Assert-FetchContentSeeded`). ORT's install ships no CMake package, so the script writes an imported
-`onnxruntime::onnxruntime` over the chain's `libonnxruntime.so.1`; MIGraphX comes from the image's
+`Assert-FetchContentSeeded`). ORT installs through `install(EXPORT)`, but the copied prefix omits the
+package. The script imports `onnxruntime::onnxruntime` over `libonnxruntime.so.1`; MIGraphX uses
 `lib/cmake/migraphx`. It runs inside the media stage's `onnxruntime-gpu` `RUN`, which skips the ORT GPU build on
 rocm and builds the plugin over the CPU prefix. Its source and pins come from that `RUN`'s existing mounts.
 The module links through the compiler-cache launcher and is checked for its two exports

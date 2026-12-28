@@ -114,7 +114,7 @@ mgxep_fetch_seed() {
   printf '%s' "${work}/seeds/${name}"
 }
 
-# ORT's install ships no CMake package; the EP's find_package(onnxruntime) gets an imported target over the chain's library.
+# The copied ORT prefix has no CMake package; the EP gets an imported target over the chain's library.
 mgxep_ort_prefix() {
   local ort="$1" dir="$2" so inc
   so="$(find "${ort}/lib" -maxdepth 1 -name 'libonnxruntime.so.[0-9]*' -type f | sort -V | tail -n 1)"

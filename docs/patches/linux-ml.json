@@ -4,13 +4,15 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "google-ai-edge/LiteRT",
-  "change": "pip script takes path, version and flag overrides",
+  "change": "TensorFlow checkout path and version overridable in the pip script",
   "paths": [
-   "linux/scripts/patches/litert/001-env-var-overrides.patch",
-   "linux/scripts/03-media/build/litert/litert-wheel.sh::001-env-var-overrides.patch"
+   "linux/scripts/patches/litert/001-env-var-overrides.patch::TENSORFLOW_DIR",
+   "linux/scripts/patches/litert/001-env-var-overrides.patch::TENSORFLOW_VERSION",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::TENSORFLOW_DIR",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::TENSORFLOW_VERSION"
   ],
   "class": "required",
-  "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
+  "importance": "a cross wheel reads an empty TENSORFLOW_VERSION from a nonexistent checkout",
   "status": {
    "state": "filed",
    "refs": [
@@ -19,12 +21,58 @@
      "upstream": "open"
     }
    ],
-   "note": "CMake pip builds are unsupported upstream"
+   "note": "#13436 covers these checkout/version overrides and module naming; native flags and EXTRA_CMAKE_FLAGS are split to 151 and 164"
   },
   "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
-  "next": "PR once the issue is answered",
+  "next": "follow #13436; keep 151 and 164 independent of its retirement",
   "evidence": [
-   "docs/upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override"
+   "docs/upstream-patches-ml-evidence.md#13"
+  ]
+ },
+ {
+  "id": "151",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "native pip build uses the target include path instead of -march=native",
+  "paths": [
+   "linux/scripts/patches/litert/001-env-var-overrides.patch::BUILD_FLAGS=${BUILD_FLAGS:-\"-idirafter /usr/include",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::local litert_build_flags=\"-idirafter /usr/include\""
+  ],
+  "class": "policy",
+  "importance": "a cross wheel must not emit host-native instructions or lose the target include path",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local cross-build ISA/include policy; independent of #13436"
+  },
+  "retired_by": "n/a: local cross-build policy",
+  "next": "keep local; A/B the actual target wheel and its ISA before considering narrowing",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#151"
+  ]
+ },
+ {
+  "id": "164",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "EXTRA_CMAKE_FLAGS reaches every pip-script CMake call",
+  "paths": [
+   "linux/scripts/patches/litert/001-env-var-overrides.patch::EXTRA_CMAKE_FLAGS",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::EXTRA_CMAKE_FLAGS"
+  ],
+  "class": "workaround",
+  "importance": "the cross configure cannot receive the chain's required CMake arguments",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "#13436 does not mention EXTRA_CMAKE_FLAGS; no current without-flags wheel A/B exists"
+  },
+  "retired_by": "n/a: no current-pin failure captured",
+  "next": "capture a clean current wheel configure with and without the flags, then file a focused LiteRT issue if it fails",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#164"
   ]
  },
  {
@@ -97,12 +145,12 @@
      "upstream": "merged"
     }
    ],
-   "note": "not in 5.1.0"
+   "note": "merged on 5.x but not in 5.1.0, which still tests NOT HAVE_ONNXRUNTIME; WN57 tracks the Windows preset"
   },
-  "retired_by": "OPENCV_VERSION 5.2.0 or later",
-  "next": "drop after 5.2.0, with its critical-fixes pair",
+  "retired_by": "OPENCV_VERSION at the first 5.x release verified to contain #31339",
+  "next": "keep at 5.1.0; at a verified containing release, drop only this preset after clean pinned build + one-ORT artifact/linkage + runtime A/B; coordinate WN57",
   "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
+   "docs/upstream-patches-ml-evidence.md#65-to-71-opencv"
   ]
  },
  {
@@ -129,7 +177,7 @@
   "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
   "next": "wait for the second review",
   "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
+   "docs/upstream-patches-ml-evidence.md#65-to-71-opencv"
   ]
  },
  {
@@ -144,19 +192,23 @@
   "class": "policy",
   "importance": "the vendored libpng 1.6.57 has CVE-2026-46675",
   "status": {
-   "state": "fixed-upstream",
+   "state": "filed",
    "refs": [
+    {
+     "ref": "opencv/opencv#31587",
+     "upstream": "open"
+    },
     {
      "ref": "opencv/opencv#31381",
      "upstream": "merged"
     }
    ],
-   "note": "1.6.59 is on 4.x, 5.x bundles 1.6.57; the RVV check passes with GCC 16.2.0"
+   "note": "5.1.0 bundles 1.6.57; #31587 is open/unmerged on 5.x; #31381 is merged on 4.x only; external LIBPNG_VERSION=1.6.59 remains local riscv64 policy; the RVV check passes with GCC 16.2.0"
   },
-  "retired_by": "OPENCV_VERSION at a release bundling libpng 1.6.59",
-  "next": "drop it at that release",
+  "retired_by": "OPENCV_VERSION at the first 5.x release bundling libpng 1.6.59 or later",
+  "next": "keep external libpng until a carrying 5.x release and clean pinned riscv64 build + PNG artifact/linkage + runtime A/B",
   "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
+   "docs/upstream-patches-ml-evidence.md#65-to-71-opencv"
   ]
  },
  {
@@ -173,12 +225,12 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "upstream's file is right"
+   "note": "static-link A/B: original non-static pkg-config link fails; --static and the Requires rewrite pass; riscv64 OpenCV build not run"
   },
   "retired_by": "n/a: our static-link layout, never retires",
-  "next": "keep local",
+  "next": "keep local; validate the actual riscv64 OpenCV configure/link and FreeType runtime smoke before considering removal",
   "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
+   "docs/upstream-patches-ml-evidence.md#65-to-71-opencv"
   ]
  },
  {
@@ -203,9 +255,9 @@
    "note": "approved; found by reading, no NDK build"
   },
   "retired_by": "OPENCV_VERSION at a release guarding samples/android",
-  "next": "wait for the merge; `-DBUILD_ANDROID_EXAMPLES=OFF` could replace the stub",
+  "next": "wait for #31837; keep the stub unless a clean Android configure/build proves another option replaces it",
   "evidence": [
-   "docs/upstream-patches-ml.md#65-to-71-opencv"
+   "docs/upstream-patches-ml-evidence.md#65-to-71-opencv"
   ]
  },
  {
@@ -227,7 +279,7 @@
   "retired_by": "HAILORT_VERSION at a release that checks IPO support",
   "next": "forum post suggesting check_ipo_supported",
   "evidence": [
-   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+   "docs/upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas"
   ]
  },
  {
@@ -240,21 +292,16 @@
    "linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python"
   ],
   "class": "workaround",
-  "importance": "pip refuses the wheel on the image's Python",
+  "importance": "the image selects Python 3.15.3 while v5.5.0 declares >=3.10,<3.14; runtime compatibility is unproven",
   "status": {
-   "state": "filed",
-   "refs": [
-    {
-     "ref": "url:https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851",
-     "upstream": "open"
-    }
-   ],
-   "note": "someone else's forum thread"
+   "state": "wont-file",
+   "refs": [],
+   "note": "local interpreter-support choice; topic 19851 and PR 26 are unrelated and carry no fix"
   },
-  "retired_by": "HAILORT_VERSION at a release allowing Python 3.15",
-  "next": "add our finding to the forum thread",
+  "retired_by": "HAILORT_VERSION at a release allowing Python 3.15; removal still requires clean pinned A/B",
+  "next": "keep local; make no post; after record 168 pins backends, require clean pinned Python 3.15.3 build + wheel/ELF artifact + amd64/arm64 import/runtime A/B before narrowing",
   "evidence": [
-   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+   "docs/upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas"
   ]
  },
  {
@@ -262,23 +309,123 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "hailo-ai/hailort",
-  "change": "externals staged, launcher through env -i, pybind11_DIR, TAPPAS libdir",
+  "change": "externals staged and the nested launcher carries the compiler cache",
   "paths": [
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::stage_remaining_externals",
    "linux/scripts/03-media/build/hailo/hailo-build-lib.sh::_HAILO_CLEAN_ENV_CHANNEL",
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas"
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::HAILO_NESTED_CACHE"
   ],
-  "class": "workaround",
-  "importance": "the nested build loses the compiler cache, externals are cloned at configure time, and pybind11 is not found",
+  "class": "policy",
+  "importance": "the nested configure would fetch externals and lose the run's compiler cache",
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "optional forum posts"
+   "note": "local offline/cache policy; pybind11 and TAPPAS are split to 157-159 and backend pins to 168"
   },
   "retired_by": "n/a: local offline and cache layout",
-  "next": "optional forum posts",
+  "next": "keep local; file only a separately reproduced upstream defect",
   "evidence": [
-   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+   "docs/upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas"
+  ]
+ },
+ {
+  "id": "157",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/hailort",
+  "change": "pyhailort receives an explicit pybind11 CMake package",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11 --cmakedir"
+  ],
+  "class": "workaround",
+  "importance": "our native --no-build-isolation flow installs pybind11 in site-packages, which find_package() does not search; without-dir necessity is unproven",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "pybind/pybind11#3445",
+     "upstream": "closed"
+    }
+   ],
+   "note": "local layout; v5.5.0 requires pybind11 CONFIG; no silent-stub fallback shown; pybind11#3445 related cross-repo prior art only; records 72 and 168 stay independent"
+  },
+  "retired_by": "n/a: native --no-build-isolation layout; removal requires clean effective-pin build+artifact+runtime A/B",
+  "next": "keep local; after record 168 pins backends, require clean effective-pin build+artifact+runtime A/B changing only pybind11_DIR, with cross control, before removal",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#157"
+  ]
+ },
+ {
+  "id": "158",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/tappas",
+  "change": "TAPPAS Meson arguments name staged headers and dependencies",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibargs=",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibxtensor=",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibcxxopts=",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibrapidjson="
+  ],
+  "class": "workaround",
+  "importance": "default Meson options miss the chain include paths and open_source dependencies",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "independent of pybind11 and plugin layout; no current without-args configure A/B exists"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "capture current TAPPAS configure without each argument and file a focused report; keep the arguments meanwhile",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#158"
+  ]
+ },
+ {
+  "id": "159",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/tappas",
+  "change": "TAPPAS plugin copied from its hard-coded multiarch libdir into GST_PLUGIN_PATH",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::TAPPAS's meson hardcodes the system multiarch libdir",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::plugin_dir="
+  ],
+  "class": "policy",
+  "importance": "the hard-coded system libdir does not match the image plugin layout",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local image layout; independent of the Meson argument defect in 158"
+  },
+  "retired_by": "n/a: local plugin layout",
+  "next": "keep local; verify registry scan and plugin load after any layout change",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#159"
+  ]
+ },
+ {
+  "id": "168",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/hailort",
+  "change": "pyhailort build backend installed from floating unhashed requirements",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::scikit-build-core>=0.10",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11>=2.13.6,<3"
+  ],
+  "class": "policy",
+  "importance": "the backend and headers can change shipped wheel bytes without a reviewed pin",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local supply-chain action, not an upstream filing; canonical PY_PYBIND11_VERSION=3.1.0 conflicts with the script's <3 and Python 3.15.3 build/import is unproven"
+  },
+  "retired_by": "n/a: owner/Renovate pin decision required",
+  "next": "owner chooses compatible hashed pins through the dependency process, then runs a clean Python 3.15 wheel build/import; do not hand-pick versions",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#168",
+   "docs/hailo-support.md#pyhailort"
   ]
  },
  {
@@ -343,14 +490,14 @@
   "class": "workaround",
   "importance": "cross GCC 16 ICEs on the Samsung vendor code",
   "status": {
-   "state": "fixed-upstream",
+   "state": "not-filed",
    "refs": [],
-   "note": "v2.5.0 gates it; the GCC ICE is unreported"
+   "note": "v2.5.0 provides the vendor switch, but the cross GCC 16 ICE is still unreported and the disable remains necessary"
   },
   "retired_by": "n/a: upstream's own switch; the GCC ICE has no fix yet",
-  "next": "reduce the ICE for GCC",
+  "next": "reduce the cross GCC 16 ICE and report it to GCC; keep LITERT_ENABLE_SAMSUNG=OFF until a fixed compiler builds it",
   "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
+   "docs/upstream-patches-ml-evidence.md#77-to-82-litert"
   ]
  },
  {
@@ -376,7 +523,7 @@
   "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
   "next": "PR once the issue is answered",
   "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
+   "docs/upstream-patches-ml-evidence.md#77-to-82-litert"
   ]
  },
  {
@@ -400,9 +547,9 @@
    ]
   },
   "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
-  "next": "address review feedback",
+  "next": "keep local; verify pin and clean example A/B",
   "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
+   "docs/upstream-patches-ml-evidence.md#77-to-82-litert"
   ]
  },
  {
@@ -433,7 +580,7 @@
   "retired_by": "LITERT_VERSION at a release naming the target _pywrap_litert",
   "next": "PR once the issue is answered",
   "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
+   "docs/upstream-patches-ml-evidence.md#77-to-82-litert"
   ]
  },
  {
@@ -441,10 +588,10 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "google-ai-edge/LiteRT",
-  "change": "C API library copy, policy minimum",
+  "change": "neon2sse CMake policy minimum scoped to LiteRT configures",
   "paths": [
-   "linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*",
-   "linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM"
+   "linux/scripts/03-media/build/litert/build-litert.sh:184",
+   "linux/scripts/03-media/build/litert/build-litert.sh:258"
   ],
   "class": "workaround",
   "importance": "the bundled neon2sse fails CMake 4",
@@ -456,12 +603,57 @@
      "upstream": "open"
     }
    ],
-   "note": "the policy minimum; the C API copy is our packaging"
+   "note": "#13435 requests the minimum for the pinned neon2sse subdirectory only; manual C API copy and stripping are split to 160 and 167"
   },
   "retired_by": "LITERT_VERSION at the first release with the neon2sse fix",
-  "next": "address review feedback",
+  "next": "address review; A/B both LiteRT and C API configures without the argument before removal",
   "evidence": [
-   "docs/upstream-patches-ml.md#77-to-82-litert"
+   "docs/upstream-patches-ml-evidence.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "160",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "C API library manually copied and checked after install",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_install_and_verify",
+   "linux/scripts/03-media/build/litert/build-litert.sh::find . -name \"libtensorflowlite_c*.so*\""
+  ],
+  "class": "policy",
+  "importance": "some LiteRT revisions omit the C API install rule and consumers need the shared library",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local packaging; the copy runs unconditionally and a missing library only warns, with no current without-copy A/B"
+  },
+  "retired_by": "n/a: local packaging policy",
+  "next": "keep local; make a missing library fatal and run clean install/consumer A/B before narrowing or assigning upstream",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#160"
+  ]
+ },
+ {
+  "id": "167",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "LiteRT libraries stripped before installation verification",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::strip_media_libs \"${LITERT_PREFIX}/lib\""
+  ],
+  "class": "policy",
+  "importance": "local packaging limits shipped symbols, but the current call hides strip failure behind || true",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local packaging/compliance policy; no stripped-library verification A/B exists"
+  },
+  "retired_by": "n/a: local packaging policy",
+  "next": "owner makes strip failure fatal and verifies the stripped libraries before narrowing; keep local meanwhile",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#167"
   ]
  },
  {
@@ -469,12 +661,12 @@
   "group": "linux-ml",
   "lane": "linux",
   "repo": "iree-org/iree",
-  "change": "setup.py's forced abi3 defeated",
+  "change": "setup.py's forced abi3 defeated for GIL and free-threaded wheels",
   "paths": [
    "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3"
   ],
   "class": "workaround",
-  "importance": "the free-threaded wheel is tagged abi3 and will not load",
+  "importance": "the rewrite runs unconditionally; the free-threaded wheel is tagged abi3 and will not load, and GIL packaging is also changed",
   "status": {
    "state": "filed",
    "refs": [
@@ -483,10 +675,10 @@
      "upstream": "open"
     }
    ],
-   "note": "the requested rework is pushed"
+   "note": "the requested rework is pushed; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B"
   },
-  "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
-  "next": "wait for the second review",
+  "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B",
+  "next": "wait for the second review; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -530,12 +722,12 @@
   "class": "workaround",
   "importance": "nanobind keeps the GIL suffix for the free-threaded build",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": [],
-   "note": "the cause is ours"
+   "note": "current CMake 4.5.2/4.5.1 and IREE 3.15.0 A/B is not run; the old CMake 4.4.5 explanation is not current-pin proof"
   },
-  "retired_by": "n/a: CMake overwrites `Python_SOABI` in a cross build, so nanobind needs SKBUILD_SOABI",
-  "next": "keep",
+  "retired_by": "n/a: no current-pin failure captured",
+  "next": "capture clean free-threaded cross configure, build and import with and without SKBUILD_SOABI at current pins; keep it meanwhile, then assign the owner or drop it",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]
@@ -647,7 +839,7 @@
    "note": "not in ROCm 10.2"
   },
   "retired_by": "ROCM_VERSION 10.3 or later",
-  "next": "check the release for the fix, then drop the step and its pins",
+  "next": "at ROCm 10.3+, verify the fix then drop the step/pins only after clean WSL multi-adapter copy/runtime A/B",
   "evidence": [
    "docs/linux-amd-wsl.md#the-rebuilt-librocdxg"
   ]

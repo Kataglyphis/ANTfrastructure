@@ -246,13 +246,15 @@ compile that header. `-Wmaybe-uninitialized` is optimization-dependent, and
 enabling vector plus Zba/Zbb changes what the optimizer can prove — a diagnostic
 that did not fire before the ISA change now does, in upstream third-party code.
 
-`install-vvdec.sh` waives it exactly where the same file already waives
-`-Wno-error=unused-but-set-variable`. The waiver is scoped to vvdec, not global:
-this is a false-positive class in one dependency, not a reason to stop treating
-warnings as errors elsewhere.
+`install-vvdec.sh` keeps its two warning waivers independent. The captured diagnostic above supports
+record 83 and PR495 only for `maybe-uninitialized`. Record 170 is local precautionary policy for
+`unused-but-set-variable`: no effective-pin failure without that waiver is captured, so it is not evidence
+of an upstream false positive. Keep both scoped to vvdec and record 161 independent; require separate clean
+effective-pin build, artifact and decode-runtime A/B before narrowing either waiver
+([owning evidence](upstream-patches-media.md#83-vvdec)).
 
-Expect more of this shape as the vector baseline lands. Waive per component,
-never tree-wide, and record why here.
+Expect more optimization-dependent diagnostics as the vector baseline lands. Waive per component,
+never tree-wide, and record the actual diagnostic and A/B here.
 
 ## `qemu: uncaught target signal 6 (Aborted)` in rustup on the arm64 package stage
 
