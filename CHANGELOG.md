@@ -27,6 +27,17 @@
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.
 
+## 2026-12-27 — RustDesk updates follow GitHub through Ansible
+
+- Existing Linux `rustdesk` and `rustdesk-unattended-wayland` installations now select the newest stable matching `.deb` from GitHub during *Update the fleet*. The selector follows release pages, preserves the package variant and architecture, handles Debian version metadata without downgrades, and verifies the release asset's SHA-256 before `apt` installs it.
+- Existing Windows MSI installations follow the same release gate during *Update Windows*, in a PowerShell 7 that the lane looks up on each run: the protected runtime, or the stable Store package installed for all users. The lane fails closed on installation or scheduled-task query errors, backs up nonempty service and found user configuration, refuses active or unverifiable sessions and a running Chocolatey update, and restores the legacy schedule after a failed lane. It installs the matching `.msi`, verifies the version and service after a bounded startup wait, and handles a requested reboot through a bounded disconnect-tolerant poll that requires a changed `LastBootUpTime`. The manual installer uses `$PSHOME\pwsh.exe`; OpenSSH setup checks and persists the protected runtime.
+- Windows Update, winget and scoop keep the host's own shell. An earlier state of this change ran all of *Update Windows* through the protected runtime, which `win-1` does not have, and the first live run (Semaphore task 124, 2026-12-28) failed at its first task before any update.
+- The build number that RustDesk's Windows executable reports (`1.5.3+71`) counts as the same release. Without that, every successful MSI update would have ended as a version mismatch.
+- `linux/ansible/ssh_config` sends keepalives, so a connection left dead by a reboot ends after three minutes. On 2026-12-27 `srv-1` was back seven seconds after its reboot, but *Update the fleet* waited two hours on the old connection, failed, and never reached `pi-1`.
+- On Linux an open session is a `--cm` process with an established connection, and it postpones RustDesk instead of ending the serial fleet run. One host's connection manager had outlived its sessions by up to six days and would have blocked every update there.
+- The Windows lane names registry hives as `HKLM:\` and passes `msiexec` a path without a forward slash. The first live runs failed on both, before they changed RustDesk.
+- `docs/rustdesk-updates.md` owns the configuration, the safety rules and the PowerShell lookup. The offline suite covers selection and wiring; real-Ansible loopback tests cover the lookup and the reboot. Downloaded ARM64 `.deb`, ARM64 `.msi`, and unattended x86_64 `.deb` assets matched their published digests. Real `.deb` and MSI updates to 1.5.5 passed on riscv64 Linux and ARM64 Windows on 2026-12-28; the protected runtime's live ACL and startup remain untested.
+
 ## 2026-12-27 — GStreamer's Windows build checks certificates again
 
 - `Build-GstreamerFromSource.ps1` no longer turns off git's certificate check for the whole build (register entry WM19). Other

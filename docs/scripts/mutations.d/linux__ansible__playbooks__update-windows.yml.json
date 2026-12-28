@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rustdesk-windows.play-runtime-free",
+  "target": "linux/ansible/playbooks/update-windows.yml",
+  "find": "  gather_facts: false\n  tasks:",
+  "replace": "  gather_facts: false\n  module_defaults:\n    ansible.windows.win_shell:\n      executable: \"{{ rustdesk_pwsh_trusted_runtime }}\"\n  tasks:",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "Windows Update, winget and scoop must not need the RustDesk lane's runtime"
+ },
+ {
+  "id": "rustdesk-windows.play-includes-lane",
+  "target": "linux/ansible/playbooks/update-windows.yml",
+  "find": "      ansible.builtin.include_tasks: ../tasks/update-rustdesk-windows.yml",
+  "replace": "      ansible.builtin.debug:",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the weekly Windows play must still reach the RustDesk lane"
+ }
+]

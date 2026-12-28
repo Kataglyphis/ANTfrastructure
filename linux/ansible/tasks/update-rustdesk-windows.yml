@@ -1,0 +1,468 @@
+---
+# Update an installed RustDesk MSI from GitHub; the legacy Chocolatey schedule must not race this lane.
+- name: Resolve PowerShell 7 for the RustDesk Windows lane
+  ansible.builtin.include_tasks: resolve-rustdesk-pwsh.yml
+  when: rustdesk_update | default(true) | bool
+
+- name: Look for the RustDesk service
+  ansible.windows.win_service:
+    name: RustDesk
+  register: rustdesk_service_probe
+  changed_when: false
+  when: rustdesk_update | default(true) | bool
+
+- name: Read the RustDesk uninstall registry roots
+  ansible.windows.win_reg_stat:
+    path: "{{ item }}"
+  loop:
+    - 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    - 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+  register: rustdesk_uninstall_roots
+  changed_when: false
+  when:
+    - rustdesk_update | default(true) | bool
+    - not (rustdesk_service_probe.exists | default(false) | bool)
+
+- name: Read RustDesk uninstall display names
+  ansible.windows.win_reg_stat:
+    path: "{{ item.0.item }}\\{{ item.1 }}"
+    name: DisplayName
+  loop: "{{ rustdesk_uninstall_roots.results | default([]) | subelements('sub_keys', skip_missing=True) }}"
+  register: rustdesk_uninstall_names
+  changed_when: false
+  when:
+    - rustdesk_update | default(true) | bool
+    - not (rustdesk_service_probe.exists | default(false) | bool)
+
+- name: Set the RustDesk installation preprobe
+  ansible.builtin.set_fact:
+    rustdesk_maybe_installed: >-
+      {{ (rustdesk_update | default(true) | bool) and
+         ((rustdesk_service_probe.exists | default(false) | bool) or
+          ((rustdesk_uninstall_names.results | default([]) | selectattr('exists', 'equalto', true)
+            | map(attribute='value') | list | select('search', '^RustDesk( |$)') | list | length) > 0)) }}
+
+- name: Read the installed RustDesk MSI
+  ansible.windows.win_shell:
+    cmd: |
+      $ErrorActionPreference = 'Stop'
+      $uninstall = @()
+      foreach ($root in @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+      )) {
+        if (-not (Test-Path -LiteralPath $root -ErrorAction Stop)) { continue }
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction Stop)) {
+          $property = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction Stop
+          $displayName = $property.PSObject.Properties['DisplayName']
+          if ($null -ne $displayName -and $displayName.Value -match '^RustDesk( |$)') {
+            $uninstall += $property
+          }
+        }
+      }
+      $uninstall = @($uninstall | Select-Object -First 1)
+      $service = @(Get-CimInstance Win32_Service -Filter "Name='RustDesk'" -ErrorAction Stop)
+      $exe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
+      $installed = ($uninstall.Count -gt 0) -or ($service.Count -gt 0)
+      if (-not $installed) {
+        throw 'RustDesk was present in the preprobe but could not be read; refusing a silent skip'
+      }
+      $version = ''
+      if (Test-Path -LiteralPath $exe -ErrorAction Stop) {
+        $version = [string](Get-Item -LiteralPath $exe -ErrorAction Stop).VersionInfo.ProductVersion
+      } elseif ($uninstall.Count -gt 0) {
+        $displayVersion = $uninstall[0].PSObject.Properties['DisplayVersion']
+        if ($null -ne $displayVersion) { $version = [string]$displayVersion.Value }
+      }
+      $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+      [pscustomobject]@{ installed = $installed; version = $version; arch = $arch } | ConvertTo-Json -Compress
+    executable: "{{ rustdesk_pwsh_resolved }}"
+    no_profile: true
+  register: rustdesk_windows_installed
+  changed_when: false
+  when:
+    - rustdesk_update | default(true) | bool
+    - rustdesk_maybe_installed | default(false) | bool
+
+- name: Parse the installed RustDesk MSI facts
+  ansible.builtin.set_fact:
+    rustdesk_windows: "{{ rustdesk_windows_installed.stdout | default('{}') | from_json }}"
+
+- name: Update the installed RustDesk MSI
+  when:
+    - rustdesk_update | default(true) | bool
+    - rustdesk_windows.installed | default(false) | bool
+  block:
+    - name: Initialize the RustDesk Windows update state
+      ansible.builtin.set_fact:
+        rustdesk_update_complete: false
+        rustdesk_legacy_task_changed: false
+
+    - name: Initialize RustDesk release pagination
+      ansible.builtin.set_fact:
+        rustdesk_release_items: []
+        rustdesk_release_page_number: 1
+        rustdesk_release_more: true
+
+    - name: Fetch every RustDesk release page
+      ansible.builtin.include_tasks: fetch-rustdesk-releases.yml
+
+    - name: Refuse an incomplete RustDesk release list
+      ansible.builtin.assert:
+        that:
+          - not (rustdesk_release_more | bool)
+        fail_msg: "GitHub returned more RustDesk release pages than rustdesk_release_page_limit allows"
+
+    - name: Select the newest matching RustDesk MSI
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python | default('python3') }}"
+          - "{{ playbook_dir }}/../scripts/rustdesk_release.py"
+          - --platform
+          - windows
+          - --arch
+          - "{{ rustdesk_windows.arch }}"
+          - --variant
+          - plain
+          - --installed-version
+          - "{{ rustdesk_windows.version }}"
+        stdin: "{{ rustdesk_release_items | to_json }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: rustdesk_selection
+
+    - name: Parse the RustDesk release selection
+      ansible.builtin.set_fact:
+        rustdesk_target: "{{ rustdesk_selection.stdout | from_json }}"
+
+    - name: Report the RustDesk version gate
+      ansible.builtin.debug:
+        msg: >-
+          RustDesk {{ rustdesk_windows.version }} -> {{ rustdesk_target.version }}
+          ({{ rustdesk_target.asset }});
+          {{ 'update' if rustdesk_target.update_needed else
+             'newer installed; no downgrade' if rustdesk_target.downgrade_blocked else 'current' }}
+
+    - name: Read RustDesk processes before an upgrade
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $processes = @(Get-CimInstance Win32_Process -Filter "Name='rustdesk.exe'" -ErrorAction Stop)
+          $open = @($processes | Where-Object { $_.CommandLine -match '(^|\s)--cm(\s|-|$)' })
+          $unknown = @($processes | Where-Object { [string]::IsNullOrWhiteSpace($_.CommandLine) })
+          if ($open.Count) { 'open' } elseif ($unknown.Count) { 'unknown' } else { 'closed' }
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_session
+      changed_when: false
+
+    - name: Do not drop an active or unverifiable RustDesk session
+      ansible.builtin.fail:
+        msg: "RustDesk has an active or unverifiable --cm session; close it or set rustdesk_force=true for this run"
+      when:
+        - rustdesk_target.update_needed | bool
+        - not (rustdesk_force | default(false) | bool)
+        - rustdesk_session.stdout | trim != 'closed'
+
+    - name: Read the legacy Chocolatey RustDesk schedule
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $query = @{
+            Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+            ClassName = 'MSFT_ScheduledTask'
+            Filter = "TaskName='RustDesk Update (choco)'"
+            ErrorAction = 'Stop'
+          }
+          $tasks = @(Get-CimInstance @query)
+          if ($tasks.Count -eq 0) { 'absent' }
+          else {
+            $task = Get-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+            if ($task.State -eq 'Running') { 'running' }
+            elseif ($task.State -eq 'Disabled') { 'disabled' }
+            else { 'enabled' }
+          }
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_legacy_task_before
+      changed_when: false
+
+    - name: Refuse to race a running Chocolatey RustDesk update
+      ansible.builtin.fail:
+        msg: "The legacy RustDesk Chocolatey task is running; wait for it to finish and rerun the lane"
+      when: rustdesk_legacy_task_before.stdout | trim == 'running'
+
+    - name: Disable the legacy Chocolatey RustDesk schedule
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $query = @{
+            Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+            ClassName = 'MSFT_ScheduledTask'
+            Filter = "TaskName='RustDesk Update (choco)'"
+            ErrorAction = 'Stop'
+          }
+          $tasks = @(Get-CimInstance @query)
+          if ($tasks.Count -eq 0) { 'unchanged' }
+          else {
+            $task = Get-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+            if ($task.State -eq 'Disabled') { 'unchanged' }
+            elseif ($task.State -eq 'Running') { throw 'The legacy RustDesk Chocolatey task started; rerun the lane' }
+            else {
+              $null = Disable-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+              'disabled'
+            }
+          }
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_legacy_task
+      changed_when: rustdesk_legacy_task.stdout | trim == 'disabled'
+
+    - name: Remember whether this lane disabled the legacy schedule
+      ansible.builtin.set_fact:
+        rustdesk_legacy_task_changed: "{{ rustdesk_legacy_task.stdout | trim == 'disabled' }}"
+
+    - name: Recheck the legacy Chocolatey task after disabling it
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $query = @{
+            Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+            ClassName = 'MSFT_ScheduledTask'
+            Filter = "TaskName='RustDesk Update (choco)'"
+            ErrorAction = 'Stop'
+          }
+          $tasks = @(Get-CimInstance @query)
+          if ($tasks.Count -eq 0) { 'absent' }
+          else {
+            $task = Get-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+            if ($task.State -eq 'Running') { 'running' }
+            elseif ($task.State -eq 'Disabled') { 'disabled' }
+            else { 'enabled' }
+          }
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_legacy_task_after
+      changed_when: false
+
+    - name: Refuse a Chocolatey task that started during disable
+      ansible.builtin.fail:
+        msg: "The legacy RustDesk Chocolatey task started during disable; rerun after it finishes"
+      when: rustdesk_legacy_task_after.stdout | trim == 'running'
+
+    - name: Prove the legacy Chocolatey task is disabled
+      ansible.builtin.assert:
+        that:
+          - rustdesk_legacy_task_after.stdout | trim in ['disabled', 'absent']
+        fail_msg: "The legacy RustDesk Chocolatey task is not disabled; refusing to continue"
+
+    - name: Back up RustDesk configuration before the MSI upgrade
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $service = Join-Path $env:SystemRoot 'ServiceProfiles\LocalService\AppData\Roaming\RustDesk\config'
+          $serviceFiles = @(Get-ChildItem -LiteralPath $service -File -Recurse -Force -ErrorAction SilentlyContinue)
+          if ($serviceFiles.Count -eq 0) {
+            throw 'RustDesk service configuration is missing or empty; refusing to upgrade without a backup'
+          }
+          $sources = [Collections.Generic.List[object]]::new()
+          $sources.Add([pscustomobject]@{ Name = 'service'; Path = $service })
+          $userConfigs = @(Get-ChildItem -Path (Join-Path $env:SystemDrive 'Users\*') -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'AppData\Roaming\RustDesk\config' })
+          if ($env:APPDATA) { $userConfigs += Join-Path $env:APPDATA 'RustDesk\config' }
+          $userIndex = 0
+          foreach ($source in ($userConfigs | Select-Object -Unique)) {
+            if (-not (Test-Path -LiteralPath $source)) { continue }
+            $userIndex++
+            $name = if ($userIndex -eq 1) { 'user' } else { "user-$userIndex" }
+            $sources.Add([pscustomobject]@{ Name = $name; Path = $source })
+          }
+          $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
+          $destination = Join-Path $env:USERPROFILE "RustDesk-Backup\$stamp"
+          $copied = [Collections.Generic.List[string]]::new()
+          foreach ($source in $sources) {
+            $sourceFiles = @(Get-ChildItem -LiteralPath $source.Path -File -Recurse -Force)
+            if ($sourceFiles.Count -eq 0) { continue }
+            $target = Join-Path $destination $source.Name
+            $null = New-Item -ItemType Directory -Force -Path $target
+            Get-ChildItem -LiteralPath $source.Path -Force | Copy-Item -Destination $target -Recurse -Force
+            $targetFiles = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force)
+            if ($targetFiles.Count -ne $sourceFiles.Count) {
+              throw "RustDesk backup copied $($targetFiles.Count) of $($sourceFiles.Count) files for $($source.Name)"
+            }
+            $copied.Add($source.Name)
+          }
+          [pscustomobject]@{
+            destination = $destination
+            copied = $copied.ToArray()
+            service_files = $serviceFiles.Count
+          } | ConvertTo-Json -Compress
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_backup
+      changed_when: true
+      when: rustdesk_target.update_needed | bool
+
+    - name: Parse the RustDesk backup result
+      ansible.builtin.set_fact:
+        rustdesk_backup_facts: "{{ rustdesk_backup.stdout | from_json }}"
+      when: rustdesk_target.update_needed | bool
+
+    - name: Verify the RustDesk backup
+      ansible.builtin.assert:
+        that:
+          - rustdesk_backup_facts.copied | length > 0
+          - "'service' in rustdesk_backup_facts.copied"
+          - rustdesk_backup_facts.service_files | int > 0
+      when: rustdesk_target.update_needed | bool
+
+    - name: Download and install the RustDesk MSI
+      when: rustdesk_target.update_needed | bool
+      block:
+        - name: Create a private RustDesk download directory
+          ansible.windows.win_tempfile:
+            state: directory
+            prefix: rustdesk-
+          register: rustdesk_tmp
+
+        - name: Download the verified RustDesk MSI
+          ansible.windows.win_get_url:
+            url: "{{ rustdesk_target.url }}"
+            dest: '{{ rustdesk_tmp.path }}\{{ rustdesk_target.asset }}'
+            checksum: "{{ rustdesk_target.sha256 }}"
+            checksum_algorithm: sha256
+            force: true
+            url_timeout: 300
+
+        - name: Refuse a running legacy task immediately before MSI installation
+          ansible.windows.win_shell:
+            cmd: |
+              $ErrorActionPreference = 'Stop'
+              $query = @{
+                Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+                ClassName = 'MSFT_ScheduledTask'
+                Filter = "TaskName='RustDesk Update (choco)'"
+                ErrorAction = 'Stop'
+              }
+              $tasks = @(Get-CimInstance @query)
+              if ($tasks.Count -gt 0) {
+                $task = Get-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+                if ($task.State -ne 'Disabled') {
+                  throw 'The legacy RustDesk Chocolatey task is not disabled; refusing MSI installation'
+                }
+              }
+            executable: "{{ rustdesk_pwsh_resolved }}"
+            no_profile: true
+          changed_when: false
+
+        # win_package supplies /qn and /norestart for MSI; the next task handles a 3010 reboot request.
+        - name: Install the RustDesk MSI
+          ansible.windows.win_package:
+            path: '{{ rustdesk_tmp.path }}\{{ rustdesk_target.asset }}'
+            checksum: "{{ rustdesk_target.sha256 }}"
+            checksum_algorithm: sha256
+            state: present
+            expected_return_code: [0, 3010]
+          register: rustdesk_msi_install
+
+        - name: Reboot when the RustDesk MSI requests it
+          ansible.builtin.include_tasks: reboot-windows-trusted.yml
+          vars:
+            trusted_reboot_timeout: 1800
+          when: >-
+            (rustdesk_msi_install.reboot_required | default(false) | bool) or
+            (rustdesk_msi_install.rc | default(0) | int == 3010)
+
+        - name: Read RustDesk after the MSI upgrade
+          ansible.windows.win_shell:
+            cmd: |
+              $ErrorActionPreference = 'Stop'
+              $exe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
+              if (-not (Test-Path -LiteralPath $exe)) { throw "RustDesk executable is missing after the MSI upgrade" }
+              $deadline = [DateTime]::UtcNow.AddSeconds(60)
+              do {
+                $service = Get-Service -Name RustDesk -ErrorAction SilentlyContinue
+                if ($null -ne $service -and $service.Status -eq 'Running') { break }
+                Start-Sleep -Seconds 2
+              } while ([DateTime]::UtcNow -lt $deadline)
+              if ($null -eq $service) { throw 'RustDesk service is missing after the MSI upgrade' }
+              [pscustomobject]@{
+                version = [string](Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+                service = [string]$service.Status
+              } | ConvertTo-Json -Compress
+            executable: "{{ rustdesk_pwsh_resolved }}"
+            no_profile: true
+          register: rustdesk_windows_after
+          changed_when: false
+
+        - name: Parse the post-upgrade RustDesk facts
+          ansible.builtin.set_fact:
+            rustdesk_after: "{{ rustdesk_windows_after.stdout | from_json }}"
+
+        - name: Compare the installed RustDesk MSI with the selected release
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python | default('python3') }}"
+              - "{{ playbook_dir }}/../scripts/rustdesk_release.py"
+              - --platform
+              - windows
+              - --arch
+              - "{{ rustdesk_windows.arch }}"
+              - --variant
+              - plain
+              - --installed-version
+              - "{{ rustdesk_after.version | trim }}"
+            stdin: "{{ rustdesk_release_items | to_json }}"
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          register: rustdesk_after_selection
+
+        - name: Parse the post-upgrade RustDesk comparison
+          ansible.builtin.set_fact:
+            rustdesk_after_selection_json: "{{ rustdesk_after_selection.stdout | from_json }}"
+
+        - name: Verify the RustDesk MSI version and service
+          ansible.builtin.assert:
+            that:
+              - rustdesk_after.service == 'Running'
+              - rustdesk_after_selection_json.version == rustdesk_target.version
+              - rustdesk_after_selection_json.installed_matches | bool
+            fail_msg: "RustDesk {{ rustdesk_target.version }} did not install and start cleanly"
+      always:
+        - name: Remove the RustDesk download directory
+          ansible.windows.win_file:
+            path: "{{ rustdesk_tmp.path | default('') }}"
+            state: absent
+          when: rustdesk_tmp is defined and rustdesk_tmp.path is defined
+
+    - name: Mark the RustDesk Windows lane complete
+      ansible.builtin.set_fact:
+        rustdesk_update_complete: true
+  always:
+    - name: Restore the legacy Chocolatey schedule after a failed lane
+      ansible.windows.win_shell:
+        cmd: |
+          $ErrorActionPreference = 'Stop'
+          $query = @{
+            Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+            ClassName = 'MSFT_ScheduledTask'
+            Filter = "TaskName='RustDesk Update (choco)'"
+            ErrorAction = 'Stop'
+          }
+          $tasks = @(Get-CimInstance @query)
+          if ($tasks.Count -gt 0) {
+            $task = Get-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+            if ($task.State -eq 'Disabled') {
+              $null = Enable-ScheduledTask -TaskName 'RustDesk Update (choco)' -ErrorAction Stop
+              'enabled'
+            } else { 'unchanged' }
+          } else { 'unchanged' }
+        executable: "{{ rustdesk_pwsh_resolved }}"
+        no_profile: true
+      register: rustdesk_legacy_restore
+      changed_when: rustdesk_legacy_restore.stdout | trim == 'enabled'
+      when:
+        - rustdesk_legacy_task_changed | default(false) | bool
+        - not (rustdesk_update_complete | default(false) | bool)

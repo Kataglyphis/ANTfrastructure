@@ -28,6 +28,9 @@
       ansible.builtin.apt:
         autoremove: true
 
+    - name: Update RustDesk when its Debian package is installed
+      ansible.builtin.include_tasks: ../tasks/update-rustdesk-linux.yml
+
     - name: "Does the OS request a reboot (Ubuntu-style marker)?"
       ansible.builtin.stat:
         path: /var/run/reboot-required

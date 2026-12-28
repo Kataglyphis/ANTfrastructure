@@ -1,0 +1,42 @@
+[
+ {
+  "id": "rustdesk-windows.force-override",
+  "target": "windows/scripts/host/Install-RustDesk.ps1",
+  "find": "if (-not $Force -and (Test-RustDeskSessionOpen)) {",
+  "replace": "if ((Test-RustDeskSessionOpen) -and -not $Force) {",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "Force must bypass session detection without evaluating an unreadable process command line"
+ },
+ {
+  "id": "rustdesk-windows.manual-running-guard",
+  "target": "windows/scripts/host/Install-RustDesk.ps1",
+  "find": "if ($legacyTask.State -eq 'Running') {",
+  "replace": "if ($false) {",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the manual installer must not overlap a running legacy Chocolatey update"
+ },
+ {
+  "id": "rustdesk-windows.manual-backup-guard",
+  "target": "windows/scripts/host/Install-RustDesk.ps1",
+  "find": "if ($existingInstallation -and ($copied -notcontains 'service')) {",
+  "replace": "if ($false) {",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an existing manual installation must produce a nonempty service configuration backup"
+ },
+ {
+  "id": "rustdesk-windows.manual-task-query-errors",
+  "target": "windows/scripts/host/Install-RustDesk.ps1",
+  "find": "    ErrorAction = 'Stop'\n}\n$legacyTasks = @(Get-CimInstance @legacyQuery)",
+  "replace": "    ErrorAction = 'SilentlyContinue'\n}\n$legacyTasks = @(Get-CimInstance @legacyQuery)",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a manual task-query error must not look like an absent legacy schedule"
+ },
+ {
+  "id": "rustdesk-windows.manual-pwsh7-bootstrap",
+  "target": "windows/scripts/host/Install-RustDesk.ps1",
+  "find": "        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -ExecutionPolicy Bypass -File $installer",
+  "replace": "        & (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $installer",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the Chocolatey child process must stay in the trusted pwsh 7 runtime"
+ }
+]

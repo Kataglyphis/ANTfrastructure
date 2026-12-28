@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rustdesk-windows.reboot-attempt-bound",
+  "target": "linux/ansible/tasks/reboot-windows-trusted-poll.yml",
+  "find": "    - trusted_reboot_poll_attempt | int < trusted_reboot_poll_limit | int",
+  "replace": "    - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a host that never boots with a new boot time must fail at the configured limit"
+ }
+]

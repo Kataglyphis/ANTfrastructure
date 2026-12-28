@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rustdesk-windows.setup-pwsh7",
+  "target": "linux/ansible/scripts/setup-openssh-ansible.ps1",
+  "find": "$shell = Join-Path $layout.Root 'runtime\\pwsh.exe'",
+  "replace": "$shell = 'pwsh'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the OpenSSH default shell must be an absolute trusted pwsh 7 path"
+ }
+]

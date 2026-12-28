@@ -1,9 +1,17 @@
+#requires -Version 7.0
 # One-time win-1 OpenSSH setup: DefaultShell + ACL fix. Run via SSH.
 $ErrorActionPreference = 'Stop'
 
-# Default shell for OpenSSH sessions -> PowerShell (cmd breaks ansible module serialization).
-$pwsh7 = 'C:\Program Files\PowerShell\7\pwsh.exe'
-$shell = if (Test-Path $pwsh7) { $pwsh7 } else { "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" }
+$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+Import-Module (Join-Path $repoRoot 'windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1') -ErrorAction Stop
+$layout = Get-DelegatedMaintenanceLayout
+# OpenSSH needs a stable protected pwsh 7; a versioned MSIX path can disappear after an update.
+$shell = Join-Path $layout.Root 'runtime\pwsh.exe'
+if (-not (Test-Path -LiteralPath $shell)) {
+    throw "Protected pwsh 7 runtime is missing at $shell; install the delegated maintenance runtime first"
+}
+Assert-DelegatedMaintenancePath $shell -Trusted
+Assert-DelegatedMaintenanceRuntimeReady $layout.Root
 if (-not (Test-Path 'HKLM:\SOFTWARE\OpenSSH')) { New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' -Force | Out-Null }
 Set-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value $shell
 Write-Output "DefaultShell = $shell"

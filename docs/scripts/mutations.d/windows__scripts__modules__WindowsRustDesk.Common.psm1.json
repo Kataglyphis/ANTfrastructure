@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rustdesk-windows.shared-session-guard",
+  "target": "windows/scripts/modules/WindowsRustDesk.Common.psm1",
+  "find": "    if ($unknown.Count) { throw 'A RustDesk process command line is unavailable; cannot prove that no session is open' }",
+  "replace": "    if ($false) { throw 'A RustDesk process command line is unavailable; cannot prove that no session is open' }",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the manual Windows installer must refuse an unverifiable RustDesk session state"
+ },
+ {
+  "id": "rustdesk-windows.shared-backup-nonempty",
+  "target": "windows/scripts/modules/WindowsRustDesk.Common.psm1",
+  "find": "        if ($sourceFiles.Count -eq 0) { continue }",
+  "replace": "        if ($false) { continue }",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an empty configuration directory must not be labeled as a successful backup"
+ }
+]

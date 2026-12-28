@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rustdesk-linux.ssh-keepalive",
+  "target": "linux/ansible/ssh_config",
+  "find": "  ServerAliveCountMax 6",
+  "replace": "  ServerAliveCountMax 60",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a connection left dead by a reboot must fail within the reboot wait, not hours later"
+ }
+]

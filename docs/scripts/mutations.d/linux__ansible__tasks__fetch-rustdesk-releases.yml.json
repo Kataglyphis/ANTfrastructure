@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rustdesk-release.pagination-guard",
+  "target": "linux/ansible/tasks/fetch-rustdesk-releases.yml",
+  "find": "    - rustdesk_release_more | bool\n    - rustdesk_release_page_number <= (rustdesk_release_page_limit | default(100) | int)",
+  "replace": "    - true\n    - rustdesk_release_page_number <= (rustdesk_release_page_limit | default(100) | int)",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a short release page must stop pagination instead of fetching until the page limit"
+ }
+]
