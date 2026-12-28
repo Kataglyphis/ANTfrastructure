@@ -378,7 +378,7 @@ _iree_free_threaded_rebuild() {
     if [ -n "${FT_TARGET_INCLUDE:-}" ]; then
         # The GIL configure cached the target GIL headers for both FindPython spellings; the twin moves both and drops their results.
         local ft_soabi="${FT_TARGET_EXT_SUFFIX#.}"; ft_soabi="${ft_soabi%.so}"
-        # CMake 4.4.5's cross FindPython empties Python_SOABI, so nanobind kept its cached GIL NB_SUFFIX; it reads SKBUILD_SOABI first.
+        # Keep the FT suffix explicit while the reused GIL tree's SOABI needs a current-pin A/B.
         py_args+=("-U" "_Python*" "-U" "Python_NumPy*" "-U" "Python3_NumPy*" "-U" "NB_SUFFIX*"
                   "-DSKBUILD_SOABI=${ft_soabi}"
                   "-DPython_INCLUDE_DIR=${FT_TARGET_INCLUDE}" "-DPython3_INCLUDE_DIR=${FT_TARGET_INCLUDE}" "-DPYTHON_INCLUDE_DIR=${FT_TARGET_INCLUDE}" "-DPython3_INCLUDE_DIRS=${FT_TARGET_INCLUDE}"

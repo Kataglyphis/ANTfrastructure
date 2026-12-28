@@ -294,6 +294,28 @@ Describe 'Build-GstreamerFromSource.ps1: the WebRTC wiring stays in place' {
         Assert-Match '-            assert!\(state\.pending_frame\.is_empty\(\)\);' $patch
         Assert-Match '\+                state\.pending_frame\.clear\(\);' $patch
     }
+
+    It 'splits the VP8 keyframe and panic repairs into separate reverse patches' {
+        $functions = 'Read-Vp8DepayPatch', 'Group-Vp8DepayHunks', 'Write-Vp8DepayPatchParts', 'Split-Vp8DepayPatch'
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/diagnostics/Test-GstRsPatchUnit.ps1' -FunctionName $functions)
+        Invoke-InTestDir { param($dir)
+            $parts = Split-Vp8DepayPatch -PatchFile 'windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch' -OutputDir $dir
+            Assert-Equal 2 $parts.Count
+            $keyframe = Get-Content -LiteralPath $parts['Keyframe'] -Raw
+            $panic = Get-Content -LiteralPath $parts['Panic'] -Raw
+            Assert-MatchCount -Expected 6 -Actual $keyframe -Pattern '(?m)^@@ ' -Message 'all six keyframe hunks stay together'
+            Assert-MatchCount -Expected 1 -Actual $panic -Pattern '(?m)^@@ ' -Message 'the panic repair is one independent hunk'
+            Assert-Match 'seen_keyframe|AtomicBool' $keyframe
+            Assert-False ($keyframe -match 'assert!\(state\.pending_frame\.is_empty') 'the keyframe reversal leaves the panic repair intact'
+            Assert-Match 'assert!\(state\.pending_frame\.is_empty' $panic
+            Assert-Match 'state\.pending_frame\.clear' $panic
+            Assert-False ($panic -match 'seen_keyframe|AtomicBool') 'the panic reversal leaves the keyframe repair intact'
+            foreach ($patch in $keyframe, $panic) {
+                Assert-MatchCount -Expected 1 -Actual $patch -Pattern '(?m)^diff --git ' -Message 'each partial patch has one file header'
+                Assert-False ($patch -match 'net/rtp/src/vp8/tests\.rs') 'both regression tests stay applied during either reversal'
+            }
+        }
+    }
 }
 
 function Test-GstReadinessFixture {
