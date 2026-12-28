@@ -599,13 +599,13 @@
    "refs": [
     {
      "ref": "microsoft/onnxruntime-extensions#1195",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "the pull request keeps a standard of 17 or newer that the caller sets; OCOS_USE_WINRT cannot replace the local patch, as its helper rejects Ninja"
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at a release whose extensions build C++20 for Ninja+clang-cl without requiring CppWinRT",
-  "next": "owner reviews the draft and marks it ready; keep the local C++20 patch until the pinned extensions have it",
+  "next": "wait for the review; keep the local C++20 patch until the pinned extensions have it",
   "evidence": [
    "docs/upstream-windows-onnxruntime.md#wo31"
   ]
