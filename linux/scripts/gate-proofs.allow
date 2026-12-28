@@ -248,3 +248,5 @@ mutation-family:slim
 mutation-family:rustdesk-release
 mutation-family:rustdesk-linux
 mutation-family:rustdesk-windows
+# The end of Update the fleet on the control node; proof: test-fleet-update.sh.
+mutation-family:fleet-update
