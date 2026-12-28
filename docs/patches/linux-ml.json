@@ -668,17 +668,17 @@
   "class": "workaround",
   "importance": "the rewrite runs unconditionally; the free-threaded wheel is tagged abi3 and will not load, and GIL packaging is also changed",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25544",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "the requested rework is pushed; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B"
+   "note": "merged after v3.15.0 and 3.16.0rc20261228; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B"
   },
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B",
-  "next": "wait for the second review; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it",
+  "next": "wait for a release with it; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]

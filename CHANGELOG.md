@@ -26,7 +26,8 @@
 ## 2026-12-28 — Two local patches go upstream as drafts
 
 - Filed as draft pull requests: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).
-- IREE's `__udivti3` fix (WN25) is proven on `main` and waits on the fork: IREE wants a person to approve the exact change and text before an agent opens a pull request.
+- iree#25575 is the third draft: clang-cl takes the 64-bit fallback instead of `__udivti3` (WN25). The owner approved its change and text first, as IREE's AI policy asks.
+- IREE merged #25544, so `setup.py` honours the stable-ABI switch (86). Our rewrite stays until a release has it. Every other stored upstream state matches the live one.
 - The new Windows suites share their fixtures: one cargo-retry runner and one set of meson setup arguments.
 
 ## 2026-12-27 — The full patch register reconciles independent fixes and local policy

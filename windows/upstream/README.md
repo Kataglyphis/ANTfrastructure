@@ -31,7 +31,6 @@ revalidation before the owner files it.
 | [`gst-plugins-rs-basedepay-push-error`](gst-plugins-rs-basedepay-push-error/PR.md) | No equivalent found; GitLab comments unavailable. Pin suite passes; `main` has four PTS failures. Flow contract needs review. |
 | [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | WM13 proof used clang-cl 23.1.7; revalidate current source, symbols and application with 23.1.8. |
 | [`libnice-stund-io-h`](libnice-stund-io-h/PR.md) | WM46 proof used 23.1.7 and `io.h` versus `closesocket` is unresolved; revalidate both with 23.1.8. |
-| [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | Proven on `main` at object level and pushed to the fork. IREE wants the owner to approve the exact change and text before an agent opens the pull request. |
 
 Grades match `docs/upstreamable-patches.md`: **A** = file as it stands, **B** =
 genuine defect but a maintainer has a design call to make first (each `PR.md`
@@ -55,6 +54,7 @@ MLAS force-include and NEON-alias fixes.
 | [`connectivity-plus-clangcl-encodable-value`](connectivity-plus-clangcl-encodable-value/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4057](https://github.com/fluttercommunity/plus_plugins/pull/4057) |
 | [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4058](https://github.com/fluttercommunity/plus_plugins/pull/4058) |
 | [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | [distutils#452](https://github.com/pypa/distutils/pull/452), draft |
+| [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | iree-org/iree | `main` | [iree#25575](https://github.com/iree-org/iree/pull/25575), draft |
 
 ## Superseded — do NOT file
 
