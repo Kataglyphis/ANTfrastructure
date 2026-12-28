@@ -182,5 +182,13 @@
   "replace": "\"openvino/c/openvino.h\" \"ov_get_openvino_version\"",
   "test": "bash linux/scripts/tests/test-openvino-stack.sh",
   "why": "the probe passes only what FFmpeg's own configure check passes"
+ },
+ {
+  "id": "lib.ffmpeg-tf-hash-required",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "\"${TENSORFLOW_C_SHA256:?ffmpeg-dnn-backends.sh: TENSORFLOW_C_SHA256 unset}\"",
+  "replace": "\"${TENSORFLOW_C_SHA256:-}\"",
+  "test": "bash linux/scripts/tests/test-ffmpeg-dnn-contract.sh",
+  "why": "An unset pin must stop the build before the download, never fetch an archive nobody checks."
  }
 ]

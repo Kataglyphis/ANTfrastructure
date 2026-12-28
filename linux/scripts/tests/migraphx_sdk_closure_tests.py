@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from bash_source import BASH
+
 ROOT = Path(__file__).resolve().parents[3]
 SDK = ROOT / "linux/scripts/03-media/build/migraphx/sdk-closure"
 PACKAGES = (
@@ -120,7 +122,7 @@ class MigraphxSDKClosureTests(unittest.TestCase):
             with self.subTest(mode=mode, status=fake):
                 argv.unlink(missing_ok=True)
                 result = subprocess.run(
-                    ["bash", "-c", "set -euo pipefail\n" + stub + body, "dispatch", mode],
+                    [BASH, "-c", "set -euo pipefail\n" + stub + body, "dispatch", mode],
                     capture_output=True, text=True, check=False, timeout=10,
                     env=dict(os.environ, LC_ALL="C", FAKE_STATUS=str(fake)),
                 )
@@ -154,7 +156,7 @@ class MigraphxSDKClosureTests(unittest.TestCase):
         for prefix in ["", "/supplied development prefix"]:
             env = dict(os.environ, LC_ALL="C", MIGRAPHX_DEPS_PREFIX=prefix,
                        rocm="/ROCm with spaces", ROCM_VERSION="10.1", SCRIPT_DIR="/source scripts", work="/new work")
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", body], capture_output=True,
+            result = subprocess.run([BASH, "-euo", "pipefail", "-c", body], capture_output=True,
                                     check=False, timeout=10, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             args = result.stdout.split(b"\0")
@@ -164,16 +166,18 @@ class MigraphxSDKClosureTests(unittest.TestCase):
             self.assertIn(("-DCMAKE_PREFIX_PATH=" + expected).encode(), args)
 
     def test_shared_cli_resolves_its_root_before_validation(self) -> None:
+        spelled = subprocess.run([BASH, "-c", 'cd "$1" && pwd', "_", str(SDK.parent)], capture_output=True,
+                                 text=True, check=True, timeout=10).stdout.strip()
         body = (
             "set -euo pipefail\nsource " + shlex.quote(str(SDK.parent / "cli-common.sh"))
             + ' value 1 "$@"\nprintf "%s\\n" "$SCRIPT_DIR" "$work" "$1"\n'
         )
         for args, status in [(["value with spaces"], 0), ([], 2), ([""], 2)]:
-            result = subprocess.run(["bash", "-c", body, "cli", *args], capture_output=True,
+            result = subprocess.run([BASH, "-c", body, "cli", *args], capture_output=True,
                                     text=True, check=False, env=dict(os.environ, LC_ALL="C"), timeout=10)
             self.assertEqual(result.returncode, status, result.stdout + result.stderr)
             if status == 0:
-                self.assertEqual(result.stdout.splitlines(), [str(SDK.parent), args[0], args[0]])
+                self.assertEqual(result.stdout.splitlines(), [spelled, args[0], args[0]])
             else:
                 self.assertEqual(result.stdout, "")
 
@@ -202,7 +206,7 @@ class MigraphxSDKClosureTests(unittest.TestCase):
                     body += "gcc_toolchain_resolve_prefix() { printf '/fixture gcc'; }\n"
                 body += "source " + shlex.quote(str(entry))
                 body += '\nprintf "%s\\n" "${SDK_SCOPE_SENTINEL:-missing}"\n'
-                result = subprocess.run(["bash", "-c", body], capture_output=True, text=True,
+                result = subprocess.run([BASH, "-c", body], capture_output=True, text=True,
                                         check=False, env=dict(os.environ, LC_ALL="C"), timeout=10)
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 if expected == 0:
