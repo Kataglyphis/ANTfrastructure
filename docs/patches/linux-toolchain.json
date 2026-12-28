@@ -58,14 +58,13 @@
    "linux/scripts/02-toolchain/llvm-cross.sh::ZLIB::ZLIB"
   ],
   "class": "required",
-  "importance": "without the upstream link fix the CTF plugin can retain unresolved zlib symbols",
+  "importance": "with `LLVM_LINK_LLVM_DYLIB=ON` the plugin's compile gets no zlib include path",
   "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "current main still lacks the LINK_LIBS fix; no draft exists under linux/upstream and the fork branch name is not an applied-patch proof"
+   "state": "draft-ready",
+   "refs": []
   },
   "retired_by": "LLVM_RELEASE at the first release with the LINK_LIBS fix",
-  "next": "owner reduces the current-main link failure and files the LLVM PR; do not claim draft-ready",
+  "next": "the owner writes the text and files the LLVM PR",
   "evidence": [
    "docs/upstream-patches-toolchain.md#163"
   ]

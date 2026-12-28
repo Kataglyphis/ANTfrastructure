@@ -1,20 +1,3 @@
-From d59ed12358434a54e805ee2d726d7cd9cbcfdf39 Mon Sep 17 00:00:00 2001
-From: Jonas Heinle <jonasheinle@googlemail.com>
-Date: Wed, 2 Sep 2026 20:21:41 +0200
-Subject: [PATCH] gst-plugins-base: gate have_sse/have_sse2 on cpu_family
-
-have_sse41 already checks host_machine.cpu_family(), but have_sse and have_sse2
-are set from cc.has_argument() alone. clang-cl accepts /arch:SSE and /arch:SSE2
-when targeting aarch64, so both come out true there and the x86 resampler
-sources get built, failing in mmintrin.h.
-
-Add the same check to both, in both argument-syntax branches.
-
-Assisted-by: Claude (Anthropic)
----
- subprojects/gst-plugins-base/meson.build | 8 ++++----
- 1 file changed, 4 insertions(+), 4 deletions(-)
-
 diff --git a/subprojects/gst-plugins-base/meson.build b/subprojects/gst-plugins-base/meson.build
 index ebd2861..ca1e6a1 100644
 --- a/subprojects/gst-plugins-base/meson.build

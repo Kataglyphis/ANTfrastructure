@@ -2,27 +2,24 @@
 
 | | |
 |---|---|
-| Target | `gstreamer/gstreamer` `main` — **GitLab MR**, <https://gitlab.freedesktop.org/gstreamer/gstreamer> |
-| Base | `23616d5ccb36`, 2026-09-02 |
-| Patch | [`0001-mediafoundation-only-detect-winapi_app-with-msvc.patch`](0001-mediafoundation-only-detect-winapi_app-with-msvc.patch) |
-| Gates | none |
+| Target | `gstreamer/gstreamer` `main` — **GitLab MR** |
+| Base | `29d877cf757c`, 2026-12-28 |
+| Patch | [`0001-mediafoundation-only-detect-winapi_app-with-msvc.patch`](0001-mediafoundation-only-detect-winapi_app-with-msvc.patch), a plain diff |
+| Gates | no AI-written text: the owner writes the commit message and the description |
 
-The commit message is the description. Nothing to add.
+Facts for the text:
+
+- `gst-libs/gst/winrt/meson.build:21` leaves for every compiler but `msvc`, so `gstwinrt_dep` is never found with clang-cl.
+- `mediafoundation` has no such check. A desktop toolchain reports the APP partition too, so `winapi_app` is true.
+- The error: `The mediafoundation plugin was enabled explicitly, but GstWinRt library is unavailable`. With `auto` the
+  plugin leaves the build without a message.
 
 ## Checked
 
-- Applies clean at `23616d5ccb36`.
-- With clang-cl on 1.29.2: `-Dgst-plugins-bad:mediafoundation=enabled` fails at
-  configure before the change, and the desktop plugin builds after it.
-- No open MR for it (GitLab API, `mediafoundation winapi_app` / `winapi_app msvc`,
-  2026-09-02).
-- MinGW hits the same asymmetry by inspection, but was not tested.
+- Both conditions stand on `main` as described, and the diff applies.
+- With clang-cl on 1.29.2, `-Dgst-plugins-bad:mediafoundation=enabled` fails at configure without the change and builds the
+  desktop plugin with it. `main` was not built.
+- No open MR for it (GitLab API, `winapi_app`).
+- MinGW has the same difference by reading; it was not tested.
 
-## Submit
-
-```sh
-git clone https://gitlab.freedesktop.org/gstreamer/gstreamer
-cd gstreamer && git checkout -b mediafoundation-msvc-gate
-git am /path/to/0001-*.patch
-git push -o merge_request.create
-```
+After the release that has it: drop `Invoke-GstMediaFoundationPatch` (WM3).

@@ -46,6 +46,11 @@
 - `Install-Cuda.ps1` no longer writes an `nv/target.h` stub (WH19). No header of the pinned CUDA and no source we checked includes it. `Assert-CudaHeaders` still requires the real `nv/target`.
 - Slang stays at 2026.23.1: naga 31.0.1 refuses the WGSL of 2026.24.2 in the same four OxidANT shaders as 30.0.2.
 
+## 2026-12-28 — Five upstream drafts, checked against today's sources
+
+- New drafts: x265 names advapi32 in `x265.pc` (WM44), and lldb's CTF plugin names zlib (163). lldb fails only with `LLVM_LINK_LLVM_DYLIB=ON`, as our build sets it; static LLVM libraries hide the defect.
+- The three GStreamer drafts (WM3, WM4, WM13) apply to today's `main`. They are plain diffs with facts now, because GStreamer takes no AI-written text. Nothing is filed.
+
 ## 2026-12-28 — Three local patches go upstream
 
 - Filed: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).
