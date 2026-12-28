@@ -1,9 +1,22 @@
 ---
 # Reboot only when pending — its own play so the Linux serial/reboot logic never sees Windows.
-- name: Keep win-1 (Windows 11 ARM) up to date
-  hosts: windows
+- name: Keep the Windows hosts up to date
+  hosts: "{{ update_windows_hosts | default('windows') }}"
   gather_facts: false
   tasks:
+    # The Windows Update step never fails the run, so a full disk would leave it green without updates.
+    - name: How many GB are free on the system drive?
+      ansible.windows.win_shell: "[math]::Floor((Get-PSDrive -Name $env:SystemDrive.TrimEnd(':')).Free / 1GB)"
+      register: windows_free_gb
+      changed_when: false
+      when: windows_min_free_gb | default(0) | int > 0
+
+    - name: Refuse a host whose system drive is nearly full
+      ansible.builtin.assert:
+        that: windows_free_gb.stdout | trim | int >= windows_min_free_gb | int
+        fail_msg: "DISK FULL on {{ inventory_hostname }}: {{ windows_free_gb.stdout | default('') | trim }} GB free, updates need {{ windows_min_free_gb | default(0) }}; free up space and start this again"
+      when: windows_min_free_gb | default(0) | int > 0
+
     - name: Is the PSWindowsUpdate module installed?
       ansible.windows.win_shell: |
         if (Get-Module -ListAvailable -Name PSWindowsUpdate) { 'present' } else { 'absent' }
@@ -108,10 +121,32 @@
       register: win_reboot_check
       changed_when: false
 
-    - name: Reboot and wait (win-1 is not the control node — inline is fine)
+    # A signed-in user has an Explorer, also while the screen is locked or the session is disconnected.
+    - name: Is anyone signed in?
+      ansible.windows.win_shell: "@(Get-Process -Name explorer -ErrorAction SilentlyContinue).Count"
+      register: windows_signed_in
+      changed_when: false
+      when: not (windows_reboot_when_signed_in | default(true) | bool)
+
+    - name: Decide whether this run may restart the host
+      ansible.builtin.set_fact:
+        windows_restart_allowed: >-
+          {{ (windows_reboot_when_signed_in | default(true) | bool)
+             or (windows_signed_in.stdout | default('') | trim == '0') }}
+
+    - name: Reboot and wait (no Windows host is the control node — inline is fine)
       ansible.windows.win_reboot:
         reboot_timeout: 1800
-      when: "'yes' in win_reboot_check.stdout"
+      when:
+        - "'yes' in win_reboot_check.stdout"
+        - windows_restart_allowed | bool
 
     - name: Update RustDesk from its GitHub MSI
       ansible.builtin.include_tasks: ../tasks/update-rustdesk-windows.yml
+
+    - name: Say that a restart is still due
+      ansible.builtin.debug:
+        msg: "RESTART DUE on {{ inventory_hostname }}: someone is signed in, so this run did not restart it"
+      when:
+        - not (windows_restart_allowed | bool)
+        - "'yes' in win_reboot_check.stdout or (rustdesk_restart_owed | default(false) | bool)"

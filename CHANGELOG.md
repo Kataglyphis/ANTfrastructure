@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — PCs that are not always on update by one click
+
+- New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
+- A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
 ## 2026-12-27 — The disk cleanup survives a program that exits
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.
