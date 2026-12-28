@@ -14,7 +14,9 @@
     - name: Refuse a host whose system drive is nearly full
       ansible.builtin.assert:
         that: windows_free_gb.stdout | trim | int >= windows_min_free_gb | int
-        fail_msg: "DISK FULL on {{ inventory_hostname }}: {{ windows_free_gb.stdout | default('') | trim }} GB free, updates need {{ windows_min_free_gb | default(0) }}; free up space and start this again"
+        fail_msg: >-
+          DISK FULL on {{ inventory_hostname }}: {{ windows_free_gb.stdout | default('') | trim }} GB free,
+          updates need {{ windows_min_free_gb | default(0) }}; free up space and start this again
       when: windows_min_free_gb | default(0) | int > 0
 
     - name: Is the PSWindowsUpdate module installed?
