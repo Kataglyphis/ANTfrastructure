@@ -436,10 +436,10 @@
      "upstream": "open"
     }
    ],
-   "note": "#298 covers this cross fallback only; private static selection and symbol localization are split to 155"
+   "note": "#298 covers this cross fallback only; private static selection and symbol localization are split to 155. Its CI has not run: a committer must comment `approve ci` for a first contribution"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "address review feedback; keep 155 independent of #298",
+  "next": "ask a committer for `approve ci` on #298; keep 155 independent of it",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
   ]

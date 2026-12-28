@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — MLIR no longer needs the complex-number define
+
+- WN56 is gone. IREE v3.15.0's MLIR uses its own `mlir::Complex`, so `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` silenced nothing.
+- Proof: all 1262 MLIR and StableHLO sources at the pinned commits compile with clang-cl 23.1.7 and MSVC 14.52 without STL4037. A control file with the same flags raises it. IREE's own code and torch-mlir name no non-floating `std::complex`; they were searched, not compiled.
+- `Measure-BuildWarnings.ps1 -Baseline` lists three floods now.
+- Record 45: the CI of tvm-tirx#298 waits for a committer's `approve ci`.
+
 ## 2026-12-28 — pyhailort's build tools are pinned
 
 - `PY_PYBIND11_LT3_VERSION` 2.13.6 and `PY_SCIKIT_BUILD_CORE_VERSION` 1.2.1 replace two open version ranges (168). Built with them in the published amd64 image, the module equals the shipped one, byte for byte. Upstream needs pybind11 below 3, so Renovate offers that key 2.x only.

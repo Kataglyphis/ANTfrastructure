@@ -1617,7 +1617,7 @@ screen. The server log names it:
 
 ```bash
 grep -iE 'drm|pipewire|deadline' ~/.local/share/logs/RustDesk/server/rustdesk_rCURRENT.log
-# Failed to accept connection from 91.19.252.171:61458: deadline has elapsed
+# Failed to accept connection from <client>: deadline has elapsed
 ```
 
 Install `rustdesk-unattended-wayland` (F1) and restart the unit. The log then
