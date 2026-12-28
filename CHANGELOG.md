@@ -23,6 +23,31 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — Three local patches go upstream
+
+- Filed: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).
+- Filed: iree#25575 makes clang-cl take the 64-bit fallback instead of `__udivti3` (WN25). The owner approved its change and text first, as IREE's AI policy asks.
+- IREE merged #25544, so `setup.py` honours the stable-ABI switch (86). Our rewrite stays until a release has it. Every other stored upstream state matches the live one.
+- The new Windows suites share their fixtures: one cargo-retry runner and one set of meson setup arguments.
+
+## 2026-12-27 — The full patch register reconciles independent fixes and local policy
+
+- The register now covers 266 records and 63 patch files. Linux records 151–170 and Windows WM47–WM53, WN55–WN60, WH19, WL45, WO33 and WO34 are new; no patch was deleted and no upstream issue or merge request was posted.
+- Live tag checks removed the assumed GStreamer 1.29.3 retirement: 1.28.10 contains several fixes missing from pinned 1.29.2, while WM1 and WM5 have no verified containing tag. Every fixed-upstream row names its pin blocker and clean A/B; no removal is approved.
+- Cargo retry recovery and CUDA header-order tests pass. Static application passed all 24 applicable pinned patches, with three Flet patches left to their lockfile gate. Full pinned build, ARM64, riscv64 and ROCm removal proofs remain blocked.
+
+## 2026-12-27 — Full local-patch audit classifies mixed records
+
+- WM9, WH14, WM15 and WO33 are filed upstream work; WN50's import-lib half is draft-ready; WO24, WN24, WM47 and Linux 78 are not-filed actions. No issue or merge request was posted.
+- WO29, WN50, WN24, WM35 and WH15 were split into independent policy, upstream and removal-proof decisions. No patch was deleted; removal candidates stay local pending their named A/B builds.
+- Direct probes reproduced FFmpeg's empty-export success, WN24's independent flags, WM14's three diagnostics and WO31's Ninja rejection. Current-pin checks kept WO27, WL9, WL10 and WL44 local.
+- WO15 is fixed upstream by CUTLASS#3896 in 4.9.0, while ORT still pins 4.7.0; its minimal host A/B reproduced the old specialization error and the 4.9 pattern passing. WO20's fixture now names the actual KleidiAI 1.30.0 pin, WO33 retirement requires both GenAI and CUDA pins, and WO29's comment no longer asserts an unproven zlib cause.
+
+## 2026-12-27 — Local-patch removal candidates stay local
+
+- Focused suites and isolated A/B probes earned no removal or new upstream filing. WO30, WM36, WN41, WM27, Linux 56, Linux 69, Linux 99 and Linux 150 stay `wont-file`; their records name the remaining proof.
+- The csound disable formerly sharing Linux 56's anchor is now record 150, separate from skia. The existing signedness defect stays `not-filed` in record 55; no upstream posting was made.
+
 ## 2026-12-28 — PCs that are not always on update by one click
 
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
@@ -2088,7 +2113,7 @@ each change for this round.
 ## 2026-12-17 — The Windows upstream register lists every local change, by upstream
 
 - `docs/upstream-windows-patches.md` is now the index of a complete Windows inventory: five pages by upstream group (`upstream-windows-onnxruntime.md`, `-media.md`, `-litert.md`, `-native.md`, `-host.md`) list each patch, inline edit, shim, option workaround and pinned fork with its file, status (filed, draft ready, not filed, superseded, fixed upstream, local) and next step. The sweep covered `windows/**` and the shared patches the Windows lane applies; upstream state was checked read-only with `gh` and the GitLab API.
-- Found fixed upstream, to drop on the next bump: GStreamer's onnxinference wide path, DTLS retry and Vulkan library dir (the prepared Vulkan draft moves to superseded in `windows/upstream/README.md`); both meson interpreter rewrites (meson 1.13.0rc3); onnx's `ScopedHandle` (onnx 1.23); Slang's `Invariant` decoration (slang#15222); CPython's `get_platform()` marker; three sccache workarounds; the RDNA4 gate (AMD driver 26.11.2). LLVM #219275 is merged but not on `release/23.x`, so `llvm/001` stays.
+- Found fixed upstream, to drop on the next bump: GStreamer's onnxinference wide path, DTLS retry and Vulkan library dir (the prepared Vulkan draft moves to superseded in `windows/upstream/README.md`); both meson interpreter rewrites (meson 1.13.0rc3); onnx's `ScopedHandle` (onnx 1.23); Slang's `Invariant` decoration (slang#15222); CPython's `get_platform()` marker; three sccache workarounds; the former `Assert-NoActiveRdna4Gpu` gate (AMD driver 26.11.2; `Assert-Rdna4DriverFloor` stays local). LLVM #219275 is merged but not on `release/23.x`, so `llvm/001` stays.
 - Newly listed upstream candidates include the AMDGPU EP lifetime patches, CUTLASS's `_udiv128` guard, the DML redist casing, HailoRT's four patches, IREE's genrule, egg-info and abi3 fixes, graphene, x265, libvpl and FFmpeg's clang-cl gaps. Nothing was filed.
 
 ## 2026-12-17 — The chain autopilot waits only for a real chain, and a red pair can be retried

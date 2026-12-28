@@ -34,7 +34,8 @@ says why each fix has the form it has:
 | Page | Upstreams |
 | --- | --- |
 | [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md) | ONNX Runtime, the trees it fetches (onnx, CUTLASS, KleidiAI, Dawn), its plugin EPs, onnxruntime-genai, llguidance |
-| [upstream-windows-media.md](upstream-windows-media.md) | GStreamer and its meson subprojects, gst-plugins-rs, meson, FFmpeg and its codecs |
+| [upstream-windows-media.md](upstream-windows-media.md) | GStreamer and its meson subprojects, gst-plugins-rs, meson |
+| [upstream-windows-media-ffmpeg.md](upstream-windows-media-ffmpeg.md) | FFmpeg and its codecs |
 | [upstream-windows-litert.md](upstream-windows-litert.md) | LiteRT, LiteRT-LM, the trees their Bazel builds fetch, the generic shims |
 | [upstream-windows-opencv-iree.md](upstream-windows-opencv-iree.md) | OpenCV, opencv_contrib, IREE |
 | [upstream-windows-native.md](upstream-windows-native.md) | TVM, HailoRT, LLVM, MIGraphX and TheRock, PyTorch, llama.cpp, Slang, CPython |

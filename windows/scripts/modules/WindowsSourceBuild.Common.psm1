@@ -861,11 +861,11 @@ function Repair-CpythonTargetPeFiles {
             Copy-Item $replacement $staged.FullName -Force
             Write-Host ('{0}: replaced host-arch {1} (0x{2:X4}) with the VS {3} redist copy' -f $Label, $staged.Name, $m, $Arch)
         } elseif ($staged.Name -ieq 'vcruntime140_1.dll' -and (Test-Path (Join-Path $staged.DirectoryName 'vcruntime140.dll')) -and ((Get-PeFileMachine -Path (Join-Path $staged.DirectoryName 'vcruntime140.dll')) -eq $WantMachine)) {
-            # vcruntime140_1.dll has no ARM64 edition; see docs/windows-cross-builds.md § The target CPython is built from source.
+            # vcruntime140_1.dll has no native ARM64 edition; ARM64EC (0xA641) is not the 0xAA64 target.
             Remove-Item $staged.FullName -Force
-            Write-Host ('{0}: dropped {1} (0x{2:X4}) -- no {3} edition of this DLL exists; vcruntime140.dll (target-arch) carries its role' -f $Label, $staged.Name, $m, $Arch)
+            Write-Host ('{0}: dropped {1} (0x{2:X4}) -- no native {3} edition of this DLL; vcruntime140.dll (target-arch) carries its role' -f $Label, $staged.Name, $m, $Arch)
         } else {
-            throw ('{0}: staged {1} is machine 0x{2:X4}, expected 0x{3:X4}, and no {4} redist replacement was found -- refusing to ship a host-arch binary in the bundle' -f $Label, $staged.FullName, $m, $WantMachine, $Arch)
+            throw ('{0}: staged {1} is machine 0x{2:X4}, expected 0x{3:X4}, and no {4} redist replacement was found -- refusing to ship a non-target binary in the bundle' -f $Label, $staged.FullName, $m, $WantMachine, $Arch)
         }
     }
 }

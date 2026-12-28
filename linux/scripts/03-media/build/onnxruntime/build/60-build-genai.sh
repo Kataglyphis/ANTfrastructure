@@ -239,7 +239,7 @@ GENAI_BASE_ARGS=(
   --skip_tests
   --skip_examples
   ${GENAI_GUIDANCE_ARGS[@]+"${GENAI_GUIDANCE_ARGS[@]}"}
-  # GenAI's telemetry defaults on and fetches the 1DS SDK, whose vendored sqlite fails GCC 16's -Werror.
+  # Telemetry stays off by local policy; any 1DS sqlite failure needs a current-pin repro.
   --no_telemetry
   --cmake_extra_defines
   "CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM}"

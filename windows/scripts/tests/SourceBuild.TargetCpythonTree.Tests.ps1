@@ -26,7 +26,7 @@ BeforeAll {
         foreach ($n in 'python3.lib', 'python3t.lib', 'python314.lib', 'python314t.lib') { Set-Content (Join-Path $build $n) 'lib' }
         New-TestPeFile -Path (Join-Path $build 'vcruntime140.dll') -Machine 0xAA64 -Tag 'vcrt'
         if ($HostCrt) {
-            # As the real ARM64 output has them (2026-10-07): an x64 vcruntime140_1.dll, which has no ARM64 edition, and here one more.
+            # Host MSBuild copies are x64; the separate VS redist vcruntime140_1.dll is ARM64EC, not native ARM64.
             New-TestPeFile -Path (Join-Path $build 'vcruntime140_1.dll') -Machine 0x8664 -Tag 'host-vcrt1'
             New-TestPeFile -Path (Join-Path $build 'msvcp140.dll') -Machine 0x8664 -Tag 'host-msvcp'
         }
@@ -139,6 +139,38 @@ Describe 'Install-CpythonTargetTree' {
                     -MessagePattern $c.Pattern
             }
             if ($c.Exe -ne 0xAA64) { Assert-False (Test-Path $out) 'nothing was staged' }
+        }
+    }
+}
+
+Describe 'Repair-CpythonTargetPeFiles' {
+    BeforeAll {
+        . (Get-ScriptFunctionDefinition -ScriptPath (Join-Path $script:repo 'windows\scripts\modules\WindowsSourceBuild.Common.psm1') `
+            -FunctionName 'Repair-CpythonTargetPeFiles')
+    }
+
+    It 'drops ARM64EC vcruntime140_1.dll instead of accepting it as native ARM64' {
+        Invoke-InTestDir { param($d)
+            $root = Join-Path $d 'root'
+            New-Item -ItemType Directory -Force -Path $root | Out-Null
+            New-TestPeFile -Path (Join-Path $root 'vcruntime140_1.dll') -Machine 0xA641 -Tag 'arm64ec-crt'
+            New-TestPeFile -Path (Join-Path $root 'vcruntime140.dll') -Machine 0xAA64 -Tag 'native-crt'
+            Repair-CpythonTargetPeFiles -Root $root -WantMachine 0xAA64 -Arch 'arm64' -Label 'test'
+            Assert-False (Test-Path (Join-Path $root 'vcruntime140_1.dll')) 'ARM64EC is not the native ARM64 target'
+            Assert-Equal 0xAA64 (Get-PeFileMachine -Path (Join-Path $root 'vcruntime140.dll')) 'the native CRT remains'
+        }
+    }
+
+    It 'refuses another ARM64EC binary when no native ARM64 replacement exists' {
+        Invoke-InTestDir { param($d)
+            $root = Join-Path $d 'root'
+            New-Item -ItemType Directory -Force -Path $root | Out-Null
+            $dll = Join-Path $root 'msvcp140.dll'
+            New-TestPeFile -Path $dll -Machine 0xA641 -Tag 'arm64ec-cxx'
+            Assert-Throws {
+                Repair-CpythonTargetPeFiles -Root $root -WantMachine 0xAA64 -Arch 'arm64' -Label 'test'
+            } -MessagePattern 'machine 0xA641, expected 0xAA64'
+            Assert-True (Test-Path $dll) 'refusal does not delete the evidence'
         }
     }
 }

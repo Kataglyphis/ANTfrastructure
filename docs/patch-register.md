@@ -13,9 +13,11 @@ schema, the vocabulary, the gate and the checklist to run before filing anything
 The tables live on the project pages, one generated block per upstream group:
 
 - Linux: [toolchain](upstream-patches-toolchain.md), [GStreamer](upstream-patches-gstreamer.md),
-  [media](upstream-patches-media.md), [ML libraries](upstream-patches-ml.md), [ONNX Runtime](upstream-patches-onnxruntime.md). The Linux
+  [media](upstream-patches-media.md), [ML libraries](upstream-patches-ml.md), [ML evidence](upstream-patches-ml-evidence.md),
+  [ONNX Runtime](upstream-patches-onnxruntime.md). The Linux
   hub is [upstreamable-patches.md](upstreamable-patches.md).
-- Windows: [ONNX Runtime](upstream-windows-onnxruntime.md), [media](upstream-windows-media.md),
+- Windows: [ONNX Runtime](upstream-windows-onnxruntime.md), [GStreamer/meson media](upstream-windows-media.md),
+  [FFmpeg and codecs](upstream-windows-media-ffmpeg.md), [media evidence](upstream-windows-media-evidence.md),
   [LiteRT](upstream-windows-litert.md), [OpenCV and IREE](upstream-windows-opencv-iree.md),
   [native libraries](upstream-windows-native.md),
   [host and tools](upstream-windows-host.md). The Windows hub is

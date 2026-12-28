@@ -31,21 +31,43 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "llvm/llvm-project",
-  "change": "lldb's `SymbolFileCTF` uses zlib without linking it",
+  "change": "cross sysroot stages only zlib.h and zconf.h for LLDB",
   "paths": [
    "linux/scripts/02-toolchain/llvm-cross.sh::llvm_cross_stage_zlib_headers"
   ],
-  "class": "workaround",
-  "importance": "the cross lldb CTF plugin cannot find `zlib.h`",
+  "class": "policy",
+  "importance": "cross GCC does not search /usr/include; staging the whole host include tree could shadow target headers",
   "status": {
-   "state": "draft-ready",
+   "state": "wont-file",
    "refs": [],
-   "note": "branch `lldb-ctf-zlib` on our llvm-project fork"
+   "note": "local two-header sysroot staging; the upstream LINK_LIBS defect is split to 163 and no verified fork patch or draft exists"
   },
-  "retired_by": "LLVM_RELEASE at the first release with the `LINK_LIBS` fix",
-  "next": "the owner writes the PR, as LLVM asks",
+  "retired_by": "n/a: local cross-sysroot policy",
+  "next": "keep the two-header staging local; A/B the include path before narrowing and handle any upstream link fix under 163",
   "evidence": [
    "docs/upstream-patches-toolchain.md#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it"
+  ]
+ },
+ {
+  "id": "163",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "llvm/llvm-project",
+  "change": "LLDB SymbolFileCTF still needs an upstream ZLIB::ZLIB link",
+  "paths": [
+   "linux/scripts/02-toolchain/llvm-cross.sh::ZLIB::ZLIB"
+  ],
+  "class": "required",
+  "importance": "without the upstream link fix the CTF plugin can retain unresolved zlib symbols",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "current main still lacks the LINK_LIBS fix; no draft exists under linux/upstream and the fork branch name is not an applied-patch proof"
+  },
+  "retired_by": "LLVM_RELEASE at the first release with the LINK_LIBS fix",
+  "next": "owner reduces the current-main link failure and files the LLVM PR; do not claim draft-ready",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#163"
   ]
  },
  {
@@ -112,26 +134,76 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "mozilla/sccache",
-  "change": "failed S3 writes re-uploaded; stale-socket and dead-level checks",
+  "change": "failed S3 writes parsed from the log and re-uploaded",
   "paths": [
-   "linux/scripts/01-core/sccache-s3-level.sh::sccache_start_server"
+   "linux/scripts/01-core/sccache-s3-level.sh::_sccache_s3_log_filter",
+   "linux/scripts/01-core/sccache-s3-level.sh::_sccache_s3_failed_write_lines",
+   "linux/scripts/01-core/sccache-s3-level.sh::_sccache_s3_reupload_failed"
   ],
   "class": "workaround",
-  "importance": "failed S3 writes are lost and one dead level stops the server",
+  "importance": "sccache counts failed background writes but does not retry them, so the shared level misses objects",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "#3142 is stats-only and does not cover the write retry; coordinate one report with WH11"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file one shared Linux/Windows failed-write issue with WH11 after a current-pin reproduction; keep the drain",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "152",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "stale sccache socket rejected before reusing the server",
+  "paths": [
+   "linux/scripts/01-core/sccache-s3-level.sh::_sccache_server_listening"
+  ],
+  "class": "workaround",
+  "importance": "--show-stats can exit 0 behind a stale socket and skip the configured S3 start",
   "status": {
    "state": "not-filed",
    "refs": [
+    {
+     "ref": "mozilla/sccache#3142",
+     "upstream": "merged"
+    },
     {
      "ref": "mozilla/sccache#3095",
      "upstream": "closed"
     }
    ],
-   "note": "sccache#3142 closed #3095; the write retry is not filed"
+   "note": "#3142 only warns on text stats when no server responds; its test keeps exit 0 and JSON unchanged, and it does not reject a stale socket or guarantee the configured S3 start"
+  },
+  "retired_by": "SCCACHE_SOURCE_REV at the first commit with fail-closed stale-socket detection; clean current-pin A/B required",
+  "next": "keep the probe; reproduce the current-pin stale-socket/S3-start failure, then file a focused fail-closed request rather than treating #3142 as the fix",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#152"
+  ]
+ },
+ {
+  "id": "153",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "disk-only fallback when an S3 level fails startup",
+  "paths": [
+   "linux/scripts/01-core/sccache-s3-level.sh::starting it on disk alone"
+  ],
+  "class": "workaround",
+  "importance": "a refused S3 level otherwise leaves every compile uncached",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "#3142 adds only a no-server stats warning; the dead-level/disk fallback remains unfiled"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file the write-retry issue",
+  "next": "capture a current-pin startup failure and file one focused issue; keep the fallback meanwhile",
   "evidence": [
-   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+   "docs/upstream-patches-toolchain.md#153"
   ]
  },
  {
@@ -248,9 +320,9 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "SaschaWillems/VulkanCapsViewer",
-  "change": "`VULKAN_LOADER_INSTALL_DIR` passed explicitly",
+  "change": "viewer VULKAN_LOADER_INSTALL_DIR passed explicitly",
   "paths": [
-   "linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR"
+   "linux/scripts/02-toolchain/vulkan.sh::vulkancapsviewer)"
   ],
   "class": "workaround",
   "importance": "the viewer links the host's `/lib/libvulkan.so`",
@@ -262,12 +334,34 @@
      "upstream": "open"
     }
    ],
-   "note": "the maintainer takes no PR written with closed AI models"
+   "note": "viewer-only scope; the independent vulkantools use is split to 154"
   },
   "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
-  "next": "wait for the maintainer; #292 was redone with an open-weight model",
+  "next": "wait for the maintainer; keep 154 independent of #292",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "154",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "LunarG/VulkanTools",
+  "change": "vulkantools VULKAN_LOADER_INSTALL_DIR passed explicitly",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::vulkantools)"
+  ],
+  "class": "workaround",
+  "importance": "an unset loader dir can select the host Vulkan library instead of the target sysroot",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "independent of VulkanCapsViewer #292; no current vulkantools without-dir link A/B exists"
+  },
+  "retired_by": "n/a: no current-pin failure captured",
+  "next": "capture the vulkantools link without the loader dir and file a focused issue; keep it local meanwhile",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#154"
   ]
  },
  {
@@ -292,7 +386,7 @@
    "note": "in v2026.24.1, not in SDK 1.4.370.0"
   },
   "retired_by": "VULKAN_VERSION at the first SDK with slang v2026.24.1",
-  "next": "drop the target at that SDK",
+  "next": "at that SDK, drop the target only after a clean install and .slang-module artifact A/B",
   "evidence": [
    "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
   ]
@@ -319,7 +413,7 @@
    "note": "in slang 2026.24.2"
   },
   "retired_by": "SLANG_VERSION 2026.24.2 or later",
-  "next": "drop the pass once consumers use the attribute",
+  "next": "once consumers use the attribute, drop the pass only after clean shader compile and naga/runtime validation A/B",
   "evidence": [
    "docs/upstream-patches-toolchain.md#44-slang-invariant-on-position"
   ]
@@ -329,12 +423,12 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "apache/tvm-tirx",
-  "change": "FindLLVM cross fallback, static pick, `llvm::` kept local",
+  "change": "FindLLVM cross fallback to the imported LLVM target",
   "paths": [
    "linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_dylib_fallback"
   ],
   "class": "workaround",
-  "importance": "the cross build runs the target `llvm-config`; Torch-ROCm crashes",
+  "importance": "the cross build runs the target llvm-config when LLVM_LIBS is empty",
   "status": {
    "state": "filed",
    "refs": [
@@ -343,12 +437,37 @@
      "upstream": "open"
     }
    ],
-   "note": "covers the cross fallback only"
+   "note": "#298 covers this cross fallback only; private static selection and symbol localization are split to 155"
   },
   "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
-  "next": "address review feedback",
+  "next": "address review feedback; keep 155 independent of #298",
   "evidence": [
    "docs/upstream-patches-toolchain.md#45-and-46-tvm"
+  ]
+ },
+ {
+  "id": "155",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "apache/tvm-tirx",
+  "change": "private static LLVM selection and llvm:: symbol localization",
+  "paths": [
+   "linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_private_static",
+   "linux/scripts/05-frameworks/tvm.sh::patch_tvm_compiler_llvm_symbols_local",
+   "linux/scripts/05-frameworks/tvm.sh::assert_tvm_private_llvm",
+   "linux/scripts/05-frameworks/tvm.sh::private-llvm.map"
+  ],
+  "class": "policy",
+  "importance": "the installed package maps all to nothing and escaped LLVM symbols can crash Torch-ROCm",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local static-link and visibility policy; independent of #298's cross fallback"
+  },
+  "retired_by": "n/a: local LLVM linkage policy",
+  "next": "keep local; A/B static selection, the version script and the symbol assertion separately before narrowing",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#155"
   ]
  },
  {
@@ -377,7 +496,7 @@
    "note": "in 10.1.0-wip, not in 10.0.0"
   },
   "retired_by": "DARTDOC_VERSION 10.1.0 or later",
-  "next": "drop the injection at 10.1.0",
+  "next": "at 10.1.0+, drop the injection only after a clean docs build and dark-mode artifact A/B",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]
@@ -430,7 +549,7 @@
    "note": "in the 3.52 beta, not in stable 3.50.4; cherry-pick requested"
   },
   "retired_by": "FLUTTER_VERSION at the first stable with #196451",
-  "next": "drop after the stable bump",
+  "next": "at the first stable fix, drop only after a clean Flutter engine build and exception/runtime A/B",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]
@@ -456,7 +575,7 @@
    ]
   },
   "retired_by": "n/a: sudo-rs comes from Ubuntu, not a pin of ours",
-  "next": "drop the wrapper together with entry 43",
+  "next": "keep local; follow #1299 and retest current Ubuntu 26.04 sudo-rs with and without the wrapper before removal",
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]

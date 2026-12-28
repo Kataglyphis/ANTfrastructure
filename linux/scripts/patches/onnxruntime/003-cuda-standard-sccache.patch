@@ -1,9 +1,10 @@
 Join CUDA C++20 options so sccache does not parse c++20 as another input
 
-ONNX Runtime v1.31.1 emits the separated option in both CUDA plugin branches.
-The pinned sccache965c019 parser recognizes -std=, preserving the same C++20
-policy and every warning/architecture option. Windows673 applies the same
-normalization through its existing Edit-SourceFile transport.
+ONNX Runtime v1.32.0 emits the separated option in both CUDA plugin branches.
+Pinned sccache d574a6d7df2c4a7949cb55b9ea401a195e89725b lacks mozilla/sccache#3307's
+separated --std/-std parser entries but recognizes -std=. Preserve the same C++20
+policy and every warning/architecture option. Windows applies the same normalization
+through Edit-SourceFile. Removal needs an unnormalized current-pin cache A/B after #3307.
 
 --- a/cmake/onnxruntime_providers_cuda_plugin.cmake
 +++ b/cmake/onnxruntime_providers_cuda_plugin.cmake
