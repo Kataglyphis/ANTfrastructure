@@ -58,6 +58,13 @@
 - IREE merged #25544, so `setup.py` honours the stable-ABI switch (86). Our rewrite stays until a release has it. Every other stored upstream state matches the live one.
 - The new Windows suites share their fixtures: one cargo-retry runner and one set of meson setup arguments.
 
+## 2026-12-28 — Windows x64 app packages can carry Flet's desktop client
+
+- `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
+- `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
+- A Linux bundle with the client builds: `libsecret` no longer reaches `runtime/` before the Python runtime, which wants a fresh directory, and the client's plugins look for the engine beside them, not on their build host. `gtk-runtime.py` takes only the libraries the client needs, ships each one's copyright file, and knows the texts of the image's own GCC. The `.deb` declares `libegl1` and `libgles2`, which the window opens by name. Flutter's bridge to Java stays out, since the client never opens it and it needs a JVM.
+- The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
+
 ## 2026-12-27 — The full patch register reconciles independent fixes and local policy
 
 - The register now covers 266 records and 63 patch files. Linux records 151–170 and Windows WM47–WM53, WN55–WN60, WH19, WL45, WO33 and WO34 are new; no patch was deleted and no upstream issue or merge request was posted.

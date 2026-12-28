@@ -661,10 +661,10 @@ owner carries the breakage that costs.
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
       a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. The chain of 2026-12-22 built both on
       all three arches, and row `flet-client` passed on each; arm64's step took 12 min under QEMU. Left:
-      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
+      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. The published `:winamd64` of 2026-12-14 carries the client; no app has started it there yet.
          Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
 - [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
-      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client.
+      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows x64 is in source since 2026-12-28; arm64 waits on CON102's client.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
       to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
@@ -685,8 +685,8 @@ owner carries the breakage that costs.
          list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision 2026-12-08:
          a bare GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
          `libarchive13t64` and `libcrypt1`; a bundle that ships one of them stops until its version is decided.
-         Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows refuses `flet_client`
-         until its client ships).
+         Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows arm64 refuses
+         `flet_client: true` until its client ships).
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
       Measured 2026-10-19 on `:latest` amd64: the client flet_desktop downloads (1.0.4, light)
       stops at start with `libsecret-1.so.0: cannot open shared object file`; with `libsecret-1-0`

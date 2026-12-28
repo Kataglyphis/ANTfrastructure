@@ -60,32 +60,31 @@ components into `to` ([the shared catalogue](native-license-catalogue.md#take-a-
 rows through `python-app-data.py`, Windows through `New-PythonAppBundle.ps1`.
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
-An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+An app that opens a Flet window adds `flet_client`. The builder copies the
 image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
-from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
-and overrides a caller's value.
+from `$FLET_VIEW_PATH` to `flet-client/linux/` or `flet-client/windows/`. Every launcher sets `FLET_VIEW_PATH` to that copy.
+flet_desktop still checks `<cwd>/build/<platform>` first.
 
-The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
-flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
+On Linux the loader wraps the client beside its `data/`. The ELF closure walks the client too and puts
+its libraries in `runtime/lib`. Flutter's unused Java bridge, `libdartjni.so`,
+stays out: it needs Java.
 
-The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
-libraries it needs join `runtime/lib`.
+The value is `true`, `false`, or a list of `linux` and `windows-x64`. Windows arm64 has no client,
+so `true` fails there. A missing client or licence text fails before the bundle is reset.
 
-The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
-`flet` executable, or licence texts that do not verify fails before the bundle is reset.
-
-The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+On Linux the client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
 Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
 holds each text's sha256. The image writes them. The builder checks each text against its row before
 the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
 
-Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+On Windows the app itself ships Flet's `LICENSE`, as a `data` entry to `licenses/flet-LICENSE`.
+The VC++ DLLs go beside `flet.exe`.
 
-GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
-`runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
+GTK 3 is a NEEDED library of the client, so it is among them. No NEEDED entry names a dlopen'd
+module. The walk copies none.
 
-`gtk-runtime.py` adds two things. It stages the licence texts that each copied library's copyright names (LGPL,
-GPL, the GCC Runtime Library Exception) under `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
+`gtk-runtime.py` adds two things. It stages each client library's copyright file and the texts it names (LGPL,
+GPL, the GCC Runtime Library Exception) in `licenses/gtk-runtime/`. The build re-hashes the `notices.tsv` beside them. It compiles the four
 `org.gtk.Settings.*` schemas into `runtime/share/glib-2.0/schemas`. The launcher sets
 `GSETTINGS_SCHEMA_DIR` to that directory.
 
@@ -477,10 +476,10 @@ carries them. The 0.5–0.7 GB of loose bundle files stay out of it.
 | `<id>-<version>-windows-<x64\|arm64>.msi` | `New-PythonAppPackage.ps1` | in an elevated Windows container or on a hosted runner: installed, its `<script>.exe` started, the system `PATH` checked, removed, and the install folder must be gone. Anywhere else (a developer's machine), an administrative unpack (`msiexec /a`) proves the payload without touching the machine |
 | `<id>-<version>-windows-<x64\|arm64>.msix` + `…-test-signing.cer` | `New-PythonAppPackage.ps1` | unpacked with `makeappx unpack`, then `<script>.exe`. On such a machine, the `.cer` is also trusted for a moment, `signtool verify /pa` must pass, and the root is removed again. A hosted runner then installs it |
 
-Besides glibc, a Linux package takes only the GL dispatch libraries (`libGL`, `libEGL`, `libGLX`,
-`libOpenGL`) from the host, and a GPU package also the driver. The GL libraries stay with the host on purpose: the host's GPU driver plugs into
-them. The `.deb` declares their packages (`libgl1`, `libegl1`, `libglx0`, `libopengl0`) in
-`Depends`. A tarball or AppImage cannot declare anything, so its host must have them installed.
+Besides glibc, a Linux package takes only the GL dispatch libraries from the host: `libGL`, `libEGL`,
+`libGLX`, `libOpenGL` and `libGLESv2`. A GPU package also takes the driver. They stay with the host on
+purpose: its GPU driver plugs into them. The `.deb` declares their packages in `Depends`. A tarball or
+AppImage cannot, so its host needs `libgl1`, `libegl1`, `libglx0`, `libopengl0` and `libgles2` installed.
 
 - **deb:** the bundle goes to `/opt/<id>`, with one `/usr/bin` symlink per script; the
   launchers resolve themselves with `readlink -f`. There is also a desktop file for

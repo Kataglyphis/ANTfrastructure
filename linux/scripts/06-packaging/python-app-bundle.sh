@@ -80,11 +80,14 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
-# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
-FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
+# app.json's optional flet_client, a boolean or the platforms that carry the client, as New-PythonAppBundle.ps1 reads it (docs/python-app-bundles.md).
+FLET_CLIENT="$(python3 -c 'import json, sys
+v = json.load(open(sys.argv[1])).get("flet_client", False)
+if isinstance(v, list) and v and all(p in ("linux", "windows-x64") for p in v): v = "linux" in v
+print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
 case "${FLET_CLIENT}" in
   true|false) ;;
-  *) err "app.json flet_client must be true or false" ;;
+  *) err "app.json flet_client must be true, false or a list of linux, windows-x64" ;;
 esac
 # <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
 flet_verify_licenses() {
@@ -143,6 +146,20 @@ ${flet_env}
 exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${target%%:*} import ${target##*:} as _entry; sys.exit(_entry())' "\$@"
 EOF
 }
+# <lib dir>: Flutter leaves its build host's path in the plugins, so ld.so would not look beside them for the engine they need.
+flet_plugin_run_paths() {
+  local plugin
+  for plugin in "$1"/lib*_plugin.so; do
+    [ ! -f "${plugin}" ] || patchelf --set-rpath '$ORIGIN' "${plugin}" || err "could not set the run path of ${plugin}"
+  done
+}
+# <client dir>: leaves out package:jni's bridge to Java, which Flutter ships with every client and which needs a JVM; a client that names it stops the build.
+flet_drop_java_bridge() {
+  local bridge="$1/lib/libdartjni.so"
+  [ -f "${bridge}" ] || return 0
+  ! grep -qaE 'dartjni|package:jni/' "$1/lib/libapp.so" "$1/flet" || err "the Flet client uses ${bridge}, which needs Java's libjvm.so"
+  rm -f "${bridge}"
+}
 # <lib dir> <system lib dir>: copies the image's libsecret-1.so.0 beside the GTK libraries (CON104). No bundled ELF NEEDs it, so the ELF closure never copies it; the closure then adds the libraries it needs (libgcrypt, libgpg-error).
 flet_secret_stage() {
   local lib="$1" system="$2"
@@ -169,9 +186,10 @@ if [ "${FLET_CLIENT}" = true ]; then
   info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
   mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
   cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+  flet_drop_java_bridge "${BUNDLE}/${FLET_BUNDLE_DIR}"
+  flet_plugin_run_paths "${BUNDLE}/${FLET_BUNDLE_DIR}/lib"
   flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
   mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
-  flet_secret_stage "${RUNTIME}/lib" "${FLET_SECRET_LIBDIR:-/usr/lib/${MULTIARCH}}"
 fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
@@ -259,6 +277,8 @@ case "${PYTHON_RUNTIME}" in
     ;;
   *) err "--python-runtime is image or standalone, not '${PYTHON_RUNTIME}'" ;;
 esac
+# Only now: both runtime branches want a directory that does not exist yet.
+[ "${FLET_CLIENT}" != true ] || flet_secret_stage "${RUNTIME}/lib" "/usr/lib/${MULTIARCH}"
 PY="${RUNTIME}/bin/python3"
 "${PY}" -c 'import sys; print(sys.version)'
 # The runtime decides: ci_packaging.sh ships a free-threaded twin beside the GIL wheel, and only one of them installs here.
@@ -367,10 +387,12 @@ if [ "${host_gpu_runtime}" = true ]; then
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
 fi
 if [ "${FLET_CLIENT}" = true ]; then
+  # The client, and the library it loads by name; GStreamer's and the camera's texts are the app's own notices.
+  flet_roots=(--root "${FLET_BUNDLE_DIR}" --root runtime/lib/libsecret-1.so.0)
   # The closure truncates its copies list and never copied libsecret, which was staged before it: its row joins the list here.
   printf 'libsecret-1.so.0\t%s\n' "/usr/lib/${MULTIARCH}/libsecret-1.so.0" >> "${WORK_DIR}/closure-copies.tsv"
   info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
-  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
+  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" "${flet_roots[@]}" || err "the GTK runtime's licence texts do not stage"
 fi
 cat > "${site_packages}/sitecustomize.py" <<'PY'
 # Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.
