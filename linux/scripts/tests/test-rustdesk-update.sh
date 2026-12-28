@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Offline release-selection and Ansible-wiring tests; no installer or fleet host is touched.
+set -euo pipefail
+# test-deps: linux/ansible/ssh_config linux/ansible/scripts/rustdesk_release.py linux/ansible/scripts/setup-openssh-ansible.ps1 linux/ansible/scripts/winget-upgrade-ansible.ps1 linux/ansible/tasks/update-rustdesk-linux.yml linux/ansible/tasks/update-rustdesk-windows.yml linux/ansible/tasks/fetch-rustdesk-releases.yml linux/ansible/tasks/resolve-rustdesk-pwsh.yml linux/ansible/tasks/reboot-windows-trusted.yml linux/ansible/tasks/reboot-windows-trusted-poll.yml linux/ansible/tasks/reboot-windows-trusted-poll-once.yml linux/ansible/inventory/group_vars/all/rustdesk.yml linux/ansible/inventory/host_vars/win-1/main.yml linux/ansible/playbooks/update.yml linux/ansible/playbooks/update-windows.yml windows/scripts/modules/WindowsRustDesk.Common.psm1 windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1 windows/scripts/host/Install-RustDesk.ps1 windows/scripts/tests/Host.RustDesk.Tests.ps1
+python3 "$(dirname "${BASH_SOURCE[0]}")/rustdesk_release_tests.py" "$@"

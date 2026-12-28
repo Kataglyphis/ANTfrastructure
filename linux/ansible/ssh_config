@@ -5,3 +5,6 @@ Host *
   IdentityFile .ssh/id_ed25519
   UserKnownHostsFile .ssh/known_hosts
   StrictHostKeyChecking yes
+  # A host that restarts without closing the connection would otherwise hang the run for two hours.
+  ServerAliveInterval 30
+  ServerAliveCountMax 6

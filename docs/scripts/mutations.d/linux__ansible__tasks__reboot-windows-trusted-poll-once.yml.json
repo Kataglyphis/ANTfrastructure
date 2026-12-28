@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rustdesk-windows.reboot-connectivity-gate",
+  "target": "linux/ansible/tasks/reboot-windows-trusted-poll-once.yml",
+  "find": "      ignore_unreachable: true",
+  "replace": "      ignore_unreachable: false",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the expected reboot disconnect must be retried by the controller-side poll"
+ },
+ {
+  "id": "rustdesk-windows.reboot-poll-boot-proof",
+  "target": "linux/ansible/tasks/reboot-windows-trusted-poll-once.yml",
+  "find": "             and (trusted_reboot_boot_after_value != trusted_reboot_boot_before_value) }}",
+  "replace": "             and true }}",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an old-boot answer must not complete the reboot wait"
+ }
+]

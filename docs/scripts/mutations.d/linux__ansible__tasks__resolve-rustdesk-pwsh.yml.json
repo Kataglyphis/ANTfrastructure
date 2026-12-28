@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rustdesk-windows.pwsh-probe",
+  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
+  "find": "trim != 'ready'",
+  "replace": "trim == 'never'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "only a PowerShell that returns the exact ready token may be used"
+ },
+ {
+  "id": "rustdesk-windows.trusted-path",
+  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
+  "find": "        rustdesk_pwsh_candidate_normalized is search(rustdesk_pwsh_trusted_pattern)",
+  "replace": "        true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a PowerShell outside the trusted installations must never execute"
+ },
+ {
+  "id": "rustdesk-windows.bootstrap-interpreter",
+  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
+  "find": "    ansible_pwsh_interpreter: \"{{ rustdesk_pwsh_candidate }}\"",
+  "replace": "    ansible_pwsh_interpreter: ''",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "native modules of the lane must run in the proven PowerShell 7"
+ },
+ {
+  "id": "rustdesk-windows.stable-package-only",
+  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
+  "find": "-Name 'Microsoft.PowerShell' |",
+  "replace": "-Name 'Microsoft.PowerShell*' |",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the wildcard also finds the Preview package, which sorts last and is refused"
+ }
+]

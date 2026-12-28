@@ -112,3 +112,6 @@
       ansible.windows.win_reboot:
         reboot_timeout: 1800
       when: "'yes' in win_reboot_check.stdout"
+
+    - name: Update RustDesk from its GitHub MSI
+      ansible.builtin.include_tasks: ../tasks/update-rustdesk-windows.yml
