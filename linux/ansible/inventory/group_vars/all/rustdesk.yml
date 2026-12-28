@@ -3,7 +3,9 @@
 rustdesk_releases_url: "https://api.github.com/repos/rustdesk/rustdesk/releases"
 rustdesk_releases_per_page: 100
 rustdesk_release_page_limit: 100
-# The protected maintenance runtime has a stable path and ACL-checked files, unlike versioned MSIX.
+# Only looks up PowerShell 7, whose Store path carries its version; this absolute system path never moves.
+rustdesk_pwsh_finder: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+# Preferred when the host has it; a Store package, which only SYSTEM can write, is trusted too.
 rustdesk_pwsh_trusted_runtime: 'C:\Program Files\ANTfrastructure Maintenance v2\runtime\pwsh.exe'
 rustdesk_pwsh_trusted_pattern: >-
   {{ '(?i)^(?:C:/Program Files/WindowsApps/Microsoft\.PowerShell_[^/]+/pwsh\.exe|'

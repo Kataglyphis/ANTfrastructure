@@ -16,14 +16,14 @@
     - name: Read the boot time during the trusted Windows reboot poll
       ansible.windows.win_shell:
         cmd: '(Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToFileTime()'
-        executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+        executable: "{{ rustdesk_pwsh_resolved }}"
         no_profile: true
       register: trusted_reboot_boot_after
       changed_when: false
       failed_when: false
       ignore_unreachable: true
       vars:
-        ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"
+        ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
 
     - name: Normalize the polled trusted Windows boot time
       ansible.builtin.set_fact:

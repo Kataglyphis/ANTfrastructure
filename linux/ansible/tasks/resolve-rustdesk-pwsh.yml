@@ -1,117 +1,50 @@
 ---
-# Establish trust before the first native module; never execute a PATH candidate.
-- name: Choose the owner-trusted PowerShell bootstrap
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_bootstrap: >-
-      {{ rustdesk_pwsh_executable | default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime)) }}
-    rustdesk_pwsh_explicit: >-
-      {{ rustdesk_pwsh_executable is defined and (rustdesk_pwsh_executable | length > 0) }}
-
-- name: Normalize the PowerShell bootstrap path
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_bootstrap_normalized: >-
-      {{ rustdesk_pwsh_bootstrap | regex_replace('\\', '/') }}
-
-- name: Identify the protected maintenance bootstrap
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_maintenance_bootstrap: >-
-      {{ rustdesk_pwsh_bootstrap_normalized == (rustdesk_pwsh_trusted_runtime | regex_replace('\\', '/')) }}
-
-- name: Require an absolute trusted PowerShell bootstrap
-  ansible.builtin.assert:
-    that:
-      - rustdesk_pwsh_bootstrap | length > 0
-      - rustdesk_pwsh_bootstrap_normalized | regex_search('(?i)^[a-z]:/') is not none
-      - >-
-        (rustdesk_pwsh_explicit | bool) or
-        (rustdesk_pwsh_bootstrap_normalized | regex_search(rustdesk_pwsh_trusted_pattern) is not none)
-    fail_msg: >-
-      Set rustdesk_pwsh_executable to an absolute owner-trusted pwsh 7 path, or configure the protected
-      rustdesk_pwsh_trusted_runtime as ansible_pwsh_interpreter, before running this lane; discovery
-      cannot bootstrap itself without first trusting an interpreter
-
-- name: Use the trusted bootstrap for native Windows modules
-  ansible.builtin.set_fact:
-    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_bootstrap }}"
-
-- name: Start with the trusted PowerShell bootstrap candidate
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_candidates: "{{ [rustdesk_pwsh_bootstrap] }}"
-
-- name: Find MSIX PowerShell 7 executables
-  ansible.windows.win_find:
-    paths:
-      - 'C:\Program Files\WindowsApps'
-    patterns:
-      - pwsh.exe
-    recurse: true
-    hidden: true
-    get_checksum: false
-  register: rustdesk_pwsh_msix
+# Ask the host for its machine-wide PowerShell 7; never execute a PATH candidate or the per-user alias.
+- name: Find the machine-wide PowerShell 7
+  ansible.windows.win_shell:
+    cmd: |
+      $ErrorActionPreference = 'Stop'
+      if (Test-Path -LiteralPath '{{ rustdesk_pwsh_trusted_runtime }}') { return '{{ rustdesk_pwsh_trusted_runtime }}' }
+      $package = Get-AppxPackage -AllUsers -Name 'Microsoft.PowerShell' |
+        Where-Object { $_.Status -eq 'Ok' } | Sort-Object { [version]$_.Version } | Select-Object -Last 1
+      if ($package) { Join-Path $package.InstallLocation 'pwsh.exe' }
+    executable: "{{ rustdesk_pwsh_finder }}"
+    no_profile: true
+  register: rustdesk_pwsh_found
   changed_when: false
-  when:
-    - not (rustdesk_pwsh_explicit | bool)
-    - not (rustdesk_pwsh_maintenance_bootstrap | bool)
+  when: rustdesk_pwsh_executable is not defined
 
-- name: Collect PowerShell candidates from the trusted MSIX directory
+- name: Choose the PowerShell 7 for the RustDesk lane
   ansible.builtin.set_fact:
-    rustdesk_pwsh_candidates: >-
-      {{ (rustdesk_pwsh_candidates
-          + (rustdesk_pwsh_msix.files | default([]) | map(attribute='path') | list)) | unique | list }}
-  when:
-    - not (rustdesk_pwsh_explicit | bool)
-    - not (rustdesk_pwsh_maintenance_bootstrap | bool)
+    rustdesk_pwsh_candidate: "{{ rustdesk_pwsh_executable | default(rustdesk_pwsh_found.stdout | default('') | trim) }}"
 
-- name: Normalize PowerShell candidate paths
+- name: Normalize the PowerShell path for the trust check
   ansible.builtin.set_fact:
-    rustdesk_pwsh_normalized: >-
-      {{ rustdesk_pwsh_candidates | map('regex_replace', '\\', '/') | list }}
+    rustdesk_pwsh_candidate_normalized: "{{ rustdesk_pwsh_candidate | regex_replace('\\\\', '/') }}"
 
-- name: Identify trusted PowerShell candidates
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_trusted: >-
-      {{ rustdesk_pwsh_normalized | select('search', rustdesk_pwsh_trusted_pattern) | list }}
-
-- name: Refuse PowerShell candidates outside trusted installations
+- name: Refuse a PowerShell outside the trusted installations
   ansible.builtin.assert:
     that:
-      - (rustdesk_pwsh_explicit | bool) or (rustdesk_pwsh_trusted | length == rustdesk_pwsh_normalized | length)
+      - rustdesk_pwsh_candidate_normalized is search('(?i)^[a-z]:/')
+      - >-
+        rustdesk_pwsh_executable is defined or
+        rustdesk_pwsh_candidate_normalized is search(rustdesk_pwsh_trusted_pattern)
     fail_msg: >-
-      Refusing a PowerShell candidate outside the protected runtime, documented MSIX directory, or owner-supplied path
+      Found no trusted PowerShell 7 ('{{ rustdesk_pwsh_candidate }}'); install PowerShell from the Microsoft Store
+      for all users, or set rustdesk_pwsh_executable to an owner-trusted absolute path
 
-- name: Initialize the resolved PowerShell path
-  ansible.builtin.set_fact:
-    rustdesk_pwsh_resolved: ''
-
-- name: Test each trusted PowerShell candidate
+- name: Prove the chosen PowerShell is version 7 or newer
   ansible.windows.win_shell:
     cmd: |
       if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or newer is required' }
       'ready'
-    executable: "{{ item }}"
+    executable: "{{ rustdesk_pwsh_candidate }}"
     no_profile: true
-  loop: "{{ rustdesk_pwsh_candidates }}"
   register: rustdesk_pwsh_probe
   changed_when: false
-  failed_when: false
+  failed_when: rustdesk_pwsh_probe.rc | default(1) | int != 0 or rustdesk_pwsh_probe.stdout | default('') | trim != 'ready'
 
-- name: Select a candidate that returned the ready token
+- name: Use the proven PowerShell for the rest of the RustDesk lane
   ansible.builtin.set_fact:
-    rustdesk_pwsh_resolved: "{{ item.item }}"
-  loop: "{{ rustdesk_pwsh_probe.results | default([]) }}"
-  when:
-    - rustdesk_pwsh_resolved | length == 0
-    - item.rc | default(1) | int == 0
-    - item.stdout | default('') | trim == 'ready'
-
-- name: Require a working PowerShell 7
-  ansible.builtin.assert:
-    that:
-      - rustdesk_pwsh_resolved | length > 0
-    fail_msg: >-
-      No trusted PowerShell 7 candidate returned ready; configure the protected runtime, set
-      rustdesk_pwsh_executable to an owner-trusted absolute path, or install the documented MSIX runtime
-
-- name: Use the resolved PowerShell for the remaining Ansible modules
-  ansible.builtin.set_fact:
-    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
+    rustdesk_pwsh_resolved: "{{ rustdesk_pwsh_candidate }}"
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_candidate }}"

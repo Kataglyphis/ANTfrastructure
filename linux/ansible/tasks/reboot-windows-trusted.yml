@@ -1,5 +1,5 @@
 ---
-# Reboot through the stable protected runtime and prove the boot ID changed, not just that SSH returned.
+# Reboot through the resolved PowerShell 7 and prove the boot ID changed, not just that SSH returned.
 - name: Validate the trusted Windows reboot timeout
   ansible.builtin.assert:
     that:
@@ -10,12 +10,12 @@
 - name: Read the boot time before the trusted Windows reboot
   ansible.windows.win_shell:
     cmd: '(Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToFileTime()'
-    executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+    executable: "{{ rustdesk_pwsh_resolved }}"
     no_profile: true
   register: trusted_reboot_boot_before
   changed_when: false
   vars:
-    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
 
 - name: Normalize the boot time before the trusted Windows reboot
   ansible.builtin.set_fact:
@@ -27,12 +27,12 @@
       $ErrorActionPreference = 'Stop'
       & 'C:\Windows\System32\shutdown.exe' /r /t 2
       if ($LASTEXITCODE -ne 0) { throw "shutdown.exe exited $LASTEXITCODE" }
-    executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+    executable: "{{ rustdesk_pwsh_resolved }}"
     no_profile: true
   register: trusted_reboot_call
   changed_when: true
   vars:
-    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
 
 - name: Initialize the trusted Windows reboot poll
   ansible.builtin.set_fact:

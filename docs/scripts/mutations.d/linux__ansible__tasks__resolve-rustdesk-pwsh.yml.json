@@ -2,57 +2,33 @@
  {
   "id": "rustdesk-windows.pwsh-probe",
   "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "    - item.stdout | default('') | trim == 'ready'",
-  "replace": "    - item.stdout | default('') | trim == 'not-ready'",
+  "find": "trim != 'ready'",
+  "replace": "trim == 'never'",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "only a trusted PowerShell candidate that returns the exact ready token may be selected"
+  "why": "only a PowerShell that returns the exact ready token may be used"
  },
  {
   "id": "rustdesk-windows.trusted-path",
   "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "      - (rustdesk_pwsh_explicit | bool) or (rustdesk_pwsh_trusted | length == rustdesk_pwsh_normalized | length)",
-  "replace": "      - true",
+  "find": "        rustdesk_pwsh_candidate_normalized is search(rustdesk_pwsh_trusted_pattern)",
+  "replace": "        true",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "a candidate outside the trusted PowerShell installation directories must never execute"
- },
- {
-  "id": "rustdesk-windows.bootstrap-required",
-  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "      - rustdesk_pwsh_bootstrap | length > 0",
-  "replace": "      - true",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "an empty bootstrap must fail before any native Windows module runs"
+  "why": "a PowerShell outside the trusted installations must never execute"
  },
  {
   "id": "rustdesk-windows.bootstrap-interpreter",
   "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "    ansible_pwsh_interpreter: \"{{ rustdesk_pwsh_bootstrap }}\"",
+  "find": "    ansible_pwsh_interpreter: \"{{ rustdesk_pwsh_candidate }}\"",
   "replace": "    ansible_pwsh_interpreter: ''",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "native modules must inherit the trusted bootstrap before discovery starts"
+  "why": "native modules of the lane must run in the proven PowerShell 7"
  },
  {
-  "id": "rustdesk-windows.trusted-pattern",
+  "id": "rustdesk-windows.stable-package-only",
   "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "select('search', rustdesk_pwsh_trusted_pattern)",
-  "replace": "select('search', '(?i)^C:/Tools/')",
+  "find": "-Name 'Microsoft.PowerShell' |",
+  "replace": "-Name 'Microsoft.PowerShell*' |",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "candidate trust must come from the canonical protected-runtime and MSIX pattern"
- },
- {
-  "id": "rustdesk-windows.maintenance-discovery-skip",
-  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "  register: rustdesk_pwsh_msix\n  changed_when: false\n  when:\n    - not (rustdesk_pwsh_explicit | bool)\n    - not (rustdesk_pwsh_maintenance_bootstrap | bool)",
-  "replace": "  register: rustdesk_pwsh_msix\n  changed_when: false\n  when:\n    - not (rustdesk_pwsh_explicit | bool)\n    - true",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "a stable protected bootstrap must not depend on a moving MSIX discovery scan"
- },
- {
-  "id": "rustdesk-windows.bootstrap-default",
-  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
-  "find": "default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime))",
-  "replace": "default(ansible_pwsh_interpreter | default('pwsh'))",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "turning the lane on must start from the protected runtime, never a PATH candidate"
+  "why": "the wildcard also finds the Preview package, which sorts last and is refused"
  }
 ]

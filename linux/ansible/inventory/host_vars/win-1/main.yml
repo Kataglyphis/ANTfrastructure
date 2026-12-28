@@ -2,5 +2,3 @@
 # win-1: Windows 11 ARM over OpenSSH. Its address and user are in the gitignored private.yml beside this file.
 
 ansible_shell_type: powershell
-# Off until the host has the protected PowerShell runtime; see docs/rustdesk-updates.md#turn-the-windows-lane-on.
-rustdesk_update: false

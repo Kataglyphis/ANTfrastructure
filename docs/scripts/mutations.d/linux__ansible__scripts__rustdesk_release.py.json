@@ -46,5 +46,13 @@
   "replace": "        return 0",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "an unrecognized installed suffix must not count as the stable release"
+ },
+ {
+  "id": "rustdesk-release.windows-build-number",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "|\\+\\d+)$\")",
+  "replace": ")$\")",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the Windows executable reports 1.5.5+72, which is release 1.5.5"
  }
 ]

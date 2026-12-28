@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import ntpath
 import subprocess
 import sys
 import unittest
@@ -161,6 +160,14 @@ class ReleaseSelectionTests(unittest.TestCase):
                 self.assertFalse(result["installed_matches"])
                 self.assertTrue(result["downgrade_blocked"])
                 self.assertFalse(result["update_needed"])
+
+    def test_the_windows_build_number_is_the_same_release(self) -> None:
+        payload = [release("1.5.5", [asset("1.5.5", "aarch64", "msi")])]
+        before = select(payload, platform="windows", architecture="Arm64", installed="1.5.3+71")
+        self.assertTrue(before["update_needed"])
+        after = select(payload, platform="windows", architecture="Arm64", installed="1.5.5+72")
+        self.assertTrue(after["installed_matches"])
+        self.assertFalse(after["update_needed"])
 
     def test_a_missing_matching_asset_fails(self) -> None:
         payload = [release("1.5.5", [asset("1.5.5", "x86_64", "deb")])]
@@ -331,50 +338,31 @@ class AnsibleWiringTests(unittest.TestCase):
         self.assertIn("rustdesk_backup_facts.service_files | int > 0", assertions)
 
     def test_pwsh_discovery_is_trusted_and_validates_ready(self) -> None:
-        group = (ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml").read_text()
-        self.assertNotIn("C:\\Program Files\\PowerShell", group)
-        resolve = (ROOT / self.RESOLVE).read_text()
-        self.assertEqual(1, resolve.count("ansible.windows.win_find"))
-        self.assertNotIn("where.exe", resolve)
-        self.assertNotIn("C:\\Program Files\\PowerShell", resolve)
-        self.assertIn("ansible_pwsh_interpreter", resolve)
-        resolve_names = [task["name"] for task in walk_tasks(yaml.safe_load((ROOT / self.RESOLVE).read_text()))]
-        self.assertLess(
-            resolve_names.index("Use the trusted bootstrap for native Windows modules"),
-            resolve_names.index("Find MSIX PowerShell 7 executables"),
-        )
-        bootstrap = task_named(self.RESOLVE, "Require an absolute trusted PowerShell bootstrap")
-        self.assertIn("rustdesk_pwsh_bootstrap | length > 0", bootstrap["ansible.builtin.assert"]["that"])
-        use_bootstrap = task_named(self.RESOLVE, "Use the trusted bootstrap for native Windows modules")
+        group = yaml.safe_load((ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml").read_text())
         self.assertEqual(
-            "{{ rustdesk_pwsh_bootstrap }}",
-            use_bootstrap["ansible.builtin.set_fact"]["ansible_pwsh_interpreter"],
+            r"C:\Program Files\ANTfrastructure Maintenance v2\runtime\pwsh.exe", group["rustdesk_pwsh_trusted_runtime"],
         )
-        find = task_named(self.RESOLVE, "Find MSIX PowerShell 7 executables")
-        self.assertNotIn("failed_when", find)
         self.assertEqual(
-            ["not (rustdesk_pwsh_explicit | bool)", "not (rustdesk_pwsh_maintenance_bootstrap | bool)"],
-            find["when"],
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", group["rustdesk_pwsh_finder"],
         )
-        trust = task_named(self.RESOLVE, "Refuse PowerShell candidates outside trusted installations")
-        self.assertEqual([
-            "(rustdesk_pwsh_explicit | bool) or (rustdesk_pwsh_trusted | length == rustdesk_pwsh_normalized | length)",
-        ], trust["ansible.builtin.assert"]["that"])
-        probe = task_named(self.RESOLVE, "Test each trusted PowerShell candidate")
-        self.assertEqual("{{ item }}", probe["ansible.windows.win_shell"]["executable"])
+        self.assertNotIn("rustdesk_pwsh_executable", group)
+        find = task_named(self.RESOLVE, "Find the machine-wide PowerShell 7")
+        self.assertEqual("{{ rustdesk_pwsh_finder }}", find["ansible.windows.win_shell"]["executable"])
+        self.assertIn("Get-AppxPackage -AllUsers -Name 'Microsoft.PowerShell' |", find["ansible.windows.win_shell"]["cmd"])
+        trust = task_named(self.RESOLVE, "Refuse a PowerShell outside the trusted installations")
+        self.assertIn("is search(rustdesk_pwsh_trusted_pattern)", trust["ansible.builtin.assert"]["that"][1])
+        probe = task_named(self.RESOLVE, "Prove the chosen PowerShell is version 7 or newer")
+        self.assertEqual("{{ rustdesk_pwsh_candidate }}", probe["ansible.windows.win_shell"]["executable"])
         self.assertIn("$PSVersionTable.PSVersion.Major -lt 7", probe["ansible.windows.win_shell"]["cmd"])
-        select = task_named(self.RESOLVE, "Select a candidate that returned the ready token")
-        self.assertEqual([
-            "rustdesk_pwsh_resolved | length == 0",
-            "item.rc | default(1) | int == 0",
-            "item.stdout | default('') | trim == 'ready'",
-        ], select["when"])
-        require = task_named(self.RESOLVE, "Require a working PowerShell 7")
-        self.assertEqual(["rustdesk_pwsh_resolved | length > 0"], require["ansible.builtin.assert"]["that"])
+        self.assertIn("trim != 'ready'", probe["failed_when"])
+        use = task_named(self.RESOLVE, "Use the proven PowerShell for the rest of the RustDesk lane")
+        self.assertEqual({
+            "rustdesk_pwsh_resolved": "{{ rustdesk_pwsh_candidate }}",
+            "ansible_pwsh_interpreter": "{{ rustdesk_pwsh_candidate }}",
+        }, use["ansible.builtin.set_fact"])
         windows_text = (ROOT / self.WINDOWS).read_text()
-        self.assertNotIn("default('pwsh')", resolve + windows_text)
-        tasks = walk_tasks(yaml.safe_load(windows_text))
-        for task in tasks:
+        self.assertNotIn("default('pwsh')", (ROOT / self.RESOLVE).read_text() + windows_text)
+        for task in walk_tasks(yaml.safe_load(windows_text)):
             module = task.get("ansible.windows.win_shell")
             if isinstance(module, dict) and "executable" in module:
                 self.assertEqual("{{ rustdesk_pwsh_resolved }}", module["executable"])
@@ -409,25 +397,8 @@ class AnsibleWiringTests(unittest.TestCase):
         self.assertIn("ansible.windows.win_reg_stat", roots)
         self.assertIn("ansible.windows.win_reg_stat", names)
 
-    def test_windows_lane_trusts_only_the_canonical_runtime(self) -> None:
-        group = (ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml").read_text()
-        self.assertIn(
-            "rustdesk_pwsh_trusted_runtime: 'C:\\Program Files\\ANTfrastructure Maintenance v2\\runtime\\pwsh.exe'",
-            group,
-        )
-        self.assertIn("rustdesk_pwsh_trusted_pattern:", group)
-        choose = task_named(self.RESOLVE, "Choose the owner-trusted PowerShell bootstrap")
-        self.assertIn(
-            "default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime))",
-            choose["ansible.builtin.set_fact"]["rustdesk_pwsh_bootstrap"],
-        )
-        resolve = (ROOT / self.RESOLVE).read_text()
-        self.assertIn("regex_search(rustdesk_pwsh_trusted_pattern)", resolve)
-        self.assertIn("select('search', rustdesk_pwsh_trusted_pattern)", resolve)
-
-    def test_windows_update_runs_on_a_host_without_the_protected_runtime(self) -> None:
+    def test_windows_update_needs_no_pinned_powershell(self) -> None:
         host = yaml.safe_load((ROOT / "linux/ansible/inventory/host_vars/win-1/main.yml").read_text())
-        self.assertIs(False, host["rustdesk_update"])
         self.assertNotIn("ansible_shell_executable", host)
         self.assertNotIn("ansible_pwsh_interpreter", host)
         play_text = (ROOT / self.WINDOWS_PLAY).read_text()
@@ -435,6 +406,17 @@ class AnsibleWiringTests(unittest.TestCase):
             self.assertNotIn(name, play_text)
         last = yaml.safe_load(play_text)[0]["tasks"][-1]
         self.assertEqual("../tasks/update-rustdesk-windows.yml", last["ansible.builtin.include_tasks"])
+
+    def test_ssh_gives_up_on_a_dead_connection_within_the_reboot_wait(self) -> None:
+        options = dict(
+            line.split(maxsplit=1)
+            for line in (ROOT / "linux/ansible/ssh_config").read_text().splitlines()
+            if line.strip().startswith("ServerAlive")
+        )
+        silence = int(options["ServerAliveInterval"]) * int(options["ServerAliveCountMax"])
+        reboot = task_named("linux/ansible/playbooks/update.yml", "Reboot now and wait (remote hosts only)")
+        self.assertGreaterEqual(silence, 120)
+        self.assertLessEqual(silence * 2, reboot["ansible.builtin.reboot"]["reboot_timeout"])
 
     def test_disabled_windows_lane_touches_nothing(self) -> None:
         for task in yaml.safe_load((ROOT / self.WINDOWS).read_text()):
@@ -452,18 +434,12 @@ class AnsibleWiringTests(unittest.TestCase):
             self.assertNotIn("PowerShell -NoProfile", text)
         schedule = task_named(self.REBOOT, "Schedule the trusted Windows reboot")
         module = schedule["ansible.windows.win_shell"]
-        self.assertEqual("{{ rustdesk_pwsh_trusted_runtime }}", module["executable"])
-        executable = module["executable"].replace(
-            "{{ rustdesk_pwsh_trusted_runtime }}",
-            r"C:\Program Files\ANTfrastructure Maintenance v2\runtime\pwsh.exe",
-        )
-        self.assertTrue(ntpath.isabs(executable))
-        self.assertNotIn("PowerShell", executable)
+        self.assertEqual("{{ rustdesk_pwsh_resolved }}", module["executable"])
         self.assertIn(r"C:\Windows\System32\shutdown.exe", module["cmd"])
         self.assertIn("/r /t 2", module["cmd"])
         poll = task_named(self.REBOOT_POLL_ONCE, "Read the boot time during the trusted Windows reboot poll")
         self.assertEqual(
-            "{{ rustdesk_pwsh_trusted_runtime }}",
+            "{{ rustdesk_pwsh_resolved }}",
             poll["vars"]["ansible_pwsh_interpreter"],
         )
         self.assertNotIn("until", poll)

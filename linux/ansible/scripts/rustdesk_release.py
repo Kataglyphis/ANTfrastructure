@@ -28,7 +28,8 @@ _ARCHITECTURES = {
 }
 _RELEASE_VERSION = re.compile(r"^[vV]?(\d+(?:\.\d+)*)$")
 _INSTALLED_VERSION = re.compile(r"^(?:(\d+):)?[vV]?(\d+(?:\.\d+)*)([-+].+)?$")
-_PACKAGING_REVISION = re.compile(r"^-\d[A-Za-z0-9.+~]*$")
+# A Debian revision, or the build number the Windows executable reports (1.5.3+71).
+_PACKAGING_REVISION = re.compile(r"^(?:-\d[A-Za-z0-9.+~]*|\+\d+)$")
 _SHA256_DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")
 
 

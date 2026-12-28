@@ -1,6 +1,6 @@
-"""Loopback proofs for the trusted Windows reboot lane; no Windows host is touched.
+"""Loopback proofs for the Windows reboot and PowerShell lookup; no Windows host is touched.
 
-The temporary action raises real Ansible connection exceptions and returns scripted boot times.
+The temporary action raises real Ansible connection exceptions and returns scripted answers.
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 REBOOT = ROOT / "linux/ansible/tasks/reboot-windows-trusted.yml"
+RESOLVE = ROOT / "linux/ansible/tasks/resolve-rustdesk-pwsh.yml"
+GROUP = ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml"
 PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 FAKE_ACTION = '''import json
 import os
@@ -44,9 +46,8 @@ class ActionModule(ActionBase):
 '''
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
-class RebootPollTests(unittest.TestCase):
-    def run_reboot(self, responses: list[dict[str, Any]], timeout: int = 4) -> tuple[int, int, str]:
+class FakeWindowsCase(unittest.TestCase):
+    def run_tasks(self, tasks: list[dict[str, Any]], variables: dict[str, Any], responses: list[dict[str, Any]]) -> tuple[int, int, str]:
         with tempfile.TemporaryDirectory(prefix="rustdesk-reboot-") as temporary:
             work = Path(temporary)
             action = work / "collections/ansible_collections/ansible/windows/plugins/action/win_shell.py"
@@ -57,23 +58,8 @@ class RebootPollTests(unittest.TestCase):
                 "hosts": "localhost",
                 "connection": "local",
                 "gather_facts": False,
-                "vars": {
-                    "rustdesk_pwsh_trusted_runtime": "fake-pwsh",
-                    "trusted_reboot_timeout": timeout,
-                    "trusted_reboot_poll_delay": 1,
-                },
-                "tasks": [
-                    {
-                        "name": "Run the production trusted reboot lane",
-                        "ansible.builtin.include_tasks": str(REBOOT),
-                    },
-                    {
-                        "name": "Show the poll result",
-                        "ansible.builtin.debug": {
-                            "msg": "attempt={{ trusted_reboot_poll_attempt }} ok={{ trusted_reboot_poll_ok }} after={{ trusted_reboot_boot_after_value }} batches={{ trusted_reboot_poll_batch_count }} size={{ trusted_reboot_poll_batch_size }}",
-                        },
-                    },
-                ],
+                "vars": variables,
+                "tasks": tasks,
             }], sort_keys=False), encoding="utf-8")
             config = work / "ansible.cfg"
             config.write_text("[defaults]\nretry_files_enabled = False\n", encoding="utf-8")
@@ -96,6 +82,58 @@ class RebootPollTests(unittest.TestCase):
             )
             calls = int(state.read_text(encoding="utf-8")) if state.exists() else 0
             return run.returncode, calls, run.stdout + run.stderr
+
+
+@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+class PowerShellLookupTests(FakeWindowsCase):
+    STORE = r"C:\Program Files\WindowsApps\Microsoft.PowerShell_7.7.1.0_arm64__8wekyb3d8bbwe\pwsh.exe"
+
+    def lookup(self, *answers: str) -> tuple[int, int, str]:
+        return self.run_tasks([
+            {"name": "Look up PowerShell 7", "ansible.builtin.include_tasks": str(RESOLVE)},
+            {"name": "Show the result", "ansible.builtin.debug": {"msg": "resolved={{ rustdesk_pwsh_resolved }}"}},
+        ], yaml.safe_load(GROUP.read_text(encoding="utf-8")), [{"stdout": answer} for answer in answers])
+
+    def test_the_store_and_protected_installations_are_accepted(self) -> None:
+        for path in (self.STORE, r"C:\Program Files\ANTfrastructure Maintenance v2\runtime\pwsh.exe"):
+            with self.subTest(path=path):
+                rc, calls, output = self.lookup(path + "\r\n", "ready\r\n")
+                self.assertEqual((0, 2), (rc, calls), output)
+                self.assertIn("resolved=" + path.replace("\\", "\\\\"), output)
+
+    def test_an_untrusted_or_missing_powershell_never_runs(self) -> None:
+        preview = self.STORE.replace("PowerShell_", "PowerShellPreview_")
+        for path in ("", "pwsh.exe", preview, r"C:\Users\Public\pwsh.exe", self.STORE + r"\..\..\x\pwsh.exe"):
+            with self.subTest(path=path):
+                rc, calls, output = self.lookup(path, "ready")
+                self.assertNotEqual(0, rc, output)
+                self.assertEqual(1, calls, output)
+                self.assertIn("Found no trusted PowerShell 7", output)
+
+    def test_a_powershell_that_does_not_answer_ready_is_refused(self) -> None:
+        rc, calls, output = self.lookup(self.STORE, "")
+        self.assertNotEqual(0, rc, output)
+        self.assertEqual(2, calls, output)
+        self.assertNotIn("resolved=", output)
+
+
+@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+class RebootPollTests(FakeWindowsCase):
+    def run_reboot(self, responses: list[dict[str, Any]], timeout: int = 4) -> tuple[int, int, str]:
+        show = "attempt={{ trusted_reboot_poll_attempt }} ok={{ trusted_reboot_poll_ok }} after={{ trusted_reboot_boot_after_value }}"
+        return self.run_tasks([
+            {"name": "Run the production trusted reboot lane", "ansible.builtin.include_tasks": str(REBOOT)},
+            {
+                "name": "Show the poll result",
+                "ansible.builtin.debug": {
+                    "msg": show + " batches={{ trusted_reboot_poll_batch_count }} size={{ trusted_reboot_poll_batch_size }}",
+                },
+            },
+        ], {
+            "rustdesk_pwsh_resolved": "fake-pwsh",
+            "trusted_reboot_timeout": timeout,
+            "trusted_reboot_poll_delay": 1,
+        }, responses)
 
     def assert_success_after_two_polls(self, responses: list[dict[str, Any]]) -> None:
         rc, calls, output = self.run_reboot(responses)

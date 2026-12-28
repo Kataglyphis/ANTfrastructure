@@ -1,13 +1,5 @@
 [
  {
-  "id": "rustdesk-windows.host-lane-off",
-  "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
-  "find": "rustdesk_update: false",
-  "replace": "rustdesk_update: true",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "a host without the protected runtime must skip the RustDesk lane, or every Windows update run ends red"
- },
- {
   "id": "rustdesk-windows.host-shell-unpinned",
   "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
   "find": "ansible_shell_type: powershell",

@@ -14,5 +14,13 @@
   "replace": "rustdesk_pwsh_trusted_runtime: 'pwsh'",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "the automation interpreter must be the canonical stable protected runtime, not a PATH candidate"
+ },
+ {
+  "id": "rustdesk-windows.finder-absolute",
+  "target": "linux/ansible/inventory/group_vars/all/rustdesk.yml",
+  "find": "rustdesk_pwsh_finder: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+  "replace": "rustdesk_pwsh_finder: 'powershell.exe'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the lookup must start from an absolute system path, never a PATH candidate"
  }
 ]

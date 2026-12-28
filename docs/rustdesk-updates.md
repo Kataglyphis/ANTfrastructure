@@ -50,10 +50,9 @@ revision is not reported as a failed upgrade.
    than becoming a successful no-op.
 2. GitHub's asset `digest` must contain a SHA-256. Download and pre-install checks verify it;
    Windows also verifies it inside `win_package`.
-3. The Windows lane starts from the stable protected `rustdesk_pwsh_trusted_runtime`. An owner-trusted
-   absolute `rustdesk_pwsh_executable` or an MSIX `ansible_pwsh_interpreter` can override it.
-   Discovery never executes a PATH candidate or falls back to bare `pwsh`; every candidate must return
-   the exact `ready` token from PowerShell 7.
+3. The Windows lane looks up PowerShell 7 on each run, because the Store's path carries the version and
+   moves with every update ([how](#powershell-on-windows)). It never executes a PATH candidate; the
+   PowerShell it finds must return the exact `ready` token.
 4. An active `--cm` session stops the upgrade unless `rustdesk_force: true` is set for that run.
    An unreadable Windows process command line also stops it; unknown state never counts as closed.
 5. Linux installs the local `.deb` through `apt`, which resolves dependencies and package conflicts.
@@ -75,9 +74,9 @@ revision is not reported as a failed upgrade.
     RustDesk service is running. Both service checks allow a bounded startup interval. Temporary
     installer directories are removed after success or failure.
 
-Only the RustDesk lane needs the protected runtime. The rest of *Update Windows* (Windows Update,
-winget, scoop and its reboot) keeps the host's own shell, so a host without the runtime still gets
-those updates. The lane itself does not use the `win_copy` or `win_reboot` action helpers, whose own
+Only the RustDesk lane needs PowerShell 7. The rest of *Update Windows* (Windows Update, winget, scoop
+and its reboot) keeps the host's own shell, so a host without it still gets those updates. The lane
+itself does not use the `win_copy` or `win_reboot` action helpers, whose own
 helper commands can select an untrusted shell.
 
 The manual Windows installer uses the same fail-closed session and running-task rules. Its `-Force`
@@ -97,26 +96,22 @@ that stable path as OpenSSH's default shell instead of a moving MSIX path or a 5
 | `rustdesk_releases_url` | the base GitHub API release-list endpoint in `inventory/group_vars/all/rustdesk.yml` |
 | `rustdesk_releases_per_page` | `100`; the GitHub page size used by the fetcher |
 | `rustdesk_release_page_limit` | `100`; the maximum pages before an incomplete list fails |
-| `rustdesk_pwsh_trusted_runtime` | the stable protected pwsh 7 path the Windows lane and its reboot start from |
-| `rustdesk_pwsh_executable` | unset; an optional owner-trusted absolute PowerShell 7 override for the RustDesk lane |
+| `rustdesk_pwsh_trusted_runtime` | the protected pwsh 7 path the lookup prefers |
+| `rustdesk_pwsh_executable` | unset; an owner-trusted absolute PowerShell 7 path that skips the lookup |
 | `trusted_reboot_timeout` | `1800` seconds; the bounded wait for a changed Windows boot time |
 | `trusted_reboot_poll_delay` | `2` seconds; the positive interval between controller-side boot reads |
 
-### Turn the Windows lane on
+### PowerShell on Windows
 
-`win-1` sets `rustdesk_update: false`, because it does not have the protected runtime. While the lane
-is off it changes nothing on the host: RustDesk stays at its installed version, and an existing
-`RustDesk Update (choco)` task keeps its schedule.
+The lane asks the host, through Windows' own `powershell.exe` at its fixed system path, for:
 
-1. Install the runtime with the
-   [delegated maintenance installer](windows-stevedore-and-docker.md#one-time-setup-on-each-host). It
-   needs Stevedore and BuildKit on the host, and keeps the runtime's path stable across MSIX updates.
-2. Remove `rustdesk_update: false` from the host's tracked `main.yml`.
-3. Run *Update Windows* by hand once and check the installed version and the service.
+1. the protected maintenance runtime (`rustdesk_pwsh_trusted_runtime`), when the host has it;
+2. otherwise the newest stable `Microsoft.PowerShell` Store package installed for all users. Only the
+   system can write its directory. The Preview package never counts.
 
-Another stable trusted launcher can replace `rustdesk_pwsh_trusted_runtime` in host variables;
-`rustdesk_pwsh_executable` is an optional per-lane override. With the lane on, a missing or untrusted
-interpreter fails before native modules rather than selecting one through PATH.
+Any other path fails the lane before it touches RustDesk. `rustdesk_pwsh_executable` replaces the
+lookup with an owner-trusted absolute path. A Store update of PowerShell during an MSI-requested reboot
+moves the path; the reboot check then fails, and the next run looks it up again.
 
 The release selector is `linux/ansible/scripts/rustdesk_release.py`. The Linux and Windows task files
 are included by `playbooks/update.yml` and `playbooks/update-windows.yml`, so no additional Semaphore
@@ -131,8 +126,7 @@ bash linux/scripts/tests/test-rustdesk-update.sh
 ```
 
 It covers asset and architecture selection, stable-release filtering, SHA-256 refusal, version gates,
-pagination, trusted PowerShell bootstrap and discovery, fail-closed installation/task probes, a Windows
-host without the runtime, and the Ansible safety wiring. Mutation recipes prove those checks can fail.
+pagination, the PowerShell lookup, fail-closed installation/task probes, and the Ansible safety wiring. Mutation recipes prove those checks can fail.
 
 Run the real-Ansible loopback reboot proofs with a controller executable; its temporary fake
 `ansible.windows.win_shell` action raises connection exceptions and returns scripted boot times, and no

@@ -39,8 +39,8 @@ path through it, not a replacement.
 > not the MSI at `C:\Program Files\PowerShell\7\` — the path carries the
 > version and moves on every update. Resolve it with `(Get-Command pwsh).Source`
 > (app-execution aliases occasionally fail to resolve under elevation; fall back
-> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). RustDesk automation uses
-> the [stable protected runtime](rustdesk-updates.md), never a moving MSIX `DefaultShell`.
+> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). The RustDesk update
+> [looks the stable version up on each run](rustdesk-updates.md#powershell-on-windows).
 > **This page and that script are two views of one contract — change
 > them together.** The reason it exists: until 2026-08-07 the CNI section here
 > handed fresh hosts a `.conf` template that silently broke the entire nerdctl
@@ -1034,7 +1034,7 @@ In order, it:
 4. runs `choco upgrade rustdesk.install -y`, which installs the package when it is absent. Exit 3010 is
    success that needs a reboot;
 5. registers the weekly `RustDesk Update (choco)` task, unless `-NoUpdateTask` leaves updates to
-   [the Ansible lane](rustdesk-updates.md#turn-the-windows-lane-on).
+   [the Ansible lane](rustdesk-updates.md).
 
 Verify the lane and service:
 
