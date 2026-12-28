@@ -1,0 +1,11 @@
+---
+# The entrypoint derives at most 16 batches; deeper recursion exceeds Ansible's limit.
+- name: Poll a bounded batch of trusted Windows boot times
+  ansible.builtin.include_tasks: reboot-windows-trusted-poll-once.yml
+  loop: "{{ range(0, trusted_reboot_poll_batch_size | int) | list }}"
+
+- name: Continue with another trusted Windows reboot poll batch
+  ansible.builtin.include_tasks: reboot-windows-trusted-poll.yml
+  when:
+    - not (trusted_reboot_poll_ok | bool)
+    - trusted_reboot_poll_attempt | int < trusted_reboot_poll_limit | int
