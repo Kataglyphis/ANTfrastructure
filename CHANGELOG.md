@@ -27,6 +27,7 @@
 
 - `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
 - `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
+- A Linux bundle with the client builds: `libsecret` no longer reaches `runtime/` before the Python runtime, which wants a fresh directory, and the client's plugins look for the engine beside them, not on their build host. `gtk-runtime.py` takes only the libraries the client needs, ships each one's copyright file, and knows the texts of the image's own GCC. The `.deb` declares `libegl1` and `libgles2`, which the window opens by name. Flutter's bridge to Java stays out, since the client never opens it and it needs a JVM.
 - The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
 
 ## 2026-12-28 — Four local patches are gone

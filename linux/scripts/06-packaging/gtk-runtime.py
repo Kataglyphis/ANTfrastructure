@@ -16,8 +16,12 @@ SCHEMA_DIR = "runtime/share/glib-2.0/schemas"
 LICENCE_DIR = "licenses/gtk-runtime"
 NOTICES = "notices.tsv"
 HEADER = "sha256\tpackage\tpath\tstored"
+# The image's own GCC, which no package owns, keeps this under its prefix; the text names GPL 3 as well.
+GCC_TEXT = "share/licenses/gcc-runtime/COPYING.RUNTIME"
 SCHEMA_GLOB = "org.gtk.Settings.*.gschema.xml"
 EXCEPTION = "GCC-RLE-3.1"
+# Each package's own copyright file, by its name: MIT and BSD ask for the notice itself.
+COPYRIGHTS = "copyright/"
 EXCEPTION_NAME = re.compile(r"GCC Runtime Library Exception")
 # The exception's heading and the last sentence of its section 2, as the copyright files print them.
 EXCEPTION_START = "GCC RUNTIME LIBRARY EXCEPTION"
@@ -46,10 +50,15 @@ def normalise(version: str) -> str:
 
 
 def kind(stored: str) -> str:
-    return "the GCC runtime exception" if stored == EXCEPTION else stored.split("-", 1)[0]
+    names = {EXCEPTION: "the GCC runtime exception"}
+    return "under its own terms" if stored.startswith(COPYRIGHTS) else names.get(stored, stored.split("-", 1)[0])
 
 
 def owner_of(path: str, dpkg_query: str) -> str | None:
+    """The package that owns a file, or the prefix of the image's own GCC."""
+    prefix = Path(path).parent.parent
+    if (prefix / GCC_TEXT).is_file():
+        return str(prefix)
     try:
         listed = subprocess.run([dpkg_query, "-S", path], capture_output=True, text=True, check=False).stdout
     except OSError as err:
@@ -59,7 +68,7 @@ def owner_of(path: str, dpkg_query: str) -> str | None:
 
 
 def copyright_path(package: str, doc_root: str) -> Path:
-    return Path(doc_root) / package / "copyright"
+    return Path(package) / GCC_TEXT if package.startswith("/") else Path(doc_root) / package / "copyright"
 
 
 @functools.cache
@@ -112,7 +121,36 @@ def licence_texts(package: str, doc_root: str) -> tuple[str, ...]:
     if EXCEPTION_NAME.search(copyright_text(package, doc_root)):
         exception_text(package, doc_root)
         names.add(EXCEPTION)
+    if not package.startswith("/"):
+        names.add(COPYRIGHTS + package)
     return tuple(sorted(names))
+
+
+def needed(path: Path, readelf: str) -> set[str]:
+    """The sonames an ELF file asks for; any other file asks for none."""
+    with path.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            return set()
+    try:
+        listed = subprocess.run([readelf, "-d", str(path)], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as err:
+        raise Refused(f"cannot read what {path} needs: {err}") from err
+    return set(re.findall(r"\(NEEDED\).*\[(.+)\]", listed))
+
+
+def reached(bundle: Path, roots: list[str], copies: list[tuple[str, str]], readelf: str) -> list[tuple[str, str]]:
+    """The copies that the roots need, directly or through each other; the app's own notices cover the rest."""
+    todo = [path for root in roots for path in [bundle / root, *(bundle / root).rglob("*")] if path.is_file()]
+    copied, seen = {soname for soname, _ in copies}, {path.name for path in todo}
+    while todo:
+        for soname in needed(todo.pop(), readelf) - seen:
+            seen.add(soname)
+            if soname in copied:
+                todo.append(bundle / LIB_DIR / soname)
+    found = [row for row in copies if row[0] in seen]
+    if not found:
+        raise Refused(f"{', '.join(roots)} in the bundle need none of the copied libraries")
+    return found
 
 
 def library_rows(copies: list[tuple[str, str]], doc_root: str, dpkg_query: str) -> list[Row]:
@@ -165,6 +203,10 @@ def stage(rows: list[Row], out: Path, common_root: str, doc_root: str) -> None:
         if stored == EXCEPTION:
             package = next(package for package, _, text in rows if text == EXCEPTION)
             (out / stored).write_text(exception_text(package, doc_root), encoding="utf-8")
+            continue
+        if stored.startswith(COPYRIGHTS):
+            (out / COPYRIGHTS).mkdir(exist_ok=True)
+            shutil.copyfile(copyright_path(stored.removeprefix(COPYRIGHTS), doc_root), out / stored)
             continue
         source = Path(common_root) / stored
         if not source.is_file():
@@ -219,14 +261,18 @@ def run(args: argparse.Namespace) -> int:
     bundle = Path(args.bundle)
     out = bundle / LICENCE_DIR
     xmls = schema_sources(args.schema_source)
-    rows = library_rows(read_copies(args.copies), args.doc_root, args.dpkg_query)
+    copies = read_copies(args.copies)
+    if args.root:
+        copies = reached(bundle, args.root, copies, args.readelf)
+    rows = library_rows(copies, args.doc_root, args.dpkg_query)
     rows += schema_rows(xmls, args.doc_root, args.dpkg_query)
     if args.command == "stage":
         compile_schemas(xmls, bundle / SCHEMA_DIR)
         stage(rows, out, args.common_root, args.doc_root)
     verify(bundle, rows, out)
-    texts = " ".join(sorted({text for _, _, text in rows}))
-    print(f"GTK runtime licences: {len(rows)} notice rows, texts {texts}")
+    texts = sorted({text for _, _, text in rows})
+    shared = [text for text in texts if not text.startswith(COPYRIGHTS)]
+    print(f"GTK runtime licences: {len(rows)} notice rows, texts {' '.join(shared)}, {len(texts) - len(shared)} copyright files")
     return 0
 
 
@@ -239,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--common-root", default="/usr/share/common-licenses")
     parser.add_argument("--schema-source", default="/usr/share/glib-2.0/schemas")
     parser.add_argument("--dpkg-query", default="dpkg-query")
+    parser.add_argument("--root", action="append", help="bundle path; only copies that these need count, all without one")
+    parser.add_argument("--readelf", default="readelf")
     args = parser.parse_args(argv)
     try:
         return run(args)
