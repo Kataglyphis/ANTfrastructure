@@ -142,29 +142,15 @@ Hailo takes reports on its community forum; GitHub issues are off for HailoRT. T
   ([`CMakeLists.txt:32`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/libhailort/bindings/python/src/CMakeLists.txt#L32)).
 - 73. `build-hailort.sh` widens `requires-python` past `<3.14`. This is a local interpreter-support choice,
   not a proven upstream defect: [v5.5.0 declares `>=3.10,<3.14`](https://github.com/hailo-ai/hailort/blob/v5.5.0/platform/pyproject.toml#L16)
-  while our image selects Python 3.15.3, whose runtime compatibility is unproven. The existing
+  and our image has 3.15. Without the sed, pip refuses to build the wheel. With it, the module builds and
+  imports on amd64; arm64 is unchecked. The existing
   [forum topic](https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851) is one
   unrelated Python 3.14 post with zero replies, and [PR 26](https://github.com/hailo-ai/hailort/pull/26) is an
-  automation version bump, not a metadata fix. Keep the sed and make no post. After record 168 supplies hashed
-  backends, require clean without-sed/with-sed build, wheel artifact, target ELF/PyInit and installed
-  import/runtime A/B on amd64 and arm64 before any narrowing.
+  automation version bump, not a metadata fix. Keep the sed and make no post.
 - 74. Our build pre-stages externals and carries the launcher through upstream's `env -i` nested build.
-  These are local offline and compiler-cache policies. The pybind11, TAPPAS and backend-supply-chain
-  mechanisms formerly mixed into this row are records 157, 158, 159 and 168.
-
-<a id="157"></a>
-### 157. pyhailort needs an explicit pybind11 package
-
-Our native `--no-build-isolation` flow installs pybind11 in site-packages, which `find_package()` does not
-search. The script therefore gets `pybind11 --cmakedir` and passes `pybind11_DIR` through `CMAKE_ARGS`. This is
-a local layout choice, not a proven upstream defect: [v5.5.0](https://github.com/hailo-ai/hailort/blob/v5.5.0/src/CMakeLists.txt#L67-L92)
-auto-runs `cmakedir` only for cross-compilation and ends discovery with `find_package(pybind11 CONFIG REQUIRED)`;
-no without-dir silent-stub fallback is shown. The empty-module mechanism belongs to record 72's forced-IPO/lld
-path. Generic [pybind11#3445](https://github.com/pybind/pybind11/issues/3445) prior art does not prove HailoRT
-stub behavior. Keep the explicit dir and `HAILO_PYHAILORT_IPO=off`, and make no post. After record 168 pins the backends, require a clean effective-pin build+artifact+runtime A/B in the actual
-native --no-build-isolation flow, changing only `pybind11_DIR`; capture CMakeCache/configure logs, wheel
-metadata/content, target ELF/PyInit and installed import/runtime on amd64 and arm64, plus a real-toolchain
-cross control. Remove it only if the without-dir arm passes every gate.
+  These are local offline and compiler-cache policies. The TAPPAS mechanisms formerly mixed into this row
+  are records 158 and 159, the build backend's is 168. Record 157 (`pybind11_DIR`) is gone:
+  scikit-build-core gives CMake site-packages, and the wheel is the same, byte for byte, without the option.
 
 <a id="158"></a>
 ### 158. TAPPAS Meson arguments have a separate upstream
@@ -187,7 +173,6 @@ record 158. Keep it local and verify the registry scan and plugin load after any
 `build-hailort.sh` installs unpinned, unhashed `scikit-build-core>=0.10` and
 `pybind11>=2.13.6,<3`. The canonical `PY_PYBIND11_VERSION` is 3.1.0, so the script's `<3` is not aligned
 with the repository's current pin. [The Hailo page](hailo-support.md#pyhailort) already owns the open
-action, and [its open questions](hailo-support.md#open-questions) require a real build. Python is 3.15.3,
-but no Python 3.15 image build/import proof exists. Do not choose replacement versions in this audit:
+action, and [its open questions](hailo-support.md#open-questions) require a real build. Do not choose replacement versions in this audit:
 the owner/Renovate dependency process must select compatible hashed pins, followed by a clean wheel
 build and import test.
