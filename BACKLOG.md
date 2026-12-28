@@ -3485,7 +3485,9 @@ The release exists, so the bump is ours to make:
 
 - [ ] **Slang's `Invariant` passes**: 44, WN45 [S, ★]. The pin is at 2026.24.2 and the shaders use `[vk::invariant]`
   ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). Drop both passes once every image ships it, and
-  regenerate OxidANT's WGSL then.
+  regenerate OxidANT's WGSL then. Before that image ships, BeschleunigerBallett needs an OxidANT pin with OxidANT#237:
+  on its pin `7e7bc0e8` naga refuses four shaders of the new compiler. A bare pin move does not build
+  (BeschleunigerBallett#135); #160 there adapts the engine.
 
 Waiting for a suitable pin and proof:
 
