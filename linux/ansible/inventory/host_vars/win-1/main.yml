@@ -2,6 +2,5 @@
 # win-1: Windows 11 ARM over OpenSSH. Its address and user are in the gitignored private.yml beside this file.
 
 ansible_shell_type: powershell
-# The protected runtime keeps the connection and module interpreters stable across MSIX updates.
-ansible_shell_executable: "{{ rustdesk_pwsh_trusted_runtime }}"
-ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"
+# Off until the host has the protected PowerShell runtime; see docs/rustdesk-updates.md#turn-the-windows-lane-on.
+rustdesk_update: false

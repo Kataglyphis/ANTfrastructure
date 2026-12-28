@@ -46,5 +46,13 @@
   "replace": "  register: rustdesk_pwsh_msix\n  changed_when: false\n  when:\n    - not (rustdesk_pwsh_explicit | bool)\n    - true",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "a stable protected bootstrap must not depend on a moving MSIX discovery scan"
+ },
+ {
+  "id": "rustdesk-windows.bootstrap-default",
+  "target": "linux/ansible/tasks/resolve-rustdesk-pwsh.yml",
+  "find": "default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime))",
+  "replace": "default(ansible_pwsh_interpreter | default('pwsh'))",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "turning the lane on must start from the protected runtime, never a PATH candidate"
  }
 ]

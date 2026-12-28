@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import importlib.util
 import json
@@ -410,32 +409,44 @@ class AnsibleWiringTests(unittest.TestCase):
         self.assertIn("ansible.windows.win_reg_stat", roots)
         self.assertIn("ansible.windows.win_reg_stat", names)
 
-    def test_windows_play_uses_the_stable_pwsh_scope(self) -> None:
+    def test_windows_lane_trusts_only_the_canonical_runtime(self) -> None:
         group = (ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml").read_text()
-        host = (ROOT / "linux/ansible/inventory/host_vars/win-1/main.yml").read_text()
-        self.assertIn("rustdesk_pwsh_trusted_runtime:", group)
         self.assertIn(
             "rustdesk_pwsh_trusted_runtime: 'C:\\Program Files\\ANTfrastructure Maintenance v2\\runtime\\pwsh.exe'",
             group,
         )
         self.assertIn("rustdesk_pwsh_trusted_pattern:", group)
-        self.assertIn('ansible_shell_executable: "{{ rustdesk_pwsh_trusted_runtime }}"', host)
-        self.assertIn('ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"', host)
-        playbook = yaml.safe_load((ROOT / "linux/ansible/playbooks/update-windows.yml").read_text())
-        defaults = playbook[0]["module_defaults"]["ansible.windows.win_shell"]
-        self.assertEqual("{{ ansible_pwsh_interpreter }}", defaults["executable"])
-        text = (ROOT / "linux/ansible/playbooks/update-windows.yml").read_text()
-        self.assertNotIn("powershell.exe", text)
-        self.assertIn("New-ScheduledTaskAction -Execute '{{ rustdesk_pwsh_trusted_runtime }}'", text)
+        choose = task_named(self.RESOLVE, "Choose the owner-trusted PowerShell bootstrap")
+        self.assertIn(
+            "default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime))",
+            choose["ansible.builtin.set_fact"]["rustdesk_pwsh_bootstrap"],
+        )
         resolve = (ROOT / self.RESOLVE).read_text()
         self.assertIn("regex_search(rustdesk_pwsh_trusted_pattern)", resolve)
         self.assertIn("select('search', rustdesk_pwsh_trusted_pattern)", resolve)
 
-    def test_windows_copy_and_reboot_commands_are_explicit(self) -> None:
+    def test_windows_update_runs_on_a_host_without_the_protected_runtime(self) -> None:
+        host = yaml.safe_load((ROOT / "linux/ansible/inventory/host_vars/win-1/main.yml").read_text())
+        self.assertIs(False, host["rustdesk_update"])
+        self.assertNotIn("ansible_shell_executable", host)
+        self.assertNotIn("ansible_pwsh_interpreter", host)
         play_text = (ROOT / self.WINDOWS_PLAY).read_text()
+        for name in ("rustdesk_pwsh", "ansible_pwsh_interpreter", "reboot-windows-trusted"):
+            self.assertNotIn(name, play_text)
+        last = yaml.safe_load(play_text)[0]["tasks"][-1]
+        self.assertEqual("../tasks/update-rustdesk-windows.yml", last["ansible.builtin.include_tasks"])
+
+    def test_disabled_windows_lane_touches_nothing(self) -> None:
+        for task in yaml.safe_load((ROOT / self.WINDOWS).read_text()):
+            if "ansible.builtin.set_fact" in task:
+                continue
+            conditions = task["when"] if isinstance(task["when"], list) else [task["when"]]
+            self.assertIn("rustdesk_update | default(true) | bool", conditions, task["name"])
+
+    def test_windows_reboot_commands_are_explicit(self) -> None:
         windows_text = (ROOT / self.WINDOWS).read_text()
         reboot_text = (ROOT / self.REBOOT).read_text()
-        for text in (play_text, windows_text, reboot_text):
+        for text in (windows_text, reboot_text):
             self.assertNotIn("ansible.windows.win_copy", text)
             self.assertNotIn("ansible.windows.win_reboot", text)
             self.assertNotIn("PowerShell -NoProfile", text)
@@ -497,20 +508,6 @@ class AnsibleWiringTests(unittest.TestCase):
             prove["ansible.builtin.assert"]["that"],
         )
         self.assertNotIn("ansible.windows.win_ping", reboot_text)
-        copy = task_named(self.WINDOWS_PLAY, "Copy the winget runner script")
-        copy_module = copy["ansible.windows.win_shell"]
-        self.assertEqual("{{ rustdesk_pwsh_trusted_runtime }}", copy_module["executable"])
-        source = ROOT / "linux/ansible/scripts/winget-upgrade-ansible.ps1"
-        payload = base64.b64encode(source.read_bytes()).decode("ascii")
-        rendered = copy_module["cmd"].replace("{{ winget_runner_b64 }}", payload)
-        self.assertIn(payload, rendered)
-        self.assertEqual(source.read_bytes(), base64.b64decode(payload))
-        verify = task_named(self.WINDOWS_PLAY, "Verify the winget runner copy")
-        self.assertIn("Get-FileHash", verify["ansible.windows.win_shell"]["cmd"])
-        self.assertIn("if ($actual -ne '{{ winget_runner_sha256 }}')", verify["ansible.windows.win_shell"]["cmd"])
-        play = yaml.safe_load(play_text)
-        self.assertIn("b64encode", play[0]["vars"]["winget_runner_b64"])
-        self.assertIn("hash('sha256')", play[0]["vars"]["winget_runner_sha256"])
 
     def test_windows_detailed_probe_does_not_suppress_errors(self) -> None:
         read = task_named(self.WINDOWS, "Read the installed RustDesk MSI")

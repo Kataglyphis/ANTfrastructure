@@ -39,8 +39,8 @@ path through it, not a replacement.
 > not the MSI at `C:\Program Files\PowerShell\7\` — the path carries the
 > version and moves on every update. Resolve it with `(Get-Command pwsh).Source`
 > (app-execution aliases occasionally fail to resolve under elevation; fall back
-> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). Automation uses the
-> [stable protected runtime](rustdesk-updates.md), never a moving MSIX `DefaultShell`.
+> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). RustDesk automation uses
+> the [stable protected runtime](rustdesk-updates.md), never a moving MSIX `DefaultShell`.
 > **This page and that script are two views of one contract — change
 > them together.** The reason it exists: until 2026-08-07 the CNI section here
 > handed fresh hosts a `.conf` template that silently broke the entire nerdctl
@@ -1019,7 +1019,7 @@ one with `/qn`. The config survived the 1.4.6 → 1.5.3 upgrade on this host (20
 backs it up anyway.
 
 ```pwsh
-pwsh -File windows\scripts\host\Install-RustDesk.ps1 -NoUpdateTask  # manual install; Ansible owns updates
+pwsh -File windows\scripts\host\Install-RustDesk.ps1 -NoUpdateTask  # Ansible owns updates
 ```
 
 In order, it:
@@ -1033,7 +1033,8 @@ In order, it:
    it under the same pwsh 7 runtime (`$PSHOME\pwsh.exe`);
 4. runs `choco upgrade rustdesk.install -y`, which installs the package when it is absent. Exit 3010 is
    success that needs a reboot;
-5. leaves the weekly schedule to Ansible; the lane owns the legacy `RustDesk Update (choco)` task.
+5. registers the weekly `RustDesk Update (choco)` task, unless `-NoUpdateTask` leaves updates to
+   [the Ansible lane](rustdesk-updates.md#turn-the-windows-lane-on).
 
 Verify the lane and service:
 

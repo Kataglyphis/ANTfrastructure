@@ -3,7 +3,7 @@
 - name: Choose the owner-trusted PowerShell bootstrap
   ansible.builtin.set_fact:
     rustdesk_pwsh_bootstrap: >-
-      {{ rustdesk_pwsh_executable | default(ansible_pwsh_interpreter | default('')) }}
+      {{ rustdesk_pwsh_executable | default(ansible_pwsh_interpreter | default(rustdesk_pwsh_trusted_runtime)) }}
     rustdesk_pwsh_explicit: >-
       {{ rustdesk_pwsh_executable is defined and (rustdesk_pwsh_executable | length > 0) }}
 

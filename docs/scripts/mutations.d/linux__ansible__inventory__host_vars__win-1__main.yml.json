@@ -1,18 +1,18 @@
 [
  {
-  "id": "rustdesk-windows.inventory-shell-scope",
+  "id": "rustdesk-windows.host-lane-off",
   "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
-  "find": "ansible_shell_executable: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
-  "replace": "ansible_shell_executable: 'pwsh'",
+  "find": "rustdesk_update: false",
+  "replace": "rustdesk_update: true",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "the SSH shell must be established from the stable trusted runtime before the play"
+  "why": "a host without the protected runtime must skip the RustDesk lane, or every Windows update run ends red"
  },
  {
-  "id": "rustdesk-windows.inventory-pwsh-scope",
+  "id": "rustdesk-windows.host-shell-unpinned",
   "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
-  "find": "ansible_pwsh_interpreter: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
-  "replace": "ansible_pwsh_interpreter: 'powershell.exe'",
+  "find": "ansible_shell_type: powershell",
+  "replace": "ansible_shell_type: powershell\nansible_pwsh_interpreter: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "native modules must receive the trusted pwsh 7 interpreter at inventory scope"
+  "why": "an interpreter the host does not have fails the first task, before Windows Update runs"
  }
 ]

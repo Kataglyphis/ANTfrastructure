@@ -1,50 +1,18 @@
 [
  {
-  "id": "rustdesk-windows.play-pwsh-default",
+  "id": "rustdesk-windows.play-runtime-free",
   "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "      executable: \"{{ ansible_pwsh_interpreter }}\"",
-  "replace": "      executable: 'powershell.exe'",
+  "find": "  gather_facts: false\n  tasks:",
+  "replace": "  gather_facts: false\n  module_defaults:\n    ansible.windows.win_shell:\n      executable: \"{{ rustdesk_pwsh_trusted_runtime }}\"\n  tasks:",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "every Windows update win_shell must inherit the trusted pwsh 7 interpreter"
+  "why": "Windows Update, winget and scoop must not need the RustDesk lane's runtime"
  },
  {
-  "id": "rustdesk-windows.play-stable-launcher",
+  "id": "rustdesk-windows.play-includes-lane",
   "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "New-ScheduledTaskAction -Execute '{{ rustdesk_pwsh_trusted_runtime }}'",
-  "replace": "New-ScheduledTaskAction -Execute 'powershell.exe'",
+  "find": "      ansible.builtin.include_tasks: ../tasks/update-rustdesk-windows.yml",
+  "replace": "      ansible.builtin.debug:",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "the scheduled winget launcher must use the stable protected pwsh 7 runtime"
- },
- {
-  "id": "rustdesk-windows.no-win-copy",
-  "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "    - name: Copy the winget runner script\n      ansible.windows.win_shell:",
-  "replace": "    - name: Copy the winget runner script\n      ansible.windows.win_copy:",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "win_copy helper commands must not bypass the trusted pwsh runtime"
- },
- {
-  "id": "rustdesk-windows.no-win-reboot",
-  "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "      ansible.builtin.include_tasks: ../tasks/reboot-windows-trusted.yml",
-  "replace": "      ansible.windows.win_reboot:",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "win_reboot helper commands must not bypass the trusted pwsh runtime"
- },
- {
-  "id": "rustdesk-windows.copy-hash-gate",
-  "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "          if ($actual -ne '{{ winget_runner_sha256 }}') { throw \"winget runner SHA256 is $actual\" }",
-  "replace": "          if ($false) { throw \"winget runner SHA256 is $actual\" }",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "the transferred winget script must match the controller SHA-256"
- },
- {
-  "id": "rustdesk-windows.copy-payload",
-  "target": "linux/ansible/playbooks/update-windows.yml",
-  "find": "[Convert]::FromBase64String('{{ winget_runner_b64 }}')",
-  "replace": "[Convert]::FromBase64String('')",
-  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
-  "why": "the winget copy must carry the controller script payload, not an empty file"
+  "why": "the weekly Windows play must still reach the RustDesk lane"
  }
 ]
