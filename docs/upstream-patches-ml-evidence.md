@@ -149,8 +149,9 @@ Hailo takes reports on its community forum; GitHub issues are off for HailoRT. T
   automation version bump, not a metadata fix. Keep the sed and make no post.
 - 74. Our build pre-stages externals and carries the launcher through upstream's `env -i` nested build.
   These are local offline and compiler-cache policies. The TAPPAS mechanisms formerly mixed into this row
-  are records 158 and 159, the build backend's is 168. Record 157 (`pybind11_DIR`) is gone:
-  scikit-build-core gives CMake site-packages, and the wheel is the same, byte for byte, without the option.
+  are records 158 and 159. Record 157 (`pybind11_DIR`) is gone: scikit-build-core gives CMake
+  site-packages, and the wheel is the same, byte for byte, without the option. Record 168 is gone because
+  [the backend is pinned](hailo-support.md#pyhailort).
 
 <a id="158"></a>
 ### 158. TAPPAS Meson arguments have a separate upstream
@@ -166,13 +167,3 @@ before filing or removal.
 TAPPAS Meson hardcodes the system multiarch libdir. The build copies the plugin from that directory into
 the image's `GST_PLUGIN_PATH` location. This is local packaging policy, not the Meson argument defect in
 record 158. Keep it local and verify the registry scan and plugin load after any layout change.
-
-<a id="168"></a>
-### 168. pyhailort backend pins are an owner action
-
-`build-hailort.sh` installs unpinned, unhashed `scikit-build-core>=0.10` and
-`pybind11>=2.13.6,<3`. The canonical `PY_PYBIND11_VERSION` is 3.1.0, so the script's `<3` is not aligned
-with the repository's current pin. [The Hailo page](hailo-support.md#pyhailort) already owns the open
-action, and [its open questions](hailo-support.md#open-questions) require a real build. Do not choose replacement versions in this audit:
-the owner/Renovate dependency process must select compatible hashed pins, followed by a clean wheel
-build and import test.

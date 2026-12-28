@@ -32,7 +32,7 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [41](#38-to-43-vulkan-sdk-components) | SaschaWillems/VulkanCapsViewer | viewer VULKAN_LOADER_INSTALL_DIR passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::vulkancapsviewer)` | workaround | the viewer links the host's `/lib/libvulkan.so` | filed; [SaschaWillems/VulkanCapsViewer#292](https://github.com/SaschaWillems/VulkanCapsViewer/issues/292) open; viewer-only scope; the independent vulkantools use is split to 154 | VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)` | wait for the maintainer; keep 154 independent of #292 |
 | [154](#154) | LunarG/VulkanTools | vulkantools VULKAN_LOADER_INSTALL_DIR passed explicitly | `linux/scripts/02-toolchain/vulkan.sh::vulkantools)` | workaround | an unset loader dir can select the host Vulkan library instead of the target sysroot | not-filed; independent of VulkanCapsViewer #292; no current vulkantools without-dir link A/B exists | n/a: no current-pin failure captured | capture the vulkantools link without the loader dir and file a focused issue; keep it local meanwhile |
 | [42](#38-to-43-vulkan-sdk-components) | shader-slang/slang | extra `copy-gfx-slang-modules` target | `linux/scripts/02-toolchain/vulkan.sh::copy-gfx-slang-modules` | workaround | the SDK ships without the `.slang` modules | fixed-upstream; [shader-slang/slang#15206](https://github.com/shader-slang/slang/issues/15206) merged; in v2026.24.1, not in SDK 1.4.370.0 | VULKAN_VERSION at the first SDK with slang v2026.24.1 | at that SDK, drop the target only after a clean install and .slang-module artifact A/B |
-| [44](#44-slang-invariant-on-position) | shader-slang/slang | `Invariant` added on `Position` after compile | `linux/scripts/lib/slang-compile.sh::Invariant` | workaround | vertex shaders lack an invariant `Position` | fixed-upstream; [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged; in slang 2026.24.2 | SLANG_VERSION 2026.24.2 or later | once consumers use the attribute, drop the pass only after clean shader compile and naga/runtime validation A/B |
+| [44](#44-slang-invariant-on-position) | shader-slang/slang | `Invariant` added on `Position` after compile | `linux/scripts/lib/slang-compile.sh::Invariant` | workaround | vertex shaders lack an invariant `Position` | fixed-upstream; [shader-slang/slang#15222](https://github.com/shader-slang/slang/issues/15222) merged; in slang 2026.24.2 | SLANG_VERSION 2026.24.2 in every image | the shaders use the attribute; drop the pass once the images ship the pinned slangc |
 | [45](#45-and-46-tvm) | apache/tvm-tirx | FindLLVM cross fallback to the imported LLVM target | `linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_dylib_fallback` | workaround | the cross build runs the target llvm-config when LLVM_LIBS is empty | filed; [apache/tvm-tirx#298](https://github.com/apache/tvm-tirx/issues/298) open; #298 covers this cross fallback only; private static selection and symbol localization are split to 155. Its CI has not run: a committer must comment `approve ci` for a first contribution | TVM_COMMIT once tvm-tirx carries the fix | ask a committer for `approve ci` on #298; keep 155 independent of it |
 | [155](#155) | apache/tvm-tirx | private static LLVM selection and llvm:: symbol localization | `linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_private_static`, `linux/scripts/05-frameworks/tvm.sh::patch_tvm_compiler_llvm_symbols_local`, `linux/scripts/05-frameworks/tvm.sh::assert_tvm_private_llvm`, `linux/scripts/05-frameworks/tvm.sh::private-llvm.map` | policy | the installed package maps all to nothing and escaped LLVM symbols can crash Torch-ROCm | wont-file; local static-link and visibility policy; independent of #298's cross fallback | n/a: local LLVM linkage policy | keep local; A/B static selection, the version script and the symbol assertion separately before narrowing |
 | [48](#47-to-51-small-host-tools) | dart-lang/dartdoc | theme follows `prefers-color-scheme` | `linux/scripts/lib/dartdoc-build.sh::prefers-color-scheme` | workaround | the API docs ignore the reader's dark mode | fixed-upstream; [dart-lang/dartdoc#4360](https://github.com/dart-lang/dartdoc/issues/4360) merged, [dart-lang/dartdoc#4069](https://github.com/dart-lang/dartdoc/issues/4069) open; in 10.1.0-wip, not in 10.0.0 | DARTDOC_VERSION 10.1.0 or later | at 10.1.0+, drop the injection only after a clean docs build and dark-mode artifact A/B |
@@ -177,14 +177,14 @@ the parent already chose survives
 
 ## 44. slang: `Invariant` on `Position`
 
-`lib/slang-compile.sh` patches every Output `BuiltIn Position` in the SPIR-V to `Invariant`,
-because slangc could not emit the decoration. slang#15222 adds `[vk::invariant]`, released in 2026.24.2.
-Drop the pass only after consumers use the attribute and clean shader compile plus naga/runtime validation A/B passes.
+`lib/slang-compile.sh` marks every Output `BuiltIn Position` in the SPIR-V as `Invariant`.
+slangc 2026.24.2, now pinned, does it for a member that carries `[vk::invariant]`
+([slang#15222](https://github.com/shader-slang/slang/pull/15222)). OxidANT's and BeschleunigerBallett's shaders carry it.
+With them the pass adds nothing. Drop it once every image ships the new compiler; an older slangc ignores the attribute.
 
-The pin stays at 2026.23.1. 2026.24.2 passes a uniform block to a helper as `ptr<uniform, …>`, and
-naga 30.0.2 and 31.0.1 refuse that (`InvalidArgumentPointerSpace`) in four of OxidANT's shaders: `cloud_march`,
-`fog_volume`, `forward` and `traced`. Before the pin moves, emit these files with the new slangc and
-validate them with the naga in OxidANT's lock.
+2026.24.2 passes a uniform struct to a function as `ptr<uniform, …>`, which naga 30.0.2 and 31.0.1 refuse.
+A shader hands the function a copy instead, as OxidANT's `sky_grid` and `cloud_unpack` do.
+Before the pin moves again, validate every WGSL file of the new slangc with OxidANT's naga.
 
 ## 45 and 46. TVM
 

@@ -30,11 +30,21 @@
 - `Measure-BuildWarnings.ps1 -Baseline` lists three floods now.
 - Record 45: the CI of tvm-tirx#298 waits for a committer's `approve ci`.
 
+## 2026-12-28 — pyhailort's build tools are pinned
+
+- `PY_PYBIND11_LT3_VERSION` 2.13.6 and `PY_SCIKIT_BUILD_CORE_VERSION` 1.2.1 replace two open version ranges (168). Built with them in the published amd64 image, the module equals the shipped one, byte for byte. Upstream needs pybind11 below 3, so Renovate offers that key 2.x only.
+
 ## 2026-12-28 — One HailoRT patch is gone, and an unchecked TensorFlow download stops
 
 - The pyhailort build no longer passes `pybind11_DIR` (157): scikit-build-core gives CMake site-packages, and in the published amd64 image the wheel is the same, byte for byte, without it. Leaving out 72 gives an empty module, and leaving out 73 stops the build, so both stay. The module imports on Python 3.15.2.
 - FFmpeg's TensorFlow C SDK stops when `TENSORFLOW_C_SHA256` is unset. Before, it warned and fetched the archive unchecked (166). The feature is off by default.
 - `migraphx_sdk_closure_tests.py` takes Git Bash on Windows instead of the WSL launcher. It failed 22 cases there and left files in the repository root; now all 10 tests pass and nothing is left behind.
+
+## 2026-12-28 — Slang 2026.24.2
+
+- `SLANG_VERSION` moves from 2026.23.1 to 2026.24.2. naga 30.0.2 and 31.0.1 take all 85 WGSL files of OxidANT, whose shaders now copy a uniform before a function takes it.
+- That release honours `[vk::invariant]`, which OxidANT's and BeschleunigerBallett's shaders carry. The two passes that add `Invariant` (44, WN45) find nothing to add then. They stay until every image ships the new compiler.
+- `SLANG_SOURCE_COMMIT` lost its `bump:hold`. The commit comes from the version's tag, so the hold let the version move without it, and riscv64's source build would have refused the tag.
 
 ## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
 

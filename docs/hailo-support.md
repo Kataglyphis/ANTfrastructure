@@ -261,15 +261,12 @@ and it only warns, in both modes: upstream declares `requires-python <3.14`. It 
 proven on amd64 only, with 3.14 and 3.15. The gate is the `PyInit__pyhailort`
 export, not the import.
 
-The build backend is not pinned. `build_pyhailort` installs
-`scikit-build-core>=0.10` and `pybind11>=2.13.6,<3` from PyPI, unpinned and
-unhashed. Under `off` that reaches the image: pybind11's headers compile into the
-module that ships, so a new pybind11 2.x release changes those bytes and
-recompiles the twelve sources cold, under QEMU on arm64. Before, the module was an
-empty stub and pybind11 never reached `/opt/venv`. Pinning pybind11 needs a new
-2.x key in `versions.env` (`PY_PYBIND11_VERSION` is 3.x), which re-keys every
-stage from base, so both pins wait for the next planned `versions.env` re-key
-([open question](#open-questions)).
+The build backend is pinned, because pybind11's headers compile into the
+module that ships: `PY_SCIKIT_BUILD_CORE_VERSION` and `PY_PYBIND11_LT3_VERSION`.
+Upstream requires pybind11 below 3, so the second key stays apart from
+`PY_PYBIND11_VERSION`, and Renovate offers it 2.x only. As for every Python build
+tool here, the version is pinned and no hash is checked. Built with both pins in the
+published amd64 `:latest`, the module is byte for byte the shipped one.
 
 ### What is proven, and what is not
 
@@ -479,11 +476,8 @@ The plan as first written, with what became of each phase:
   comes from a verified tarball.
 - Which device does the consumer actually run? **Answered 2026-09-20:
   Hailo-10H**, now the one pin set; the Hailo-8 line was dropped.
-- `pyhailort`, if ever needed: **answered** — it is built from source and
+- `pyhailort`, if ever needed: answered. It is built from source and
   installed into `/opt/venv` ([pyhailort](#pyhailort)).
-- Pin pyhailort's build backend, `scikit-build-core` and `pybind11` 2.x, at the
-  next planned `versions.env` re-key, with a real build
-  ([why it floats](#pyhailort)).
 
 ## Shared verified source staging on Linux
 
