@@ -33,6 +33,13 @@ def update_tasks() -> list[dict]:
     return next(play for play in plays if play["name"] == "Keep the fleet up to date")["tasks"]
 
 
+def number(pattern: str, text: str) -> int:
+    match = re.search(pattern, text)
+    if match is None:
+        raise AssertionError(f"{pattern} is not in {text}")
+    return int(match[1])
+
+
 class RebootOrderTests(unittest.TestCase):
     def test_nothing_logs_in_after_the_reboot_is_scheduled(self) -> None:
         names = [task["name"] for task in update_tasks()]
@@ -41,9 +48,9 @@ class RebootOrderTests(unittest.TestCase):
 
     def test_the_reboot_leaves_time_to_recreate_semaphore(self) -> None:
         tasks = {task["name"]: task for task in update_tasks()}
-        timer = re.search(r"--on-active=(\d+)", tasks[RECREATE]["ansible.builtin.command"]["argv"])
-        delay = re.search(r"shutdown -r \+(\d+)$", tasks[REBOOT]["ansible.builtin.command"])
-        self.assertGreaterEqual(int(delay[1]) * 60 - int(timer[1]), 120)
+        timer = number(r"--on-active=(\d+)", tasks[RECREATE]["ansible.builtin.command"]["argv"])
+        delay = number(r"shutdown -r \+(\d+)$", tasks[REBOOT]["ansible.builtin.command"])
+        self.assertGreaterEqual(delay * 60 - timer, 120)
 
 
 @unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
