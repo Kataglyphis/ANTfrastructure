@@ -459,6 +459,7 @@ MANUAL = [
     "LIBVPX_VERSION",
     # Deliberate pins and non-versions
     "PY_SETUPTOOLS_LT82_VERSION",  # deliberate <82 compat pin — pairs with PY_SETUPTOOLS_VERSION
+    "PY_PYBIND11_LT3_VERSION",  # deliberate <3 pin for pyhailort — pairs with PY_PYBIND11_VERSION
     "TORCH_ROCM_CMAKE_VERSION",  # deliberate <4.5 pin for torch 2.15's mixed HIP frontend
     "FLATPAK_RUNTIME_VERSION",     # freedesktop runtime BRANCH (26.08), not a package version
     # The owner picks ESP-IDF's release (bump:hold in tool-pins.env); ESP_IDF_COMMIT follows it.

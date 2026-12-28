@@ -124,6 +124,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | --- | --- | --- | --- |
 | HailoRT (libhailort, hailortcli) | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | MIT |
 | HailoRT hailonet GStreamer element | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | LGPLv2.1+ |
+| pybind11 2.x (headers compiled into pyhailort) | 2.13.6 | [github.com/pybind/pybind11](https://github.com/pybind/pybind11) | BSD 3-Clause |
 | protobuf (HailoRT build external) | 21.12 | [github.com/protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | BSD-3-Clause |
 | TAPPAS | 5.5.0 | [github.com/hailo-ai/tappas](https://github.com/hailo-ai/tappas) | LGPL-2.1-or-later |
 | libzmq (TAPPAS zmq elements) | 4.3.5 | [github.com/zeromq/libzmq](https://github.com/zeromq/libzmq) | MPL-2.0 |

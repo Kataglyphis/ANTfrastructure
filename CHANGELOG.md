@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — pyhailort's build tools are pinned
+
+- `PY_PYBIND11_LT3_VERSION` 2.13.6 and `PY_SCIKIT_BUILD_CORE_VERSION` 1.2.1 replace two open version ranges (168). Built with them in the published amd64 image, the module equals the shipped one, byte for byte. Upstream needs pybind11 below 3, so Renovate offers that key 2.x only.
+
 ## 2026-12-28 — One HailoRT patch is gone, and an unchecked TensorFlow download stops
 
 - The pyhailort build no longer passes `pybind11_DIR` (157): scikit-build-core gives CMake site-packages, and in the published amd64 image the wheel is the same, byte for byte, without it. Leaving out 72 gives an empty module, and leaving out 73 stops the build, so both stay. The module imports on Python 3.15.2.

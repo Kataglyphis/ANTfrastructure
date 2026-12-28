@@ -23,10 +23,9 @@ members of that invocation's source archive. A missing, rewritten or linked inpu
 an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
 
-`source.sha512` names the original tarball and its measured SHA512;
-`source.url` retains its canonical release URL. These records do not replace the
-builder's existing checksum and optional signature verification. The source archive
-is not shipped by this step. Keep corresponding sources separately.
+`source.sha512` names the original tarball and its measured SHA512. `source.url` is its
+release URL. They replace neither the builder's checksum nor its optional signature
+check. The source archive does not ship; keep corresponding sources separately.
 
 This stages two texts only. Consumers
 carry the texts into their packages and verify the finished payloads.
@@ -46,7 +45,7 @@ comes from its workspace manifest, not from the GStreamer tag.
 The adjacent `original-notices.json` policy binds the selected release, both
 source commits and every original SHA256. `stage-original-notices.py` requires the
 actual checkout, matching release tag and unchanged original notice bytes. Any
-other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile keeps the GStreamer directory and a mount for that shared file companion.
+other input, and a reused or linked output, aborts the setup. When copying setup, keep both companions and `01-core/source_originals.py`. The Dockerfile mounts them.
 
 Each output keeps `source-record.json` with original-file hashes, source URL,
 commit and the tracked `source.patch`. Original context files stay
@@ -598,6 +597,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | HailoRT (libhailort, hailortcli) | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | MIT |
 | HailoRT hailonet GStreamer element | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | LGPLv2.1+ |
+| pybind11 2.x (headers compiled into pyhailort) | 2.13.6 | [github.com/pybind/pybind11](https://github.com/pybind/pybind11) | BSD 3-Clause |
 | protobuf (HailoRT build external) | 21.12 | [github.com/protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | BSD-3-Clause |
 | TAPPAS | 5.5.0 | [github.com/hailo-ai/tappas](https://github.com/hailo-ai/tappas) | LGPL-2.1-or-later |
 | libzmq (TAPPAS zmq elements) | 4.3.5 | [github.com/zeromq/libzmq](https://github.com/zeromq/libzmq) | MPL-2.0 |
