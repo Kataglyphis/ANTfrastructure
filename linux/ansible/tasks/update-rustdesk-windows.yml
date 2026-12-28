@@ -15,11 +15,13 @@
   ansible.windows.win_reg_stat:
     path: "{{ item }}"
   loop:
-    - 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-    - 'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+    - 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    - 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
   register: rustdesk_uninstall_roots
   changed_when: false
-  when: rustdesk_update | default(true) | bool
+  when:
+    - rustdesk_update | default(true) | bool
+    - not (rustdesk_service_probe.exists | default(false) | bool)
 
 - name: Read RustDesk uninstall display names
   ansible.windows.win_reg_stat:
@@ -28,7 +30,9 @@
   loop: "{{ rustdesk_uninstall_roots.results | default([]) | subelements('sub_keys', skip_missing=True) }}"
   register: rustdesk_uninstall_names
   changed_when: false
-  when: rustdesk_update | default(true) | bool
+  when:
+    - rustdesk_update | default(true) | bool
+    - not (rustdesk_service_probe.exists | default(false) | bool)
 
 - name: Set the RustDesk installation preprobe
   ansible.builtin.set_fact:
@@ -325,7 +329,7 @@
         - name: Download the verified RustDesk MSI
           ansible.windows.win_get_url:
             url: "{{ rustdesk_target.url }}"
-            dest: "{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}"
+            dest: '{{ rustdesk_tmp.path }}\{{ rustdesk_target.asset }}'
             checksum: "{{ rustdesk_target.sha256 }}"
             checksum_algorithm: sha256
             force: true
@@ -355,7 +359,7 @@
         # win_package supplies /qn and /norestart for MSI; the next task handles a 3010 reboot request.
         - name: Install the RustDesk MSI
           ansible.windows.win_package:
-            path: "{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}"
+            path: '{{ rustdesk_tmp.path }}\{{ rustdesk_target.asset }}'
             checksum: "{{ rustdesk_target.sha256 }}"
             checksum_algorithm: sha256
             state: present

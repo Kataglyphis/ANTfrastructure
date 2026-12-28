@@ -110,5 +110,21 @@
   "replace": "      $service = @(Get-CimInstance Win32_Service -Filter \"Name='RustDesk'\" -ErrorAction SilentlyContinue)",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "a detailed service-query error must not become a successful not-installed result"
+ },
+ {
+  "id": "rustdesk-windows.registry-path-form",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "    - 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'\n    - ",
+  "replace": "    - 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'\n    - ",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "win_reg_stat refuses a hive without its colon, so the lane fails before it reads RustDesk"
+ },
+ {
+  "id": "rustdesk-windows.msi-path-separator",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "            path: '{{ rustdesk_tmp.path }}\\{{ rustdesk_target.asset }}'",
+  "replace": "            path: \"{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}\"",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "msiexec cannot open a package behind a forward slash and ends with 1619"
  }
 ]

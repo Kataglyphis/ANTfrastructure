@@ -85,21 +85,32 @@
       changed_when: false
       failed_when: rustdesk_processes.rc not in [0, 1]
 
+    # The connection manager outlives its session, so its process alone proves nothing.
+    - name: Read RustDesk's live connections before an upgrade
+      ansible.builtin.command:
+        cmd: ss -Htunp state established
+      register: rustdesk_connections
+      changed_when: false
+
     - name: Detect an active RustDesk session
       ansible.builtin.set_fact:
         rustdesk_session_open: >-
-          {{ rustdesk_processes.stdout | regex_search('(^|\s)--cm(\s|-|$)') is not none }}
+          {{ (rustdesk_processes.stdout | regex_search('(^|\s)--cm(\s|-|$)') is not none)
+             and ('"rustdesk"' in rustdesk_connections.stdout) }}
 
-    - name: Do not drop an active RustDesk session
-      ansible.builtin.fail:
-        msg: "RustDesk has an active --cm session; close it or set rustdesk_force=true for this run"
+    # A failure here would end the serial fleet run and cost every later host its updates.
+    - name: Say that an active RustDesk session postpones the update
+      ansible.builtin.debug:
+        msg: "RustDesk update postponed: a session is open. Close it, or set rustdesk_force=true for this run"
       when:
         - rustdesk_target.update_needed | bool
         - not (rustdesk_force | default(false) | bool)
         - rustdesk_session_open | bool
 
     - name: Download and install RustDesk
-      when: rustdesk_target.update_needed | bool
+      when:
+        - rustdesk_target.update_needed | bool
+        - (rustdesk_force | default(false) | bool) or not (rustdesk_session_open | bool)
       block:
         - name: Create a private RustDesk download directory
           ansible.builtin.tempfile:

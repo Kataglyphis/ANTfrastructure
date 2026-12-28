@@ -53,8 +53,12 @@ revision is not reported as a failed upgrade.
 3. The Windows lane looks up PowerShell 7 on each run, because the Store's path carries the version and
    moves with every update ([how](#powershell-on-windows)). It never executes a PATH candidate; the
    PowerShell it finds must return the exact `ready` token.
-4. An active `--cm` session stops the upgrade unless `rustdesk_force: true` is set for that run.
-   An unreadable Windows process command line also stops it; unknown state never counts as closed.
+4. An open session is never dropped unless `rustdesk_force: true` is set for that run.
+   - Linux: a session is a `--cm` process together with an established connection. The process alone
+     does not count, because it can outlive its session by days. An open session postpones RustDesk
+     and the rest of the fleet run continues.
+   - Windows: any `--cm` process, or an unreadable process command line, fails the lane, which is the
+     last step of its run.
 5. Linux installs the local `.deb` through `apt`, which resolves dependencies and package conflicts.
 6. Windows requires nonempty service configuration files for backup. It copies those files and the
    user configurations found in Windows profiles, then checks the copied file counts and service label.

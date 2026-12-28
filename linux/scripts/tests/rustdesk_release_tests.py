@@ -250,7 +250,12 @@ class AnsibleWiringTests(unittest.TestCase):
 
     def test_linux_update_and_post_install_gates_are_structural(self) -> None:
         install = task_named(self.LINUX, "Download and install RustDesk")
-        self.assertEqual("rustdesk_target.update_needed | bool", install.get("when"))
+        self.assertEqual([
+            "rustdesk_target.update_needed | bool",
+            "(rustdesk_force | default(false) | bool) or not (rustdesk_session_open | bool)",
+        ], install.get("when"))
+        detect = task_named(self.LINUX, "Detect an active RustDesk session")
+        self.assertIn("rustdesk_connections.stdout", detect["ansible.builtin.set_fact"]["rustdesk_session_open"])
         compare = task_named(self.LINUX, "Compare the installed RustDesk package with the selected release")
         command = compare["ansible.builtin.command"]
         self.assertIn("{{ rustdesk_version_after.stdout | trim }}", command["argv"])
@@ -259,6 +264,14 @@ class AnsibleWiringTests(unittest.TestCase):
         assertions = verify["ansible.builtin.assert"]["that"]
         self.assertIn("rustdesk_after_selection_json.installed_matches | bool", assertions)
         self.assertNotIn("rustdesk_version_after.stdout | trim == rustdesk_target.version", assertions)
+
+    def test_windows_installer_path_uses_backslashes_only(self) -> None:
+        for name, module, key in (
+            ("Download the verified RustDesk MSI", "ansible.windows.win_get_url", "dest"),
+            ("Install the RustDesk MSI", "ansible.windows.win_package", "path"),
+        ):
+            path = task_named(self.WINDOWS, name)[module][key]
+            self.assertEqual(r"{{ rustdesk_tmp.path }}\{{ rustdesk_target.asset }}", path)
 
     def test_windows_session_guard_rejects_unknown_state(self) -> None:
         guard = task_named(self.WINDOWS, "Do not drop an active or unverifiable RustDesk session")
@@ -396,6 +409,10 @@ class AnsibleWiringTests(unittest.TestCase):
         names = task_named(self.WINDOWS, "Read RustDesk uninstall display names")
         self.assertIn("ansible.windows.win_reg_stat", roots)
         self.assertIn("ansible.windows.win_reg_stat", names)
+        for path in roots["loop"]:
+            self.assertTrue(path.startswith("HKLM:\\"), path)
+        for task in (roots, names):
+            self.assertIn("not (rustdesk_service_probe.exists | default(false) | bool)", task["when"])
 
     def test_windows_update_needs_no_pinned_powershell(self) -> None:
         host = yaml.safe_load((ROOT / "linux/ansible/inventory/host_vars/win-1/main.yml").read_text())

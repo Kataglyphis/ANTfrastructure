@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 REBOOT = ROOT / "linux/ansible/tasks/reboot-windows-trusted.yml"
 RESOLVE = ROOT / "linux/ansible/tasks/resolve-rustdesk-pwsh.yml"
 GROUP = ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml"
+LINUX = ROOT / "linux/ansible/tasks/update-rustdesk-linux.yml"
 PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 FAKE_ACTION = '''import json
 import os
@@ -115,6 +116,28 @@ class PowerShellLookupTests(FakeWindowsCase):
         self.assertNotEqual(0, rc, output)
         self.assertEqual(2, calls, output)
         self.assertNotIn("resolved=", output)
+
+
+@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+class LinuxSessionTests(FakeWindowsCase):
+    MANAGER = "1375 /usr/share/rustdesk/rustdesk --server\n1618 /usr/share/rustdesk/rustdesk --cm"
+    LIVE = 'tcp 0 0 192.0.2.1:21118 192.0.2.2:40000 users:(("rustdesk",pid=1375,fd=19))'
+
+    def session_open(self, processes: str, connections: str) -> bool:
+        block = yaml.safe_load(LINUX.read_text(encoding="utf-8"))[-1]["block"]
+        detect = next(task for task in block if task["name"] == "Detect an active RustDesk session")
+        rc, _, output = self.run_tasks(
+            [detect, {"name": "Show", "ansible.builtin.debug": {"msg": "open={{ rustdesk_session_open | bool }}"}}],
+            {"rustdesk_processes": {"stdout": processes}, "rustdesk_connections": {"stdout": connections}},
+            [],
+        )
+        self.assertEqual(0, rc, output)
+        return "open=True" in output
+
+    def test_only_a_manager_with_a_live_connection_is_a_session(self) -> None:
+        self.assertTrue(self.session_open(self.MANAGER, self.LIVE))
+        self.assertFalse(self.session_open(self.MANAGER, 'tcp 0 0 192.0.2.1:22 192.0.2.2:40000 users:(("sshd",pid=9,fd=4))'))
+        self.assertFalse(self.session_open("1375 /usr/share/rustdesk/rustdesk --server", self.LIVE))
 
 
 @unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
