@@ -62,5 +62,13 @@
   "replace": "'Backup to the NAS|playbooks/backup.yml|",
   "test": "bash linux/scripts/tests/test-semaphore-setup.sh",
   "why": "a renamed backup template would never reset its overdue watchdog, which would then nag over green backups"
+ },
+ {
+  "id": "pc-updates.no-schedule",
+  "target": "linux/ansible/scripts/semaphore-setup.sh",
+  "find": "'Update my PCs|playbooks/update-pcs.yml|'",
+  "replace": "'Update my PCs|playbooks/update-pcs.yml|50 3 * * 0'",
+  "test": "bash linux/scripts/tests/test-pc-updates.sh",
+  "why": "a schedule would run while the PCs are off and alert every time"
  }
 ]

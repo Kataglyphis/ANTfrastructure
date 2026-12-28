@@ -14,5 +14,13 @@
   "replace": "      ansible.builtin.debug:",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "the weekly Windows play must still reach the RustDesk lane"
+ },
+ {
+  "id": "pc-updates.reboot-asks-permission",
+  "target": "linux/ansible/playbooks/update-windows.yml",
+  "find": "        - windows_restart_allowed | bool\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pc-updates.sh",
+  "why": "the restart must respect the signed-in check"
  }
 ]

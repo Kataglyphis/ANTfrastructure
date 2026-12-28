@@ -366,13 +366,23 @@
             expected_return_code: [0, 3010]
           register: rustdesk_msi_install
 
+        - name: Does the RustDesk MSI request a reboot?
+          ansible.builtin.set_fact:
+            rustdesk_restart_requested: >-
+              {{ (rustdesk_msi_install.reboot_required | default(false) | bool) or
+                 (rustdesk_msi_install.rc | default(0) | int == 3010) }}
+
+        - name: Leave the reboot to a signed-in user
+          ansible.builtin.set_fact:
+            rustdesk_restart_owed: "{{ (rustdesk_restart_requested | bool) and not (windows_restart_allowed | default(true) | bool) }}"
+
         - name: Reboot when the RustDesk MSI requests it
           ansible.builtin.include_tasks: reboot-windows-trusted.yml
           vars:
             trusted_reboot_timeout: 1800
-          when: >-
-            (rustdesk_msi_install.reboot_required | default(false) | bool) or
-            (rustdesk_msi_install.rc | default(0) | int == 3010)
+          when:
+            - rustdesk_restart_requested | bool
+            - not (rustdesk_restart_owed | bool)
 
         - name: Read RustDesk after the MSI upgrade
           ansible.windows.win_shell:
@@ -430,6 +440,7 @@
               - rustdesk_after_selection_json.version == rustdesk_target.version
               - rustdesk_after_selection_json.installed_matches | bool
             fail_msg: "RustDesk {{ rustdesk_target.version }} did not install and start cleanly"
+          when: not (rustdesk_restart_owed | bool)
       always:
         - name: Remove the RustDesk download directory
           ansible.windows.win_file:
