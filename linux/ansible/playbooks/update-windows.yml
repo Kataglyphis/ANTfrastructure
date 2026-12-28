@@ -3,6 +3,14 @@
 - name: Keep win-1 (Windows 11 ARM) up to date
   hosts: windows
   gather_facts: false
+  vars:
+    winget_runner_b64: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/winget-upgrade-ansible.ps1') | b64encode }}
+    winget_runner_sha256: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/winget-upgrade-ansible.ps1') | hash('sha256') }}
+  module_defaults:
+    ansible.windows.win_shell:
+      executable: "{{ ansible_pwsh_interpreter }}"
   tasks:
     - name: Is the PSWindowsUpdate module installed?
       ansible.windows.win_shell: |
@@ -59,15 +67,30 @@
     - name: Ship the winget runner script (machine-wide path — no user profile in it)
       ansible.windows.win_shell: New-Item -Path C:\ProgramData\ansible -ItemType Directory -Force | Out-Null
     - name: Copy the winget runner script
-      ansible.windows.win_copy:
-        src: ../scripts/winget-upgrade-ansible.ps1
-        dest: C:/ProgramData/ansible/winget-upgrade-ansible.ps1
+      ansible.windows.win_shell:
+        cmd: |
+          [IO.File]::WriteAllBytes(
+            'C:\ProgramData\ansible\winget-upgrade-ansible.ps1',
+            [Convert]::FromBase64String('{{ winget_runner_b64 }}'))
+        executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+        no_profile: true
+      changed_when: true
+
+    - name: Verify the winget runner copy
+      ansible.windows.win_shell:
+        cmd: |
+          $actual = (Get-FileHash -LiteralPath 'C:\ProgramData\ansible\winget-upgrade-ansible.ps1' -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne '{{ winget_runner_sha256 }}') { throw "winget runner SHA256 is $actual" }
+        executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+        no_profile: true
+      changed_when: false
 
     - name: winget upgrade --all (SYSTEM task; winget cannot run over SSH)
       ansible.windows.win_shell: |
         $log = 'C:\Windows\Temp\winget-ansible.log'
         Remove-Item $log -ErrorAction SilentlyContinue
-        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\ansible\winget-upgrade-ansible.ps1'
+        $act = New-ScheduledTaskAction -Execute '{{ rustdesk_pwsh_trusted_runtime }}' `
+          -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\ansible\winget-upgrade-ansible.ps1'
         Register-ScheduledTask -TaskName 'ansible-winget-upgrade' -Action $act -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
         $t0 = Get-Date
         Start-ScheduledTask -TaskName 'ansible-winget-upgrade'
@@ -105,10 +128,14 @@
           Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
         ) -contains $true
         if ($pending) { 'yes' } else { 'no' }
-      register: win_reboot_check
+      register: windows_reboot_pending
       changed_when: false
 
     - name: Reboot and wait (win-1 is not the control node — inline is fine)
-      ansible.windows.win_reboot:
-        reboot_timeout: 1800
-      when: "'yes' in win_reboot_check.stdout"
+      ansible.builtin.include_tasks: ../tasks/reboot-windows-trusted.yml
+      vars:
+        trusted_reboot_timeout: 1800
+      when: "'yes' in windows_reboot_pending.stdout"
+
+    - name: Update RustDesk from its GitHub MSI
+      ansible.builtin.include_tasks: ../tasks/update-rustdesk-windows.yml

@@ -34,12 +34,14 @@ path through it, not a replacement.
 > (`reservedSpace` in the deployed toml) then silently stayed at the old value.
 > **Verify the effect, not the exit.**
 >
-> Do not hardcode a pwsh path. On this host pwsh 7 is the **MSIX/Store** build
+> Do not hardcode a moving MSIX pwsh path. Interactive pwsh 7 is the **MSIX/Store** build
 > under `C:\Program Files\WindowsApps\Microsoft.PowerShell_<version>_x64__…\`,
 > not the MSI at `C:\Program Files\PowerShell\7\` — the path carries the
 > version and moves on every update. Resolve it with `(Get-Command pwsh).Source`
 > (app-execution aliases occasionally fail to resolve under elevation; fall back
-> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). **This page and that script are two views of one contract — change
+> to a recursive search of `WindowsApps` for `Microsoft.PowerShell_*`). Automation uses the
+> [stable protected runtime](rustdesk-updates.md), never a moving MSIX `DefaultShell`.
+> **This page and that script are two views of one contract — change
 > them together.** The reason it exists: until 2026-08-07 the CNI section here
 > handed fresh hosts a `.conf` template that silently broke the entire nerdctl
 > lane, and it read as authoritative for days. Prose cannot be executed; that
@@ -52,7 +54,7 @@ Phases:
 - **C** — build-service tuning **[admin]** (debug flags, log limit, GC policy, Defender, sccache/dufs, TIME_WAIT)
 - **D** — per-boot / per-run checks
 - **E** — first build + verification
-- **F** — remote access with RustDesk **[admin]** (Chocolatey updates, direct IP access, the permanent password)
+- **F** — remote access with RustDesk **[admin]** (Ansible updates, direct IP access, the permanent password)
 - **R** — recovering after a Stevedore reinstall / repair **[admin]**
 
 > **Fast path for Phase A5 + C: `Install-NewHost.ps1`.** Once the interactive
@@ -978,9 +980,9 @@ names another lane's tag stops before it builds.
 
 ## Phase F — Remote access (RustDesk) [admin]
 
-Goal: reach this host from another machine on the LAN by its IP address, with no rendezvous or
-relay server in the connection, and keep RustDesk current with nobody touching it. The Linux
-counterpart is [`linux-host-setup.md` § Phase F](linux-host-setup.md#phase-f--remote-access-rustdesk).
+Goal: reach this host from another machine on the LAN by its IP address. Use no rendezvous or relay
+server, and keep RustDesk current with nobody touching it. The Linux counterpart is
+[`linux-host-setup.md` § Phase F](linux-host-setup.md#phase-f--remote-access-rustdesk).
 
 | Process | Started by | Its job |
 |---|---|---|
@@ -1002,49 +1004,46 @@ privileges required!` and change nothing. The scripts below call it through
 `windows/scripts/modules/WindowsRustDesk.Common.psm1`, which pipes the call, turns that reply into an
 error and reads every option back after setting it.
 
-### F1. Install and update through Chocolatey
+### F1. Install and update RustDesk
 
-Package sources, checked 2026-11-23:
+Manual package sources:
 
 | Source | Package | Verdict |
 |---|---|---|
 | winget | none: `winget search rustdesk` finds nothing, `manifests/r/RustDesk` is gone from winget-pkgs | not usable |
 | Scoop `extras` | `rustdesk`, the portable exe | no service, so nothing accepts a session before login |
-| Chocolatey | `rustdesk.install`, the official MSI pinned by SHA256 | used here |
+| Chocolatey | `rustdesk.install`, the official MSI pinned by SHA256 | manual installer |
 
 `rustdesk.install` removes the installed MSI through its `QuietUninstallString`, then installs the new
 one with `/qn`. The config survived the 1.4.6 → 1.5.3 upgrade on this host (2026-11-23); the script
 backs it up anyway.
 
 ```pwsh
-pwsh -File windows\scripts\host\Install-RustDesk.ps1                # install, or update to the newest package
-pwsh -File windows\scripts\host\Install-RustDesk.ps1 -NoUpdateTask  # without the weekly task
+pwsh -File windows\scripts\host\Install-RustDesk.ps1 -NoUpdateTask  # manual install; Ansible owns updates
 ```
 
 In order, it:
 
-1. refuses while a `--cm` process runs: the upgrade reinstalls the service and drops the session
-   (`-Force` overrides);
-2. copies both config directories to `%USERPROFILE%\RustDesk-Backup\<timestamp>\{service,user}`; they
-   hold the ID key and the password material, so the copy stays in the user profile;
+1. refuses while a `--cm` process runs or its command line cannot be read: the upgrade reinstalls
+   the service and drops the session (`-Force` overrides);
+2. copies nonempty config directories to `%USERPROFILE%\RustDesk-Backup\<timestamp>\{service,user}`;
+   they hold the ID key and the password material, so the copy stays in the user profile;
 3. installs Chocolatey when `C:\ProgramData\chocolatey\bin\choco.exe` is missing. It downloads
    `install.ps1`, requires a valid Authenticode signature with `O="Chocolatey Software, Inc"`, and runs
-   it under Windows PowerShell, the shell Chocolatey supports for its installer;
+   it under the same pwsh 7 runtime (`$PSHOME\pwsh.exe`);
 4. runs `choco upgrade rustdesk.install -y`, which installs the package when it is absent. Exit 3010 is
    success that needs a reboot;
-5. registers the task `RustDesk Update (choco)`: the same upgrade, weekly on Sunday at 04:00 as SYSTEM
-   (`-UpdateDay`, `-UpdateTime`). `StartWhenAvailable` lets a host that was off catch up at its next
-   start. A session open at that hour is dropped.
+5. leaves the weekly schedule to Ansible; the lane owns the legacy `RustDesk Update (choco)` task.
 
-Verify:
+Verify the lane and service:
 
 ```pwsh
-choco list rustdesk.install                                 # rustdesk.install 1.5.3
-Get-ScheduledTaskInfo -TaskName 'RustDesk Update (choco)'   # NextRunTime; LastTaskResult 0 after a run
+Get-Service RustDesk
 ```
 
-Leave RustDesk's own updater (the `allow-auto-update` option) off, so the installed version stays
-the one Chocolatey records. To restore a backup:
+See [the RustDesk update lane](rustdesk-updates.md).
+Leave RustDesk's own updater (the `allow-auto-update` option) off; Ansible owns the installed version.
+To restore a backup:
 
 ```pwsh
 Stop-Service RustDesk

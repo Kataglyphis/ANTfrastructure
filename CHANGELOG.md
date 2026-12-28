@@ -27,6 +27,12 @@
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.
 
+## 2026-12-27 — RustDesk updates follow GitHub through Ansible
+
+- Existing Linux `rustdesk` and `rustdesk-unattended-wayland` installations now select the newest stable matching `.deb` from GitHub during *Update the fleet*. The selector follows release pages, preserves the package variant and architecture, handles Debian version metadata without downgrades, and verifies the release asset's SHA-256 before `apt` installs it.
+- Existing Windows MSI installations follow the same release gate during *Update Windows*. Inventory establishes the stable protected pwsh 7 runtime as the shell and module interpreter before the play, `module_defaults` covers every `win_shell`, and the scheduled launcher uses that runtime instead of 5.1 or a moving MSIX path. The lane fails closed on installation or scheduled-task query errors, backs up nonempty service and found user configuration, refuses active or unverifiable sessions and a running Chocolatey update, and restores the legacy schedule after a failed lane. It installs the matching `.msi`, verifies the version and service after a bounded startup wait, and handles a requested reboot through a bounded disconnect-tolerant poll that requires a changed `LastBootUpTime`. The winget runner uses an explicit protected-shell transfer with SHA-256 verification. The manual installer uses `$PSHOME\pwsh.exe`; OpenSSH setup checks and persists the protected runtime.
+- `docs/rustdesk-updates.md` owns the configuration and safety rules. Thirty offline selection/wiring tests and six real-Ansible loopback reboot tests pass. All 12 playbooks parse; Ansible lint has only its four existing warnings, and Python lint/types, ShellCheck, documentation, and code-quality gates pass. The 55-recipe RustDesk mutation selection proved 47 here and delegated 8 PowerShell recipes because `pwsh` is unavailable, with none skipped. Downloaded ARM64 `.deb`, ARM64 `.msi`, and unattended x86_64 `.deb` assets matched their published digests; no fleet host was updated, no real `.deb` installation ran, and a real MSI/service installation and the protected runtime's live ACL/startup remain untested.
+
 ## 2026-12-27 — GStreamer's Windows build checks certificates again
 
 - `Build-GstreamerFromSource.ps1` no longer turns off git's certificate check for the whole build (register entry WM19). Other

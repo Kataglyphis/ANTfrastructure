@@ -1,0 +1,47 @@
+---
+# The active fact stays constant while a block's inherited conditions are re-evaluated.
+- name: Determine whether this trusted Windows reboot poll iteration may run
+  ansible.builtin.set_fact:
+    trusted_reboot_poll_active: >-
+      {{ not (trusted_reboot_poll_ok | bool)
+         and (trusted_reboot_poll_attempt | int < trusted_reboot_poll_limit | int) }}
+
+- name: Poll one trusted Windows boot time
+  when: trusted_reboot_poll_active | bool
+  block:
+    - name: Count the trusted Windows reboot poll attempt
+      ansible.builtin.set_fact:
+        trusted_reboot_poll_attempt: "{{ trusted_reboot_poll_attempt | int + 1 }}"
+
+    - name: Read the boot time during the trusted Windows reboot poll
+      ansible.windows.win_shell:
+        cmd: '(Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToFileTime()'
+        executable: "{{ rustdesk_pwsh_trusted_runtime }}"
+        no_profile: true
+      register: trusted_reboot_boot_after
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      vars:
+        ansible_pwsh_interpreter: "{{ rustdesk_pwsh_trusted_runtime }}"
+
+    - name: Normalize the polled trusted Windows boot time
+      ansible.builtin.set_fact:
+        trusted_reboot_boot_after_value: "{{ trusted_reboot_boot_after.stdout | default('', true) | trim }}"
+
+    - name: Require connectivity and a changed trusted Windows boot time
+      ansible.builtin.set_fact:
+        trusted_reboot_poll_ok: >-
+          {{ (trusted_reboot_boot_after.rc | default(-1) | int == 0)
+             and not (trusted_reboot_boot_after.failed | default(false) | bool)
+             and not (trusted_reboot_boot_after.unreachable | default(false) | bool)
+             and (trusted_reboot_boot_after_value | length > 0)
+             and (trusted_reboot_boot_after_value != trusted_reboot_boot_before_value) }}
+
+    - name: Wait between trusted Windows reboot polls
+      ansible.builtin.pause:
+        seconds: "{{ trusted_reboot_poll_delay | default(2) | int }}"
+      when:
+        - trusted_reboot_poll_delay | default(2) | int > 0
+        - not (trusted_reboot_poll_ok | bool)
+        - trusted_reboot_poll_attempt | int < trusted_reboot_poll_limit | int

@@ -1,0 +1,197 @@
+---
+# Update only an existing RustDesk Debian package; its maintainer scripts restart the service during upgrade.
+- name: Read RustDesk package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Identify the installed RustDesk Debian package
+  ansible.builtin.set_fact:
+    rustdesk_plain_installed: "{{ 'rustdesk' in (ansible_facts.packages | default({})) }}"
+    rustdesk_unattended_installed: "{{ 'rustdesk-unattended-wayland' in (ansible_facts.packages | default({})) }}"
+    rustdesk_installed_package: >-
+      {{ 'rustdesk-unattended-wayland'
+         if 'rustdesk-unattended-wayland' in (ansible_facts.packages | default({}))
+         else 'rustdesk' if 'rustdesk' in (ansible_facts.packages | default({}))
+         else '' }}
+
+- name: Refuse two conflicting RustDesk packages
+  ansible.builtin.fail:
+    msg: "Both rustdesk and rustdesk-unattended-wayland are installed; remove one before updating"
+  when:
+    - rustdesk_update | default(true) | bool
+    - rustdesk_plain_installed | bool
+    - rustdesk_unattended_installed | bool
+
+- name: Update the installed RustDesk Debian package
+  when:
+    - rustdesk_update | default(true) | bool
+    - rustdesk_installed_package | default('') | length > 0
+  block:
+    - name: Read the installed RustDesk version
+      ansible.builtin.set_fact:
+        rustdesk_installed_version: "{{ ansible_facts.packages[rustdesk_installed_package][0].version }}"
+        rustdesk_variant: "{{ 'unattended-wayland' if rustdesk_installed_package == 'rustdesk-unattended-wayland' else 'plain' }}"
+
+    - name: Initialize RustDesk release pagination
+      ansible.builtin.set_fact:
+        rustdesk_release_items: []
+        rustdesk_release_page_number: 1
+        rustdesk_release_more: true
+
+    - name: Fetch every RustDesk release page
+      ansible.builtin.include_tasks: fetch-rustdesk-releases.yml
+
+    - name: Refuse an incomplete RustDesk release list
+      ansible.builtin.assert:
+        that:
+          - not (rustdesk_release_more | bool)
+        fail_msg: "GitHub returned more RustDesk release pages than rustdesk_release_page_limit allows"
+
+    - name: Select the newest matching RustDesk installer
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python | default('python3') }}"
+          - "{{ playbook_dir }}/../scripts/rustdesk_release.py"
+          - --platform
+          - linux
+          - --arch
+          - "{{ ansible_facts.architecture }}"
+          - --variant
+          - "{{ rustdesk_variant }}"
+          - --installed-version
+          - "{{ rustdesk_installed_version }}"
+        stdin: "{{ rustdesk_release_items | to_json }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: rustdesk_selection
+
+    - name: Parse the RustDesk release selection
+      ansible.builtin.set_fact:
+        rustdesk_target: "{{ rustdesk_selection.stdout | from_json }}"
+
+    - name: Report the RustDesk version gate
+      ansible.builtin.debug:
+        msg: >-
+          RustDesk {{ rustdesk_installed_version }} -> {{ rustdesk_target.version }}
+          ({{ rustdesk_target.asset }});
+          {{ 'update' if rustdesk_target.update_needed else
+             'newer installed; no downgrade' if rustdesk_target.downgrade_blocked else 'current' }}
+
+    - name: Read RustDesk processes before an upgrade
+      ansible.builtin.command:
+        cmd: pgrep -a -x rustdesk
+      register: rustdesk_processes
+      changed_when: false
+      failed_when: rustdesk_processes.rc not in [0, 1]
+
+    - name: Detect an active RustDesk session
+      ansible.builtin.set_fact:
+        rustdesk_session_open: >-
+          {{ rustdesk_processes.stdout | regex_search('(^|\s)--cm(\s|-|$)') is not none }}
+
+    - name: Do not drop an active RustDesk session
+      ansible.builtin.fail:
+        msg: "RustDesk has an active --cm session; close it or set rustdesk_force=true for this run"
+      when:
+        - rustdesk_target.update_needed | bool
+        - not (rustdesk_force | default(false) | bool)
+        - rustdesk_session_open | bool
+
+    - name: Download and install RustDesk
+      when: rustdesk_target.update_needed | bool
+      block:
+        - name: Create a private RustDesk download directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: rustdesk-
+          register: rustdesk_tmp
+
+        - name: Download the verified RustDesk Debian package
+          ansible.builtin.get_url:
+            url: "{{ rustdesk_target.url }}"
+            dest: "{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}"
+            checksum: "sha256:{{ rustdesk_target.sha256 }}"
+            force: true
+            mode: "0600"
+            timeout: 300
+
+        - name: Read the downloaded RustDesk package checksum
+          ansible.builtin.stat:
+            path: "{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}"
+            checksum_algorithm: sha256
+          register: rustdesk_deb_download
+
+        - name: Verify the downloaded RustDesk package checksum
+          ansible.builtin.assert:
+            that:
+              - rustdesk_deb_download.stat.checksum == rustdesk_target.sha256
+            fail_msg: "The downloaded RustDesk package does not match GitHub's SHA-256 digest"
+
+        - name: Install the RustDesk Debian package with apt
+          ansible.builtin.apt:
+            deb: "{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}"
+            state: present
+
+        - name: Read the installed RustDesk version after the upgrade
+          ansible.builtin.command:
+            argv:
+              - dpkg-query
+              - -W
+              - "-f=${Version}"
+              - "{{ rustdesk_installed_package }}"
+          register: rustdesk_version_after
+          changed_when: false
+
+        - name: Compare the installed RustDesk package with the selected release
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python | default('python3') }}"
+              - "{{ playbook_dir }}/../scripts/rustdesk_release.py"
+              - --platform
+              - linux
+              - --arch
+              - "{{ ansible_facts.architecture }}"
+              - --variant
+              - "{{ rustdesk_variant }}"
+              - --installed-version
+              - "{{ rustdesk_version_after.stdout | trim }}"
+            stdin: "{{ rustdesk_release_items | to_json }}"
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          register: rustdesk_after_selection
+
+        - name: Parse the post-upgrade RustDesk comparison
+          ansible.builtin.set_fact:
+            rustdesk_after_selection_json: "{{ rustdesk_after_selection.stdout | from_json }}"
+
+        - name: Read the RustDesk service state after the upgrade
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - is-active
+              - rustdesk
+          register: rustdesk_service_after
+          changed_when: false
+          failed_when: false
+          until: >-
+            (rustdesk_service_after.rc | int == 0) and
+            (rustdesk_service_after.stdout | trim == 'active')
+          retries: 30
+          delay: 2
+
+        - name: Verify the RustDesk package version and service
+          ansible.builtin.assert:
+            that:
+              - rustdesk_after_selection_json.version == rustdesk_target.version
+              - rustdesk_after_selection_json.installed_matches | bool
+              - rustdesk_service_after.rc | int == 0
+              - rustdesk_service_after.stdout | trim == 'active'
+            fail_msg: "RustDesk {{ rustdesk_target.version }} did not install and start cleanly"
+      always:
+        - name: Remove the RustDesk download directory
+          ansible.builtin.file:
+            path: "{{ rustdesk_tmp.path | default('') }}"
+            state: absent
+          when: rustdesk_tmp is defined and rustdesk_tmp.path is defined

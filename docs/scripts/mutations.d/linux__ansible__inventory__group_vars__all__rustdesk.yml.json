@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rustdesk-windows.no-hardcoded-pwsh",
+  "target": "linux/ansible/inventory/group_vars/all/rustdesk.yml",
+  "find": "rustdesk_release_page_limit: 100",
+  "replace": "rustdesk_release_page_limit: 100\nrustdesk_pwsh_executable: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a versioned MSI PowerShell path must never become the default automation interpreter"
+ },
+ {
+  "id": "rustdesk-windows.trusted-runtime",
+  "target": "linux/ansible/inventory/group_vars/all/rustdesk.yml",
+  "find": "rustdesk_pwsh_trusted_runtime: 'C:\\Program Files\\ANTfrastructure Maintenance v2\\runtime\\pwsh.exe'",
+  "replace": "rustdesk_pwsh_trusted_runtime: 'pwsh'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the automation interpreter must be the canonical stable protected runtime, not a PATH candidate"
+ }
+]

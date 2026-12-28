@@ -85,9 +85,9 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 
 | Playbook | What it does |
 | --- | --- |
-| `playbooks/update.yml` | first pings every host and skips one that does not answer; then per host: apt safe-upgrade + autoremove, then (host_vars flags) container-stack update, nerdctl drift report, Garage, venv upgrade; reboot only when required |
+| `playbooks/update.yml` | pings hosts, then apt safe-upgrade + autoremove, [RustDesk](../../docs/rustdesk-updates.md) when installed, containers, Garage and venv; reboot only when required |
 | `playbooks/update-tasmota.yml` | weekly, the stock Tasmota ESP8266 plugs (`stock_tasmota_devices`): REAL gated updates — the version comparison is OURS (the native `Upgrade 1` re-flashes even at the same version, probed live); flash + wait + MQTT health only when the release differs (a plug that lost its broker host silently stops feeding HA — the `.128` lesson) |
-| `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
+| `playbooks/update-windows.yml` | weekly, win-1: Windows Update, winget/scoop and the [GitHub RustDesk MSI lane](../../docs/rustdesk-updates.md); reboot when pending |
 | `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
 | `playbooks/backup-github.yml` | daily, writes a set every 3 days: a whole copy of each non-archived GitHub repository of the hub's gh login, the newest 3 sets kept ([GitHub repositories on the NAS](#github-repositories-on-the-nas)) |

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rustdesk-windows.inventory-shell-scope",
+  "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
+  "find": "ansible_shell_executable: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
+  "replace": "ansible_shell_executable: 'pwsh'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the SSH shell must be established from the stable trusted runtime before the play"
+ },
+ {
+  "id": "rustdesk-windows.inventory-pwsh-scope",
+  "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
+  "find": "ansible_pwsh_interpreter: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
+  "replace": "ansible_pwsh_interpreter: 'powershell.exe'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "native modules must receive the trusted pwsh 7 interpreter at inventory scope"
+ }
+]

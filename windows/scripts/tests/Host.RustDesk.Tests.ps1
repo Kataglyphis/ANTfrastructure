@@ -83,7 +83,7 @@ Describe 'RustDesk session detection' {
     It 'sees an open session only in a connection manager process' {
         $idle = @('--service', '--server', '--tray') | ForEach-Object { [pscustomobject]@{ CommandLine = "`"C:\Program Files\RustDesk\RustDesk.exe`" $_" } }
         Assert-False (Test-RustDeskSessionOpen -Process $idle) 'service, server and tray run without a session'
-        Assert-False (Test-RustDeskSessionOpen -Process @([pscustomobject]@{ CommandLine = $null })) 'an unreadable command line is no session'
+        Assert-Throws { Test-RustDeskSessionOpen -Process @([pscustomobject]@{ CommandLine = $null }) } -MessagePattern 'command line'
         $open = $idle + [pscustomobject]@{ CommandLine = '"C:\Program Files\RustDesk\RustDesk.exe" --cm' }
         Assert-True (Test-RustDeskSessionOpen -Process $open)
         Assert-True (Test-RustDeskSessionOpen -Process @([pscustomobject]@{ CommandLine = 'RustDesk.exe --cm-no-ui' }))
@@ -91,15 +91,27 @@ Describe 'RustDesk session detection' {
 }
 
 Describe 'RustDesk config backup' {
-    It 'copies the directories that exist and names them' {
-        $dir = New-TestDir -Prefix 'rustdesk-bak-' -Files @{ 'service/RustDesk2.toml' = "[options]`ndirect-server = 'Y'" }
-        try {
-            $config = [pscustomobject]@{ Service = (Join-Path $dir 'service'); User = (Join-Path $dir 'absent') }
-            $destination = Join-Path $dir 'backup'
-            Assert-Equal 'service' ((Backup-RustDeskConfig -Destination $destination -ConfigDir $config) -join ',')
-            Assert-Match "direct-server = 'Y'" (Get-Content -LiteralPath (Join-Path $destination 'service/RustDesk2.toml') -Raw)
-            Assert-False (Test-Path -LiteralPath (Join-Path $destination 'user')) 'a missing source leaves no empty directory'
-        } finally { Remove-TestDir -Path $dir }
+    BeforeEach {
+        $dir = New-TestDir -Prefix 'rustdesk-bak-'
+        $config = [pscustomobject]@{ Service = (Join-Path $dir 'service'); User = (Join-Path $dir 'absent') }
+        $destination = Join-Path $dir 'backup'
+    }
+    AfterEach { Remove-TestDir -Path $dir }
+
+    It 'copies nonempty directories and names them' {
+        $null = New-Item -ItemType Directory -Path $config.Service
+        Set-Content -LiteralPath (Join-Path $config.Service 'RustDesk2.toml') -Value "[options]`ndirect-server = 'Y'"
+        Assert-Equal 'service' ((Backup-RustDeskConfig -Destination $destination -ConfigDir $config) -join ',')
+        Assert-Match "direct-server = 'Y'" (Get-Content -LiteralPath (Join-Path $destination 'service/RustDesk2.toml') -Raw)
+        Assert-False (Test-Path -LiteralPath (Join-Path $destination 'user')) 'a missing source leaves no empty directory'
+    }
+
+    It 'does not count an empty directory as a backup' {
+        $empty = Join-Path $dir 'empty'
+        $null = New-Item -ItemType Directory -Path $empty
+        $config.Service = $empty
+        Assert-Equal '' ((Backup-RustDeskConfig -Destination $destination -ConfigDir $config) -join ',')
+        Assert-False (Test-Path -LiteralPath (Join-Path $destination 'service')) 'an empty source leaves no backup label'
     }
 }
 

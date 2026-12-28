@@ -1,0 +1,50 @@
+[
+ {
+  "id": "rustdesk-release.stable-only",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "        if release.get(\"draft\", False) or release.get(\"prerelease\", False):\n            continue",
+  "replace": "        if release.get(\"draft\", False):\n            continue",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a nightly or prerelease must never become the fleet's stable RustDesk installer"
+ },
+ {
+  "id": "rustdesk-release.sha256-required",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "_SHA256_DIGEST = re.compile(r\"^sha256:([0-9a-f]{64})$\")",
+  "replace": "_SHA256_DIGEST = re.compile(r\"^sha256:(.*)$\")",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an installer without GitHub's SHA-256 digest must not be downloaded"
+ },
+ {
+  "id": "rustdesk-release.no-same-version-reinstall",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "        \"update_needed\": comparison < 0,",
+  "replace": "        \"update_needed\": comparison <= 0,",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an already current RustDesk must not be reinstalled every week"
+ },
+ {
+  "id": "rustdesk-release.exact-asset",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "        matches = [asset for asset in assets if isinstance(asset, dict) and asset.get(\"name\") == name]",
+  "replace": "        matches = [asset for asset in assets if isinstance(asset, dict)]",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the unattended Linux package and the requested architecture must not silently change"
+ },
+ {
+  "id": "rustdesk-release.epoch-guard",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "    if epoch:\n        return 1",
+  "replace": "    if False:\n        return 1",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a Debian epoch must prevent a cross-version downgrade"
+ },
+ {
+  "id": "rustdesk-release.suffix-guard",
+  "target": "linux/ansible/scripts/rustdesk_release.py",
+  "find": "        return 0 if not suffix or _PACKAGING_REVISION.fullmatch(suffix) else 1",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an unrecognized installed suffix must not count as the stable release"
+ }
+]

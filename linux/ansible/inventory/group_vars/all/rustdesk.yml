@@ -1,0 +1,10 @@
+---
+# The selector requires a matching asset and its GitHub SHA-256 digest, never a floating latest/download URL.
+rustdesk_releases_url: "https://api.github.com/repos/rustdesk/rustdesk/releases"
+rustdesk_releases_per_page: 100
+rustdesk_release_page_limit: 100
+# The protected maintenance runtime has a stable path and ACL-checked files, unlike versioned MSIX.
+rustdesk_pwsh_trusted_runtime: 'C:\Program Files\ANTfrastructure Maintenance v2\runtime\pwsh.exe'
+rustdesk_pwsh_trusted_pattern: >-
+  {{ '(?i)^(?:C:/Program Files/WindowsApps/Microsoft\.PowerShell_[^/]+/pwsh\.exe|'
+     ~ (rustdesk_pwsh_trusted_runtime | regex_replace('\\', '/') | regex_escape) ~ ')$' }}
