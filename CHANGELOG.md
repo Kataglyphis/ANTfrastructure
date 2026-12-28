@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — Four local patches are gone
+
+- vvdec builds without `--allow-shlib-undefined` (161) and `-Wno-error=unused-but-set-variable` (170). v3.3.0 gives the same library, byte for byte, on amd64, arm64 and riscv64. The `maybe-uninitialized` waiver (83) stays: riscv64 fails without it.
+- The arm64 OpenCV lane drops `/D_USE_MATH_DEFINES` (WN8). OpenCV 5.1.0 sets the define itself where it needs it: all modules but one file compiled for arm64 without ours, and that file fails the same way with it.
+- `Install-Cuda.ps1` no longer writes an `nv/target.h` stub (WH19). No header of the pinned CUDA and no source we checked includes it. `Assert-CudaHeaders` still requires the real `nv/target`.
+- Slang stays at 2026.23.1: naga 31.0.1 refuses the WGSL of 2026.24.2 in the same four OxidANT shaders as 30.0.2.
+
 ## 2026-12-28 — Three local patches go upstream
 
 - Filed: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).

@@ -176,25 +176,6 @@ Get-ChildItem -Path "$effectiveCudaRoot\bin" -ErrorAction SilentlyContinue | Sel
 $cudaIncludeDir = "$effectiveCudaRoot\include"
 Assert-CudaHeaders -IncludeDir $cudaIncludeDir
 
-# Assert-CudaHeaders requires extensionless nv/target first; this host-only alias covers sources including nv/target.h.
-$nvTargetLines = @(
-    '#pragma once',
-    '#define NV_IS_DEVICE 0',
-    '#define NV_IS_HOST 1',
-    '#define NV_IF_ELSE_TARGET(cond,t,f) f',
-    '#define NV_IF_TARGET(arch, ...) _NV_IF_TARGET_HOST(__VA_ARGS__)',
-    '#define _NV_IF_TARGET_HOST(device, ...) __VA_ARGS__',
-    '#define NV_PROVIDES_SM_70 0',
-    '#define NV_PROVIDES_SM_80 0',
-    '#define NV_PROVIDES_SM_90 0',
-    '#define NV_PROVIDES_SM_61 0'
-)
-$targetFile = Join-Path $cudaIncludeDir 'nv\target.h'
-if (-not (Test-Path $targetFile)) {
-    Set-Content -Path $targetFile -Value $nvTargetLines -Encoding ASCII
-    Write-Host "Created stub: $targetFile (host-only fallback)"
-}
-
 if ($TargetArch -ne 'amd64') {
     if ($TargetArch -ne 'arm64') { throw "Install-Cuda: no CUDA payload mapping for -TargetArch $TargetArch (amd64 and arm64 only)" }
     Write-Host 'Cross lane: staging the Windows-arm64 CUDA redist payload (lib\arm64, bin\arm64)...'
