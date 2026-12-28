@@ -3570,10 +3570,8 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
 ## A release that does not build twice
 
-- [ ] **CON377 — a release on `main` takes the packages of the green round on `develop`** [L, ★★★]. Owner decision 2026-12-28, for every
-      repository. Today `release.yml` runs every lane again on the commit that `develop` already built: 70 to 85 minutes in
-      OmniAccelerANT. A job first asks for a successful `[ci all]` round and a green `linux-x64` run of exactly this commit, and
-      the release job then downloads the uploads of those runs (`run-id:`). Without them, or with an expired upload, it builds as today.
-      To solve: `linux-x64` is its own run beside `on-request.yml`; the GPU receipts name a run and an attempt; an upload must
-      come from a push to `develop` of this repository, never from a pull request; nothing in a package may name the branch.
-      Then the nine consumers' `release.yml`. Done when a release of each publishes without a second build.
+- [ ] **CON377 — a release on `main` publishes the files of a finished candidate** [L, ★★★]. Owner decision 2026-12-28, for every
+      repository: never build the same commit twice. The hub's part is `release-finished.yml` and `candidate` in `release-publish.yml`
+      ([how](docs/release-build-once.md)). Open: each `release.yml` of OmniAccelerANT, OxidANT, OrchestrANT,
+      AccelerANTgine, BeschleunigerBallett, ANThology, DocumANTation, jotrockenmitlocken and ModelANT (its own `release-data-item.yml`).
+      Also open: a push to `main` still builds the docs site again. Done when a release of each publishes without a second build.

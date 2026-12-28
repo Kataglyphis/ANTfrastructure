@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — A release can publish what `develop` already built
+
+- A run of `release.yml` with `candidate=true` on `develop` finishes a release and keeps its files. The new reusable `release-finished.yml` publishes them on `main` for exactly that commit, so nothing is built twice. Without a candidate `main` builds as before. No consumer changes until its `release.yml` calls it ([Build once](docs/release-build-once.md)).
+
 ## 2026-12-29 — The lldb and x265 fixes are drafts upstream
 
 - Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), a draft without a description: LLVM wants that text from a person.

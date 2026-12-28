@@ -1,0 +1,58 @@
+[
+ {
+  "id": "release.candidate-same-commit",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "\"${SHA}|develop|workflow_dispatch|success|${REPO}\" ]",
+  "replace": "\"${head}|develop|workflow_dispatch|success|${REPO}\" ]",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "main would publish the files of another commit"
+ },
+ {
+  "id": "release.candidate-same-repository",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "success|${REPO}\" ]",
+  "replace": "success|${from}\" ]",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "a run from a fork could put its files into a release"
+ },
+ {
+  "id": "release.candidate-only-green",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "develop|workflow_dispatch|success|",
+  "replace": "develop|workflow_dispatch|${conclusion}|",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "a red candidate would be published"
+ },
+ {
+  "id": "release.candidate-only-main",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "if [ \"${REF}\" != refs/heads/main ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "a dry run on develop would skip its lanes"
+ },
+ {
+  "id": "release.candidate-newest-upload",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "[ \"${artifact}\" -gt \"${newest}\" ]",
+  "replace": "[ \"${artifact}\" -lt \"${newest}\" ]",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "after a rerun the files of the first attempt would ship"
+ },
+ {
+  "id": "release.candidate-named-upload",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "if [ \"${name}\" != \"${UPLOAD}\" ]; then continue; fi",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "another upload of the run would be published as the release"
+ },
+ {
+  "id": "release.candidate-read-failure",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "unreadable \"runs unreadable::the runs of",
+  "replace": ": \"runs unreadable::the runs of",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "a failed read would build everything again without a word"
+ }
+]

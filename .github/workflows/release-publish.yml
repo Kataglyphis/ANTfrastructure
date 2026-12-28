@@ -46,6 +46,12 @@ on:
         description: Check and collect, list the release's files in the run summary, tag and publish nothing.
         type: boolean
         default: false
+      candidate:
+        description: >-
+          Finish the release on develop but keep its files as an upload; main then publishes them with release-finished.yml
+          instead of building this commit again.
+        type: boolean
+        default: false
       runner:
         description: Runner label; pinned to an OS version, never a moving alias.
         type: string
@@ -85,12 +91,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           STAGE: ${{ inputs.stage }}
           DRY_RUN: ${{ inputs.dry-run }}
+          CANDIDATE: ${{ inputs.candidate }}
           RELEASE_NAME: ${{ inputs.name }}
           VERSION_FILE: ${{ inputs.version-file }}
           CHANGELOG: ${{ inputs.changelog }}
           NOTES_TEMPLATE: ${{ inputs.notes-template }}
         run: |
           [ "${STAGE}" = check ] || { echo "::error::stage is check or publish, not '${STAGE}'"; exit 1; }
+          if [ "${CANDIDATE}" = true ] && { [ "${DRY_RUN}" = true ] || [ "${GITHUB_REF}" != refs/heads/develop ]; }; then
+            echo "::error::a candidate is built on develop and is no dry run"; exit 1
+          fi
           if ! bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
               --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" \
               --notes-template "${NOTES_TEMPLATE}" --check; then
@@ -148,7 +158,7 @@ jobs:
             "${lone[@]}" --version "${version}" artifacts release
 
       - name: Dry run, what the release would carry
-        if: inputs.dry-run && !inputs.source-only
+        if: (inputs.dry-run || inputs.candidate) && !inputs.source-only
         run: |
           {
             echo "### Dry run: the release would carry these files"
@@ -159,7 +169,7 @@ jobs:
           ls -la release
 
       - name: Dry run, the notes the release would show
-        if: inputs.dry-run
+        if: inputs.dry-run || inputs.candidate
         env:
           RELEASE_NAME: ${{ inputs.name }}
           VERSION_FILE: ${{ inputs.version-file }}
@@ -175,9 +185,29 @@ jobs:
             --notes-template "${NOTES_TEMPLATE}" --notes-only "${files[@]}" > "${RUNNER_TEMP}/release-notes.md"
           { echo "### Dry run: the release would say"; cat "${RUNNER_TEMP}/release-notes.md"; } >> "$GITHUB_STEP_SUMMARY"
 
-      # Every push to main is a release; anywhere else only a dry run is.
+      # The notes go along, so a source-only candidate has an upload too.
+      - name: Lay out the candidate
+        if: inputs.candidate
+        env:
+          SOURCE_ONLY: ${{ inputs.source-only }}
+        run: |
+          set -euo pipefail
+          mkdir candidate
+          cp "${RUNNER_TEMP}/release-notes.md" candidate/release-notes.md
+          if [ "${SOURCE_ONLY}" != true ]; then mv release candidate/files; fi
+
+      - name: Keep the candidate for main
+        if: inputs.candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate-files
+          path: candidate
+          compression-level: 0
+          if-no-files-found: error
+
+      # Every push to main is a release; anywhere else only a dry run or a candidate is.
       - name: Tag v<version> and publish
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !inputs.dry-run && !inputs.candidate }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

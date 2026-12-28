@@ -1,0 +1,116 @@
+# Publishes on main the files that a candidate run of the same commit finished on develop. See docs/release-build-once.md#what-counts
+name: Release · publish a finished candidate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: The release title is "<name> <version>".
+        type: string
+        required: true
+      version-file:
+        description: pubspec.yaml, Cargo.toml, CMakeLists.txt or VERSION.txt, relative to the repository root.
+        type: string
+        required: true
+      changelog:
+        description: The file whose "## <version>" section becomes the release notes.
+        type: string
+        default: CHANGELOG.md
+      notes-template:
+        description: As in release-publish.yml.
+        type: string
+        default: ''
+      source-only:
+        description: As in release-publish.yml.
+        type: boolean
+        default: false
+    outputs:
+      run:
+        description: The candidate run whose files this run published; empty when the caller has to build.
+        value: ${{ jobs.find.outputs.run }}
+
+permissions: {}
+
+jobs:
+  find:
+    name: Look for a finished candidate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+      artifact: ${{ steps.find.outputs.artifact }}
+    steps:
+      - name: Get ANTfrastructure tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: antfrastructure-tools
+          sparse-checkout: linux/scripts/06-packaging/find-release-candidate.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Ask GitHub for a candidate of this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: bash antfrastructure-tools/linux/scripts/06-packaging/find-release-candidate.sh
+
+  publish:
+    name: Tag and publish the candidate's files
+    needs: find
+    if: github.ref == 'refs/heads/main' && needs.find.outputs.run != ''
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Get ANTfrastructure tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: antfrastructure-tools
+          fetch-depth: 1
+          sparse-checkout: linux/scripts
+          persist-credentials: false
+
+      - name: Download the candidate's files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.find.outputs.artifact }}
+          run-id: ${{ needs.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: candidate
+          digest-mismatch: error
+
+      - name: Tag v<version> and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_NAME: ${{ inputs.name }}
+          VERSION_FILE: ${{ inputs.version-file }}
+          CHANGELOG: ${{ inputs.changelog }}
+          NOTES_TEMPLATE: ${{ inputs.notes-template }}
+          SOURCE_ONLY: ${{ inputs.source-only }}
+        run: |
+          set -euo pipefail
+          files=(--assets candidate/files)
+          if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi
+          bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
+            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" \
+            --notes-template "${NOTES_TEMPLATE}" "${files[@]}"
