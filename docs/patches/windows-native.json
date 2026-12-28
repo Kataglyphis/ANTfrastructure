@@ -1146,8 +1146,8 @@
     }
    ]
   },
-  "retired_by": "SLANG_VERSION 2026.24.2 or later",
-  "next": "once shaders use the attribute, drop the binary edit only after clean shader compile and depth-pass runtime A/B",
+  "retired_by": "SLANG_VERSION 2026.24.2 in every image",
+  "next": "the shaders use the attribute; drop the binary edit together with 44",
   "evidence": [
    "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
   ]

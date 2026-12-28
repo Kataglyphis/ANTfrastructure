@@ -3483,8 +3483,9 @@ required proof; grouping does not authorize a shared deletion. Build without eac
 
 The release exists, so the bump is ours to make:
 
-- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. Held at 2026.23.1: naga refuses the new WGSL
-  ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). The shaders must use `[vk::invariant]` too.
+- [ ] **Slang's `Invariant` passes**: 44, WN45 [S, ★]. The pin is at 2026.24.2 and the shaders use `[vk::invariant]`
+  ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). Drop both passes once every image ships it, and
+  regenerate OxidANT's WGSL then.
 
 Waiting for a suitable pin and proof:
 
