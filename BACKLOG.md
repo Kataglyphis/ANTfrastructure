@@ -675,9 +675,6 @@ owner carries the breakage that costs.
          `Test-TargetArch.ps1` reads the client, because an x64 one would run there without a word.
       4. OrchestrANT: `flet_client` in `packaging/app.json`, the marker of the `app` extra, the notice's rows.
       Done when OrchestrANT's arm64 package reports `"window": "flet"` in its self-test and the window opens on a device.
-- [b] **CON379 — Flet on macOS and iOS** [L, ★]. Owner request 2026-12-29: name every platform without a client. Flet supports
-      both, and publishes `flet-macos.tar.gz`. The family has no image, no lane and no package for either. Android is CON321.
-      Blocked 2026-12-29: needs the owner's decision to ship for Apple, a macOS runner, and an Apple developer account to sign.
 - [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. Done for Linux x64 and arm64 and Windows x64 on 2026-12-29
       (#1176, OrchestrANT #108): the packages carry the client and their self-test reports `"window": "flet"`. The window
       was seen only on Linux x64, from the installed `.deb`. Windows arm64 is CON378. The plan was:
