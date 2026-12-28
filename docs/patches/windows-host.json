@@ -372,29 +372,6 @@
   ]
  },
  {
-  "id": "WH19",
-  "group": "windows-host-tools",
-  "lane": "windows",
-  "repo": "NVIDIA CUDA",
-  "change": "host-only `nv/target.h` stub when CUDA omits the header",
-  "paths": [
-   "windows/scripts/host/Install-Cuda.ps1::Assert-CudaHeaders",
-   "windows/scripts/host/Install-Cuda.ps1::if (-not (Test-Path $targetFile))"
-  ],
-  "class": "workaround",
-  "importance": "sources that include `nv/target.h` fail when the toolkit omits it",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "Assert-CudaHeaders requires extensionless nv/target before the optional nv/target.h alias; no pinned CUDA 13.5.1 build without the stub has run"
-  },
-  "retired_by": "n/a: closed source, no public tracker",
-  "next": "keep local; retain the fallback-order test, inspect pinned 13.5.1 headers and run an NVIDIA build without the stub before removal",
-  "evidence": [
-   "docs/upstream-windows-host.md#wh19"
-  ]
- },
- {
   "id": "WH17",
   "group": "windows-host-tools",
   "lane": "windows",

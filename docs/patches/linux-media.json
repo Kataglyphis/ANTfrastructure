@@ -172,59 +172,13 @@
      "upstream": "open"
     }
    ],
-   "note": "PR495 carries only -Wno-error=maybe-uninitialized; unused-but-set-variable is split to 170 and linker flags remain independent in 161"
+   "note": "#495 covers -Wno-error=maybe-uninitialized, the only waiver left"
   },
   "retired_by": "VVDEC_VERSION at the first release verified to contain the merged #495 maybe-uninitialized fix; effective-pin A/B required",
-  "next": "follow #495; keep this waiver until a containing effective VVDEC_VERSION, then drop only it after clean effective-pin riscv64 build + artifact + decode-runtime A/B; keep 170 and 161 independent",
+  "next": "follow #495; keep this waiver until a containing effective VVDEC_VERSION, then drop only it after clean effective-pin riscv64 build + artifact + decode-runtime A/B",
   "evidence": [
    "docs/upstream-patches-media.md#83-vvdec",
    "docs/windows-cross-failures.md#rvv-changed-what-the-optimizer-can-prove"
-  ]
- },
- {
-  "id": "170",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "fraunhoferhhi/vvdec",
-  "change": "GCC unused-but-set-variable diagnostic waived for vvdec",
-  "paths": [
-   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=unused-but-set-variable"
-  ],
-  "class": "policy",
-  "importance": "the waiver can hide genuine unused-value defects, while no effective-pin breakage without it is captured",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "local precautionary warning policy, not an asserted upstream defect; PR495 does not carry this flag; independent of 83 and 161"
-  },
-  "retired_by": "n/a: local precautionary warning policy; effective-pin A/B required before removal",
-  "next": "keep local; run clean effective-pin build + artifact + decode-runtime A/B with only this waiver removed; drop it only if green, otherwise capture the diagnostic and reclassify/file only for a reproduced upstream false positive; keep 83 and 161 independent",
-  "evidence": [
-   "docs/upstream-patches-media.md#170",
-   "docs/windows-cross-failures.md#rvv-changed-what-the-optimizer-can-prove"
-  ]
- },
- {
-  "id": "161",
-  "group": "linux-media",
-  "lane": "linux",
-  "repo": "fraunhoferhhi/vvdec",
-  "change": "undefined shared-library symbols allowed at link",
-  "paths": [
-   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::CMAKE_EXE_LINKER_FLAGS",
-   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::CMAKE_SHARED_LINKER_FLAGS"
-  ],
-  "class": "workaround",
-  "importance": "the reason is unproven and the flag can hide unresolved dependencies",
-  "status": {
-   "state": "not-filed",
-   "refs": [],
-   "note": "a local note claims upstream main linked on riscv64 without either flag, but no proving receipt or current-pin A/B exists; VVDEC_LIBRARY_ONLY is absent; PR64 is x86 SIMD-only"
-  },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "keep both flags until clean effective-pin riscv64 build + artifact + runtime A/B without them passes; otherwise capture the owning unresolved dependency and file; PR64 is not a carrying ref",
-  "evidence": [
-   "docs/upstream-patches-media.md#161"
   ]
  },
  {

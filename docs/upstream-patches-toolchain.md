@@ -183,7 +183,7 @@ because slangc could not emit the decoration. slang#15222 adds `[vk::invariant]`
 Drop the pass only after consumers use the attribute and clean shader compile plus naga/runtime validation A/B passes.
 
 The pin stays at 2026.23.1. 2026.24.2 passes a uniform block to a helper as `ptr<uniform, …>`, and
-naga 30.0.2 refuses that (`InvalidArgumentPointerSpace`) in four of OxidANT's shaders: `cloud_march`,
+naga 30.0.2 and 31.0.1 refuse that (`InvalidArgumentPointerSpace`) in four of OxidANT's shaders: `cloud_march`,
 `fog_volume`, `forward` and `traced`. Before the pin moves, emit these files with the new slangc and
 validate them with the naga in OxidANT's lock.
 
