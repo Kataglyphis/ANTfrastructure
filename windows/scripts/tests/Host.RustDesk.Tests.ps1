@@ -92,26 +92,26 @@ Describe 'RustDesk session detection' {
 
 Describe 'RustDesk config backup' {
     BeforeEach {
-        $dir = New-TestDir -Prefix 'rustdesk-bak-'
-        $config = [pscustomobject]@{ Service = (Join-Path $dir 'service'); User = (Join-Path $dir 'absent') }
-        $destination = Join-Path $dir 'backup'
+        $script:dir = New-TestDir -Prefix 'rustdesk-bak-'
+        $script:config = [pscustomobject]@{ Service = (Join-Path $script:dir 'service'); User = (Join-Path $script:dir 'absent') }
+        $script:destination = Join-Path $script:dir 'backup'
     }
-    AfterEach { Remove-TestDir -Path $dir }
+    AfterEach { Remove-TestDir -Path $script:dir }
 
     It 'copies nonempty directories and names them' {
-        $null = New-Item -ItemType Directory -Path $config.Service
-        Set-Content -LiteralPath (Join-Path $config.Service 'RustDesk2.toml') -Value "[options]`ndirect-server = 'Y'"
-        Assert-Equal 'service' ((Backup-RustDeskConfig -Destination $destination -ConfigDir $config) -join ',')
-        Assert-Match "direct-server = 'Y'" (Get-Content -LiteralPath (Join-Path $destination 'service/RustDesk2.toml') -Raw)
-        Assert-False (Test-Path -LiteralPath (Join-Path $destination 'user')) 'a missing source leaves no empty directory'
+        $null = New-Item -ItemType Directory -Path $script:config.Service
+        Set-Content -LiteralPath (Join-Path $script:config.Service 'RustDesk2.toml') -Value "[options]`ndirect-server = 'Y'"
+        Assert-Equal 'service' ((Backup-RustDeskConfig -Destination $script:destination -ConfigDir $script:config) -join ',')
+        Assert-Match "direct-server = 'Y'" (Get-Content -LiteralPath (Join-Path $script:destination 'service/RustDesk2.toml') -Raw)
+        Assert-False (Test-Path -LiteralPath (Join-Path $script:destination 'user')) 'a missing source leaves no empty directory'
     }
 
     It 'does not count an empty directory as a backup' {
-        $empty = Join-Path $dir 'empty'
+        $empty = Join-Path $script:dir 'empty'
         $null = New-Item -ItemType Directory -Path $empty
-        $config.Service = $empty
-        Assert-Equal '' ((Backup-RustDeskConfig -Destination $destination -ConfigDir $config) -join ',')
-        Assert-False (Test-Path -LiteralPath (Join-Path $destination 'service')) 'an empty source leaves no backup label'
+        $script:config.Service = $empty
+        Assert-Equal '' ((Backup-RustDeskConfig -Destination $script:destination -ConfigDir $script:config) -join ',')
+        Assert-False (Test-Path -LiteralPath (Join-Path $script:destination 'service')) 'an empty source leaves no backup label'
     }
 }
 
