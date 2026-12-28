@@ -292,14 +292,14 @@
    "linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python"
   ],
   "class": "workaround",
-  "importance": "the image selects Python 3.15.3 while v5.5.0 declares >=3.10,<3.14; runtime compatibility is unproven",
+  "importance": "pip refuses to build the wheel: v5.5.0 declares >=3.10,<3.14 and the image has Python 3.15",
   "status": {
    "state": "wont-file",
    "refs": [],
    "note": "local interpreter-support choice; topic 19851 and PR 26 are unrelated and carry no fix"
   },
-  "retired_by": "HAILORT_VERSION at a release allowing Python 3.15; removal still requires clean pinned A/B",
-  "next": "keep local; make no post; after record 168 pins backends, require clean pinned Python 3.15.3 build + wheel/ELF artifact + amd64/arm64 import/runtime A/B before narrowing",
+  "retired_by": "HAILORT_VERSION at a release allowing Python 3.15",
+  "next": "keep local; make no post; the module imports on amd64 with 3.15, arm64 is unchecked",
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas"
   ]
@@ -320,40 +320,12 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "local offline/cache policy; pybind11 and TAPPAS are split to 157-159 and backend pins to 168"
+   "note": "local offline/cache policy; TAPPAS is split to 158 and 159 and backend pins to 168"
   },
   "retired_by": "n/a: local offline and cache layout",
   "next": "keep local; file only a separately reproduced upstream defect",
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas"
-  ]
- },
- {
-  "id": "157",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "hailo-ai/hailort",
-  "change": "pyhailort receives an explicit pybind11 CMake package",
-  "paths": [
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR",
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11 --cmakedir"
-  ],
-  "class": "workaround",
-  "importance": "our native --no-build-isolation flow installs pybind11 in site-packages, which find_package() does not search; without-dir necessity is unproven",
-  "status": {
-   "state": "wont-file",
-   "refs": [
-    {
-     "ref": "pybind/pybind11#3445",
-     "upstream": "closed"
-    }
-   ],
-   "note": "local layout; v5.5.0 requires pybind11 CONFIG; no silent-stub fallback shown; pybind11#3445 related cross-repo prior art only; records 72 and 168 stay independent"
-  },
-  "retired_by": "n/a: native --no-build-isolation layout; removal requires clean effective-pin build+artifact+runtime A/B",
-  "next": "keep local; after record 168 pins backends, require clean effective-pin build+artifact+runtime A/B changing only pybind11_DIR, with cross control, before removal",
-  "evidence": [
-   "docs/upstream-patches-ml-evidence.md#157"
   ]
  },
  {
@@ -419,10 +391,10 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "local supply-chain action, not an upstream filing; canonical PY_PYBIND11_VERSION=3.1.0 conflicts with the script's <3 and Python 3.15.3 build/import is unproven"
+   "note": "local supply-chain action, not an upstream filing; canonical PY_PYBIND11_VERSION=3.1.0 conflicts with the script's <3"
   },
   "retired_by": "n/a: owner/Renovate pin decision required",
-  "next": "owner chooses compatible hashed pins through the dependency process, then runs a clean Python 3.15 wheel build/import; do not hand-pick versions",
+  "next": "owner chooses compatible pins through the dependency process; the 2.13.6 and 1.2.1 that pip picks now build and import on Python 3.15.2",
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#168",
    "docs/hailo-support.md#pyhailort"
