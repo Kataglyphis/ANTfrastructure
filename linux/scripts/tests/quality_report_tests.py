@@ -73,6 +73,15 @@ def run(root: Path, hub: Path, *extra: str) -> tuple[int, str]:
     return rc, out.getvalue()
 
 
+def probe(root: Path, hub: Path, name: str = "ci-artifacts") -> tuple[int, str, str]:
+    """A capability query in-process; (exit status, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = quality_report.main(["--root", str(root), "--hub", str(hub), "--offline",
+                                  "--print-capability", name])
+    return rc, out.getvalue(), err.getvalue()
+
+
 def metric(name: str, value: float, better: str = LOWER,
            members: list[str] | None = None) -> Metric:
     return Metric(name, value, "n", better, CODE, "fixture", members=members)
@@ -144,6 +153,144 @@ class NamedPatterns(unittest.TestCase):
                 row_pattern(row)
 
 
+class Capabilities(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="quality-capability-"))
+        self.hub = repo(self.tmp, "hub", {"tools/hub.sh": "hub_only() {\n  echo hub\n}\n"})
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def assertProbe(self, root: Path, status: int, out: str, name: str = "ci-artifacts") -> str:
+        rc, stdout, stderr = probe(root, self.hub, name)
+        self.assertEqual((rc, stdout), (status, out), stderr)
+        self.assertFalse((root / "logs").exists(), "a capability query must not create report output")
+        return stderr
+
+    def test_ci_artifacts_uses_only_remote_artifact_rows(self) -> None:
+        missing = repo(self.tmp, "missing", {"tools/a.sh": "a() {\n  :\n}\n"})
+        self.assertProbe(missing, 1, "false\n")
+
+        local = repo(self.tmp, "local", {"quality-report.toml": '''[[output]]
+name = "benchmark"
+path = "out/bench.json"
+artifact = "bench-history"
+
+[[artifact]]
+name = "local"
+kind = "junit"
+path = "out/local.xml"
+
+[perf]
+baseline = "baseline.json"
+
+[[metric]]
+name = "pattern"
+kind = "pattern"
+path = "*.py"
+pattern = "x"
+'''})
+        self.assertProbe(local, 1, "false\n")
+
+        remote = repo(self.tmp, "remote", {"quality-report.toml": '''[[artifact]]
+name = "remote"
+kind = "junit"
+path = "out/remote.xml"
+artifact = "test-reports-*"
+'''})
+        self.assertProbe(remote, 0, "true\n")
+
+    def test_capability_rejects_bad_configuration_and_unknown_names(self) -> None:
+        malformed = repo(self.tmp, "malformed", {"quality-report.toml": "[artifact\n"})
+        self.assertIn("malformed", self.assertProbe(malformed, 2, ""))
+
+        schema = repo(self.tmp, "schema", {"quality-report.toml": "schema_version = 2\n"})
+        self.assertIn("schema_version", self.assertProbe(schema, 2, ""))
+
+        row = repo(self.tmp, "row", {"quality-report.toml": '[[artifact]]\nname = "broken"\n'})
+        self.assertIn("needs a path", self.assertProbe(row, 2, ""))
+
+        unknown = repo(self.tmp, "unknown", {"tools/a.sh": "a() {\n  :\n}\n"})
+        self.assertIn("unknown capability", self.assertProbe(unknown, 2, "", "other"))
+
+    def test_capability_rejects_wrong_typed_artifact_fields(self) -> None:
+        for field in ("artifact", "workflow"):
+            with self.subTest(field=field):
+                root = repo(self.tmp, f"wrong-{field}", {"quality-report.toml":
+                    '[[artifact]]\nname = "broken"\nkind = "junit"\npath = "out.xml"\n'
+                    f'{field} = 1\n'})
+                self.assertIn(field, self.assertProbe(root, 2, ""))
+
+    def test_capability_rejects_missing_non_string_and_unknown_kinds(self) -> None:
+        declarations = (("missing", ""), ("non-string", "kind = 1\n"),
+                        ("unknown", 'kind = "bogus"\n'))
+        for label, declaration in declarations:
+            with self.subTest(kind=label):
+                root = repo(self.tmp, f"kind-{label}", {"quality-report.toml":
+                    '[[artifact]]\nname = "broken"\npath = "out.xml"\n'
+                    f'{declaration}artifact = "reports"\n'})
+                self.assertIn("kind", self.assertProbe(root, 2, ""))
+
+    def test_capability_rejects_non_integer_schema_versions(self) -> None:
+        for label, value in (("boolean", "true"), ("float", "1.0")):
+            with self.subTest(schema=label):
+                root = repo(self.tmp, f"schema-{label}",
+                            {"quality-report.toml": f"schema_version = {value}\n"})
+                self.assertIn("schema_version", self.assertProbe(root, 2, ""))
+
+    def test_capability_rejects_invalid_utf8_without_a_traceback(self) -> None:
+        root = repo(self.tmp, "invalid-utf8", {"quality-report.toml": "schema_version = 1\n"})
+        (root / "quality-report.toml").write_bytes(b"\xff\xfe\x00")
+        stderr = self.assertProbe(root, 2, "")
+        self.assertIn("malformed", stderr)
+        self.assertNotIn("Traceback", stderr)
+
+    def test_capability_rejects_toml_parser_resource_errors(self) -> None:
+        cases = (
+            ("huge-integer", "schema_version = " + "9" * 5000 + "\n"),
+            ("deep-inline-table", "a = " + "{a=" * 600 + "0" + "}" * 600 + "\n"),
+        )
+        for label, text in cases:
+            with self.subTest(parser=label):
+                root = repo(self.tmp, label, {"quality-report.toml": text})
+                stderr = self.assertProbe(root, 2, "")
+                self.assertIn("malformed", stderr)
+                self.assertNotIn("Traceback", stderr)
+
+    def test_capability_rejects_invalid_reader_options(self) -> None:
+        cases = (
+            ("coverage-format", "format", 'kind = "coverage"\nformat = "bogus"\n'),
+            ("coverage-format-type", "format", 'kind = "coverage"\nformat = 1\n'),
+            ("mutation-selected", "selected", 'kind = "mutation"\nselected = "["\n'),
+            ("mutation-caught", "caught", 'kind = "mutation"\ncaught = "["\n'),
+            ("count-pattern", "pattern", 'kind = "count"\npattern = "["\n'),
+            ("count-overflow", "pattern", 'kind = "count"\npattern = "a{4294967296}"\n'),
+            ("count-recursion", "pattern", 'kind = "count"\npattern = "' + "(" * 2000 + "a" + ")" * 2000 + '"\n'),
+            ("count-location", "location", 'kind = "count"\nlocation = "["\n'),
+            ("count-pattern-type", "pattern", 'kind = "count"\npattern = 1\n'),
+            ("count-unit-type", "unit", 'kind = "count"\nunit = 1\n'),
+        )
+        for label, key, declaration in cases:
+            with self.subTest(option=label):
+                root = repo(self.tmp, label, {"quality-report.toml":
+                    '[[artifact]]\nname = "broken"\npath = "out.xml"\nartifact = "reports"\n'
+                    f'{declaration}'})
+                self.assertIn(key, self.assertProbe(root, 2, ""))
+
+    def test_capability_rejects_blank_identity_fields(self) -> None:
+        cases = (
+            ("artifact-empty", "artifact", 'name = "broken"\nkind = "junit"\npath = "out.xml"\nartifact = ""\n'),
+            ("artifact-blank", "artifact", 'name = "broken"\nkind = "junit"\npath = "out.xml"\nartifact = "   "\n'),
+            ("workflow-empty", "workflow", 'name = "broken"\nkind = "junit"\npath = "out.xml"\nartifact = "reports"\nworkflow = ""\n'),
+            ("name-empty", "name", 'name = ""\nkind = "junit"\npath = "out.xml"\nartifact = "reports"\n'),
+            ("path-empty", "path", 'name = "broken"\nkind = "junit"\npath = ""\nartifact = "reports"\n'),
+        )
+        for label, key, fields in cases:
+            with self.subTest(field=label):
+                root = repo(self.tmp, label, {"quality-report.toml": f'[[artifact]]\n{fields}'})
+                self.assertIn(key, self.assertProbe(root, 2, ""))
+
+
 class Checkouts(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="quality-report-"))
@@ -159,6 +306,26 @@ class Checkouts(unittest.TestCase):
     def measured(self, root: Path) -> dict[str, dict[str, object]]:
         doc = json.loads((root / "logs/code-quality/measurements.json").read_text())
         return doc["metrics"]
+
+    def test_invalid_reader_options_are_incomplete_before_lookup(self) -> None:
+        coverage = repo(self.tmp, "invalid-coverage", {"quality-report.toml":
+            '[[artifact]]\nname = "broken"\nkind = "coverage"\npath = "missing.xml"\n'
+            'artifact = "reports"\nformat = "bogus"\n'})
+        rc, out = run(coverage, self.hub)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("verdict=incomplete", out)
+        self.assertIn("unknown coverage format", out)
+
+        count = repo(self.tmp, "invalid-count", {
+            "quality-report.toml":
+                '[[artifact]]\nname = "broken"\nkind = "count"\npath = "out.txt"\n'
+                'artifact = "reports"\npattern = "["\n',
+            "out.txt": "x\n"})
+        rc, out = run(count, self.hub)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("verdict=incomplete", out)
+        self.assertIn("invalid pattern regex", out)
+        self.assertNotIn("Traceback", out)
 
     def test_added_duplicate_regresses_and_queues(self) -> None:
         root = repo(self.tmp, "c", {"tools/a.sh": BLOCK})

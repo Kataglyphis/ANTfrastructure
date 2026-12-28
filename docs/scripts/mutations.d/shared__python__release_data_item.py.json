@@ -1,0 +1,210 @@
+[
+ {
+  "id": "release.data-item-checksum-independent",
+  "target": "shared/python/release_data_item.py",
+  "find": "if file.name != \"SHA256SUMS\" and hash_file(file) != rows[file.name]:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_every_detector_file_is_independently_hashed",
+  "why": "Every payload byte needs an independent hash check, not just a parsed row."
+ },
+ {
+  "id": "release.data-item-checkpoint-pin",
+  "target": "shared/python/release_data_item.py",
+  "find": "if hash_file(by_name[checkpoint[\"file\"]]) != checkpoint[\"sha256\"]:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_checkpoint_hash_is_independent_of_checksum_rows",
+  "why": "A detector checkpoint must match its upstream pin even after checksums are refreshed."
+ },
+ {
+  "id": "release.data-item-metadata-copies",
+  "target": "shared/python/release_data_item.py",
+  "find": "if not matches_bytes(payload / name, expected):",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_all_metadata_copies_are_byte_identical",
+  "why": "Released metadata and license texts must equal the requested revision blobs."
+ },
+ {
+  "id": "release.data-item-archive-special",
+  "target": "shared/python/release_data_item.py",
+  "find": "if entry.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py ContractTest.test_contract_rejects_traversal_absolute_paths_and_special_entries",
+  "why": "Archive links and special entries cannot become extraction paths."
+ },
+ {
+  "id": "release.data-item-asset-credit",
+  "target": "shared/python/release_data_item.py",
+  "find": "if values != [item.spec[credit]]:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_attribution_must_be_present_with_exact_credit",
+  "why": "The archive credit must match the asset metadata."
+ },
+ {
+  "id": "release.data-item-asset-license-bytes",
+  "target": "shared/python/release_data_item.py",
+  "find": "if not _member_matches(archive, members[name], expected):",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_optional_license_files_must_be_preserved_byte_for_byte",
+  "why": "Optional license texts must equal their revision blobs byte for byte."
+ },
+ {
+  "id": "release.data-item-existing-draft",
+  "target": "shared/python/release_data_item.py",
+  "find": "if release.get(\"tag_name\") != item.tag or release.get(\"draft\") is not False:",
+  "replace": "if release.get(\"tag_name\") != item.tag:",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_draft_wrong_identity_and_wrong_revision_fail_without_writes",
+  "why": "A draft is not an immutable published release and cannot be repaired in place."
+ },
+ {
+  "id": "release.data-item-absence-recheck",
+  "target": "shared/python/release_data_item.py",
+  "find": "raced = find_release(repo, item.tag)",
+  "replace": "raced = None",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_absence_recheck_verifies_a_racing_existing_release_without_create",
+  "why": "A release appearing before creation must be verified, never overwritten."
+ },
+ {
+  "id": "release.data-item-create-verify-tag",
+  "target": "shared/python/release_data_item.py",
+  "find": "\"--repo\", repo, \"--verify-tag\", \"--target\", item.revision,",
+  "replace": "\"--repo\", repo, \"--target\", item.revision,",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_publish_rechecks_then_uses_exact_sorted_create_flags",
+  "why": "Creation retains gh's tag existence check and explicit target; separate peels bind the revision before and after."
+ },
+ {
+  "id": "release.data-item-post-publish-verify",
+  "target": "shared/python/release_data_item.py",
+  "find": "    verify_existing(repo, prepared)\n    return True",
+  "replace": "    return True",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_post_publish_verification_detects_tampering_without_repair",
+  "why": "Creation is not success until the published release passes full verification."
+ },
+ {
+  "id": "release.data-item-published-bytes",
+  "target": "shared/python/release_data_item.py",
+  "find": "if not same_bytes(local, remote[local.name]):",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_published_byte_comparison_is_independent_of_full_validation",
+  "why": "Matching asset names cannot hide different published bytes."
+ },
+ {
+  "id": "release.data-item-notes-limit",
+  "target": "shared/python/release_data_item.py",
+  "find": "if len(notes) > MAX_NOTES_CHARACTERS:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item.py NotesLimitTest.test_one_more_character_fails_before_any_github_call",
+  "why": "Oversized notes must fail before any GitHub call."
+ },
+ {
+  "id": "release.data-item-checksum-name-reserved",
+  "target": "shared/python/release_data_item.py",
+  "find": "if name_key(\"SHA256SUMS\") in {name_key(name) for name in names}:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_metadata_cannot_reserve_the_checksum_filename",
+  "why": "Metadata cannot turn the checksum manifest into a payload file."
+ },
+ {
+  "id": "release.data-item-isolated-import",
+  "target": "shared/python/release_data_item.py",
+  "find": "helpers = common.helpers",
+  "replace": "helpers = __import__(\"attach_release_assets\")",
+  "test": "python3 -I shared/python/release_data_item.py --help",
+  "why": "The actual isolated script must load its sibling helper without PYTHONPATH."
+ },
+ {
+  "id": "release.data-item-snapshot-paths",
+  "target": "shared/python/release_data_item.py",
+  "find": "    return Prepared(item, prepared.files, prepared.checksums, prepared.notes, snapshot, temporary)",
+  "replace": "    return original",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_original_mutation_after_prepare_cannot_change_uploaded_bytes",
+  "why": "Only immutable snapshot paths may reach creation after the original payload changes."
+ },
+ {
+  "id": "release.data-item-snapshot-revalidate",
+  "target": "shared/python/release_data_item.py",
+  "find": "    if names != expected or current.checksums != prepared.checksums or current.notes != prepared.notes:",
+  "replace": "    if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_snapshot_mutation_fails_before_any_online_work",
+  "why": "A consistent but changed snapshot must still fail against the prepared candidate."
+ },
+ {
+  "id": "release.data-item-downloaded-revalidation",
+  "target": "shared/python/release_data_item.py",
+  "find": "        candidate = _validate_payload(item, downloaded)",
+  "replace": "        candidate = prepared",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_downloaded_payload_is_revalidated_not_only_byte_compared",
+  "why": "Downloaded bytes must independently pass the full payload layer."
+ },
+ {
+  "id": "release.data-item-create-error-recheck",
+  "target": "shared/python/release_data_item.py",
+  "find": "    creation = _github_failure(\"GitHub release creation\", error)\n    try:\n        release = find_release(repo, prepared.item.tag)",
+  "replace": "    creation = _github_failure(\"GitHub release creation\", error)\n    try:\n        release = None",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_complete_after_create_error_still_fails_then_rerun_verifies",
+  "why": "Every create error needs a read-only recheck, even when publication completed."
+ },
+ {
+  "id": "release.data-item-final-tag-order",
+  "target": "shared/python/release_data_item.py",
+  "find": "        _remote_tag(repo, item.tag, item.revision)\n        try:\n            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "replace": "        try:\n            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_publish_rechecks_then_uses_exact_sorted_create_flags",
+  "why": "The final absence recheck must be followed by an immediate tag peel before creation."
+ },
+ {
+  "id": "release.data-item-contract-revision",
+  "target": "shared/python/release_data_item.py",
+  "find": "            if not _member_matches(archive, members[name], content):",
+  "replace": "            if False:",
+  "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_non_declared_contract_byte_cannot_differ_from_revision",
+  "why": "Even non-declared contract bytes must match the requested revision."
+ },
+ {
+  "id": "release.data-item-archive-parent-collision",
+  "target": "shared/python/release_data_item.py",
+  "find": "            if parent is not None and not parent.isdir():",
+  "replace": "            if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_unicode_normalization_and_casefold_archive_collisions_are_rejected",
+  "why": "A regular file cannot collide with a normalized parent directory."
+ },
+ {
+  "id": "release.data-item-checksum-control-separators",
+  "target": "shared/python/release_data_item.py",
+  "find": "    controls = any((byte < 32 and byte != 10) or byte == 127 for byte in raw)\n    if not raw.endswith(b\"\\n\") or controls:\n        raise ReleaseError(\"SHA256SUMS must use only literal LF separators and no other ASCII controls\")\n    try:\n        text = raw.decode(\"ascii\")\n    except UnicodeDecodeError as error:\n        raise ReleaseError(\"SHA256SUMS must be ASCII\") from error\n    rows: dict[str, str] = {}\n    seen: set[str] = set()\n    for line in text[:-1].split(\"\\n\"):\n",
+  "replace": "    controls = False\n    if not raw.endswith(b\"\\n\") or controls:\n        raise ReleaseError(\"SHA256SUMS must use only literal LF separators and no other ASCII controls\")\n    try:\n        text = raw.decode(\"ascii\")\n    except UnicodeDecodeError as error:\n        raise ReleaseError(\"SHA256SUMS must be ASCII\") from error\n    rows: dict[str, str] = {}\n    seen: set[str] = set()\n    for line in text.splitlines():\n",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py PayloadTest.test_checksum_rows_are_strict_and_complete",
+  "why": "Checksum rows must not regain splitlines or non-LF ASCII control separators."
+ },
+ {
+  "id": "release.data-item-head-no-replace",
+  "target": "shared/python/release_data_item.py",
+  "find": "        [\"git\", \"--no-replace-objects\", \"-C\", str(root), \"rev-parse\", \"--verify\", \"HEAD^{commit}\"],",
+  "replace": "        [\"git\", \"-C\", str(root), \"rev-parse\", \"--verify\", \"HEAD^{commit}\"],",
+  "test": "python3 shared/python/tests/test_release_data_item.py CheckedHeadTest.test_head_command_and_comparison",
+  "why": "HEAD resolution must ignore replacement refs just like every revision-source query."
+ },
+ {
+  "id": "release.data-item-explicit-cleanup",
+  "target": "shared/python/release_data_item.py",
+  "find": "        else:\n            try:\n                prepared.close()\n            except OSError as error:\n                raise ReleaseError(f\"snapshot cleanup failed: {error}\") from error",
+  "replace": "        else:\n            pass",
+  "test": "python3 shared/python/tests/test_release_data_item.py OfflineCliTest.test_cleanup_failure_changes_every_payload_mode_to_failure",
+  "why": "Every payload mode must close its snapshot explicitly and fail when cleanup fails."
+ },
+ {
+  "id": "release.data-item-final-snapshot-check",
+  "target": "shared/python/release_data_item.py",
+  "find": "            revalidate_snapshot(prepared)\n            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "replace": "            subprocess.run(command, check=True, capture_output=True, text=True)",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_mutation_after_final_tag_is_caught_before_create",
+  "why": "The last full snapshot check must occur after the tag peel and immediately before create."
+ },
+ {
+  "id": "release.data-item-common-registered",
+  "target": "shared/python/release_data_item.py",
+  "find": "    sys.modules[spec.name] = module\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_release_data_item.py ModuleLoadingTest.test_common_module_is_registered",
+  "why": "Python 3.14 dataclasses crash in a module that sys.modules does not hold, so no release could be finalized."
+ }
+]

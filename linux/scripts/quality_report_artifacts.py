@@ -61,25 +61,68 @@ class Reading:
     members: list[str] | None = None
 
 
+def _row_name(row: dict[str, object]) -> str:
+    """The required non-empty name of one artifact row."""
+    name = row.get("name")
+    if not isinstance(name, str):
+        raise TypeError("every [[artifact]] needs a string name")
+    if not name.strip():
+        raise ValueError("every [[artifact]] needs a non-empty name")
+    return name
+
+
+def _row_paths(row: dict[str, object], name: str) -> tuple[str, ...]:
+    """The required non-empty path glob or globs of one artifact row."""
+    paths = row.get("path")
+    paths = [paths] if isinstance(paths, str) else paths
+    if (not isinstance(paths, list) or not paths
+            or not all(isinstance(path, str) and path.strip() for path in paths)):
+        raise ValueError(f"[[artifact]] {name} needs a path glob or a list of them")
+    return tuple(paths)
+
+
+def _row_kind(row: dict[str, object], name: str) -> str:
+    """The required, known reader kind of one artifact row."""
+    kind = row.get("kind")
+    if not isinstance(kind, str):
+        raise TypeError(f"[[artifact]] {name} needs a string kind")
+    if kind not in SHAPES:
+        raise ValueError(f"unknown artifact kind {kind!r}")
+    return kind
+
+
+def _optional_string(row: dict[str, object], name: str, key: str) -> str | None:
+    """An optional non-empty string, without coercion of malformed values."""
+    value = row.get(key)
+    if value is not None and not isinstance(value, str):
+        raise TypeError(f"[[artifact]] {name} {key} must be a string")
+    if isinstance(value, str) and not value.strip():
+        raise ValueError(f"[[artifact]] {name} {key} must not be empty")
+    return value
+
+
+def _source_from_row(row: object) -> Source:
+    """Validate and construct one row before any capability short-circuit or lookup."""
+    if not isinstance(row, dict):
+        raise TypeError("every [[artifact]] needs a string name")
+    name = _row_name(row)
+    paths = _row_paths(row, name)
+    kind = _row_kind(row, name)
+    artifact = _optional_string(row, name, "artifact")
+    workflow = _optional_string(row, name, "workflow")
+    source = Source(name, kind, paths, artifact, workflow,
+                    {key: value for key, value in row.items()
+                     if key not in ("name", "kind", "path", "artifact", "workflow")})
+    _validate_source(source)
+    return source
+
+
 def sources(config: dict[str, object]) -> list[Source]:
-    """The declared artifact rows; a malformed row raises ValueError."""
+    """The declared artifact rows; a malformed row raises TypeError or ValueError."""
     rows = config.get("artifact", [])
     if not isinstance(rows, list):
         raise TypeError("[[artifact]] must be an array of tables")
-    found = []
-    for row in rows:
-        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
-            raise TypeError("every [[artifact]] needs a string name")
-        paths = row.get("path")
-        paths = [paths] if isinstance(paths, str) else paths
-        if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
-            raise ValueError(f"[[artifact]] {row['name']} needs a path glob or a list of them")
-        found.append(Source(str(row["name"]), str(row.get("kind", "")), tuple(paths),
-                            row.get("artifact") if isinstance(row.get("artifact"), str) else None,
-                            row.get("workflow") if isinstance(row.get("workflow"), str) else None,
-                            {k: v for k, v in row.items()
-                             if k not in ("name", "kind", "path", "artifact", "workflow")}))
-    return found
+    return [_source_from_row(row) for row in rows]
 
 
 def matches(base: str, patterns: tuple[str, ...], anywhere: bool) -> list[str]:
@@ -196,9 +239,7 @@ COVERAGE_READERS: dict[str, Callable[[str], tuple[float | None, float | None]]] 
 
 def read_coverage(source: Source, files: list[str], _root: str) -> list[Reading]:
     """Line and branch coverage of one leg; several files average by their own ratios."""
-    fmt = str(source.options.get("format", "cobertura"))
-    if fmt not in COVERAGE_READERS:
-        raise ValueError(f"unknown coverage format {fmt!r}")
+    fmt = coverage_format(source)
     pairs = []
     for path in files:
         with open(path, encoding="utf-8") as fh:
@@ -219,8 +260,7 @@ MUTATION_CAUGHT = r"^(?:\[\d+/\d+\])?[ \t]+bites[ \t]"
 
 def read_mutation(source: Source, files: list[str], root: str) -> list[Reading]:
     """Selected and caught recipes, counted as report lines matching the declared regexes."""
-    selected_rx = re.compile(str(source.options.get("selected", MUTATION_SELECTED)), re.MULTILINE)
-    caught_rx = re.compile(str(source.options.get("caught", MUTATION_CAUGHT)), re.MULTILINE)
+    selected_rx, caught_rx = mutation_patterns(source)
     selected = caught = 0
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -265,8 +305,7 @@ def read_tidy(_source: Source, files: list[str], root: str) -> list[Reading]:
 
 def read_count(source: Source, files: list[str], root: str) -> list[Reading]:
     """Lines matching a declared regex in a lane log; `location` finds the source line nearby."""
-    rx = re.compile(str(source.options.get("pattern", "")))
-    where = re.compile(str(source.options.get("location", r"(?P<path>[^\s:]+):(?P<line>\d+)")))
+    rx, where, unit = count_options(source)
     rows = []
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -274,7 +313,7 @@ def read_count(source: Source, files: list[str], root: str) -> list[Reading]:
         for n, line in enumerate(lines):
             if rx.search(line):
                 rows.append(_count_item(lines, n, where, root) or (os.path.relpath(path, root), n + 1, line.strip()))
-    return [Reading("", len(rows), LOWER, str(source.options.get("unit", "lines")), by_file_weight(rows))]
+    return [Reading("", len(rows), LOWER, unit, by_file_weight(rows))]
 
 
 def _count_item(lines: list[str], n: int, where: re.Pattern[str], root: str) -> tuple[str, int, str] | None:
@@ -296,6 +335,54 @@ SHAPES = {
     "clang-tidy": (("clang_tidy", LOWER, "file|check pairs"),),
     "count": (("", LOWER, "lines"),),
 }
+
+
+def _option(source: Source, key: str, default: str) -> str:
+    """One reader option, rejected before lookup when its type is wrong."""
+    value = source.options.get(key, default)
+    if not isinstance(value, str):
+        raise TypeError(f"{source.kind} {source.name} {key} must be a string")
+    return value
+
+
+def _regex_option(source: Source, key: str, default: str, flags: int = 0) -> re.Pattern[str]:
+    """Compile one declared regex, turning compiler failures into the collector's ValueError."""
+    value = _option(source, key, default)
+    try:
+        return re.compile(value, flags)
+    except Exception as exc:
+        raise ValueError(f"{source.kind} {source.name} has invalid {key} regex: {exc}") from exc
+
+
+def coverage_format(source: Source) -> str:
+    """The declared coverage reader, validated without reading a report."""
+    fmt = _option(source, "format", "cobertura")
+    if fmt not in COVERAGE_READERS:
+        raise ValueError(f"unknown coverage format {fmt!r}")
+    return fmt
+
+
+def mutation_patterns(source: Source) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """The selected and caught mutation-report regexes, validated before lookup."""
+    return (_regex_option(source, "selected", MUTATION_SELECTED, re.MULTILINE),
+            _regex_option(source, "caught", MUTATION_CAUGHT, re.MULTILINE))
+
+
+def count_options(source: Source) -> tuple[re.Pattern[str], re.Pattern[str], str]:
+    """The count regexes and unit, validated before lookup."""
+    return (_regex_option(source, "pattern", ""),
+            _regex_option(source, "location", r"(?P<path>[^\s:]+):(?P<line>\d+)"),
+            _option(source, "unit", "lines"))
+
+
+def _validate_source(source: Source) -> None:
+    """Validate reader options before capability detection or artifact lookup."""
+    if source.kind == "coverage":
+        coverage_format(source)
+    elif source.kind == "mutation":
+        mutation_patterns(source)
+    elif source.kind == "count":
+        count_options(source)
 
 
 def metric_name(suffix: str, source: Source) -> str:

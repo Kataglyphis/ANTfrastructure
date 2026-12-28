@@ -1,0 +1,4 @@
+# What shared/brand/ carries from the DocumANTation submodule; after its pin moved, refresh with
+#   bash shared/config/sync-shared-config.sh --repo-root . --manifest shared/brand/theme.manifest --write
+theme-brand-dart
+theme-flet-json

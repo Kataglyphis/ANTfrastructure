@@ -43,6 +43,11 @@ isolated-helper-native-source | shared/native/isolated_helper.c | runtime_suppor
 isolated-helper-native-header | shared/native/isolated_helper.h | runtime_support/isolated_helper.h | exact |
 hip-probe-native-header | shared/native/hip_copy.hpp | runtime_support/hip_copy.hpp | exact |
 hip-probe-native-main | shared/native/hip_probe_main.cpp | runtime_support/hip_probe_main.cpp | exact |
-# This repo's own copies of the theme's web files (shared/web/theme.manifest), so an app needs no nested submodule.
+# DocumANTation -> hub copies (shared/web/theme.manifest and shared/brand/theme.manifest).
 theme-brand-css      | third_party/DocumANTation/style/brand.css         | shared/web/css/brand.css                    | exact |
 theme-sky-js         | third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/js/sky-compass.js | shared/web/javascript/sky-compass.js | exact |
+theme-brand-dart     | third_party/DocumANTation/style/consumers/anthology/kataglyphis_brand.dart | shared/brand/kataglyphis_brand.dart | exact |
+theme-flet-json      | third_party/DocumANTation/style/consumers/orchestrant/kataglyphis-theme.json | shared/brand/kataglyphis-theme.json | exact |
+# App-facing brand copies need no nested DocumANTation checkout.
+brand-dart           | shared/brand/kataglyphis_brand.dart               | lib/Theme/kataglyphis_brand.dart           | exact |
+brand-flet-json      | shared/brand/kataglyphis-theme.json               | brand/kataglyphis-theme.json               | exact |

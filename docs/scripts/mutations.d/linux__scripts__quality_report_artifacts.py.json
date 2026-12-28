@@ -6,5 +6,77 @@
   "replace": "        return [], \"checkout\"",
   "test": "bash linux/scripts/tests/test-quality-report.sh -k test_absent_artifact",
   "why": "an absent JUnit file is not collected, never zero skips"
+ },
+ {
+  "id": "quality-report.capability-artifact-type-coerced",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    artifact = _optional_string(row, name, \"artifact\")",
+  "replace": "    artifact = None",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_wrong_typed_artifact_fields",
+  "why": "a non-string artifact declaration is malformed, not a local-only row or a false capability"
+ },
+ {
+  "id": "quality-report.capability-workflow-type-coerced",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    workflow = _optional_string(row, name, \"workflow\")",
+  "replace": "    workflow = None",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_wrong_typed_artifact_fields",
+  "why": "a non-string workflow declaration must fail closed instead of being silently discarded"
+ },
+ {
+  "id": "quality-report.capability-optional-string-type-coerced",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "        raise TypeError(f\"[[artifact]] {name} {key} must be a string\")",
+  "replace": "        value = None",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_wrong_typed_artifact_fields",
+  "why": "the shared optional-string parser must reject wrong types for both artifact and workflow"
+ },
+ {
+  "id": "quality-report.capability-kind-validation-removed",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    if not isinstance(kind, str):\n        raise TypeError(f\"[[artifact]] {name} needs a string kind\")\n    if kind not in SHAPES:\n        raise ValueError(f\"unknown artifact kind {kind!r}\")",
+  "replace": "    kind = str(row.get(\"kind\", \"\"))",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_missing_non_string_and_unknown_kinds",
+  "why": "missing, non-string and unknown artifact kinds must not become a valid remote capability answer"
+ },
+ {
+  "id": "quality-report.capability-coverage-format-ignored",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    if fmt not in COVERAGE_READERS:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_invalid_reader_options",
+  "why": "an unknown coverage format is malformed even when the artifact is absent"
+ },
+ {
+  "id": "quality-report.capability-regex-validation-bypassed",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    value = _option(source, key, default)",
+  "replace": "    value = \"\"",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_invalid_reader_options",
+  "why": "invalid mutation and count regexes must be rejected before capability detection or lookup"
+ },
+ {
+  "id": "quality-report.capability-regex-compiler-errors-uncaught",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    except Exception as exc:",
+  "replace": "    except re.error as exc:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_invalid_reader_options",
+  "why": "OverflowError and RecursionError from re.compile must become controlled invalid-configuration answers"
+ },
+ {
+  "id": "quality-report.capability-empty-artifact-accepted",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    if isinstance(value, str) and not value.strip():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_blank_identity_fields",
+  "why": "an empty artifact name is malformed, not a remote-backed capability"
+ },
+ {
+  "id": "quality-report.capability-reader-validation-skipped",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "    _validate_source(source)\n",
+  "replace": "    _ = source\n",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_invalid_reader_options_are_incomplete_before_lookup",
+  "why": "reader options must fail before lookup; an absent artifact must not turn malformed configuration into a green verdict"
  }
 ]

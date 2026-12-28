@@ -203,6 +203,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
 | The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |
 | The switcher between the family's docs sites, on dartdoc and rustdoc pages | [`docs-family-menu.md`](docs-family-menu.md) |
+| Publishing lane results as Shields endpoints on a Pages branch | [`lane-badges.md`](lane-badges.md) |
 | Publishing over FTP | [`ftp-deploys.md`](ftp-deploys.md) |
 | A local Forgejo mirror | [`forgejo-local-mirror.md`](forgejo-local-mirror.md) |
 | GenieX on Snapdragon: an on-device OpenAI-compatible server | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) |
@@ -214,7 +215,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 |---|---|
 | Recording with OBS: a webcam whose blurred background follows you | [`../shared/obs/README.md`](../shared/obs/README.md) |
 | CI composite actions and their self-test | [`../.github/actions/README.md`](../.github/actions/README.md) |
-| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
+| Reusable workflows: Python lanes, the Windows container lane, docs, release, lane badges, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, [`publish-lane-badges.yml`](../.github/workflows/publish-lane-badges.yml), `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
 | Canonical tool configs: clang-format, clang-tidy, gersemi, gcovr, pre-commit, Dart analysis, Ruff | [`../shared/config/README.md`](../shared/config/README.md) |
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |

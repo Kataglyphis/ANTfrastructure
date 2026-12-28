@@ -60,6 +60,11 @@
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
 - A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
 
+## 2026-12-28 — Quality reports follow declared CI artifacts
+
+- `code-quality-report.yml` adds `quality-report-mode`: `legacy` preserves every caller, `on` and `off` are explicit, and `auto` ORs the old boolean with the declared `ci-artifacts` capability. Manual dispatch declares the same defaults and accepts every mode. Install, grading and the 90-day upload share the resolved answer; the always-on measurement upload is unchanged.
+- `quality_report.py --print-capability ci-artifacts` reads remote-backed `[[artifact]]` rows without creating report output or fetching artifacts. False, true and malformed input have distinct exit statuses. Malformed schema, UTF-8 and artifact rows fail closed with exit 2, with regression and mutation coverage for the probe and every resolver mode.
+
 ## 2026-12-27 — The disk cleanup survives a program that exits
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.
