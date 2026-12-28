@@ -80,11 +80,14 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
-# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
-FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
+# app.json's optional flet_client, a boolean or the platforms that carry the client, as New-PythonAppBundle.ps1 reads it (docs/python-app-bundles.md).
+FLET_CLIENT="$(python3 -c 'import json, sys
+v = json.load(open(sys.argv[1])).get("flet_client", False)
+if isinstance(v, list) and v and all(p in ("linux", "windows-x64") for p in v): v = "linux" in v
+print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
 case "${FLET_CLIENT}" in
   true|false) ;;
-  *) err "app.json flet_client must be true or false" ;;
+  *) err "app.json flet_client must be true, false or a list of linux, windows-x64" ;;
 esac
 # <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
 flet_verify_licenses() {

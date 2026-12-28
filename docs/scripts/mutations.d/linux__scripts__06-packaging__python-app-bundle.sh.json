@@ -142,5 +142,13 @@
   "replace": "--app \"$1\" || true",
   "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
   "why": "a launcher without GStreamer's lines would load the host's plugins"
+ },
+ {
+  "id": "python.app-bundle.flet-list-ignores-linux",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "v = \"linux\" in v",
+  "replace": "v = True",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "a list that names only Windows would still copy the client into the Linux bundle"
  }
 ]

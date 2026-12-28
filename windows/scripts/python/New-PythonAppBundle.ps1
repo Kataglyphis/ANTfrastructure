@@ -30,12 +30,42 @@ Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsCrossBundle.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 
-# Windows does not build the Flet client yet; refusing beats a bundle that silently lacks it.
-function Assert-PythonAppFletClient {
-    param($App)
-    if (-not $App.ContainsKey('flet_client')) { return }
-    if ($App['flet_client'] -isnot [bool]) { throw 'app.json flet_client must be true or false' }
-    if ($App['flet_client']) { throw 'app.json flet_client is Linux-only; the Windows bundle does not carry the Flet client, so set it to false' }
+# Whether this bundle carries the Flet client. Windows arm64 has none, so an app names its platforms there instead of getting a bundle that silently lacks it.
+function Test-PythonAppFletClient {
+    param($App, [string]$Arch)
+    if (-not $App.ContainsKey('flet_client')) { return $false }
+    $value = $App['flet_client']
+    if ($value -is [bool]) {
+        $wanted = $value
+    } else {
+        $known = @('linux', 'windows-x64')
+        $bad = @($value | Where-Object { $_ -isnot [string] -or $_ -cnotin $known })
+        if ($value -isnot [array] -or $value.Count -eq 0 -or $bad.Count -gt 0) { throw "app.json flet_client must be true, false or a list of $($known -join ', ')" }
+        $wanted = "windows-$(Get-WindowsPackageArch -Arch $Arch)" -cin $value
+    }
+    if ($wanted -and $Arch -ne 'amd64') { throw "app.json flet_client is true, and no Flet client exists for Windows $Arch; list the platforms that have one" }
+    return $wanted
+}
+
+# Before the bundle is reset: the image's client, Flutter's notices, and the app's own copy of Flet's licence, which no Flet wheel carries.
+function Assert-PythonAppFletSource {
+    param($App, [string]$Source)
+    if (-not $Source) { throw "flet_client needs FLET_VIEW_PATH, the image's Flet client (Install-FletClient.ps1)" }
+    $empty = @('flet.exe', 'data/flutter_assets/NOTICES.Z' | Where-Object { $file = [IO.FileInfo](Join-Path $Source $_); -not ($file.Exists -and $file.Length) })
+    if ($empty.Count -gt 0) { throw "no Flet client file at $(Join-Path $Source $empty[0])" }
+    $shipped = @($App['data'] | Where-Object { $_ } | ForEach-Object { $_['to'] })
+    if ('licenses/flet-LICENSE' -cnotin $shipped) { throw "flet_client needs Flet's licence text: a data entry to licenses/flet-LICENSE" }
+}
+
+# The VC++ DLLs go beside flet.exe: it is a process of its own and does not search runtime\.
+function Copy-PythonAppFletClient {
+    param([string]$Source, [string]$Bundle, [string[]]$SearchDirectory, [string]$Arch)
+    $client = Join-Path $Bundle 'flet-client/windows'
+    $texts = Join-Path $Bundle 'licenses/flet-client'
+    $null = New-Item -ItemType Directory -Force -Path $client, $texts
+    Copy-Item -Path (Join-Path $Source '*') -Destination $client -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $client 'data/flutter_assets/NOTICES.Z') -Destination (Join-Path $texts 'flutter-NOTICES.Z')
+    return Copy-PythonAppRuntimeClosure -Runtime $client -SearchDirectory $SearchDirectory -Arch $Arch
 }
 
 function Initialize-PythonAppBundleWorkspace {
@@ -53,12 +83,12 @@ function Initialize-PythonAppBundleIcon {
 }
 
 function New-PythonAppBundleLaunchers {
-    param($App, [string]$SitePackages, [string]$Bundle, [string]$WorkDir, [string]$Arch, [string]$IconResource = '')
+    param($App, [string]$SitePackages, [string]$Bundle, [string]$WorkDir, [string]$Arch, [string]$IconResource = '', [bool]$FletClient = $false)
     $entryPoints = Get-PythonAppEntryPoint -SitePackages $SitePackages -Distribution $App['distribution']
     $wanted = if ($App.ContainsKey('scripts')) { @($App['scripts']) } else { @($entryPoints.Keys) }
     foreach ($name in $wanted) {
         if (-not $entryPoints.Contains($name)) { throw "$($App['distribution']) declares no console script '$name'" }
-        $exe = New-PythonAppLauncher -Name $name -EntryPoint $entryPoints[$name] -Destination $Bundle -DataEnv $App['data_env'] -DataDir $App['data_dir'] -WorkDir $WorkDir -Arch $Arch -IconResource $IconResource
+        $exe = New-PythonAppLauncher -Name $name -EntryPoint $entryPoints[$name] -Destination $Bundle -DataEnv $App['data_env'] -DataDir $App['data_dir'] -WorkDir $WorkDir -Arch $Arch -IconResource $IconResource -FletClient $FletClient
         Write-Host "  $name -> $($entryPoints[$name]) ($exe)"
     }
     return $wanted
@@ -111,7 +141,8 @@ $arch = Get-WindowsTargetArch -Arch $TargetArch
 $cross = Test-WindowsCrossTarget -Arch $arch
 $packageArch = Get-WindowsPackageArch -Arch $arch
 $app = Get-PythonAppConfig -Path (Resolve-PythonAppPath $RepoRoot $Config)
-Assert-PythonAppFletClient -App $app
+$fletClient = Test-PythonAppFletClient -App $app -Arch $arch
+if ($fletClient) { Assert-PythonAppFletSource -App $app -Source $env:FLET_VIEW_PATH }
 if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"
@@ -166,7 +197,7 @@ if ($chainOpenCv) {
 }
 
 Write-Host '== launchers'
-$wanted = @(New-PythonAppBundleLaunchers -App $app -SitePackages $sitePackages -Bundle $bundle -WorkDir $WorkDir -Arch $arch -IconResource $launcherIcon)
+$wanted = @(New-PythonAppBundleLaunchers -App $app -SitePackages $sitePackages -Bundle $bundle -WorkDir $WorkDir -Arch $arch -FletClient $fletClient -IconResource $launcherIcon)
 
 Write-Host '== data'
 $catalogueReader = Join-Path $PSScriptRoot '..\..\..\linux\scripts\06-packaging\third_party_notices_catalogue.py'
@@ -176,6 +207,11 @@ Write-Host '== VC++ runtime closure'
 $vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $VcRuntimeDir)
 $copied = @(Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $vcSearch -Arch $arch)
 Write-Host "  copied: $(@($copied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
+if ($fletClient) {
+    Write-Host "== Flet client: the image's desktop client, under flet-client\windows"
+    $fletCopied = @(Copy-PythonAppFletClient -Source $env:FLET_VIEW_PATH -SearchDirectory $vcSearch -Bundle $bundle -Arch $arch)
+    Write-Host "  copied beside it: $(@($fletCopied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
+}
 $null = Copy-MsvcRuntimeNotice -Root $bundle
 
 Write-Host '== import walk: every DLL a binary imports ships in the bundle or with Windows'

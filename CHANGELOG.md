@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-28 — Windows x64 app packages can carry Flet's desktop client
+
+- `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
+- `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
+- The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
+
 ## 2026-12-28 — Four local patches are gone
 
 - vvdec builds without `--allow-shlib-undefined` (161) and `-Wno-error=unused-but-set-variable` (170). v3.3.0 gives the same library, byte for byte, on amd64, arm64 and riscv64. The `maybe-uninitialized` waiver (83) stays: riscv64 fails without it.

@@ -72,6 +72,12 @@ t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
 t_assert_eq engine "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the engine library carries the same bytes"
 t_assert_eq icu "$(cat "${work}/bundle/flet-client/linux/data/icudtl.dat" 2>/dev/null)" "the client's data travels with it"
 
+t_case "a platform list that names linux carries the client, as true does"
+_project ',"flet_client":["linux","windows-x64"]'
+_client
+_reaches_runtime "a list with linux" FLET_VIEW_PATH="${work}/view"
+t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
+
 t_case "flet_client without FLET_VIEW_PATH is refused before the bundle is reset"
 _project ',"flet_client":true'
 _refused "flet_client needs FLET_VIEW_PATH" "no FLET_VIEW_PATH"
@@ -81,15 +87,15 @@ _project ',"flet_client":true'
 mkdir -p "${work}/empty"
 _refused "no Flet client at ${work}/empty/flet" "an empty directory" FLET_VIEW_PATH="${work}/empty"
 
-t_case "flet_client must be true or false: a string, a number or null is refused, never read as false"
-for value in '"yes"' 1 null; do
+t_case "flet_client is a boolean or a list of known platforms: anything else is refused, never read as false"
+for value in '"yes"' '"linux"' 1 null '[]' '["linux","macos"]' '["linux",1]'; do
   _project ",\"flet_client\":${value}"
   _client
-  _refused "flet_client must be true or false" "flet_client ${value}" FLET_VIEW_PATH="${work}/view"
+  _refused "flet_client must be true, false or a list of linux, windows-x64" "flet_client ${value}" FLET_VIEW_PATH="${work}/view"
 done
 
 t_case "without the key, or with it false, no client is copied and no FLET_VIEW_PATH is needed"
-for members in '' ',"flet_client":false'; do
+for members in '' ',"flet_client":false' ',"flet_client":["windows-x64"]'; do
   _project "${members}"
   _client
   _reaches_runtime "${members:-no key}" FLET_VIEW_PATH="${work}/view"

@@ -60,26 +60,24 @@ components into `to` ([the shared catalogue](native-license-catalogue.md#take-a-
 rows through `python-app-data.py`, Windows through `New-PythonAppBundle.ps1`.
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
-An app that opens a Flet window adds `"flet_client": true` (Linux). The builder copies the
+An app that opens a Flet window adds `flet_client`. The builder copies the
 image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
-from `$FLET_VIEW_PATH` to `flet-client/linux/`. Every launcher sets `FLET_VIEW_PATH` to that copy,
-and overrides a caller's value.
+from `$FLET_VIEW_PATH` to `flet-client/linux/` or `flet-client/windows/`. Every launcher sets `FLET_VIEW_PATH` to that copy.
+flet_desktop still checks `<cwd>/build/<platform>` first.
 
-The bundle does not rely on flet_desktop's own lookup, which unpacks an archive into `~/.flet/client`.
-flet_desktop still checks `<cwd>/build/linux` before `FLET_VIEW_PATH`. The bundle does not change that.
-
-The loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
+On Linux the loader wraps the client beside its `data/`. The ELF closure walks the client too, so the
 libraries it needs join `runtime/lib`.
 
-The value must be `true` or `false`. With `true`, an unset `FLET_VIEW_PATH`, one without a
-`flet` executable, or licence texts that do not verify fails before the bundle is reset.
+The value is `true`, `false`, or a list of `linux` and `windows-x64`. Windows arm64 has no client,
+so `true` fails there. A missing client or licence text fails before the bundle is reset.
 
-The client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
+On Linux the client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
 Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
 holds each text's sha256. The image writes them. The builder checks each text against its row before
 the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
 
-Windows refuses `"flet_client": true` before the reset. Its bundle does not carry the client.
+On Windows the app itself ships Flet's `LICENSE`, as a `data` entry to `licenses/flet-LICENSE`.
+The VC++ DLLs go beside `flet.exe`.
 
 GTK 3 is a NEEDED library of the client. The ELF closure copies it and the libraries it needs into
 `runtime/lib`. The walk copies no dlopen'd module, because no NEEDED entry names one.
