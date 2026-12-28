@@ -41,7 +41,7 @@ repositories above. Do not edit it by hand.
 | Repository | Submodule of | Release files fetched by |
 | --- | --- | --- |
 | OmniAccelerANT | none | none |
-| OxidANT | BeschleunigerBallett, OmniAccelerANT, OrchestrANT | none |
+| OxidANT | AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OrchestrANT | none |
 | AccelerANTgine | none | none |
 | ANThology | jotrockenmitlocken, OmniAccelerANT | none |
 | BeschleunigerBallett | none | none |
