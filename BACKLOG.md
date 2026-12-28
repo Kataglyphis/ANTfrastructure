@@ -3565,3 +3565,13 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
       no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
       app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
+
+## A release that does not build twice
+
+- [ ] **CON377 — a release on `main` takes the packages of the green round on `develop`** [L, ★★★]. Owner decision 2026-12-28, for every
+      repository. Today `release.yml` runs every lane again on the commit that `develop` already built: 70 to 85 minutes in
+      OmniAccelerANT. A job first asks for a successful `[ci all]` round and a green `linux-x64` run of exactly this commit, and
+      the release job then downloads the uploads of those runs (`run-id:`). Without them, or with an expired upload, it builds as today.
+      To solve: `linux-x64` is its own run beside `on-request.yml`; the GPU receipts name a run and an attempt; an upload must
+      come from a push to `develop` of this repository, never from a pull request; nothing in a package may name the branch.
+      Then the nine consumers' `release.yml`. Done when a release of each publishes without a second build.
