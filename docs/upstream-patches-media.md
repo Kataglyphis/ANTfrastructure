@@ -97,8 +97,10 @@ is open and is its sole carrying ref; it has no merge or decode-runtime qualific
 a fixing effective `VVDEC_VERSION`, then drop only this flag after clean effective-pin riscv64 build, artifact and
 decode-runtime A/B.
 
-Records 161 (`--allow-shlib-undefined`) and 170 (`-Wno-error=unused-but-set-variable`) are gone: v3.3.0 built with
-GCC 16 without them gives the same `libvvdec.so`, byte for byte, on amd64, arm64 and riscv64.
+Records 161 (`--allow-shlib-undefined`) and 170 (`-Wno-error=unused-but-set-variable`) are gone. 161's option
+also replaced `LDFLAGS`, which kept lld out of the link. vvdec builds with LTO, and lld cannot read GCC's LTO
+objects: the link stops with `ld.lld: error: undefined symbol: main`. `install-vvdec.sh` therefore sets
+`USE_LLD=false`.
 
 ## 90 to 94. DeepStream
 
