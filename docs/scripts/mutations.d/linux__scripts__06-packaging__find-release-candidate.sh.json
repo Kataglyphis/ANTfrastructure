@@ -54,5 +54,13 @@
   "replace": ": \"runs unreadable::the runs of",
   "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
   "why": "a failed read would build everything again without a word"
+ },
+ {
+  "id": "release.candidate-no-dry-run",
+  "target": "linux/scripts/06-packaging/find-release-candidate.sh",
+  "find": "if [ \"${DRY_RUN:-false}\" != false ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
+  "why": "a dry run on main would tag and publish the candidate"
  }
 ]

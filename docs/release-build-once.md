@@ -44,6 +44,7 @@ jobs:
     with:
       name: OxidANT
       version-file: Cargo.toml
+      dry-run: ${{ inputs.dry-run == true }}
 
   linux-x64:
     needs: finished

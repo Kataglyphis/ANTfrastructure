@@ -28,7 +28,7 @@ _find() {
   for file in log output summary; do : > "${_work}/${file}"; done
   local -a given=(REPO=o/r "SHA=${HEAD_SHA}" "REF=${REF:-refs/heads/main}")
   given+=("WORKFLOW_REF=${WREF:-o/r/.github/workflows/release.yml@refs/heads/main}" "PATH=${_work}/bin:${PATH}")
-  given+=("GITHUB_STEP_SUMMARY=${_work}/summary" "GITHUB_OUTPUT=${_work}/output" "FIX=${_work}" "GH_LOG=${_work}/log")
+  given+=("DRY_RUN=${DRY:-false}" "GITHUB_STEP_SUMMARY=${_work}/summary" "GITHUB_OUTPUT=${_work}/output" "FIX=${_work}" "GH_LOG=${_work}/log")
   out="$(env "${given[@]}" timeout 30 bash "${FIND}" 2>&1)"
   rc=$?
 }
@@ -96,6 +96,10 @@ REF=refs/heads/develop _find
 _builds "develop"
 t_assert_eq "" "$(cat "${_work}/log")"
 
+t_case "a dry run on main never publishes the candidate"
+DRY=true _find
+_builds "a dry run on main"
+
 t_case "an unreadable answer stops the release instead of building for an hour"
 _runs
 echo 1 > "${_work}/runs.rc"
@@ -119,7 +123,7 @@ t_case "release-finished.yml: the search only reads; publishing needs main, a ru
 t_assert_contains "$(_job find)" "contents: read"
 t_assert_eq 0 "$(_job find | grep -c 'contents: write')"
 publish="$(_job publish)"
-t_assert_contains "${publish}" "if: github.ref == 'refs/heads/main' && needs.find.outputs.run != ''"
+t_assert_contains "${publish}" "if: github.ref == 'refs/heads/main' && needs.find.outputs.run != '' && !inputs.dry-run"
 t_assert_contains "${publish}" "digest-mismatch: error"
 t_assert_contains "${publish}" "artifact-ids: \${{ needs.find.outputs.artifact }}"
 t_assert_contains "${publish}" "run-id: \${{ needs.find.outputs.run }}"

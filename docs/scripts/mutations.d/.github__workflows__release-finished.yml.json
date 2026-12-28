@@ -2,8 +2,8 @@
  {
   "id": "release.finished-main-only",
   "target": ".github/workflows/release-finished.yml",
-  "find": "    if: github.ref == 'refs/heads/main' && needs.find.outputs.run != ''",
-  "replace": "    if: needs.find.outputs.run != ''",
+  "find": "    if: github.ref == 'refs/heads/main' && needs.find.outputs.run != '' && !inputs.dry-run",
+  "replace": "    if: needs.find.outputs.run != '' && !inputs.dry-run",
   "test": "bash linux/scripts/tests/test-find-release-candidate.sh",
   "why": "a release could be tagged from another branch"
  },

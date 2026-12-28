@@ -24,6 +24,7 @@ workflow_file="${workflow_file##*/.github/workflows/}"
 [[ "${workflow_file}" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]] || unreadable "bad workflow_ref::no workflow file in ${WORKFLOW_REF}"
 
 if [ "${REF}" != refs/heads/main ]; then decide "" "" "${REF} is not main, so this run builds"; fi
+if [ "${DRY_RUN:-false}" != false ]; then decide "" "" "a dry run publishes nothing, so this run builds"; fi
 
 # A failed read fails the job: building again for an hour would hide it.
 if ! runs="$(gh api "repos/${REPO}/actions/workflows/${workflow_file}/runs?head_sha=${SHA}&branch=develop&event=workflow_dispatch&status=success&per_page=50" \

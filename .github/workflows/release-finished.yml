@@ -24,6 +24,10 @@ on:
         description: As in release-publish.yml.
         type: boolean
         default: false
+      dry-run:
+        description: Pass the caller's own dry-run; a dry run on main then builds and publishes nothing.
+        type: boolean
+        default: false
     outputs:
       run:
         description: The candidate run whose files this run published; empty when the caller has to build.
@@ -61,12 +65,13 @@ jobs:
           SHA: ${{ github.sha }}
           REF: ${{ github.ref }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: bash antfrastructure-tools/linux/scripts/06-packaging/find-release-candidate.sh
 
   publish:
     name: Tag and publish the candidate's files
     needs: find
-    if: github.ref == 'refs/heads/main' && needs.find.outputs.run != ''
+    if: github.ref == 'refs/heads/main' && needs.find.outputs.run != '' && !inputs.dry-run
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
