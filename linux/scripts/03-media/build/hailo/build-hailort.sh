@@ -44,6 +44,8 @@ hailo_validate_knobs || exit 2
 : "${HAILO_LIBZMQ_SHA256:?HAILO_LIBZMQ_SHA256 must be set (versions.env)}"
 : "${HAILO_CPPZMQ_VERSION:?HAILO_CPPZMQ_VERSION must be set (versions.env)}"
 : "${HAILO_CPPZMQ_SHA256:?HAILO_CPPZMQ_SHA256 must be set (versions.env)}"
+: "${PY_SCIKIT_BUILD_CORE_VERSION:?PY_SCIKIT_BUILD_CORE_VERSION must be set (versions.env)}"
+: "${PY_PYBIND11_LT3_VERSION:?PY_PYBIND11_LT3_VERSION must be set (versions.env)}"
 
 HAILO_PREFIX="${HAILO_PREFIX:-/opt/hailo}"
 : "${HAILO_BUILD_ROOT:=/var/cache/hailo-build}"
@@ -206,7 +208,7 @@ build_pyhailort() {
   # pip will not even build a wheel whose requires-python (upstream: <3.14) rejects the image's Python.
   sed -i 's/^requires-python = .*/requires-python = ">=3.10"/' "${platform_dir}/pyproject.toml"
   python3 -m pip install --quiet --disable-pip-version-check \
-    "scikit-build-core>=0.10" "pybind11>=2.13.6,<3" \
+    "scikit-build-core==${PY_SCIKIT_BUILD_CORE_VERSION}" "pybind11==${PY_PYBIND11_LT3_VERSION}" \
     || die "could not install the pyhailort build backend"
   mark="$(hailo_cache_mark "${CMAKE_CXX_COMPILER_LAUNCHER:-}")"
   # Twelve -O3 pybind11 TUs: capped like every heavy C++ build here, never ninja's nproc.

@@ -645,6 +645,13 @@
               }
             },
             {
+              "name": "pybind11 2.x (headers compiled into pyhailort)",
+              "var": "PY_PYBIND11_LT3_VERSION",
+              "url": "https://github.com/pybind/pybind11",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
               "name": "protobuf (HailoRT build external)",
               "var": "HAILO_PROTOBUF_VERSION",
               "url": "https://github.com/protocolbuffers/protobuf",

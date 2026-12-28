@@ -950,6 +950,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://github.com/hailo-ai/hailort at 5.5.0"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-pybind11-2.x-headers-compiled-into-pyhailort-d90fefc0",
+      "name": "pybind11 2.x (headers compiled into pyhailort)",
+      "versionInfo": "2.13.6",
+      "downloadLocation": "https://github.com/pybind/pybind11",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional Accelerator — Hailo (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-protobuf-HailoRT-build-external-abf77797",
       "name": "protobuf (HailoRT build external)",
       "versionInfo": "21.12",
@@ -3279,6 +3292,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-HailoRT-hailonet-GStreamer-element-e978ebee"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-pybind11-2.x-headers-compiled-into-pyhailort-d90fefc0"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

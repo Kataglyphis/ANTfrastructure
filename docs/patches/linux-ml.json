@@ -320,7 +320,7 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "local offline/cache policy; TAPPAS is split to 158 and 159 and backend pins to 168"
+   "note": "local offline/cache policy; TAPPAS is split to 158 and 159"
   },
   "retired_by": "n/a: local offline and cache layout",
   "next": "keep local; file only a separately reproduced upstream defect",
@@ -374,30 +374,6 @@
   "next": "keep local; verify registry scan and plugin load after any layout change",
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#159"
-  ]
- },
- {
-  "id": "168",
-  "group": "linux-ml",
-  "lane": "linux",
-  "repo": "hailo-ai/hailort",
-  "change": "pyhailort build backend installed from floating unhashed requirements",
-  "paths": [
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::scikit-build-core>=0.10",
-   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11>=2.13.6,<3"
-  ],
-  "class": "policy",
-  "importance": "the backend and headers can change shipped wheel bytes without a reviewed pin",
-  "status": {
-   "state": "wont-file",
-   "refs": [],
-   "note": "local supply-chain action, not an upstream filing; canonical PY_PYBIND11_VERSION=3.1.0 conflicts with the script's <3"
-  },
-  "retired_by": "n/a: owner/Renovate pin decision required",
-  "next": "owner chooses compatible pins through the dependency process; the 2.13.6 and 1.2.1 that pip picks now build and import on Python 3.15.2",
-  "evidence": [
-   "docs/upstream-patches-ml-evidence.md#168",
-   "docs/hailo-support.md#pyhailort"
   ]
  },
  {

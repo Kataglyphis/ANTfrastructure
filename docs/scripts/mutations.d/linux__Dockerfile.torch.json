@@ -254,5 +254,13 @@
   "replace": " fix /opt/python-freethreaded",
   "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
   "why": "the image's normal Python would go on linking libpython into every wheel built with Meson, the riscv64 seed's included"
+ },
+ {
+  "id": "hailo.pybind11-pin-passed",
+  "target": "linux/Dockerfile.torch",
+  "find": "        PY_PYBIND11_LT3_VERSION=\"${PY_PYBIND11_LT3_VERSION}\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "Nothing in this stage loads versions.env, so a pin the RUN does not pass stops the Hailo build."
  }
 ]
