@@ -662,11 +662,25 @@ owner carries the breakage that costs.
       a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. The chain of 2026-12-22 built both on
       all three arches, and row `flet-client` passed on each; arm64's step took 12 min under QEMU. Left:
       1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. The published `:winamd64` of 2026-12-14 carries the client; no app has started it there yet.
-         Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
-- [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
-      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows x64 is in source since 2026-12-28; arm64 waits on CON102's client.
-      OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
-      to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
+         Windows arm64 is CON378.
+- [ ] **CON378 — Flet's desktop client for Windows arm64** [M, ★★★]. Owner request 2026-12-29. It is the last platform of
+      OrchestrANT's packages without the client: the arm64 MSI, MSIX and zip open OpenCV's window. Flet has none to take
+      either: the one `flet-windows.zip` of its release 1.2.0 is x64, which arm64 would run under emulation.
+      1. Build it with `Install-FletClient.ps1 -Arch arm64` on `windows-11-arm`, since Flutter has no cross build
+         (flutter/flutter#62597). OmniAccelerANT's `windows-arm64.yml` already installs the pinned Flutter there
+         (`Install-PinnedFlutter.ps1`) and compiles without `cl`. This path has never run.
+      2. Decide how the client reaches the bundle: `:winarm64` is cross-built and cannot build it, so it comes from the
+         runner's lane as an artifact pinned by digest.
+      3. `New-PythonAppBundle.ps1` takes it: `flet_client` learns `windows-arm64`, `true` stops refusing arm64, and
+         `Test-TargetArch.ps1` reads the client, because an x64 one would run there without a word.
+      4. OrchestrANT: `flet_client` in `packaging/app.json`, the marker of the `app` extra, the notice's rows.
+      Done when OrchestrANT's arm64 package reports `"window": "flet"` in its self-test and the window opens on a device.
+- [b] **CON379 — Flet on macOS and iOS** [L, ★]. Owner request 2026-12-29: name every platform without a client. Flet supports
+      both, and publishes `flet-macos.tar.gz`. The family has no image, no lane and no package for either. Android is CON321.
+      Blocked 2026-12-29: needs the owner's decision to ship for Apple, a macOS runner, and an Apple developer account to sign.
+- [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. Done for Linux x64 and arm64 and Windows x64 on 2026-12-29
+      (#1176, OrchestrANT #108): the packages carry the client and their self-test reports `"window": "flet"`. The window
+      was seen only on Linux x64, from the installed `.deb`. Windows arm64 is CON378. The plan was:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
          `FLET_VIEW_PATH` in the launchers (`docs/python-app-bundles.md`). Not flet_desktop's own
          lookup: it starts any `.exe` under `<cwd>/build/windows` (or `build/linux`) before
@@ -681,12 +695,10 @@ owner carries the breakage that costs.
          **In source 2026-12-08:** item 1, and the GTK 3 closure of item 4 with its LGPL-2, LGPL-2.1 and
          LGPL-3 texts, its GPL-2 and GPL-3 texts, the GCC Runtime Library Exception 3.1 that libgcc_s and
          libatomic name, and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
-         the target's own gdk-pixbuf), a GTK start under a display (none here), and an image build (the base
-         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision 2026-12-08:
+         the target's own gdk-pixbuf). Owner decision 2026-12-08:
          a bare GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
          `libarchive13t64` and `libcrypt1`; a bundle that ships one of them stops until its version is decided.
-         Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows arm64 refuses
-         `flet_client: true` until its client ships).
+         Open: the start of the window on Windows x64 and on Linux arm64.
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
       Measured 2026-10-19 on `:latest` amd64: the client flet_desktop downloads (1.0.4, light)
       stops at start with `libsecret-1.so.0: cannot open shared object file`; with `libsecret-1-0`
