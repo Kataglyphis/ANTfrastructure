@@ -2,31 +2,25 @@
 
 | | |
 |---|---|
-| Target | `multicoreware/x265_git` `master`, a Bitbucket pull request |
-| Base | `b81f650e21e8`, 2026-06-23 |
+| Target | `Multicorewareinc/x265` `master` on GitHub; filed, see [the index](../README.md#filed) |
+| Base | `39debe9af`, 2026-12-21 |
 | Patch | [`0001-x265-pc-advapi32.patch`](0001-x265-pc-advapi32.patch), a plain diff |
-| Gates | a Bitbucket account; the source tree names no contribution rules, and the wiki could not be read |
+| Gates | the author signs x265's contributor agreement (`CONTRIBUTING.md`), or it cannot be merged |
 
-Proposed text:
-
-> **CMake: name advapi32 in x265.pc for MSVC and clang-cl**
->
-> Since c8bbc61b0, `common/threadpool.cpp` reads the CPU frequency from the registry. A program that links the static
-> library with the flags from `x265.pc` fails with an unresolved `RegOpenKeyExA`, `RegQueryValueExA` and `RegCloseKey`,
-> because `Libs.private` is empty. MinGW links advapi32 by default, so its `x265.pc` stays as it is.
+x265 moved from Bitbucket to GitHub in 2026-04. Bitbucket's `master` is 347 commits behind, and its pull requests get no
+answer.
 
 ## Checked
 
-`master` with MSVC 14.52 and with clang-cl 23.1.7, static, without assembler; a small program linked with exactly
-what `x265.pc` names:
+`master`, static, 8-bit, without assembler; a small program linked with exactly what `x265.pc` names:
 
-| | `Libs.private` | Link |
-|---|---|---|
-| `master` | empty | fails, three unresolved symbols |
-| with the diff | `-ladvapi32` | links and runs |
+| Compiler | `Libs.private` before | Link before | After the diff |
+|---|---|---|---|
+| MSVC 14.52 | empty | three registry functions missing | links and runs |
+| clang-cl 23.1.7 | empty | three registry functions missing | links and runs |
+| MinGW GCC 13.2 | GCC's libraries | not run | the same `Libs.private` |
 
-- MinGW GCC: `Libs.private` is the same before and after.
-- Open pull requests: none for advapi32. #37 and #45 change the same block and have waited since 2025-08 and 2026-01.
-- Not checked: the assembler build.
+- No other pull request or issue names it (GitHub search).
+- Not checked: the assembler, 10-bit, 12-bit and multilib builds.
 
 After the release that has it: drop the `advapi32` line for `x265.pc` in `Build-FfmpegCodecs.ps1` (WM44).

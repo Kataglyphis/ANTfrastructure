@@ -25,7 +25,6 @@ has no Windows installer yet.
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | WM4 |
 | [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | WM13 |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | WM3 |
-| [`x265-pc-advapi32`](x265-pc-advapi32/PR.md) | multicoreware/x265_git | WM44; checked with MSVC and clang-cl |
 
 ## Drafts needing revalidation — not grade A
 
@@ -59,6 +58,7 @@ MLAS force-include and NEON-alias fixes.
 | [`share-plus-clangcl-winrt-names`](share-plus-clangcl-winrt-names/PR.md) | fluttercommunity/plus_plugins | `main` | [plus_plugins#4058](https://github.com/fluttercommunity/plus_plugins/pull/4058) |
 | [`distutils-pcbuild-base-exec-prefix`](distutils-pcbuild-base-exec-prefix/PR.md) | pypa/distutils | `main` | [distutils#452](https://github.com/pypa/distutils/pull/452) |
 | [`iree-int128-division-clang-cl`](iree-int128-division-clang-cl/PR.md) | iree-org/iree | `main` | [iree#25575](https://github.com/iree-org/iree/pull/25575) |
+| [`x265-pc-advapi32`](x265-pc-advapi32/PR.md) | Multicorewareinc/x265 | `master` | [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), a draft |
 
 ## Superseded — do NOT file
 

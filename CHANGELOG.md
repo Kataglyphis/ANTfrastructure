@@ -23,10 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-29 — The lldb zlib fix is a draft at LLVM
+## 2026-12-29 — The lldb and x265 fixes are drafts upstream
 
 - Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), a draft without a description: LLVM wants that text from a person.
-- WM44: the x265 patch was also checked with clang-cl 23.1.7 on `master`. Without it three registry functions are missing at link time.
+- WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), a draft checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
+- Our x265 pin also still follows Bitbucket, whose last tag is 4.2. GitHub has 4.4 (BACKLOG).
 
 ## 2026-12-28 — MLIR no longer needs the complex-number define
 

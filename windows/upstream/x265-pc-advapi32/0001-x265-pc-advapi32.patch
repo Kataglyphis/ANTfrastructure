@@ -1,8 +1,8 @@
 diff --git a/source/CMakeLists.txt b/source/CMakeLists.txt
-index 06924e954..e106e1f02 100755
+index 8680a0b5c..c98467726 100755
 --- a/source/CMakeLists.txt
 +++ b/source/CMakeLists.txt
-@@ -1211,6 +1211,10 @@ if(X265_LATEST_TAG OR NOT GIT_FOUND)
+@@ -1446,6 +1446,10 @@ if(X265_LATEST_TAG OR NOT GIT_FOUND)
      else()
          set(PRIVATE_LIBS "")
      endif(PLIBLIST)
