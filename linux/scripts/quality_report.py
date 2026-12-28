@@ -36,6 +36,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="the hub checkout hub-reuse compares with (default: the hub holding this script)")
     ap.add_argument("--offline", action="store_true",
                     help="read only local files: lane artifacts and previous-develop are not fetched")
+    ap.add_argument("--print-capability", metavar="NAME",
+                    help="print a declared capability and exit 0 (true), 1 (false) or 2 (invalid); run nothing else")
     ap.add_argument("--perf-host", action="store_true",
                     help="run the declared [[perf.command]] latencies in the CI image instead; "
                          "compare with perf/baseline-<cpu>.json")
@@ -96,6 +98,13 @@ def write(out: str, name: str, body: str) -> None:
         fh.write(body)
 
 
+def capability(config: dict[str, object], name: str) -> bool:
+    """Whether the checkout declares a named CI capability."""
+    if name != "ci-artifacts":
+        raise ValueError(f"unknown capability {name!r}")
+    return any(source.artifact is not None for source in artifacts.sources(config))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Measure, compare, write measurements.json and queue.md, print the verdict."""
     args = parse_args(argv)
@@ -103,6 +112,19 @@ def main(argv: list[str] | None = None) -> int:
     if not root:
         print(f"quality-report: --root {args.root} is not a Git checkout", file=sys.stderr)
         return 2
+    if args.print_capability is not None:
+        config, problems = load_config(root)
+        if problems:
+            for problem in problems:
+                print(f"quality-report: {problem}", file=sys.stderr)
+            return 2
+        try:
+            answer = capability(config, args.print_capability)
+        except (TypeError, ValueError) as exc:
+            print(f"quality-report: {exc}", file=sys.stderr)
+            return 2
+        print("true" if answer else "false")
+        return 0 if answer else 1
     out = os.path.join(root, "logs", "code-quality")
     work = os.path.join(out, "quality-report")
     shutil.rmtree(work, ignore_errors=True)

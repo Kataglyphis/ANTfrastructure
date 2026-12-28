@@ -1,0 +1,34 @@
+[
+ {
+  "id": "quality-report.capability-remote-row-ignored",
+  "target": "linux/scripts/quality_report.py",
+  "find": "    return any(source.artifact is not None for source in artifacts.sources(config))",
+  "replace": "    return False",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_ci_artifacts_uses_only_remote_artifact_rows",
+  "why": "a remote-backed [[artifact]] row must enable ci-artifacts; output, perf, metric and local-only rows must not"
+ },
+ {
+  "id": "quality-report.capability-probe-falls-through-to-collection",
+  "target": "linux/scripts/quality_report.py",
+  "find": "    if args.print_capability is not None:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Capabilities",
+  "why": "a capability query must return before creating report output or collecting metrics"
+ },
+ {
+  "id": "quality-report.capability-bad-row-becomes-false",
+  "target": "linux/scripts/quality_report.py",
+  "find": "        except (TypeError, ValueError) as exc:\n            print(f\"quality-report: {exc}\", file=sys.stderr)\n            return 2",
+  "replace": "        except (TypeError, ValueError) as exc:\n            print(f\"quality-report: {exc}\", file=sys.stderr)\n            return 1",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_bad_configuration_and_unknown_names",
+  "why": "a malformed artifact row or an unknown capability is an error, never a false capability answer"
+ },
+ {
+  "id": "quality-report.capability-malformed-toml-becomes-false",
+  "target": "linux/scripts/quality_report.py",
+  "find": "        if problems:\n            for problem in problems:\n                print(f\"quality-report: {problem}\", file=sys.stderr)\n            return 2",
+  "replace": "        if problems:\n            for problem in problems:\n                print(f\"quality-report: {problem}\", file=sys.stderr)\n            return 1",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_bad_configuration_and_unknown_names",
+  "why": "malformed TOML and an unsupported schema must exit 2 rather than disable the capability silently"
+ }
+]
