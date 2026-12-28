@@ -564,41 +564,6 @@
   ]
  },
  {
-  "id": "WN56",
-  "group": "windows-iree",
-  "lane": "windows",
-  "repo": "llvm/llvm-project",
-  "change": "`_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` for MLIR non-floating `std::complex`",
-  "paths": [
-   "windows/scripts/patches/iree/enable-ehsc.cmake::_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING"
-  ],
-  "class": "workaround",
-  "importance": "VS 18's STL can emit STL4037 under /WX; LLVM #191821 replaced MLIR's non-floating uses with `mlir::Complex`, but the directory-wide define may cover other instances",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "llvm/llvm-project#191821",
-     "upstream": "merged"
-    },
-    {
-     "ref": "llvm/llvm-project#65255",
-     "upstream": "closed"
-    },
-    {
-     "ref": "microsoft/STL#6524",
-     "upstream": "merged"
-    }
-   ],
-   "note": "#191821 carries the MLIR fix; #65255 is its report; STL#6524 is related behavior. Canonical v3.15.0 decisive headers match, but effective-pin/full-submodule coverage is unverified; STL4037 remains intentional and WN24's /EHsc is independent"
-  },
-  "retired_by": "IREE_VERSION v3.15.0 (canonical) with third_party/llvm-project=iree-org/llvm-project@d894eac; retirement requires verified effective-pin containment and clean pinned build+artifact+runtime A/B",
-  "next": "keep local; verify the effective pin and full complex-use scan, then require clean define/no-define build + artifact + runtime A/B before dropping or target-narrowing; retain WN24's /EHsc",
-  "evidence": [
-   "docs/upstream-windows-opencv-iree.md#wn56"
-  ]
- },
- {
   "id": "WN25",
   "group": "windows-iree",
   "lane": "windows",

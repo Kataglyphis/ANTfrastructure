@@ -47,10 +47,9 @@ protected roots are in [windows-disk-usage.md](windows-disk-usage.md).
 
 ## `Measure-BuildWarnings.ps1`
 
-Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline` prints the four
+Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline` prints the three
 known upstream floods against their pre-suppression counts with a verdict per family. Run it after a
-chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) and IREE's
-`_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` still earn their place: 16 % of one chain log was
+chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) still earn their place: 16 % of one chain log was
 upstream warnings, and a buildkitd without the C2 setting drops a RUN step's log past 2 MiB.
 The baseline renderer is separate from the streaming count; it still folds
 `-Wdeprecated-copy-with-user-provided-copy` into the deprecated-copy flood.
