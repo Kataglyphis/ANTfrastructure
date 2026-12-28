@@ -25,7 +25,7 @@ has no Windows installer yet.
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | WM4 |
 | [`gstreamer-flex-nounistd-clang-cl`](gstreamer-flex-nounistd-clang-cl/PR.md) | gstreamer/gstreamer | WM13 |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | WM3 |
-| [`x265-pc-advapi32`](x265-pc-advapi32/PR.md) | multicoreware/x265_git | WM44; checked with MSVC |
+| [`x265-pc-advapi32`](x265-pc-advapi32/PR.md) | multicoreware/x265_git | WM44; checked with MSVC and clang-cl |
 
 ## Drafts needing revalidation — not grade A
 

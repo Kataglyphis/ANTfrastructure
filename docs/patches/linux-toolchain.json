@@ -60,11 +60,17 @@
   "class": "required",
   "importance": "with `LLVM_LINK_LLVM_DYLIB=ON` the plugin's compile gets no zlib include path",
   "status": {
-   "state": "draft-ready",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "llvm/llvm-project#257028",
+     "upstream": "draft"
+    }
+   ],
+   "note": "the draft has no description yet; LLVM wants it written by a person"
   },
   "retired_by": "LLVM_RELEASE at the first release with the LINK_LIBS fix",
-  "next": "the owner writes the text and files the LLVM PR",
+  "next": "the owner writes the description of #257028 and marks it ready for review",
   "evidence": [
    "docs/upstream-patches-toolchain.md#163"
   ]
