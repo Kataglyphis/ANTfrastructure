@@ -18,8 +18,8 @@
     "ORT_AMDGPU_EP_RANGE_V3_VERSION": "0.12.0",
     "OPENCV_VERSION": "5.1.0",
     "GSTREAMER_VERSION": "1.29.2",
-    "LIBVPX_MESON_COMMIT": "5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f",
-    "LIBVPX_VERSION": "1.15.2",
+    "LIBVPX_MESON_COMMIT": "95e7e1f9a4abcee29e9d086c0650a33f8163a5f8",
+    "LIBVPX_VERSION": "1.16.0",
     "FFMPEG_VERSION": "n9.1",
     "NV_CODEC_HEADERS_REF": "n13.1.15.0",
     "DAV1D_VERSION": "1.4.1",
@@ -1732,9 +1732,9 @@
       ],
       "notice": "GStreamer's vpx plugin links it statically on Windows.",
       "evidence": [
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/LICENSE", "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615", "texts": ["libvpx/LICENSE"]},
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/PATENTS", "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c", "texts": ["libvpx/PATENTS"]},
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/third_party/x86inc/x86inc.asm", "sha256": "b8d21aa44c03c6e9328e58872058cbd33759f84276f5e869fb28847a06d7af10", "lines": "1-22", "texts": ["libvpx/x86inc.asm.txt"]}
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/LICENSE", "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615", "texts": ["libvpx/LICENSE"]},
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/PATENTS", "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c", "texts": ["libvpx/PATENTS"]},
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/third_party/x86inc/x86inc.asm", "sha256": "b8d21aa44c03c6e9328e58872058cbd33759f84276f5e869fb28847a06d7af10", "lines": "1-22", "texts": ["libvpx/x86inc.asm.txt"]}
       ]
     },
     {

@@ -825,8 +825,6 @@ function Get-GstMesonSetupArgs {
         '-Dgst-plugins-bad:va=disabled',
         # The port refuses a shared build off ELF and Darwin, and its tools and tests are not shipped.
         '-Dvpx:default_library=static',
-        # The pinned port defaults to C++11; keep C++17 until LIBVPX_MESON_COMMIT carries the fix (docs/upstream-windows-media-evidence.md#wm49).
-        '-Dvpx:cpp_std=c++17',
         '-Dvpx:examples=disabled',
         '-Dvpx:tools=disabled',
         '-Dvpx:docs=disabled',

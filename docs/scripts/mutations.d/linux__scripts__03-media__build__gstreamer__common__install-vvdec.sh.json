@@ -1,0 +1,10 @@
+[
+ {
+  "id": "gst.vvdec-no-lld",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh",
+  "find": "export USE_LLD=false\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vvdec-linker.sh",
+  "why": "lld cannot read GCC's LTO objects, so vvdec's link fails on every arch."
+ }
+]

@@ -23,12 +23,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-28 — Windows x64 app packages can carry Flet's desktop client
+## 2026-12-28 — One HailoRT patch is gone, and an unchecked TensorFlow download stops
 
-- `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
-- `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
-- A Linux bundle with the client builds: `libsecret` no longer reaches `runtime/` before the Python runtime, which wants a fresh directory, and the client's plugins look for the engine beside them, not on their build host. `gtk-runtime.py` takes only the libraries the client needs, ships each one's copyright file, and knows the texts of the image's own GCC. The `.deb` declares `libegl1` and `libgles2`, which the window opens by name. Flutter's bridge to Java stays out, since the client never opens it and it needs a JVM.
-- The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
+- The pyhailort build no longer passes `pybind11_DIR` (157): scikit-build-core gives CMake site-packages, and in the published amd64 image the wheel is the same, byte for byte, without it. Leaving out 72 gives an empty module, and leaving out 73 stops the build, so both stay. The module imports on Python 3.15.2.
+- FFmpeg's TensorFlow C SDK stops when `TENSORFLOW_C_SHA256` is unset. Before, it warned and fetched the archive unchecked (166). The feature is off by default.
+- `migraphx_sdk_closure_tests.py` takes Git Bash on Windows instead of the WSL launcher. It failed 22 cases there and left files in the repository root; now all 10 tests pass and nothing is left behind.
+
+## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
+
+- The Windows GStreamer builds libvpx 1.16.0 (`meson-1.16`), whose C++17 default replaces our `cpp_std` override (WM49). With clang-cl, 1.15.2 fails without the override and 1.16.0 builds, on x64 and arm64. A VP8 and VP9 round trip gives the same sizes and error for both. The bump keeps the pin when a new GStreamer names an older port.
+- `Install-Cuda.ps1` asked for `_cuda13.5-archive.zip` on arm64, a 404. NVIDIA names both platforms by the CUDA major, and the pinned hash was already that file's. The bump now refuses a manifest with another name.
+
+## 2026-12-28 — vvdec links with GNU ld again
+
+- `install-vvdec.sh` failed on `develop` since the removal of `--allow-shlib-undefined` (161). That option had also replaced `LDFLAGS`, so vvdec linked with GNU ld. Without it lld ran, and lld cannot read GCC's LTO objects. The script now sets `USE_LLD=false`.
+- The removal had been proven with a plain CMake call, not with the script. The script itself now builds v3.3.0 on amd64, arm64 and riscv64, with the size and exports of the earlier libraries. `test-vvdec-linker.sh` fails without the setting.
 
 ## 2026-12-28 — Four local patches are gone
 
@@ -43,6 +52,13 @@
 - Filed: iree#25575 makes clang-cl take the 64-bit fallback instead of `__udivti3` (WN25). The owner approved its change and text first, as IREE's AI policy asks.
 - IREE merged #25544, so `setup.py` honours the stable-ABI switch (86). Our rewrite stays until a release has it. Every other stored upstream state matches the live one.
 - The new Windows suites share their fixtures: one cargo-retry runner and one set of meson setup arguments.
+
+## 2026-12-28 — Windows x64 app packages can carry Flet's desktop client
+
+- `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
+- `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
+- A Linux bundle with the client builds: `libsecret` no longer reaches `runtime/` before the Python runtime, which wants a fresh directory, and the client's plugins look for the engine beside them, not on their build host. `gtk-runtime.py` takes only the libraries the client needs, ships each one's copyright file, and knows the texts of the image's own GCC. The `.deb` declares `libegl1` and `libgles2`, which the window opens by name. Flutter's bridge to Java stays out, since the client never opens it and it needs a JVM.
+- The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
 
 ## 2026-12-27 — The full patch register reconciles independent fixes and local policy
 

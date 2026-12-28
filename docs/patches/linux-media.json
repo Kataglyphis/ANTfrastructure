@@ -115,10 +115,10 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "FFMPEG_ENABLE_TF=0; a canonical hash exists, but the script retains an unverified download fallback when the variable is unset"
+   "note": "FFMPEG_ENABLE_TF=0; the download needs TENSORFLOW_C_SHA256 and stops without it"
   },
   "retired_by": "n/a: local cache and supply-chain policy",
-  "next": "keep local with FFMPEG_ENABLE_TF=0; fail closed on the unset-hash fallback before enablement, then verify the current pinned artifact/layout and interrupted-cache retry with clean effective-pin build + artifact + runtime A/B",
+  "next": "keep local with FFMPEG_ENABLE_TF=0; before enablement, verify interrupted-cache retry with clean effective-pin build + artifact + runtime A/B",
   "evidence": [
    "docs/upstream-patches-media.md#166"
   ]

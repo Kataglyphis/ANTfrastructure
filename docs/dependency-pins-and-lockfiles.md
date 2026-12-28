@@ -603,8 +603,8 @@ A commit its owner fixes becomes a safe-tier spec. The sweep runs after Renovate
 call. So `spec_llvm_commit` and `spec_tvm_commit` read the tag Renovate just wrote, and
 `LLVM_COMMIT` and `TVM_COMMIT` move with it. `spec_libvpx_meson_commit` takes the head of
 the branch the new GStreamer's `vpx.wrap` names, and hashes its archive. It runs once per
-GStreamer version: `LIBVPX_MESON_GSTREAMER_VERSION` records the last one, so a moving branch
-alone never re-keys the Windows media build. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
+GStreamer version, recorded in `LIBVPX_MESON_GSTREAMER_VERSION`, and never takes an older port.
+A moving branch alone re-keys nothing. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
 and moves `FFMPEG_TAG_COMMIT` with its archive's stream hash, `FFMPEG_SHA256`. The ORT and
 GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` through
 `sync_versions.py`, which the same call runs. The full report also lists every version one call does not move.

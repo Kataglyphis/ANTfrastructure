@@ -4,6 +4,8 @@ set -euo pipefail
 _VVDEC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "${_VVDEC_DIR}/../../../core/common.sh"
+# vvdec builds with LTO, and lld cannot read GCC's LTO objects.
+export USE_LLD=false
 media_common_init "${_VVDEC_DIR}"
 
 VV_VERSION="${VV_VERSION:-${VVDEC_VERSION:-${1:-v3.2.1}}}"

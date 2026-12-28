@@ -1966,7 +1966,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-libvpx-GStreamer-meson-port-a83b1423",
       "name": "libvpx (GStreamer meson port)",
-      "versionInfo": "1.15.2",
+      "versionInfo": "1.16.0",
       "downloadLocation": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
