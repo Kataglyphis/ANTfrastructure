@@ -23,6 +23,8 @@ from gpu_release_fixture import FILES, PYTHON, ROOT, RUN_ID, SLUG, GitHub, Repos
 
 sys.path.insert(0, str(ROOT / "linux/scripts"))
 conventions = importlib.import_module("verify_workflow_conventions")
+# Windows searches System32 first, whose bash.exe is WSL's launcher.
+BASH = shutil.which("bash") or "bash"
 WORKFLOWS = ROOT / ".github/workflows"
 ACTIONS = ROOT / ".github/actions"
 LINUX, WINDOWS = "linux-nvidia-x64", "windows-amd-x64"
@@ -98,7 +100,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         """What GitHub knows when a promotion job starts."""
         row = packages.load(self.repository.root).packages[variant].row()
         known = {f"matrix.{key}": value for key, value in row.items()}
-        known |= {"github.run_attempt": "2", "github.run_id": RUN_ID, "needs.select.outputs.suffix": "", "runner.temp": "/temp"}
+        known |= {"github.run_attempt": "2", "github.run_id": RUN_ID, "needs.select.outputs.suffix": "", "needs.select.outputs.untested": "false", "runner.temp": "/temp"}
         return known | {"env.CANDIDATE": text(self.promote.job["env"]["CANDIDATE"], known)}
 
     def shell(self, script: str, env: dict[str, str]) -> tuple[int, dict[str, str], str]:
@@ -113,7 +115,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         # Git Bash has no python3, and this test needs the Python that runs it.
         block = f'python3() {{ {shlex.quote(sys.executable)} "$@"; }}\n{script}'
         done = subprocess.run(
-            ["bash", "-e", "-o", "pipefail", "-c", block], cwd=self.repository.root, env={**job, **env}, capture_output=True, text=True, check=False
+            [BASH, "-e", "-o", "pipefail", "-c", block], cwd=self.repository.root, env={**job, **env}, capture_output=True, text=True, check=False
         )
         return done.returncode, outputs(output), done.stdout + done.stderr
 
@@ -184,6 +186,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                     "archive": "/temp/archive/one.zip",
                     "clean-receipt": "/temp/clean-host/clean-host-receipt.json",
                     "gpu-receipt": "/temp/hand/receipt.json",
+                    "untested": "false",
                     "output": "/temp/staged",
                     "max-uncompressed-bytes": row["max-uncompressed-bytes"],
                     "max-compression-ratio": row["max-compression-ratio"],
@@ -231,6 +234,25 @@ class ReleaseWorkflowTest(unittest.TestCase):
         code, written, said = self.shell(script, given)
         self.assertEqual((code, written), (1, {}))
         self.assertIn(f"::error::Owner filed no receipt for {LINUX} of run {RUN_ID}, attempt 2", said)
+
+    def test_only_the_named_version_ships_without_a_check_on_a_card(self) -> None:
+        select = File(WORKFLOWS / "gpu-promote.yml", "select")
+        script = select.script("Read the owner's exception for this version")
+        self.assertEqual(select.job["outputs"]["untested"], "${{ steps.untested.outputs.untested }}")
+        (self.repository.root / "pubspec.yaml").write_text("name: app\nversion: 2.5.1+9\n", encoding="utf-8")
+        tools = self.repository.root / "antfrastructure-tools/linux/scripts"
+        shutil.copytree(ROOT / "linux/scripts/02-toolchain/rust", tools / "02-toolchain/rust")
+        shutil.copytree(ROOT / "linux/scripts/01-core", tools / "01-core")
+        for named, untested in (("", "false"), ("2.5.0", "false"), ("2.5", "false"), ("2.5.1", "true")):
+            code, written, said = self.shell(script, {"UNTESTED_VERSION": named, "VERSION_FILE": "pubspec.yaml"})
+            self.assertEqual((code, written), (0, {"untested": untested}), f"{named}: {said}")
+            self.assertEqual("::warning::" in said, untested == "true", named)
+        self.assertEqual(self.shell(script, {"UNTESTED_VERSION": "2.5.1", "VERSION_FILE": "gone.yaml"})[1], {})
+        skipped = [name for name, step in self.promote.steps.items() if "if" in step]
+        self.assertEqual(
+            skipped, ["List the filed hand receipts", "Pick the newest receipt that the repository's owner filed", "Download the hand receipt"]
+        )
+        self.assertEqual({self.promote.steps[name]["if"] for name in skipped}, {"needs.select.outputs.untested != 'true'"})
 
     def test_the_promotion_opens_one_raw_archive_only(self) -> None:
         script = self.promote.script("Name the raw archive")

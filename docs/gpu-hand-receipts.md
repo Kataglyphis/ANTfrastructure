@@ -369,6 +369,10 @@ Create the environment `gpu-receipts` in the repository's settings first, with y
 the promotion waits for your approval. Give it when every receipt is filed.
 
 - Every variant with a `release` name needs its receipts. Without one, the release fails and says what is missing.
+- **Ship one version without the check on a card.** Only the owner decides that. Give the call
+  `with: {untested-version: '2.5.1'}`, and `version-file` when it is not `pubspec.yaml`. The clean host's receipt and your
+  approval stay needed. The exception covers that version only, so the next release asks for every receipt again. Say it
+  in the release's CHANGELOG section.
 - A receipt counts only if the repository's owner started the run that filed it, and nobody else reran it. The newest
   one wins, also after a rerun. The log names all others that were filed since the build began.
 - A receipt belongs to one attempt of one run. After a rerun, build and check everything again in a new run.

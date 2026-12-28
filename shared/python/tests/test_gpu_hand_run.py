@@ -146,6 +146,7 @@ class HandRunTest(unittest.TestCase):
             archive=str(self.github.uploads[CANDIDATE]["archive"]),
             clean_receipt=str(self.folder / LINUX / "clean-host-receipt.json"),
             gpu_receipt=str(filed),
+            untested_on_gpu=False,
             output=str(self.folder / "staged"),
             max_uncompressed_bytes=1048576,
             max_compression_ratio=1000,
