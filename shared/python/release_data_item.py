@@ -31,6 +31,8 @@ def _load_common() -> Any:
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load shared module: {path}")
     module = importlib.util.module_from_spec(spec)
+    # dataclasses looks its own module up in sys.modules.
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -359,12 +361,7 @@ def _verify_copies(item: Item, payload: Path) -> None:
 
 def _load_license_verifier() -> Any:
     path = Path(__file__).resolve().parents[2] / "linux/scripts/verify_package_license.py"
-    spec = importlib.util.spec_from_file_location("data_item_license_verifier", path)
-    if spec is None or spec.loader is None:
-        raise ReleaseError(f"cannot load the shared license verifier: {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return common.load_module(path, "data_item_license_verifier")
 
 
 def _contract_sources(item: Item) -> dict[str, bytes]:

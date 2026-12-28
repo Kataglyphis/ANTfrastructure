@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from contextlib import suppress
@@ -79,6 +80,8 @@ def load_module(path: Path, name: str) -> ModuleType:
     if spec is None or spec.loader is None:
         raise ReleaseError(f"cannot load shared module: {path}")
     module = importlib.util.module_from_spec(spec)
+    # dataclasses looks its own module up in sys.modules.
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 

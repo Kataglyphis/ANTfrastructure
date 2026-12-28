@@ -315,6 +315,21 @@ class OfflineCliTest(FixtureTest):
         self.assertEqual(caught.exception.code, 2)
 
 
+class ModuleLoadingTest(unittest.TestCase):
+    """Python 3.14 dataclasses crash in a module that sys.modules does not hold."""
+
+    def test_common_module_is_registered(self) -> None:
+        self.assertIs(sys.modules.get("_data_item_common"), subject.common)
+
+    def test_a_module_is_registered_before_it_runs(self) -> None:
+        name = "_data_item_loading_probe"
+        self.addCleanup(sys.modules.pop, name, None)
+        with tempfile.TemporaryDirectory(prefix="data-item-loading-") as temporary:
+            path = Path(temporary) / "probe.py"
+            path.write_text("import sys\n\nregistered = __name__ in sys.modules\n", encoding="utf-8")
+            self.assertTrue(subject.common.load_module(path, name).registered)
+
+
 class RealGitCliTest(unittest.TestCase):
     """Exercise the actual isolated script and offline CLI in a real Git checkout."""
 

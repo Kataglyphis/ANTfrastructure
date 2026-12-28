@@ -62,5 +62,13 @@
   "replace": "    return _git(root, [\"cat-file\", \"blob\", f\"{revision}:{entry.path.as_posix()}\"])",
   "test": "python3 shared/python/tests/test_release_data_item.py GitCommandTest.test_revision_reads_exact_oid_without_replacements",
   "why": "Revision reads must use the exact regular blob OID verified in the tree entry."
+ },
+ {
+  "id": "release.data-item-module-registered",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    sys.modules[name] = module\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_release_data_item.py ModuleLoadingTest.test_a_module_is_registered_before_it_runs",
+  "why": "A shared module with dataclasses must be in sys.modules before it runs."
  }
 ]

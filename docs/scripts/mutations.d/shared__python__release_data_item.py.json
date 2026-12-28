@@ -198,5 +198,13 @@
   "replace": "            subprocess.run(command, check=True, capture_output=True, text=True)",
   "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_mutation_after_final_tag_is_caught_before_create",
   "why": "The last full snapshot check must occur after the tag peel and immediately before create."
+ },
+ {
+  "id": "release.data-item-common-registered",
+  "target": "shared/python/release_data_item.py",
+  "find": "    sys.modules[spec.name] = module\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_release_data_item.py ModuleLoadingTest.test_common_module_is_registered",
+  "why": "Python 3.14 dataclasses crash in a module that sys.modules does not hold, so no release could be finalized."
  }
 ]
