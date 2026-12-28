@@ -126,5 +126,13 @@
   "replace": "            path: \"{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}\"",
   "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
   "why": "msiexec cannot open a package behind a forward slash and ends with 1619"
+ },
+ {
+  "id": "rustdesk-windows.msi-reboot-permission",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "            - not (rustdesk_restart_owed | bool)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an MSI reboot must respect the signed-in check too"
  }
 ]

@@ -48,6 +48,11 @@
 - Focused suites and isolated A/B probes earned no removal or new upstream filing. WO30, WM36, WN41, WM27, Linux 56, Linux 69, Linux 99 and Linux 150 stay `wont-file`; their records name the remaining proof.
 - The csound disable formerly sharing Linux 56's anchor is now record 150, separate from skia. The existing signedness defect stays `not-filed` in record 55; no upstream posting was made.
 
+## 2026-12-28 — PCs that are not always on update by one click
+
+- New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
+- A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
 ## 2026-12-27 — The disk cleanup survives a program that exits
 
 - `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.

@@ -1,0 +1,4 @@
+---
+# pc-1: a Windows PC over OpenSSH, not always on. Its address and user are in the gitignored private.yml beside this file.
+
+ansible_shell_type: powershell
