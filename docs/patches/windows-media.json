@@ -504,10 +504,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "current LIBVPX_MESON_COMMIT 5ad3f2a/meson-1.15 still empties SIMD flags for msvc/clang-cl; the pinned apply receipt passes"
+   "note": "current LIBVPX_MESON_COMMIT 95e7e1f9/meson-1.16 still empties SIMD flags for msvc/clang-cl; the pinned apply receipt passes"
   },
   "retired_by": "LIBVPX_MESON_COMMIT at a port commit with the clang-cl SIMD-flag fix",
-  "next": "rebase a focused MR on 5ad3f2a and capture current-pin configure/build A/B before owner submission",
+  "next": "rebase a focused MR on 95e7e1f9 and capture current-pin configure/build A/B before owner submission",
   "evidence": [
    "docs/upstream-windows-media-evidence.md#wm20"
   ]
@@ -547,39 +547,12 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "local static-link policy; the C++ standard is split to WM49"
+   "note": "local static-link policy"
   },
   "retired_by": "n/a: local static-link policy",
-  "next": "keep local and independent of WM49; revisit only with a clean shared-libvpx Windows A/B",
+  "next": "keep local; revisit only with a clean shared-libvpx Windows A/B",
   "evidence": [
    "docs/upstream-windows-media-evidence.md#wm22"
-  ]
- },
- {
-  "id": "WM49",
-  "group": "windows-meson-ports",
-  "lane": "windows",
-  "repo": "gstreamer/meson-ports/libvpx",
-  "change": "`cpp_std=c++17` overrides the port's C++11 default",
-  "paths": [
-   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dvpx:cpp_std=c++17"
-  ],
-  "class": "workaround",
-  "importance": "the pinned port defaults to C++11 while the Windows STL needs C++14 or later",
-  "status": {
-   "state": "fixed-upstream",
-   "refs": [
-    {
-     "ref": "url:https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/commit/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8",
-     "upstream": "merged"
-    }
-   ],
-   "note": "95e7e1f9/meson-1.16 sets gnu++17,c++17; current 5ad3f2a/meson-1.15 sets gnu++11,c++11; this is a libvpx branch, not Meson 1.16"
-  },
-  "retired_by": "LIBVPX_MESON_COMMIT at 95e7e1f9 or a later port with cpp_std=gnu++17,c++17",
-  "next": "at that port commit, remove only -Dvpx:cpp_std=c++17 after clean libvpx configure/build A/B; keep WM22 static policy",
-  "evidence": [
-   "docs/upstream-windows-media-evidence.md#wm49"
   ]
  },
  {

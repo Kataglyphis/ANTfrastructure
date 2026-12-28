@@ -104,6 +104,8 @@ def cudnn_windows_arm64_sha256(manifest: CudnnRedistManifest, cuda_major: str) -
     entry = manifest.get("cudnn", {}).get("windows-arm64", {}).get(cuda_major)
     if not entry or not entry.get("sha256"):
         raise RuntimeError(f"cuDNN manifest has no windows-arm64 {cuda_major} zip")
+    if not entry.get("relative_path", "").endswith(f"_{cuda_major}-archive.zip"):
+        raise RuntimeError(f"Install-Cuda.ps1 cannot name the windows-arm64 cuDNN zip {entry.get('relative_path')}")
     return entry["sha256"]
 
 
@@ -471,6 +473,10 @@ def spec_libvpx_meson_commit(cur: str) -> SpecResult:
     url, rev = bv.gstreamer_git_wrap(gst, "vpx")
     if url.removesuffix("/") != LIBVPX_MESON_URL:
         raise RuntimeError(f"GStreamer {gst}'s vpx.wrap moved libvpx to {url}; Build-GstreamerFromSource.ps1 fetches {LIBVPX_MESON_URL}")
+    port = re.fullmatch(r"meson-(\d+)\.(\d+)", rev)
+    # Ports before 1.16 default to C++11, which MSVC's STL refuses.
+    if port and tuple(map(int, port.groups())) < tuple(map(int, env["LIBVPX_VERSION"].split(".")[:2])):
+        return cur, {"LIBVPX_MESON_GSTREAMER_VERSION": gst}
     commit = rev if re.fullmatch(r"[0-9a-f]{40}", rev) else bv.ls_remote_branch_commit(url, rev)
     extras = {"LIBVPX_MESON_GSTREAMER_VERSION": gst}
     if commit != cur and bv.WRITE_MODE:
