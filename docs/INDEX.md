@@ -178,7 +178,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
 | An app package's description, licence, version history and update address | [`app-package-metadata.md`](app-package-metadata.md) |
 | A Flatpak of that Python app, `flatpak_id` and its grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
-| Its Flet window, `flet_anthology` | [`python-app-flet.md`](python-app-flet.md) |
+| Its window, its models | [`python-app-flet.md`](python-app-flet.md), [`python-app-genai.md`](python-app-genai.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |

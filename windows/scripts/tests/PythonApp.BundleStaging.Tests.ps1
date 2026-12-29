@@ -139,7 +139,7 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
     }
 
     It 'carries the Flet client on x64 for true or a list that names it, and refuses true on arm64 and any other value' {
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Test-PythonAppFletClient'))
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Test-PythonAppPlatformKey', 'Test-PythonAppFletClient'))
         Assert-Equal $false (Test-PythonAppFletClient -App @{ name = 'fixture' } -Arch amd64)
         Assert-Equal $false (Test-PythonAppFletClient -App @{ flet_client = $false } -Arch amd64)
         Assert-Equal $true (Test-PythonAppFletClient -App @{ flet_client = $true } -Arch amd64)
@@ -149,6 +149,30 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
         Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $true } -Arch arm64 } -MessagePattern 'no Flet client exists for Windows arm64'
         foreach ($bad in 'yes', 'linux', 1, $null, @(), @('linux', 'macos'), @('linux', 1)) {
             Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $bad } -Arch amd64 } -MessagePattern 'true, false or a list'
+        }
+    }
+
+    It 'installs the one chain GenAI wheel where chain_genai names x64, and nothing without the key' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Test-PythonAppPlatformKey', 'Get-PythonAppChainWheel', 'Install-PythonAppChainGenAi'))
+        Invoke-InTestDir { param($dir)
+            $script:genAiCalls = [System.Collections.Generic.List[string]]::new()
+            function uv { $script:genAiCalls.Add($args -join ' '); $global:LASTEXITCODE = $script:genAiExit }
+            $script:genAiExit = 0
+            $wants = @{ App = @{ chain_genai = @('linux', 'windows-x64') }; Arch = 'amd64'; Python = 'python.exe'; WheelDir = $dir }
+            Assert-Throws { Install-PythonAppChainGenAi @wants 6>$null } -MessagePattern 'Expected one chain onnxruntime_genai\*\.whl in .*, found 0'
+            Set-Content -LiteralPath (Join-Path $dir 'onnxruntime_genai-1.0-cp315-cp315-win_amd64.whl') -Value 'fixture'
+            Set-Content -LiteralPath (Join-Path $dir 'onnxruntime-1.0-cp315-cp315-win_amd64.whl') -Value 'fixture'
+            Install-PythonAppChainGenAi @wants 6>$null
+            Assert-Equal 1 $script:genAiCalls.Count
+            Assert-Match '^pip install --python python\.exe --compile-bytecode --no-index --no-deps .*onnxruntime_genai-1\.0-cp315-cp315-win_amd64\.whl$' $script:genAiCalls[0]
+            foreach ($app in @{}, @{ chain_genai = $false }, @{ chain_genai = @('linux') }) {
+                Install-PythonAppChainGenAi -App $app -Arch amd64 -Python 'python.exe' -WheelDir $dir
+            }
+            Install-PythonAppChainGenAi -App $wants.App -Arch arm64 -Python 'python.exe' -WheelDir $dir
+            Assert-Equal 1 $script:genAiCalls.Count 'no other app and no other platform installs it'
+            Assert-Throws { Install-PythonAppChainGenAi -App @{ chain_genai = $true } -Arch arm64 -Python 'python.exe' -WheelDir $dir } -MessagePattern 'no chain GenAI wheel exists for Windows arm64'
+            $script:genAiExit = 3
+            Assert-Throws { Install-PythonAppChainGenAi @wants 6>$null } -MessagePattern 'chain GenAI wheel failed \(exit 3\)'
         }
     }
 

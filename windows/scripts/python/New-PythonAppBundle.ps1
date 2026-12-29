@@ -30,21 +30,43 @@ Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsCrossBundle.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 
-# Whether this bundle carries the Flet client. Windows arm64 has none, so an app names its platforms there instead of getting a bundle that silently lacks it.
-function Test-PythonAppFletClient {
-    param($App, [string]$Arch)
-    if (-not $App.ContainsKey('flet_client')) { return $false }
-    $value = $App['flet_client']
+# Whether this bundle carries the part -Key names. Windows arm64 has none, so an app names its platforms there instead of getting a bundle that silently lacks it.
+function Test-PythonAppPlatformKey {
+    param($App, [string]$Key, [string]$Part, [string]$Arch)
+    $value = $App.ContainsKey($Key) ? $App[$Key] : $false
     if ($value -is [bool]) {
         $wanted = $value
     } else {
         $known = @('linux', 'windows-x64')
         $bad = @($value | Where-Object { $_ -isnot [string] -or $_ -cnotin $known })
-        if ($value -isnot [array] -or $value.Count -eq 0 -or $bad.Count -gt 0) { throw "app.json flet_client must be true, false or a list of $($known -join ', ')" }
+        if ($value -isnot [array] -or $value.Count -eq 0 -or $bad.Count -gt 0) { throw "app.json $Key must be true, false or a list of $($known -join ', ')" }
         $wanted = "windows-$(Get-WindowsPackageArch -Arch $Arch)" -cin $value
     }
-    if ($wanted -and $Arch -ne 'amd64') { throw "app.json flet_client is true, and no Flet client exists for Windows $Arch; list the platforms that have one" }
+    if ($wanted -and $Arch -ne 'amd64') { throw "app.json $Key is true, and no $Part exists for Windows $Arch; list the platforms that have one" }
     return $wanted
+}
+
+function Test-PythonAppFletClient {
+    param($App, [string]$Arch)
+    return Test-PythonAppPlatformKey -App $App -Key 'flet_client' -Part 'Flet client' -Arch $Arch
+}
+
+# The image's one wheel that -Filter names; none or two stop the build.
+function Get-PythonAppChainWheel {
+    param([string]$Dir, [string]$Filter)
+    $wheel = @(Get-ChildItem -LiteralPath $Dir -Filter $Filter -File)
+    if ($wheel.Count -ne 1) { throw "Expected one chain $Filter in $Dir, found $($wheel.Count)" }
+    Write-Host "Chain wheel: $($wheel[0].Name)"
+    return $wheel[0]
+}
+
+# app.json's optional chain_genai: the image's ONNX Runtime GenAI wheel, which brings its own licence texts.
+function Install-PythonAppChainGenAi {
+    param($App, [string]$Arch, [string]$Python, [string]$WheelDir)
+    if (-not (Test-PythonAppPlatformKey -App $App -Key 'chain_genai' -Part 'chain GenAI wheel' -Arch $Arch)) { return }
+    $wheel = Get-PythonAppChainWheel -Dir $WheelDir -Filter 'onnxruntime_genai*.whl'
+    & uv pip install --python $Python --compile-bytecode --no-index --no-deps $wheel.FullName | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "installing the chain GenAI wheel failed (exit $LASTEXITCODE)" }
 }
 
 # app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets instead of the image's client.
@@ -176,9 +198,7 @@ $appWheel = Select-PythonAppWheel -Wheels $wheels -AbiTag $abiTag -PlatformTag (
 Write-Host "App wheel: $($appWheel.Name) (runtime ABI $abiTag)"
 
 if (-not $OrtWheelDir) { $OrtWheelDir = @($env:ORT_CHAIN_WHEEL_DIR, $env:PYTHON_WHEELS, 'C:\runtime\wheels') | Where-Object { $_ } | Select-Object -First 1 }
-$ortWheel = @(Get-ChildItem -LiteralPath $OrtWheelDir -Filter 'onnxruntime-*.whl' -File)
-if ($ortWheel.Count -ne 1) { throw "Expected one chain onnxruntime-*.whl in $OrtWheelDir, found $($ortWheel.Count)" }
-Write-Host "Chain ORT wheel: $($ortWheel[0].Name)"
+$ortWheel = Get-PythonAppChainWheel -Dir $OrtWheelDir -Filter 'onnxruntime-*.whl'
 
 $chainOpenCv = $app.ContainsKey('chain_opencv') -and $app['chain_opencv']
 $runtime = Join-Path $bundle 'runtime'
@@ -194,10 +214,11 @@ Write-Host '== packages'
 if ($cross) {
     $exclude = @('onnxruntime') + @(if ($chainOpenCv) { 'opencv-python' })
     Install-PythonAppCrossPackage -HostPython $hostPython -SitePackages $sitePackages -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] `
-        -OrtWheel $ortWheel[0].FullName -WorkDir $WorkDir -Platform (Get-ClangTargetTriple -Arch $arch) -PythonVersion (($pythonVersion -split '\.')[0..1] -join '.') -Exclude $exclude
+        -OrtWheel $ortWheel.FullName -WorkDir $WorkDir -Platform (Get-ClangTargetTriple -Arch $arch) -PythonVersion (($pythonVersion -split '\.')[0..1] -join '.') -Exclude $exclude
 } else {
-    Install-PythonAppPackage -Python $python -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] -OrtWheel $ortWheel[0].FullName -WorkDir $WorkDir
+    Install-PythonAppPackage -Python $python -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] -OrtWheel $ortWheel.FullName -WorkDir $WorkDir
 }
+Install-PythonAppChainGenAi -App $app -Arch $arch -Python $python -WheelDir $OrtWheelDir
 
 if ($chainOpenCv) {
     Write-Host '== chain OpenCV (no Media Foundation, unlike PyPI cv2)'
@@ -248,7 +269,7 @@ $manifest = [ordered]@{
     name = $app['name']
     arch = $arch
     wheel = $appWheel.Name
-    ort_wheel = $ortWheel[0].Name
+    ort_wheel = $ortWheel.Name
     python = $pythonVersion
     scripts = $wanted
     self_test = $report

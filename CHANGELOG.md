@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — A Python app's package can run language models (CON109)
+
+- `chain_genai` in `packaging/app.json` puts the image's ONNX Runtime GenAI wheel into the bundle, on Linux and Windows x64
+  ([docs](docs/python-app-genai.md)).
+  OrchestrANT's assistant needs it: without the wheel an installed app has no local model.
+
 ## 2026-12-29 — An app builds its own Flet client (CON109)
 
 - `flet_anthology` in `packaging/app.json` names an app's ANThology checkout. `python-app-bundle.sh` and

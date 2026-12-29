@@ -2,6 +2,7 @@
 
 An app that opens a Flet window sets `flet_client` in `packaging/app.json` ([the bundles](python-app-bundles.md)).
 Its packages then carry a desktop client. Without more, that is the image's.
+The language models beside it have [their own key](python-app-genai.md).
 
 An app with ANThology's widgets builds its own. `flet_anthology` names its ANThology checkout:
 

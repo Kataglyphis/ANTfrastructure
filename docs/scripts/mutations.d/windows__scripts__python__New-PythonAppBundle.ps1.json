@@ -102,5 +102,13 @@
   "replace": "    return @()",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
   "why": "flet.exe does not search runtime\\, so without its own VC++ DLLs the window never opens on a clean host"
+ },
+ {
+  "id": "python.app-bundle.genai-any-count",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "if ($wheel.Count -ne 1) { throw \"Expected one chain",
+  "replace": "if ($false) { throw \"Expected one chain",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "an image without the GenAI wheel must stop the build, not ship an app without its models"
  }
 ]
