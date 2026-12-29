@@ -38,8 +38,9 @@ _run = build_base.BaseBuildCommand.run
 
 def offline_first_run(self: Any, args: list[Any], cwd: Any, env: dict[str, str] | None = None,
                       capture_output: bool = True) -> Any:
-    """`dart run` resolves the shell's packages online; a cache-only resolve first makes a warm cache enough."""
-    if len(args) > 3 and str(args[1]) == "run" and "serious_python:main" in map(str, args):
+    """`dart run` and `flutter build` resolve the shell's packages online; a cache-only resolve first makes a warm cache enough."""
+    command = [str(arg) for arg in args]
+    if "serious_python:main" in command or command[:2] == [str(self.flutter_exe), "build"]:
         _run(self, [self.flutter_exe, "pub", "get", "--offline"], cwd, env, capture_output)
     return _run(self, args, cwd, env, capture_output)
 

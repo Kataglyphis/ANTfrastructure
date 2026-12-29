@@ -167,6 +167,7 @@ def main():
     cmd = build_base.BaseBuildCommand()
     cmd.run(["dart", "run", "--suppress-analytics", "serious_python:main", "package"], ".")
     cmd.run(["flutter", "build", "apk"], ".")
+    cmd.run(["flutter", "doctor"], ".")
     print(flet.version.flutter_version, sdk.MINIMAL_PACKAGES, os.environ.get("PIP_FIND_LINKS"))
     print(build_base.CALLS)
     print("dist", os.environ.get("SERIOUS_PYTHON_BUILD_DIST"), os.environ.get("SERIOUS_PYTHON_DART_BRIDGE_DIST"))
@@ -182,9 +183,9 @@ t_case "the shim hands Flet the image's Flutter and SDK packages (mutation)"
 _OUT="$(_shim)"
 t_assert_contains "${_OUT}" "3.50.1 ['platform-tools', 'platforms;android-36', 'build-tools;36.0.0']"
 
-t_case "the shim resolves pub from the cache before serious_python, and points pip at the wheelhouse (mutation)"
+t_case "the shim resolves pub from the cache before serious_python and before the build, and points pip at the wheelhouse (mutation)"
 t_needs "a POSIX Python" t_posix_python
-t_assert_contains "${_OUT}" "[['flutter', 'pub', 'get', '--offline'], ['dart', 'run', '--suppress-analytics', 'serious_python:main', 'package'], ['flutter', 'build', 'apk']]"
+t_assert_contains "${_OUT}" "[['flutter', 'pub', 'get', '--offline'], ['dart', 'run', '--suppress-analytics', 'serious_python:main', 'package'], ['flutter', 'pub', 'get', '--offline'], ['flutter', 'build', 'apk'], ['flutter', 'doctor']]"
 t_assert_contains "${_OUT}" "${_W}/wheels"
 t_assert_contains "${_OUT}" "dist ${_W}/pydist None"
 t_assert_contains "${_OUT}" "python ${_W}/pydist/manifest.json None"

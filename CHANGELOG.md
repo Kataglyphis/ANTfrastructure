@@ -27,6 +27,8 @@
 
 - `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
   holds ANThology's controls. An app with them needs no pub.dev then (CON381).
+- `flet-build` resolves the Flutter packages from the cache a second time, right before `flutter build`. An app's own
+  extension joins only after the first time, and the build asked pub.dev again.
 - `flet-build-toolchain.py anthology-wheel` packs those controls as the wheel an app depends on.
 - `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the x86_64 emulator, where OxidANT fell back to tract.
 - The add-on no longer ships the four Android build scripts under `/opt/scripts/03-media`. They lacked the file each of them

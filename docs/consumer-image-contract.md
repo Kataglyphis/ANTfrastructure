@@ -1894,8 +1894,8 @@ Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
   otherwise installs that SDK. The shim gives it the image's version.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
-- Offline: `dart run serious_python:main` resolves packages online even when the pub cache
-  is warm. The shim runs `flutter pub get --offline` first, and gives pip `/opt/flet/wheels`
+- Offline: `dart run serious_python:main` and `flutter build` resolve packages online even when the pub
+  cache is warm. The shim runs `flutter pub get --offline` before each, and gives pip `/opt/flet/wheels`
   through `PIP_FIND_LINKS`.
 - Python: `FLET_PYTHON_BUILD_MANIFEST` and three `SERIOUS_PYTHON_*` variables name our own build.
   Nothing is downloaded. A value that a lane sets wins.
