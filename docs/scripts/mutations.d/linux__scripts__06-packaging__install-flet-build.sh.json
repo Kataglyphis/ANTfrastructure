@@ -14,13 +14,5 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "an image without the SDK must say so rather than seed caches nothing can use"
- },
- {
-  "id": "flet-build.seed-armeabi",
-  "target": "linux/scripts/06-packaging/install-flet-build.sh",
-  "find": "for abi in \"${FB_SEED_ABIS[@]}\"; do",
-  "replace": "for abi in \"${FB_ABIS[@]}\"; do",
-  "test": "bash linux/scripts/tests/test-flet-build.sh",
-  "why": "serious_python's Gradle unpacks every manifest ABI, so an unseeded armeabi-v7a tarball needs the network"
  }
 ]

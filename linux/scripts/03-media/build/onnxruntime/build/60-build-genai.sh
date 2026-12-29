@@ -66,10 +66,9 @@ genai_absolute_run_path() {
   printf '%s\n' "${out}"
 }
 
-# <dir>: build-tree copies keep CMake's run path, so ld.so would search the working directory; GENAI_RUN_PATHS_FIXED counts the patched ones.
+# <dir>: build-tree copies keep CMake's run path, so ld.so would search the working directory.
 genai_fix_run_paths() {
   local so have want got
-  GENAI_RUN_PATHS_FIXED=0
   while IFS= read -r so; do
     have="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so}"
     want="$(genai_absolute_run_path "${have}")"
@@ -82,13 +81,12 @@ genai_fix_run_paths() {
     got="$(genai_read_run_path "${so}")" || err "readelf cannot read ${so} after patchelf"
     [ "${got}" = "${want}" ] || err "${so}: run path reads '${got}' after patchelf, not '${want}'"
     info "GenAI run path of ${so##*/}: '${have}' -> '${got}'"
-    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))
   done < <(find "$1" -maxdepth 1 -type f -name 'libonnxruntime-genai*.so*' | sort)
 }
 
-# <wheel dir>: each GenAI wheel embeds the same build-tree libraries, and a cross wheel gets no auditwheel repair.
-genai_fix_wheel_run_paths() {
-  local whl tmp pkg
+# <wheels dir> <licence dir>: an app takes the wheel alone, so its own run paths are fixed and it gets the texts of the static llguidance (CON327).
+genai_finish_wheels() {
+  local whl tmp pkg meta
   local -a packed
   for whl in "$1"/onnxruntime_genai*.whl; do
     [ -f "${whl}" ] || continue
@@ -97,11 +95,12 @@ genai_fix_wheel_run_paths() {
     pkg="$(find "${tmp}/unpacked" -mindepth 2 -maxdepth 2 -type d -name onnxruntime_genai | head -1)"
     [ -n "${pkg}" ] || err "${whl} has no onnxruntime_genai package"
     genai_fix_run_paths "${pkg}"
-    # A wheel whose run paths are already clean keeps its bytes, RECORD and zip timestamps.
-    if [ "${GENAI_RUN_PATHS_FIXED}" -eq 0 ]; then
-      rm -rf "${tmp}"
-      continue
-    fi
+    meta="$(find "${pkg%/*}" -mindepth 2 -maxdepth 2 -path '*.dist-info/METADATA' | head -1)"
+    [ -n "${meta}" ] || err "${whl} has no METADATA"
+    { mkdir -p "${meta%/*}/licenses" && cp -R "$2/." "${meta%/*}/licenses/"; } || err "cannot add the licence texts of $2 to ${whl}"
+    (cd "$2" && find . -type f -printf 'License-File: %P\n' | LC_ALL=C sort) > "${tmp}/license-files"
+    [ -s "${tmp}/license-files" ] || err "no licence text in $2 for ${whl}"
+    sed -i "/^Metadata-Version:/r ${tmp}/license-files" "${meta}" || err "cannot name the licence texts in ${meta}"
     wheel_archive_run pack "${pkg%/*}" "${tmp}" "${HOST_PYTHON}" || err "cannot repack ${whl}"
     packed=("${tmp}"/*.whl)
     [ "${#packed[@]}" -eq 1 ] && [ -f "${packed[0]}" ] || err "repacking ${whl} did not make exactly one wheel"
@@ -360,7 +359,6 @@ if [ "${GENAI_CROSS_BUILD}" = "true" ]; then
 elif [ -z "$(ls -A "${GENAI_OUTPUT_DIR}/wheels" 2>/dev/null || true)" ]; then
   maybe_build_source_wheel "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}" "${HOST_PYTHON}" "GenAI"
 fi
-genai_fix_wheel_run_paths "${GENAI_OUTPUT_DIR}/wheels"
 
 genai_copy_headers "${GENAI_SRC_DIR}" "${GENAI_OUTPUT_DIR}"
 
@@ -377,6 +375,7 @@ if [ -n "${_genai_llguidance_src:-}" ]; then
   _genai_crate_target="$(genai_rust_target)" && [ -n "${_genai_crate_target}" ] || err "cannot name the cargo target llguidance was built for"
   genai_install_llguidance_crate_licenses "${_genai_llguidance_src}" "${GENAI_OUTPUT_DIR}" "${_genai_llguidance_upstream}" "${_genai_crate_target}"
 fi
+genai_finish_wheels "${GENAI_OUTPUT_DIR}/wheels" "${GENAI_OUTPUT_DIR}/licenses/onnxruntime-genai"
 
 symlink_output_libraries_into_usr_local "${GENAI_OUTPUT_DIR}"
 

@@ -24,6 +24,14 @@
   "why": "serious_python's dart run resolves the shell's packages online even with a warm pub cache"
  },
  {
+  "id": "flet-build.shim-offline-build",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": " or command[:2] == [str(self.flutter_exe), \"build\"]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "an extension of the app joins after the first resolve, so the build asks pub.dev again and an offline lane fails"
+ },
+ {
   "id": "flet-build.shim-wheelhouse",
   "target": "linux/scripts/06-packaging/flet-build-shim.py",
   "find": "os.environ.setdefault(\"PIP_FIND_LINKS\", wheels)",
@@ -34,7 +42,7 @@
  {
   "id": "flet-build.shim-seeded-dists",
   "target": "linux/scripts/06-packaging/flet-build-shim.py",
-  "find": "os.environ.setdefault(name, config[folder])",
+  "find": "os.environ.setdefault(name, config[key])",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "serious_python then revalidates its downloads, which an offline build cannot"

@@ -162,10 +162,10 @@
  {
   "id": "ort-chain.genai-wheel-run-path-called",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
-  "find": "genai_fix_wheel_run_paths \"${GENAI_OUTPUT_DIR}/wheels\"\n",
+  "find": "genai_finish_wheels \"${GENAI_OUTPUT_DIR}/wheels\" \"${GENAI_OUTPUT_DIR}/licenses/onnxruntime-genai\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
-  "why": "the build must fix the collected wheels"
+  "why": "the wheel keeps its broken run paths and lacks the licence texts of llguidance"
  },
  {
   "id": "ort-chain.genai-wheel-run-path-pack-dir",
@@ -176,27 +176,27 @@
   "why": "wheel pack writes only into a directory that already exists"
  },
  {
-  "id": "ort-chain.genai-wheel-run-path-clean-kept",
+  "id": "ort-chain.genai-wheel-licence-texts",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
-  "find": "    if [ \"${GENAI_RUN_PATHS_FIXED}\" -eq 0 ]; then",
-  "replace": "    if false; then",
+  "find": " && cp -R \"$2/.\" \"${meta%/*}/licenses/\"; }",
+  "replace": "; }",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
-  "why": "a GenAI wheel with clean run paths must keep its bytes instead of being repacked"
+  "why": "an app that takes the wheel ships llguidance's code without its licence texts"
  },
  {
-  "id": "ort-chain.genai-run-path-count",
+  "id": "ort-chain.genai-wheel-licence-metadata",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
-  "find": "    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))\n",
+  "find": "    sed -i \"/^Metadata-Version:/r ${tmp}/license-files\" \"${meta}\" || err \"cannot name the licence texts in ${meta}\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
-  "why": "a patched library must mark its wheel for repacking, or the fix never reaches the wheel"
+  "why": "a licence scanner reads License-File from METADATA and finds none"
  },
  {
-  "id": "ort-chain.genai-run-path-count-reset",
+  "id": "ort-chain.genai-wheel-licence-required",
   "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
-  "find": "  GENAI_RUN_PATHS_FIXED=0\n",
+  "find": "    [ -s \"${tmp}/license-files\" ] || err \"no licence text in $2 for ${whl}\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-ort-run-path.sh",
-  "why": "each call must count from zero, or a clean wheel inherits an earlier wheel's patches"
+  "why": "an empty licence dir gives a wheel without texts and a green build"
  }
 ]

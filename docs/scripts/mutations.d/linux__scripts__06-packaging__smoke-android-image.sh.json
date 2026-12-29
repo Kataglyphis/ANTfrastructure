@@ -62,5 +62,29 @@
   "replace": "\"an app compiles and links LiteRT from the shipped tree\" true",
   "test": "bash linux/scripts/tests/test-litert-app-files.sh",
   "why": "a defined but uncalled check asserts nothing"
+ },
+ {
+  "id": "packaging.android-python-is-the-images-minor",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "test -s \"${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython$1.so\"",
+  "replace": "compgen -G \"${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython3.*.so\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an add-on that fell back to Flet's prebuilt 3.14 passes as if it carried our Python"
+ },
+ {
+  "id": "packaging.android-abi-emulator-ort-tree",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "\"${ANDROID_PAYLOAD_DIR}\"/onnxruntime/x86_64/*) tree=x86_64 ;;",
+  "replace": "\"${ANDROID_PAYLOAD_DIR}\"/onnxruntime/x86_64/*) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the emulator's ONNX Runtime is x86_64 by design; the payload's one ABI would refuse every correct add-on"
+ },
+ {
+  "id": "packaging.android-abi-emulator-ort-counted-apart",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "parts[:2] == [\"onnxruntime\", \"x86_64\"] or ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a wrong library in the emulator's folder would hide behind the device's sample"
  }
 ]
