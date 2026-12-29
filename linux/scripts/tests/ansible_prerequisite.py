@@ -9,6 +9,8 @@ import unittest
 
 # Set, it is a promise: :latest-gates and check-playbooks.sh set it, and a path that does not run fails the suite.
 PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
+# Seconds for one playbook: it ends a hang, not a slow run, since the arm64 gates image is checked under QEMU.
+RUN_LIMIT = 300
 
 
 def needs_ansible[Case: unittest.TestCase](case: type[Case]) -> type[Case]:

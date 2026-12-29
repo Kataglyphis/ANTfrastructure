@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 import yaml
-from ansible_prerequisite import PLAYBOOK, needs_ansible
+from ansible_prerequisite import PLAYBOOK, RUN_LIMIT, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 ANSIBLE = ROOT / "linux/ansible"
@@ -88,7 +88,7 @@ class PcRunTests(unittest.TestCase):
             (work / "ansible.cfg").write_text("[defaults]\nretry_files_enabled = False\n", encoding="utf-8")
             run = subprocess.run(
                 [str(PLAYBOOK), "-i", str(inventory), str(ANSIBLE / "playbooks" / name)],
-                text=True, capture_output=True, check=False, timeout=60,
+                text=True, capture_output=True, check=False, timeout=RUN_LIMIT,
                 env=os.environ | {
                     "ANSIBLE_CONFIG": str(work / "ansible.cfg"),
                     "ANSIBLE_COLLECTIONS_PATH": str(work / "collections"),

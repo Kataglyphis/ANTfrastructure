@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 import yaml
-from ansible_prerequisite import PLAYBOOK, needs_ansible
+from ansible_prerequisite import PLAYBOOK, RUN_LIMIT, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 UPDATE = ROOT / "linux/ansible/playbooks/update.yml"
@@ -77,7 +77,7 @@ class RecreateTimerTests(unittest.TestCase):
             config = work / "ansible.cfg"
             config.touch()
             run = subprocess.run(
-                [str(PLAYBOOK), "-i", "localhost,", str(play)], text=True, capture_output=True, check=False, timeout=60, cwd=work,
+                [str(PLAYBOOK), "-i", "localhost,", str(play)], text=True, capture_output=True, check=False, timeout=RUN_LIMIT, cwd=work,
                 env=os.environ | {"PATH": f"{fake.parent}:{os.environ['PATH']}", "FAKE_LOG": str(log), "ANSIBLE_CONFIG": str(config)},
             )
             self.assertEqual(0, run.returncode, run.stdout + run.stderr)

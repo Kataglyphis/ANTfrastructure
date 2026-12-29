@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from ansible_prerequisite import PLAYBOOK, needs_ansible
+from ansible_prerequisite import PLAYBOOK, RUN_LIMIT, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 REBOOT = ROOT / "linux/ansible/tasks/reboot-windows-trusted.yml"
@@ -77,7 +77,7 @@ class FakeWindowsCase(unittest.TestCase):
                 text=True,
                 capture_output=True,
                 check=False,
-                timeout=60,
+                timeout=RUN_LIMIT,
                 env=environment,
             )
             calls = int(state.read_text(encoding="utf-8")) if state.exists() else 0

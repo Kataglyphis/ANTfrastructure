@@ -145,7 +145,7 @@ requires, or the gate fails.
 ### If it is copyleft, it also needs a source pointer
 
 GPL, LGPL, MPL and AGPL require the corresponding source to accompany the
-binary. The gate refuses a copyleft component without one:
+binary:
 
 ```json5
 "source": {
@@ -847,8 +847,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
-| Ansible | linux/ansible/requirements.txt | [github.com/ansible-community/ansible-build-data](https://github.com/ansible-community/ansible-build-data) | GPL-3.0-or-later |
-| ansible-lint | linux/ansible/requirements-lint.txt | [github.com/ansible/ansible-lint](https://github.com/ansible/ansible-lint) | GPL-3.0-or-later |
+| Ansible | pinned in linux/ansible/requirements.txt | [github.com/ansible-community/ansible-build-data](https://github.com/ansible-community/ansible-build-data) | GPL-3.0-or-later |
+| ansible-lint | pinned in linux/ansible/requirements-lint.txt | [github.com/ansible/ansible-lint](https://github.com/ansible/ansible-lint) | GPL-3.0-or-later |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1197,13 +1197,13 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** GPL-3.0-or-later
 - **Source:** <https://github.com/ansible-community/ansible-build-data>
-- **Revision:** linux/ansible/requirements.txt
+- **Revision:** pinned in linux/ansible/requirements.txt
 
 ### ansible-lint — Host Build Infrastructure (runs on the build host)
 
 - **Licence:** GPL-3.0-or-later
 - **Source:** <https://github.com/ansible/ansible-lint>
-- **Revision:** linux/ansible/requirements-lint.txt
+- **Revision:** pinned in linux/ansible/requirements-lint.txt
 
 
 ## Modified components
