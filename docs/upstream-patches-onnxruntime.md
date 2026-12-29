@@ -248,8 +248,8 @@ writes check the bounds, for a core that comes online between the walks. `test-o
 pinned walks without and with it. On the image's emulator with four cores, the pinned cpuinfo and the image's
 `libonnxruntime.so` die; the patched cpuinfo runs.
 
-The patch also takes the merged [cpuinfo#414](https://github.com/pytorch/cpuinfo/pull/414), which ends two texts of
-`/proc/cpuinfo` inside their buffers.
+It also takes merged [cpuinfo#414](https://github.com/pytorch/cpuinfo/pull/414): two `/proc/cpuinfo` texts end inside
+their buffers.
 
 Checked upstream: open [cpuinfo#457](https://github.com/pytorch/cpuinfo/pull/457) is the complete candidate; the local
 patch mirrors it without its test. [#418](https://github.com/pytorch/cpuinfo/pull/418) and

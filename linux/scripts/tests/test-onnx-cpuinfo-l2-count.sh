@@ -9,17 +9,22 @@ for _tool in cc patch; do t_skip_unless "${_tool}" command -v "${_tool}"; done
 # cpuinfo_tree <dir>: the pinned cache pass and text parser at their source paths.
 cpuinfo_tree() {
   mkdir -p "$1/src/arm/linux" || return 1
-  cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-caches.c.txt" "$1/src/arm/linux/init.c" \
-    && cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-texts.c.txt" "$1/src/arm/linux/cpuinfo.c"
+  cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-texts.c.txt" "$1/src/arm/linux/cpuinfo.c" || return 1
+  cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-caches.c.txt" "$1/src/arm/linux/init.c"
+}
+# built <program> <macro> <source file> <fixture>: compiles the fixture around that source, once.
+built() {
+  [ ! -x "$1" ] || return 0
+  cc -std=gnu11 "-D$2=\"$3\"" -o "$1" "${TESTS_DIR}/fixtures/$4"
 }
 # text_end <cpuinfo tree> <Hardware|Revision> <length>: where the parser ends a value of that length.
 text_end() {
-  [ -x "$1/texts" ] || cc -std=gnu11 "-DTEXT_PARSE=\"$1/src/arm/linux/cpuinfo.c\"" -o "$1/texts" "${TESTS_DIR}/fixtures/cpuinfo-text-probe.c" || return 1
+  built "$1/texts" TEXT_PARSE "$1/src/arm/linux/cpuinfo.c" cpuinfo-text-probe.c || return 1
   "$1/texts" "$2" "$3"
 }
 # cache_pass <cpuinfo tree> <own|shared|none> <known> <late>: runs that pass and prints how many L2 caches it counted and filled.
 cache_pass() {
-  [ -x "$1/probe" ] || cc -std=gnu11 "-DCACHE_PASS=\"$1/src/arm/linux/init.c\"" -o "$1/probe" "${TESTS_DIR}/fixtures/cpuinfo-l2-count-probe.c" || return 1
+  built "$1/probe" CACHE_PASS "$1/src/arm/linux/init.c" cpuinfo-l2-count-probe.c || return 1
   ( ulimit -c 0; exec "$1/probe" "${@:2}" )
 }
 # patched_branches <cmake file>: the branches of ONNX Runtime's cpuinfo fetch that chain the L2 patch after their own.
