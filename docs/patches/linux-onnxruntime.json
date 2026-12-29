@@ -21,7 +21,7 @@
    "note": "merged after v0.20.0"
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release after v0.20.0",
-  "next": "drop after the bump",
+  "next": "at the fixing GenAI release, drop only after a clean riscv64 configure/build and runtime smoke A/B",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
   ]
@@ -56,10 +56,10 @@
   "id": "26",
   "group": "linux-onnxruntime",
   "lane": "shared",
-  "repo": "microsoft/onnxruntime",
-  "change": "CUDA plugin `SHELL:--std c++20` joined to `-std=c++20`",
+  "repo": "mozilla/sccache",
+  "change": "ORT CUDA SHELL:--std c++20 normalized to -std=c++20 for sccache",
   "paths": [
-   "linux/scripts/patches/onnxruntime/003-cuda-standard-sccache.patch",
+   "linux/scripts/patches/onnxruntime/003-cuda-standard-sccache.patch::SHELL:--std c++20",
    "windows/scripts/build/Build-OnnxFromSource.ps1::ConvertTo-OrtCudaStandardText"
   ],
   "class": "optimisation",
@@ -71,10 +71,11 @@
      "ref": "mozilla/sccache#3307",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "one normalization shared by both lanes; current d574a6d lacks #3307's separated parser entries and ORT v1.32.0 still emits both separated branches"
   },
-  "retired_by": "SCCACHE_SOURCE_REV at the first commit with mozilla/sccache#3307",
-  "next": "address review feedback",
+  "retired_by": "SCCACHE_SOURCE_REV at the first commit with #3307; clean unnormalized cache A/B required",
+  "next": "follow #3307; before removal run an unnormalized current-pin compile/cache A/B and verify hits without changing flags",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
   ]
@@ -120,10 +121,10 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "the official wheel has only $ORIGIN"
+   "note": "synthetic clean all-plugin fixture: zero rewrites, identical bytes and no gate findings; no real image build"
   },
-  "retired_by": "n/a: our own pass, gone after the first image build where it rewrites 0 libraries",
-  "next": "drop the pass once an image build logs that it rewrote 0 libraries",
+  "retired_by": "n/a: our own pass, gone after a clean all-plugin image build proves zero rewrites and all runtime gates",
+  "next": "keep local; drop only after a clean all-plugin image build logs zero rewrites and readelf, check_ort_run_paths, provenance and runtime smoke pass",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -150,7 +151,7 @@
    "note": "merged after v1.32.0"
   },
   "retired_by": "ONNXRUNTIME_VERSION at the first release with #34748",
-  "next": "drop after the bump",
+  "next": "at the fixing ORT release, drop only after a clean GCC 16 CUDA build and artifact A/B",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -163,6 +164,7 @@
   "change": "telemetry off",
   "paths": [
    "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry",
+   "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry",
    "linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry"
   ],
@@ -171,10 +173,10 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "the sqlite warning does not reproduce with v1.31.1"
+   "note": "telemetry only; historical sqlite/GCC 16 claims are not current-pin proof"
   },
   "retired_by": "n/a: telemetry stays off by policy",
-  "next": "keep",
+  "next": "keep local; capture any sqlite failure separately before assigning it an upstream record",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -193,10 +195,10 @@
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "ORT installs it through install(EXPORT)"
+   "note": "ORT v1.32.0 and main install a package through install(EXPORT); our prefix copies only headers and libraries, so no package reaches it"
   },
   "retired_by": "n/a: upstream installs one; our staging drops it",
-  "next": "keep: ORT's own package needs a `cmake --install` of the core, which costs more than this target",
+  "next": "keep local; A/B one plugin against the official cmake --install package, including target and closure checks, before replacing the shim",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
   ]
@@ -345,12 +347,12 @@
   "class": "policy",
   "importance": "a free-threaded GenAI could race in a C API that is not thread safe",
   "status": {
-   "state": "wont-file",
+   "state": "not-filed",
    "refs": [],
-   "note": "a feature issue saves nothing yet"
+   "note": "owner-held issue and patch drafts exist outside the repo but are not posted; the local GIL policy remains necessary"
   },
   "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release declaring free-threading",
-  "next": "none until upstream starts the work",
+  "next": "owner reviews the held drafts and thread-safety audit before posting; keep GenAI on GIL until upstream declares support and twin tests pass",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
   ]
@@ -403,10 +405,10 @@
      "upstream": "merged"
     }
    ],
-   "note": "merged after the rocm-10.2 tag"
+   "note": "merged after the rocm-10.2 tag; the Linux and shared copies differ in comments, test structure and hunks"
   },
   "retired_by": "ROCM_VERSION at the first release after rocm-10.2 with #5537",
-  "next": "drop at the ROCm bump; until then give the Windows copy the Linux test hunks",
+  "next": "keep both copies at 10.2; compare their semantics and A/B both before aligning or dropping them at the ROCm bump, never by copying test hunks alone",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#112-and-113-migraphx"
   ]
@@ -459,10 +461,10 @@
      "upstream": "open"
     }
    ],
-   "note": "someone else's PRs; ours is #457 without its test, and that carries #418"
+   "note": "#457 is the complete count/fill+guards candidate; #418/#398 related; #438/commits partial; pin containment/A/B unproven"
   },
-  "retired_by": "ONNXRUNTIME_VERSION at the first release whose cpuinfo has the fix",
-  "next": "none until cpuinfo merges one",
+  "retired_by": "ONNXRUNTIME_VERSION with verified effective-pin count/fill+bounds/null guards, then clean ORT build + artifact + runtime A/B",
+  "next": "keep local/follow #457; related merges insufficient; require verified effective-pin complete mechanism and clean ORT build + artifact + runtime A/B",
   "evidence": [
    "docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows"
   ]

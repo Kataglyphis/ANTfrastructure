@@ -250,6 +250,24 @@ stay each app's own: title, description, CSP, Open Graph and app-only scripts di
 for the Apache template in `linux/webserver/templates/`, which jotrockenmitlocken deploys as
 `web/.htaccess` under its own header.
 
+## Dart and Flet brand artifacts
+
+DocumANTation generates the Dart and Flet files. `shared/brand/` holds this repository's copies so an
+app needs no nested DocumANTation checkout. `theme-brand-dart` and `theme-flet-json` compare those
+copies with the pinned theme through `shared/brand/theme.manifest`; `brand-dart` and `brand-flet-json`
+are the app-facing rows.
+
+After the DocumANTation pin moves, refresh this repository and then each consumer:
+
+```bash
+bash shared/config/sync-shared-config.sh --repo-root . --manifest shared/brand/theme.manifest --write
+bash third_party/ANTfrastructure/shared/config/sync-shared-config.sh --repo-root <app> --write
+```
+
+ANThology declares `brand-dart`. OrchestrANT declares
+`brand-flet-json orchestrant/pipeline/ui/kataglyphis-theme.json`. The docs type job checks both theme
+manifests.
+
 ## The COCO class list
 
 `coco-classes` is an `exact` row for `coco-classes.txt`: the 80 COCO class names the family's

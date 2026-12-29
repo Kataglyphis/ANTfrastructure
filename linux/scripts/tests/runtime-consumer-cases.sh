@@ -652,7 +652,7 @@ for _row in unknown ""; do
 done
 
 # The pinned consumer tools (CON102, 105, 137, 145, 176, 190, 197, 214, 239, 287, 309, 312, 321, 335, 359).
-_CC_TOOL_ROWS="auditwheel woff2 rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32"
+_CC_TOOL_ROWS="auditwheel woff2 rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw make-cc flet-build flet-client esp32"
 _CC_TOOLS_OK='FACT android-payload-off no
 FACT auditwheel auditwheel=6.8.2 patchelf=0.19.3.0 cli=yes
 FACT woff2 brotli=1.2.1 woff2=yes
@@ -665,12 +665,13 @@ FACT playwright-present yes
 FACT playwright 1.65.3 chromium=pw-42 firefox=pw-42
 FACT appimage-inspect list=yes refuse=yes extract=yes
 FACT libsecret yes
+FACT make-cc compile=yes TARGET_ARCH=empty
 FACT mingw-present yes
 FACT mingw pe=yes rust-std=yes
 FACT flet-build-present yes
 FACT flet-build 1.1.4 prereqs=ok
 FACT flet-client-present yes
-FACT flet-client flet=1.1.4 flutter=3.50.2 extensions=none ldd=yes web=yes
+FACT flet-client flet=1.1.4 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa ldd=yes web=yes
 ENV esp32-env /opt/esp32/env.sh
 FACT esp32-payload-off no
 FACT esp32-present yes
@@ -680,7 +681,7 @@ _cc_tool() {
     SLANG_VERSION=2026.23.1 VULKAN_VERSION=1.4.363.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 \
     FLET_BUILD_VERSION=1.1.4 FLUTTER_VERSION=3.50.2 FLUTTER_RISCV64_MAIN_COMMIT="${_FLUTTER_RV_COMMIT}" \
     ESPUP_VERSION=v0.19.0 ESPFLASH_VERSION=v4.6.0 ESP_RUST_TOOLCHAIN_VERSION=1.97.0.0 ESP_IDF_VERSION=v5.5.6 \
-    ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 _cc_tr "$@"
+    ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 ANTHOLOGY_COMMIT="$(printf 'a%.0s' $(seq 40))" _cc_tr "$@"
 }
 
 t_case "the host-run probe prints every fact the tool rows read"
@@ -692,12 +693,12 @@ for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " ${_r} " "the shipped-image smoke asserts ${_r}"
 done
 
-t_case "an image with every tool at its pin holds all thirteen rows on amd64"
+t_case "an image with every tool at its pin holds all fourteen rows on amd64"
 _out="$(_cc_tool "${_CC_TOOLS_OK}" amd64 "${_CC_TOOL_ROWS}")"
 for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains "${_out}" "OK ${_r} " "${_r}"
 done
-t_assert_contains "${_out}" "ASSERTED 13"
+t_assert_contains "${_out}" "ASSERTED 14"
 
 t_case "a tool off its pin, or one that does not run, is BAD (mutation)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc 2026.23.1/slangc 2026.17.0}" amd64 slangc)" \
@@ -714,6 +715,22 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/web=yes/web=no}" amd64 flet-client
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)" "BAD esp32" "ESP-IDF's hello_world did not build"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
+
+t_case "the make-cc probe compiles with make's built-in rule and names a TARGET_ARCH that breaks it (CON379)"
+_MK_PROBE="$(_extract _consumer_image_tools_probe; _extract _consumer_app_tools_probe)"$'\n''_consumer_esp32_probe() { :; }; { _consumer_image_tools_probe; _consumer_app_tools_probe; } | grep -E "^(_yn\(\)|_it=|.*make-cc)" | bash'
+_MK_TMP="$(mktemp -d)"
+printf '%s\n' '#!/bin/sh' '[ "$1" = -c ]' > "${_MK_TMP}/cc"; chmod +x "${_MK_TMP}/cc"
+_mk_probe() { env -u MAKEFLAGS -u CFLAGS -u CPPFLAGS "TARGET_ARCH=$1" "CC=${_MK_TMP}/cc" "TMPDIR=${_MK_TMP}" bash -c "${_MK_PROBE}" 2>&1; }
+t_assert_eq "FACT make-cc compile=yes TARGET_ARCH=empty" "$(_mk_probe "")"
+t_assert_eq "FACT make-cc compile=no TARGET_ARCH=amd64" "$(_mk_probe amd64)"
+rm -rf "${_MK_TMP}"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/compile=yes TARGET_ARCH=empty/compile=no TARGET_ARCH=amd64}" amd64 make-cc)" \
+  'BAD make-cc the image reports "compile=no TARGET_ARCH=amd64"' "the images of 2026-12-23"
+t_case "the published image empties TARGET_ARCH after its last build step, and keeps TARGETARCH"
+_TORCH="${SMOKE%/scripts/*}/Dockerfile.torch"
+t_assert_eq 1 "$(grep -c '^ENV TARGET_ARCH=$' "${_TORCH}")"
+t_assert_eq "" "$(sed -n '/^ENV TARGET_ARCH=$/,$p' "${_TORCH}" | grep '^RUN')" "a build step after it would take the wrong arch"
+t_assert_eq 0 "$(grep -c '^ENV TARGETARCH=$' "${_TORCH}")"
 
 t_case "flet-client must name the Flutter its arch ships: the pinned commit on riscv64, the release elsewhere"
 _CC_FC_COMMIT="${_CC_TOOLS_OK/flutter=3.50.2/flutter=${_FLUTTER_RV_COMMIT}}"

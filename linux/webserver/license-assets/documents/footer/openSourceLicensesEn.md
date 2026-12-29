@@ -124,6 +124,7 @@ its own license terms.
 | --- | --- | --- | --- |
 | HailoRT (libhailort, hailortcli) | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | MIT |
 | HailoRT hailonet GStreamer element | 5.5.0 | [github.com/hailo-ai/hailort](https://github.com/hailo-ai/hailort) | LGPLv2.1+ |
+| pybind11 2.x (headers compiled into pyhailort) | 2.13.6 | [github.com/pybind/pybind11](https://github.com/pybind/pybind11) | BSD 3-Clause |
 | protobuf (HailoRT build external) | 21.12 | [github.com/protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | BSD-3-Clause |
 | TAPPAS | 5.5.0 | [github.com/hailo-ai/tappas](https://github.com/hailo-ai/tappas) | LGPL-2.1-or-later |
 | libzmq (TAPPAS zmq elements) | 4.3.5 | [github.com/zeromq/libzmq](https://github.com/zeromq/libzmq) | MPL-2.0 |
@@ -139,7 +140,7 @@ its own license terms.
 | Flutter SDK | 3.50.4 | [flutter.dev](https://flutter.dev/) | BSD 3-Clause |
 | Flutter SDK (riscv64, main) | d2ed487e5b1552fb14459160f83229151411779a | [github.com/flutter/flutter](https://github.com/flutter/flutter) | BSD 3-Clause |
 | flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
-| Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower) |
+| Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
 | Flet's CPython for Android (amd64 image) | 3.14.11 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
 | bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
@@ -158,7 +159,7 @@ its own license terms.
 | chromedriver (amd64, arm64) | 159.0.8154.112 | [googlechromelabs.github.io/chrome-for-testing](https://googlechromelabs.github.io/chrome-for-testing/) | BSD 3-Clause (LICENSE.chromedriver and THIRD_PARTY_NOTICES.chromedriver in the zip) |
 | Android Emulator (amd64) | 37.2.12 | [developer.android.com/studio/run/emulator](https://developer.android.com/studio/run/emulator) | Android SDK License; Apache 2.0 (LICENSE), a QEMU derivative (GPLv2), per-component NOTICE.csv |
 | Android 15 (API 35) system image, Google APIs x86_64 (amd64) | 9 | [developer.android.com/studio/run/managing-avds](https://developer.android.com/studio/run/managing-avds) | Android SDK License; AOSP components under their own licences (NOTICE.txt in the image), the kernel GPLv2 |
-| Slang (`slangc`; riscv64 built from source) | 2026.23.1 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
+| Slang (`slangc`; riscv64 built from source) | 2026.24.2 | [github.com/shader-slang/slang](https://github.com/shader-slang/slang) | Apache 2.0 with LLVM exception |
 | googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
 | espup (`/opt/esp32`, amd64, arm64) | v0.19.0 | [github.com/esp-rs/espup](https://github.com/esp-rs/espup) | MIT or Apache 2.0 |
 | espflash (`/opt/esp32/bin`, amd64, arm64) | v4.7.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |
@@ -253,7 +254,7 @@ its own license terms.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | GStreamer | 1.29.2 | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+; parts LGPLv2, LGPLv2.1, BSD, MIT, ISC, Apache 2.0 |
-| libvpx (GStreamer meson port) | 1.15.2 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause, ISC |
+| libvpx (GStreamer meson port) | 1.16.0 | [www.webmproject.org/code](https://www.webmproject.org/code/) | BSD-3-Clause, ISC |
 | SVT-JPEG-XS (GStreamer svtjpegxs plugin, amd64) | 0.9.0, per GStreamer's wrap file | [github.com/OpenVisualCloud/SVT-JPEG-XS](https://github.com/OpenVisualCloud/SVT-JPEG-XS) | BSD-2-Clause Plus Patent |
 | GStreamer meson subprojects (glib, orc, libnice, x264, openh264, …) | per wrap files | [gstreamer.freedesktop.org](https://gstreamer.freedesktop.org/) | LGPLv2+ / GPL (x264) / BSD (openh264) |
 | GStreamer Rust plugins rswebrtc and rsrtp (gst-plugins-rs net/webrtc, net/rtp) | 1.29.2 | [gitlab.freedesktop.org/gstreamer/gst-plugins-rs](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs) | MPL-2.0; crates MIT, Apache 2.0 and others |
@@ -511,10 +512,10 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 ### Flet desktop and web client (built from client/) — Linux Images
 
-- **Licence:** Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0
+- **Licence:** Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0 AND OFL-1.1
 - **Source:** <https://pub.dev/>
 - **Revision:** —
-- Every package and version is in linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock; the MPL-2.0 sources are https://pub.dev/packages/dbus, /nm and /upower at those versions, unmodified.
+- Packages and versions: linux/scripts/06-packaging/flet-client.pubspec.lock (riscv64: flet-client.riscv64.pubspec.lock) and /opt/flet-client/pubspec.lock. MPL-2.0 sources: https://pub.dev/packages/dbus, /nm and /upower, unmodified.
 
 ### GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) — Linux Images
 

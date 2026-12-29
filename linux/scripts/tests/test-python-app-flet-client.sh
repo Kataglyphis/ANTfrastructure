@@ -38,10 +38,8 @@ _project() {
 
 # _build [VAR=value...]: the real builder on the fixture; it stops at the version gate, after every early stage.
 _build() {
-  # The image's libsecret: the builder stages it from FLET_SECRET_LIBDIR, which the fixture supplies.
-  mkdir -p "${work}/system-lib" && printf 'libsecret fixture\n' > "${work}/system-lib/libsecret-1.so.0"
   env -u FLET_VIEW_PATH -u ENABLE_NVIDIA -u ENABLE_AMD -u PYTHON_APP_REQUIRE_PROVIDER -u PYTHON_APP_HOST_GPU_RUNTIME \
-    FLET_SECRET_LIBDIR="${work}/system-lib" "$@" bash "${SUBJECT}" --repo-root "${work}/project" --out-dir "${work}/bundle" --work-dir "${work}/work" \
+    "$@" bash "${BUILDER:-${SUBJECT}}" --repo-root "${work}/project" --out-dir "${work}/bundle" --work-dir "${work}/work" \
     --ort-wheel-dir "${work}/wheels" --python-version 0.0.0 2>&1
 }
 
@@ -71,6 +69,52 @@ _reaches_runtime "copy" FLET_VIEW_PATH="${work}/view"
 t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
 t_assert_eq engine "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the engine library carries the same bytes"
 t_assert_eq icu "$(cat "${work}/bundle/flet-client/linux/data/icudtl.dat" 2>/dev/null)" "the client's data travels with it"
+t_assert_fails test -e "${work}/bundle/runtime"
+
+t_case "a platform list that names linux carries the client, as true does"
+_project ',"flet_client":["linux","windows-x64"]'
+_client
+_reaches_runtime "a list with linux" FLET_VIEW_PATH="${work}/view"
+t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
+
+# The builder beside an installer that only records its call and leaves the client _client laid out.
+mkdir -p "${work}/scripts/06-packaging"
+for dir in 01-core lib; do ln -s "$(cd "${TESTS_DIR}/../${dir}" && pwd)" "${work}/scripts/${dir}"; done
+for file in "${TESTS_DIR}"/../06-packaging/*; do
+  [ "${file##*/}" = install-flet-client.sh ] || ln -s "$(realpath "${file}")" "${work}/scripts/06-packaging/"
+done
+cat > "${work}/scripts/06-packaging/install-flet-client.sh" <<'EOF'
+printf '%s\n' "$*" >> "${INSTALLER_LOG}"
+[ -z "${INSTALLER_FAILS:-}" ] || exit 1
+mkdir -p "$2" && cp -a "${INSTALLER_CLIENT}" "$2/linux" && printf 'own engine\n' > "$2/linux/lib/libflutter_linux_gtk.so"
+EOF
+export INSTALLER_LOG="${work}/installer.log" INSTALLER_CLIENT="${work}/view"
+OWN="${work}/scripts/06-packaging/python-app-bundle.sh"
+_checkout() { mkdir -p "${work}/project/ANThology/packages/anthology_flet"; printf 'name: anthology_flet\n' > "${work}/project/ANThology/packages/anthology_flet/pubspec.yaml"; }
+
+t_case "flet_anthology builds the app's own client from that checkout, and the image's client stays out"
+_project ',"flet_client":true,"flet_anthology":"ANThology"'
+_client
+_checkout
+: > "${INSTALLER_LOG}"
+BUILDER="${OWN}" _reaches_runtime "own client" FLET_VIEW_PATH="${work}/none"
+t_assert_eq "app ${work}/work/flet-client ANThology packaging/app.json" "$(cat "${INSTALLER_LOG}")" "one build, from the checkout app.json names"
+t_assert_eq "own engine" "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the bundle carries the client of this build"
+
+t_case "a client that does not build, or a checkout that is not there, is refused before the bundle is reset"
+_project ',"flet_client":true,"flet_anthology":"ANThology"'
+_client
+BUILDER="${OWN}" _refused "app.json flet_anthology names no ANThology checkout: ANThology" "no checkout" FLET_VIEW_PATH="${work}/view"
+_checkout
+BUILDER="${OWN}" _refused "could not build the Flet client with ANThology" "a failed build" FLET_VIEW_PATH="${work}/view" INSTALLER_FAILS=1
+_project ',"flet_client":true,"flet_anthology":["ANThology"]'
+BUILDER="${OWN}" _refused "app.json flet_anthology names no ANThology checkout: invalid" "not a path" FLET_VIEW_PATH="${work}/view"
+
+t_case "an app without a window builds no client, whatever flet_anthology says"
+_project ',"flet_client":["windows-x64"],"flet_anthology":"ANThology"'
+: > "${INSTALLER_LOG}"
+BUILDER="${OWN}" _reaches_runtime "no window"
+t_assert_eq "" "$(cat "${INSTALLER_LOG}")" "no build"
 
 t_case "flet_client without FLET_VIEW_PATH is refused before the bundle is reset"
 _project ',"flet_client":true'
@@ -81,15 +125,15 @@ _project ',"flet_client":true'
 mkdir -p "${work}/empty"
 _refused "no Flet client at ${work}/empty/flet" "an empty directory" FLET_VIEW_PATH="${work}/empty"
 
-t_case "flet_client must be true or false: a string, a number or null is refused, never read as false"
-for value in '"yes"' 1 null; do
+t_case "flet_client is a boolean or a list of known platforms: anything else is refused, never read as false"
+for value in '"yes"' '"linux"' 1 null '[]' '["linux","macos"]' '["linux",1]'; do
   _project ",\"flet_client\":${value}"
   _client
-  _refused "flet_client must be true or false" "flet_client ${value}" FLET_VIEW_PATH="${work}/view"
+  _refused "flet_client must be true, false or a list of linux, windows-x64" "flet_client ${value}" FLET_VIEW_PATH="${work}/view"
 done
 
 t_case "without the key, or with it false, no client is copied and no FLET_VIEW_PATH is needed"
-for members in '' ',"flet_client":false'; do
+for members in '' ',"flet_client":false' ',"flet_client":["windows-x64"]'; do
   _project "${members}"
   _client
   _reaches_runtime "${members:-no key}" FLET_VIEW_PATH="${work}/view"
@@ -152,14 +196,49 @@ t_case "the builder checks the licence texts twice: the source in the early gate
 t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{FLET_VIEW_PATH\}/licenses" \|\| err ' "the source is checked before the bundle is reset"
 t_assert_grep "${SUBJECT}" '^  flet_verify_licenses "\$\{BUNDLE\}/\$\{FLET_BUNDLE_DIR\}/licenses" \|\| err ' "the copy is checked after the copy"
 
-t_case "libsecret-1.so.0 is staged before the ELF closure, and its copies row joins the list after the closure and before the GTK runtime stage"
+t_case "libsecret-1.so.0 is staged after the runtime and before the ELF closure, and its copies row joins the list after the closure and before the GTK runtime stage"
 secret_line="$(grep -n 'flet_secret_stage "${RUNTIME}/lib"' "${SUBJECT}" | head -n 1 | cut -d: -f1)"
 row_line="$(grep -n "printf 'libsecret-1.so.0" "${SUBJECT}" | head -n 1 | cut -d: -f1)"
 t_assert_ok test -n "${secret_line}"
 t_assert_ok test -n "${row_line}"
+t_assert_ok test "$(grep -n 'python-relocate.py" stage' "${SUBJECT}" | cut -d: -f1)" -lt "${secret_line:-0}"
 t_assert_ok test "${secret_line:-0}" -lt "${closure_line:-0}"
 t_assert_ok test "${closure_line:-0}" -lt "${row_line:-0}"
 t_assert_ok test "${row_line:-0}" -lt "${stage_line:-0}"
+
+t_case "the client's plugins find the engine beside them, and the engine and the app keep their bytes"
+mkdir -p "${work}/tools" "${work}/plugins" && : > "${work}/plugins/liba_plugin.so" && : > "${work}/plugins/libb_plugin.so" && : > "${work}/plugins/libapp.so"
+printf '#!/bin/sh\n[ "${3##*/}" != "${REFUSE:-}" ] || exit 1\nprintf "%%s %%s %%s\\n" "$1" "$2" "${3##*/}"\n' > "${work}/tools/patchelf" && chmod 0755 "${work}/tools/patchelf"
+FN_SRC="$(t_fn_src "${SUBJECT}" flet_plugin_run_paths)"
+err() { printf '%s\n' "$*" >&2; exit 1; }
+out="$(PATH="${work}/tools:${PATH}"; eval "${FN_SRC}"; flet_plugin_run_paths "${work}/plugins")"
+t_assert_eq '--set-rpath $ORIGIN liba_plugin.so
+--set-rpath $ORIGIN libb_plugin.so' "${out}" "every plugin and nothing else"
+out="$(export REFUSE=liba_plugin.so; PATH="${work}/tools:${PATH}"; eval "${FN_SRC}"; flet_plugin_run_paths "${work}/plugins" 2>&1)"; rc=$?
+t_assert_eq 1 "${rc}" "a plugin that cannot be patched stops the build"
+t_assert_contains "${out}" "could not set the run path of" "the reason is named"
+t_assert_ok test -z "$(eval "${FN_SRC}"; flet_plugin_run_paths "${work}/none" 2>&1)"
+t_assert_grep "${SUBJECT}" '^  flet_plugin_run_paths "\$\{BUNDLE\}/\$\{FLET_BUNDLE_DIR\}/lib"$' "the copy's plugins, never the image's"
+
+t_case "Flutter's bridge to Java stays out of the bundle, and a client that uses it stops the build"
+FN_SRC="$(t_fn_src "${SUBJECT}" flet_drop_java_bridge)"
+_jni_client() { mkdir -p "${work}/$1/lib"; printf '%s' "$2" > "${work}/$1/lib/libapp.so"; printf '%s' "$3" > "${work}/$1/flet"; : > "${work}/$1/lib/libdartjni.so"; }
+_jni_client jni-unused "no such name" "nor here"
+out="$(eval "${FN_SRC}"; flet_drop_java_bridge "${work}/jni-unused" 2>&1)"; rc=$?
+t_assert_eq "0:" "${rc}:${out}" "an unused bridge goes without a word"
+t_assert_eq "libapp.so" "$(ls "${work}/jni-unused/lib")" "the bridge is gone and the app stays"
+out="$(eval "${FN_SRC}"; flet_drop_java_bridge "${work}/jni-unused" 2>&1)"; rc=$?
+t_assert_eq "0:" "${rc}:${out}" "a client without the bridge is left alone"
+_jni_client jni-app "open libdartjni.so" ""
+_jni_client jni-asset "asset package:jni/jni.dart" ""
+_jni_client jni-runner "" "links dartjni"
+for used in jni-app jni-asset jni-runner; do
+  out="$(eval "${FN_SRC}"; flet_drop_java_bridge "${work}/${used}" 2>&1)"; rc=$?
+  t_assert_eq 1 "${rc}" "${used}: a client that uses the bridge is refused"
+  t_assert_contains "${out}" "libjvm.so" "${used}: the message names what is missing"
+  t_assert_ok test -f "${work}/${used}/lib/libdartjni.so"
+done
+t_assert_grep "${SUBJECT}" '^  flet_drop_java_bridge "\$\{BUNDLE\}/\$\{FLET_BUNDLE_DIR\}"$' "the copy's bridge, never the image's"
 
 t_case "flet_secret_stage copies the system's libsecret-1.so.0 byte for byte beside the GTK libraries, and refuses a system directory without it"
 SYSTEM_LIB="${work}/system-lib"; mkdir -p "${SYSTEM_LIB}"; printf 'libsecret fixture\n' > "${SYSTEM_LIB}/libsecret-1.so.0"

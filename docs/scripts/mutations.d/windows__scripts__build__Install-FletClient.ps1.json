@@ -10,8 +10,8 @@
  {
   "id": "flet-build.client-trim-stdout-leaks-back",
   "target": "windows/scripts/build/Install-FletClient.ps1",
-  "find": "& $Python -I $TrimScript --client $ClientDir | Out-Host",
-  "replace": "& $Python -I $TrimScript --client $ClientDir",
+  "find": "& $Python -I $TrimScript --client $ClientDir @AppArguments | Out-Host",
+  "replace": "& $Python -I $TrimScript --client $ClientDir @AppArguments",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-stdout-mutation.json",
   "why": "the trim's stdout joins the return value the same way flutter's does"
  },
@@ -62,5 +62,21 @@
   "replace": "<AdditionalOptions>-Wno-error %(AdditionalOptions)</AdditionalOptions>",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
   "why": "before the project's options, the template's /WX turns the warnings back into errors"
+ },
+ {
+  "id": "flet-build.client-anthology-beside-client",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "$WorkDir)\n    $destination = Join-Path $WorkDir 'ANThology'\n",
+  "replace": "$WorkDir)\n    $destination = Join-Path $WorkDir 'anthology-src'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-anthology-mutation.json",
+  "why": "pub finds no anthology_flet at the path the trim wrote, in the last step of an hours-long image build"
+ },
+ {
+  "id": "flet-build.client-app-arguments",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "-TrimScript $TrimScript -ClientDir $ClientDir -AppArguments $AppArguments\n",
+  "replace": "-TrimScript $TrimScript -ClientDir $ClientDir\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-stdout-mutation.json",
+  "why": "the app's flet.exe is built under Flet's name and icon"
  }
 ]

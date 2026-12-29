@@ -4,6 +4,8 @@ set -euo pipefail
 _VVDEC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "${_VVDEC_DIR}/../../../core/common.sh"
+# vvdec builds with LTO, and lld cannot read GCC's LTO objects.
+export USE_LLD=false
 media_common_init "${_VVDEC_DIR}"
 
 VV_VERSION="${VV_VERSION:-${VVDEC_VERSION:-${1:-v3.2.1}}}"
@@ -27,9 +29,7 @@ cmake_args=(
   -DCMAKE_INSTALL_PREFIX="${PREFIX}"
   -DCMAKE_INSTALL_LIBDIR="lib"
   # See docs/failure-modes.md § RVV changed what the optimizer can prove
-  -DCMAKE_CXX_FLAGS="-Wno-error=unused-but-set-variable -Wno-error=maybe-uninitialized"
-  -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
-  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
+  -DCMAKE_CXX_FLAGS="-Wno-error=maybe-uninitialized"
 )
 if command -v append_cmake_cross_args >/dev/null 2>&1; then
   append_cmake_cross_args cmake_args

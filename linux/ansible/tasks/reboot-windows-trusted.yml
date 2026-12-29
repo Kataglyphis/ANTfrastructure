@@ -1,0 +1,72 @@
+---
+# Reboot through the resolved PowerShell 7 and prove the boot ID changed, not just that SSH returned.
+- name: Validate the trusted Windows reboot timeout
+  ansible.builtin.assert:
+    that:
+      - trusted_reboot_timeout | default(1800) | int >= 2
+      - trusted_reboot_poll_delay | default(2) | int >= 1
+      - (trusted_reboot_timeout | default(1800) | int) >= (trusted_reboot_poll_delay | default(2) | int)
+
+- name: Read the boot time before the trusted Windows reboot
+  ansible.windows.win_shell:
+    cmd: '(Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToFileTime()'
+    executable: "{{ rustdesk_pwsh_resolved }}"
+    no_profile: true
+  register: trusted_reboot_boot_before
+  changed_when: false
+  vars:
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
+
+- name: Normalize the boot time before the trusted Windows reboot
+  ansible.builtin.set_fact:
+    trusted_reboot_boot_before_value: "{{ trusted_reboot_boot_before.stdout | default('', true) | trim }}"
+
+- name: Schedule the trusted Windows reboot
+  ansible.windows.win_shell:
+    cmd: |
+      $ErrorActionPreference = 'Stop'
+      & 'C:\Windows\System32\shutdown.exe' /r /t 2
+      if ($LASTEXITCODE -ne 0) { throw "shutdown.exe exited $LASTEXITCODE" }
+    executable: "{{ rustdesk_pwsh_resolved }}"
+    no_profile: true
+  register: trusted_reboot_call
+  changed_when: true
+  vars:
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_resolved }}"
+
+- name: Initialize the trusted Windows reboot poll
+  ansible.builtin.set_fact:
+    trusted_reboot_poll_attempt: 0
+    trusted_reboot_poll_ok: false
+    trusted_reboot_poll_limit: "{{ (trusted_reboot_timeout | default(1800) | int / (trusted_reboot_poll_delay | default(2) | int)) | int }}"
+
+- name: Derive the trusted Windows reboot batch size
+  ansible.builtin.set_fact:
+    trusted_reboot_poll_batch_size: "{{ ((trusted_reboot_poll_limit | int + 15) / 16) | int }}"
+
+- name: Count the trusted Windows reboot poll batches
+  ansible.builtin.set_fact:
+    trusted_reboot_poll_batch_count: >-
+      {{ ((trusted_reboot_poll_limit | int + trusted_reboot_poll_batch_size | int - 1)
+          / (trusted_reboot_poll_batch_size | int)) | int }}
+
+- name: Prove the trusted Windows reboot include depth is bounded
+  ansible.builtin.assert:
+    that:
+      - trusted_reboot_poll_batch_size | int >= 1
+      - trusted_reboot_poll_batch_count | int >= 1
+      - trusted_reboot_poll_batch_count | int <= 16
+
+- name: Poll for a changed trusted Windows boot time
+  ansible.builtin.include_tasks: reboot-windows-trusted-poll.yml
+
+- name: Prove the trusted Windows reboot changed the boot time
+  ansible.builtin.assert:
+    that:
+      - trusted_reboot_poll_ok | bool
+      - trusted_reboot_boot_before_value | length > 0
+      - trusted_reboot_boot_after_value | default('') | length > 0
+      - trusted_reboot_boot_after_value != trusted_reboot_boot_before_value
+    fail_msg: >-
+      Trusted Windows reboot did not change the boot time after
+      {{ trusted_reboot_poll_attempt }} attempts in {{ trusted_reboot_poll_batch_count }} batches

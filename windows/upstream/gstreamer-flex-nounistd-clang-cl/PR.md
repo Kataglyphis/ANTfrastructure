@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Target | `gstreamer/gstreamer` `main` — **GitLab MR** |
-| Base | `3e29c9a77650`, 2026-12-26 |
+| Base | `29d877cf757c`, 2026-12-28 |
 | Patch | [`0001-gstreamer-flex-nounistd-clang-cl.patch`](0001-gstreamer-flex-nounistd-clang-cl.patch), a plain diff |
 | Gates | no AI-written text: the owner writes the commit message and the description |
 
@@ -15,7 +15,8 @@ Facts for the text:
 ## Checked
 
 - GStreamer 1.29.2, clang-cl 23.1.7: both files fail without `unistd.h`, and compile with the diff alone.
-- Not rebuilt against `main`.
+- Meson 1.12.1 reports the id `clang-cl` and the syntax `msvc` for clang-cl 23.1.7.
+- The diff applies to `main`; `main` was not built.
 - No MR found for it (GitLab API, `nounistd`).
 
 After the release that has it: drop `-DYY_NO_UNISTD_H` (WM13).

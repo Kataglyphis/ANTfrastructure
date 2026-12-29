@@ -29,6 +29,8 @@ EXCUSED = {
     "PY_WHEEL_VERSION": "build executor pin of the litert deps RUN, not a runtime version",
     "PY_CYTHON_VERSION": "build executor pin of the litert deps RUN, not a runtime version",
     "PY_PYBIND11_VERSION": "build executor pin of the litert deps RUN, not a runtime version",
+    "PY_PYBIND11_LT3_VERSION": "build executor pin of the Hailo RUN, not a runtime version",
+    "PY_SCIKIT_BUILD_CORE_VERSION": "build executor pin of the Hailo RUN, not a runtime version",
     "FLUTTER_VERSION": "flutter lane, not the cross runtime image",
     "LITERTJS_VERSION": "a JS package, not importable from the venv",
     "MEDIAPIPE_GENAI_VERSION": "android/mediapipe lane, not the cross runtime image",

@@ -1,5 +1,5 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-shared/config/README.md | avg-sentence | 14.9
-shared/config/README.md | long-share | 4.6
-shared/config/README.md | ids-per-k | 0.9
-shared/config/README.md | bold-per-k | 3.5
+shared/config/README.md | avg-sentence | 14.7
+shared/config/README.md | long-share | 4.4
+shared/config/README.md | ids-per-k | 0.8
+shared/config/README.md | bold-per-k | 3.4

@@ -13,11 +13,16 @@
   "importance": "a GCC riscv64 build references RVV rows that compiled to nothing",
   "status": {
    "state": "fixed-upstream",
-   "refs": [],
-   "note": "libcamera's libyuv.wrap still pins the old revision"
+   "refs": [
+    {
+     "ref": "url:https://chromium-review.googlesource.com/c/libyuv/libyuv/+/7241606",
+     "upstream": "merged"
+    }
+   ],
+   "note": "Gerrit 7241606 has the same RVV gate removal; libcamera's libyuv.wrap still pins an older revision"
   },
-  "retired_by": "LIBCAMERA_VERSION once its libyuv.wrap passes the fix",
-  "next": "ask libcamera to bump the wrap",
+  "retired_by": "LIBCAMERA_VERSION once its libyuv.wrap contains Gerrit 7241606 or equivalent RVV gate removal",
+  "next": "ask libcamera to bump the wrap past Gerrit 7241606; drop only after a clean riscv64 libcamera/libyuv build and RVV-row artifact A/B",
   "evidence": [
    "docs/upstream-patches-media.md#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream"
   ]
@@ -27,12 +32,12 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "FFmpeg/FFmpeg",
-  "change": "ORT and TensorFlow paths passed through --extra-*",
+  "change": "ORT configure paths passed through --extra-*",
   "paths": [
    "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime"
   ],
   "class": "workaround",
-  "importance": "configure's bare require misses the chain's ONNX Runtime; the TensorFlow half is off by default",
+  "importance": "configure's bare require misses the chain's ONNX Runtime",
   "status": {
    "state": "filed",
    "refs": [
@@ -41,12 +46,81 @@
      "upstream": "open"
     }
    ],
-   "note": "someone else's PR, ORT part only"
+   "note": "someone else's PR covers the ORT configure path only; TensorFlow paths, link ordering and SDK caching are split to 156, 165 and 166"
   },
   "retired_by": "FFMPEG_VERSION at the first release with PR 26495",
-  "next": "test or comment on PR 26495",
+  "next": "test or comment on PR 26495; keep 156, 165 and 166 independent of its retirement",
   "evidence": [
    "docs/upstream-patches-media.md#61-to-63-ffmpeg"
+  ]
+ },
+ {
+  "id": "156",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "TensorFlow configure paths passed through --extra-*",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libtensorflow",
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::FFmpeg's bare require never sees the .pc"
+  ],
+  "class": "workaround",
+  "importance": "FFmpeg's bare require misses the TensorFlow .pc include and library paths",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "FFMPEG_ENABLE_TF=0 and no TensorFlow-enabled current repro exists; PR 26495 covers ORT only"
+  },
+  "retired_by": "n/a: no current-pin failure captured",
+  "next": "enable only with a verified SDK, capture configure with and without the paths, then file a focused FFmpeg issue if it fails",
+  "evidence": [
+   "docs/upstream-patches-media.md#156"
+  ]
+ },
+ {
+  "id": "165",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "chain ORT -L ordered first and link findings checked",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_ort_ldflags_first",
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_ort_link_findings"
+  ],
+  "class": "policy",
+  "importance": "the checks prevent a host or static ORT from silently satisfying the link",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local one-ORT chain provenance policy; independent of PR 26495"
+  },
+  "retired_by": "n/a: local chain provenance policy",
+  "next": "keep local; A/B link ordering and findings before narrowing",
+  "evidence": [
+   "docs/upstream-patches-media.md#165"
+  ]
+ },
+ {
+  "id": "166",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "tensorflow/tensorflow",
+  "change": "TensorFlow C SDK cached, stamped and laid out locally",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ensure_tensorflow_c_sdk",
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::_ffmpeg_install_tensorflow_archive"
+  ],
+  "class": "policy",
+  "importance": "an interrupted or unverified SDK cache must not silently enable the optional backend",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "FFMPEG_ENABLE_TF=0; the download needs TENSORFLOW_C_SHA256 and stops without it"
+  },
+  "retired_by": "n/a: local cache and supply-chain policy",
+  "next": "keep local with FFMPEG_ENABLE_TF=0; before enablement, verify interrupted-cache retry with clean effective-pin build + artifact + runtime A/B",
+  "evidence": [
+   "docs/upstream-patches-media.md#166"
   ]
  },
  {
@@ -84,13 +158,12 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "fraunhoferhhi/vvdec",
-  "change": "warning waivers and --allow-shlib-undefined",
+  "change": "GCC maybe-uninitialized diagnostic waived for vvdec",
   "paths": [
-   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized",
-   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined"
+   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized"
   ],
   "class": "workaround",
-  "importance": "the riscv64 GCC 16 build stops on false maybe-uninitialized warnings",
+  "importance": "the riscv64 GCC 16 RVV build stops on reported false maybe-uninitialized diagnostics in upstream SIMDe and IntraPredX86.h",
   "status": {
    "state": "filed",
    "refs": [
@@ -99,12 +172,13 @@
      "upstream": "open"
     }
    ],
-   "note": "the warning waiver; upstream main linked on riscv64 without the second flag"
+   "note": "#495 covers -Wno-error=maybe-uninitialized, the only waiver left"
   },
-  "retired_by": "n/a: the cause is unproven",
-  "next": "address review feedback; try `VVDEC_LIBRARY_ONLY=ON` without the linker flags",
+  "retired_by": "VVDEC_VERSION at the first release verified to contain the merged #495 maybe-uninitialized fix; effective-pin A/B required",
+  "next": "follow #495; keep this waiver until a containing effective VVDEC_VERSION, then drop only it after clean effective-pin riscv64 build + artifact + decode-runtime A/B",
   "evidence": [
-   "docs/upstream-patches-media.md#83-vvdec"
+   "docs/upstream-patches-media.md#83-vvdec",
+   "docs/windows-cross-failures.md#rvv-changed-what-the-optimizer-can-prove"
   ]
  },
  {
@@ -139,10 +213,10 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "NVIDIA/DeepStream",
-  "change": "GCC 16 compat header force-included; typedef waiver",
+  "change": "GCC 16 compat header created and force-included",
   "paths": [
    "linux/scripts/05-frameworks/deepstream.sh::gcc16-compat.h",
-   "linux/scripts/05-frameworks/deepstream.sh::-Wno-error=non-c-typedef-for-linkage"
+   "linux/scripts/05-frameworks/deepstream.sh::NVCC_PREPEND_FLAGS"
   ],
   "class": "workaround",
   "importance": "sources missing <cstdint> and <algorithm> fail under GCC 16",
@@ -154,12 +228,39 @@
      "upstream": "open"
     }
    ],
-   "note": "PRs are for collaborators only; the fix branch is on our fork"
+   "note": "#174 covers these missing headers and the typedef warning; the typedef waiver is split to 162"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "wait for the reply to our GCC 16 reasons",
+  "next": "wait for #174; drop the force-inclusion only after a clean GCC 16 build without it",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "162",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "GCC 16 non-C-typedef diagnostic waived",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::-Wno-error=non-c-typedef-for-linkage"
+  ],
+  "class": "workaround",
+  "importance": "unnamed typedef structs fail under -Werror=non-c-typedef-for-linkage",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "NVIDIA/DeepStream#174",
+     "upstream": "open"
+    }
+   ],
+   "note": "#174 explicitly names both the missing headers and this typedef warning; compat headers remain in 91"
+  },
+  "retired_by": "DEEPSTREAM_VERSION at the first release with the #174 fix; current-pin A/B required",
+  "next": "wait for #174; drop the waiver only after a clean GCC 16 build without it",
+  "evidence": [
+   "docs/upstream-patches-media.md#162"
   ]
  },
  {
@@ -167,29 +268,52 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "NVIDIA/DeepStream",
-  "change": "helper libraries moved out of gst-plugins/",
+  "change": "libpostprocess_impl.so moved out of gst-plugins/ into lib/",
   "paths": [
    "linux/scripts/05-frameworks/deepstream.sh::ds_fix_layout"
   ],
   "class": "workaround",
-  "importance": "the registry scan unloads a helper and crashes the next plugin",
+  "importance": "registry-scan dlclose of libpostprocess_impl.so can leave its static quark dangling and crash the next plugin",
   "status": {
    "state": "fixed-upstream",
    "refs": [
     {
      "ref": "NVIDIA/DeepStream#117",
      "upstream": "merged"
-    },
-    {
-     "ref": "NVIDIA/DeepStream#175",
-     "upstream": "closed"
     }
-   ]
+   ],
+   "note": "PR117 alone carries this narrow install-layout fix and README path updates; the full raw diff remains limited; residual descriptor-selected moves and config-path effects are split to 169"
   },
-  "retired_by": "DEEPSTREAM_VERSION at the first release with NVIDIA/DeepStream#117",
-  "next": "drop after the bump",
+  "retired_by": "DEEPSTREAM_VERSION at the first release whose effective source and runtime pins contain the #117 libpostprocess_impl.so fix; effective-pin A/B required",
+  "next": "keep local; at containing effective source and runtime pins, drop only this helper's move after clean effective-pin build, artifact-layout and registry-scan/plugin-runtime A/B; keep 169 independent",
   "evidence": [
-   "docs/upstream-patches-media.md#90-to-94-deepstream"
+   "docs/upstream-patches-media.md#90-to-94-deepstream",
+   "docs/linux-accelerator-images.md#what-the-build-changes-against-upstream"
+  ]
+ },
+ {
+  "id": "169",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "other descriptor-selected helper libraries moved out of gst-plugins/ into lib/",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::ds_fix_layout",
+   "linux/scripts/05-frameworks/deepstream-verify.sh::dsv_non_plugins",
+   "linux/scripts/05-frameworks/deepstream-verify.sh::dsv_check_plugin_dir"
+  ],
+  "class": "policy",
+  "importance": "the generic move may prevent other registry-unload failures, but each additional helper and its config-path consumers lack effective-pin proof",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local descriptor/layout policy shared with 92; no carrying upstream ref covers the residual moves or config-path effects; per-helper effective-pin A/B remains required"
+  },
+  "retired_by": "n/a: local descriptor-based layout and config-path policy",
+  "next": "keep local; inventory selected helpers and config-path consumers; do not narrow or remove any move without clean effective-pin per-helper build, artifact and registry-scan/plugin-runtime A/B; never retire wholesale with 92",
+  "evidence": [
+   "docs/upstream-patches-media.md#169",
+   "docs/linux-accelerator-images.md#what-the-build-changes-against-upstream"
   ]
  },
  {
@@ -268,7 +392,7 @@
    "note": "in Mesa 26.3"
   },
   "retired_by": "n/a: the image takes Ubuntu's Mesa, not a pin of ours",
-  "next": "drop when Ubuntu ships Mesa 26.3",
+  "next": "when Ubuntu ships Mesa 26.3, drop only after clean arm64/riscv64 lavapipe BVH runtime A/B",
   "evidence": [
    "docs/upstream-patches-media.md#95-mesa-lavapipes-bvh-sort-needs-8-lane-subgroups"
   ]
@@ -278,18 +402,19 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "flet-dev/flet",
-  "change": "Flet's Flutter and SDK pins replaced; pub get runs offline",
+  "change": "Flet's Flutter and SDK pins replaced; an offline pub get prefetches before the original command",
   "paths": [
    "linux/scripts/06-packaging/flet-build-shim.py::offline_first_run"
   ],
   "class": "policy",
-  "importance": "Flet fetches its own Flutter and SDK packages and resolves packages online",
+  "importance": "the prefetch warms Flet's package cache without guaranteeing that the original resolve stays offline",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [],
+   "note": "offline prefetch only; the original command remains online-capable"
   },
-  "retired_by": "n/a: offline policy",
-  "next": "keep local; an offline flag is an optional request",
+  "retired_by": "n/a: local cache policy",
+  "next": "keep local; the owner must enforce and test offline resolution before claiming an offline guarantee",
   "evidence": [
    "docs/upstream-patches-media.md#97-and-98-flet-and-python-build-standalone"
   ]
@@ -299,24 +424,25 @@
   "group": "linux-media",
   "lane": "linux",
   "repo": "astral-sh/python-build-standalone",
-  "change": "Tcl and Tk build-host run paths scrubbed",
+  "change": "build-host run paths scrubbed from every packaged ELF",
   "paths": [
    "linux/scripts/06-packaging/python-app-bundle.sh::python-relocate.py\" scrub",
    "linux/scripts/06-packaging/python-relocate.py::def scrub"
   ],
-  "class": "workaround",
-  "importance": "Tcl and Tk carry the build host's /tools/deps/lib as RUNPATH",
+  "class": "policy",
+  "importance": "any non-$ORIGIN entry can leak the build host or select the wrong target library",
   "status": {
-   "state": "filed",
+   "state": "wont-file",
    "refs": [
     {
      "ref": "astral-sh/python-build-standalone#805",
      "upstream": "open"
     }
-   ]
+   ],
+   "note": "broad local relocation policy; #805 is related Tcl/Tk work, not retirement proof for every ELF"
   },
-  "retired_by": "n/a: uv picks the standalone build; drop when #805 ships",
-  "next": "watch #805",
+  "retired_by": "n/a: local relocation policy",
+  "next": "keep local; inventory and test every packaged ELF; narrow entries only after clean effective-pin build + artifact + runtime A/B; follow #805 and linked work separately",
   "evidence": [
    "docs/upstream-patches-media.md#97-and-98-flet-and-python-build-standalone"
   ]

@@ -16,6 +16,14 @@ on:
         description: The caller's workflow that files the receipts
         type: string
         default: gpu-receipt.yml
+      untested-version:
+        description: The one version that the owner ships without a check on a card; for every other version this says nothing
+        type: string
+        default: ''
+      version-file:
+        description: The caller's file with its version, which untested-version is compared with
+        type: string
+        default: pubspec.yaml
 
 permissions:
   contents: read
@@ -29,6 +37,7 @@ jobs:
     outputs:
       matrix: ${{ steps.packages.outputs.matrix }}
       suffix: ${{ steps.scope.outputs.suffix }}
+      untested: ${{ steps.untested.outputs.untested }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,8 +51,28 @@ jobs:
           ref: develop
           path: antfrastructure-tools
           fetch-depth: 1
-          sparse-checkout: shared
+          sparse-checkout: |
+            shared
+            linux/scripts
           persist-credentials: false
+
+      # Bound to one version, so an exception that stays in the file covers no later release.
+      - name: Read the owner's exception for this version
+        id: untested
+        env:
+          UNTESTED_VERSION: ${{ inputs.untested-version }}
+          VERSION_FILE: ${{ inputs.version-file }}
+        run: |
+          set -euo pipefail
+          untested=false
+          if [ -n "${UNTESTED_VERSION}" ]; then
+            version="$(bash antfrastructure-tools/linux/scripts/02-toolchain/rust/version_util.sh --file-version "${VERSION_FILE}")"
+            if [ "${version}" = "${UNTESTED_VERSION}" ]; then
+              untested=true
+              echo "::warning::the GPU packages of ${UNTESTED_VERSION} ship without a check on a card, as the owner decided"
+            fi
+          fi
+          printf 'untested=%s\n' "${untested}" >> "${GITHUB_OUTPUT}"
 
       - name: Read the scope's suffix
         id: scope
@@ -111,6 +140,7 @@ jobs:
           digest-mismatch: error
 
       - name: List the filed hand receipts
+        if: needs.select.outputs.untested != 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           RECEIPT_WORKFLOW: ${{ inputs.receipt-workflow }}
@@ -137,6 +167,7 @@ jobs:
             require('fs').writeFileSync(`${temp}/hand-runs.json`, JSON.stringify(filed));
 
       - name: Pick the newest receipt that the repository's owner filed
+        if: needs.select.outputs.untested != 'true'
         id: hand
         env:
           OWNER: ${{ github.repository_owner }}
@@ -148,6 +179,7 @@ jobs:
           }
 
       - name: Download the hand receipt
+        if: needs.select.outputs.untested != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.hand.outputs.artifact-id }}
@@ -171,6 +203,7 @@ jobs:
           archive: ${{ steps.archive.outputs.path }}
           clean-receipt: ${{ runner.temp }}/clean-host/clean-host-receipt.json
           gpu-receipt: ${{ runner.temp }}/hand/receipt.json
+          untested: ${{ needs.select.outputs.untested }}
           output: ${{ runner.temp }}/staged
           artifact-id: ${{ steps.producer.outputs.artifact-id }}
           artifact-digest: ${{ steps.producer.outputs.artifact-digest }}

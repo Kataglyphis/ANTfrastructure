@@ -112,6 +112,10 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `develop-red-selftest.yml` | Develop red · self-test | dispatch | fails or passes as its `outcome` input says, to prove the watch |
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
 
+### Quality-report capability mode
+
+`code-quality-report.yml` defaults to `quality-report: false` and `quality-report-mode: legacy`. `on`/`off` override the boolean. `auto` ORs it with `--print-capability ci-artifacts`. Call and dispatch share defaults. Empty dispatch values retain measurement-only runs. Only remote-backed `[[artifact]]` rows count. `[[output]]`, `[perf]`, `[[metric]]` and local rows do not. Malformed TOML, schema or rows, including wrong types and kinds, exit 2. True/false exit 0/1. It writes and fetches nothing. Install, grading and 90-day upload share it. The 30-day upload stays `always()`. Private reads may need `actions: read`.
+
 The hub runs the [nightly model](branch-and-release-strategy.md#nightly). A pull request
 into `develop` runs:
 

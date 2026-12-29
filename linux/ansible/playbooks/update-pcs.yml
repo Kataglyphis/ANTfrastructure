@@ -1,0 +1,30 @@
+---
+# By hand only, when a PC is on; see docs/pc-updates.md.
+- name: Find the PCs that answer
+  ansible.builtin.import_playbook: find-reachable.yml
+  vars:
+    reachable_hosts: pcs
+    reachable_group: pcs_reachable
+
+- name: Say which PCs this run updates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    pcs_on: "{{ groups['pcs_reachable'] | default([]) }}"
+  tasks:
+    - name: Name the PCs that are on and off
+      ansible.builtin.debug:
+        msg: "on: {{ pcs_on | join(', ') | default('none', true) }}; off, skipped: {{ groups['pcs'] | difference(pcs_on) | join(', ') | default('none', true) }}"
+
+    - name: Refuse a run that would update nothing
+      ansible.builtin.assert:
+        that: pcs_on | length > 0
+        fail_msg: "No PC answered; switch one on and start this again"
+
+- name: Update the PCs that are on
+  ansible.builtin.import_playbook: update-windows.yml
+  vars:
+    update_windows_hosts: pcs_reachable
+    windows_reboot_when_signed_in: false
+    windows_min_free_gb: 20

@@ -11,7 +11,7 @@ t_case "ffmpeg-dnn-backends.sh exists and parses"
 t_assert_ok test -f "${DNN}"
 t_assert_ok bash -n "${DNN}"
 
-t_export_pins TENSORFLOW_C_VERSION
+t_export_pins TENSORFLOW_C_VERSION TENSORFLOW_C_SHA256
 # Fake SDK layout so ensure_tensorflow_c_sdk short-circuits (cached-SDK check).
 _sdk="$(mktemp -d)"
 mkdir -p "${_sdk}/tensorflow-c/lib" "${_sdk}/tensorflow-c/include/tensorflow/c"
@@ -85,8 +85,9 @@ _run_ensure() {
     ${_truthy}
     ${_files}
     uname() { printf '%s\n' x86_64; }
-    download_file() { return 1; }
-    download_verified_file() { return 1; }
+    download_file() { echo UNVERIFIED; return 1; }
+    download_verified_file() { echo \"VERIFIED \$2\"; return 1; }
+    ${2:-}
     FFMPEG_SDK_CACHE='${_cache}'
     ${1:+FFMPEG_ENABLE_TF='$1'}
   " 'ensure_tensorflow_c_sdk 2>&1 || true'
@@ -105,6 +106,12 @@ t_case "ensure_tensorflow_c_sdk: gate does NOT fire when FFMPEG_ENABLE_TF=1 (dow
 _on="$(_run_ensure "1")"
 t_assert_ok bash -c "case '${_on}' in *'FFMPEG_ENABLE_TF is off'*) exit 1;; *) exit 0;; esac"
 t_assert_contains "${_on}" "Downloading TensorFlow C SDK"
+t_assert_contains "${_on}" "VERIFIED ${TENSORFLOW_C_SHA256}" "the download is checked against the pin"
+
+t_case "ensure_tensorflow_c_sdk: no hash, no download (mutation)"
+_unpinned="$(_run_ensure "1" "unset TENSORFLOW_C_SHA256" 2>&1 || true)"
+t_assert_contains "${_unpinned}" "TENSORFLOW_C_SHA256 unset"
+t_assert_eq "0" "$(grep -c VERIFIED <<<"${_unpinned}" || true)" "neither downloader ran"
 
 
 # Checked statically: the NVIDIA block runs only inside a CUDA image, which the standard lane never builds.

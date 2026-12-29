@@ -104,6 +104,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Runtime services, raw `gst-launch-1.0` pipelines, Android GStreamer, the webserver image | [`runtime-services.md`](runtime-services.md) |
 | The offline secret scan per arch | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
 | Setting up a Linux build host: drivers, rootless stack, disk, apt, UFW, RustDesk, WSL2 checks | [`linux-host-setup.md`](linux-host-setup.md) |
+| Automated RustDesk updates for existing Linux and Windows installations | [`rustdesk-updates.md`](rustdesk-updates.md) |
+| Updating Windows PCs that are not always on, by one click | [`pc-updates.md`](pc-updates.md) |
 | The reclaim script's work-clone, leftovers and Windows-drive steps, and an agent's permission to run it | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
@@ -160,6 +162,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
+| A release that does not build the same commit twice, `release-finished.yml` | [`release-build-once.md`](release-build-once.md) |
 | Quick tests for every change, all tests every night | [`quick-and-full-tests.md`](quick-and-full-tests.md) |
 | Bundling small changes; skipping a build that the pull request proved | [`save-runner-time.md`](save-runner-time.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
@@ -174,7 +177,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | A CMake product's Windows build with a thin `Build-Windows.ps1` | [`cmake-product-build.md`](cmake-product-build.md) |
 | A Python app as a relocatable folder and its packages | [`python-app-bundles.md`](python-app-bundles.md) |
 | An app package's description, licence, version history and update address | [`app-package-metadata.md`](app-package-metadata.md) |
-| A Flatpak of that Python app, `flatpak_id` and its sandbox grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
+| A Flatpak of that Python app, `flatpak_id` and its grants | [`python-app-flatpak.md`](python-app-flatpak.md) |
+| Its window, its models | [`python-app-flet.md`](python-app-flet.md), [`python-app-genai.md`](python-app-genai.md) |
 | A C++ consumer's CMake presets: the hidden `kataglyphis-*` bases in `cmake/presets/`, the move census, `CMakePresets.Integrity.Tests.ps1` | [`../cmake/README.md`](../cmake/README.md#presets) |
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
@@ -201,6 +205,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
 | The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |
 | The switcher between the family's docs sites, on dartdoc and rustdoc pages | [`docs-family-menu.md`](docs-family-menu.md) |
+| Publishing lane results as Shields endpoints on a Pages branch | [`lane-badges.md`](lane-badges.md) |
 | Publishing over FTP | [`ftp-deploys.md`](ftp-deploys.md) |
 | A local Forgejo mirror | [`forgejo-local-mirror.md`](forgejo-local-mirror.md) |
 | GenieX on Snapdragon: an on-device OpenAI-compatible server | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) |
@@ -212,7 +217,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 |---|---|
 | Recording with OBS: a webcam whose blurred background follows you | [`../shared/obs/README.md`](../shared/obs/README.md) |
 | CI composite actions and their self-test | [`../.github/actions/README.md`](../.github/actions/README.md) |
-| Reusable workflows: Python lanes, the Windows container lane, docs, release, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
+| Reusable workflows: Python lanes, the Windows container lane, docs, release, lane badges, lint gates, submodule pins | [`python-ci-linux.yml`](../.github/workflows/python-ci-linux.yml), [`python-ci-windows.yml`](../.github/workflows/python-ci-windows.yml), [`container-ci-windows.yml`](../.github/workflows/container-ci-windows.yml), `build-docs.yml`, `release-publish.yml`, [`publish-lane-badges.yml`](../.github/workflows/publish-lane-badges.yml), `lint-gates.yml`, `submodule-pins.yml`, [`cmake-product-pester.yml`](../.github/workflows/cmake-product-pester.yml) |
 | Canonical tool configs: clang-format, clang-tidy, gersemi, gcovr, pre-commit, Dart analysis, Ruff | [`../shared/config/README.md`](../shared/config/README.md) |
 | Consumer templates: `AGENTS.md`, README, BACKLOG, `quality-report.toml` | [`../shared/templates/README.md`](../shared/templates/README.md) |
 | Bootstrap templates and consumer git hooks | [`../shared/windows/templates/`](../shared/windows/templates/README.md), [`../shared/linux/templates/`](../shared/linux/templates/README.md) |
@@ -243,7 +248,9 @@ Records hold history, not instructions. A live rule found only here moves to its
 | The local-patch register: record schema, gate, staleness job, filing checklist | [`patch-register.md`](patch-register.md) |
 | Local patches to send upstream: Linux, Windows | [`upstreamable-patches.md`](upstreamable-patches.md), [`upstream-windows-patches.md`](upstream-windows-patches.md) |
 | Linux upstream patch detail: toolchain, GStreamer, media, ML libraries, ONNX Runtime | [`upstream-patches-toolchain.md`](upstream-patches-toolchain.md), [`upstream-patches-gstreamer.md`](upstream-patches-gstreamer.md), [`upstream-patches-media.md`](upstream-patches-media.md), [`upstream-patches-ml.md`](upstream-patches-ml.md), [`upstream-patches-onnxruntime.md`](upstream-patches-onnxruntime.md) |
-| The Windows upstream inventory, by upstream | [`ONNX Runtime`](upstream-windows-onnxruntime.md), [`media`](upstream-windows-media.md), [`LiteRT`](upstream-windows-litert.md), [`OpenCV and IREE`](upstream-windows-opencv-iree.md), [`native libraries`](upstream-windows-native.md), [`host and tools`](upstream-windows-host.md) |
+| Linux ML patch evidence: OpenCV, LiteRT and Hailo | [`upstream-patches-ml-evidence.md`](upstream-patches-ml-evidence.md) |
+| The Windows upstream inventory, by upstream | [`ONNX Runtime`](upstream-windows-onnxruntime.md), [`GStreamer/meson media`](upstream-windows-media.md), [`GStreamer/meson evidence`](upstream-windows-media-evidence.md), [`LiteRT`](upstream-windows-litert.md), [`OpenCV and IREE`](upstream-windows-opencv-iree.md), [`native libraries`](upstream-windows-native.md), [`host and tools`](upstream-windows-host.md) |
+| Windows FFmpeg and codec upstream inventory and evidence | [`upstream-windows-media-ffmpeg.md`](upstream-windows-media-ffmpeg.md#ffmpeg-evidence) |
 | Consumer repositories' local changes to upstream code | [`upstream-consumer-patches.md`](upstream-consumer-patches.md) |
 | Prepared upstream submissions and issue drafts | [`upstream/README.md`](upstream/README.md), [`hcsshim`](upstream/hcsshim-lost-shutdown-notification-issue.md), [`Windows-Containers`](upstream/windows-containers-lsm-session-event-hang.md), [`upstream-libstdcxx-c++23-nostdinc++.md`](upstream-libstdcxx-c++23-nostdinc++.md), [`../windows/upstream/README.md`](../windows/upstream/README.md), [`../linux/upstream/README.md`](../linux/upstream/README.md) |
 | Changelog archives | [`2026-12-15`](changelog-archive-2026-12-15.md) · [`2026-12-13`](changelog-archive-2026-12-13.md) · [`2026-12-08`](changelog-archive-2026-12-08.md) · [`2026-12-06`](changelog-archive-2026-12-06.md) · [`2026-11-17`](changelog-archive-2026-11-17.md) · [`2026-11-14`](changelog-archive-2026-11-14.md) · [`2026-11-12`](changelog-archive-2026-11-12.md) · [`2026-11-06`](changelog-archive-2026-11-06.md) · [`2026-11-05`](changelog-archive-2026-11-05.md) · [`2026-11-04`](changelog-archive-2026-11-04.md) · [`2026-10-22`](changelog-archive-2026-10-22.md) · [`2026-10-19`](changelog-archive-2026-10-19.md) · [`2026-10-18`](changelog-archive-2026-10-18.md) · [`2026-10-12`](changelog-archive-2026-10-12.md) · [`2026-10-07`](changelog-archive-2026-10-07.md) · [`2026-09-30`](changelog-archive-2026-09-30.md) · [`2026-09-21`](changelog-archive-2026-09-21.md) · [`2026-09-07`](changelog-archive-2026-09-07.md) · [`2026-08-28`](changelog-archive-2026-08-28.md) · [`2026-08-13`](changelog-archive-2026-08-13.md) |

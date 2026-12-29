@@ -85,9 +85,9 @@ from this directory is required — `ansible.cfg`, `ssh_config` and the
 
 | Playbook | What it does |
 | --- | --- |
-| `playbooks/update.yml` | first pings every host and skips one that does not answer; then per host: apt safe-upgrade + autoremove, then (host_vars flags) container-stack update, nerdctl drift report, Garage, venv upgrade; reboot only when required |
+| `playbooks/update.yml` | pings hosts, then apt safe-upgrade + autoremove, [RustDesk](../../docs/rustdesk-updates.md) when installed, containers, Garage and venv; reboot only when required |
 | `playbooks/update-tasmota.yml` | weekly, the stock Tasmota ESP8266 plugs (`stock_tasmota_devices`): REAL gated updates — the version comparison is OURS (the native `Upgrade 1` re-flashes even at the same version, probed live); flash + wait + MQTT health only when the release differs (a plug that lost its broker host silently stops feeding HA — the `.128` lesson) |
-| `playbooks/update-windows.yml` | weekly, win-1: Windows Update over OpenSSH via PSWindowsUpdate (`-AcceptAll -IgnoreReboot`), reboot inline only when pending |
+| `playbooks/update-windows.yml` | weekly, win-1: Windows Update, winget/scoop, the [RustDesk MSI lane](../../docs/rustdesk-updates.md); reboot when pending |
 | `playbooks/update-bitshake.yml` | weekly, the bitShake SmartMeterReader firmware + SMR app (HTTP-driven): a version gate (flashes only when the manifest differs), a magic-byte check and a post-flash health gate, since a failed flash kills the energy data. Procedure + traps: [HA README § bitShake](../homeassistant/README.md#the-bitshake-smartmeterreader-firmware-updates) |
 | `playbooks/backup.yml` | weekly: copies the Nextcloud AIO Borg repo, Home Assistant's newest backup and each host's secrets to the NAS ([Backups to the NAS](#backups-to-the-nas)) |
 | `playbooks/backup-github.yml` | daily, writes a set every 3 days: a whole copy of each non-archived GitHub repository of the hub's gh login, the newest 3 sets kept ([GitHub repositories on the NAS](#github-repositories-on-the-nas)) |
@@ -105,7 +105,7 @@ reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no 
 | --- | --- |
 | `managed_compose_projects` | `nerdctl compose pull` + `up -d --force-recreate` per file — updates the HA and monitoring containers (force-recreate is REQUIRED under nerdctl; the stack bounces weekly) |
 | `managed_compose_services` | the services that are recreated, `[homeassistant, prometheus, alertmanager, grafana, blackbox, caddy]` on pi-1; empty recreates all of them, Semaphore too, which ends the run |
-| `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s after the play has scheduled it, when the run is over |
+| `managed_compose_deferred_services` | the services that run the update, `[semaphore]` on pi-1: a timer of the host (`systemd-run --user`) recreates them 90 s later, after the run and before a due reboot |
 | `report_nerdctl_upstream` | report-only: installed nerdctl vs latest GitHub release. The upgrade itself stays deliberate — `NERDCTL_INSTALL_CONFIRM=1 linux/host-config/install-nerdctl-full.sh` (it stops both containerd lanes and bounces every container) |
 | `update_garage` | the Garage S3 store, a binary outside apt (`tasks/update-garage.yml`): the newest stable release of the installed major version, from Garage's release list and download server. Before the swap a metadata snapshot; after it Garage must report itself healthy, on the new version, with its S3 port open, or the previous binary goes back and the run goes on. A new major is only reported (`GARAGE: v… is out`), since Garage needs its own migration between majors. Garage publishes no checksums, so the check is that the download reports the version it was fetched as. Paths and port: `garage_binary`, `garage_config_file`, `garage_systemd_unit`, `garage_s3_api_port` |
 | `journal_persistent_max_use` | keeps the host's journal in `/var/log/journal`, capped at this size (pi-1: `500M`); Raspberry Pi OS keeps it in RAM ([monitoring](../monitoring/README.md#the-exporters)) |
@@ -113,8 +113,8 @@ reads both; once a host has its directory, a plain `host_vars/<host>.yml` is no 
 | `disabled_units` | units the host must not run, stopped and masked every night by `monitoring-agents.yml` (`tasks/disabled-units.yml`). On pi-1 `nginx.service`: the webserver container holds port 80. On sbc-1 multipathd (no `dm_multipath` in its kernel) and apport's automatic upload (whoopsie is off) |
 | `manage_ansible_venv` | the pin in [`requirements.txt`](requirements.txt) into the host's `~/venvs/ansible` (`ansible_venv_dir` moves it), runs LAST so a broken release cannot take down the lanes that use it |
 
-**Adding a new host** (the `pi-2` and `sbc-1` slots were filled
-this way; any apt-based Linux works, not only Pis):
+**Adding a new host** (any apt-based Linux; a PC that is not always on:
+[`pc-updates.md`](../../docs/pc-updates.md)):
 
 ```bash
 cd linux/ansible
@@ -134,7 +134,7 @@ bitShake reader at 03:40, Windows at 03:50 and *Update the fleet* at **04:30**; 
 NAS* on **Saturdays 07:00**. Each night *Deploy the exporters* runs at 02:17. *Deploy the monitoring server* follows at 02:47. *Check for drift*
 runs on Saturdays at 06:00, before the backup. The three small lanes were steps inside `update.yml` until 2026-11-29;
 as tasks of their own each has its log and its red or green, and they run first because the
-fleet's update may reboot pi-1 two minutes after it ends. A run that was due while the Pi was off
+fleet's update may reboot pi-1 five minutes after it ends. A run that was due while the Pi was off
 is not caught up; start it from the UI.
 
 ## Semaphore UI
@@ -205,7 +205,7 @@ A host that answers but fails during its update still stops the run, as before.
 
 **Reboot policy — two traps, both load-bearing:**
 
-- **pi-1 reboots LAST and DELAYED** (`shutdown -r +2`). It is the
+- **pi-1 reboots LAST and DELAYED** (`shutdown -r +5`). It is the
   control node: an inline reboot would kill the running playbook mid-report.
   Inventory order is load-bearing for this — keep pi-1 last in `fleet`.
 - **The kernel-staleness check compares within the running kernel's FLAVOR.**

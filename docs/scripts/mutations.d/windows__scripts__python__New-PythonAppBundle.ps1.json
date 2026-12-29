@@ -78,5 +78,37 @@
   "replace": "-SearchDirectory $VcRuntimeDir -Arch $arch)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
   "why": "the driver must hand the closure the OpenMP folder too, not the CRT alone"
+ },
+ {
+  "id": "python.app-bundle.flet-arm64-true-accepted",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "if ($wanted -and $Arch -ne 'amd64') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "an arm64 bundle would take the x64 client and start it under emulation without a word"
+ },
+ {
+  "id": "python.app-bundle.flet-licence-not-required",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "if ('licenses/flet-LICENSE' -cnotin",
+  "replace": "if ('' -cin",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "no Flet wheel and no Windows image carries Flet's licence, so only this check keeps the package from shipping without it"
+ },
+ {
+  "id": "python.app-bundle.flet-vc-runtime-dropped",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    return Copy-PythonAppRuntimeClosure -Runtime $client -SearchDirectory $SearchDirectory -Arch $Arch",
+  "replace": "    return @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "flet.exe does not search runtime\\, so without its own VC++ DLLs the window never opens on a clean host"
+ },
+ {
+  "id": "python.app-bundle.genai-any-count",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "if ($wheel.Count -ne 1) { throw \"Expected one chain",
+  "replace": "if ($false) { throw \"Expected one chain",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "an image without the GenAI wheel must stop the build, not ship an app without its models"
  }
 ]

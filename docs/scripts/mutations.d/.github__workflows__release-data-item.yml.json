@@ -1,0 +1,10 @@
+[
+ {
+  "id": "release.data-item-workflow-tag-guard",
+  "target": ".github/workflows/release-data-item.yml",
+  "find": "          if [[ \"${REF_TYPE}\" != \"tag\" ]]; then",
+  "replace": "          if false; then",
+  "test": "python3 shared/python/tests/test_release_data_item_workflow.py WorkflowContractTest.test_tag_type_guard_precedes_checkout_and_rejects_branch_name_collisions",
+  "why": "A branch caller must fail before checkout even when its name equals a tag."
+ }
+]

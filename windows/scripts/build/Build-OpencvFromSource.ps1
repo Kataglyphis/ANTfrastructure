@@ -93,10 +93,8 @@ function Get-OpencvBaseCmakeArgs {
     $ocvBaselineArgs = if ($ocvCross) { @() } else { @('-DCPU_BASELINE=AVX2') }
     # The triple rides in CMAKE_*_FLAGS: defining them bypasses _INIT, and an "arm64" OpenCV would emit x86_64 objects.
     $crossTargetFlag = if ($ocvCross) { "--target=$(Get-ClangTargetTriple -Arch $ocvTargetArch)" } else { '' }
-    # ARM-only: carotene (the NEON HAL) uses M_PI, which the MSVC CRT withholds without this.
-    $mathDefinesFlag = if ($ocvCross) { '/D_USE_MATH_DEFINES' } else { '' }
     # No AArch64 jump-table workaround: the patched toolchain fixes the root cause (llvm#219275, llvm#219276).
-    $simdFlags = (@($simdFlags, $crossTargetFlag, $mathDefinesFlag) | Where-Object { $_ }) -join ' '
+    $simdFlags = (@($simdFlags, $crossTargetFlag) | Where-Object { $_ }) -join ' '
 
     # Experiment knob: sccache passes nvcc response files uncached; OPENCV_CUDA_NO_RSP=1 inlines them (mozilla/sccache#2811).
     $cudaRspArgs = @()

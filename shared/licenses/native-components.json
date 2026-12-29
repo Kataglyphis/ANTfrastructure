@@ -18,14 +18,14 @@
     "ORT_AMDGPU_EP_RANGE_V3_VERSION": "0.12.0",
     "OPENCV_VERSION": "5.1.0",
     "GSTREAMER_VERSION": "1.29.2",
-    "LIBVPX_MESON_COMMIT": "5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f",
-    "LIBVPX_VERSION": "1.15.2",
+    "LIBVPX_MESON_COMMIT": "95e7e1f9a4abcee29e9d086c0650a33f8163a5f8",
+    "LIBVPX_VERSION": "1.16.0",
     "FFMPEG_VERSION": "n9.1",
     "NV_CODEC_HEADERS_REF": "n13.1.15.0",
     "DAV1D_VERSION": "1.4.1",
     "X264_MESON_BRANCH": "164.3108-meson",
     "X264_MESON_COMMIT": "ecc833a37945073a779b42b1a9f20c4454a62fbb",
-    "X265_VERSION": "4.2",
+    "X265_VERSION": "4.4",
     "LIBVPL_VERSION": "2.18.0",
     "LIBCAMERA_VERSION": "v0.8.0",
     "OPENVINO_VERSION": "2026.5.1",
@@ -61,6 +61,7 @@
     "cpython/xml-etree-ElementTree.py.txt": "57d014d2b2af440929ad4a8969f1912355f79af410695da4f602e8e05fe4801d",
     "cuda/LICENSE": "b305b6a8403837284106bed3b03aca0f7692ee321895a21aa9091757a5eebd64",
     "cudnn/LICENSE": "295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf",
+    "d3d12core/LICENSE.txt": "5239850894610071566f7ecee0b751fde43c862032d92b99d7d0f596b3433ebd",
     "dav1d/COPYING": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9",
     "dav1d/x86inc.asm.txt": "28e1d08c3aab06bb2a0bf15365261cf8b371fe1ba8c4427b351e57429dd80e06",
     "directml/LICENSE.txt": "a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d",
@@ -587,6 +588,20 @@
       ],
       "evidence": [
         {"platforms": ["windows"], "version": "9.29.0.40", "url": "https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/windows-x86_64/cudnn-windows-x86_64-9.29.0.40_cuda13-archive.zip", "member": "cudnn-windows-x86_64-9.29.0.40_cuda13-archive/LICENSE", "sha256": "295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf", "texts": ["cudnn/LICENSE"]}
+      ]
+    },
+    {
+      "id": "d3d12core",
+      "name": "Microsoft DirectX 12 Agility SDK runtime (D3D12Core)",
+      "spdx": "LicenseRef-Microsoft-DirectX",
+      "url": "https://devblogs.microsoft.com/directx/directx12agility/",
+      "source": "https://www.nuget.org/packages/Microsoft.Direct3D.D3D12",
+      "copyright": [
+        "Microsoft Corporation"
+      ],
+      "notice": "Microsoft's redistributable DirectX 12 runtime, which ONNX Runtime GenAI's DirectML build brings, not open source.",
+      "evidence": [
+        {"platforms": ["windows"], "version": "1.614.1", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg", "archive_sha256": "9880aa91602dd51dd6cf7911a2bca7a2323513b15338573cde014b3356eeaff2", "member": "LICENSE.txt", "sha256": "5239850894610071566f7ecee0b751fde43c862032d92b99d7d0f596b3433ebd", "texts": ["d3d12core/LICENSE.txt"]}
       ]
     },
     {
@@ -1732,9 +1747,9 @@
       ],
       "notice": "GStreamer's vpx plugin links it statically on Windows.",
       "evidence": [
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/LICENSE", "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615", "texts": ["libvpx/LICENSE"]},
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/PATENTS", "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c", "texts": ["libvpx/PATENTS"]},
-        {"platforms": ["windows"], "version": "1.15.2", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f/third_party/x86inc/x86inc.asm", "sha256": "b8d21aa44c03c6e9328e58872058cbd33759f84276f5e869fb28847a06d7af10", "lines": "1-22", "texts": ["libvpx/x86inc.asm.txt"]}
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/LICENSE", "sha256": "8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615", "texts": ["libvpx/LICENSE"]},
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/PATENTS", "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c", "texts": ["libvpx/PATENTS"]},
+        {"platforms": ["windows"], "version": "1.16.0", "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx/-/raw/95e7e1f9a4abcee29e9d086c0650a33f8163a5f8/third_party/x86inc/x86inc.asm", "sha256": "b8d21aa44c03c6e9328e58872058cbd33759f84276f5e869fb28847a06d7af10", "lines": "1-22", "texts": ["libvpx/x86inc.asm.txt"]}
       ]
     },
     {
@@ -2676,9 +2691,9 @@
       "id": "x265",
       "name": "x265",
       "spdx": "GPL-2.0-or-later AND ISC",
-      "url": "https://bitbucket.org/multicoreware/x265_git",
+      "url": "https://github.com/Multicorewareinc/x265",
       "sources": {
-        "windows": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz"
+        "windows": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz"
       },
       "copyright": [
         "2013-2020 MulticoreWare, Inc",
@@ -2690,9 +2705,9 @@
       ],
       "notice": "FFmpeg's Windows x64 build links it statically. Its strtok_r for Windows is public domain code by Charlie Gordon.",
       "evidence": [
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/COPYING", "sha256": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49", "texts": ["standard/GPL-2.0.txt"]},
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/source/x265.h", "sha256": "cbef2ef491146a2d6c2358e8e89b9548b945782973ab74204bacdc6aad5d18ac", "states": "GPL version 2 or later"},
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/source/common/x86/x86inc.asm", "sha256": "703ecb62720e38dd7b0731d54848d97369d7f06dd1e058840740bab49a915fb4", "lines": "1-24", "texts": ["x265/x86inc.asm.txt"]}
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/COPYING", "sha256": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49", "texts": ["standard/GPL-2.0.txt"]},
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/source/x265.h", "sha256": "bb93a78b54389cfed2dd4137ebcb7423c6ec66b0f9579679dc49c88e1e13aeb1", "states": "GPL version 2 or later"},
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/source/common/x86/x86inc.asm", "sha256": "21a78924cd29772f98a64a14246ce7791c934af6e78664b0bf8a8d0f3df386c1", "lines": "1-24", "texts": ["x265/x86inc.asm.txt"]}
       ]
     },
     {

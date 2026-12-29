@@ -1524,10 +1524,10 @@ too: it is a drop-in replacement (`Conflicts/Replaces/Provides: rustdesk`).
 
 ### F1. Install the unattended-wayland .deb
 
-Take a pinned release, not "latest":
-`rustdesk-unattended-wayland-<version>-x86_64.deb` from
-<https://github.com/rustdesk/rustdesk/releases> — an extra asset beside the
-plain `.deb`. 1.5.0 is what this host runs (2026-10-18).
+Install `rustdesk-unattended-wayland-<version>-x86_64.deb` from
+<https://github.com/rustdesk/rustdesk/releases>. Existing installations follow
+[the Ansible RustDesk update lane](rustdesk-updates.md), which selects the newest matching stable
+asset and preserves this variant.
 
 ```bash
 cd /tmp
@@ -1617,7 +1617,7 @@ screen. The server log names it:
 
 ```bash
 grep -iE 'drm|pipewire|deadline' ~/.local/share/logs/RustDesk/server/rustdesk_rCURRENT.log
-# Failed to accept connection from 91.19.252.171:61458: deadline has elapsed
+# Failed to accept connection from <client>: deadline has elapsed
 ```
 
 Install `rustdesk-unattended-wayland` (F1) and restart the unit. The log then

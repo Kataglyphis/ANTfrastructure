@@ -19,7 +19,7 @@ CI runs in three tiers, since runner slots are scarce.
 4. Other lanes run on request, by `[ci <lane>]` or by hand.
 5. **`main` moves only to a `develop` commit with a green `Nightly verdict`**
    ([The `main` ruleset](#the-main-ruleset)).
-6. **Tier 3: a push to `main` runs every lane** in `release.yml` and releases if all pass.
+6. Tier 3: a push to `main` releases. It publishes [a finished candidate](release-build-once.md). Without one it runs every lane.
 7. CodeQL runs weekly and on a push to `main`.
 8. Renovate's hub-pin pull requests come daily, run tier 1 and merge themselves.
 9. Bundle small changes, push seldom and skip proved builds ([how](save-runner-time.md)).
@@ -409,9 +409,8 @@ A calling job looks the same in both:
   with its jobs skipped still enters its concurrency group. Its empty run cancels
   the requested round in flight; a skipped calling job starts nothing. The token
   parsing lives in one tested script.
-- The release round runs again on `main`. The packages are then built from the
-  tagged commit in the same run. "All green" holds by construction (`needs:`).
-  The price is one more full round per release.
+- A release [builds once](release-build-once.md). The candidate is one run, so its `needs:` prove "all green".
+  Then `main` takes only the files of that run. Nothing of that commit is built a second time.
 - **One required check, `Nightly verdict`, and only on `main`.** GitHub counts a job
   skipped by its `if:` as passed for a required check, so a lane's own check could pass
   a commit nobody built. The verdict job always runs and copies a red earlier verdict.

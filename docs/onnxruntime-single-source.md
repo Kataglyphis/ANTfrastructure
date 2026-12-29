@@ -511,28 +511,9 @@ a decision on the in-box bytes verdict.
 
 ### A plugin EP built from an ORT fork is a chain root
 
-Qualcomm's QNN plugin ([qnn-linux.md](qnn-linux.md#the-plugin-ep)) is not a consumer of the chain
-ORT in the sense above: its source IS an ONNX Runtime fork, its build fetches microsoft/onnxruntime's
-source for internal headers (`ort_core`), and its output carries an ORT name,
-`libonnxruntime_providers_qnn.so`. G2 over that work tree would report the fork's own files and the
-`ort_core` archive as foreign ORT, and the census would call the module an ORT the chain did not
-build. Both would be right by the letter and wrong in substance: the chain built it, from a pinned
-tarball, with the chain's library as its only ORT binary input (`--ort_home` over the chain prefix;
-the build fails if it produces a `libonnxruntime.so` of its own) and the fork's own `ort_core`
-headers at compile time, which is how a plugin EP is meant to be built.
+WO22 owns the chain-root exception for [Qualcomm QNN](qnn-linux.md#the-plugin-ep). The chain builds its ORT-fork source from the tarball pinned by `ORT_QNN_EP_VERSION` and `ORT_QNN_EP_SOURCE_SHA256`; the chain library through `--ort_home` is its only ORT binary input, while fork `ort_core` source supplies internal headers, not a second runtime. Its `libonnxruntime_providers_qnn.so` name does not make it a consumer. Literal G2/census foreign-ORT findings are right by letter but wrong in substance here: the fork/archive are chain roots or references, not consumer foreign ORT. Foreign-core/import checks reject other bytes. Wheels, archives and PyPI packages remain forbidden, and missing chain `libonnxruntime*` fails `qnnep_verify_library`. Census ownership stays explicit through `_ORT_CENSUS_REFS`/`check-ort-provenance.sh` and Windows `Get-OrtPluginEpDir`/`Get-OrtChainSourceRoot`. PR550 changes WO34's fetch lifecycle only; it does not retire WO22's pinned-tarball, chain-root or one-ORT rules.
 
-So the rule for such a plugin is the rule for the ORT build itself, not the consumer checklist:
-pinned source (`ORT_QNN_EP_VERSION`, `ORT_QNN_EP_SOURCE_SHA256`), upstream's `deps.txt` hashes for
-its dependencies, its output root listed in `_ORT_CENSUS_REFS` (`check-ort-provenance.sh`; on Windows `Get-OrtPluginEpDir`,
-with the fork tree in `Get-OrtChainSourceRoot`) so the census reads it as chain bytes, and no wheel, archive or PyPI package of it anywhere. A module that
-needs an `libonnxruntime*` the chain prefix does not hold fails its build (`qnnep_verify_library`).
-The AMD plugin is different: it is a small consumer of ORT's C API with a non-ORT name, so it takes
-the consumer route (G2 + contract). NVIDIA's TensorRT plugin takes the same route under an ORT-looking
-name: `libonnxruntime_ep_tensorrt.so` and its C# package `Microsoft.ML.OnnxRuntime.EP.TensorRT` are
-consumers, which `_ortg_component_name` and the census's `INSTANCE` pattern (`_providers_` only) both
-know. Intel's OpenVINO plugin is a consumer too. Its name has the `_providers_` shape, so both
-guards read a provider name that ends `_plugin` as a consumer; the first in-image build failed its own G2 before that
-([failure-modes](windows-gpu-ml-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)).
+AMD's small non-ORT-named C API plugin, NVIDIA TensorRT and Intel OpenVINO remain consumers despite ORT-looking names: `_ortg_component_name` and census `INSTANCE`/`_providers_` rules classify them. TensorRT's C# package is `Microsoft.ML.OnnxRuntime.EP.TensorRT`; OpenVINO's name has the `_providers_` shape, yet both guards still classify it as a consumer. OpenVINO's `_plugin` suffix still reads consumer and its first-build G2 failure remains documented ([failure-modes](windows-gpu-ml-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)). These classifications do not broaden WO22's QNN exception.
 
 ## The shared Windows glue
 
@@ -725,13 +706,8 @@ builds fetch every ORT-family source through
 - **GenAI's extensions dependency is pinned too.** GenAI's own `cmake/deps.txt` must name the
   pinned `onnxruntime-extensions` commit. `20-fetch.sh` fetches it beside the GenAI tree and
   `60-build-genai.sh` points `FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS` at it.
-- **The QNN plugin's `ort_core` takes the same path.** The fork's `deps.txt` downloads ORT
-  1.29.0 as a GitHub archive. `36-build-qnn-plugin-ep.sh` fetches `ORT_QNN_EP_CORE_COMMIT` from
-  Microsoft, then from the `onnxruntime` row's fallbacks, and checks `VERSION_NUMBER`. It
-  archives the commit as a local `refs/tags/v<ver>.zip` and points the `ort_core` row and its
-  `URL_HASH` (SHA256) at it, so FetchContent still applies the fork's `ort_core` patches. A
-  `FETCHCONTENT_SOURCE_DIR` would skip them. The Windows lane does the same
-  (`Build-OrtQnnEpFromSource.ps1`).
+- The QNN plugin's `ort_core` takes the same path. Saved v2.9.0 `deps.txt` names ORT 1.30.0, not 1.29.0. Linux record 109 keeps its existing fetch/fallback/`VERSION_NUMBER` checks, local `refs/tags/v<ver>.zip` archive and `ort_core` `URL_HASH` SHA256 so FetchContent applies patches; `FETCHCONTENT_SOURCE_DIR` would skip them. Windows shares only WO34's current retirable archive (`Build-OrtQnnEpFromSource.ps1`), not WO22's permanent chain-root/pinned-tarball policy. WO34 retirement requires a verified containing `ORT_QNN_EP_VERSION`, preconfigure `VERSION_NUMBER` and complete-header provenance, then clean effective-pin build + artifact + runtime A/B. No present removal, core-pin rekeying/bump or header substitution; `qnn-linux.md` is unchanged.
+
 - **Why not `versions.env`.** `Dockerfile.base` mounts `versions.env`, so a pin there re-keys
   the whole chain. The pins stay beside the Media scripts until the next full rebuild moves
   them. The ORT and GenAI rows are derived: `sync_versions.py

@@ -16,54 +16,44 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 
 | ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [13](#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override) | google-ai-edge/LiteRT | pip script takes path, version and flag overrides | `linux/scripts/patches/litert/001-env-var-overrides.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::001-env-var-overrides.patch` | required | a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags | filed; [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; CMake pip builds are unsupported upstream | LITERT_VERSION once the pip script stops assuming a TensorFlow checkout | PR once the issue is answered |
+| [13](upstream-patches-ml-evidence.md#13) | google-ai-edge/LiteRT | TensorFlow checkout path and version overridable in the pip script | `linux/scripts/patches/litert/001-env-var-overrides.patch::TENSORFLOW_DIR`, `linux/scripts/patches/litert/001-env-var-overrides.patch::TENSORFLOW_VERSION`, `linux/scripts/03-media/build/litert/litert-wheel.sh::TENSORFLOW_DIR`, `linux/scripts/03-media/build/litert/litert-wheel.sh::TENSORFLOW_VERSION` | required | a cross wheel reads an empty TENSORFLOW_VERSION from a nonexistent checkout | filed; [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; #13436 covers these checkout/version overrides and module naming; native flags and EXTRA_CMAKE_FLAGS are split to 151 and 164 | LITERT_VERSION once the pip script stops assuming a TensorFlow checkout | follow #13436; keep 151 and 164 independent of its retirement |
+| [151](upstream-patches-ml-evidence.md#151) | google-ai-edge/LiteRT | native pip build uses the target include path instead of -march=native | `linux/scripts/patches/litert/001-env-var-overrides.patch::BUILD_FLAGS=${BUILD_FLAGS:-"-idirafter /usr/include`, `linux/scripts/03-media/build/litert/litert-wheel.sh::local litert_build_flags="-idirafter /usr/include"` | policy | a cross wheel must not emit host-native instructions or lose the target include path | wont-file; local cross-build ISA/include policy; independent of #13436 | n/a: local cross-build policy | keep local; A/B the actual target wheel and its ISA before considering narrowing |
+| [164](upstream-patches-ml-evidence.md#164) | google-ai-edge/LiteRT | EXTRA_CMAKE_FLAGS reaches every pip-script CMake call | `linux/scripts/patches/litert/001-env-var-overrides.patch::EXTRA_CMAKE_FLAGS`, `linux/scripts/03-media/build/litert/litert-wheel.sh::EXTRA_CMAKE_FLAGS` | workaround | the cross configure cannot receive the chain's required CMake arguments | not-filed; #13436 does not mention EXTRA_CMAKE_FLAGS; no current without-flags wheel A/B exists | n/a: no current-pin failure captured | capture a clean current wheel configure with and without the flags, then file a focused LiteRT issue if it fails |
 | [126](#126-litert-the-cmake-header-list-lacks-pybind11_libh) | google-ai-edge/LiteRT | pybind11_lib.h added to the CMake header list | `linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch`, `linux/scripts/03-media/build/litert/litert-wheel.sh::002-tensorflow-headers-pybind11-lib.patch` | required | the CMake wheel fails to compile interpreter_wrapper_pybind11.cc | filed; [google-ai-edge/LiteRT#13371](https://github.com/google-ai-edge/LiteRT/issues/13371) open; our PR | LITERT_VERSION at the first release with LiteRT PR 13371 | follow #13371 |
 | [14](#14-torchvision-setuppy-cannot-be-pointed-at-a-staged-torch) | pytorch/vision | setup.py can point at a staged torch | `linux/scripts/patches/torchvision/001-torch-staging-paths.patch`, `linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh::TORCHVISION_TORCH_STAGING` | workaround | torchvision builds against the importable host torch, not the target one | wont-file; the mechanism is not upstreamable | n/a: local cross-build mechanism | keep local; at most a feature request |
-| [65](#65-to-71-opencv) | opencv/opencv | HAVE_ONNXRUNTIME preset to skip dnn's ORT download | `linux/scripts/03-media/build/opencv/opencv-ort.sh::-DHAVE_ONNXRUNTIME=1` | workaround | dnn downloads a second ONNX Runtime despite DOWNLOAD_ONNXRUNTIME=OFF | fixed-upstream; [opencv/opencv#31339](https://github.com/opencv/opencv/issues/31339) merged; not in 5.1.0 | OPENCV_VERSION 5.2.0 or later | drop after 5.2.0, with its critical-fixes pair |
-| [66](#65-to-71-opencv) | opencv/opencv | DirectML headers removed from the ORT tree OpenCV sees | `linux/scripts/03-media/build/opencv/opencv-ort.sh::core/providers/dml` | workaround | G-API includes a Windows-only DML header and fails on Linux | filed; [opencv/opencv#31835](https://github.com/opencv/opencv/issues/31835) open; the requested change is pushed; one approval | OPENCV_VERSION at a release gating DML on WIN32 | wait for the second review |
-| [67](#65-to-71-opencv) | opencv/opencv | riscv64 uses an external libpng | `linux/scripts/03-media/build/opencv/build-opencv.sh::_ota_riscv64_png` | policy | the vendored libpng 1.6.57 has CVE-2026-46675 | fixed-upstream; [opencv/opencv#31381](https://github.com/opencv/opencv/issues/31381) merged; 1.6.59 is on 4.x, 5.x bundles 1.6.57; the RVV check passes with GCC 16.2.0 | OPENCV_VERSION at a release bundling libpng 1.6.59 | drop it at that release |
-| [69](#65-to-71-opencv) | harfbuzz/harfbuzz | harfbuzz.pc Requires.private moved to Requires | `linux/scripts/03-media/build/opencv/install-deps.sh::Requires, not Requires.private` | policy | our static link without --static misses libfreetype | wont-file; upstream's file is right | n/a: our static-link layout, never retires | keep local |
-| [70](#65-to-71-opencv) | opencv/opencv | add_android_project stubbed for the Android build | `linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project` | workaround | the Android configure adds `samples/` by default and fails on the undefined add_android_project | filed; [opencv/opencv#31837](https://github.com/opencv/opencv/issues/31837) open; approved; found by reading, no NDK build | OPENCV_VERSION at a release guarding samples/android | wait for the merge; `-DBUILD_ANDROID_EXAMPLES=OFF` could replace the stub |
-| [72](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | pyhailort's forced LTO turned off | `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::hailo_pyhailort_ipo` | workaround | lld links GCC LTO objects into an empty module | not-filed; forum only; GitHub issues are off | HAILORT_VERSION at a release that checks IPO support | forum post suggesting check_ipo_supported |
-| [73](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | requires-python widened past <3.14 | `linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python` | workaround | pip refuses the wheel on the image's Python | filed; [https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851](https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851) open; someone else's forum thread | HAILORT_VERSION at a release allowing Python 3.15 | add our finding to the forum thread |
-| [74](#72-to-74-hailort-and-tappas) | hailo-ai/hailort | externals staged, launcher through env -i, pybind11_DIR, TAPPAS libdir | `linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR`, `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::_HAILO_CLEAN_ENV_CHANNEL`, `linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas` | workaround | the nested build loses the compiler cache, externals are cloned at configure time, and pybind11 is not found | wont-file; optional forum posts | n/a: local offline and cache layout | optional forum posts |
+| [65](upstream-patches-ml-evidence.md#65-to-71-opencv) | opencv/opencv | HAVE_ONNXRUNTIME preset to skip dnn's ORT download | `linux/scripts/03-media/build/opencv/opencv-ort.sh::-DHAVE_ONNXRUNTIME=1` | workaround | dnn downloads a second ONNX Runtime despite DOWNLOAD_ONNXRUNTIME=OFF | fixed-upstream; [opencv/opencv#31339](https://github.com/opencv/opencv/issues/31339) merged; merged on 5.x but not in 5.1.0, which still tests NOT HAVE_ONNXRUNTIME; WN57 tracks the Windows preset | OPENCV_VERSION at the first 5.x release verified to contain #31339 | keep at 5.1.0; at a verified containing release, drop only this preset after clean pinned build + one-ORT artifact/linkage + runtime A/B; coordinate WN57 |
+| [66](upstream-patches-ml-evidence.md#65-to-71-opencv) | opencv/opencv | DirectML headers removed from the ORT tree OpenCV sees | `linux/scripts/03-media/build/opencv/opencv-ort.sh::core/providers/dml` | workaround | G-API includes a Windows-only DML header and fails on Linux | filed; [opencv/opencv#31835](https://github.com/opencv/opencv/issues/31835) open; the requested change is pushed; one approval | OPENCV_VERSION at a release gating DML on WIN32 | wait for the second review |
+| [67](upstream-patches-ml-evidence.md#65-to-71-opencv) | opencv/opencv | riscv64 uses an external libpng | `linux/scripts/03-media/build/opencv/build-opencv.sh::_ota_riscv64_png` | policy | the vendored libpng 1.6.57 has CVE-2026-46675 | filed; [opencv/opencv#31587](https://github.com/opencv/opencv/issues/31587) open, [opencv/opencv#31381](https://github.com/opencv/opencv/issues/31381) merged; 5.1.0 bundles 1.6.57; #31587 is open/unmerged on 5.x; #31381 is merged on 4.x only; external LIBPNG_VERSION=1.6.59 remains local riscv64 policy; the RVV check passes with GCC 16.2.0 | OPENCV_VERSION at the first 5.x release bundling libpng 1.6.59 or later | keep external libpng until a carrying 5.x release and clean pinned riscv64 build + PNG artifact/linkage + runtime A/B |
+| [69](upstream-patches-ml-evidence.md#65-to-71-opencv) | harfbuzz/harfbuzz | harfbuzz.pc Requires.private moved to Requires | `linux/scripts/03-media/build/opencv/install-deps.sh::Requires, not Requires.private` | policy | our static link without --static misses libfreetype | wont-file; static-link A/B: original non-static pkg-config link fails; --static and the Requires rewrite pass; riscv64 OpenCV build not run | n/a: our static-link layout, never retires | keep local; validate the actual riscv64 OpenCV configure/link and FreeType runtime smoke before considering removal |
+| [70](upstream-patches-ml-evidence.md#65-to-71-opencv) | opencv/opencv | add_android_project stubbed for the Android build | `linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project` | workaround | the Android configure adds `samples/` by default and fails on the undefined add_android_project | filed; [opencv/opencv#31837](https://github.com/opencv/opencv/issues/31837) open; approved; found by reading, no NDK build | OPENCV_VERSION at a release guarding samples/android | wait for #31837; keep the stub unless a clean Android configure/build proves another option replaces it |
+| [72](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas) | hailo-ai/hailort | pyhailort's forced LTO turned off | `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::hailo_pyhailort_ipo` | workaround | lld links GCC LTO objects into an empty module | not-filed; forum only; GitHub issues are off | HAILORT_VERSION at a release that checks IPO support | forum post suggesting check_ipo_supported |
+| [73](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas) | hailo-ai/hailort | requires-python widened past <3.14 | `linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python` | workaround | pip refuses to build the wheel: v5.5.0 declares >=3.10,<3.14 and the image has Python 3.15 | wont-file; local interpreter-support choice; topic 19851 and PR 26 are unrelated and carry no fix | HAILORT_VERSION at a release allowing Python 3.15 | keep local; make no post; the module imports on amd64 with 3.15, arm64 is unchecked |
+| [74](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas) | hailo-ai/hailort | externals staged and the nested launcher carries the compiler cache | `linux/scripts/03-media/build/hailo/build-hailort.sh::stage_remaining_externals`, `linux/scripts/03-media/build/hailo/hailo-build-lib.sh::_HAILO_CLEAN_ENV_CHANNEL`, `linux/scripts/03-media/build/hailo/build-hailort.sh::HAILO_NESTED_CACHE` | policy | the nested configure would fetch externals and lose the run's compiler cache | wont-file; local offline/cache policy; TAPPAS is split to 158 and 159 | n/a: local offline and cache layout | keep local; file only a separately reproduced upstream defect |
+| [158](upstream-patches-ml-evidence.md#158) | hailo-ai/tappas | TAPPAS Meson arguments name staged headers and dependencies | `linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibargs=`, `linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibxtensor=`, `linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibcxxopts=`, `linux/scripts/03-media/build/hailo/build-hailort.sh::-Dlibrapidjson=` | workaround | default Meson options miss the chain include paths and open_source dependencies | not-filed; independent of pybind11 and plugin layout; no current without-args configure A/B exists | n/a: no upstream fix yet | capture current TAPPAS configure without each argument and file a focused report; keep the arguments meanwhile |
+| [159](upstream-patches-ml-evidence.md#159) | hailo-ai/tappas | TAPPAS plugin copied from its hard-coded multiarch libdir into GST_PLUGIN_PATH | `linux/scripts/03-media/build/hailo/build-hailort.sh::TAPPAS's meson hardcodes the system multiarch libdir`, `linux/scripts/03-media/build/hailo/build-hailort.sh::plugin_dir=` | policy | the hard-coded system libdir does not match the image plugin layout | wont-file; local image layout; independent of the Meson argument defect in 158 | n/a: local plugin layout | keep local; verify registry scan and plugin load after any layout change |
 | [75](#75-and-76-arm-nn-and-compute-library) | ARM-software/armnn | source_group name quoted | `linux/scripts/patches/armnn/001-quote-source-group-name.patch`, `linux/scripts/03-media/build/armnn/build-armnn.sh::001-quote-source-group-name.patch` | required | CMake 4.5 rejects the empty source_group name at configure | filed; [ARM-software/armnn#832](https://github.com/ARM-software/armnn/issues/832) open; #832, by another author, quotes the same line | ARMNN_VERSION at a release quoting the name | wait for #832 |
 | [76](#75-and-76-arm-nn-and-compute-library) | ARM-software/ComputeLibrary | `Werror=0` for the Compute Library | `linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0` | workaround | GCC 16 `-Wmaybe-uninitialized` in libstdc++ `std_function.h` fails `-Werror` | not-filed; 56 warnings, all at one `std_function.h` line | n/a: no owner until reduced | reduce it, then report it to GCC |
-| [78](#77-to-82-litert) | google-ai-edge/LiteRT | Samsung vendor code switched off | `linux/scripts/03-media/build/litert/build-litert.sh::LITERT_ENABLE_SAMSUNG` | workaround | cross GCC 16 ICEs on the Samsung vendor code | fixed-upstream; v2.5.0 gates it; the GCC ICE is unreported | n/a: upstream's own switch; the GCC ICE has no fix yet | reduce the ICE for GCC |
-| [79](#77-to-82-litert) | google-ai-edge/LiteRT | unhashed vendor SDK downloads switched off | `linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args` | policy | the build would fetch vendor SDKs without a hash | filed; [google-ai-edge/LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437) open | LITERT_VERSION at a release hashing the vendor downloads | PR once the issue is answered |
-| [80](#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | filed; [google-ai-edge/LiteRT#13434](https://github.com/google-ai-edge/LiteRT/issues/13434) open | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | address review feedback |
-| [81](#77-to-82-litert) | google-ai-edge/LiteRT | pywrap extension renamed inside the wheel | `linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name` | workaround | the extension cannot be imported under its init symbol | filed; [google-ai-edge/LiteRT#4757](https://github.com/google-ai-edge/LiteRT/issues/4757) closed, [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; an earlier rename PR closed unmerged | LITERT_VERSION at a release naming the target _pywrap_litert | PR once the issue is answered |
-| [82](#77-to-82-litert) | google-ai-edge/LiteRT | C API library copy, policy minimum | `linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*`, `linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM` | workaround | the bundled neon2sse fails CMake 4 | filed; [google-ai-edge/LiteRT#13435](https://github.com/google-ai-edge/LiteRT/issues/13435) open; the policy minimum; the C API copy is our packaging | LITERT_VERSION at the first release with the neon2sse fix | address review feedback |
-| [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the free-threaded wheel is tagged abi3 and will not load | filed; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) open; the requested rework is pushed | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI | wait for the second review |
+| [78](upstream-patches-ml-evidence.md#77-to-82-litert) | google-ai-edge/LiteRT | Samsung vendor code switched off | `linux/scripts/03-media/build/litert/build-litert.sh::LITERT_ENABLE_SAMSUNG` | workaround | cross GCC 16 ICEs on the Samsung vendor code | not-filed; v2.5.0 provides the vendor switch, but the cross GCC 16 ICE is still unreported and the disable remains necessary | n/a: upstream's own switch; the GCC ICE has no fix yet | reduce the cross GCC 16 ICE and report it to GCC; keep LITERT_ENABLE_SAMSUNG=OFF until a fixed compiler builds it |
+| [79](upstream-patches-ml-evidence.md#77-to-82-litert) | google-ai-edge/LiteRT | unhashed vendor SDK downloads switched off | `linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args` | policy | the build would fetch vendor SDKs without a hash | filed; [google-ai-edge/LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437) open | LITERT_VERSION at a release hashing the vendor downloads | PR once the issue is answered |
+| [80](upstream-patches-ml-evidence.md#77-to-82-litert) | google-ai-edge/LiteRT | tensor examples pruned | `linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples` | workaround | the gemma3 example fails under clang on sentencepiece v0.2.0 | filed; [google-ai-edge/LiteRT#13434](https://github.com/google-ai-edge/LiteRT/issues/13434) open | LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later | keep local; verify pin and clean example A/B |
+| [81](upstream-patches-ml-evidence.md#77-to-82-litert) | google-ai-edge/LiteRT | pywrap extension renamed inside the wheel | `linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name` | workaround | the extension cannot be imported under its init symbol | filed; [google-ai-edge/LiteRT#4757](https://github.com/google-ai-edge/LiteRT/issues/4757) closed, [google-ai-edge/LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) open; an earlier rename PR closed unmerged | LITERT_VERSION at a release naming the target _pywrap_litert | PR once the issue is answered |
+| [82](upstream-patches-ml-evidence.md#77-to-82-litert) | google-ai-edge/LiteRT | neon2sse CMake policy minimum scoped to LiteRT configures | `linux/scripts/03-media/build/litert/build-litert.sh:184`, `linux/scripts/03-media/build/litert/build-litert.sh:258` | workaround | the bundled neon2sse fails CMake 4 | filed; [google-ai-edge/LiteRT#13435](https://github.com/google-ai-edge/LiteRT/issues/13435) open; #13435 requests the minimum for the pinned neon2sse subdirectory only; manual C API copy and stripping are split to 160 and 167 | LITERT_VERSION at the first release with the neon2sse fix | address review; A/B both LiteRT and C API configures without the argument before removal |
+| [160](upstream-patches-ml-evidence.md#160) | google-ai-edge/LiteRT | C API library manually copied and checked after install | `linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_install_and_verify`, `linux/scripts/03-media/build/litert/build-litert.sh::find . -name "libtensorflowlite_c*.so*"` | policy | some LiteRT revisions omit the C API install rule and consumers need the shared library | wont-file; local packaging; the copy runs unconditionally and a missing library only warns, with no current without-copy A/B | n/a: local packaging policy | keep local; make a missing library fatal and run clean install/consumer A/B before narrowing or assigning upstream |
+| [167](upstream-patches-ml-evidence.md#167) | google-ai-edge/LiteRT | LiteRT libraries stripped before installation verification | `linux/scripts/03-media/build/litert/build-litert.sh::strip_media_libs "${LITERT_PREFIX}/lib"` | policy | local packaging limits shipped symbols, but the current call hides strip failure behind \|\| true | wont-file; local packaging/compliance policy; no stripped-library verification A/B exists | n/a: local packaging policy | owner makes strip failure fatal and verifies the stripped libraries before narrowing; keep local meanwhile |
+| [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated for GIL and free-threaded wheels | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the rewrite runs unconditionally; the free-threaded wheel is tagged abi3 and will not load, and GIL packaging is also changed | fixed-upstream; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) merged; merged after v3.15.0 and 3.16.0rc20261228; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B | wait for a release with it; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it |
 | [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | filed; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) open; another author's PR | IREE_VERSION at a release adding libbacktrace first | drop the second configure once it merges |
-| [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | wont-file; the cause is ours | n/a: CMake overwrites `Python_SOABI` in a cross build, so nanobind needs SKBUILD_SOABI | keep |
+| [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | not-filed; current CMake 4.5.2/4.5.1 and IREE 3.15.0 A/B is not run; the old CMake 4.4.5 explanation is not current-pin proof | n/a: no current-pin failure captured | capture clean free-threaded cross configure, build and import with and without SKBUILD_SOABI at current pins; keep it meanwhile, then assign the owner or drop it |
 | [142](#142-pytorch-amds-header-blanks-__noinline__) | ROCm/rocm-systems | the ROCm torch builds without HIP's blank `__noinline__` | `linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline` | workaround | GCC 16's `<format>` fails in 42 files of torch | filed; [ROCm/rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) open, [ROCm/rocm-systems#12596](https://github.com/ROCm/rocm-systems/issues/12596) open; by other authors | ROCM_VERSION at the first release with #12596 | follow #12596 |
 | [143](#143-and-144-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | faster attention with longer texts on the A100 cores | `linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch` | workaround | reading a question after 2048 tokens is about 30 % slower with Qwen3 4B | filed; [ggml-org/llama.cpp#32194](https://github.com/ggml-org/llama.cpp/issues/32194) open; by another author | LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194 | wait for the merge; the patch is #32194 at 07b12b5c |
 | [144](#143-and-144-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | every row's maximum set in the A100 attention | `linux/scripts/patches/llama-cpp/002-spacemit-attention-row-maxima.patch` | required | wrong answers from the A100 attention code | filed; [ggml-org/llama.cpp#35658](https://github.com/ggml-org/llama.cpp/issues/35658) open; by another author | LLAMA_CPP_SPACEMIT_COMMIT at a commit with #35658 | wait for #35658 |
-| [149](linux-amd-wsl.md#the-rebuilt-librocdxg) | ROCm/rocm-systems | librocdxg maps system memory on every GPU, not the first adapter only | `linux/scripts/patches/rocdxg/001-map-system-memory-on-every-gpu.patch` | required | under WSL a card beside processor graphics hangs at its first copy | fixed-upstream; [ROCm/rocm-systems#13442](https://github.com/ROCm/rocm-systems/issues/13442) merged; not in ROCm 10.2 | ROCM_VERSION 10.3 or later | check the release for the fix, then drop the step and its pins |
+| [149](linux-amd-wsl.md#the-rebuilt-librocdxg) | ROCm/rocm-systems | librocdxg maps system memory on every GPU, not the first adapter only | `linux/scripts/patches/rocdxg/001-map-system-memory-on-every-gpu.patch` | required | under WSL a card beside processor graphics hangs at its first copy | fixed-upstream; [ROCm/rocm-systems#13442](https://github.com/ROCm/rocm-systems/issues/13442) merged; not in ROCm 10.2 | ROCM_VERSION 10.3 or later | at ROCm 10.3+, verify the fix then drop the step/pins only after clean WSL multi-adapter copy/runtime A/B |
 
 <!-- generated:patch-register.linux-ml:end -->
 
 ## 13. LiteRT: the pip build script hardcodes what a cross build must override
 
-`linux/scripts/patches/litert/001-env-var-overrides.patch`, applied through
-`03-media/build/litert/litert-wheel.sh`. It changes
-`tflite/tools/pip_package/build_pip_package_with_cmake.sh` in four ways:
-
-1. `TENSORFLOW_DIR` can be overridden, and its default depth moves from `../../../..` to `../../..`.
-2. `TENSORFLOW_VERSION` can be overridden, and its `grep` no longer fails when the file is absent.
-3. `EXTRA_CMAKE_FLAGS` reaches every `cmake` call.
-4. The `native` case replaces `-march=native` with `-idirafter /usr/include`.
-
-Upstream's `../../../..` points outside the LiteRT checkout, and the file it reads,
-`tensorflow/tf_version.bzl`, does not exist in the LiteRT repository. The script still assumes a
-TensorFlow checkout, so `TENSORFLOW_VERSION` comes out empty. Items 1 and 2 are a bug report, and 3 is
-build-script hygiene. Item 4 is ours: our "native" builds are not native, so keep it local.
-
-Checked upstream: `main` and v2.5.0 still use `../../../..` and the missing file. LiteRT's maintainers
-say they do not support CMake pip builds, so the odds are medium. Filed with 81 as [LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436)
-([`build_pip_package_with_cmake.sh:21`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/tools/pip_package/build_pip_package_with_cmake.sh#L21),
-[LiteRT#5062](https://github.com/google-ai-edge/LiteRT/issues/5062)).
+The checkout/version evidence and the independent native-flag and CMake-flag records are on
+[the LiteRT evidence page](upstream-patches-ml-evidence.md#13).
 
 ## 126. LiteRT: the CMake header list lacks `pybind11_lib.h`
 
@@ -87,45 +77,13 @@ switch for an outside torch. The request is narrow to cross builds, so keep the 
 
 ## 65 to 71. OpenCV
 
-OpenCV 5.1.0 retired entries 2, 6 and 20 with their patches (opencv#30513, opencv#29362,
-opencv#29455). `build-opencv.sh` now stops on a C `<complex.h>` include before a cross configure
-([failure](linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh)).
-
-- 65. `opencv-ort.sh` defines `HAVE_ONNXRUNTIME=1`, because dnn downloads ONNX Runtime even with
-  `DOWNLOAD_ONNXRUNTIME=OFF`. opencv#31339 fixed the condition after 5.1.0.
-- 66. The same script removes the DirectML headers from the ORT tree it hands OpenCV.
-  `FindONNX.cmake` sets `HAVE_ONNX_DML` on any OS when the header exists, and contrib's G-API then
-  includes a Windows-only header.
-  [opencv#31835](https://github.com/opencv/opencv/pull/31835) adds a `WIN32` guard on 5.x
-  ([`FindONNX.cmake:29`](https://github.com/opencv/opencv/blob/a27e213/cmake/FindONNX.cmake#L29)).
-- 67. riscv64 links `install-deps.sh`'s libpng: OpenCV 5.x bundles 1.6.57, which has CVE-2026-46675. The RVV check
-  that first forced this passes with GCC 16.2.0; 4.x has the bump
-  ([opencv#31381](https://github.com/opencv/opencv/pull/31381)).
-- 68. Retired: OpenCV 5.1.0 with contrib links without `--allow-multiple-definition` on amd64, and
-  cross-built for arm64 and riscv64 with Ubuntu's GCC.
-- 69. `install-deps.sh` moves harfbuzz's `Requires.private` to `Requires`, because our consumer links
-  statically without `--static`. Upstream's file is right.
-- 70. OpenCV 5 always adds `samples/`, and `add_android_project` is undefined with
-  `BUILD_ANDROID_PROJECTS=OFF`, so `android/build-android.sh` stubs it. With `BUILD_JAVA=OFF` the SDK
-  detection never loads, yet `BUILD_ANDROID_EXAMPLES` stays on. The local fix is
-  `-DBUILD_ANDROID_EXAMPLES=OFF` instead of the stub;
-  [opencv#31837](https://github.com/opencv/opencv/pull/31837) adds the guard upstream
-  ([`CMakeLists.txt:843`](https://github.com/opencv/opencv/blob/de043f6/CMakeLists.txt#L843)).
-- 71. Retired: OpenCV 5.1.0 builds for Android riscv64 with NDK 30 and the RVV HAL on.
+The OpenCV evidence, including the local static-link and Android-stub limits, is on
+[the ML evidence page](upstream-patches-ml-evidence.md#65-to-71-opencv).
 
 ## 72 to 74. HailoRT and TAPPAS
 
-Hailo takes reports on its community forum; GitHub issues are off.
-
-- 72. `hailo-build-lib.sh` turns off pyhailort's forced LTO, which leaves an empty module when our
-  lld links GCC LTO objects. Upstream still forces it on; suggest `check_ipo_supported` in a forum post
-  ([`CMakeLists.txt:32`](https://github.com/hailo-ai/hailort/blob/e7727f7/hailort/libhailort/bindings/python/src/CMakeLists.txt#L32)).
-- 73. `build-hailort.sh` widens `requires-python` past `<3.14`. A
-  [forum thread](https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851)
-  already asks for 3.14; add our finding there.
-- 74. Our build also pre-stages the externals, carries the launcher through upstream's `env -i`
-  nested build, passes `pybind11_DIR` (without it a stub module is built) and copies the TAPPAS plugin
-  out of a hard-coded multiarch libdir. Each is a possible request.
+The HailoRT/TAPPAS evidence and the split pybind11, Meson, plugin-layout and backend-pin records are on
+[the Hailo evidence page](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas).
 
 ## 75 and 76. Arm NN and Compute Library
 
@@ -140,27 +98,8 @@ libstdc++'s `std_function.h`, which its `-Werror` turns into errors.
 
 ## 77 to 82. LiteRT
 
-- 77. Retired: since v2.4.0 the C API build reads `tflite/` itself
-  ([LiteRT commit](https://github.com/google-ai-edge/LiteRT/commit/9128db947a)), so it needs no
-  `tensorflow/lite` link. The wheel step still makes one for the pip script (13), and the header link
-  for consumers stays.
-- 78. GCC 16 cross ICEs on the Samsung vendor code, which also includes a Samsung SDK header the
-  repository does not ship. Since v2.5.0 both lanes pass `LITERT_ENABLE_SAMSUNG=OFF` instead of
-  stubbing the directory. Reduce the ICE for GCC.
-- 79. The QAIRT, NeuroPilot and LiteCore downloads carry no hash, while the same file fetches the
-  Vulkan headers with `EXPECTED_HASH`. Since v2.5.0 each sits behind its vendor switch, so we pass the
-  switches off, after checking that each switch still gates its download. Filed as
-  [LiteRT#13437](https://github.com/google-ai-edge/LiteRT/issues/13437)
-  ([how](qnn-linux.md#no-staged-sdk-upstreams-unhashed-15-gb-download),
-  [`vendors/CMakeLists.txt:39`](https://github.com/google-ai-edge/LiteRT/blob/e12b78b3e4/litert/vendors/CMakeLists.txt#L39)).
-- 80. The gemma3 example fetches sentencepiece v0.2.0, which lacks `<cstdint>` under clang, so the
-  examples are pruned. sentencepiece v0.2.1 has it
-  ([sentencepiece#1109](https://github.com/google/sentencepiece/pull/1109)).
-- 81. The CMake pip path names the extension `_pywrap_tensorflow_*`, while its init symbol and
-  importers use `_pywrap_litert_*`. `litert-wheel.sh` renames it inside the wheel. A rename PR,
-  [LiteRT#4757](https://github.com/google-ai-edge/LiteRT/pull/4757), closed unmerged; [LiteRT#13436](https://github.com/google-ai-edge/LiteRT/issues/13436) reports it with 13.
-- 82. A fallback copy of the C API library, and `CMAKE_POLICY_VERSION_MINIMUM=3.5` for the bundled
-  `neon2sse`. The `c2y` waiver is retired: v2.5.0 builds without a `c2y` diagnostic.
+The LiteRT build/package evidence and the independent C API copy and stripping records are on
+[the LiteRT evidence page](upstream-patches-ml-evidence.md#77-to-82-litert).
 
 ## 86 to 89. IREE and CMake
 
@@ -171,17 +110,20 @@ sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
   now exempts free-threaded builds there. On Windows `cpXYt-win_amd64` never matches
   `^cpython-[0-9]+t` either, which [iree#25537](https://github.com/iree-org/iree/pull/25537) fixes
   ([`CMakeLists.txt:808`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L808-L817)).
-  [iree#25544](https://github.com/iree-org/iree/pull/25544) makes `setup.py` honour the switch. Its review asks for one
-  normalised ON/OFF flag, because CMake accepts more false values than the patch reads.
+  [iree#25544](https://github.com/iree-org/iree/pull/25544) makes `setup.py` honour the switch. It is merged, but in no
+  release or pre-release yet. Our rewrite is
+  called unconditionally, so it changes GIL as well as free-threaded packaging. No paired A/B has run;
+  retirement needs clean configure, build and import proofs for both.
 - 87. IREE is configured twice, because the top-level `CMakeLists.txt` adds `runtime` before
   `libbacktrace`, so the target is empty on the first configure. Another author's PR,
   [iree#25526](https://github.com/iree-org/iree/pull/25526), fixes it
   ([`CMakeLists.txt:1230`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L1230)).
 - 88. IREE's bytecode genrules call a bare `python3`. Nothing changes on Linux, where `PATH` has the
   right one; the Windows register carries the edit.
-- 89. A cross FindPython leaves `Python_SOABI` empty, so the IREE build passes `SKBUILD_SOABI`. CMake
-  also overwrites a `-DPython_SOABI` from outside, so that one does not help
-  ([`Support.cmake:4265`](https://gitlab.kitware.com/cmake/cmake/-/blob/1b90ca28/Modules/FindPython/Support.cmake#L4265)).
+- 89. Earlier notes blamed CMake 4.4.5's cross FindPython for an empty `Python_SOABI`. Current CMake
+  4.5.2/4.5.1 and IREE 3.15.0 have no clean with/without `SKBUILD_SOABI` A/B, so that categorical
+  explanation is not current-pin proof. Keep the explicit free-threaded suffix while capturing
+  configure, build and import evidence; then assign the owning project or drop the flag if green.
 
 ## 142. PyTorch: AMD's header blanks `__noinline__`
 
