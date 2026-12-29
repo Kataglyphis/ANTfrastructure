@@ -37,7 +37,7 @@ The jobs:
   artifact an earlier job of the run uploaded (`artifact`). `docs-site.sh stage` then adds
   the `.htaccess` and 404 page and runs the [link gate](#the-built-site-link-gate); the
   checked tree is uploaded as `docs-site-<site-name>`, hidden files included. A newer
-  commit on the same ref cancels this job.
+  run of the same workflow cancels it.
 - **`publish`** downloads that tree and runs `deploy-over-ftp`. It runs only on a **push to
   `develop` or `main`**, a dispatch there with `publish-on-dispatch: true`, or a scheduled
   run there with `publish-on-schedule: true`; never on a pull request. Its concurrency group is `docs-publish-<site-name>`, one per repository
