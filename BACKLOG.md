@@ -714,13 +714,17 @@ owner carries the breakage that costs.
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
       c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
       flet-desktop …`.
-- [ ] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Owner 2026-12-29: OrchestrANT's window is rebuilt after
-      OmniAccelerANT's with as many of ANThology's widgets as possible. **In source 2026-12-29:** ANThology's
-      `packages/anthology_flet` wraps the frame, page parts, chart, notices and legal texts, and `install-flet-client.sh`
-      and `Install-FletClient.ps1` build the client with it at `ANTHOLOGY_COMMIT`. Left:
-      1. The next chain builds it on arm64, riscv64 and Windows x64, and row `flet-client` passes on each.
-      2. OrchestrANT draws with it: its window looks for the widgets in the client and keeps the plain one without them.
+- [ ] **CON109 — Next image build: the Flet client with ANThology's widgets** [M, ★★★]. Owner decision 2026-12-29: it ships with
+      the next rebuild of the images, not with one of its own. In source since that day (#1192): `install-flet-client.sh` and
+      `Install-FletClient.ps1` build the client with ANThology's `packages/anthology_flet` at `ANTHOLOGY_COMMIT`. OrchestrANT's
+      window looks like OmniAccelerANT's with it (OrchestrANT #109), and stays the plain one with the client of today's images. Left:
+      1. Rebuild `:latest`, where the runtime stage alone is enough (`build-cross-chain.sh --from-stage runtime`), and `:winamd64`.
+         Row `flet-client` passes on amd64, arm64, riscv64 and Windows x64.
+      2. OrchestrANT after it: its notice names client 1.2.0 and the libraries that are new in it (`libdartjni.so`,
+         `libfile_saver_plugin.so`, `libfile_selector_linux_plugin.so`), and its README shows the installed window. The packages
+         change, so its GPU candidates need their hand runs again.
       3. The wrappers for the assistant (`ChatPanel`) and the owner's page, once OrchestrANT has something behind them.
+      Done when OrchestrANT's installed packages for Linux and Windows x64 open the new window.
 
 ## Open — language AI in the images
 
