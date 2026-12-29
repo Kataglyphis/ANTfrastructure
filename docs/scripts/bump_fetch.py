@@ -29,7 +29,7 @@ _GITHUB_HOSTS = {"github.com", "api.github.com", "raw.githubusercontent.com"}
 def _headers(url: str, extra: dict | None = None) -> dict:
     h = dict(bv.UA)
     tok = os.environ.get("GITHUB_TOKEN")
-    # GitHub's token goes to GitHub only; Bitbucket answers a foreign bearer with 400.
+    # GitHub's token goes to GitHub only.
     if tok and urllib.parse.urlsplit(url).hostname in bv._GITHUB_HOSTS:
         h["Authorization"] = f"Bearer {tok}"
     if extra:
