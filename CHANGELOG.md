@@ -28,6 +28,13 @@
 - `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
   with ANThology's words. AccelerANTgine's browser demo reads them.
 
+## 2026-12-29 — `make` compiles again in the published images (CON379)
+
+- `linux/Dockerfile.torch` empties `TARGET_ARCH` after its last build step. GNU make puts that variable into its own compile
+  rule, so `make a.o` ran `cc amd64 -c a.c` and failed. `TARGETARCH` still names the arch.
+- The contract row `make-cc` compiles a file that way in every image. The published images get the fix with their next build
+  ([docs](docs/image-decisions.md#the-published-images-leave-target_arch-empty)).
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel
@@ -186,6 +193,11 @@
 
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
 - A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
+## 2026-12-28 — The fleet's update ends green on the control node again
+
+- *Update the fleet* failed at its last step on 6, 13 and 20 December. systemd refused the timer's path with `..`, and a reboot scheduled first closed SSH for that step. The path is normalized and the timer comes first.
+- The control node now reboots five minutes after the run instead of two, so Semaphore is recreated on its new image before that.
 
 ## 2026-12-28 — Quality reports follow declared CI artifacts
 

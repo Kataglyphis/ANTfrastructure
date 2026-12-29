@@ -198,3 +198,13 @@ These are recorded so nobody files them as gaps:
   clang-cl rejects, and opus's meson gives clang-cl no per-file SSE4.1/AVX2 flags); no
   Windows pyhailort wheel or `hailonet` (no Windows consumer and no Hailo device); no
   `gdkpixbuf` on arm64 (it needs a build-machine `glib-compile-resources`).
+
+### The published images leave `TARGET_ARCH` empty
+
+GNU make's own rule for a C file is `$(CC) $(CFLAGS) $(CPPFLAGS) $(TARGET_ARCH) -c`, and make reads the variable from the
+environment. With `TARGET_ARCH=amd64`, `make a.o` runs `cc amd64 -c a.c`. That broke zstd's Makefile.
+
+- Read `TARGETARCH` for the image's arch. make does not know that name.
+- The build stages still set `TARGET_ARCH`, because their scripts read it. The last `ENV` of `Dockerfile.torch`
+  empties it, after the last build step.
+- An image from before 2026-12-29 exports it. Run `unset TARGET_ARCH` before `make` there.
