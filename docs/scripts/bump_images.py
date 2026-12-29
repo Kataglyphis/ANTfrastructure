@@ -308,13 +308,32 @@ def spec_flutter_rust_bridge(cur: str) -> SpecResult:
     return v, (bv.web_lane_pins("flutter_rust_bridge_codegen", v) if v != cur and bv.WRITE_MODE else {})
 
 
+def oxidant_locked(crate: str) -> str:
+    """The one version of crate in OxidANT's Cargo.lock."""
+    lock = bv.http_text("https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock")
+    locked = set(re.findall(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"$', lock, re.MULTILINE))
+    if len(locked) != 1:
+        raise RuntimeError(f"OxidANT's Cargo.lock holds {len(locked)} versions of {crate}, expected exactly 1")
+    return locked.pop()
+
+
 def spec_cxxbridge(cur: str) -> SpecResult:
     """OxidANT's lock decides, not the newest crate: Corrosion builds its own cxxbridge unless the image's is at the locked cxx."""
-    lock = bv.http_text("https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock")
-    locked = set(re.findall(r'^name = "cxx"\nversion = "([^"]+)"$', lock, re.MULTILINE))
-    if len(locked) != 1:
-        raise RuntimeError(f"OxidANT's Cargo.lock holds {len(locked)} versions of cxx, expected exactly 1")
-    return locked.pop(), {}
+    return bv.oxidant_locked("cxx"), {}
+
+
+def wasm_bindgen_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("wasm-bindgen/wasm-bindgen", v, [
+        ("WASM_BINDGEN_LINUX_X86_64_SHA256", f"wasm-bindgen-{v}-x86_64-unknown-linux-musl.tar.gz"),
+        ("WASM_BINDGEN_LINUX_AARCH64_SHA256", f"wasm-bindgen-{v}-aarch64-unknown-linux-musl.tar.gz"),
+        ("WASM_BINDGEN_LINUX_RISCV64_SHA256", f"wasm-bindgen-{v}-riscv64gc-unknown-linux-gnu.tar.gz"),
+    ])
+
+
+def spec_wasm_bindgen(cur: str) -> SpecResult:
+    """OxidANT's lock decides: the CLI refuses a module that another wasm-bindgen built."""
+    v = bv.oxidant_locked("wasm-bindgen")
+    return v, (bv.wasm_bindgen_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
 def gitleaks_pins(v: str) -> dict[str, str]:
@@ -727,52 +746,6 @@ def spec_tensorflow_c(cur: str) -> SpecResult:
     ):
         tag = cur
     return tag, {}
-
-
-_SLPROWEB_HASHES = "https://raw.githubusercontent.com/slproweb/opensslhashes/master/win32_openssl_hashes.json"
-
-
-def openssl_windows_pins(files: Mapping[str, Mapping[str, object]], cur: str) -> SpecResult:
-    """slproweb's newest full x64 OpenSSL in its published hash list, and both installers' SHA256 from that list."""
-    versions = [str(f["basever"]) for f in files.values()
-                if (f.get("arch"), f.get("bits"), f.get("light"), f.get("installer"), f.get("subver")) == ("INTEL", 64, False, "exe", "")]
-    if not versions:
-        raise RuntimeError("slproweb's hash list names no full 64-bit OpenSSL installer")
-    v = max(versions, key=bv._vkey)
-    if v == cur:
-        return v, {}
-    u = v.replace(".", "_")
-    extras = {}
-    for key, name in (("OPENSSL_WINDOWS_X64_EXE_SHA256", f"Win64OpenSSL-{u}.exe"),
-                      ("OPENSSL_WINDOWS_ARM64_EXE_SHA256", f"Win64ARMOpenSSL-{u}.exe")):
-        sha = str(files.get(name, {}).get("sha256", ""))
-        if not re.fullmatch(r"[0-9a-f]{64}", sha):
-            raise RuntimeError(f"slproweb's hash list has no sha256 for {name}")
-        extras[key] = sha
-    return v, extras
-
-
-def spec_openssl_windows(cur: str) -> SpecResult:
-    # slproweb publishes the hashes; its per-connection throttle makes re-hashing two 300 MB installers take hours.
-    return openssl_windows_pins(bv.http_json(_SLPROWEB_HASHES)["files"], cur)
-
-
-def windows_ltsc_newest(tags: Sequence[str]) -> str:
-    """The newest ltsc<year> tag of an MCR tag list, as the year."""
-    years = [m.group(1) for t in tags if (m := re.fullmatch(r"ltsc(\d{4})", t))]
-    if not years:
-        raise RuntimeError("MCR lists no ltsc<year> tag for windows/servercore")
-    return max(years)
-
-
-def spec_windows_ltsc(cur: str) -> SpecResult:
-    # A new LTSC needs build hosts on that Windows release (process isolation), so only --approve moves it.
-    newest = windows_ltsc_newest(bv.http_json("https://mcr.microsoft.com/v2/windows/servercore/tags/list")["tags"])
-    if newest == cur or not bv.approved("WINDOWS_LTSC"):
-        if newest != cur:
-            print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
-        return cur, {}
-    return newest, {"WINDOWS_BASE_DIGEST": bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{newest}")}
 
 
 def spec_flutter_riscv64_main(cur: str) -> SpecResult:

@@ -720,6 +720,7 @@ with the pins (`_consumer_image_tool_verdict`). A missing or off-pin tool is `BA
 | `auditwheel` | `auditwheel` and `patchelf` in `/opt/venv` (CON190) | `PY_AUDITWHEEL_VERSION`, `PY_PATCHELF_VERSION` | all |
 | `woff2` | `brotli`, so fontTools writes WOFF2 | `PY_BROTLI_VERSION` | all |
 | `rust-codegen` | `cargo expand` and `cxxbridge`, each run on real input (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
+| `wasm-bindgen` | `wasm-bindgen` and its test runner, recorded for cargo ([page](image-wasm-bindgen.md)) | `WASM_BINDGEN_VERSION` | all |
 | `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
 | `vulkan-dev` | `pkg-config vulkan` from `/opt/vulkan`'s SDK, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
@@ -862,27 +863,23 @@ skip there ([image-decisions.md](image-decisions.md#deliberate--not-gaps)).
 ### shellcheck and hadolint
 
 The torch stage puts them on `PATH` in `/usr/local/bin` (CON83): shellcheck on every arch,
-hadolint on amd64 and arm64, at the
-`SHELLCHECK_VERSION` and `HADOLINT_VERSION` pins in `tool-pins.env`, the same pins the
-hub's lint gates bootstrap. `install-lint-tools.sh` takes each release binary through
-`download_verified_install` against its per-arch SHA256, and fails the stage when a tool
-does not report its pin.
+hadolint on amd64 and arm64, at the pins in `tool-pins.env` that the hub's lint gates bootstrap.
+`install-lint-tools.sh` takes each release binary through `download_verified_install` against its
+per-arch SHA256, and fails the stage when a tool does not report its pin.
 
 - **shellcheck** publishes a riscv64 build, pinned as `SHELLCHECK_LINUX_RISCV64_SHA256`.
-  `lint-shell.sh` bootstraps the same asset on a riscv64 host.
-- **hadolint publishes none for riscv64, and the riscv64 image ships without it.**
-  A source build under QEMU took about two hours of every riscv64 wrapper, and CI lints
-  Dockerfiles on amd64 anyway. `install-lint-tools.sh` prints
-  `NOTE: hadolint publishes no riscv64 binary; none is installed` there.
+  `lint-shell.sh` bootstraps it on a riscv64 host.
+- **hadolint publishes none for riscv64, so that image ships without it.** A source build under
+  QEMU took about two hours of every riscv64 wrapper, and CI lints Dockerfiles on amd64 anyway.
 - **gitleaks** (owner decision 2026-11-20, CON222): the secret scan's `GITLEAKS_VERSION` on amd64 and arm64, so
-  `lint-secrets.sh` finds it on `PATH` and the gate runs without network. The install fails unless the binary reports
-  the pin and finds a GitHub-shaped token it plants at run time. gitleaks publishes no riscv64 build, so the riscv64
-  image ships none, and `lint-secrets.sh` refuses to run there.
-- The pins live in `tool-pins.env`, not `versions.env`: only the torch stage reads them,
-  so a lint-tool bump rebuilds the torch stage, never the compiler.
+  `lint-secrets.sh` runs without network. The install fails unless the binary reports the pin and finds a GitHub-shaped
+  token it plants at run time. It has no riscv64 build, and `lint-secrets.sh` refuses to run there.
+- gersemi, the CMake formatter, comes from `quality/gersemi/uv.lock` into `/opt/lint-tools/gersemi` on amd64 and arm64.
+  The install fails unless it flags an unformatted file. It has no riscv64 wheel.
+- No pin lives in `versions.env`, so a lint-tool bump rebuilds the torch stage, never the compiler.
 
-The `lint-tools` contract row compares what the three binaries report with the pins, on
-every arch; on riscv64 it requires that neither hadolint nor gitleaks reports at all.
+The `lint-tools` contract row compares what the four tools report with the pins, on
+every arch; on riscv64 it requires that only shellcheck reports.
 
 ### GNU time measures peak RSS
 
