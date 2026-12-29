@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/ansible/playbooks/*.yml linux/ansible/tasks/*.yml linux/scripts/tests/*_tests.py
 SMOKE="${TESTS_DIR}/../06-packaging/smoke-gates-image.sh"
 BUILDER="${TESTS_DIR}/../build-addon-image.sh"
 CHECK="${TESTS_DIR}/../check-gates-image.sh"
@@ -267,5 +268,22 @@ t_case "the lock holds the two pins"
 for _file in requirements.txt requirements-lint.txt; do
   t_assert_grep "${ANSIBLE}/requirements.lock" "^$(grep -v '^#' "${ANSIBLE}/${_file}") "
 done
+
+# pip_requirements is off for the two files, so a lock that pip-compile does not read would freeze them in silence.
+t_case "Renovate moves the two pins through their lock, three days after a release"
+t_assert_contains "$(sed -n 2p "${ANSIBLE}/requirements.lock")" "--output-file=requirements.lock requirements.txt requirements-lint.txt"
+t_assert_eq "True ['3 days']" "$(python3 -I - "${TESTS_DIR}/../../../.github/renovate.json" <<'PY'
+import json
+import re
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    config = json.load(source)
+patterns = config.get("pip-compile", {}).get("managerFilePatterns", [])
+pins = ["linux/ansible/requirements.txt", "linux/ansible/requirements-lint.txt"]
+rules = [rule for rule in config["packageRules"] if rule.get("matchFileNames") == pins and "matchManagers" not in rule]
+print(any(re.search(p.strip("/"), "linux/ansible/requirements.lock") for p in patterns), [rule.get("minimumReleaseAge") for rule in rules])
+PY
+)"
 
 t_summary

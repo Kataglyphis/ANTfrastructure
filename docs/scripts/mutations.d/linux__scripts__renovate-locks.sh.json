@@ -98,7 +98,7 @@
  {
   "id": "renovate.pip-compile-header-only-uv",
   "target": "linux/scripts/renovate-locks.sh",
-  "find": "'2s/^#    uv pip compile /uv pip compile /p'",
+  "find": "'2s/^#    uv pip compile /uv pip compile --quiet /p'",
   "replace": "'2s/^#    //p'",
   "test": "bash linux/scripts/tests/test-renovate-local.sh",
   "why": "The header is text in a file; only a uv pip compile command may run from it."

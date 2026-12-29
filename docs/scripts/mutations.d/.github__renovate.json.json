@@ -6,5 +6,13 @@
   "replace": "      \"matchDepNames\": [\"ruff\"],\n",
   "test": "bash linux/scripts/tests/test-renovate-annotations.sh",
   "why": "an apply moved ty in quality/pyproject.toml while TY_VERSION waited for approval, and python-static refused the split pair"
+ },
+ {
+  "id": "renovate.ansible-lock-is-read",
+  "target": ".github/renovate.json",
+  "find": "\"managerFilePatterns\": [\"/^linux/ansible/requirements\\\\.lock$/\"]",
+  "replace": "\"managerFilePatterns\": []",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "pip_requirements is off for the fleet's Ansible pins, so without pip-compile they would freeze in silence"
  }
 ]

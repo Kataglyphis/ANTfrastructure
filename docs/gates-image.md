@@ -52,8 +52,9 @@ A bump of a lint pin in `tool-pins.env`, of `quality/uv.lock`, of `quality/gerse
 
 `linux/ansible/requirements.lock` pins every package behind `requirements.txt` and `requirements-lint.txt` there with its
 hash. A version is written by hand only in those two files, and the control node still installs `requirements.txt`.
-Renovate moves pin and lock together, three days after a release. By hand, change the pin and run the command in the
-lock's second line in `linux/ansible`.
+Renovate moves pin and lock together, three days after a release, and its lock file maintenance moves the packages behind
+them; `renovate-local.sh` moves only what a new pin needs. By hand, change the pin and run the command in the lock's second
+line in `linux/ansible`.
 
 `check-playbooks.sh` uses the Ansible on `PATH` if it is at the pins. Otherwise it installs the lock into a temporary
 venv, so a pull request that moves a pin is checked with the new release and not with the image's.

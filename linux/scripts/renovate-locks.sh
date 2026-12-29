@@ -226,9 +226,9 @@ run_lock_tool() {
     cargo)        run_cargo_lock "${dir}" "${dep}" "${cur}"; return $? ;;
     dart|flutter) argv=("${tool}" pub get) ;;
     uv)           argv=(uv lock)
-                  # A requirements lock names its own command, in uv's header; any other command is not run.
+                  # A requirements lock names its own command, in uv's header; any other command is not run. Quiet, or uv prints the lock into the report.
                   if [ "${LOCK_JOB_NOW%%|*}" = pip-compile ]; then
-                    read -r -a argv < <(sed -n '2s/^#    uv pip compile /uv pip compile /p' "${dir}/requirements.lock") || return 1
+                    read -r -a argv < <(sed -n '2s/^#    uv pip compile /uv pip compile --quiet /p' "${dir}/requirements.lock") || return 1
                   fi ;;
     poetry)       argv=(poetry lock) ;;
     pdm)          argv=(pdm lock) ;;

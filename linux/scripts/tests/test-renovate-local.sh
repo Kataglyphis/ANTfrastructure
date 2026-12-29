@@ -508,7 +508,7 @@ _apply_locked() {
 _apply_locked ec "${_COMPILE}"
 t_assert_eq "0" "${RC}" "apply must succeed"
 t_assert_eq "ruff==0.16.6" "$(_req "${WORK}/ec" 1)" "the pin moved"
-t_assert_eq "uv | ${_COMPILE#uv } | ec" "$(cat "${ARGV_LOG}")" "and its lock with it"
+t_assert_eq "uv | ${_COMPILE/#uv pip compile/pip compile --quiet} | ec" "$(cat "${ARGV_LOG}")" "and its lock with it"
 
 t_case "(E5) a lock whose header names another command is not refreshed, and the pin goes back"
 _apply_locked ed "npm install anything"
