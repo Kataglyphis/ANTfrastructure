@@ -125,7 +125,7 @@ class VolumeHandOverChecks(unittest.TestCase):
         (stub / "setpriv").write_text('#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n')
         (stub / "setpriv").chmod(0o755)
         script = calls[-1][at - 1]
-        for path, own in (("/host-checkout", host), ("/workspace", work), ("/tmp/run-in-ci-image.copied", plain / "copied")):
+        for path, own in (("/host-checkout", host), ("/workspace", work), ("/tmp/run-in-ci-image.", plain / "stamp.")):
             script = script.replace(path, str(own))
         run = f"cd {work} && for f in target/new deep/target/new src/target/new; do echo run > $f; done"
         env = {**os.environ, "PATH": f"{stub}{os.pathsep}{os.environ['PATH']}"}

@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — A run in the CI image brings back neither build caches nor an older git index
+
+- `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
+  stderr ([docs](docs/rootless-container-runs.md#what-the-copy-leaves-out)). A cargo target directory of 18 GB had come
+  back and nearly filled a drive. A virtual environment still travels. `--volume` keeps a cache between runs.
+- A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
+  the run's older index undid a commit made meanwhile.
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel
