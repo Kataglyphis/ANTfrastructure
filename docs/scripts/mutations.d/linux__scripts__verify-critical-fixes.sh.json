@@ -282,10 +282,18 @@
  {
   "id": "critical-fixes.ort-g2-per-file-mount-linux",
   "target": "linux/scripts/verify-critical-fixes.sh",
-  "find": "\"--mount=type=bind,source=${F11_LINUX_G2_HELPER},\" '^linux/Dockerfile'",
-  "replace": "\".\" '^linux/Dockerfile'",
+  "find": "\"--mount=type=bind,source=${F11_LINUX_G2_HELPER},\" '^linux/Dockerfile\\.[a-z-]+$'",
+  "replace": "\".\" '^linux/Dockerfile\\.[a-z-]+$'",
   "test": "bash linux/scripts/tests/test-critical-fixes.sh",
   "why": "the G2 helper in the base COPY re-keys every media stage"
+ },
+ {
+  "id": "critical-fixes.ort-g2-ignore-file-is-no-dockerfile",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"--mount=type=bind,source=${F11_LINUX_G2_HELPER},\" '^linux/Dockerfile\\.[a-z-]+$'",
+  "replace": "\"--mount=type=bind,source=${F11_LINUX_G2_HELPER},\" '^linux/Dockerfile'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "Dockerfile.media.dockerignore lists the helper by path and mounts nothing; the gate would stay red"
  },
  {
   "id": "critical-fixes.ort-g2-closure",

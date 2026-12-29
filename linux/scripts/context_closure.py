@@ -155,9 +155,11 @@ def baked_scripts(tree: Tree) -> dict[str, str]:
 
 def reached_files(tree: Tree, name: str) -> set[str]:
     """Repository files this Dockerfile's context must hold for its own RUNs and, for the toolchain, its descendants'."""
-    found = {seen.files[path] for body, seen in runs(tree, name, {}) for path in tree.reach(body, seen)}
+    baked = baked_scripts(tree)
+    # A baked script may load a file from a folder this Dockerfile mounts over the baked one.
+    image = {} if name == TOOLCHAIN else baked
+    found = {seen.files[path] for body, seen in runs(tree, name, image) for path in tree.reach(body, seen) - seen.baked}
     if name == TOOLCHAIN:
-        baked = baked_scripts(tree)
         for child in DOWNSTREAM:
             for body, seen in runs(tree, child, baked):
                 found |= {seen.files[path] for path in tree.reach(body, seen) & seen.baked}

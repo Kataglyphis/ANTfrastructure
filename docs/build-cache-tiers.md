@@ -288,16 +288,16 @@ A directory mount re-keys its RUN on any file inside it, so the default is one n
 
 #### 1.4.1 The generated ignore files
 
-`linux/scripts/context_closure.py --write` writes `linux/Dockerfile.<stage>.dockerignore` for six stages. BuildKit reads it instead of the root `.dockerignore`. It lets in only:
+`linux/scripts/context_closure.py --write` writes `linux/Dockerfile.<stage>.dockerignore` for six stages. BuildKit reads it, not the root `.dockerignore`. It lets in only:
 
 - each file with its own COPY or mount;
-- from a folder under `linux/scripts`, the files a RUN names, and those they name in turn. Python imports count, and a CMake project comes whole;
+- from a folder under `linux/scripts`, the files a RUN names, and those they name in turn. Baked scripts and Python imports count; a CMake project is whole;
 - vendor folders and paths with an `ARG` in them, whole;
 - for the toolchain, each baked script a later image runs.
 
 The `context-closure` gate is red on a stale list; commit the rewritten one. A list serves its whole Dockerfile. So the toolchain's compile RUNs keep one mount per file: an edit for Rust must not rebuild GCC.
 
-**Not covered.** A name built at run time, such as `${tool}.sh`. Write it out.
+**Not covered.** A name built at run time (`${tool}.sh`). Write it out.
 
 ---
 

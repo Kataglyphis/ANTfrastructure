@@ -48,6 +48,14 @@
   "why": "sdk, media and android run scripts the toolchain image baked; dropping them breaks those stages"
  },
  {
+  "id": "context-closure.baked-scripts-followed",
+  "target": "linux/scripts/context_closure.py",
+  "find": "    image = {} if name == TOOLCHAIN else baked\n",
+  "replace": "    image = {}\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "media's vulkan.sh comes from the toolchain image and loads vulkan-env.sh from the folder media mounts over it"
+ },
+ {
   "id": "context-closure.mount-hides-baked",
   "target": "linux/scripts/context_closure.py",
   "find": "            del self.files[path]\n            self.baked.discard(path)\n",

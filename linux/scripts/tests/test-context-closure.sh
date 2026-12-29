@@ -11,7 +11,7 @@ _put() { mkdir -p "$(dirname "${FIX}/$1")"; printf '%s\n' "${@:2}" > "${FIX}/$1"
 _gate() { "${PY}" "${FIX}/${S}/context_closure.py" "$@"; }
 _ignore() { cat "${FIX}/linux/Dockerfile.$1.dockerignore"; }
 # _regenerate: track the fixture as it stands, then write its ignore files.
-_regenerate() { git -C "${FIX}" add -A 2>/dev/null && _gate --write >/dev/null; }
+_regenerate() { git -C "${FIX}" add -A 2>/dev/null || return; _gate --write >/dev/null; }
 _holds() { t_assert_contains "$(printf '\n%s\n' "$(_ignore "$1")")" $'\n'"!$2"$'\n' "$3"; }
 _lacks() { t_assert_eq 0 "$(_ignore "$1" | grep -c -F -x -e "!$2")" "$3"; }
 
@@ -95,5 +95,15 @@ t_case "a mounted folder none of whose files is named is refused"
 _put linux/Dockerfile.media 'FROM sdk AS one' "RUN --mount=type=bind,source=${S}/01-core,target=/opt/scripts/core,ro bash /x"
 t_assert_eq 1 "$(t_rc _gate)"
 t_assert_contains "$(t_out _gate)" "mounts ${S}/01-core, and none of its RUNs names a file in it"
+
+t_case "a baked script finds what it loads from the folder mounted over the baked one"
+_put "${S}/02-toolchain/vk.sh" 'source /opt/scripts/core/vk-env.sh'
+_put "${S}/01-core/vk-env.sh" 'true'
+_put linux/Dockerfile.toolchain 'FROM ubuntu' "COPY ${S}/01-core/ /opt/scripts/core/" "COPY ${S}/02-toolchain/ /opt/scripts/toolchain/" 'RUN bash /opt/scripts/core/entry.sh'
+_put linux/Dockerfile.media 'FROM sdk AS one' "RUN --mount=type=bind,source=${S}/01-core,target=/opt/scripts/core,ro bash /opt/scripts/toolchain/vk.sh"
+_regenerate
+_holds media "${S}/01-core/vk-env.sh" "media's mount hides the baked copy, so its own must hold the file"
+_holds toolchain "${S}/02-toolchain/vk.sh" "media runs the baked script"
+_lacks media "${S}/02-toolchain/vk.sh" "media mounts no 02-toolchain"
 
 t_summary
