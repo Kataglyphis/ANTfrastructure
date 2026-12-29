@@ -51,15 +51,15 @@ _has() { local root="$1" path; shift; for path in "$@"; do if [ -e "${w}/${root}
 
 t_case "a build directory with a CACHEDIR.TAG travels in neither direction, and stderr names it"
 _fresh
-mkdir -p "${w}/host/target/debug" "${w}/host/sub/cache"
-printf '%s\n# made by cargo\n' "${TAG}" | tee "${w}/host/target/CACHEDIR.TAG" > "${w}/host/sub/cache/CACHEDIR.TAG"
+mkdir -p "${w}/host/target/debug" "${w}/host/sub/my cache"
+printf '%s\n# made by cargo\n' "${TAG}" | tee "${w}/host/target/CACHEDIR.TAG" > "${w}/host/sub/my cache/CACHEDIR.TAG"
 : > "${w}/host/target/debug/old"
 _run 'mkdir -p logs/ct/debug dist; touch -d 2020-01-01 dist/dated; printf "%s" "'"${TAG}"'" > logs/ct/CACHEDIR.TAG; echo x > logs/ct/debug/app; echo x > logs/kept; echo x > dist/app'
 t_assert_eq 0 "$?" "the run passes: $(cat "${w}/err")"
-t_assert_eq "no no yes" "$(_has work target sub/cache code)" "the host's caches stay on the host"
+t_assert_eq "no no yes" "$(_has work target "sub/my cache" code)" "the host's caches stay on the host"
 t_assert_eq "no yes yes yes" "$(_has host logs/ct logs/kept dist/app dist/dated)" "the run's cache stays in the container, its other files come back"
 t_assert_eq "yes" "$(_has host target/debug/old)" "the host keeps its own cache"
-t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied in, marked as a cache by CACHEDIR.TAG: (sub/cache target|target sub/cache)$'
+t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied in, marked as a cache by CACHEDIR.TAG: (sub/my\\ cache target|target sub/my\\ cache)$'
 t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied back, marked as a cache by CACHEDIR.TAG .*: logs/ct$'
 
 t_case "a cache on a volume is no cache of the copy, so no line names it"
@@ -72,13 +72,31 @@ t_assert_no_grep "${w}/err" 'marked as a cache'
 t_case "a virtual environment travels although uv tags it, and so does a directory whose tag is not valid"
 _fresh
 mkdir -p "${w}/host/.venv/bin" "${w}/host/notes"
-printf '%s' "${TAG}" | tee "${w}/host/.venv/CACHEDIR.TAG" > "${w}/host/CACHEDIR.TAG"
+printf '%s' "${TAG}" > "${w}/host/.venv/CACHEDIR.TAG"
 printf 'home = /usr\n' > "${w}/host/.venv/pyvenv.cfg"
 : > "${w}/host/.venv/bin/python"
 printf 'Signature: none\n' > "${w}/host/notes/CACHEDIR.TAG"
 _run 'mkdir -p new/bin; cp .venv/CACHEDIR.TAG .venv/pyvenv.cfg new/; echo x > new/bin/python; echo x > notes/more'
-t_assert_eq "yes yes yes" "$(_has work .venv/bin/python notes/CACHEDIR.TAG code)" "in, and a tag at the root hides nothing"
+t_assert_eq "yes yes yes" "$(_has work .venv/bin/python notes/CACHEDIR.TAG code)" "in"
 t_assert_eq "yes yes" "$(_has host new/bin/python notes/more)" "back"
+t_assert_no_grep "${w}/err" 'marked as a cache'
+
+t_case "a directory git tracks travels whatever its tag says, and a tag inside .git hides nothing"
+_fresh
+mkdir -p "${w}/host/fixture" "${w}/host/.git/annex"
+printf '%s' "${TAG}" | tee "${w}/host/.git/annex/CACHEDIR.TAG" > "${w}/host/fixture/CACHEDIR.TAG"
+t_git_commit "${w}/host"
+_run 'git status --porcelain > status; echo x > fixture/more; echo x > .git/annex/more'
+t_assert_eq "?? status" "$(cat "${w}/host/status")" "the run's git misses no tracked file"
+t_assert_eq "yes yes" "$(_has host fixture/more .git/annex/more)" "back"
+t_assert_no_grep "${w}/err" 'marked as a cache'
+
+t_case "a tag at the root hides nothing, not even in a checkout without git"
+_fresh
+rm -rf "${w}/host/.git"
+printf '%s' "${TAG}" > "${w}/host/CACHEDIR.TAG"
+_run 'echo x > more'
+t_assert_eq "yes yes" "$(_has work code) $(_has host more)" "in and back"
 t_assert_no_grep "${w}/err" 'marked as a cache'
 
 t_case "a commit made on the host during the run survives the copy back of the run's older index"
@@ -90,6 +108,12 @@ t_assert_eq "0" "$?" "the run passes: $(cat "${w}/err")"
 t_assert_eq "?? third/" "$(git -C "${w}/host" status --porcelain)" "the host's index still holds its commit"
 t_assert_eq "" "$(git -C "${w}/host/third/sub" status --porcelain)" "a submodule's index too"
 t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied back, changed on the host during the run: .*\.git/index'
+
+t_case "it survives when its index looks older than the run, as behind a slow clock or copied back by a second run"
+_fresh
+_run 'touch code; git add code; cd "'"${w}"'/host"; echo two > new; git add new; git commit -q -m host; touch -d "-1 hour" .git/index'
+t_assert_eq "" "$(git -C "${w}/host" status --porcelain)" "the host's index still holds its commit"
+t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied back, changed on the host during the run: \.git/index$'
 
 t_case "a commit the run makes reaches an idle host whole: branch, objects and index"
 _fresh

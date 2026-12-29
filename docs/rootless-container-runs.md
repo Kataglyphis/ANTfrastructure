@@ -20,12 +20,15 @@ A root image, or `--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=
 
 | Left out | Direction | Why |
 |---|---|---|
-| A directory with a valid `CACHEDIR.TAG`, such as a cargo target directory | both | It costs tens of GB. `--volume` keeps one between runs. |
+| A directory with a valid `CACHEDIR.TAG`, such as a cargo target or a Meson build directory | both | It costs tens of GB. `--volume` keeps one between runs. |
 | `*.lock` under `.git` | both | Nobody holds the lock on the other side. |
 | A file under `.git` that the host changed during the run | back | Any `git status` in the run rewrites the index, and that older index would undo a commit made on the host. |
 
 - One stderr line names the caches of each direction, and one the files of the last row.
-- A virtual environment (`pyvenv.cfg`) travels although uv tags it: a later run starts its Python.
+- A virtual environment (`pyvenv.cfg`) travels although uv tags it: a later run starts its Python. So does a directory
+  with files git tracks.
+- What the host needs from a tagged directory, the command copies out of it, a failed test's report too.
+- Whether the host changed a file under `.git` is read from its mtime and size, not from a clock.
 - While the host's `.git` is idle, a commit or a submodule update made in the run comes back whole.
 - cargo tags only a directory it creates itself. A target directory made with `mkdir` before the build still comes back.
 

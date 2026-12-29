@@ -66,8 +66,8 @@
  {
   "id": "host.run-image-copy-keeps-virtual-environments",
   "target": "linux/scripts/ci-image-copy-run.sh",
-  "find": "[ -e \"${tag%/*}/pyvenv.cfg\" ] || printf",
-  "replace": "printf",
+  "find": "[ ! -e \"${tag%/*}/pyvenv.cfg\" ] || continue",
+  "replace": ":",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "uv tags a virtual environment too, and a second run starts the Python the first one installed there."
  },
@@ -90,16 +90,16 @@
  {
   "id": "host.run-image-copy-host-git-wins",
   "target": "linux/scripts/ci-image-copy-run.sh",
-  "find": "if [ \"/host-checkout/${path}\" -nt \"${started}\" ]; then",
-  "replace": "if false; then",
+  "find": "LC_ALL=C comm -z23 - \"${before}\"",
+  "replace": "head -c 0",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "The run's git status rewrites its older index; copied back, it undid a commit made on the host meanwhile."
  },
  {
   "id": "host.run-image-copy-idle-host-gets-the-index",
   "target": "linux/scripts/ci-image-copy-run.sh",
-  "find": "if [ \"/host-checkout/${path}\" -nt \"${started}\" ]; then",
-  "replace": "if true; then",
+  "find": "LC_ALL=C comm -z23 - \"${before}\"",
+  "replace": "cat",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "A run may commit or update a submodule; without its index the host shows that commit as staged for removal."
  },
@@ -126,5 +126,29 @@
   "replace": "cd /host-checkout; mapfile -d '' -t left < <(cache_dirs)",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "The command must start in --workdir, not where the copy looked for caches."
+ },
+ {
+  "id": "host.run-image-copy-tracked-files-travel",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "[ -n \"$(git -c safe.directory='*' -C \"${tag%/*}\" ls-files 2>/dev/null | head -c 1)\" ] || printf",
+  "replace": "printf",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A tracked directory with a tag is source; left out, the run's git reports its files as deleted."
+ },
+ {
+  "id": "host.run-image-copy-compares-state-not-time",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "-printf '%T@ %s %p\\0'",
+  "replace": "-printf '0 0 %p\\0'",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "Without a file's own mtime and size, a host commit looks like the file that was copied in, and the run's index undoes it."
+ },
+ {
+  "id": "host.run-image-copy-names-one-word-each",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "printf ' %q' \"${@#./}\"",
+  "replace": "printf ' %s' \"${@#./}\"",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A left-out path with a blank would read as two paths in the one line that names it."
  }
 ]

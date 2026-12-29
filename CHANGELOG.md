@@ -40,7 +40,8 @@
 
 - `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
   stderr ([docs](docs/rootless-container-runs.md#what-the-copy-leaves-out)). A cargo target directory of 18 GB had come
-  back and nearly filled a drive. A virtual environment still travels. `--volume` keeps a cache between runs.
+  back and nearly filled a drive. A virtual environment and a directory with tracked files still travel. `--volume` keeps
+  a cache between runs.
 - A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
   the run's older index undid a commit made meanwhile.
 
