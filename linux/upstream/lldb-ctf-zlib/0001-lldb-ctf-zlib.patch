@@ -1,0 +1,17 @@
+diff --git a/lldb/source/Plugins/SymbolFile/CTF/CMakeLists.txt b/lldb/source/Plugins/SymbolFile/CTF/CMakeLists.txt
+index 2e454d3f6..0d82e8e5d 100644
+--- a/lldb/source/Plugins/SymbolFile/CTF/CMakeLists.txt
++++ b/lldb/source/Plugins/SymbolFile/CTF/CMakeLists.txt
+@@ -1,7 +1,12 @@
++if(LLVM_ENABLE_ZLIB)
++  list(APPEND LLDB_SYSTEM_LIBS ZLIB::ZLIB)
++endif()
++
+ add_lldb_library(lldbPluginSymbolFileCTF PLUGIN
+   SymbolFileCTF.cpp
+ 
+   LINK_LIBS
+     lldbCore
+     lldbSymbol
++    ${LLDB_SYSTEM_LIBS}
+   )

@@ -302,7 +302,7 @@ class HostPythonPins(unittest.TestCase):
             text = (
                 (SCRIPTS / GST)
                 .read_text()
-                .split("patch_cerbero_system_m4_usage()", 1)[0]
+                .split("cerbero_redirect_source_host()", 1)[0]
             )
             child = android / "build-android-from-source.sh"
             child.write_text(text.replace("/opt/scripts/core", str(installed)))

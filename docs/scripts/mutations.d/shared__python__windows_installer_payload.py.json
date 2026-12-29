@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.installer-payload-short-folder",
+  "target": "shared/python/windows_installer_payload.py",
+  "find": "PREFIX = \"p-\"\n",
+  "replace": "PREFIX = \"gpu-installer-payload-\"\n",
+  "test": "python3 shared/python/tests/test_windows_installer_payload.py WindowsInstallerPayloadTests.test_a_flutter_apps_deepest_file_fits_windows_installer",
+  "why": "Windows Installer refuses a path over 259 characters, and the check ends before it reaches the card"
+ }
+]

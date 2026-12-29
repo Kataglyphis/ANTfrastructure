@@ -244,3 +244,11 @@ mutation-family:intel-gpu
 mutation-family:dispatch-lanes
 mutation-family:recipe-pytest
 mutation-family:slim
+# RustDesk release selection, Linux installation and Windows MSI/reboot safety; proofs: test-rustdesk-update.sh and test-rustdesk-reboot.sh.
+mutation-family:rustdesk-release
+mutation-family:rustdesk-linux
+mutation-family:rustdesk-windows
+# The end of Update the fleet on the control node; proof: test-fleet-update.sh.
+mutation-family:fleet-update
+# The by-hand PC updates: wiring, reachability and the signed-in check; proof: test-pc-updates.sh.
+mutation-family:pc-updates

@@ -76,11 +76,11 @@ def archive_entries(
 def checked_receipts(
     paths: list[Path], identity: dict[str, str], names: list[str]
 ) -> dict[str, str]:
-    """Require the distinct checks for the same caller-supplied artifact identity."""
-    if paths[0].resolve() == paths[1].resolve():
+    """Require the distinct checks for the same caller-supplied artifact identity; a single path is the clean host's."""
+    if len({path.resolve() for path in paths}) != len(paths):
         raise ValueError("check receipts must be distinct files")
     manifests = []
-    for path, check in zip(paths, CHECKS, strict=True):
+    for path, check in zip(paths, CHECKS[: len(paths)], strict=True):
         if receipt.is_link(path) or not path.is_file():
             raise ValueError("receipt must be a regular file")
         data = receipt.read_receipt(path)
@@ -94,7 +94,7 @@ def checked_receipts(
         ):
             raise ValueError(f"{check} receipt has an invalid file manifest")
         manifests.append(files)
-    if manifests[0] != manifests[1]:
+    if manifests[0] != manifests[-1]:
         raise ValueError("check receipts describe different package bytes")
     return manifests[0]
 
@@ -198,9 +198,10 @@ def stage(args: argparse.Namespace) -> None:
     receipt.validate_identity({**identity, "check": CHECKS[0]})
     identity["artifact_digest"] = identity["artifact_digest"].removeprefix("sha256:")
     names = receipt.validate_files(args.file)
-    manifests = checked_receipts(
-        [Path(args.clean_receipt), Path(args.gpu_receipt)], identity, names
-    )
+    paths = [Path(args.clean_receipt)]
+    if not args.untested_on_gpu:
+        paths.append(Path(args.gpu_receipt))
+    manifests = checked_receipts(paths, identity, names)
     extract_archive(
         Path(args.archive),
         Path(args.output),
@@ -215,8 +216,11 @@ def stage(args: argparse.Namespace) -> None:
 def main() -> int:
     """Require explicit trusted identity, checks, filenames and expansion limits."""
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("archive", "output", "clean-receipt", "gpu-receipt"):
+    for name in ("archive", "output", "clean-receipt"):
         parser.add_argument("--" + name, required=True)
+    proof = parser.add_mutually_exclusive_group(required=True)
+    proof.add_argument("--gpu-receipt")
+    proof.add_argument("--untested-on-gpu", action="store_true", help="the owner ships this version without a check on a card")
     parser.add_argument("--file", action="append", required=True)
     parser.add_argument("--max-uncompressed-bytes", type=int, required=True)
     parser.add_argument("--max-compression-ratio", type=int, required=True)

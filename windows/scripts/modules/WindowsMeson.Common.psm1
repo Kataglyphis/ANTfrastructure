@@ -135,7 +135,6 @@ function Expand-SubprojectArchive {
     return $moved
 }
 
-# One cleanup path covers both the wrap-git archives and the forced libffi archive.
 function Invoke-MesonSubprojectArchive {
     param(
         [Parameter(Mandatory)][string]$Url,
@@ -156,18 +155,11 @@ function Invoke-MesonSubprojectArchive {
     return [pscustomobject]$result
 }
 
-# git clone fails in Windows containers, so wrap-gits become tarballs; returns failures for the caller's fail-closed throw.
-function Get-GstLibffiArchiveUrl {
-    param([Parameter(Mandatory)][string]$Version)
-    return "https://gitlab.freedesktop.org/gstreamer/meson-ports/libffi/-/archive/meson-$Version/libffi-meson-$Version.tar.bz2"
-}
-
+# Wrap-gits become tarballs, and meson fetches each wrap-file with its hash; returns failures for the caller's fail-closed throw.
 function Invoke-GstWrapProvisioning {
     param(
         [Parameter(Mandatory)][string]$SubprojectDir,
         [Parameter(Mandatory)][string]$TempDir,
-        # Resolved by the caller, where SourceBuild.PinParity's scanner keys on the file name.
-        [Parameter(Mandatory)][string]$LibffiVersion,
         [scriptblock]$Logger = { param($m) Write-Host $m }
     )
     # A local list: script scope here is the module's, which the caller's gate never reads.
@@ -202,25 +194,6 @@ function Invoke-GstWrapProvisioning {
         } else {
             $failures.Add("$fname (downloaded but extraction into $dir failed)")
         }
-    }
-
-    $libffiTarget = Join-Path $SubprojectDir 'libffi'
-    if (-not (Test-Path $libffiTarget)) {
-        & $say 'Force-downloading libffi...'
-        $libffiUrl = Get-GstLibffiArchiveUrl -Version $LibffiVersion
-        $libffiTmp = Join-Path $TempDir 'libffi.tar.bz2'
-        $archive = Invoke-MesonSubprojectArchive -Url $libffiUrl -Archive $libffiTmp -Target $libffiTarget `
-            -Description "libffi meson port $LibffiVersion" -Logger $Logger
-        if ($archive.ErrorRecord) {
-            $message = $archive.ErrorRecord.Exception.Message
-            $failures.Add("libffi : $message")
-            & $say "ERROR: libffi download failed - $message"
-        } elseif ($archive.Extracted) {
-            & $say 'Force-pre-extracted libffi'
-        } else {
-            $failures.Add('libffi (downloaded but extraction failed)')
-        }
-        Remove-Item -Path (Join-Path $SubprojectDir 'libffi.wrap') -Force -ErrorAction SilentlyContinue
     }
 
     # Not comma-wrapped: the caller @()-wraps, and nesting would make .Count read 1 even when empty.
@@ -302,4 +275,4 @@ function Assert-LibffiTypeExport {
 
 Export-ModuleMember -Function Select-MesonLogExcerpt,
     Get-MesonSetupFailureClass, Invoke-WrapDownload, Expand-SubprojectArchive,
-    Invoke-GstWrapProvisioning, Get-GstLibffiArchiveUrl, Read-PeExportData, Assert-LibffiTypeExport
+    Invoke-GstWrapProvisioning, Read-PeExportData, Assert-LibffiTypeExport

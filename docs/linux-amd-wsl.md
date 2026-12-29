@@ -34,8 +34,9 @@ fixed it in [rocm-systems pull request 13442](https://github.com/ROCm/rocm-syste
 
 [`build/rocdxg/build-image.sh`](../linux/scripts/03-media/build/rocdxg/build-image.sh) rebuilds that one library from
 the 10.2 source with the fix. `replace-library.sh` puts it in place only if it has the same soname and every symbol of
-AMD's. The pins are `ROCDXG_*` in `versions.env`, and another `ROCM_VERSION` stops the build. Then check whether that
-release has the fix: if so, drop the step, else re-pin. Native Linux goes through `/dev/kfd` instead.
+AMD's. The pins are `ROCDXG_*` in `versions.env`, and another `ROCM_VERSION` stops the build. At a later
+release, verify the fix and drop the step and pins only after a clean WSL multi-adapter copy/runtime A/B;
+otherwise re-pin. Native Linux goes through `/dev/kfd` instead.
 
 ### An image without the fix
 

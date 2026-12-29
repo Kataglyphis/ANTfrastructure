@@ -91,8 +91,10 @@ PY
 t_assert_eq "sha256:rv" "$(_probe linux/riscv64)" "the riscv64 child, not the first entry"
 t_assert_eq "LOOKUP" "$(_probe linux/arm64)" "a missing platform is an error, never a fallback to another arch"
 
-t_case "the newest LLVM with a riscv64 backend wins"
+t_case "the image's own LLVM wins when it has a riscv64 backend, else the newest distro one that has"
 _llvm="${_tmp}/usr-lib"
+_own="${_tmp}/llvm-target"
+_dir() { bash -c "source '${LIB}'; riscv64_cross_llvm_dir '${_llvm}' '${_own}'"; }
 for _v in 20 22 23; do
   mkdir -p "${_llvm}/llvm-${_v}/bin"
   _targets='    x86-64     - 64-bit X86'
@@ -100,10 +102,13 @@ for _v in 20 22 23; do
   printf '#!/bin/sh\ncat <<EOF\n  Registered Targets:\n%s\nEOF\n' "${_targets}" > "${_llvm}/llvm-${_v}/bin/llc"
   chmod +x "${_llvm}/llvm-${_v}/bin/llc"
 done
-t_assert_eq "${_llvm}/llvm-22" "$(bash -c "source '${LIB}'; riscv64_cross_llvm_dir '${_llvm}'")" \
-  "an X86-only LLVM (the image's own 23) must be skipped, not picked for being newest"
-rm -rf "${_llvm}/llvm-20" "${_llvm}/llvm-22"
-t_assert_fails bash -c "source '${LIB}'; riscv64_cross_llvm_dir '${_llvm}'"
+t_assert_eq "${_llvm}/llvm-22" "$(_dir)" "an X86-only LLVM must be skipped, not picked for being newest"
+cp -R "${_llvm}/llvm-23" "${_own}"
+t_assert_eq "${_llvm}/llvm-22" "$(_dir)" "an own LLVM without the backend must be skipped too"
+cp "${_llvm}/llvm-20/bin/llc" "${_own}/bin/llc"
+t_assert_eq "${_own}" "$(_dir)" "the own LLVM is the x64 lane's compiler"
+rm -rf "${_llvm}/llvm-20" "${_llvm}/llvm-22" "${_own}"
+t_assert_fails _dir
 
 t_case "the wrappers bake target, sysroot, GCC runtime and lld without unused-argument noise"
 bash -c "source '${LIB}'; riscv64_cross_write_wrappers '${_tmp}/bin' /usr/lib/llvm-22 /opt/rv"
@@ -165,8 +170,10 @@ _cross_env="$(env RISCV64_SYSROOT="${_cross_sysroot}" \
     printf "plugins=%s\n" "${GST_PLUGIN_PATH}"
     printf "typelibs=%s\n" "${GI_TYPELIB_PATH}"
     printf "libs=%s\n" "${LD_LIBRARY_PATH}"
+    bash -c "printf \"march=%s\n\" \"\${RISCV64_CROSS_MARCH}\""
   ' _ "${LIB}" "${_tmp}/cross-pc/bin" "${_cross_llvm}")"; _rc=$?
 t_assert_eq 0 "${_rc}" "the fixture must reach the exported environment"
+t_assert_contains "${_cross_env}" "march=rv64gcv_zicsr_zifencei_zba_zbb_zbs_zicond" "CMake reads the baseline from the environment"
 t_assert_contains "${_cross_env}" 'path=' "host PKG_CONFIG_PATH must not outrank the target library directory"
 t_assert_eq "" "$(printf '%s\n' "${_cross_env}" | grep -Fx 'path=present' || true)" \
   "the image's native GStreamer .pc files must be hidden"
@@ -195,6 +202,11 @@ t_assert_contains "${_tc}" 'riscv64-linux-gnu-clang++"' "CMake must drive the cr
 # shellcheck disable=SC2016
 t_assert_contains "${_tc}" '"$ENV{RISCV64_CROSS_LLVM}/bin/clang-scan-deps"' \
   "the image's own scan-deps has no riscv64 backend, so module scanning would fail"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_C_FLAGS_INIT "-march=$ENV{RISCV64_CROSS_MARCH} -mabi=lp64d")' \
+  "scan-deps never runs the wrapper, so it would reject a header module built with the wrapper's baseline"
+# shellcheck disable=SC2016
+t_assert_contains "${_tc}" 'set(CMAKE_CXX_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")' "C++ is what imports modules"
 t_assert_contains "${_tc}" "CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY" "an amd64 library must never satisfy a riscv64 link"
 t_assert_contains "${_tc}" "set(CMAKE_CROSSCOMPILING_EMULATOR" "try_run and test discovery need permission to execute"
 if command -v cmake >/dev/null 2>&1; then

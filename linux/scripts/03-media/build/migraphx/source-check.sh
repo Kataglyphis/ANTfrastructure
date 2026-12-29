@@ -48,5 +48,5 @@ done
 python3 docs/scripts/verify_mutations.py --root "${hub}" --manifest "${evidence}/selected-mutations.json" --jobs 2 > "${evidence}/mutations.log" 2>&1
 python3 docs/scripts/verify_mutations.py --root "${hub}" --stale-check > "${evidence}/anchors.log" 2>&1
 python3 docs/scripts/verify_mutations.py --root "${hub}" --parse-check > "${evidence}/parsers.log" 2>&1
-PREFLIGHT_ONLY=cmake-format,env-knobs,crlf-guard,shellcheck,stdout-returns,copy-coverage,code-dupes,python-lint,python-types,masked-decls,trailing-conditional,comment-size,code-size,code-complexity,dead-functions,large-files,readme-length,agents-drift,shellcheck-warnings,gate-registry,doc-links,doc-dupes,version-snapshot,sbom,dockerfile-lint,stage-graph \
+PREFLIGHT_ONLY=gersemi,env-knobs,crlf-guard,shellcheck,stdout-returns,copy-coverage,code-dupes,python-lint,python-types,masked-decls,trailing-conditional,comment-size,code-size,code-complexity,dead-functions,large-files,readme-length,agents-drift,shellcheck-warnings,gate-registry,doc-links,doc-dupes,version-snapshot,sbom,dockerfile-lint,stage-graph \
   PREFLIGHT_JOBS=2 bash linux/scripts/preflight.sh > "${evidence}/preflight.log" 2>&1

@@ -242,55 +242,6 @@ function Assert-SourcePatchSetContract {
     }
 }
 
-function Assert-SourceRegexGuardFixture {
-    $text = 'alpha($value); middle beta({ $1 }); alpha(last);'
-    $actual = @(Add-MutSourceRegexGuard -Text $text -Pattern 'alpha\([^;]*\);', 'beta\([^;]*\);' -Condition '!defined(_WIN32)' -Comment 'fixture $1' -Indent '  ')
-    $expected = "#if !defined(_WIN32)  // fixture `$1`n  alpha(`$value);`n#endif middle #if !defined(_WIN32)  // fixture `$1`n  beta({ `$1 });`n#endif #if !defined(_WIN32)  // fixture `$1`n  alpha(last);`n#endif"
-    Assert-Equal 1 $actual.Count 'a guard transform returns only the transformed text'
-    Assert-Equal $expected $actual[0] 'guarded source bytes preserve every literal match and boundary'
-    Assert-Equal '#if ENABLED' (Add-MutSourceRegexGuard -Text '#if ENABLED' -Pattern 'absent' -Condition '!defined(_WIN32)')
-    Assert-Equal '' (Add-MutSourceRegexGuard -Text '' -Pattern 'alpha' -Condition ENABLED)
-    Assert-Equal 'unchanged' (Add-MutSourceRegexGuard -Text unchanged -Pattern @() -Condition ENABLED)
-    Assert-Equal "#if ENABLED`nalpha`n#endif" (Add-MutSourceRegexGuard -Text alpha -Pattern alpha -Condition ENABLED) 'comments and indentation are optional'
-    Assert-Equal 'done AB' (Edit-MutSourceRegexText -Text 'ab AB' -Map @(
-        @{ Pattern = '(a)b'; Replacement = '${1}bc' }
-        @{ Pattern = 'abc'; Replacement = 'done' }
-    )) 'ordered regex passes retain capture substitution and case sensitivity'
-
-}
-
-function Assert-StaticLibraryReferenceFixture {
-    Assert-SourceFileConversion -Case @{
-        ChangedCount = 2; CountMessage = 'both selected absl files are patched'
-        ResultMessage = 'absl prefix, canonical case and name scope remain exact'; DescriptionPattern = 'Patched ABSL absl/one.cmake'
-        Files = @{ 'absl/one.cmake' = 'libabsl_OK_1.a libABSL_UPPER.a libabsl_skip-hyphen.a libother.a'; 'absl/two.cmake' = 'libabsl_SECOND.a'; 'unchanged.cmake' = 'already correct.lib' }
-        Expected = @{ 'absl/one.cmake' = 'absl_OK_1.lib absl_UPPER.lib libabsl_skip-hyphen.a libother.a'; 'absl/two.cmake' = 'absl_SECOND.lib'; 'unchanged.cmake' = 'already correct.lib' }
-        Operation = { param($dir)
-            Edit-MutSourceStaticLibraryReferences -SourceRoot $dir -RelativePath @('absl/one.cmake', 'absl/two.cmake', 'absl/missing.cmake') `
-                -NamePrefix 'absl_' -NamePattern '[A-Za-z0-9_]+' -Description { param($relative) "ABSL $relative" }
-        }
-        Body = { param($dir)
-            Assert-False (Test-Path (Join-Path $dir absl/missing.cmake)) 'missing optional inputs remain absent'
-            Assert-Equal 0 (Edit-MutSourceStaticLibraryReferences -SourceRoot $dir -RelativePath @())
-            Assert-Equal 0 (Edit-MutSourceStaticLibraryReferences -SourceRoot (Join-Path $dir missing) -RelativePath absent.cmake)
-            $null = New-Item -ItemType Directory -Path (Join-Path $dir broken.cmake)
-            Assert-Throws { Edit-MutSourceStaticLibraryReferences -SourceRoot $dir -RelativePath broken.cmake } -MessagePattern 'broken\.cmake'
-        }
-    }
-    Assert-SourceFileConversion -Case @{
-        ChangedCount = 1; ResultMessage = 'protobuf requires and preserves a leading slash'
-        Files = @{ 'protobuf/map.cmake' = 'libbare.a /libproto-lib.a /libUPPER_2.A C:\libwindows.a' }
-        Expected = @{ 'protobuf/map.cmake' = 'libbare.a /proto-lib.lib /UPPER_2.lib C:\libwindows.a' }
-        Operation = { param($dir) Edit-MutSourceStaticLibraryReferences -SourceRoot $dir -RelativePath protobuf/map.cmake -RequireLeadingSlash -NamePattern '[a-z0-9_-]+' }
-    }
-    Assert-SourceFileConversion -Case @{
-        ChangedCount = 1; ResultMessage = 'generic maps retain hyphens, case-insensitive matching and unrelated names'
-        Files = @{ 'all/map.cmake' = 'libfoo.a libbar-baz_2.A lib.a libabsl_foo.a libready.lib' }
-        Expected = @{ 'all/map.cmake' = 'foo.lib bar-baz_2.lib lib.a absl_foo.lib libready.lib' }
-        Operation = { param($dir) Edit-MutSourceStaticLibraryReferences -SourceRoot $dir -RelativePath all/map.cmake }
-    }
-}
-
 function Assert-OrtRegexFallbackOperation {
     Invoke-InTestDir -Body { param($dir)
         $SourceDir = Join-Path $dir source
@@ -299,19 +250,14 @@ function Assert-OrtRegexFallbackOperation {
         $null = New-Item -ItemType Directory -Path $SourceDir
         Write-TestFileTree -Root $SourceDir -Files @{
             'cmake/onnxruntime_providers_cuda_plugin.cmake' = '"$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CXX_COMPILER_ID:MSVC>>>:-include>" "$<$<CXX_COMPILER_ID:MSVC>:/FI>"'
-            'onnxruntime/core/framework/tunable.h' = '#include "core/framework/tuning_context.h"'
-            'onnxruntime/contrib_ops/cuda/bert/xqa/xqa_impl_gen.cuh' = '#elif defined(HAS_SM80_OR_LATER) || !defined(__CUDACC__)'
         }
         $operation = Get-Command Invoke-MutOrtRegexPatchWithFallback
         Invoke-WithTestFunction -Name Invoke-OrtRegexPatchWithFallback -Definition { & $operation @args }.GetNewClosure() -Body {
-            $calls = @(Get-TestScriptCommandBlock -ScriptPath 'windows/scripts/build/Build-OnnxFromSource.ps1' -Name Invoke-OrtRegexPatchWithFallback -ExpectedCount 3)
+            $calls = @(Get-TestScriptCommandBlock -ScriptPath 'windows/scripts/build/Build-OnnxFromSource.ps1' -Name Invoke-OrtRegexPatchWithFallback -ExpectedCount 1)
             foreach ($call in $calls) { Assert-True (& $call 6>$null) 'a real ONNX fallback reports its replacement' }
         }
         Assert-Equal '"$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>>:-include>" "$<$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>:/FI>"' `
             ([IO.File]::ReadAllText((Join-Path $SourceDir cmake/onnxruntime_providers_cuda_plugin.cmake))) 'the real ONNX fallback for the CUDA plugin tests the frontend variant, so clang-cl gets /FI'
-        $expected = '#include "core/framework/tuning_context.h"' + "`n`n#ifdef ERROR`n#undef ERROR`n#endif`n#ifdef VERBOSE`n#undef VERBOSE`n#endif"
-        Assert-Equal $expected ([IO.File]::ReadAllText((Join-Path $SourceDir onnxruntime/core/framework/tunable.h))) 'the tunable fallback preserves capture text and macro order'
-        Assert-Equal '#else' ([IO.File]::ReadAllText((Join-Path $SourceDir onnxruntime/contrib_ops/cuda/bert/xqa/xqa_impl_gen.cuh))) 'the XQA fallback removes the host-pass guard'
         $null = Invoke-TestGitCommand -Path $SourceDir -ArgumentList init
         Write-TestFileTree -Root $SourceDir -Files @{ 'priority.txt' = "old`n"; 'priority.patch' = "--- a/priority.txt`n+++ b/priority.txt`n@@ -1 +1 @@`n-old`n+patched`n" }
         $options = @{ SourceDir = $SourceDir; RelativePath = 'priority.txt'; Pattern = 'old'; Replacement = 'fallback'; WarnMessage = 'fixture anchor missing'; FallbackNote = 'fixture fallback note' }
@@ -449,29 +395,12 @@ Describe 'Shared source-build preparation' {
                 @{ Find = 'if (& $Patch $item ($changed + 1))'; Replace = 'if ((& $Patch $item ($changed + 1)) -or $true)'; Expected = 'only changed files are counted' }
                 @{ Find = '& $OnChanged $item $changed | Out-Null'; Replace = '& $OnChanged $item $changed'; Expected = 'callbacks do not pollute the scalar count' }
             ) }
-        @{ Name = 'wraps every ordered regex match in literal source guards without owning file policy'
-            ScriptPath = 'windows/scripts/modules/WindowsSourceBuild.Patches.psm1'
-            FunctionName = @('Add-SourceRegexGuard', 'Edit-SourceRegexText'); Body = { Assert-SourceRegexGuardFixture }; Mutation = @(
-                @{ Find = '$prefix + $match.Value + "`n#endif"'; Replace = '$prefix + "`n#endif"'; Expected = 'guarded source bytes' }
-                @{ Find = '$prefix + $match.Value + "`n#endif"'; Replace = '$prefix + $match.Value'; Expected = 'guarded source bytes' }
-                @{ Find = 'foreach ($expression in $Pattern)'; Replace = 'foreach ($expression in @($Pattern[0]))'; Expected = 'guarded source bytes' }
-                @{ Find = 'foreach ($edit in $Map)'; Replace = 'foreach ($edit in @($Map[0]))'; Expected = 'guarded source bytes|ordered regex passes' }
-            ) }
         @{ Name = 'shares breadth-first traversal while retaining indexed API sets, system children and per-DLL machine verdicts'
             ScriptPath = 'windows/scripts/modules/WindowsCrossBundle.Common.psm1'
             FunctionName = @('Get-PeImportClosure'); Body = { Assert-ClosureRootPolicies }; Mutation = @(
                 @{ Find = "-SkipImportPattern ''"; Replace = ''; Expected = 'every seed stays ahead of its imported children' }
                 @{ Find = "-SystemDirectoryPattern ''"; Replace = ''; Expected = 'every seed stays ahead of its imported children' }
                 @{ Find = '$null = & $assertMachine -Path $source -Arch $Arch -Context "closure DLL imported as $name, which the device could not load"'; Replace = ''; Expected = 'expected an exception but none was thrown' }
-            ) }
-        @{ Name = 'shares static-library reference conversion while retaining prefix, slash and optional-file policies'
-            ScriptPath = 'windows/scripts/modules/WindowsSourceBuild.Patches.psm1'
-            FunctionName = @('Read-SourcePatchInput', 'Save-SourcePatchText', 'Invoke-InlineRegexPatch', 'Invoke-SourceFilePatchSet', 'Edit-SourceStaticLibraryReferences')
-            Body = { Assert-StaticLibraryReferenceFixture }; Mutation = @(
-                @{ Find = "`$slash = if (`$RequireLeadingSlash) { '/' } else { '' }"; Replace = "`$slash = ''"; Expected = 'protobuf requires and preserves a leading slash' }
-                @{ Find = "[regex]::Escape(`$NamePrefix)"; Replace = "''"; Expected = 'absl prefix, canonical case and name scope remain exact|both selected absl files are patched' }
-                @{ Find = '-Guard $pattern'; Replace = ''; Expected = 'already-converted inputs remain quiet' }
-                @{ Find = '-File $RelativePath'; Replace = '-File @($RelativePath[0])'; Expected = 'both selected absl files are patched' }
             ) }
         @{ Name = 'preserves ONNX patch precedence, all three regex callbacks and caller diagnostics'
             ScriptPath = 'windows/scripts/build/Build-OnnxFromSource.ps1'; FunctionName = @('Invoke-OrtRegexPatchWithFallback'); Prelude = $patchPrelude
@@ -522,13 +451,6 @@ Describe 'Shared source-build preparation' {
         Assert-True $options.ContainsKey('RemoveArchive')
         Assert-True $options.ContainsKey('QuietDownload')
         Assert-Match 'LiteRT cross: host protoc missing' $options.FailureMessage
-        $lmCalls = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Build-LitertLmFromSource.ps1' -Name Install-ProtobufCompiler)
-        Assert-Equal 1 $lmCalls.Count
-        foreach ($call in $lmCalls) {
-            $arguments = Get-TestCommandArguments -Command $call
-            Assert-False $arguments.ContainsKey('ExpectSignature') 'LiteRT-LM keeps PK validation by default'
-            Assert-False $arguments.ContainsKey('RemoveArchive') 'LiteRT-LM retains its archives'
-        }
         $gstArtifacts = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Build-GstreamerFromSource.ps1' -Name Get-RequiredBuildArtifact)
         Assert-Equal 1 $gstArtifacts.Count
         Assert-Equal 1 (Get-TestCommandArguments -Command $gstArtifacts[0]).MaximumCount
@@ -558,12 +480,9 @@ Describe 'Shared source-build preparation' {
         }
     }
 
-    It 'uses the shared copy-if-absent operation while keeping each caller diagnostic local' {
-        $graft = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/build/Export-LitertLmBridge.ps1' -Name Copy-SourceBuildFileIfAbsent)
-        Assert-Equal 1 $graft.Count
+    It 'uses the shared copy-if-absent operation for pyconfig.h' {
         $pyconfig = @(Get-TestScriptCommands -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -Name Copy-SourceBuildFileIfAbsent)
         Assert-Equal 1 $pyconfig.Count
-        Assert-Match 're-homed' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/build/Export-LitertLmBridge.ps1')))
         Assert-Match 'Copied pyconfig.h' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSourceBuild.Common.psm1')))
     }
 }

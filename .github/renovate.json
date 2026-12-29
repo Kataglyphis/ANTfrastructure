@@ -13,6 +13,12 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "A gersemi release can lay out CMake files differently, and the hub's pin formats every C++ consumer too. So a bump waits for approval and lands with the reformat.",
+      "matchFileNames": ["quality/gersemi/pyproject.toml"],
+      "matchDepNames": ["gersemi"],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "ruff and ty are pinned twice: here and as RUFF_VERSION/TY_VERSION in tool-pins.env, which python-static checks against the installed tool. The tool-pins.env copy waits for approval, so this copy waits too; an apply that moves one copy leaves the gate refusing the pair.",
       "matchFileNames": ["quality/pyproject.toml"],
       "matchDepNames": ["ruff", "ty"],
@@ -77,6 +83,13 @@
       "matchDepNames": ["setuptools"],
       "matchCurrentValue": ["/^81\\./"],
       "allowedVersions": "<82.0.0"
+    },
+    {
+      "description": "PY_PYBIND11_LT3_VERSION is capped for pyhailort, which requires pybind11 <3. Scoped by currentValue so PY_PYBIND11_VERSION keeps seeing the newest release.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["pybind11"],
+      "matchCurrentValue": ["/^2\\./"],
+      "allowedVersions": "<3.0.0"
     },
     {
       "description": "TORCH_ROCM_CMAKE_VERSION (tool-pins.env) is held below 4.5 for torch 2.15's mixed HIP frontend (docs/windows-rocm.md). Scoped by currentValue so PY_CMAKE_VERSION keeps seeing the newest release.",

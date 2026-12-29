@@ -1,0 +1,42 @@
+[
+ {
+  "id": "release.green-tree-same-files",
+  "target": "linux/scripts/green-tree.sh",
+  "find": "if [ \"${tree}\" != \"${head_tree}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-green-tree.sh",
+  "why": "other files than the pull request tested would skip the build"
+ },
+ {
+  "id": "release.green-tree-newest-run-decides",
+  "target": "linux/scripts/green-tree.sh",
+  "find": "  decide true \"the pull request's run ${id} is ${status}, ${conclusion}\"",
+  "replace": "  continue",
+  "test": "bash linux/scripts/tests/test-green-tree.sh",
+  "why": "an older green run would hide a red rerun"
+ },
+ {
+  "id": "release.green-tree-only-develop",
+  "target": "linux/scripts/green-tree.sh",
+  "find": "if [ \"${EVENT}\" != push ] || [ \"${REF}\" != refs/heads/develop ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-green-tree.sh",
+  "why": "a nightly or release run would skip its build"
+ },
+ {
+  "id": "release.green-tree-own-repository",
+  "target": "linux/scripts/green-tree.sh",
+  "find": " && [ \"${origin}\" = \"${REPO}\" ]; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-green-tree.sh",
+  "why": "a fork's run, which has no secrets, would count as the check"
+ },
+ {
+  "id": "release.green-tree-unread-runs-build",
+  "target": "linux/scripts/green-tree.sh",
+  "find": "  decide true \"the runs of ${workflow_file} could not be read\"",
+  "replace": "  decide false \"the runs of ${workflow_file} could not be read\"",
+  "test": "bash linux/scripts/tests/test-green-tree.sh",
+  "why": "a failed read would skip the build"
+ }
+]

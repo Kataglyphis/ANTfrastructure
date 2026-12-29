@@ -27,13 +27,26 @@ t_case "clang-format: roots without a C or C++ file fail, as nothing was graded"
 t_assert_fails gate code_quality_gate_clang_format build
 t_assert_contains "$(cat "${w}/out")" "No C/C++ file under build"
 
-t_case "cmake-format: it checks and never rewrites; drift and an empty walk fail"
-t_assert_ok gate code_quality_gate_cmake_format
-t_assert_eq "cmake-format --check ./CMakeLists.txt" "$(cat "${w}/calls")"
-STUB_CMAKE_DRIFT=1 t_assert_fails gate code_quality_gate_cmake_format
-t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .cmake-format.yaml"
-CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails gate code_quality_gate_cmake_format
-t_assert_contains "$(cat "${w}/out")" "No CMake file under Src"
+# cmake_gate [config]...: the CMake gate in a tree that has only these formatter configs.
+cmake_gate() {
+  local config
+  rm -f "${w}/tree/.gersemirc" "${w}/tree/.cmake-format.yaml"
+  for config in "$@"; do : > "${w}/tree/${config}"; done
+  gate code_quality_gate_cmake_format
+}
+t_case "CMake files: gersemi checks them and never rewrites, also beside the old config or without any"
+for configs in '.gersemirc' '.cmake-format.yaml' ''; do
+  # shellcheck disable=SC2086
+  t_assert_ok cmake_gate ${configs}
+  t_assert_contains "$(cat "${w}/calls")" " --check --warnings-as-errors --config .gersemirc -- ./CMakeLists.txt" "configs: ${configs}"
+done
+
+t_case "CMake files: drift names the config and the rewrite, and an empty walk fails"
+STUB_CMAKE_DRIFT=1 t_assert_fails cmake_gate .gersemirc
+t_assert_contains "$(cat "${w}/out")" "CMake file(s) deviate from .gersemirc; rewrite them with code_quality_run_gersemi from ${LIB_DIR}/code-quality.sh."
+t_assert_eq "" "$(ls -A "${TMPDIR}")" "gersemi's cache must not stay behind, whatever the verdict"
+CODE_QUALITY_CMAKE_SEARCH_ROOT=Src t_assert_fails cmake_gate .gersemirc
+t_assert_contains "$(cat "${w}/out")" "No CMake file under Src: the CMake format gate would grade nothing."
 
 t_case "clang-tidy: every unit by its absolute path, the findings in the log and on stdout"
 t_assert_ok gate code_quality_gate_clang_tidy build logs/tidy.txt Src Test

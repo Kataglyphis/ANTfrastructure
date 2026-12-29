@@ -51,20 +51,44 @@ for asset in \
   'isolated-helper-native-source|shared/native/isolated_helper.c|runtime_support/isolated_helper.c' \
   'isolated-helper-native-header|shared/native/isolated_helper.h|runtime_support/isolated_helper.h' \
   'hip-probe-native-header|shared/native/hip_copy.hpp|runtime_support/hip_copy.hpp' \
-  'hip-probe-native-main|shared/native/hip_probe_main.cpp|runtime_support/hip_probe_main.cpp'; do
+  'hip-probe-native-main|shared/native/hip_probe_main.cpp|runtime_support/hip_probe_main.cpp' \
+  'brand-dart|shared/brand/kataglyphis_brand.dart|lib/Theme/kataglyphis_brand.dart' \
+  'brand-flet-json|shared/brand/kataglyphis-theme.json|orchestrant/pipeline/ui/kataglyphis-theme.json'; do
   IFS='|' read -r asset_id asset_source asset_target <<< "${asset}"
-  t_case "${asset_id} is an exact shared asset inside the consumer package"
+  t_case "${asset_id} is exact: drift and absence are found and --write repairs both"
   _d="$(_consumer)"
   printf '\n%s %s\n' "${asset_id}" "${asset_target}" >> "${_d}/.antfrastructure-shared.manifest"
   mkdir -p "$(dirname "${_d}/${asset_target}")"
   cp "${HUB}/${asset_source}" "${_d}/${asset_target}"
   _check "${_d}"
   t_assert_eq "0" "${rc}" "${OUT}"
-  { printf '# consumer header change\n'; cat "${HUB}/${asset_source}"; } > "${_d}/${asset_target}"
+  sed -i '1s/^/ /' "${_d}/${asset_target}"
   _check "${_d}"
   t_assert_eq "1" "${rc}" "${OUT}"
   t_assert_contains "${OUT}" "DRIFTED ${asset_target}"
+  OUT="$(bash "${SYNC}" --repo-root "${_d}" --write 2>&1)"; rc=$?
+  t_assert_eq "0" "${rc}" "${OUT}"
+  t_assert_contains "${OUT}" "WROTE ${asset_target}"
+  _check "${_d}"
+  t_assert_eq "0" "${rc}" "${OUT}"
+  rm "${_d}/${asset_target}"
+  _check "${_d}"
+  t_assert_eq "1" "${rc}" "${OUT}"
+  t_assert_contains "${OUT}" "MISSING ${asset_target}"
+  OUT="$(bash "${SYNC}" --repo-root "${_d}" --write 2>&1)"; rc=$?
+  t_assert_eq "0" "${rc}" "${OUT}"
+  t_assert_contains "${OUT}" "WROTE ${asset_target}"
+  _check "${_d}"
+  t_assert_eq "0" "${rc}" "${OUT}"
 done
+
+t_case ".gersemirc is an exact asset: a copy with its own header comment is DRIFTED"
+_d="$(_consumer)"
+printf 'gersemi\n' >> "${_d}/.antfrastructure-shared.manifest"
+{ printf '# a comment this consumer added\n'; cat "${HUB}/shared/config/.gersemirc"; } > "${_d}/.gersemirc"
+_check "${_d}"
+t_assert_eq "1" "${rc}"
+t_assert_contains "${OUT}" "DRIFTED .gersemirc" "one line length and indent for the family"
 
 t_case "an 'exact' asset is byte for byte: even an added HEADER COMMENT is DRIFTED"
 # 'body' mode would forgive this, so it also pins .clang-format's manifest row as exact.
@@ -180,7 +204,7 @@ t_case "without a manifest the legacy --ignore list still works, and SKIPs are n
 _d="$(mktemp -d "${_work}/legacy.XXXXXX")"
 cp "${CANON_EXACT}" "${_d}/.clang-format"
 OUT="$(bash "${SYNC}" --repo-root "${_d}" --check \
-  --ignore .clang-tidy,.cmake-format.yaml,gcovr.cfg,.pre-commit-config.yaml 2>&1)"; rc=$?
+  --ignore .clang-tidy,gcovr.cfg,.pre-commit-config.yaml 2>&1)"; rc=$?
 t_assert_eq "0" "${rc}" "the four ignored names have no copy here; output was: ${OUT}"
 t_assert_contains "${OUT}" "no consumer manifest"
 t_assert_contains "${OUT}" "SKIP  .clang-tidy (project-owned override)" \
@@ -192,10 +216,14 @@ OUT="$(bash "${SYNC}" --repo-root "${_d}" --check --ignore .not-managed 2>&1)"; 
 t_assert_eq "2" "${rc}" "a typo'd ignore name would silently protect nothing"
 t_assert_contains "${OUT}" "names nothing this script manages"
 
-t_case "the web shell's brand files are the pinned theme's; CI's preflight has no submodule and the Docs type check proves it"
+t_case "the web, Dart and Flet theme copies are pinned; the Docs type check proves them"
 t_assert_contains "$(cat "${HUB}/.github/workflows/docs.yml")" "--manifest shared/web/theme.manifest --check"
+t_assert_contains "$(cat "${HUB}/.github/workflows/docs.yml")" "--manifest shared/brand/theme.manifest --check"
 if [ -f "${HUB}/third_party/DocumANTation/style/brand.css" ]; then
   t_assert_rc 0 bash "${SYNC}" --repo-root "${HUB}" --manifest "${HUB}/shared/web/theme.manifest" --check
+fi
+if [ -e "${HUB}/third_party/DocumANTation/.git" ]; then
+  t_assert_rc 0 bash "${SYNC}" --repo-root "${HUB}" --manifest "${HUB}/shared/brand/theme.manifest" --check
 fi
 
 t_summary

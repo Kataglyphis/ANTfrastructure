@@ -15,7 +15,7 @@
 clang-format         | shared/config/.clang-format                      | .clang-format                           | exact |
 python-wheel-rewrite | shared/python/kataglyphis_wheel.py                | build_support/kataglyphis_wheel.py       | exact |
 clang-tidy           | shared/config/.clang-tidy                        | .clang-tidy                             | exact |
-cmake-format         | shared/config/.cmake-format.yaml                 | .cmake-format.yaml                      | exact |
+gersemi              | shared/config/.gersemirc                         | .gersemirc                              | exact |
 gcovr                | shared/config/gcovr.cfg                          | gcovr.cfg                               | exact |
 coco-classes         | shared/config/coco-classes.txt                   | resources/coco-classes.txt              | exact |
 pre-commit           | shared/config/.pre-commit-config.yaml            | .pre-commit-config.yaml                 | exact |
@@ -43,6 +43,11 @@ isolated-helper-native-source | shared/native/isolated_helper.c | runtime_suppor
 isolated-helper-native-header | shared/native/isolated_helper.h | runtime_support/isolated_helper.h | exact |
 hip-probe-native-header | shared/native/hip_copy.hpp | runtime_support/hip_copy.hpp | exact |
 hip-probe-native-main | shared/native/hip_probe_main.cpp | runtime_support/hip_probe_main.cpp | exact |
-# This repo's own copies of the theme's web files (shared/web/theme.manifest), so an app needs no nested submodule.
+# DocumANTation -> hub copies (shared/web/theme.manifest and shared/brand/theme.manifest).
 theme-brand-css      | third_party/DocumANTation/style/brand.css         | shared/web/css/brand.css                    | exact |
 theme-sky-js         | third_party/DocumANTation/sphinx-kataglyphis-theme/sphinx_kataglyphis/_static/js/sky-compass.js | shared/web/javascript/sky-compass.js | exact |
+theme-brand-dart     | third_party/DocumANTation/style/consumers/anthology/kataglyphis_brand.dart | shared/brand/kataglyphis_brand.dart | exact |
+theme-flet-json      | third_party/DocumANTation/style/consumers/orchestrant/kataglyphis-theme.json | shared/brand/kataglyphis-theme.json | exact |
+# App-facing brand copies need no nested DocumANTation checkout.
+brand-dart           | shared/brand/kataglyphis_brand.dart               | lib/Theme/kataglyphis_brand.dart           | exact |
+brand-flet-json      | shared/brand/kataglyphis-theme.json               | brand/kataglyphis-theme.json               | exact |

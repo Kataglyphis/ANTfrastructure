@@ -7,6 +7,12 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsix.Com
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.NativeArgs.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsCrossBundle.Common.psm1') -DisableNameChecking -ErrorAction Stop
 
+function New-FletClientFixture([string]$Dir) {
+    $null = New-Item -ItemType Directory -Force "$Dir/data/flutter_assets"
+    'flet.exe', 'data/flutter_assets/NOTICES.Z' | ForEach-Object { Set-Content "$Dir/$_" "fixture $_" -NoNewline }
+    return $Dir
+}
+
 Describe 'New-PythonAppBundle launcher and data staging' {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers', 'Copy-PythonAppBundleData'))
     $script:bundleLaunches = [System.Collections.Generic.List[string]]::new()
@@ -76,6 +82,10 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
                     $fixture.Argv = @()
                     $null = New-MutPythonAppLauncher @base
                     Assert-False ($fixture.Argv -contains $resource)
+                    $header = Join-Path $fixture.Root 'serve.entry.h'
+                    Assert-False ((Get-Content -Raw -LiteralPath $header) -match 'FLET_SUBDIR') 'an app without the client keeps the caller''s FLET_VIEW_PATH'
+                    $null = New-MutPythonAppLauncher @base -FletClient $true
+                    Assert-True (@(Get-Content -LiteralPath $header) -ccontains '#define FLET_SUBDIR L"flet-client\\windows"') 'the launcher names the client in the bundle'
                     $fixture.Argv = @()
                     Assert-Throws -MessagePattern 'icon resource not found' -Body { New-MutPythonAppLauncher @base -IconResource (Join-Path $fixture.Root 'missing.res') }
                     Assert-Equal 0 $fixture.Argv.Count
@@ -105,11 +115,15 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
 
     It 'wires the validated workspace and generated icon into the actual bundle driver' {
         $commands = Get-TestScriptCommandMap -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' `
-            -Name @('Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers') `
-            -Order @('Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon')
+            -Name @('Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers', 'Copy-PythonAppFletClient') `
+            -Order @('Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon') `
+            -UnconditionalText @{ 'Test-PythonAppFletClient' = 'Test-PythonAppFletClient -App $app -Arch $arch' }
+        foreach ($call in 'Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Copy-PythonAppFletClient') { Assert-True ($commands.ContainsKey($call)) "$call must be a call in the driver" }
+        foreach ($call in 'Assert-PythonAppFletSource', 'Copy-PythonAppFletClient') { Assert-Equal '$fletSource' (Get-TestCommandArguments -Command $commands[$call])['Source'] }
         $arguments = Get-TestCommandArguments -Command $commands['New-PythonAppBundleLaunchers']
         Assert-True ($arguments.ContainsKey('IconResource')) 'the generated resource must reach the launchers'
         Assert-Equal '$launcherIcon' $arguments['IconResource']
+        Assert-Equal '$fletClient' $arguments['FletClient']
     }
 
     It 'copies configured data to its bundle path' {
@@ -124,21 +138,83 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
         }
     }
 
-    It 'refuses a Flet client on Windows and any flet_client that is not a boolean' {
-        $fn = Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Assert-PythonAppFletClient')
-        . $fn
-        Assert-PythonAppFletClient -App @{ name = 'fixture' }
-        Assert-PythonAppFletClient -App @{ flet_client = $false }
-        Assert-Throws { Assert-PythonAppFletClient -App @{ flet_client = $true } } -MessagePattern 'Linux-only'
-        Assert-Throws { Assert-PythonAppFletClient -App @{ flet_client = 'yes' } } -MessagePattern 'true or false'
+    It 'carries the Flet client on x64 for true or a list that names it, and refuses true on arm64 and any other value' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Test-PythonAppPlatformKey', 'Test-PythonAppFletClient'))
+        Assert-Equal $false (Test-PythonAppFletClient -App @{ name = 'fixture' } -Arch amd64)
+        Assert-Equal $false (Test-PythonAppFletClient -App @{ flet_client = $false } -Arch amd64)
+        Assert-Equal $true (Test-PythonAppFletClient -App @{ flet_client = $true } -Arch amd64)
+        Assert-Equal $true (Test-PythonAppFletClient -App @{ flet_client = @('linux', 'windows-x64') } -Arch amd64)
+        Assert-Equal $false (Test-PythonAppFletClient -App @{ flet_client = @('linux') } -Arch amd64)
+        Assert-Equal $false (Test-PythonAppFletClient -App @{ flet_client = @('linux', 'windows-x64') } -Arch arm64)
+        Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $true } -Arch arm64 } -MessagePattern 'no Flet client exists for Windows arm64'
+        foreach ($bad in 'yes', 'linux', 1, $null, @(), @('linux', 'macos'), @('linux', 1)) {
+            Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $bad } -Arch amd64 } -MessagePattern 'true, false or a list'
+        }
     }
 
-    It 'checks flet_client unconditionally, before the bundle workspace is reset' {
-        $commands = Get-TestScriptCommandMap -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' `
-            -Name @('Assert-PythonAppFletClient', 'Initialize-PythonAppBundleWorkspace') `
-            -Order @('Assert-PythonAppFletClient', 'Initialize-PythonAppBundleWorkspace') `
-            -UnconditionalText @{ 'Assert-PythonAppFletClient' = 'Assert-PythonAppFletClient -App $app' }
-        Assert-True ($commands.ContainsKey('Assert-PythonAppFletClient')) 'the refusal must be a call in the driver'
+    It 'installs the one chain GenAI wheel where chain_genai names x64, and nothing without the key' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Test-PythonAppPlatformKey', 'Get-PythonAppChainWheel', 'Install-PythonAppChainGenAi'))
+        Invoke-InTestDir { param($dir)
+            $script:genAiCalls = [System.Collections.Generic.List[string]]::new()
+            function uv { $script:genAiCalls.Add($args -join ' '); $global:LASTEXITCODE = $script:genAiExit }
+            $script:genAiExit = 0
+            $wants = @{ App = @{ chain_genai = @('linux', 'windows-x64') }; Arch = 'amd64'; Python = 'python.exe'; WheelDir = $dir }
+            Assert-Throws { Install-PythonAppChainGenAi @wants 6>$null } -MessagePattern 'Expected one chain onnxruntime_genai\*\.whl in .*, found 0'
+            Set-Content -LiteralPath (Join-Path $dir 'onnxruntime_genai-1.0-cp315-cp315-win_amd64.whl') -Value 'fixture'
+            Set-Content -LiteralPath (Join-Path $dir 'onnxruntime-1.0-cp315-cp315-win_amd64.whl') -Value 'fixture'
+            Install-PythonAppChainGenAi @wants 6>$null
+            Assert-Equal 1 $script:genAiCalls.Count
+            Assert-Match '^pip install --python python\.exe --compile-bytecode --no-index --no-deps .*onnxruntime_genai-1\.0-cp315-cp315-win_amd64\.whl$' $script:genAiCalls[0]
+            foreach ($app in @{}, @{ chain_genai = $false }, @{ chain_genai = @('linux') }) {
+                Install-PythonAppChainGenAi -App $app -Arch amd64 -Python 'python.exe' -WheelDir $dir
+            }
+            Install-PythonAppChainGenAi -App $wants.App -Arch arm64 -Python 'python.exe' -WheelDir $dir
+            Assert-Equal 1 $script:genAiCalls.Count 'no other app and no other platform installs it'
+            Assert-Throws { Install-PythonAppChainGenAi -App @{ chain_genai = $true } -Arch arm64 -Python 'python.exe' -WheelDir $dir } -MessagePattern 'no chain GenAI wheel exists for Windows arm64'
+            $script:genAiExit = 3
+            Assert-Throws { Install-PythonAppChainGenAi @wants 6>$null } -MessagePattern 'chain GenAI wheel failed \(exit 3\)'
+        }
+    }
+
+    It 'takes the image''s client, or builds the app''s own from the checkout flet_anthology names' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Get-PythonAppFletSource'))
+        Invoke-InTestDir {
+            param($dir)
+            $callers = $env:FLET_VIEW_PATH
+            $env:FLET_VIEW_PATH = 'C:\image\windows'
+            try { Assert-Equal 'C:\image\windows' (Get-PythonAppFletSource -App @{} -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py) } finally { $env:FLET_VIEW_PATH = $callers }
+            Assert-Throws { Get-PythonAppFletSource -App @{ flet_anthology = 'ANThology' } -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py } -MessagePattern 'names no ANThology checkout'
+        }
+        $source = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/python/New-PythonAppBundle.ps1')
+        Assert-Match '-AppConfig \(Resolve-PythonAppPath \$RepoRoot \$Config\) -AppRoot \$RepoRoot' $source 'the client gets the name and icon of the app.json being packaged'
+    }
+
+    It 'refuses a missing or incomplete Flet client and an app without the licence text' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Assert-PythonAppFletSource'))
+        Invoke-InTestDir { param($dir)
+            $app = @{ data = @(@{ from = 'a'; to = 'licenses/flet-LICENSE' }) }
+            Assert-Throws { Assert-PythonAppFletSource -App $app -Source '' } -MessagePattern 'needs FLET_VIEW_PATH'
+            Assert-Throws { Assert-PythonAppFletSource -App $app -Source $dir } -MessagePattern 'no Flet client file at .*flet\.exe'
+            $client = New-FletClientFixture $dir
+            Assert-PythonAppFletSource -App $app -Source $client
+            foreach ($bare in @{ name = 'fixture' }, @{ data = @(@{ from = 'a'; to = 'b' }) }) {
+                Assert-Throws { Assert-PythonAppFletSource -App $bare -Source $client } -MessagePattern 'licenses/flet-LICENSE'
+            }
+            [IO.File]::WriteAllText((Join-Path $client 'data/flutter_assets/NOTICES.Z'), '')
+            Assert-Throws { Assert-PythonAppFletSource -App $app -Source $client } -MessagePattern 'no Flet client file at .*NOTICES\.Z'
+        }
+    }
+
+    It 'copies the client with its notices and closes its own VC++ imports' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Copy-PythonAppFletClient'))
+        function Copy-PythonAppRuntimeClosure { param([string]$Runtime, [string[]]$SearchDirectory, [string]$Arch) "$Runtime|$($SearchDirectory -join ',')|$Arch" }
+        Invoke-InTestDir { param($dir)
+            $closed = Copy-PythonAppFletClient -Source (New-FletClientFixture (Join-Path $dir 'image')) -Bundle $dir -SearchDirectory 'redist' -Arch amd64
+            Assert-Equal "$(Join-Path $dir 'flet-client/windows')|redist|amd64" $closed
+            $expected = @{ 'flet-client/windows/flet.exe' = 'flet.exe'; 'flet-client/windows/data/flutter_assets/NOTICES.Z' = 'data/flutter_assets/NOTICES.Z'
+                'licenses/flet-client/flutter-NOTICES.Z' = 'data/flutter_assets/NOTICES.Z' }
+            foreach ($copy in $expected.GetEnumerator()) { Assert-Equal "fixture $($copy.Value)" ([IO.File]::ReadAllText((Join-Path $dir $copy.Key))) }
+        }
     }
 }
 

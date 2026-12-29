@@ -38,14 +38,12 @@ gates_install_gitleaks() {
 gates_install_python_tools() {
   local py="/opt/python/bin/python3"
   export UV_CACHE_DIR="${DEST}/uv-cache" UV_LINK_MODE=hardlink UV_PYTHON_DOWNLOADS=never
-  mkdir -p "${DEST}/quality/cmake-format"
+  mkdir -p "${DEST}/quality/gersemi"
   cp "${SRC}/quality/pyproject.toml" "${SRC}/quality/uv.lock" "${DEST}/quality/"
-  cp "${SRC}/quality/cmake-format/pyproject.toml" "${SRC}/quality/cmake-format/uv.lock" "${DEST}/quality/cmake-format/"
+  cp "${SRC}/quality/gersemi/pyproject.toml" "${SRC}/quality/gersemi/uv.lock" "${DEST}/quality/gersemi/"
   UV_PROJECT_ENVIRONMENT="${DEST}/venv" uv sync --project "${DEST}/quality" --locked --no-install-project --python "${py}"
-  UV_PROJECT_ENVIRONMENT="${DEST}/cmake-format" uv sync --project "${DEST}/quality/cmake-format" --locked --no-install-project --python "${py}"
-  "${DEST}/cmake-format/bin/python" -I "${SRC}/linux/scripts/lib/cmakelang-py315.py" \
-    || err "cmakelang-py315.py could not patch cmake-format in ${DEST}/cmake-format"
-  ln -sf "${DEST}/cmake-format/bin/cmake-format" "${BIN_DIR}/cmake-format"
+  UV_PROJECT_ENVIRONMENT="${DEST}/gersemi" uv sync --project "${DEST}/quality/gersemi" --locked --no-install-project --python "${py}"
+  ln -sf "${DEST}/gersemi/bin/gersemi" "${BIN_DIR}/gersemi"
   # lint-python-types.sh runs ruff and ty through uvx at their pins; this caches both tool environments.
   # shellcheck source=linux/scripts/01-core/load-versions-env.sh
   source "${CORE_DIR}/load-versions-env.sh"

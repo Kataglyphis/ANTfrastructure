@@ -45,8 +45,8 @@
         "enabled": true,
         "settings": {
           "low": -2.0,
-          "mid": 3.0,
-          "high": 4.0
+          "mid": 2.0,
+          "high": -1.0
         }
       },
       {
@@ -55,11 +55,11 @@
         "versioned_id": "compressor_filter",
         "enabled": true,
         "settings": {
-          "ratio": 3.0,
-          "threshold": -28.0,
-          "attack_time": 6,
+          "ratio": 4.0,
+          "threshold": -26.0,
+          "attack_time": 1,
           "release_time": 120,
-          "output_gain": 12.0
+          "output_gain": 16.0
         }
       },
       {
@@ -68,7 +68,7 @@
         "versioned_id": "limiter_filter",
         "enabled": true,
         "settings": {
-          "threshold": -3.0,
+          "threshold": -2.0,
           "release_time": 60
         }
       }

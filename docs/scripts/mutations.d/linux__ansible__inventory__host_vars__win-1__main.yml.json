@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rustdesk-windows.host-shell-unpinned",
+  "target": "linux/ansible/inventory/host_vars/win-1/main.yml",
+  "find": "ansible_shell_type: powershell",
+  "replace": "ansible_shell_type: powershell\nansible_pwsh_interpreter: \"{{ rustdesk_pwsh_trusted_runtime }}\"",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an interpreter the host does not have fails the first task, before Windows Update runs"
+ }
+]

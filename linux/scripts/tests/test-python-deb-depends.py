@@ -47,6 +47,18 @@ class DebianDependencies(DebianFixture):
         for package in names.values():
             self.assertRegex(result.stdout, rf"(^|, ){package}( \(|,|$)", f"the .deb must declare {package}")
 
+    def test_the_gl_libraries_that_libepoxy_opens_by_name_are_declared(self) -> None:
+        opened = {"libEGL.so.1", "libGLESv2.so.2"}
+        for carried in (False, True):
+            if carried:
+                source, library = self.root / "epoxy.c", self.bundle / "runtime/lib/libepoxy.so.0"
+                source.write_text("int epoxy(void) { return 0; }\n")
+                library.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(["cc", "-shared", "-fPIC", str(source), "-o", str(library)], check=True)
+            with self.subTest(carried=carried), patch.object(module, "resolve_packages", return_value=set()) as resolve:
+                module.dependencies(self.bundle)
+                self.assertEqual(resolve.call_args.args[0] & opened, opened if carried else set())
+
     def test_ambiguous_dpkg_owners_fail_closed(self) -> None:
         source = self.root / "zlib.c"
         source.write_text('#include <zlib.h>\nint main(void) { return zlibVersion() == 0; }\n')

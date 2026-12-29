@@ -30,5 +30,37 @@
   "replace": "    if ($false) {\n        $licenses = Join-Path $Destination licenses onednn",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Dnnl.Tests.ps1",
   "why": "the staged dnnl.dll would ship without its texts"
+ },
+ {
+  "id": "lib.ort-payload-qnn-complete",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "    if ($absent) { throw \"Copy-ChainQnnBeside: $PluginRoot has no",
+  "replace": "    if ($false) { throw \"Copy-ChainQnnBeside: $PluginRoot has no",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
+  "why": "a package would ship an NPU that cannot compile a model, or no licence"
+ },
+ {
+  "id": "lib.ort-payload-qnn-chain-file",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "$qnn = @(if ($env:ORT_QNN_EP_ROOT) { \"$env:ORT_QNN_EP_ROOT\" })",
+  "replace": "$qnn = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
+  "why": "the proof would refuse every package with the plugin"
+ },
+ {
+  "id": "lib.ort-payload-qnn-hexagon",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "$script:QnnHexagon = @('73', '81')",
+  "replace": "$script:QnnHexagon = @('73')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
+  "why": "a Snapdragon X2 would get no NPU"
+ },
+ {
+  "id": "lib.ort-payload-qnn-ships",
+  "target": "windows/scripts/modules/WindowsOrtPayload.Common.psm1",
+  "find": "(skel\\.so|\\.cat)$'",
+  "replace": "(\\.cat)$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only OrtPayload.Qnn.Tests.ps1",
+  "why": "a packed program would ship an NPU without its code"
  }
 ]

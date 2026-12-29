@@ -146,6 +146,7 @@ class HandRunTest(unittest.TestCase):
             archive=str(self.github.uploads[CANDIDATE]["archive"]),
             clean_receipt=str(self.folder / LINUX / "clean-host-receipt.json"),
             gpu_receipt=str(filed),
+            untested_on_gpu=False,
             output=str(self.folder / "staged"),
             max_uncompressed_bytes=1048576,
             max_compression_ratio=1000,
@@ -309,6 +310,30 @@ class HandRunTest(unittest.TestCase):
         self.assertEqual({"ANTFRASTRUCTURE_DIR", *TOKENS} & set(seen), set())
         self.assertEqual([filed["variant"] for filed in self.github.filed], [WINDOWS])
         self.assertEqual(list((self.work / "try-1/scratch").iterdir()), [])
+
+    def test_a_windows_check_on_nvidia_finds_cuda_before_the_download(self) -> None:
+        variant = "windows-nvidia-x64"
+        config = json.loads(json.dumps(CONFIG).replace(WINDOWS, variant))
+        self.repository.write(".github/gpu-packages.json", json.dumps(config))
+        self.rebuild()
+        self.build(variant)
+        paths: list[str] = []
+
+        def powershell(_command: list[str], *, timeout: float, env: dict[str, str]) -> None:
+            self.assertGreater(timeout, 0)
+            paths.append(env["PATH"])
+            (Path(env["GPU_EVIDENCE_DIR"]) / "results.json").write_text('{"camera": "gpu"}', encoding="utf-8")
+
+        libraries = self.folder / "cuda"
+        libraries.mkdir()
+        os.environ["GPU_CUDA_LIBS"] = str(libraries)
+        with mock.patch.object(hand_run.driver.process, "run_process", powershell):
+            self.refused(r"no folder of PATH has CUDA's cublas64_\d+\.dll; .* in GPU_CUDA_LIBS", variant)
+            self.assertFalse((self.work / "candidate.zip").exists())
+            major = hand_run.cuda_pins()["CUDA"].split(".")[0]
+            (libraries / f"cublas64_{major}.dll").touch()
+            self.assertEqual(self.start(variant)[::2], (0, ""))
+        self.assertEqual(paths[0].split(os.pathsep)[0], str(libraries))
 
     def test_a_machine_that_cannot_prove_the_package_is_refused_first(self) -> None:
         with mock.patch.object(hand_run.platform, "machine", return_value="aarch64"):

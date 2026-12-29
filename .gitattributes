@@ -14,7 +14,7 @@
 # Configs Sync-SharedConfig.ps1 copies to consumers: LF so a Windows -Write cannot drift them; kept before the path rules, which must win.
 .clang-format text eol=lf
 .clang-tidy text eol=lf
-.cmake-format.yaml text eol=lf
+.gersemirc text eol=lf
 .pre-commit-config.yaml text eol=lf
 gcovr.cfg text eol=lf
 # Last so they win: every file under these trees reaches a Windows image, whatever its extension (and would override eol=lf on a .sh).
@@ -37,6 +37,7 @@ linux/docker-compose.yml text eol=lf
 linux/**/*.txt text eol=lf
 linux/**/*.allow text eol=lf
 linux/**/*.lock text eol=lf
+shared/upstream/**/*.lock text eol=lf
 docs/**/*.md text eol=lf
 .github/workflows/*.yml text eol=lf
 linux/webserver/templates/docs-site.* text eol=lf
@@ -47,6 +48,7 @@ linux/scripts/tests/fixtures/gpu-repos/*.sources text eol=lf
 docs/**/*.py text eol=lf
 linux/**/*.py text eol=lf
 # A CR after a shebang is `env: 'python3\r'`; crlf-guard holds every tracked #! file to a pin: see docs/gate-reports.md#every-shebang-file-is-pinned-lf
+.github/actions/**/*.py text eol=lf
 shared/python/**/*.py text eol=lf
 linux/**/*.js text eol=lf
 linux/**/*.sh.tpl text eol=lf

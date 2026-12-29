@@ -112,6 +112,10 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `develop-red-selftest.yml` | Develop red · self-test | dispatch | fails or passes as its `outcome` input says, to prove the watch |
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
 
+### Quality-report capability mode
+
+`code-quality-report.yml` defaults to `quality-report: false` and `quality-report-mode: legacy`. `on`/`off` override the boolean. `auto` ORs it with `--print-capability ci-artifacts`. Call and dispatch share defaults. Empty dispatch values retain measurement-only runs. Only remote-backed `[[artifact]]` rows count. `[[output]]`, `[perf]`, `[[metric]]` and local rows do not. Malformed TOML, schema or rows, including wrong types and kinds, exit 2. True/false exit 0/1. It writes and fetches nothing. Install, grading and 90-day upload share it. The 30-day upload stays `always()`. Private reads may need `actions: read`.
+
 The hub runs the [nightly model](branch-and-release-strategy.md#nightly). A pull request
 into `develop` runs:
 
@@ -155,6 +159,7 @@ The `workflow_call` ones run when a caller runs:
 |---|---|---|
 | `build-docs.yml` | Docs · build + publish (reusable) | builds a docs site in the image, adds the hub's `.htaccess`, checks its links, and publishes it on a push to `develop` or `main`, and on a dispatch or a scheduled run when asked ([`docs-sites.md`](docs-sites.md#the-reusable-workflow)) |
 | `nightly-gate.yml` | Nightly · gate (reusable) | whether a nightly run of `develop` has work: `nightly-changed.sh` compares the head with the caller's earlier completed runs ([Nightly](branch-and-release-strategy.md#nightly)) |
+| `green-tree-gate.yml` | Green tree · gate (reusable) | whether a push to `develop` has to build, or its pull request was green on the same files ([how](save-runner-time.md#skip-a-build-that-the-pull-request-proved)) |
 | `python-ci-linux.yml` | Python CI · Linux (reusable) | Python lint and tests on Linux, for consumer repos; never triggers here. `arches` picks the rows (default `x64 arm64`) |
 | `python-ci-windows.yml` | Python CI · Windows (reusable) | the same for Windows |
 | `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting by default and a separate strict input |

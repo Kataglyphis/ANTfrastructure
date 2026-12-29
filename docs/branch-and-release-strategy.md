@@ -10,18 +10,19 @@ platform lane runs on every push. What each repository runs today is in
 CI runs in three tiers, since runner slots are scarce.
 
 1. `develop` is the default branch.
-2. **Tier 1: a pull request or a push to `develop` or `main`.** The cheap gates (lint,
+2. **Tier 1: a pull request or a push to `develop` or `main`.** Cheap gates (lint,
    static checks, security audit, Renovate entry point, `submodule-pins.yml`, docs type
-   check), one fast build-and-test configuration and a mutation run over the change.
+   check), a build with [quick tests](quick-and-full-tests.md) and a mutation run over the change.
 3. **Tier 2: nightly, when `develop` moved.** Every heavy lane: other build configurations,
    sanitizers, coverage, all mutation shards, license mutations, `code-quality-report`, the
    docs site, Windows x64. It ends in `Nightly verdict` ([Nightly](#nightly)).
 4. Other lanes run on request, by `[ci <lane>]` or by hand.
 5. **`main` moves only to a `develop` commit with a green `Nightly verdict`**
    ([The `main` ruleset](#the-main-ruleset)).
-6. **Tier 3: a push to `main` runs every lane** in `release.yml` and releases if all pass.
+6. Tier 3: a push to `main` releases. It publishes [a finished candidate](release-build-once.md). Without one it runs every lane.
 7. CodeQL runs weekly and on a push to `main`.
 8. Renovate's hub-pin pull requests come daily, run tier 1 and merge themselves.
+9. Bundle small changes, push seldom and skip proved builds ([how](save-runner-time.md)).
 
 Triggers, concurrency groups and the CodeQL caller:
 [ci-build-triggers.md § The tiers](ci-build-triggers.md#the-tiers).
@@ -54,7 +55,7 @@ workflow file on `develop`, through the Actions API:
 - A failed API read fails the job. A gate that cannot read the history never skips the
   lanes.
 
-The API needs no state of its own: no cache to evict and no marker file. A dispatch or a
+A dispatch or a
 rerun of the same commit counts like a scheduled run.
 
 The last job is `Nightly verdict`. It runs with `if: always()`, needs the gate and every
@@ -408,9 +409,8 @@ A calling job looks the same in both:
   with its jobs skipped still enters its concurrency group. Its empty run cancels
   the requested round in flight; a skipped calling job starts nothing. The token
   parsing lives in one tested script.
-- The release round runs again on `main`. The packages are then built from the
-  tagged commit in the same run. "All green" holds by construction (`needs:`).
-  The price is one more full round per release.
+- A release [builds once](release-build-once.md). The candidate is one run, so its `needs:` prove "all green".
+  Then `main` takes only the files of that run. Nothing of that commit is built a second time.
 - **One required check, `Nightly verdict`, and only on `main`.** GitHub counts a job
   skipped by its `if:` as passed for a required check, so a lane's own check could pass
   a commit nobody built. The verdict job always runs and copies a red earlier verdict.

@@ -50,7 +50,7 @@
  {
   "id": "packaging.licenses-source-of-the-database",
   "target": "shared/licenses/native-components.json",
-  "find": "at https://github.com/python/cpython/tree/v3.15.2, and the scripts",
+  "find": "at https://github.com/python/cpython/tree/v3.15.3, and the scripts",
   "replace": "and the scripts",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a package with Python's module _dbm must say where the source of the software that uses Berkeley DB is"

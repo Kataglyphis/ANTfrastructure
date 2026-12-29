@@ -8,7 +8,7 @@ FROM ${BASE_IMAGE}
 ARG FRESH_RUN_ID
 
 # Pins come from versions.env and are shared with windows/Dockerfile.nvidia.
-ARG CUDA_VERSION=13.5.0
+ARG CUDA_VERSION=13.5.1
 ARG CUDNN_VERSION=9.29.0.40
 ARG TENSORRT_VERSION=11.5.0.63
 # The "+cudaX.Y" of the TensorRT debs; install-tensorrt.sh installs exactly that build.

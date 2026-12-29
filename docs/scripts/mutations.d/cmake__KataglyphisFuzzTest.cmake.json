@@ -10,7 +10,7 @@
  {
   "id": "lib.fuzztest-abseil-floor-unreadable",
   "target": "cmake/KataglyphisFuzzTest.cmake",
-  "find": "    message(FATAL_ERROR \"${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; \"\n                        \"check its Abseil before moving the pin\")",
+  "find": "    message(\n      FATAL_ERROR\n      \"${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; \"\n      \"check its Abseil before moving the pin\"\n    )",
   "replace": "    return()",
   "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
   "why": "a FuzzTest that pins no Abseil LTS any more leaves nothing to compare, and a silent pass would hide that"
@@ -18,7 +18,7 @@
  {
   "id": "lib.fuzztest-abseil-floor-unpopulated",
   "target": "cmake/KataglyphisFuzzTest.cmake",
-  "find": "    message(FATAL_ERROR \"No populated FetchContent abseil-cpp (no ${_config}); \"\n                        \"declare and populate Abseil before kataglyphis_add_fuzztest\")",
+  "find": "    message(\n      FATAL_ERROR\n      \"No populated FetchContent abseil-cpp (no ${_config}); \"\n      \"declare and populate Abseil before kataglyphis_add_fuzztest\"\n    )",
   "replace": "    return()",
   "test": "bash linux/scripts/tests/test-cmake-fuzztest.sh",
   "why": "without a populated abseil-cpp the floor was never checked, and a green configure would claim it was"

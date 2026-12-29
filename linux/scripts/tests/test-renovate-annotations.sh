@@ -85,7 +85,7 @@ t_case "the 2026-09-11 datasource families are visible too"
 for _want in node python flutter Kitware/CMake ARM-software/armnn \
              microsoft/vcpkg FFmpeg/FFmpeg cuda vulkan nuget.exe wix \
              nvidia-cudnn-cu13 tensorrt ROCm/TheRock \
-             protocolbuffers/protobuf ubuntu; do
+             ubuntu; do
   t_assert_contains "${ROWS}" "${_want}=" "${_want} must be visible to Renovate"
 done
 

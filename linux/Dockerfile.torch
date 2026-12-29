@@ -32,7 +32,7 @@ ARG APP_REF=develop
 ARG ONNX_PACKAGE=onnxruntime
 ARG PYTORCH_EXTRA="pytorch-cpu"
 # The pins the runtime smoke asserts; they override a lagging app lock (riscv64 keeps its <KEY>_RISCV64 pair).
-ARG PYTORCH_VERSION=v2.15.0
+ARG PYTORCH_VERSION=v2.16.0
 ARG TORCHVISION_VERSION=v0.29.2
 # assemble-torch-app.sh's riscv64 backfill reads it; nothing in this stage loads versions.env.
 ARG PY_SETUPTOOLS_VERSION=84.2.1
@@ -126,6 +126,8 @@ ARG HAILO_LIBZMQ_VERSION=4.3.5
 ARG HAILO_LIBZMQ_SHA256=6653ef5910f17954861fe72332e68b03ca6e4d9c7160eb3a8de5a5a913bfab43
 ARG HAILO_CPPZMQ_VERSION=4.11.0
 ARG HAILO_CPPZMQ_SHA256=0fff4ff311a7c88fdb76fceefba0e180232d56984f577db371d505e4d4c91afd
+ARG PY_SCIKIT_BUILD_CORE_VERSION=1.2.1
+ARG PY_PYBIND11_LT3_VERSION=2.13.6
 ARG HAILO_PREFIX=/opt/hailo
 ARG GSTREAMER_PREFIX=/opt/gstreamer
 # Forwarded like pins: docs/hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches
@@ -162,6 +164,8 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
         HAILO_LIBZMQ_SHA256="${HAILO_LIBZMQ_SHA256}" \
         HAILO_CPPZMQ_VERSION="${HAILO_CPPZMQ_VERSION}" \
         HAILO_CPPZMQ_SHA256="${HAILO_CPPZMQ_SHA256}" \
+        PY_SCIKIT_BUILD_CORE_VERSION="${PY_SCIKIT_BUILD_CORE_VERSION}" \
+        PY_PYBIND11_LT3_VERSION="${PY_PYBIND11_LT3_VERSION}" \
         HAILO_PREFIX="${HAILO_PREFIX}" \
         GSTREAMER_PREFIX="${GSTREAMER_PREFIX}" \
         HAILO_NESTED_CACHE="${HAILO_NESTED_CACHE}" \
@@ -270,6 +274,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/06-packaging/check-ort-runtime.sh,target=/tmp/ort-run-paths/check-ort-runtime.sh,ro \
     set -euo pipefail; \
     bash /tmp/ort-run-paths/normalize-ort-run-paths.sh
+
+# Empty and last: GNU make puts this name into its own compile rule, while the steps above still need it. docs/image-decisions.md#the-published-images-leave-target_arch-empty
+ENV TARGET_ARCH=
 
 USER kataglyphis
 

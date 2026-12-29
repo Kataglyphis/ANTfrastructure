@@ -37,7 +37,7 @@ in `linux/scripts/01-core/versions.env`.
 | ONNX GenAI (pin: `ONNXRUNTIME_GENAI_VERSION`) | CMake (Ninja) | clang-cl, lld-link | [details](#onnx-genai-pin-onnxruntime_genai_version) |
 | OpenCV 5.x | Ninja | clang-cl, lld-link | [details](#opencv-5x) |
 | LiteRT (pin: `LITERT_VERSION`) | Ninja | clang-cl, lld-link | [details](#litert-pin-litert_version) |
-| LiteRT-LM (pin: `LITERT_LM_VERSION`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#litert-lm-pin-litert_lm_version) |
+| LiteRT-LM (pin: `LITERT_LM_VERSION`) | CMake (Ninja) | clang-cl, lld-link, llvm-lib, proven by a `CMakeCache.txt` gate | [details](#litert-lm-pin-litert_lm_version) |
 | ai-edge-litert wheel (pins: `LITERT_VERSION`, `LITERT_WINDOWS_SOURCE_COMMIT`, `LITERT_BAZEL_WINDOWS_*`) | **Bazel** | clang-cl, lld-link, llvm-lib: Bazel 7's own clang-cl toolchain, proven by an aquery gate | [details](#the-ai-edge-litert-wheel) |
 | TVM (pin: `TVM_REF`) | Ninja | clang-cl, lld-link | [details](#tvm-pin-tvm_ref) |
 | IREE (pin: `IREE_VERSION`) | Ninja | clang-cl, lld-link | Two configures on the arm64 cross lane (§ TVM and IREE in [`windows-cross-builds.md`](windows-cross-builds.md)) |
@@ -445,9 +445,8 @@ two is expected. The configure log is teed to `onnx-genai-configure.log`, not di
 without a hash. Since v0.17.0 they are a NuGet restore into `<build>\__nuget\` (`cmake/nuget.cmake`)
 by the `nuget.exe` the base image's scoop installs, which configure now requires on `PATH`
 (`find_program(NUGET_PATH ... REQUIRED)`); `D3D12Core.dll` is staged from there, and the `_deps`
-match covers the older layout. The `RESTORE_PACKAGES` dependency-drop patch still matches nothing
-(upstream writes `add_dependencies(${ORTGENAI_COMPILE_TARGET} RESTORE_PACKAGES)`), so
-`Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
+match covers the older layout. GenAI depends on its
+`RESTORE_PACKAGES` target, so `Microsoft.Direct3D.DXC` is restored too, from nuget.org now that the ORT-Nightly `nuget.config` is
 gone. Hash-pinning these restores is an open follow-up.
 
 #### OpenCV 5.x
@@ -476,27 +475,21 @@ tflite plugin links.
 
 #### LiteRT-LM (pin: `LITERT_LM_VERSION`)
 
-On-device LLM inference, built by `Build-LitertLmBazel.ps1` → `litert_lm_main.exe`, through the
-smoke-RUN gate.
+On-device LLM inference on the CPU, on both lanes. `Build-LitertLmFromSource.ps1` builds
+`litert_lm_main.exe` with upstream's CMake presets, `windows-x64` and `windows-arm64`.
 
-- **Bazel**: the pinned `LITERT_LM_BAZEL_WINDOWS_VERSION`, which must equal the clone's
-  `.bazelversion`, plus Temurin JDK. `bazel build //runtime/engine:litert_lm_main --config=windows`
-  runs on Bazel's own clang-cl toolchain, the recipe of § The ai-edge-litert wheel. An aquery gate
-  after the build throws on any action that is not clang-cl, lld-link or llvm-lib.
-- `OPENVINO_NATIVE_DIR` names an empty dir, so LiteRT-LM's WORKSPACE no longer downloads the
-  unhashed 744 MB OpenVINO nightly, which `litert_lm_main` never uses.
-- Since 0.20 the exe links ML Drift's WebGPU accelerator and sampler, built from source on every
-  lane. LiteRT's Dawn source download is pinned by `LITERT_LM_DAWN_SOURCE_SHA256`
-  ([windows-rocm.md § LiteRT-LM GPU backend](windows-rocm.md#litert-lm-gpu-backend)).
-- `--output_user_root=C:\bzl-user` keeps bazel's install base out of the profile, so the cleanup
-  removes it with the rest.
-- Probe LM2: 5244 actions in 539 s, all 3829 compile, link and archive actions on LLVM
-  tools, `--help` OK.
-- Bazel is the only path Google CI-tests, so it survives version bumps. Its actions are cached on
-  the host's dufs, as the wheel's are (§ The ai-edge-litert wheel).
-- The old CMake export-bridge path (`Build-LitertLmFromSource.ps1`, 5 condition-gated
-  self-retiring patches for v0.14's never-functional OSS CMake export, § Source Patch Policy #7) is
-  a **frozen fallback**.
+- **Compilers:** clang-cl, lld-link and llvm-lib in every nested project, for the Rust crates too. A gate
+  reads each `CMakeCache.txt` after the build and throws on any other tool.
+- **sccache:** C, C++ and Rust go through it. The same gate throws on a project without the launcher.
+- **Sources:** upstream names some by a movable tag. `shared/upstream/litert-lm/sources.lock` lists every
+  commit and the ANTLR jar's SHA256, and the build throws on any other. `tokenizers-cpp.Cargo.lock` pins
+  the crates of tokenizers-cpp, which ships no lock.
+- **arm64:** a first pass builds the host's `protoc` and `flatc`. `WindowsXnnpack.Common.psm1` then gives
+  XNNPACK's kernels their feature flags, as in the LiteRT build.
+- **No GPU backend.** Upstream's CMake build does not enable it yet. `--backend` defaults to `gpu`, so pass
+  `--backend=cpu`.
+- **At a version bump:** build once and take the new commits from the gate's message, and the new
+  `Cargo.lock` from the build tree.
 
 #### The ai-edge-litert wheel
 
@@ -997,7 +990,7 @@ while signals with none still worked. `ffi_prep_cif` in the image's `ffi-7.dll` 
 `FFI_BAD_TYPEDEF`, and the DLL's exported `ffi_type_*` descriptors were all zero:
 `ffi_type_sint32 size=0 align=0 type=0`.
 
-**Cause.** The libffi meson port (`LIBFFI_MESON_VERSION` 3.2.9999.4, and .5 alike) defines
+**Cause.** The libffi meson port (3.2.9999.5 too) defines
 `FFI_EXTERN` as a bare `__declspec(dllexport)` when it builds the DLL. Every libffi file that
 includes `ffi.h` therefore holds a tentative definition of each of the twelve types; only `types.c`
 holds the real, initialized ones. MSVC's `cl` turns tentative definitions into COMMON symbols and
@@ -1072,8 +1065,7 @@ and CC and CXX to the real `clang-cl` (`-RustcWrapper`, `-ClangCl`). The trap st
   Measured: the whole fetch and build took 3 min 7 s.
 - **Network.** The merge RUN already fetches the GStreamer tarball, the wraps and rust-std, and the
   toolchain stage runs `cargo install` from crates.io, so cargo fetches at build time like
-  everything else here; nothing is vendored. TLS verification stays on for this clone and for
-  cargo: the `GIT_SSL_NO_VERIFY` the script sets for meson's wrap fetches is lifted for the step.
+  everything else here; nothing is vendored. Certificates are checked for every fetch.
   (The `-Dgst-devtools:dots-viewer=disabled` comment's "fetch fails offline" is not about this RUN's
   network: at 1.29.2 the option is spelled `dots_viewer`.)
 - **Layer hygiene.** Phase 10 removes the checkout, the target tree and only the cargo

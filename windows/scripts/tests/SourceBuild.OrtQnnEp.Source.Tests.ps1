@@ -20,9 +20,9 @@ function Get-QnnCoreArchiveFixture {
 }
 
 Describe 'QNN separate ONNX header archive' {
-    It 'retains the original1.29.0 commit separately from the chain1.31.1 core' {
+    It 'retains the 1.30.0 commit separately from the chain 1.32.0 core' {
         $versions = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/versions.env')
-        Assert-Equal '2e2543fbe9fae542f921d47a72d21d5a4ef0b710' $versions.ORT_QNN_EP_CORE_COMMIT 'historical original header release commit'
+        Assert-Equal 'f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7' $versions.ORT_QNN_EP_CORE_COMMIT 'historical original header release commit'
         Assert-False ($versions.ORT_QNN_EP_CORE_COMMIT -ceq $versions.ONNXRUNTIME_WINDOWS_SOURCE_COMMIT) 'separate header and runtime releases'
     }
     It 'archives only the requested committed bytes under the release directory, including paths with spaces' {

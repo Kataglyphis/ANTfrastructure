@@ -1,5 +1,5 @@
 diff --git a/ggml/src/ggml-cpu/spacemit/ime.cpp b/ggml/src/ggml-cpu/spacemit/ime.cpp
-index 0d6a798f..b5255e64 100644
+index 0d6a798fd..b5255e64a 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/ime.cpp
 @@ -977,7 +977,10 @@ class tensor_traits_common : public tensor_traits_base {
@@ -68,7 +68,7 @@ index 0d6a798f..b5255e64 100644
                      params, dst, ir0, ir1, ggml::cpu::riscv64_spacemit::tls_context.tcm_buffer,
                      ggml::cpu::riscv64_spacemit::tls_context.tcm_buffer_size);
 diff --git a/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp b/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
-index 5d5083eb..8f4bc33f 100644
+index 5d5083ebd..59d908d51 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
 @@ -1,11 +1,14 @@
@@ -86,14 +86,25 @@ index 5d5083eb..8f4bc33f 100644
  #include <stdexcept>
  
  #if !defined(__riscv_v) || !defined(__riscv_v_intrinsic)
-@@ -5849,5 +5852,508 @@ size_t moe_m2_gemm_kernel_i8i5(size_t           blk_len,
+@@ -29,6 +32,10 @@
+ #define SMT_INSTR(instr) #instr
+ #endif
+ 
++// vfwmadot vd, vs1, vs2 (fp16 x fp16 -> fp32) with register numbers as arguments.
++// Assemblers disagree on the operands of this instruction, so it is encoded directly.
++#define SMT_VFWMADOT(vd, vs1, vs2) ".insn 4, 0x9e00402b | (" #vd " << 7) | (" #vs1 " << 15) | (" #vs2 " << 20)"
++
+ #if defined(__GNUC__)
+ #    pragma GCC diagnostic ignored "-Woverlength-strings"
+ #    pragma GCC diagnostic ignored "-Wcast-qual"
+@@ -5849,5 +5856,508 @@ size_t moe_m2_gemm_kernel_i8i5(size_t           blk_len,
      return 2;
  }
  
 +namespace {
 +
 +// Flash attention tiles on vfwmadot (A100, VLEN=1024).
-+// vfwmadot vd, vs1, vs2, fp16: vd (8x8 f32, row-major, register pair) += vs1 (8x8 f16, row-major) * vs2^T,
++// vfwmadot vd, vs1, vs2: vd (8x8 f32, row-major, register pair) += vs1 (8x8 f16, row-major) * vs2^T,
 +// where vs2 holds one row of 8 reduction elements per output column. It requires vtype with LMUL=1.
 +
 +// kq[r][n] = sum_d q[r][d] * k[n][d] for 8 q rows and 64 keys; kq is row-major with leading dim ld_kq.
@@ -131,10 +142,10 @@ index 5d5083eb..8f4bc33f 100644
 +        "addi           %[k], %[k], 128                 \n\t"
 +        "vle16.v        v5, (%[k])                      \n\t"
 +        "addi           %[k], %[k], 128                 \n\t"
-+        "vfwmadot       v16, v1, v2, fp16               \n\t"
-+        "vfwmadot       v18, v1, v3, fp16               \n\t"
-+        "vfwmadot       v20, v1, v4, fp16               \n\t"
-+        "vfwmadot       v22, v1, v5, fp16               \n\t"
++        SMT_VFWMADOT(16, 1, 2)"                         \n\t"
++        SMT_VFWMADOT(18, 1, 3)"                         \n\t"
++        SMT_VFWMADOT(20, 1, 4)"                         \n\t"
++        SMT_VFWMADOT(22, 1, 5)"                         \n\t"
 +        "vle16.v        v6, (%[k])                      \n\t"
 +        "addi           %[k], %[k], 128                 \n\t"
 +        "vle16.v        v7, (%[k])                      \n\t"
@@ -143,10 +154,10 @@ index 5d5083eb..8f4bc33f 100644
 +        "addi           %[k], %[k], 128                 \n\t"
 +        "vle16.v        v9, (%[k])                      \n\t"
 +        "addi           %[k], %[k], 128                 \n\t"
-+        "vfwmadot       v24, v1, v6, fp16               \n\t"
-+        "vfwmadot       v26, v1, v7, fp16               \n\t"
-+        "vfwmadot       v28, v1, v8, fp16               \n\t"
-+        "vfwmadot       v30, v1, v9, fp16               \n\t"
++        SMT_VFWMADOT(24, 1, 6)"                         \n\t"
++        SMT_VFWMADOT(26, 1, 7)"                         \n\t"
++        SMT_VFWMADOT(28, 1, 8)"                         \n\t"
++        SMT_VFWMADOT(30, 1, 9)"                         \n\t"
 +        "add            %[q], %[q], %[qcs]              \n\t"
 +        "addi           %[n], %[n], -1                  \n\t"
 +        "bnez           %[n], 1b                        \n\t"
@@ -254,14 +265,14 @@ index 5d5083eb..8f4bc33f 100644
 +        "vle16.v        v30, (t0)                       \n\t"
 +        "add            t0, t0, %[kcs]                  \n\t"
 +        "vle16.v        v31, (t0)                       \n\t"
-+        "vfwmadot       v16, v8, v24, fp16              \n\t"
-+        "vfwmadot       v18, v12, v28, fp16             \n\t"
-+        "vfwmadot       v16, v9, v25, fp16              \n\t"
-+        "vfwmadot       v18, v13, v29, fp16             \n\t"
-+        "vfwmadot       v16, v10, v26, fp16             \n\t"
-+        "vfwmadot       v18, v14, v30, fp16             \n\t"
-+        "vfwmadot       v16, v11, v27, fp16             \n\t"
-+        "vfwmadot       v18, v15, v31, fp16             \n\t"
++        SMT_VFWMADOT(16, 8, 24)"                        \n\t"
++        SMT_VFWMADOT(18, 12, 28)"                       \n\t"
++        SMT_VFWMADOT(16, 9, 25)"                        \n\t"
++        SMT_VFWMADOT(18, 13, 29)"                       \n\t"
++        SMT_VFWMADOT(16, 10, 26)"                       \n\t"
++        SMT_VFWMADOT(18, 14, 30)"                       \n\t"
++        SMT_VFWMADOT(16, 11, 27)"                       \n\t"
++        SMT_VFWMADOT(18, 15, 31)"                       \n\t"
 +        "vsetvli        zero, %[vl], e32, m2, ta, ma    \n\t"
 +        "vfadd.vv       v16, v16, v18                   \n\t"
 +        "vse32.v        v16, (%[o])                     \n\t"
@@ -596,7 +607,7 @@ index 5d5083eb..8f4bc33f 100644
  }  // namespace ime2
  }  // namespace spacemit_kernels
 diff --git a/ggml/src/ggml-cpu/spacemit/ime_kernels.h b/ggml/src/ggml-cpu/spacemit/ime_kernels.h
-index 476a0e74..0943aa7a 100644
+index 476a0e74b..0943aa7a9 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime_kernels.h
 +++ b/ggml/src/ggml-cpu/spacemit/ime_kernels.h
 @@ -1,5 +1,7 @@
@@ -623,7 +634,7 @@ index 476a0e74..0943aa7a 100644
  }  // namespace ime2
  }  // namespace spacemit_kernels
 diff --git a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
-index c8a25e02..e2d54b69 100644
+index c8a25e025..e2d54b690 100644
 --- a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
 @@ -1,6 +1,7 @@
@@ -1699,7 +1710,7 @@ index c8a25e02..e2d54b69 100644
                                                      ggml_tensor *               dst,
                                                      int                         ir0,
 diff --git a/ggml/src/ggml-cpu/spacemit/rvv_kernels.h b/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
-index a76b5707..d586a9d3 100644
+index a76b57074..d586a9d39 100644
 --- a/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
 +++ b/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
 @@ -3,10 +3,13 @@

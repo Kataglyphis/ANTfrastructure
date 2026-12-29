@@ -60,7 +60,7 @@ Describe 'TVM-FFI source version and process environment' {
     }
 
     It 'builds with Ninja, through sccache only with a remote backend, and restores the caller''s generator (mutation)' {
-        Invoke-WithProcessEnvironment -Environment @{ CMAKE_GENERATOR = 'Visual Studio 18 2026'; CMAKE_C_COMPILER_LAUNCHER = 'prior' } -ScriptBlock {
+        Invoke-WithProcessEnvironment -Environment @{ CMAKE_GENERATOR = 'Visual Studio 18 2026'; CMAKE_C_COMPILER_LAUNCHER = 'prior'; CMAKE_CXX_COMPILER_LAUNCHER = $null } -ScriptBlock {
             Invoke-TvmFfiVersionFixture -Body { param($state)
                 foreach ($remote in $false, $true) {
                     $state.Remote = $remote

@@ -589,7 +589,8 @@ function New-PythonAppLauncher {
         [Parameter(Mandatory)][string]$DataDir,
         [Parameter(Mandatory)][string]$WorkDir,
         [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64',
-        [string]$IconResource = ''
+        [string]$IconResource = '',
+        [bool]$FletClient = $false
     )
 
     if ($EntryPoint -notmatch '^(?<m>[\w.]+):(?<f>\w+)$') { throw "Entry point '$EntryPoint' is not 'module:function'" }
@@ -603,6 +604,7 @@ function New-PythonAppLauncher {
         "#define ENTRY_FUNC L`"$function`""
         "#define DATA_ENV L`"$DataEnv`""
         "#define DATA_SUBDIR L`"$cDataDir`""
+        if ($FletClient) { '#define FLET_SUBDIR L"flet-client\\windows"' }
     ) | Set-Content -LiteralPath $header -Encoding ascii
     $exe = Join-Path $Destination "$Name.exe"
     $obj = Join-Path $WorkDir "$Name.obj"

@@ -68,8 +68,11 @@ function Test-SlangcVersionAtLeast {
 # The Linux image's slangc release for Windows, kept per version and hash: the WGSL is compared as text, and each release words it anew.
 function Install-PinnedSlang {
     param([string]$CacheRoot = [IO.Path]::GetTempPath())
-    $version = Get-ANTfrastructurePin -Name 'SLANG_VERSION'
-    $sha256 = Get-ANTfrastructurePin -Name 'SLANG_WINDOWS_X86_64_SHA256'
+    # Both from the file: an older image's environment holds only one of the two.
+    $pins = ConvertFrom-VersionsEnv -Path (Join-Path $PSScriptRoot '..\..\..\linux\scripts\01-core\versions.env')
+    $version = $pins['SLANG_VERSION']
+    $sha256 = $pins['SLANG_WINDOWS_X86_64_SHA256']
+    if (-not $version -or -not $sha256) { throw 'versions.env must pin SLANG_VERSION and SLANG_WINDOWS_X86_64_SHA256.' }
     $installDir = Join-Path $CacheRoot "slang-$version-$($sha256.Substring(0, 12))"
     $slangc = Join-Path $installDir 'bin' 'slangc.exe'
     if (Test-Path -LiteralPath $slangc -PathType Leaf) { return $slangc }

@@ -15,26 +15,14 @@ function(kataglyphis_write_license_rtf source destination)
   if(_nonempty_length EQUAL 0)
     message(FATAL_ERROR "The project license is empty: ${source}")
   endif()
-  string(
-    REPLACE "\r\n"
-            "\n"
-            _text
-            "${_text}")
-  string(
-    REPLACE "\r"
-            "\n"
-            _text
-            "${_text}")
+  string(REPLACE "\r\n" "\n" _text "${_text}")
+  string(REPLACE "\r" "\n" _text "${_text}")
   string(HEX "${_text}" _bytes)
   string(LENGTH "${_bytes}" _length)
   set(_rtf "{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0 Arial;}}\\fs20 ")
   set(_offset 0)
   while(_offset LESS _length)
-    string(
-      SUBSTRING "${_bytes}"
-                ${_offset}
-                2
-                _hex)
+    string(SUBSTRING "${_bytes}" ${_offset} 2 _hex)
     math(EXPR _code "0x${_hex}")
     math(EXPR _offset "${_offset} + 2")
     if(_code GREATER_EQUAL 194 AND _code LESS_EQUAL 244)
@@ -55,11 +43,7 @@ function(kataglyphis_write_license_rtf source destination)
         if(_offset GREATER_EQUAL _length)
           message(FATAL_ERROR "Invalid UTF-8 in project license: ${source}")
         endif()
-        string(
-          SUBSTRING "${_bytes}"
-                    ${_offset}
-                    2
-                    _hex)
+        string(SUBSTRING "${_bytes}" ${_offset} 2 _hex)
         math(EXPR _continuation "0x${_hex}")
         if(_continuation LESS 128 OR _continuation GREATER 191)
           message(FATAL_ERROR "Invalid UTF-8 in project license: ${source}")
@@ -67,9 +51,7 @@ function(kataglyphis_write_license_rtf source destination)
         math(EXPR _code "(${_code} << 6) | (${_continuation} & 63)")
         math(EXPR _offset "${_offset} + 2")
       endforeach()
-      if(_code LESS _minimum
-         OR _code GREATER 1114111
-         OR (_code GREATER_EQUAL 55296 AND _code LESS_EQUAL 57343))
+      if(_code LESS _minimum OR _code GREATER 1114111 OR (_code GREATER_EQUAL 55296 AND _code LESS_EQUAL 57343))
         message(FATAL_ERROR "Invalid UTF-8 in project license: ${source}")
       endif()
     elseif(_code GREATER 127 OR _code EQUAL 0)
@@ -83,9 +65,7 @@ function(kataglyphis_write_license_rtf source destination)
       message(FATAL_ERROR "Invalid control byte in project license: ${source}")
     elseif(_code LESS 128)
       string(ASCII ${_code} _char)
-      if(_char STREQUAL "\\"
-         OR _char STREQUAL "{"
-         OR _char STREQUAL "}")
+      if(_char STREQUAL "\\" OR _char STREQUAL "{" OR _char STREQUAL "}")
         string(APPEND _rtf "\\")
       endif()
       string(APPEND _rtf "${_char}")
@@ -114,41 +94,20 @@ function(kataglyphis_add_windows_icon target icon)
     message(FATAL_ERROR "kataglyphis_add_windows_icon: target does not exist: ${target}")
   endif()
   get_target_property(_type "${target}" TYPE)
-  if(NOT
-     _type
-     STREQUAL
-     "EXECUTABLE")
+  if(NOT _type STREQUAL "EXECUTABLE")
     message(FATAL_ERROR "kataglyphis_add_windows_icon: ${target} is not an executable")
   endif()
   if(NOT EXISTS "${icon}" OR IS_DIRECTORY "${icon}")
     message(FATAL_ERROR "kataglyphis_add_windows_icon: icon does not exist: ${icon}")
   endif()
-  file(
-    READ "${icon}" _header
-    LIMIT 6
-    HEX)
+  file(READ "${icon}" _header LIMIT 6 HEX)
   string(LENGTH "${_header}" _header_length)
-  if(NOT
-     _header_length
-     EQUAL
-     12)
+  if(NOT _header_length EQUAL 12)
     message(FATAL_ERROR "kataglyphis_add_windows_icon: invalid ICO: ${icon}")
   endif()
-  string(
-    SUBSTRING "${_header}"
-              0
-              8
-              _magic)
-  string(
-    SUBSTRING "${_header}"
-              8
-              4
-              _count)
-  if(NOT
-     _magic
-     STREQUAL
-     "00000100"
-     OR _count STREQUAL "0000")
+  string(SUBSTRING "${_header}" 0 8 _magic)
+  string(SUBSTRING "${_header}" 8 4 _count)
+  if(NOT _magic STREQUAL "00000100" OR _count STREQUAL "0000")
     message(FATAL_ERROR "kataglyphis_add_windows_icon: invalid ICO: ${icon}")
   endif()
   get_target_property(_prior "${target}" KATAGLYPHIS_WINDOWS_ICON)
@@ -166,10 +125,7 @@ function(kataglyphis_add_windows_icon target icon)
   if(EXISTS "${_resource}")
     file(READ "${_resource}" _existing_text)
   endif()
-  if(NOT
-     _existing_text
-     STREQUAL
-     _resource_text)
+  if(NOT _existing_text STREQUAL _resource_text)
     file(WRITE "${_resource}" "${_resource_text}")
   endif()
   set_source_files_properties("${_resource}" PROPERTIES OBJECT_DEPENDS "${_icon}")
@@ -180,28 +136,15 @@ endfunction()
 # Drops vcruntime<ver>_1.dll: the arm64 redist ships it as ARM64EC, which the cross lanes' arch gate refuses.
 function(kataglyphis_arm64_system_runtime_libs out_var)
   set(_libs ${ARGN})
-  list(
-    FILTER
-    _libs
-    EXCLUDE
-    REGEX
-    "[/\\\\]vcruntime[0-9]+_1\\.dll$")
-  set(${out_var}
-      "${_libs}"
-      PARENT_SCOPE)
+  list(FILTER _libs EXCLUDE REGEX "[/\\\\]vcruntime[0-9]+_1\\.dll$")
+  set(${out_var} "${_libs}" PARENT_SCOPE)
 endfunction()
 
 # Installs the DLL closure a build script staged beside the executables, so every package runs on a clean machine.
 function(kataglyphis_install_package_dlls)
-  set(KATAGLYPHIS_PACKAGE_DLL_DIR
-      ""
-      CACHE PATH "Runtime DLLs a build script staged for the packages; empty for none")
+  set(KATAGLYPHIS_PACKAGE_DLL_DIR "" CACHE PATH "Runtime DLLs a build script staged for the packages; empty for none")
   if(KATAGLYPHIS_PACKAGE_DLL_DIR)
-    install(
-      DIRECTORY "${KATAGLYPHIS_PACKAGE_DLL_DIR}/"
-      DESTINATION bin
-      FILES_MATCHING
-      PATTERN "*.dll")
+    install(DIRECTORY "${KATAGLYPHIS_PACKAGE_DLL_DIR}/" DESTINATION bin FILES_MATCHING PATTERN "*.dll")
   endif()
 endfunction()
 
@@ -210,20 +153,17 @@ set(_KATAGLYPHIS_MSVC_RUNTIME_NOTICE "${CMAKE_CURRENT_LIST_DIR}/msvc-runtime-not
 
 # The MSVC runtime ships only with its notice; see docs/third-party-licenses.md#the-msvc-runtime-notice
 function(kataglyphis_install_msvc_runtime_notice out_var)
-  set(${out_var}
-      ""
-      PARENT_SCOPE)
+  set(${out_var} "" PARENT_SCOPE)
   set(_libs ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS})
   if(KATAGLYPHIS_PACKAGE_DLL_DIR)
     file(GLOB _staged "${KATAGLYPHIS_PACKAGE_DLL_DIR}/*.dll")
     list(APPEND _libs ${_staged})
   endif()
   list(
-    FILTER
-    _libs
+    FILTER _libs
     INCLUDE
-    REGEX
-    "[/\\\\](msvcp140[^/\\\\]*|vcruntime140[^/\\\\]*|concrt140|vccorlib140|vcomp140)\\.dll$")
+    REGEX "[/\\\\](msvcp140[^/\\\\]*|vcruntime140[^/\\\\]*|concrt140|vccorlib140|vcomp140)\\.dll$"
+  )
   if(NOT _libs)
     return()
   endif()
@@ -247,28 +187,19 @@ function(kataglyphis_install_msvc_runtime_notice out_var)
     file(GLOB _texts "${_root}/Licenses/*/Redist.txt")
     if(_texts)
       list(SORT _texts)
-      list(
-        GET
-        _texts
-        0
-        _text)
+      list(GET _texts 0 _text)
       break()
     endif()
   endforeach()
   if(NOT _text)
     message(
       FATAL_ERROR
-        "kataglyphis_cpack_common: the packages carry the MSVC runtime, but no Licenses/<lcid>/Redist.txt was found under: ${_roots}"
+      "kataglyphis_cpack_common: the packages carry the MSVC runtime, but no Licenses/<lcid>/Redist.txt was found under: ${_roots}"
     )
   endif()
   install(FILES "${_text}" DESTINATION licenses/msvc-runtime)
-  install(
-    FILES "${_KATAGLYPHIS_MSVC_RUNTIME_NOTICE}"
-    DESTINATION licenses/msvc-runtime
-    RENAME README.txt)
-  set(${out_var}
-      "${_KATAGLYPHIS_MSVC_RUNTIME_NOTICE}"
-      PARENT_SCOPE)
+  install(FILES "${_KATAGLYPHIS_MSVC_RUNTIME_NOTICE}" DESTINATION licenses/msvc-runtime RENAME README.txt)
+  set(${out_var} "${_KATAGLYPHIS_MSVC_RUNTIME_NOTICE}" PARENT_SCOPE)
 endfunction()
 
 # Captured here: inside a function CMAKE_CURRENT_LIST_DIR is the caller's directory.
@@ -276,25 +207,16 @@ set(_KATAGLYPHIS_NSIS_PATH_CHECK "${CMAKE_CURRENT_LIST_DIR}/CPackNsisPathCheck.c
 set(_KATAGLYPHIS_NSIS_SIGN_SCRIPT "${CMAKE_CURRENT_LIST_DIR}/../windows/scripts/nsis/Invoke-NsisSign.ps1")
 
 # NSIS and WiX show one licence page: LICENSE, then the MSVC runtime notice when the package carries it.
-function(
-  kataglyphis_write_license_page
-  out_var
-  license
-  notice)
+function(kataglyphis_write_license_page out_var license notice)
   set(_page "${license}")
   if(notice)
     set(_page "${PROJECT_BINARY_DIR}/kataglyphis-license-page.txt")
     file(READ "${license}" _license_text)
     file(READ "${notice}" _notice_text)
     file(WRITE "${_page}" "${_license_text}\n\n${_notice_text}")
-    set_property(
-      DIRECTORY
-      APPEND
-      PROPERTY CMAKE_CONFIGURE_DEPENDS "${license}" "${notice}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${license}" "${notice}")
   endif()
-  set(${out_var}
-      "${_page}"
-      PARENT_SCOPE)
+  set(${out_var} "${_page}" PARENT_SCOPE)
 endfunction()
 
 # makensis's !finalize signs setup and uninstaller; see docs/adopting-in-a-new-project.md#nsis-setups
@@ -304,32 +226,35 @@ function(kataglyphis_nsis_sign_arguments out_var pfx)
   endif()
   if(NOT EXISTS "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
     message(
-      FATAL_ERROR "kataglyphis_cpack_common: the hub's signing script is missing: ${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}")
+      FATAL_ERROR
+      "kataglyphis_cpack_common: the hub's signing script is missing: ${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}"
+    )
   endif()
   find_program(KATAGLYPHIS_NSIS_SIGN_PWSH NAMES pwsh REQUIRED)
   get_filename_component(_script "${_KATAGLYPHIS_NSIS_SIGN_SCRIPT}" ABSOLUTE)
   set(_nsh "${PROJECT_BINARY_DIR}/kataglyphis-nsis-sign.nsh")
   set(_logs "${PROJECT_BINARY_DIR}/nsis-sign-logs")
   foreach(
-    _path IN
-    ITEMS "${pfx}"
-          "${_script}"
-          "${KATAGLYPHIS_NSIS_SIGN_PWSH}"
-          "${_nsh}"
-          "${_logs}")
+    _path
+    IN
+    ITEMS "${pfx}" "${_script}" "${KATAGLYPHIS_NSIS_SIGN_PWSH}" "${_nsh}" "${_logs}"
+  )
     if(_path MATCHES "['\"$`]")
       message(
-        FATAL_ERROR "kataglyphis_cpack_common: an NSIS signing path may not hold a quote, \$ or backtick: ${_path}")
+        FATAL_ERROR
+        "kataglyphis_cpack_common: an NSIS signing path may not hold a quote, \$ or backtick: ${_path}"
+      )
     endif()
   endforeach()
   # The password stays in MSIX_PFX_PASSWORD or MSIX_CERT_PASSWORD, which the script inherits; never on this line.
-  string(CONCAT _cmd "\"${KATAGLYPHIS_NSIS_SIGN_PWSH}\" -NoProfile -NonInteractive -File \"${_script}\" "
-                "-Path \"%1\" -PfxPath \"${pfx}\" -LogDir \"${_logs}\"")
+  string(
+    CONCAT _cmd
+    "\"${KATAGLYPHIS_NSIS_SIGN_PWSH}\" -NoProfile -NonInteractive -File \"${_script}\" "
+    "-Path \"%1\" -PfxPath \"${pfx}\" -LogDir \"${_logs}\""
+  )
   file(WRITE "${_nsh}" "!finalize '${_cmd}' = 0\n!uninstfinalize '${_cmd}' = 0\n")
   # CPack splices it into makensis's command line unquoted, and CPackConfig.cmake reads it once more: escaped quotes.
-  set(${out_var}
-      "X\\\"!include '${_nsh}'\\\""
-      PARENT_SCOPE)
+  set(${out_var} "X\\\"!include '${_nsh}'\\\"" PARENT_SCOPE)
 endfunction()
 
 # Captured here: inside a function CMAKE_CURRENT_LIST_DIR is the caller's directory.
@@ -345,7 +270,8 @@ function(
   out_protect
   out_verify
   private_dir
-  external_paths)
+  external_paths
+)
   set(_code "")
   set(_keep "")
   set(_protect)
@@ -353,23 +279,17 @@ function(
   set(_names)
   if(ARGN)
     foreach(_directory "${CMAKE_INSTALL_LIBDIR}" "${private_dir}")
-      if(NOT
-         _directory
-         MATCHES
-         "^[A-Za-z0-9_./+ -]+$"
-         OR IS_ABSOLUTE "${_directory}"
-         OR _directory MATCHES "(^|/)\\.\\.?(/|$)|/$")
+      if(
+        NOT _directory MATCHES "^[A-Za-z0-9_./+ -]+$"
+        OR IS_ABSOLUTE "${_directory}"
+        OR _directory MATCHES "(^|/)\\.\\.?(/|$)|/$"
+      )
         message(FATAL_ERROR "IMMUTABLE_HELPERS requires literal relative library directories: '${_directory}'")
       endif()
     endforeach()
   endif()
   foreach(_path IN LISTS ARGN)
-    if(NOT
-       _path
-       MATCHES
-       "^[A-Za-z0-9_./+ -]+$"
-       OR IS_ABSOLUTE "${_path}"
-       OR _path MATCHES "(^|/)\\.\\.?(/|$)|/$")
+    if(NOT _path MATCHES "^[A-Za-z0-9_./+ -]+$" OR IS_ABSOLUTE "${_path}" OR _path MATCHES "(^|/)\\.\\.?(/|$)|/$")
       message(FATAL_ERROR "IMMUTABLE_HELPERS requires a literal safe relative executable path: '${_path}'")
     endif()
     get_filename_component(_name "${_path}" NAME)
@@ -384,38 +304,29 @@ function(
     if(external_paths)
       set(_external "--external-library-path")
     endif()
-    string(APPEND _code "file(SHA256 \"\${_kg_root}/${_path}\" _kg_helper_expected_${_index})
-execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" --preserve-bytes ${_external} \"\${_kg_root}\"
-  \"\${_kg_root}/${CMAKE_INSTALL_LIBDIR}/${private_dir}\" \"${_path}\" COMMAND_ERROR_IS_FATAL ANY)\n")
     string(
-      APPEND
-      _verify
+      APPEND _code
+      "file(SHA256 \"\${_kg_root}/${_path}\" _kg_helper_expected_${_index})
+execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" --preserve-bytes ${_external} \"\${_kg_root}\"
+  \"\${_kg_root}/${CMAKE_INSTALL_LIBDIR}/${private_dir}\" \"${_path}\" COMMAND_ERROR_IS_FATAL ANY)\n"
+    )
+    string(
+      APPEND _verify
       "file(SHA256 \"\${_kg_root}/${CMAKE_INSTALL_LIBDIR}/${private_dir}/${_name}-bin\" _kg_helper_actual_${_index})
 if(NOT _kg_helper_actual_${_index} STREQUAL _kg_helper_expected_${_index})
   message(FATAL_ERROR \"Immutable helper bytes changed after the ELF closure: ${_path}\")
-endif()\n")
+endif()\n"
+    )
   endforeach()
-  set(${out_code}
-      "${_code}"
-      PARENT_SCOPE)
-  set(${out_keep}
-      "${_keep}"
-      PARENT_SCOPE)
-  set(${out_protect}
-      "${_protect}"
-      PARENT_SCOPE)
-  set(${out_verify}
-      "${_verify}"
-      PARENT_SCOPE)
+  set(${out_code} "${_code}" PARENT_SCOPE)
+  set(${out_keep} "${_keep}" PARENT_SCOPE)
+  set(${out_protect} "${_protect}" PARENT_SCOPE)
+  set(${out_verify} "${_verify}" PARENT_SCOPE)
 endfunction()
 
 function(kataglyphis_install_linux_closure)
   # In a subproject it would rewrite the parent's install tree, ORT included.
-  if(NOT
-     CMAKE_SYSTEM_NAME
-     STREQUAL
-     "Linux"
-     OR NOT PROJECT_IS_TOP_LEVEL)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT PROJECT_IS_TOP_LEVEL)
     return()
   endif()
   cmake_parse_arguments(
@@ -423,7 +334,8 @@ function(kataglyphis_install_linux_closure)
     "LOADER;EXTERNAL_LIBRARY_PATH;NO_DEFAULT_SYSTEM;PRESERVE_ORT_IN_APPIMAGE"
     "PRIVATE_DIR"
     "TARGETS;SEARCH;SYSTEM;PROTECT;IMMUTABLE_HELPERS;UNSET_ENV"
-    ${ARGN})
+    ${ARGN}
+  )
   if(NOT ARG_PRIVATE_DIR OR NOT ARG_TARGETS)
     message(FATAL_ERROR "kataglyphis_install_linux_closure: PRIVATE_DIR and TARGETS are required")
   endif()
@@ -448,14 +360,11 @@ function(kataglyphis_install_linux_closure)
     _helper_verify
     "${ARG_PRIVATE_DIR}"
     "${ARG_EXTERNAL_LIBRARY_PATH}"
-    ${ARG_IMMUTABLE_HELPERS})
+    ${ARG_IMMUTABLE_HELPERS}
+  )
   list(APPEND ARG_PROTECT ${_helper_protect})
   set(_libdir "${CMAKE_INSTALL_LIBDIR}")
-  file(
-    RELATIVE_PATH
-    _bin_to_lib
-    "/${CMAKE_INSTALL_BINDIR}"
-    "/${_libdir}")
+  file(RELATIVE_PATH _bin_to_lib "/${CMAKE_INSTALL_BINDIR}" "/${_libdir}")
   set(_loader_args "")
   foreach(_target IN LISTS ARG_TARGETS)
     if(NOT TARGET ${_target})
@@ -464,15 +373,9 @@ function(kataglyphis_install_linux_closure)
     get_target_property(_type ${_target} TYPE)
     if(_type STREQUAL "EXECUTABLE")
       string(APPEND _loader_args " \"${CMAKE_INSTALL_BINDIR}/$<TARGET_FILE_NAME:${_target}>\"")
-      set_property(
-        TARGET ${_target}
-        APPEND
-        PROPERTY INSTALL_RPATH "$ORIGIN/${_bin_to_lib}")
+      set_property(TARGET ${_target} APPEND PROPERTY INSTALL_RPATH "$ORIGIN/${_bin_to_lib}")
     else()
-      set_property(
-        TARGET ${_target}
-        APPEND
-        PROPERTY INSTALL_RPATH "$ORIGIN")
+      set_property(TARGET ${_target} APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
     endif()
   endforeach()
 
@@ -484,36 +387,21 @@ function(kataglyphis_install_linux_closure)
   execute_process(
     COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=libstdc++.so.6
     OUTPUT_VARIABLE _stdcxx
-    OUTPUT_STRIP_TRAILING_WHITESPACE)
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
   if(IS_ABSOLUTE "${_stdcxx}" AND EXISTS "${_stdcxx}")
     get_filename_component(_stdcxx_dir "${_stdcxx}" DIRECTORY)
     file(REAL_PATH "${_stdcxx_dir}" _stdcxx_dir)
-    list(
-      APPEND
-      _args
-      --search
-      "${_stdcxx_dir}")
+    list(APPEND _args --search "${_stdcxx_dir}")
   endif()
   foreach(_dir IN LISTS ARG_SEARCH)
-    list(
-      APPEND
-      _args
-      --search
-      "${_dir}")
+    list(APPEND _args --search "${_dir}")
   endforeach()
   foreach(_glob IN LISTS ARG_SYSTEM)
-    list(
-      APPEND
-      _args
-      --system
-      "${_glob}")
+    list(APPEND _args --system "${_glob}")
   endforeach()
   foreach(_glob IN LISTS ARG_PROTECT)
-    list(
-      APPEND
-      _args
-      --protect
-      "${_glob}")
+    list(APPEND _args --protect "${_glob}")
   endforeach()
   set(_argstr "")
   foreach(_arg IN LISTS _args)
@@ -538,103 +426,101 @@ function(kataglyphis_install_linux_closure)
         set(_keep_ort " --keep-ort")
       endif()
       file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/tools")
-      file(WRITE "${_keep_ort_wrapper}"
-           "#!/usr/bin/env bash\nexec bash \"${_KATAGLYPHIS_PATCHELF_KEEP_GLIBC}\"${_keep_ort}${_helper_keep} \"$@\"\n")
       file(
-        CHMOD
-        "${_keep_ort_wrapper}"
-        PERMISSIONS
-        OWNER_READ
-        OWNER_WRITE
-        OWNER_EXECUTE
-        GROUP_READ
-        GROUP_EXECUTE
-        WORLD_READ
-        WORLD_EXECUTE)
-      set(CPACK_APPIMAGE_PATCHELF_EXECUTABLE
-          "${_keep_ort_wrapper}"
-          PARENT_SCOPE)
+        WRITE "${_keep_ort_wrapper}"
+        "#!/usr/bin/env bash\nexec bash \"${_KATAGLYPHIS_PATCHELF_KEEP_GLIBC}\"${_keep_ort}${_helper_keep} \"$@\"\n"
+      )
+      file(
+        CHMOD "${_keep_ort_wrapper}"
+        PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+      )
+      set(CPACK_APPIMAGE_PATCHELF_EXECUTABLE "${_keep_ort_wrapper}" PARENT_SCOPE)
     else()
-      set(CPACK_APPIMAGE_PATCHELF_EXECUTABLE
-          "${_KATAGLYPHIS_PATCHELF_KEEP_GLIBC}"
-          PARENT_SCOPE)
+      set(CPACK_APPIMAGE_PATCHELF_EXECUTABLE "${_KATAGLYPHIS_PATCHELF_KEEP_GLIBC}" PARENT_SCOPE)
     endif()
     # dpkg-shlibdeps reads the bundled glibc as the system's and pins libc6 (<< 2.44); DEBIAN_DEPENDS names the rest.
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS
-        OFF
-        PARENT_SCOPE)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF PARENT_SCOPE)
     if(_loader_args OR NOT ARG_IMMUTABLE_HELPERS)
-      set(_loader_step
-          "execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" ${_loader_flags} \"\${_kg_root}\"
+      set(
+        _loader_step
+        "execute_process(COMMAND bash \"${_KATAGLYPHIS_BUNDLE_LOADER}\" ${_loader_flags} \"\${_kg_root}\"
   \"\${_kg_root}/${_libdir}/${ARG_PRIVATE_DIR}\"${_loader_args} COMMAND_ERROR_IS_FATAL ANY)
-")
+"
+      )
     endif()
   endif()
 
   # Last install rule: it walks the staged tree each CPack generator is about to pack.
   install(
-    CODE "set(_kg_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
+    CODE
+      "set(_kg_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
 ${_helper_code}${_loader_step}execute_process(COMMAND bash \"${_KATAGLYPHIS_ELF_CLOSURE}\" --bundle \"\${_kg_root}\"
   --lib-dir \"\${_kg_root}/${_libdir}/${ARG_PRIVATE_DIR}\"${_argstr} COMMAND_ERROR_IS_FATAL ANY)
-${_helper_verify}")
+${_helper_verify}"
+  )
 endfunction()
 
 macro(kataglyphis_cpack_common)
   set(_kgcpack_flags SHORT_WINDOWS_FILE_NAME)
-  set(_kgcpack_args
-      VENDOR
-      EXECUTABLE
-      LICENSE_FILE
-      README_FILE
-      WELCOME_FILE
-      PACKAGE_ICON
-      NSIS_WELCOME_TITLE
-      NSIS_FINISH_TITLE
-      NSIS_HEADER_IMAGE
-      NSIS_MUI_ICON
-      WIX_UPGRADE_GUID
-      WIX_PRODUCT_ICON
-      WIX_LICENSE_RTF
-      WIX_DEFAULT
-      NSIS_DEFAULT
-      NSIS_SIGN_PFX
-      APPIMAGE_DEFAULT
-      APPIMAGE_DESKTOP_FILE
-      APPIMAGE_ICON_NAME
-      DEBIAN_DEPENDS
-      DEBIAN_SECTION
-      DEBIAN_PRIORITY
-      UNIX_INSTALL_PREFIX)
-  cmake_parse_arguments(
-    KGCPACK
-    "${_kgcpack_flags}"
-    "${_kgcpack_args}"
-    ""
-    ${ARGN})
+  set(
+    _kgcpack_args
+    VENDOR
+    EXECUTABLE
+    LICENSE_FILE
+    README_FILE
+    WELCOME_FILE
+    PACKAGE_ICON
+    NSIS_WELCOME_TITLE
+    NSIS_FINISH_TITLE
+    NSIS_HEADER_IMAGE
+    NSIS_MUI_ICON
+    WIX_UPGRADE_GUID
+    WIX_PRODUCT_ICON
+    WIX_LICENSE_RTF
+    WIX_DEFAULT
+    NSIS_DEFAULT
+    NSIS_SIGN_PFX
+    APPIMAGE_DEFAULT
+    APPIMAGE_DESKTOP_FILE
+    APPIMAGE_ICON_NAME
+    DEBIAN_DEPENDS
+    DEBIAN_SECTION
+    DEBIAN_PRIORITY
+    UNIX_INSTALL_PREFIX
+  )
+  cmake_parse_arguments(KGCPACK "${_kgcpack_flags}" "${_kgcpack_args}" "" ${ARGN})
 
   if(KGCPACK_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "kataglyphis_cpack_common: unexpected argument(s) '${KGCPACK_UNPARSED_ARGUMENTS}'")
   endif()
   if(KGCPACK_KEYWORDS_MISSING_VALUES)
-    message(FATAL_ERROR "kataglyphis_cpack_common: keyword(s) given with no value: "
-                        "'${KGCPACK_KEYWORDS_MISSING_VALUES}'")
+    message(
+      FATAL_ERROR
+      "kataglyphis_cpack_common: keyword(s) given with no value: "
+      "'${KGCPACK_KEYWORDS_MISSING_VALUES}'"
+    )
   endif()
   if(NOT KGCPACK_VENDOR)
-    message(FATAL_ERROR "kataglyphis_cpack_common: VENDOR is required - it becomes CPACK_PACKAGE_VENDOR and the "
-                        "Debian maintainer field.")
+    message(
+      FATAL_ERROR
+      "kataglyphis_cpack_common: VENDOR is required - it becomes CPACK_PACKAGE_VENDOR and the "
+      "Debian maintainer field."
+    )
   endif()
   # Spelled out per group: CMake regex has no bounded repetition, so `{8}` would match literally.
   set(_kgcpack_hex4 "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]")
-  if(NOT
-     KGCPACK_WIX_UPGRADE_GUID
-     MATCHES
-     "^${_kgcpack_hex4}${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}${_kgcpack_hex4}${_kgcpack_hex4}$"
+  if(
+    NOT
+      KGCPACK_WIX_UPGRADE_GUID
+        MATCHES
+        "^${_kgcpack_hex4}${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}-${_kgcpack_hex4}${_kgcpack_hex4}${_kgcpack_hex4}$"
   )
     message(
       FATAL_ERROR
-        "kataglyphis_cpack_common: WIX_UPGRADE_GUID must be a GUID like '01234567-89AB-CDEF-0123-456789ABCDEF'; "
-        "got '${KGCPACK_WIX_UPGRADE_GUID}'. It has no default on purpose: the upgrade code is this product's "
-        "identity, and two products sharing one uninstall each other. Generate it once, then never change it.")
+      "kataglyphis_cpack_common: WIX_UPGRADE_GUID must be a GUID like '01234567-89AB-CDEF-0123-456789ABCDEF'; "
+      "got '${KGCPACK_WIX_UPGRADE_GUID}'. It has no default on purpose: the upgrade code is this product's "
+      "identity, and two products sharing one uninstall each other. Generate it once, then never change it."
+    )
   endif()
   unset(_kgcpack_hex4)
 
@@ -677,8 +563,11 @@ macro(kataglyphis_cpack_common)
   # Catch a missing installer resource at configure time, not at package time on another machine.
   foreach(_kgcpack_resource IN ITEMS LICENSE_FILE README_FILE WELCOME_FILE)
     if(NOT EXISTS "${KGCPACK_${_kgcpack_resource}}")
-      message(FATAL_ERROR "kataglyphis_cpack_common: ${_kgcpack_resource} does not exist: "
-                          "${KGCPACK_${_kgcpack_resource}}")
+      message(
+        FATAL_ERROR
+        "kataglyphis_cpack_common: ${_kgcpack_resource} does not exist: "
+        "${KGCPACK_${_kgcpack_resource}}"
+      )
     endif()
   endforeach()
   unset(_kgcpack_resource)
@@ -692,20 +581,14 @@ macro(kataglyphis_cpack_common)
   unset(_kgcpack_license_text)
   unset(_kgcpack_license_length)
 
-  install(
-    FILES "${KGCPACK_LICENSE_FILE}"
-    DESTINATION "share/licenses/${PROJECT_NAME}"
-    RENAME LICENSE)
+  install(FILES "${KGCPACK_LICENSE_FILE}" DESTINATION "share/licenses/${PROJECT_NAME}" RENAME LICENSE)
 
   # PROJECT_ARCH lets a cross build name its target, not its host.
   if(NOT DEFINED PROJECT_ARCH)
     if(CMAKE_SYSTEM_PROCESSOR)
       set(PROJECT_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
     else()
-      execute_process(
-        COMMAND uname -m
-        OUTPUT_VARIABLE PROJECT_ARCH
-        OUTPUT_STRIP_TRAILING_WHITESPACE)
+      execute_process(COMMAND uname -m OUTPUT_VARIABLE PROJECT_ARCH OUTPUT_STRIP_TRAILING_WHITESPACE)
     endif()
   endif()
   string(TOLOWER "${PROJECT_ARCH}" _kgcpack_arch_lc)
@@ -717,9 +600,7 @@ macro(kataglyphis_cpack_common)
   endif()
 
   # Windows arm64 reinstalls the VC++ runtime without the ARM64EC file, at the module's own destination.
-  if(WIN32
-     AND KATAGLYPHIS_CPACK_ARCH STREQUAL "aarch64"
-     AND NOT CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP)
+  if(WIN32 AND KATAGLYPHIS_CPACK_ARCH STREQUAL "aarch64" AND NOT CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
     include(InstallRequiredSystemLibraries)
     unset(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP)
@@ -735,7 +616,8 @@ macro(kataglyphis_cpack_common)
       install(
         PROGRAMS ${_kgcpack_runtime_libs}
         DESTINATION ${CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION}
-        ${_kgcpack_runtime_component})
+        ${_kgcpack_runtime_component}
+      )
     endif()
     unset(_kgcpack_runtime_libs)
     unset(_kgcpack_runtime_component)
@@ -748,8 +630,9 @@ macro(kataglyphis_cpack_common)
   endif()
 
   set(CPACK_PACKAGE_NAME "${PROJECT_NAME}")
-  set(CPACK_PACKAGE_FILE_NAME
-      "${PROJECT_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${KATAGLYPHIS_CPACK_ARCH}-${CMAKE_BUILD_TYPE}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}"
+  set(
+    CPACK_PACKAGE_FILE_NAME
+    "${PROJECT_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${KATAGLYPHIS_CPACK_ARCH}-${CMAKE_BUILD_TYPE}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}"
   )
   set(CPACK_PACKAGE_VENDOR "${KGCPACK_VENDOR}")
   set(CPACK_RESOURCE_FILE_LICENSE "${KGCPACK_LICENSE_FILE}")
@@ -766,15 +649,9 @@ macro(kataglyphis_cpack_common)
   set(CPACK_THREADS 0)
   set(CPACK_SOURCE_IGNORE_FILES /.git /.*build.*)
 
-  set(CPACK_ENABLE_APPIMAGE
-      ${KGCPACK_APPIMAGE_DEFAULT}
-      CACHE BOOL "Enable AppImage package generation on Linux")
-  set(ENABLE_WIX_PACKAGING
-      ${KGCPACK_WIX_DEFAULT}
-      CACHE BOOL "Enable WiX MSI package generation on Windows")
-  set(ENABLE_NSIS_PACKAGING
-      ${KGCPACK_NSIS_DEFAULT}
-      CACHE BOOL "Enable NSIS setup generation on Windows")
+  set(CPACK_ENABLE_APPIMAGE ${KGCPACK_APPIMAGE_DEFAULT} CACHE BOOL "Enable AppImage package generation on Linux")
+  set(ENABLE_WIX_PACKAGING ${KGCPACK_WIX_DEFAULT} CACHE BOOL "Enable WiX MSI package generation on Windows")
+  set(ENABLE_NSIS_PACKAGING ${KGCPACK_NSIS_DEFAULT} CACHE BOOL "Enable NSIS setup generation on Windows")
 
   if(WIN32)
     kataglyphis_install_package_dlls()
@@ -824,15 +701,19 @@ macro(kataglyphis_cpack_common)
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "${PROJECT_NAME}")
 
     # SetOutPath gives the shortcut bin/ as working dir; keep the four backslashes (NSIS bug, https://gitlab.kitware.com/cmake/community/-/wikis/doc/cpack/Packaging-With-CPack).
-    set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS
-        "
+    set(
+      CPACK_NSIS_EXTRA_INSTALL_COMMANDS
+      "
     SetOutPath \\\"$INSTDIR\\\\bin\\\"
     CreateShortCut \\\"$DESKTOP\\\\${KGCPACK_EXECUTABLE}.lnk\\\" \\\"$INSTDIR\\\\bin\\\\${KGCPACK_EXECUTABLE}.exe\\\" \\\"\\\" \\\"$INSTDIR\\\\bin\\\\${KGCPACK_EXECUTABLE}.exe\\\" 0 SW_SHOWNORMAL \\\"\\\" \\\"${PROJECT_NAME}\\\"
-  ")
-    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS
-        "
+  "
+    )
+    set(
+      CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS
+      "
     Delete \\\"$DESKTOP\\\\${KGCPACK_EXECUTABLE}.lnk\\\"
-  ")
+  "
+    )
 
     if(ENABLE_WIX_PACKAGING)
       set(CPACK_WIX_VERSION 4)
@@ -848,10 +729,7 @@ macro(kataglyphis_cpack_common)
       endif()
 
       if(_kgcpack_generate_license_rtf)
-        set_property(
-          DIRECTORY
-          APPEND
-          PROPERTY CMAKE_CONFIGURE_DEPENDS "${KGCPACK_LICENSE_FILE}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KGCPACK_LICENSE_FILE}")
         kataglyphis_write_license_rtf("${_kgcpack_license_page}" "${KGCPACK_WIX_LICENSE_RTF}")
       elseif(NOT EXISTS "${KGCPACK_WIX_LICENSE_RTF}")
         message(FATAL_ERROR "kataglyphis_cpack_common: WIX_LICENSE_RTF does not exist: ${KGCPACK_WIX_LICENSE_RTF}")
@@ -888,9 +766,10 @@ macro(kataglyphis_cpack_common)
         if(NOT KGCPACK_APPIMAGE_DESKTOP_FILE)
           message(
             FATAL_ERROR
-              "kataglyphis_cpack_common: CPACK_ENABLE_APPIMAGE is ON but APPIMAGE_DESKTOP_FILE was not given. The "
-              "AppImage generator needs the name of the .desktop file this project installs into "
-              "share/applications; without it CPack produces an AppImage no desktop can launch.")
+            "kataglyphis_cpack_common: CPACK_ENABLE_APPIMAGE is ON but APPIMAGE_DESKTOP_FILE was not given. The "
+            "AppImage generator needs the name of the .desktop file this project installs into "
+            "share/applications; without it CPack produces an AppImage no desktop can launch."
+          )
         endif()
 
         # A verified, pinned appimagetool or a failed configure; never restore a warn-and-skip path.
@@ -901,17 +780,17 @@ macro(kataglyphis_cpack_common)
         find_program(KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH NAMES appimagetool)
         if(KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH)
           execute_process(
-            COMMAND "${CMAKE_COMMAND}" -E compare_files "${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH}"
-                    "${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH}"
+            COMMAND
+              "${CMAKE_COMMAND}" -E compare_files "${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH}"
+              "${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH}"
             RESULT_VARIABLE _kgcpack_appimagetool_readable
-            OUTPUT_QUIET ERROR_QUIET)
-          if(NOT
-             _kgcpack_appimagetool_readable
-             EQUAL
-             0)
+            OUTPUT_QUIET
+            ERROR_QUIET
+          )
+          if(NOT _kgcpack_appimagetool_readable EQUAL 0)
             message(
               STATUS
-                "appimagetool at ${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH} is not readable (execute-only); ignoring it so the pinned, checksum-verified one is fetched instead."
+              "appimagetool at ${KATAGLYPHIS_CPACK_APPIMAGETOOL_ON_PATH} is not readable (execute-only); ignoring it so the pinned, checksum-verified one is fetched instead."
             )
             set(_kgcpack_provision_args NO_SYSTEM_SEARCH)
           endif()
@@ -929,22 +808,18 @@ macro(kataglyphis_cpack_common)
           "#!/usr/bin/env sh\nARCH=${KATAGLYPHIS_CPACK_ARCH} APPIMAGE_EXTRACT_AND_RUN=1 \"${_kgcpack_appimagetool}\" \"$@\"\n"
         )
         file(
-          CHMOD
-          "${_kgcpack_wrapper}"
-          PERMISSIONS
-          OWNER_READ
-          OWNER_WRITE
-          OWNER_EXECUTE
-          GROUP_READ
-          GROUP_EXECUTE
-          WORLD_READ
-          WORLD_EXECUTE)
+          CHMOD "${_kgcpack_wrapper}"
+          PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+        )
 
         list(APPEND CPACK_GENERATOR "AppImage")
         set(CPACK_APPIMAGE_TOOL_EXECUTABLE "${_kgcpack_wrapper}")
         # appimagetool 1.9 never reads the runtime the image stages; unnamed, it fetches the moving continuous one.
-        foreach(_kgcpack_runtime "$ENV{HOME}/.local/share/appimagekit/runtime-${CMAKE_HOST_SYSTEM_PROCESSOR}"
-                                 "/etc/skel/.local/share/appimagekit/runtime-${CMAKE_HOST_SYSTEM_PROCESSOR}")
+        foreach(
+          _kgcpack_runtime
+          "$ENV{HOME}/.local/share/appimagekit/runtime-${CMAKE_HOST_SYSTEM_PROCESSOR}"
+          "/etc/skel/.local/share/appimagekit/runtime-${CMAKE_HOST_SYSTEM_PROCESSOR}"
+        )
           if(NOT CPACK_APPIMAGE_RUNTIME_FILE AND EXISTS "${_kgcpack_runtime}")
             set(CPACK_APPIMAGE_RUNTIME_FILE "${_kgcpack_runtime}")
           endif()

@@ -144,7 +144,7 @@ $build = Join-Path $WorkDir 'build'
     "-DCMAKE_CUDA_COMPILER:FILEPATH=$cuda\bin\nvcc.exe" `
     "-DCMAKE_CUDA_ARCHITECTURES=80-real;86-real;89-real;90-real" `
     -DCMAKE_CUDA_STANDARD:STRING=17 `
-    "-DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=/wd4067 -Xcompiler=/Zc:preprocessor --compiler-options /Zc:preprocessor -DCCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING" `
+    "-DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=/Zc:preprocessor --compiler-options /Zc:preprocessor -DCCCL_IGNORE_MSVC_TRADITIONAL_PREPROCESSOR_WARNING" `
     "-DCUDNN_ROOT=$env:CUDNN_ROOT" "-Donnxruntime_CUDNN_HOME=$env:CUDNN_ROOT" `
     "-Donnxruntime_CUDA_HOME=$cuda" `
     2>&1 | Select-Object -Last 8 | ForEach-Object { "$_" }

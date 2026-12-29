@@ -27,7 +27,7 @@ here has gone stale, and `ls` answers faster.
 | Directory | What lives there |
 |---|---|
 | `cmake/` | The shared CMake modules consumers `include()` — sanitizers, static analysers, cache, tests. |
-| `shared/config/` | The canonical `.clang-format`, `.clang-tidy`, `.cmake-format.yaml`, `gcovr.cfg`, `.pre-commit-config.yaml`, plus the sync tool and the manifest that says which of them a consumer takes. `analysis_options.yaml` is the Dart analyzer config, which Dart consumers `include:` by reference instead. [README](../shared/config/README.md) |
+| `shared/config/` | The canonical `.clang-format`, `.clang-tidy`, `.gersemirc`, `gcovr.cfg`, `.pre-commit-config.yaml`, plus the sync tool and the manifest that says which of them a consumer takes. `analysis_options.yaml` is the Dart analyzer config, which Dart consumers `include:` by reference instead. [README](../shared/config/README.md) |
 | `shared/linux/templates/` | Copy-and-edit bash: the `antfrastructure.sh` bootstrap, the `renovate-local.sh` wrapper, the consumer `git-hooks/`. [README](../shared/linux/templates/README.md) |
 | `shared/windows/` | The `Resolve-BuildModule.ps1` bootstrap template and the shared Pester suites consumers run (`Submodule.Pins.Tests.ps1`). [README](../shared/windows/templates/README.md) |
 | `shared/templates/` | The consumer `AGENTS.md` skeleton. [README](../shared/templates/README.md) |
@@ -79,10 +79,9 @@ Three build lanes ([Linux Image Chain](#linux-image-chain)).
   plugins, `gst-ptp-helper`; the contract has fourteen since CON183 on 2026-11-04, and the seven
   WebRTC ones run on an arm64 device since 2026-10-11), the same media/inference surface and the
   same six python wheels. The TVM/IREE **runtime** python packages are cross-built and assembled
-  on this lane (#133).
-- **amd64-only, a short closed list:** classic TensorRT (CUDA/cuDNN are cross-built since #176,
-  2026-09-20), the TVM and IREE **compilers** (target-arch LLVM), LiteRT-LM, the torch app
-  stage. The bundle names each with an `ABSENT-ON-ARM64.txt` / `COMPILER-ABSENT-ON-ARM64.txt`
+  on this lane.
+- **amd64-only, a short closed list:** classic TensorRT (CUDA and cuDNN are cross-built), the TVM and IREE **compilers** (target-arch LLVM), the torch app
+  stage. The bundle names each compiler with a `COMPILER-ABSENT-ON-ARM64.txt`
   marker, so a consumer never has to guess.
 
 > **Never publish the arm64 lane's output with `--platform windows/arm64`.** It is a cross build
@@ -165,7 +164,7 @@ into it, not into a variant:
 | Hailo-10H (HailoRT, `hailortcli`, `hailonet`, TAPPAS, pyhailort: a real module in images built with the `HAILO_PYHAILORT_IPO` switch at its default, which fails the build on a module without `PyInit__pyhailort`; `import hailo_platform` on the image's Python is checked but only warns, proven on 3.14 and amd64 only (the 3.15 pin is not built yet), [`hailo-support.md`](hailo-support.md#pyhailort)) | always | amd64, arm64 (riscv64: no upstream support) |
 | Qualcomm QNN (ORT QNN EP) | only when a QAIRT zip is staged in `linux/qnn-sdk/` at build time ([`qnn-linux.md`](qnn-linux.md)) - **the current release was built without it** | arm64 |
 | NVIDIA CUDA / AMD ROCm | no - `:latest-nvidia` / `:latest-rocm`; published variant platforms are listed above | NVIDIA: amd64 and arm64 (SBSA); ROCm: amd64 |
-| NVIDIA DeepStream 9.1 | no - enabled in NVIDIA builds; arm64 uses the staged [SBSA payload](linux-accelerator-images.md#deepstream-on-arm64-sbsa), with `ENABLE_DEEPSTREAM=false` as the explicit opt-out | amd64, arm64 (SBSA) |
+| NVIDIA DeepStream 9.2 | no - enabled in NVIDIA builds; arm64 uses the staged [SBSA payload](linux-accelerator-images.md#deepstream-on-arm64-sbsa), with `ENABLE_DEEPSTREAM=false` as the explicit opt-out | amd64, arm64 (SBSA) |
 
 **`:latest-nvidia` carries compiled kernels for the compute capabilities `CUDA_ARCHITECTURES`
 names and nothing else** (86, 87, 89 and 120; owner decision 2026-09-23). There is no PTX to fall
@@ -180,10 +179,10 @@ This block is generated from the Dockerfiles and setup scripts by `python3 docs/
 
 | Target | Source-controlled defaults |
 | --- | --- |
-| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.7, GCC 16, CMake 4.5.1, Vulkan SDK 1.4.363.1 |
+| Linux base image | Ubuntu 26.04, LLVM/Clang 23.1.8, GCC 16, CMake 4.5.2, Vulkan SDK 1.4.370.0 |
 | Android layer | Android SDK 17093898, NDK 30.0.16248370, CMake 4.1.2 |
 | Webserver image | Ubuntu 26.04 |
-| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.363.1, GStreamer 1.29.2, CUDA 13.5.0, ONNX Runtime v1.31.1 |
+| Windows build image | Windows Server Core LTSC 2025, Visual Studio Build Tools 18, Vulkan SDK 1.4.370.0, GStreamer 1.29.2, CUDA 13.5.1, ONNX Runtime v1.32.0 |
 <!-- generated:version-snapshot:end -->
 
 ## Tag naming
@@ -324,15 +323,15 @@ assembly in both native and cross flows.
 | GPU acceleration | NVIDIA CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, cuDNN, TensorRT | ✔️ |
 | GPU acceleration | DirectML (Windows, vendor-agnostic — ONNX Runtime + GenAI DML EP) | ✔️ |
 | GPU acceleration | AMD MIGraphX | ✔️ |
-| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan --> | ✔️ |
-| Media | ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
+| GPU acceleration | Vulkan SDK <!-- generated:vulkan -->1.4.370.0<!-- /generated:vulkan --> | ✔️ |
+| Media | ONNX Runtime <!-- generated:onnx -->1.32.0<!-- /generated:onnx --> | ✔️ |
 | Media | GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer -->, OpenCV <!-- generated:opencv -->5.1.0<!-- /generated:opencv -->, LiteRT | ✔️ |
 | Media | libcamera, FFmpeg | ✔️ |
-| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.7<!-- /generated:llvm --> | ✔️ |
-| Language runtime | Python <!-- generated:python -->3.15.2<!-- /generated:python -->, Node.js <!-- generated:node -->26.14.0<!-- /generated:node --> | ✔️ |
+| Compiler | GCC <!-- generated:gcc -->16.2.0<!-- /generated:gcc -->, LLVM/Clang <!-- generated:llvm -->23.1.8<!-- /generated:llvm --> | ✔️ |
+| Language runtime | Python <!-- generated:python -->3.15.3<!-- /generated:python -->, Node.js <!-- generated:node -->26.15.1<!-- /generated:node --> | ✔️ |
 | Android | SDK <!-- generated:android_sdk -->17093898<!-- /generated:android_sdk -->, NDK <!-- generated:android_ndk -->30.0.16248370<!-- /generated:android_ndk --> | ✔️ |
 | Windows | MSVC Build Tools, CUDA <!-- generated:cuda -->13.5<!-- /generated:cuda -->, GStreamer <!-- generated:gstreamer -->1.29.2<!-- /generated:gstreamer --> | ✔️ |
-| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.363.1<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.31.1<!-- /generated:onnx --> | ✔️ |
+| Windows | Vulkan SDK <!-- generated:vulkan -->1.4.370.0<!-- /generated:vulkan -->, ONNX Runtime <!-- generated:onnx -->1.32.0<!-- /generated:onnx --> | ✔️ |
 | Windows-on-ARM | Cross-built **artifact bundle** (`:winarm64` labels a `windows/amd64` image; publishing: [above](#the-architecture-summary-agentsmd-carried)): media + inference measured at runtime parity with amd64 on 2026-08-26 (statically verified only; HEAD carries unvalidated changes since). **CUDA/cuDNN and HailoRT cross-built since 2026-09-20/21 (#176 + Phase 3: arm64 toolkit payload, ORT CUDA EP, GenAI CUDA, OpenCV CUDA modules, TVM CUDA, `libhailort.dll` + `hailortcli`, all 0xAA64; running them needs an arm64 device).** TensorRT ships as the plugin EP in `:winarm64-nvidia`, not yet proved by a chain. Not included: TAPPAS, the pyhailort wheel, the TVM/IREE compilers, LiteRT-LM, the torch app. [Details](windows-cross-builds.md) | ✔️ |
 
 **Legend:** ✔️ completed · 🔶 in progress · ❌ not started

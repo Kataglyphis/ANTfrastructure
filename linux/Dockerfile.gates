@@ -16,11 +16,10 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/gates-src/linux/scripts/01-core/platform.sh,ro \
     --mount=type=bind,source=linux/scripts/lint-secrets.sh,target=/tmp/gates-src/linux/scripts/lint-secrets.sh,ro \
     --mount=type=bind,source=.gitleaks.toml,target=/tmp/gates-src/.gitleaks.toml,ro \
-    --mount=type=bind,source=linux/scripts/lib/cmakelang-py315.py,target=/tmp/gates-src/linux/scripts/lib/cmakelang-py315.py,ro \
     --mount=type=bind,source=quality/pyproject.toml,target=/tmp/gates-src/quality/pyproject.toml,ro \
     --mount=type=bind,source=quality/uv.lock,target=/tmp/gates-src/quality/uv.lock,ro \
-    --mount=type=bind,source=quality/cmake-format/pyproject.toml,target=/tmp/gates-src/quality/cmake-format/pyproject.toml,ro \
-    --mount=type=bind,source=quality/cmake-format/uv.lock,target=/tmp/gates-src/quality/cmake-format/uv.lock,ro \
+    --mount=type=bind,source=quality/gersemi/pyproject.toml,target=/tmp/gates-src/quality/gersemi/pyproject.toml,ro \
+    --mount=type=bind,source=quality/gersemi/uv.lock,target=/tmp/gates-src/quality/gersemi/uv.lock,ro \
     set -eu; \
     bash /tmp/gates-src/install-gates-tools.sh /tmp/gates-src /opt/gates /usr/local/bin; \
     chown -R kataglyphis:kataglyphis /opt/gates
@@ -31,7 +30,7 @@ ENV PATH=/opt/gates/venv/bin:${PATH} \
 USER kataglyphis
 
 LABEL org.opencontainers.image.title="kataglyphis_beschleuniger gates" \
-      org.opencontainers.image.description="The T0/T1 gate tools on :latest-slim: shellcheck, actionlint, hadolint, gitleaks, ruff, ty and cmake-format" \
+      org.opencontainers.image.description="The T0/T1 gate tools on :latest-slim: shellcheck, actionlint, hadolint, gitleaks, ruff, ty and gersemi" \
       org.opencontainers.image.url="https://github.com/Kataglyphis/ANTfrastructure" \
       org.opencontainers.image.source="https://github.com/Kataglyphis/ANTfrastructure" \
       org.opencontainers.image.licenses="MIT"

@@ -41,7 +41,7 @@ _section_lines() {
   local d
   t_case "100 lines, badges included, is the limit and passes"
   d="$(_repo 100)"
-  t_assert_eq 0 "$(t_rc _grade "${d}")" "the rule allows 100 lines"
+  t_assert_rc 0 _grade "${d}"
   t_assert_contains "$(t_out _grade "${d}")" "README.md is 100 lines"
 
   t_case "101 lines fail, and the message names the rule and its page"

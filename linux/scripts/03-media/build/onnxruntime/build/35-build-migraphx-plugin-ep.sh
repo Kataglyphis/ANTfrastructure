@@ -114,7 +114,7 @@ mgxep_fetch_seed() {
   printf '%s' "${work}/seeds/${name}"
 }
 
-# ORT's install ships no CMake package; the EP's find_package(onnxruntime) gets an imported target over the chain's library.
+# The copied ORT prefix has no CMake package; the EP gets an imported target over the chain's library.
 mgxep_ort_prefix() {
   local ort="$1" dir="$2" so inc
   so="$(find "${ort}/lib" -maxdepth 1 -name 'libonnxruntime.so.[0-9]*' -type f | sort -V | tail -n 1)"
@@ -373,7 +373,7 @@ mgxep_compile() {
   )
   append_cmake_cache_linker_args cmake_args || return $?
   info ">>> MIGraphX plugin EP ${MGXEP_COMMIT:0:12}: ${#MGXEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, MIGraphX at ${mgx}"
-  CXXFLAGS="${CXXFLAGS:-} -D__HIP_PLATFORM_AMD__=1" plugin_ep_configure_and_build "${work}" cmake_args MGXEP_DEFINES
+  plugin_ep_configure_and_build "${work}" cmake_args MGXEP_DEFINES
   MGXEP_SO="$(plugin_ep_built_module "${work}/build" libmigraphx-ep.so)"
 }
 

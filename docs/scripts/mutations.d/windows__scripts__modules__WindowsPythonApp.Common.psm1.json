@@ -22,5 +22,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.Msi.Tests.ps1 -ResultFile logs/code-quality/python-msi-any-language.json",
   "why": "installed Python apps are language-neutral, and an MSI of one language does not replace them"
+ },
+ {
+  "id": "python.app-launcher.flet-path-missing",
+  "target": "windows/scripts/modules/WindowsPythonApp.Common.psm1",
+  "find": "        if ($FletClient) { '#define",
+  "replace": "        if ($false) { '#define",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-flet-mutation.json",
+  "why": "without the path in the launcher, flet_desktop downloads a client on the first start"
  }
 ]

@@ -34,7 +34,8 @@ says why each fix has the form it has:
 | Page | Upstreams |
 | --- | --- |
 | [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md) | ONNX Runtime, the trees it fetches (onnx, CUTLASS, KleidiAI, Dawn), its plugin EPs, onnxruntime-genai, llguidance |
-| [upstream-windows-media.md](upstream-windows-media.md) | GStreamer and its meson subprojects, gst-plugins-rs, meson, FFmpeg and its codecs |
+| [upstream-windows-media.md](upstream-windows-media.md) | GStreamer and its meson subprojects, gst-plugins-rs, meson |
+| [upstream-windows-media-ffmpeg.md](upstream-windows-media-ffmpeg.md) | FFmpeg and its codecs |
 | [upstream-windows-litert.md](upstream-windows-litert.md) | LiteRT, LiteRT-LM, the trees their Bazel builds fetch, the generic shims |
 | [upstream-windows-opencv-iree.md](upstream-windows-opencv-iree.md) | OpenCV, opencv_contrib, IREE |
 | [upstream-windows-native.md](upstream-windows-native.md) | TVM, HailoRT, LLVM, MIGraphX and TheRock, PyTorch, llama.cpp, Slang, CPython |
@@ -44,11 +45,10 @@ says why each fix has the form it has:
 
 A fix that is already in upstream's shape comes first.
 
-1. The ready drafts: the GStreamer SSE and mediafoundation gates
-   ([drafts](../windows/upstream/README.md)).
-2. ORT `tunable.h`, once it reproduces on a stock MSVC host ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
-3. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
-4. The issue draft for the Windows container host's lost shutdown notification
+1. The [ready drafts](../windows/upstream/README.md). GStreamer: the SSE and mediafoundation gates.
+   Also distutils and meson, then `RtpBaseDepay2`.
+2. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
+3. The issue draft for the Windows container host's lost shutdown notification
    ([host](upstream-windows-host.md)).
 
 ## Drop on the next bump

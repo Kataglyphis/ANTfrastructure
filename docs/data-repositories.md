@@ -42,6 +42,130 @@ bundle per repository; GitHub serves its old objects until its own garbage colle
 - **The credit travels with the files**: a model's `LICENSE` and `NOTICE` are release files
   that packages ship beside it, and every AssetANT archive carries `ATTRIBUTION.txt`.
 
+## Shared release finalization
+
+`shared/python/release_data_item.py` owns the common release contract for both data repositories.
+Its explicitly loaded `release_data_item_common.py` helper keeps `python3 -I` self-contained.
+It handles immutable data-item tags, not the app-style `v<version>` workflow.
+A local producer still owns its source pins, build, export and reproducible packing.
+The producer also copies the checkout metadata and license texts into its flat artifact.
+The shared finalizer checks those bytes instead of trusting the producer's manifest.
+
+### Run a local check or finalize explicitly
+
+Set `FULL_COMMIT` to the checkout's full commit and `DATA_ITEM_TAG` to its pushed tag.
+This identity check needs no payload and runs before an expensive build:
+
+```bash
+python3 -I third_party/ANTfrastructure/shared/python/release_data_item.py \
+  --kind model --root . --tag "${DATA_ITEM_TAG}" --revision "${FULL_COMMIT}" \
+  --identity-only
+```
+
+Every invocation names one mode. No mode is selected by default, and none publishes implicitly.
+
+| Mode | Payload | GitHub access | Result |
+| --- | --- | --- | --- |
+| `--identity-only` | none | none | Check the tag, metadata, revision syntax and checked-out HEAD. |
+| `--local` | required | none | Check the complete payload and render notes internally. |
+| `--notes-only` | required | none | Print the deterministic notes after every local check. |
+| `--verify-existing` | required | read only | Require an existing release and verify all of it. |
+| `--publish` | required | read and create | Verify an existing release, or create an absent one and verify it. |
+
+`--finalize` aliases `--publish`. Online modes take `--repo OWNER/REPO` or `GH_REPO`.
+They need an authenticated `gh`. Local modes cannot check the remote tag.
+Online modes peel lightweight and annotated tags to the required revision.
+
+Metadata, licenses, contracts and optional license sources come from Git objects at `FULL_COMMIT`.
+Every source must be a regular, non-symlink blob at that revision. HEAD must still equal it.
+Every Git query disables replacement objects. Reads use the exact blob OID returned by `ls-tree`.
+Replace refs therefore cannot substitute metadata or other sources. Dirty or untracked files cannot satisfy a missing source.
+Payload copies made from dirty or replaced files fail instead. Ignored build outputs do not matter.
+
+### Check the exact payload
+
+The tag must match `<name>-v[1-9][0-9]*`. Its item name must be a safe family name.
+The metadata name must match it. An asset's integer `version` must equal `N`, and booleans do not count.
+A detector has no metadata `version`. A GenAI model's integer `release` must equal `N`.
+Any other model `release`, when present, must also be an integer equal to `N`.
+
+| Item | Exact files besides `SHA256SUMS` |
+| --- | --- |
+| Detector | `spec.file`, `upstream.checkpoint.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz` |
+| GenAI | `spec.file`, `<name>.LICENSE`, `<name>.NOTICE`, `<name>.model.json`, `<name>.contract.tar.gz`, `<package>_<release>_all.deb`, `<package>-<release>-x86_64.flatpak`, `<package>-<release>-aarch64.flatpak` |
+| Asset | `<name>.tar.xz`, `<name>.asset.json` |
+
+GenAI package names come from `package.name` and `release`. Its transformed outputs gain no invented metadata hash.
+A detector checkpoint must independently match `upstream.checkpoint.sha256`.
+An asset archive must independently match `asset.json`'s `sha256`.
+Copied metadata, LICENSE and NOTICE files must be byte-identical to the revision blobs.
+
+The payload directory must be flat and nonempty. Every entry must be a safe-named, nonempty, regular, non-symlink file.
+Local and published names share the same ASCII and Win32 rules. Unicode NFKC/casefold collisions fail.
+Raw and NFKC tar forms are independently checked for separators, traversal, trailing dots or spaces, ADS colons,
+controls, top-level identity and reserved devices. The denylist includes `CONIN$`, `CONOUT$`, `CLOCK$`,
+and normalized COM/LPT digits. Raw names remain comparison keys. Parent-path collisions also fail.
+Stable Unicode and safe compatibility names remain valid.
+`SHA256SUMS` splits only on literal LF and rejects every other ASCII control. Rows use strict lowercase hashes.
+It names every other payload file exactly once, with no missing or extra rows.
+The finalizer independently hashes every listed file. Duplicate, malformed and mismatched rows fail.
+
+Every contract file must match its revision blob. The archive also reuses `linux/scripts/verify_package_license.py`
+for its declared project and fixture texts. Asset tars are inspected without extraction.
+They allow only regular files and directories. Traversal, absolute paths, links and special entries fail.
+One `<name>/` top level must contain `ATTRIBUTION.txt` with the metadata's license and attribution credit.
+Revision `assets/<name>/licenses` files must survive as byte-identical `<name>/LICENSES` members, with no extras.
+
+Preparation copies the candidate into a private, read-only immutable snapshot. It reruns every payload check.
+The snapshot's checksums and notes must equal the original candidate's. Only snapshot paths reach creation and comparisons.
+Downloaded releases also pass the full payload layer before their bytes are compared with that snapshot.
+Every payload mode closes its snapshot explicitly before reporting success. Cleanup failure returns nonzero.
+Operation exceptions are preserved, and destructors are only best-effort fallbacks. Tests inject errors at `Prepared.close`.
+
+### Render deterministic notes
+
+Model notes contain the summary, license, LICENSE and NOTICE pointers, and any license obligations.
+Asset notes contain the summary, license, attribution, optional notes and tar extraction pointer.
+Both end with the exact `SHA256SUMS` block inside the established fenced `SHA-256` section.
+The renderer rejects notes over GitHub's 125000-character limit before any online call.
+`--notes-only` renders the same text without GitHub.
+
+### Verify existing releases without repair
+
+Existing releases are read-only. Drafts and every mismatch fail.
+Verification reads all release and asset pages and checks the exact tag and peeled revision.
+It requires a non-draft release, the tag as title, the exact asset-name set and the exact downloaded bytes.
+Those bytes must independently pass every checksum, pin, archive and metadata check.
+Notes may differ only in line endings and trailing newlines.
+There is no upload, clobber, delete, edit or repair path for an existing release.
+
+For an absent publish, initial snapshot revalidation precedes the absence recheck and remote tag peel.
+A final snapshot revalidation immediately precedes creation, without adding another full hash pass.
+The create retains `--verify-tag --target REVISION`, explicit title and notes, and sorted files. It never uses `--clobber`.
+`--verify-tag` proves existence, not an atomic target revision. GitHub has no atomic tag-SHA compare-and-swap.
+A residual tag race remains. Full post-publish verification detects it without repair.
+
+Every create `CalledProcessError` triggers a read-only absence and existence recheck. Anything found gets full verification.
+The error includes both creation and recheck outcomes. Even a complete release after a late error keeps that operation failed.
+A rerun can then verify it cleanly. No automatic retry, replacement or repair occurs.
+
+### Call the reusable workflow
+
+`.github/workflows/release-data-item.yml` accepts only `kind`, `artifact` and `revision` inputs.
+The caller owns building and packing the named flat artifact. It also owns per-item, non-cancelling concurrency.
+The first step fails unless `github.ref_type` is `tag`, before checkout. A branch and tag with one name cannot collide.
+The workflow checks out that revision with submodules and disabled persisted credentials.
+This selects the caller's pinned hub script. It downloads the named artifact and calls `--publish`.
+The finalization step receives `GH_TOKEN`, `GH_REPO` and `github.ref_name`.
+Top-level permissions are empty. Only the finalization job gets `contents: write`.
+The runner, actions and timeout are pinned. The YAML contains no direct release command.
+
+`bash linux/scripts/tests/test-release-data-item.sh` uses disposable fixtures and a fail-closed `gh` shim.
+It covers all three formats, hostile payloads and archives, notes, remote races and the workflow contract.
+Real isolated commands and disposable Git repositories cover dirty sources, symlink blobs and replacement refs.
+It does not build real data items or contact GitHub.
+The adjacent [mutation fragment](scripts/mutations.d/shared__python__release_data_item.py.json) proves the checks can fail.
+
 ## The lock
 
 One line per file, `#` for comments, whitespace-separated:

@@ -109,6 +109,31 @@ t_assert_contains "${_out}" "same ('4.1.1', {})" "an unmoved version drags no ha
 t_assert_contains "${_out}" "raised slproweb's hash list has no sha256 for Win64ARMOpenSSL-4_1_1.exe" "a missing arm64 SHA256 refuses the bump"
 }
 
+bv_case_x265() {
+t_case "X265_VERSION takes x265's newest GitHub release and the SHA256 of its source tarball (offline)"
+_out="$(_bv_offline <<'PY'
+tarball, binary = ({"name": n, "digest": "sha256:" + d * 64} for n, d in (("x265_4.5.tar.gz", "2"), ("x265-4.5-linux-x86_64.tar.gz", "1")))
+latest = {"tag_name": "4.5", "assets": [binary, tarball]}
+bv.http_json = lambda url: latest if "/Multicorewareinc/x265/releases/" in url else {}
+print("report", bv.spec_x265("4.4"))
+bv.WRITE_MODE = True
+print("bump", bv.spec_x265("4.4"), "same", bv.spec_x265("4.5"))
+latest["assets"] = [binary]
+try:
+    print("pinned", bv.spec_x265("4.4"))
+except RuntimeError as e:
+    print("raised", e)
+PY
+)"
+t_assert_contains "${_out}" "report ('4.5', {})" "a report run hashes nothing"
+t_assert_contains "${_out}" "bump ('4.5', {'X265_SHA256': '$(printf '2%.0s' {1..64})'}) same ('4.5', {})" \
+  "--write takes the source tarball's hash, not a binary's, and only for a new version"
+t_assert_contains "${_out}" "raised x265 4.5 publishes no x265_4.5.tar.gz" "a release without the tarball the build fetches refuses"
+# shellcheck disable=SC2016  # the PowerShell variables are literal here
+t_assert_contains "$(<"${REPO}/windows/scripts/build/Build-FfmpegCodecs.ps1")" \
+  '"https://github.com/Multicorewareinc/x265/releases/download/$x265Version/x265_$x265Version.tar.gz"' "the build fetches the tarball that the bump hashed"
+}
+
 bv_case_cxxbridge() {
 t_case "CXXBRIDGE_CMD_VERSION is the cxx that OxidANT locks, and an unclear lock refuses the bump (offline)"
 _out="$(_bv_offline <<'PY'

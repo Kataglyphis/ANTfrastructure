@@ -2,28 +2,29 @@
 
 | | |
 |---|---|
-| Target | `gstreamer/gstreamer` `main` — **GitLab MR**, <https://gitlab.freedesktop.org/gstreamer/gstreamer> (the GitHub repo is a mirror) |
-| Base | `23616d5ccb36`, 2026-09-02 |
-| Patch | [`0001-gst-plugins-base-gate-have_sse-have_sse2-on-cpu_fami.patch`](0001-gst-plugins-base-gate-have_sse-have_sse2-on-cpu_fami.patch) |
-| Gates | none (no CLA, no DCO) |
+| Target | `gstreamer/gstreamer` `main` — **GitLab MR** |
+| Base | `29d877cf757c`, 2026-12-28 |
+| Patch | [`0001-gst-plugins-base-gate-have_sse-have_sse2-on-cpu_fami.patch`](0001-gst-plugins-base-gate-have_sse-have_sse2-on-cpu_fami.patch), a plain diff |
+| Gates | no AI-written text: the owner writes the commit message and the description |
 
-The commit message is the description. Nothing to add.
+Facts for the text:
+
+- `have_sse41` checks `host_machine.cpu_family()`; `have_sse` and `have_sse2` do not.
+- clang-cl accepts `/arch:SSE` and `/arch:SSE2` for aarch64, so both are true there and the x86 resampler is compiled.
+- The error: `xmmintrin.h: error: "This header is only meant to be used on x86 and x64 architecture"`.
 
 ## Checked
 
-- Applies clean at `23616d5ccb36`.
-- Hit and fixed on our aarch64 cross lane (GStreamer 1.29.2, clang-cl 23.1.0).
-  Not rebuilt against `main`.
-- No open MR for it (GitLab API, `have_sse` / `cpu_family sse`, 2026-09-02).
-- The GNU branch is a no-op in practice — `cc.has_argument('-msse')` is already
-  false on aarch64 — but `have_sse41` is guarded in both branches, so this
-  follows suit. Say so if you would rather it only touched the msvc branch.
+`main`'s own block in a small Meson 1.12.1 project, clang-cl 23.1.7, Windows targets:
 
-## Submit
+| Target | `have_sse`, `have_sse2` on `main` | with the diff |
+|---|---|---|
+| aarch64 | true, true | false, false |
+| x86_64 | false, false | false, false |
 
-```sh
-git clone https://gitlab.freedesktop.org/gstreamer/gstreamer
-cd gstreamer && git checkout -b sse-cpu-family-gate
-git am /path/to/0001-*.patch
-git push -o merge_request.create
-```
+- Hit and fixed on our aarch64 cross lane (GStreamer 1.29.2, clang-cl 23.1.0). All of `main` was not built.
+- No open MR for it (GitLab API, `have_sse`).
+- The GNU branch changes nothing in practice: `-msse` already fails on aarch64. It follows `have_sse41`, which has the
+  check in both branches.
+
+After the release that has it: drop the `have_sse` patch (WM4).

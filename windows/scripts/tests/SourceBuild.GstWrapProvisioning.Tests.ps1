@@ -8,9 +8,8 @@
 function script:Invoke-GstWrapFixture {
     param([string]$Wrap = '')
     Invoke-InTestDir -Prefix gstwrap- -Body { param($dir)
-        New-Item -ItemType Directory -Path (Join-Path $dir 'libffi') -Force | Out-Null
         if ($Wrap) { Set-Content -LiteralPath (Join-Path $dir 'doomed.wrap') -Value $Wrap }
-        Invoke-GstWrapProvisioning -SubprojectDir $dir -TempDir $dir -LibffiVersion '0.0' -Logger { param($m) }
+        Invoke-GstWrapProvisioning -SubprojectDir $dir -TempDir $dir -Logger { param($m) }
     }.GetNewClosure()
 }
 
@@ -78,17 +77,16 @@ revision = deadbeef
                 param($dir)
                 $subprojects = Join-Path $dir subprojects
                 $temp = Join-Path $dir temp
-                New-Item -ItemType Directory -Path (Join-Path $subprojects 'libffi'), $temp -Force | Out-Null
+                New-Item -ItemType Directory -Path $subprojects, $temp -Force | Out-Null
                 $wrapPath = Join-Path $subprojects 'doomed.wrap'
                 $wrapContent = "[wrap-git]`ndirectory = doomed`nurl = https://github.com/example/doomed.git`nrevision = deadbeef`n"
                 $writeWrap = { Set-Content -LiteralPath $wrapPath -Value $wrapContent }.GetNewClosure()
                 $provision = {
-                    param($version)
-                    Invoke-MutGstWrapProvisioning -SubprojectDir $subprojects -TempDir $temp -LibffiVersion $version -Logger { param($message) }
+                    Invoke-MutGstWrapProvisioning -SubprojectDir $subprojects -TempDir $temp -Logger { param($message) }
                 }.GetNewClosure()
 
                 & $writeWrap
-                $failures = @(& $provision '0.0')
+                $failures = @(& $provision)
                 $archivePath = Join-Path $temp 'doomed-deadbeef.tar.gz'
                 Assert-Equal 0 $failures.Count
                 Assert-Equal 1 $state.Downloads.Count
@@ -98,21 +96,25 @@ revision = deadbeef
 
                 $state.Extracted = $false
                 & $writeWrap
-                $failures = @(& $provision '0.0')
+                $failures = @(& $provision)
                 Assert-Match 'downloaded but extraction into doomed failed' ($failures -join '|')
                 Assert-True (Test-Path -LiteralPath $wrapPath) 'failed extraction leaves the wrap for diagnosis'
                 Assert-False (Test-Path -LiteralPath $archivePath) 'failed extraction removes its temporary archive'
 
                 Remove-Item -LiteralPath $wrapPath -Force
-                Remove-Item -LiteralPath (Join-Path $subprojects 'libffi') -Recurse -Force
-                $libffiWrap = Join-Path $subprojects 'libffi.wrap'
-                Set-Content -LiteralPath $libffiWrap -Value 'fixture'
-                $state.Extracted = $true
+                & $writeWrap
                 $state.ThrowExtract = $true
-                $failures = @(& $provision '1.2')
-                Assert-Match 'libffi : fixture extraction failed' ($failures -join '|')
-                Assert-False (Test-Path -LiteralPath (Join-Path $temp 'libffi.tar.bz2')) 'the shared lifecycle removes the failed archive'
-                Assert-False (Test-Path -LiteralPath $libffiWrap) 'the libffi caller drops its wrap file after failure'
+                $failures = @(& $provision)
+                Assert-Match 'doomed.wrap : fixture extraction failed' ($failures -join '|')
+                Assert-False (Test-Path -LiteralPath $archivePath) 'the shared lifecycle removes the failed archive'
+
+                Remove-Item -LiteralPath $wrapPath -Force
+                $hashedWrap = Join-Path $subprojects 'libffi.wrap'
+                Set-Content -LiteralPath $hashedWrap -Value "[wrap-file]`ndirectory = libffi`nsource_url = https://example.invalid/libffi.tar.bz2`nsource_hash = 00`n"
+                $state.Downloads.Clear()
+                Assert-Equal 0 @(& $provision).Count
+                Assert-Equal 0 $state.Downloads.Count 'meson fetches a wrap-file itself and checks its hash'
+                Assert-True (Test-Path -LiteralPath $hashedWrap) 'the hashed wrap stays for meson'
             }
         }
     }

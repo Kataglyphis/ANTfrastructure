@@ -80,6 +80,8 @@ The README rule puts the CI lanes' badges at the top of a root README
 
 - A file under `.github/workflows/` (`*.yml` or `*.yaml`) without a badge in `README.md` fails.
 - A badge naming a workflow file that does not exist fails.
+- A README with a [generated block](#readme-badge-table-readme_badge_tablepy) shows the family's set instead: the block must be
+  the generator's, and a workflow outside the set needs no badge.
 
 A badge is a link or image whose URL holds `actions/workflows/<file>/badge.svg`, GitHub's own, or
 `img.shields.io/github/actions/workflow/status/<owner>/<repo>/<file>`, with or without a query.
@@ -124,54 +126,51 @@ python3 third_party/ANTfrastructure/linux/scripts/readme_badge_table.py --root .
 - `--check` exits 1 and prints the diff when the block differs from what `--write` writes.
 - With neither, it prints the block.
 
-The groups are Build, Release, Quality, Security, Tools and Community, in that order; an empty one has
-no row. A workflow badge links the workflow page and shows shields.io's status with
-`branch`, `label` and `style=flat-square`. `workflow_call`-only workflows and the rows of
-`readme-badges.allow` get none.
+Every repository shows one set, with the same labels in the same order. `CORE` and `PLATFORMS` in the
+script are that set. A badge appears when the repository has the workflow, so a missing badge is a
+missing workflow:
 
-The group: `RULES` in the script is one ordered table of patterns. The first match wins, tried on the
-workflow's `name:` and then on its file name, and anything unmatched is Tools:
-
-| Words | Group |
+| Row | Badges |
 | --- | --- |
-| on request, release: at the head of the name, anywhere in the file name | Release |
-| security, audit, codeql, dependency, renovate | Security |
-| lint, pins, code quality, mutation, static, format, powershell, quality | Quality |
-| Linux x64, Linux arm64, Linux, Windows x64, Windows arm64, Windows, macOS, build, test, lane | Build |
+| Build | Build, Nightly, Docs, All workflows |
+| Platforms | Linux x64, Linux arm64, Linux riscv64, Windows x64, Windows arm64, Android, Web, Linux GPU, Windows GPU |
+| Release | Latest release, Release |
+| Quality | Lint gates, Code quality, Python static, PowerShell, Submodule pins |
+| Security | Security audit, CodeQL, Renovate |
+| Community | Top language, YouTube, X, Donate |
 
-A group lists its badges in the table's order, then by file name, so Linux x64 precedes Linux arm64.
-A workflow whose group an override sets ranks by the first rule its label, then its name, matches,
-of any group, so `Linux x64` moved into Build sorts with the Linux lanes. Matching none, it goes last.
+The file name decides, never the workflow's `name:`. `Build` is `linux-x64.yml`, else `check.yml`, else
+`web.yml`: the first one that runs by itself. Every other workflow is behind `All workflows`, which
+links the Actions page. To badge another workflow, add it to `CORE`, for every repository.
 
-The label of a workflow that the hub prescribes stands in the script's `LABELS`. Any other label is the
-name without a `· build + test` suffix (`Linux x64`). In Build a platform head is the
-label (`Windows arm64 · test + wheels` is `Windows arm64`). Elsewhere, after a platform head it is the
-rest (`Linux x64 · mutation gates` is `Mutation gates`), otherwise the head (`Release · every lane` is
-`Release`). A workflow without a name takes its file name.
+A status badge counts only the runs that speak for the default branch:
+
+- pushed on it: `branch` and `event=push`. A pull request from `develop` to `main` has `develop` as its
+  head, so without the event its cancelled runs turned the badge red.
+- scheduled: `branch` alone.
+- pushed only on `main`, as a release is: `branch=main` and `event=push`; only as a tag: `event=push`.
+- anything else runs by hand or inside another workflow, and has no badge.
+
+A platform lane runs inside `nightly.yml`, so a status of its own would be the last manual run's.
+Its badge names the platform and links the workflow; Nightly has the result.
 
 The branch is `--branch`, the override file's `branch`, `origin/HEAD`, then `develop`. A CI clone
 has no `origin/HEAD`, so a repository whose default is not `develop` sets `branch` in the override
-file. A workflow whose `push` names only `main`, and that has no pull-request trigger, reports `main`.
-The repository is `--repo`, the override file's `repo`, the `origin` URL, then `GITHUB_REPOSITORY`.
+file. The repository is `--repo`, the override file's `repo`, the `origin` URL, then `GITHUB_REPOSITORY`.
 
-The override file `.github/readme-badges.json` is optional:
+The override file `.github/readme-badges.json` is optional, and cannot rename or add a badge:
 
 ```json
 {
- "workflows": {"fuzz.yml": {"label": "Fuzzing", "group": "Quality", "branch": "main"}},
- "extra": [{"path": "github-code-scanning/codeql", "label": "CodeQL"}],
- "endpoints": [{"url": "https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json", "label": "Web", "group": "Release", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}],
+ "endpoints": [{"url": "https://raw.githubusercontent.com/o/r/gh-pages/badges/web.json", "label": "Web", "link": "https://github.com/o/r/actions/workflows/on-request.yml"}],
  "community": false
 }
 ```
 
-An `endpoints` entry is a shields.io endpoint badge for a JSON file the repository publishes. Use it for
-results that are not a workflow's, such as a lane that runs on request. The file has shields' schema:
-`schemaVersion`, `label`, `message`, `color`. `url` must be `https://`. `label` is the alt text. `link`
-defaults to the file. `group` and `branch` work as for `extra`.
-
-`extra` badges GitHub's dynamic workflows, which have no file; they carry no `branch` unless one is
-given. An override for a workflow without a badge, an unknown key, or the group Community exits 2.
+An `endpoints` entry replaces a platform's badge by that lane's own result: a shields.io endpoint badge
+for a JSON file the repository publishes. The file has shields' schema: `schemaVersion`, `label`,
+`message`, `color`. `url` must be `https://`, `label` a platform's. `link` defaults to the file. An
+unknown key exits 2.
 
 The Community row is the family's: `shared/config/readme-community.json` holds the top-language
 badge of `{owner}/{repo}` and the YouTube, X and PayPal links. `"community": false` drops it.
@@ -180,8 +179,8 @@ The `readme-badges` gate grades the block: when `readme-badges.allow` exists and
 start marker, a block that differs from `--check`'s, or that cannot be generated, fails.
 
 `tests/test-readme-badge-table.sh` drives fixture repos; `-k <section>` picks one group. The
-`lint-gates.readme-badges-table-*` mutations prove the grouping, the labels, the branch rules, the
-overrides, the extras, the order, `--check`, the markers and the gate.
+`lint-gates.readme-badges-table-*` mutations prove the set, the runs that count, the platforms, the
+override file, `--check`, the markers and the gate.
 
 ## AGENTS drift (`agents-drift`)
 

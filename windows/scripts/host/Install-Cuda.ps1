@@ -83,6 +83,22 @@ function Install-CudaWindowsArm64Redist {
     Write-Host ("arm64 CUDA payload staged into {0} (lib\arm64, bin\arm64)" -f $CudaRoot)
 }
 
+# Fatal here: a missing header would fail downstream CUDA builds hours later.
+function Assert-CudaHeaders {
+    param([Parameter(Mandatory)][string]$IncludeDir)
+    $missing = 'cccl\cub\cub.cuh', 'nv\target', 'crt\host_config.h' | Where-Object { -not (Test-Path -LiteralPath "$IncludeDir\$_") }
+    if ($missing) { throw "The CUDA installer did not deliver $($missing -join ', ') under $IncludeDir" }
+    Write-Host 'CUDA headers verified present (CCCL, nv/target, crt/host_config.h).'
+}
+
+# Both platforms name the CUDA major alone; bump_images.py refuses a manifest that says otherwise.
+function Get-CudnnRedistUrl {
+    param([Parameter(Mandatory)][string]$TargetArch, [Parameter(Mandatory)][string]$CudnnVersion, [Parameter(Mandatory)][string]$CudaVersion)
+    $platform = if ($TargetArch -eq 'amd64') { 'windows-x86_64' } else { 'windows-arm64' }
+    $cudaMajor = $CudaVersion -replace '[^0-9].*', ''
+    return 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $platform, $CudnnVersion, $cudaMajor
+}
+
 function Assert-CudnnInstallation {
     param([Parameter(Mandatory)][string]$Root)
     Write-Host 'Verifying cuDNN installation...'
@@ -166,45 +182,7 @@ Write-Host "Set CUDA_ROOT to: $effectiveCudaRoot"
 Get-ChildItem -Path "$effectiveCudaRoot\bin" -ErrorAction SilentlyContinue | Select-Object -First 10 | ForEach-Object { Write-Host "  CUDA bin: $_" }
 
 $cudaIncludeDir = "$effectiveCudaRoot\include"
-$ccclDir = Join-Path $cudaIncludeDir 'cccl'
-if (Test-Path (Join-Path $ccclDir 'cub\cub.cuh')) {
-    Write-Host 'CCCL headers verified present (cub/cub.cuh found).'
-} else {
-    # Fatal: CCCL is why NVIDIA's installer is used at all.
-    throw "CCCL cub/cub.cuh not found under $ccclDir -- the full CUDA installer did not deliver CCCL; downstream CUB/Thrust builds would fail hours later."
-}
-
-# A host-only stub only when the installer's nv/target.h is missing entirely.
-$nvDir = Join-Path $cudaIncludeDir 'nv'
-if (-not (Test-Path $nvDir)) { New-Item -Path $nvDir -ItemType Directory -Force | Out-Null }
-$nvTargetLines = @(
-    '#pragma once',
-    '#define NV_IS_DEVICE 0',
-    '#define NV_IS_HOST 1',
-    '#define NV_IF_ELSE_TARGET(cond,t,f) f',
-    '#define NV_IF_TARGET(arch, ...) _NV_IF_TARGET_HOST(__VA_ARGS__)',
-    '#define _NV_IF_TARGET_HOST(device, ...) __VA_ARGS__',
-    '#define NV_PROVIDES_SM_70 0',
-    '#define NV_PROVIDES_SM_80 0',
-    '#define NV_PROVIDES_SM_90 0',
-    '#define NV_PROVIDES_SM_61 0'
-)
-foreach ($targetFile in @((Join-Path $nvDir 'target.h'), (Join-Path $nvDir 'target'))) {
-    if (-not (Test-Path $targetFile)) {
-        Set-Content -Path $targetFile -Value $nvTargetLines -Encoding ASCII
-        Write-Host "Created stub: $targetFile (host-only fallback)"
-    } else {
-        Write-Host "Using installer-provided: $targetFile"
-    }
-}
-
-# CRT stubs (only if missing -- full installer should have them)
-if (-not (Test-Path (Join-Path $cudaIncludeDir 'crt\host_config.h'))) {
-    $crtDir = Join-Path $cudaIncludeDir 'crt'
-    if (-not (Test-Path $crtDir)) { New-Item -Path $crtDir -ItemType Directory -Force | Out-Null }
-    Set-Content -Path (Join-Path $crtDir 'host_config.h') -Value '#pragma once' -Encoding ASCII
-    Write-Host 'Created stub: crt/host_config.h'
-}
+Assert-CudaHeaders -IncludeDir $cudaIncludeDir
 
 if ($TargetArch -ne 'amd64') {
     if ($TargetArch -ne 'arm64') { throw "Install-Cuda: no CUDA payload mapping for -TargetArch $TargetArch (amd64 and arm64 only)" }
@@ -213,17 +191,8 @@ if ($TargetArch -ne 'amd64') {
 }
 
 Write-Host ('Downloading cuDNN {0}...' -f $CudnnVersion)
-$cudaMajorVersion = $CudaVersionMajorMinor -replace '[^0-9].*', ''
-# Redist names differ per arch: x64 says _cuda13, arm64 _cuda13.4.
-if ($TargetArch -eq 'amd64') {
-    $cudnnPlatform = 'windows-x86_64'
-    $cudnnUrl = 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $cudnnPlatform, $CudnnVersion, $cudaMajorVersion
-    $cudnnShaKey = 'CUDNN_ZIP_SHA256'
-} else {
-    $cudnnPlatform = 'windows-arm64'
-    $cudnnUrl = 'https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/{0}/cudnn-{0}-{1}_cuda{2}-archive.zip' -f $cudnnPlatform, $CudnnVersion, $CudaVersionMajorMinor
-    $cudnnShaKey = 'CUDNN_WINDOWS_ARM64_ZIP_SHA256'
-}
+$cudnnUrl = Get-CudnnRedistUrl -TargetArch $TargetArch -CudnnVersion $CudnnVersion -CudaVersion $CudaVersionMajorMinor
+$cudnnShaKey = if ($TargetArch -eq 'amd64') { 'CUDNN_ZIP_SHA256' } else { 'CUDNN_WINDOWS_ARM64_ZIP_SHA256' }
 Write-Host ('Download URL: {0}' -f $cudnnUrl)
 $cudnnArchive = Join-Path $TempDir 'cudnn.zip'
 $cudnnExtracted = Join-Path $TempDir 'cudnn_extracted'

@@ -42,13 +42,10 @@ below are the 2026-08-31 measurements and were not re-extracted.
 | QNN | EP ON in **onnxruntime only** (see #154); QAIRT 2.44.0 `aarch64-windows-msvc` runtime COPIED beside all five installs, but only ORT loads it | off (x64 CPU backend is pointless) |
 | wall clock | ~40 min (media+final) | 2 h 18 min |
 
-**Exactly three components are ABSENT on arm64**, each marked in the bundle by an
-`ABSENT-ON-ARM64.txt` (LiteRT-LM, the default name) or a `COMPILER-ABSENT-ON-ARM64.txt`
-(the two compilers, which pass `-FileName` explicitly) — the manifest globs both
-families. Call sites, each a `Write-AbsentOnCrossMarker` call: `Build-TvmFromSource.ps1`,
-`Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`: the **TVM compiler**, the **IREE
-compiler** (both need an LLVM cross-built for aarch64-windows) and **LiteRT-LM** (Bazel + an x86_64
-prebuilt `.lib`; a CMake port exists upstream — #133(d)). Their *python packages* DO now ship
+**Exactly two components are ABSENT on arm64**, each marked in the bundle by a
+`COMPILER-ABSENT-ON-ARM64.txt`. Call sites, each a `Write-AbsentOnCrossMarker` call: `Build-TvmFromSource.ps1`,
+`Build-IreeFromSource.ps1`: the **TVM compiler** and the **IREE
+compiler** (both need an LLVM cross-built for aarch64-windows). Their *python packages* DO now ship
 (`apache_tvm`, `apache_tvm_ffi`, `iree.runtime` — closed by #133). Also excluded by owner decision
 or construction: the **torch app stage** (`uv sync` must
 execute the target interpreter). **CUDA is no longer excluded by upstream facts:**
@@ -168,14 +165,8 @@ this repo's former cp314 pin).
   clone and submodules (262 s in bk-20261011-233025), the LiteRT sources (88 s, 244 s), the
   IREE clone (~218 s), the aarch64 rust-std, the crates.io index for gst-plugins-rs, CPython's
   PCbuild externals (the toolchain layer deletes them, and arm64 builds the target CPython
-  twice per chain) and 32 wheels the uv cache mount still downloaded for torch. **The three
-  unpinned fetches are pinned in source (2026-10-12):** `Build-LitertLmBazel.ps1` took bazelisk
-  from `releases/latest`, fell back to Adoptium's `latest/21/ga` JDK and installed `git-lfs`
-  through scoop, none SHA-checked. `Get-PinnedTool` now fetches bazelisk v1.29.0, Temurin
-  21.0.5+11 and git-lfs v3.8.0 by their `versions.env` pins (`BAZELISK_WINDOWS_*`,
-  `TEMURIN_JDK_WINDOWS_*`, `GIT_LFS_WINDOWS_*`) into the tool cache, refuses any other bytes and
-  re-fetches a corrupt cache entry. bazelisk itself gave way to the pinned bazel binary
-  (`LITERT_LM_BAZEL_WINDOWS_*`, the clone's `.bazelversion`) on 2026-10-13 (CON92). **Still open:** serve pinned source archives from a cache
+  twice per chain) and 32 wheels the uv cache mount still downloaded for torch.
+  **Still open:** serve pinned source archives from a cache
   mount keyed by commit, bake the aarch64 rust-std into the toolchain image, and build the
   target CPython once and keep its externals. Rides the next full chain.
 - **#177 — the image history named the build host's endpoints. DONE in source 2026-10-20**
@@ -344,13 +335,11 @@ this repo's former cp314 pin).
   keeps its structured `log`, Write-BuildLog stays host-driver territory;
   enforcement is review, not a cache-busting mass edit.
 - **Do not re-propose QNN in LiteRT-LM** (#156, 2026-08-31). It is declined, not
-  deferred. QNN only pays on arm64, where LiteRT-LM does not build (no windows_arm64
-  Bazel config, no prebuilts, `build:windows --copt=/arch:AVX2` on every Windows
-  compile, cpuinfo's `[restrict static 1]` under clang-cl). On x64 it is worse than
+  deferred. On x64 it is
   pointless: **QAIRT ships no `QnnHtpV*Stub.dll` for `x86_64-windows-msvc`**, so there
   is no path to a Hexagon DSP at all. `litert_lm_main` also parses
   `--litert_dispatch_lib_dir` and never reads it, and the NPU models are EAP-gated.
-  Re-open only if upstream ships a windows-arm64 target.
+  The arm64 build exists since 0.21.0, so its half of the decision is open again.
 - **Do not re-propose #147's declines** (#148, 2026-08-31). Each was considered and
   refused with a reason: deleting `Get-LlvmMasmCmakeArg` or narrowing the
   `WindowsSourceBuild.Common` re-exports (the modules are external-consumer API — a
@@ -360,8 +349,6 @@ this repo's former cp314 pin).
   `Export-LitertLmBridge.ps1` (dot-sourced — it leaks, or is a no-op); moving
   `Export-`/`Import-BuildHandoff` off the hot facade (they are the #149 rollback
   payload). Full reasoning in the 2026-08-31 archive § Backlog wave.
-- **GES `_commit` retry is DORMANT INSURANCE** (#77): re-open only if its
-  retry marker reappears in a gstreamer build.
 - **Restore `disk,webdav` only after WCOW cache mounts are PROVEN** (#99
   re-verification recipe in the archive; also listed under Pending).
 

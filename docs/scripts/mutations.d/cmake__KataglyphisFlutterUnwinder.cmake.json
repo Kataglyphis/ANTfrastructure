@@ -26,8 +26,8 @@
  {
   "id": "flutter.unwinder-cmake-linux-only",
   "target": "cmake/KataglyphisFlutterUnwinder.cmake",
-  "find": "     \"Linux\")\n    return()\n",
-  "replace": "     \"Linux\")\n",
+  "find": " STREQUAL \"Linux\")\n    return()\n",
+  "replace": " STREQUAL \"Linux\")\n",
   "test": "bash linux/scripts/tests/test-cmake-flutter-unwinder.sh",
   "why": "a Windows or macOS runner has no libgcc_s and must keep its link line"
  }

@@ -18,7 +18,9 @@
     list refuses every skip. A failing test is counted, not thrown, so the verdict line always prints; a missing
     binary or a summary that cannot be read is an error. debug_crt (optional) names the arch of a /MDd suite: the
     runner's own debug CRT and ucrtbased.dll for that arch go first on PATH while that entry runs, and every
-    distinct arch is resolved before the first test, so a runner without them fails up front.
+    distinct arch is resolved before the first test, so a runner without them fails up front. rerun_on_fault (optional)
+    lists modules that are not ours, such as d3d10warp.dll: a binary that crashes inside one of them, by WER's
+    record, runs once more with a warning. A second crash, or one in any other module, is an error.
 .PARAMETER AssertVerdict
     After the counts line, throw when a test failed or none passed, as WindowsTesting.Common's Assert-StagedTestVerdict does.
 .PARAMETER DebugCrtResolver
@@ -198,6 +200,30 @@ function Get-StagedEntryPath([object]$Entry, [hashtable]$CrtSet, [string]$Path) 
     return "$($CrtSet["$($arch.Value)"])$([IO.Path]::PathSeparator)$Path"
 }
 
+# One run of -Exe from its own directory, where its DLLs were staged, under -Path: its lines, exit code and, for a crash, WER's record.
+function Invoke-StagedBinary([string]$Exe, [string]$Path, [string[]]$TestArgs) {
+    $started = Get-Date
+    $runnerPath = $env:PATH
+    $env:PATH = $Path
+    Push-Location (Split-Path -Parent $Exe)
+    try {
+        $printed = @(& $Exe @TestArgs 2>&1 | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $env:PATH = $runnerPath
+    }
+    $printed | ForEach-Object { Write-Host $_ }
+    $crash = if ($code -lt 0) { Get-StagedCrashReport -ExeName (Split-Path -Leaf $Exe) -Since $started }
+    return @{ Lines = $printed; Code = $code; Crash = $crash }
+}
+
+# Whether -Crash names a module on the entry's rerun_on_fault list: a fault in someone else's driver, worth one more run.
+function Test-StagedForeignFault([object]$Entry, [string]$Crash) {
+    if (-not $Entry.PSObject.Properties['rerun_on_fault'] -or $Crash -notmatch 'faulting module (\S+) at offset') { return $false }
+    return @($Entry.rerun_on_fault) -contains $Matches[1]
+}
+
 $root = Split-Path -Parent (Resolve-Path -LiteralPath $Manifest).ProviderPath
 $entries = @(Get-Content -LiteralPath $Manifest -Raw | ConvertFrom-Json)
 if ($entries.Count -eq 0) { throw "$Manifest lists no tests" }
@@ -209,25 +235,18 @@ foreach ($entry in $entries) {
     Assert-StagedSkipListKind $entry
     $testArgs = @(if ($entry.PSObject.Properties['args']) { $entry.args })
     Write-Host "== $($entry.exe) $($testArgs -join ' ')"
-    $started = Get-Date
-    $runnerPath = $env:PATH
-    $env:PATH = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $runnerPath
-    # Each binary runs from its own directory, where its DLLs were staged.
-    Push-Location (Split-Path -Parent $exe)
-    try {
-        $lines = @(& $exe @testArgs 2>&1 | ForEach-Object { "$_" })
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-        $env:PATH = $runnerPath
+    $entryPath = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $env:PATH
+    $run = Invoke-StagedBinary -Exe $exe -Path $entryPath -TestArgs $testArgs
+    if (Test-StagedForeignFault -Entry $entry -Crash $run.Crash) {
+        Write-Host "::warning::$($entry.exe) crashed in a driver and runs once more; exit $(Format-StagedExitCode $run.Code); $($run.Crash)"
+        $run = Invoke-StagedBinary -Exe $exe -Path $entryPath -TestArgs $testArgs
     }
-    $lines | ForEach-Object { Write-Host $_ }
+    $lines, $code = $run.Lines, $run.Code
     try {
         $counts = Get-StagedTestCount -Kind $entry.kind -Lines $lines -ExitCode $code
     } catch {
         # A binary that died before its summary: the exit code and WER are all that name the crash.
-        $crash = if ($code -lt 0) { Get-StagedCrashReport -ExeName (Split-Path -Leaf $exe) -Since $started }
-        throw "$($entry.exe): $($_.Exception.Message); exit $(Format-StagedExitCode $code)$(if ($crash) { "; $crash" })"
+        throw "$($entry.exe): $($_.Exception.Message); exit $(Format-StagedExitCode $code)$(if ($run.Crash) { "; $($run.Crash)" })"
     }
     Update-StagedSkipCount -Entry $entry -Lines $lines -Counts $counts
     if ($entry.PSObject.Properties['skip_pattern']) {

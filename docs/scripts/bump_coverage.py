@@ -54,6 +54,7 @@ STANDALONE: dict[str, str] = {
     "ORT_OPENVINO_EP_VERSION": "the plugin's tag, coupled to OPENVINO_VERSION and the chain ORT",
     "ORT_SPACEMIT_EP_COMMIT": "the commit measured on a K3, moved with its kernels, compiler and spacemit-ep-deps.txt",
     "INTEL_NPU_DRIVER_VERSION": "the release asset name carries a build id no feed reports",
+    "ANTHOLOGY_COMMIT": "ANThology's develop, moved with the two Flet client locks",
     "LLAMA_CPP_SPACEMIT_COMMIT": "upstream's master, moved with the three patches on top of it",
     "ESP_WHO_COMMIT": "ESP-WHO tags no releases; the owner picks the commit",
 }

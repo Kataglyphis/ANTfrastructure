@@ -1,10 +1,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/ProfileGuidedOptimization.cmake")
 
 function(myproject_enable_coverage project_name)
-  if(NOT
-     CMAKE_BUILD_TYPE
-     STREQUAL
-     "Release")
+  if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
       message(" -- ** Enabling coverage reporting**")
       target_compile_options(${project_name} INTERFACE --coverage -O0 -g)
@@ -17,18 +14,15 @@ function(myproject_enable_coverage project_name)
         kataglyphis_link_clang_profile_runtime(${project_name} "Coverage")
       else()
         target_compile_options(${project_name} INTERFACE -fprofile-instr-generate -fcoverage-mapping)
-        target_link_options(
-          ${project_name}
-          INTERFACE
-          -fprofile-instr-generate
-          -fcoverage-mapping)
+        target_link_options(${project_name} INTERFACE -fprofile-instr-generate -fcoverage-mapping)
       endif()
     else()
       message(
         FATAL_ERROR
-          "Coverage was requested (myproject_ENABLE_COVERAGE=ON) but is not supported for compiler "
-          "'${CMAKE_CXX_COMPILER_ID}' on this platform. Configure with "
-          "-Dmyproject_ENABLE_COVERAGE=OFF to turn coverage off.")
+        "Coverage was requested (myproject_ENABLE_COVERAGE=ON) but is not supported for compiler "
+        "'${CMAKE_CXX_COMPILER_ID}' on this platform. Configure with "
+        "-Dmyproject_ENABLE_COVERAGE=OFF to turn coverage off."
+      )
     endif()
   else()
     message("We do not enable coverage on release builds.")

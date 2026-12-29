@@ -52,7 +52,7 @@ if (-not $Write) { $Check = $true }
 $canonicalDir = $PSScriptRoot
 $registryPath = Join-Path $canonicalDir 'shared-assets.manifest'
 $hubRoot = (Resolve-Path -LiteralPath (Join-Path $canonicalDir '..' '..')).Path
-$legacyNames = @('.clang-format', '.clang-tidy', '.cmake-format.yaml', 'gcovr.cfg', '.pre-commit-config.yaml')
+$legacyNames = @('.clang-format', '.clang-tidy', 'gcovr.cfg', '.pre-commit-config.yaml')
 
 function Read-ManifestRow {
   <# Data rows only: '#' comments and blank lines dropped, fields trimmed. #>

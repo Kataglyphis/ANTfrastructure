@@ -1,0 +1,74 @@
+[
+ {
+  "id": "release.data-item-remote-revision",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "if actual != revision:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_github.py GitHubTest.test_draft_wrong_identity_and_wrong_revision_fail_without_writes",
+  "why": "The peeled remote tag must identify the caller's full revision."
+ },
+ {
+  "id": "release.data-item-license-directory-link",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "if kind != \"blob\" or mode not in REGULAR_MODES:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_symlink_blobs_fail_even_when_worktree_files_are_regular",
+  "why": "Symlink and special Git blobs cannot stand in for regular revision sources."
+ },
+ {
+  "id": "release.data-item-revision-bytes",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    return _git(root, [\"cat-file\", \"blob\", entry.oid])",
+  "replace": "    return (root / entry.path).read_bytes()",
+  "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_dirty_metadata_and_license_sources_cannot_change_revision_bytes",
+  "why": "Dirty worktree bytes must never replace objects from the requested revision."
+ },
+ {
+  "id": "release.data-item-win32-trailing",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    if component != component.rstrip(\" .\"):",
+  "replace": "    if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_win32_archive_components_are_rejected_without_extraction",
+  "why": "Every archive component must reject trailing dots and spaces."
+ },
+ {
+  "id": "release.data-item-win32-reserved",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    if device in RESERVED_DEVICES:",
+  "replace": "    if False:",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_win32_archive_components_are_rejected_without_extraction",
+  "why": "Win32 device names and their extensions must remain forbidden."
+ },
+ {
+  "id": "release.data-item-unicode-normalization",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    return unicodedata.normalize(\"NFKC\", value)",
+  "replace": "    return value",
+  "test": "python3 shared/python/tests/test_release_data_item_payload.py AssetArchiveTest.test_normalized_archive_paths_are_validated_in_both_forms AssetArchiveTest.test_unicode_normalization_and_casefold_archive_collisions_are_rejected AssetArchiveTest.test_stable_and_safe_compatibility_unicode_names_are_allowed",
+  "why": "Raw and NFKC forms need independent safety checks without banning stable Unicode names."
+ },
+ {
+  "id": "release.data-item-git-no-replace",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    command = [\"git\", \"--no-replace-objects\", \"-C\", str(root), *arguments]",
+  "replace": "    command = [\"git\", \"-C\", str(root), *arguments]",
+  "test": "python3 shared/python/tests/test_release_data_item.py RevisionBindingTest.test_replace_refs_cannot_change_revision_or_publish_dirty_payload",
+  "why": "Replacement refs must not alter any Git object read for a release."
+ },
+ {
+  "id": "release.data-item-exact-blob-oid",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    return _git(root, [\"cat-file\", \"blob\", entry.oid])",
+  "replace": "    return _git(root, [\"cat-file\", \"blob\", f\"{revision}:{entry.path.as_posix()}\"])",
+  "test": "python3 shared/python/tests/test_release_data_item.py GitCommandTest.test_revision_reads_exact_oid_without_replacements",
+  "why": "Revision reads must use the exact regular blob OID verified in the tree entry."
+ },
+ {
+  "id": "release.data-item-module-registered",
+  "target": "shared/python/release_data_item_common.py",
+  "find": "    sys.modules[name] = module\n",
+  "replace": "",
+  "test": "python3 shared/python/tests/test_release_data_item.py ModuleLoadingTest.test_a_module_is_registered_before_it_runs",
+  "why": "A shared module with dataclasses must be in sys.modules before it runs."
+ }
+]

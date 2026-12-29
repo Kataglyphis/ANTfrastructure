@@ -307,8 +307,8 @@ hand-maintained here.
 ### The gates run side by side
 
 `preflight.sh` records selected slugs and runs `PREFLIGHT_JOBS` at a time (default: one per CPU)
-through `linux/scripts/lib-ordered-jobs.sh`. `cmake-format` runs first alone because it builds
-`logs/tools/cmake-format-linux` in the walked tree; `mutations` runs last alone because it copies
+through `linux/scripts/lib-ordered-jobs.sh`. `gersemi` runs first alone because it builds
+`logs/tools/gersemi-linux` in the walked tree; `mutations` runs last alone because it copies
 that tree. Python writes no bytecode meanwhile. Reports print whole in registration order. The
 same runner drives `run-tests.sh` (`RUN_TESTS_JOBS`, suites in name order) and `lint-shell.sh`
 (`LINT_SHELL_JOBS`, one shellcheck per file), both refusing incomplete reports.

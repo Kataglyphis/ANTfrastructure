@@ -315,11 +315,8 @@ Switch-BuildPhase '3. clang-cl toolchain + sccache'
         log 'sccache disabled (no remote backend configured or sccache.exe missing)'
     }
 
-    # Scoped to this ephemeral container's meson subproject fetches; Invoke-GitClone never forces it.
+    # A git that asks for a password would hang the build.
     $env:GIT_TERMINAL_PROMPT = '0'
-    $env:GIT_SSL_NO_VERIFY = '1'
-    # meson's urllib wrap fetches verify TLS against a CA store this CPython lacks.
-    $env:PYTHONHTTPSVERIFY = '0'
 
     # Early presence-only fan-in check: fails in seconds, before any download; the full pre-flight below owns the .pc files.
     if (-not $SkipPluginGate) {
@@ -357,7 +354,7 @@ Switch-BuildPhase '4. source tarball'
     $tarballUrl = "https://github.com/gstreamer/gstreamer/archive/refs/tags/$GstVersion.tar.gz"
     $tarballPath = Join-Path $resolvedLogDir "gstreamer-$GstVersion.tar.gz"
     log "Downloading GStreamer source tarball from $tarballUrl ..."
-    # The wrap and libffi fetches below stay on cmd/curl: bulk extraction is a different per-item flow.
+    # The wrap fetches below stay on cmd/curl: bulk extraction is a different per-item flow.
     Invoke-DownloadWithRetry -Url $tarballUrl -DestinationPath $tarballPath -Description "GStreamer $GstVersion source tarball"
     log 'Tarball downloaded. Extracting...'
 
@@ -419,22 +416,12 @@ function Install-GstVpxWrap {
 function Initialize-GstWrapSources {
     param([string]$gstSrcDir, [string]$resolvedLogDir)
 Switch-BuildPhase '5. wrap prefetch + meson fixups'
-    # $libffiVer stays in this file: SourceBuild.PinParity finds the pin site by file name.
-    $libffiVer = if ($env:LIBFFI_MESON_VERSION) { $env:LIBFFI_MESON_VERSION } else { '3.2.9999.4' }
     $subprojDir = Join-Path $gstSrcDir 'subprojects'
     Install-GstVpxWrap -SubprojectDir $subprojDir
     # Before provisioning, which deletes the wraps it extracts; this is the manifest's source identity.
     $script:GstWrapInventory = Get-MesonWrapInventory -SubprojectDir $subprojDir
-    # The build ships the pinned port, not the release the bundled wrap names, and no hash is pinned for it.
-    if ($script:GstWrapInventory.ContainsKey('libffi')) {
-        $libffi = $script:GstWrapInventory['libffi']
-        $libffi.Revision = "meson-$libffiVer"
-        $libffi.Url = Get-GstLibffiArchiveUrl -Version $libffiVer
-        $libffi.Sha256 = ''
-    }
     # @(): the helper comma-wraps, but an empty result must still expose .Count.
-    $wrapFailures = @(Invoke-GstWrapProvisioning -SubprojectDir $subprojDir -TempDir $resolvedLogDir `
-        -LibffiVersion $libffiVer -Logger { param($m) log $m })
+    $wrapFailures = @(Invoke-GstWrapProvisioning -SubprojectDir $subprojDir -TempDir $resolvedLogDir -Logger { param($m) log $m })
 
     # Fail closed on any wrap loss: the helper's retries already absorbed transient blips.
     if ($wrapFailures.Count -gt 0) {
@@ -460,18 +447,9 @@ Switch-BuildPhase '5. wrap prefetch + meson fixups'
 
 function Initialize-GstCompatibilityHeaders {
     param([string]$gstSrcDir)
-# ---- 5b. create stub unistd.h + fixed intrin.h for platform compat ----
+# ---- 5b. the io.h shim the cross lane force-includes ----
     $stubDir = Join-Path $env:TEMP_DIR 'includes'
     if (-not (Test-Path $stubDir)) { New-Item -Path $stubDir -ItemType Directory -Force | Out-Null }
-    # unistd.h: flex/bison generated files + POSIX compat on Windows
-    $stubFile = Join-Path $stubDir 'unistd.h'
-    if (-not (Test-Path $stubFile)) {
-        '#pragma once
-int _isatty(int);
-#define isatty _isatty
-#define fileno _fileno' | Out-File -FilePath $stubFile -Encoding ASCII
-        log "Created stub unistd.h at $stubFile"
-    }
     # Instead of a bare -FIio.h on cross: meson hands c_args to aarch64 .S files too, which cannot parse a C header.
     $ioShim = Join-Path $stubDir 'gst-io-shim.h'
     if (-not (Test-Path $ioShim)) {
@@ -506,7 +484,7 @@ function Get-GstCompilerRtLinkPath {
             # SELF-HEAL: the source-built toolchain ships host builtins only, when the toolchain stage has not staged them.
             $rtHostLib = @(Find-InstalledCompilerRtLibrary -LlvmRoot $llvmRoot -LibraryName 'clang_rt.builtins-x86_64.lib')
             if ($rtHostLib.Count -gt 0) {
-                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.7'
+                $rtVer = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.8'
                 $rtUrl = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$rtVer/clang%2Bllvm-$rtVer-aarch64-pc-windows-msvc.tar.xz"
                 try {
                     log "Fetching aarch64 compiler-rt (LLVM $rtVer) - the patched toolchain ships x86_64 builtins only"
@@ -792,7 +770,7 @@ $mesonCrossArgs = @('--cross-file', $crossFile, '--native-file', $nativeFile)
 
 function Get-GstMesonSetupArgs {
     param([string]$resolvedBuildDir, [string]$gstSrcDir, [string]$resolvedInstallDir, [string]$gstCrossArg, [string]$linkArgElems, [object[]]$requiredPlugins, $gpuEnv, [string[]]$mesonCrossArgs, [string[]]$MesonSetupArgs)
-# amd64 keeps the literal '-FIio.h' so its configure command line is byte-identical.
+    # Never add a stub unistd.h: it switches every subproject to its Unix branch (docs/upstream-windows-media.md, WM13).
     $ioFI = if ($script:GstCross) { '-FIgst-io-shim.h' } else { '-FIio.h' }
     # The amd64 floor (CON265); empty on arm64.
     $gstIsaArg = Get-WindowsTargetSimdFlags -Arch $script:GstTargetArch
@@ -820,26 +798,25 @@ function Get-GstMesonSetupArgs {
         '-Drtsp_server=enabled',
         '-Dtools=enabled',
         # tflite's has_header probe uses the C compiler for C++ sources; -Wno-undef: graphene tests __GNUC__ under -Werror; -fcommon: see docs/windows-builds.md § libffi's type exports.
-        "-Dc_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -Disatty=_isatty -Dfileno=_fileno -Dclose=_close -Dwrite=_write -DSTDOUT_FILENO=1 -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-undef -fcommon$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
+        "-Dc_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -DYY_NO_UNISTD_H -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types -Wno-undef -fcommon$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
         "-Dcpp_args=-I$env:TEMP_DIR\includes $script:TfliteIncludeArg $ioFI -Wno-cast-function-type-mismatch -Wno-incompatible-function-pointer-types -Wno-incompatible-pointer-types$(if ($gstCrossArg) { " $gstCrossArg" })$(if ($gstIsaArg) { " $gstIsaArg" })",
         # mediafoundation (mfvideosrc) is what the Rust capture path uses; it needs the GUID libs above.
         '-Dgst-plugins-bad:mediafoundation=enabled',
         # wasapi v1 needs Core Audio GUIDs no SDK import lib carries; wasapi2 is built by default.
         '-Dgst-plugins-bad:wasapi=disabled',
-        # graphene's MSVC path calls SSE4.1 intrinsics without a target-feature guard, which clang-cl refuses.
-        '-Dgraphene:sse2=false',
-        # SVT-JPEG-XS does not compile under clang-cl.
-        '-Dgst-plugins-bad:svtjpegxs=disabled',
-        # cairo's win32 backend crashes clang-cl (LLVM 22), and cairo has no option to drop it, so every cairo requester is off.
+        # x86-64 only. Its own c_args keep our ISA floor from overriding its AVX-512 flags (docs/upstream-windows-media-evidence.md#wm17).
+        "-Dgst-plugins-bad:svtjpegxs=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
+        '-Dsvtjpegxs:c_args=-fcommon',
+        # cairo 1.18.4 breaks clang-cl attributes; requesters stay off until the wrap carries the fix (docs/upstream-windows-media-evidence.md#wm48).
         '-Dgst-plugins-good:cairo=disabled',
         '-Dgst-plugins-base:pango=disabled',
         '-Dgst-plugins-bad:analyticsoverlay=disabled',
         '-Dgst-plugins-bad:rsvg=disabled',
         '-Dgst-plugins-bad:ttml=disabled',
-        # x86 crashes clang-cl and aarch64 RTCD needs MSVC's __emit; intrinsics=enabled + rtcd=disabled is the recipe (docs/windows-cross-builds.md).
-        '-Dopus:intrinsics=disabled',
-        # gstnvdecoder.cpp needs gst-d3d11 headers clang-cl cannot find; the CUDA gst-lib is detected separately.
-        '-Dgst-plugins-bad:nvcodec=disabled',
+        # The ISA floor presumes SIMD, so no run-time detection; arm64 stays scalar until a device run (docs/windows-cross-builds.md).
+        "-Dopus:intrinsics=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
+        '-Dopus:rtcd=disabled',
+        '-Dgst-plugins-bad:nvcodec=enabled',
         # Wayland is Linux-only; without this, meson's wayland fallback logs ERROR: on Windows.
         '-Dgst-plugins-bad:wayland=disabled',
         # vulkan-windowing=auto still looks up wayland-protocols; x11 is the one value that skips that lookup.
@@ -848,8 +825,6 @@ function Get-GstMesonSetupArgs {
         '-Dgst-plugins-bad:va=disabled',
         # The port refuses a shared build off ELF and Darwin, and its tools and tests are not shipped.
         '-Dvpx:default_library=static',
-        # The port defaults to gnu++11,c++11 and unpacks after the cpp_std sweep; MSVC's STL needs C++14 or later.
-        '-Dvpx:cpp_std=c++17',
         '-Dvpx:examples=disabled',
         '-Dvpx:tools=disabled',
         '-Dvpx:docs=disabled',
@@ -997,7 +972,7 @@ if ($gpuEnv.HasRocm) {
 }
 
 function Invoke-GstCompile {
-    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir, [string]$gstSrcDir, [string]$scriptAssetRoot)
+    param([string]$mesonExe, [string]$resolvedBuildDir, [string]$resolvedLogDir)
 Switch-BuildPhase '7. compile'
     # Explicit -j, or ninja ignores MEMORY_LIMIT_GB; the stall guard stops a wedged sccache hanging the merge.
     $gstJobs = Get-BuildJobCount -MemGBPerJob 2
@@ -1014,22 +989,7 @@ Switch-BuildPhase '7. compile'
         }
         if ($LASTEXITCODE -eq 0) { $compileSucceeded = $true; break }
         if ($cAttempt -eq 1) {
-            log 'Compile attempt 1 failed; patching _commit conflict in GES and retrying...'
-            # Dormant insurance, not dead code: -FIio.h's CRT `_commit` can collide with ges-validate.c's own.
-            $gesValidate = Join-Path $gstSrcDir 'subprojects/gst-editing-services/ges/ges-validate.c'
-            $gesPatch = Join-Path $scriptAssetRoot 'patches\gstreamer\001-ges-commit-rename.patch'
-            if ((Test-Path $gesValidate) -and (Test-Path $gesPatch)) {
-                try {
-                    Invoke-SourcePatch -PatchFile $gesPatch -SourceDir $gstSrcDir -IgnoreWhitespace
-                    log "Patched: ges-validate.c (_commit -> ges__commit)"
-                } catch {
-                    # Fallback to the previous inline form if the .patch context has drifted.
-                    log "GES .patch did not apply cleanly, falling back to inline #define"
-                    [void](Add-FileBlockOnce -Path $gesValidate -Prepend -Marker '#define _commit ges__commit' `
-                            -Content "#define _commit ges__commit`n" `
-                            -Description 'ges-validate.c: _commit -> ges__commit (inline fallback)')
-                }
-            }
+            log 'Compile attempt 1 failed; retrying...'
         }
     }
     if (-not $compileSucceeded) { throw 'meson compile failed after 2 attempts' }
@@ -1103,8 +1063,7 @@ Switch-BuildPhase '8b. gst-plugins-rs (cargo)'
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     # Only caches this run creates, so the cleanup never whites out a lower layer's bytes.
     $rsCargoScratch = @(@('registry', 'git') | ForEach-Object { Join-Path $cargoHome $_ } | Where-Object { -not (Test-Path $_) })
-    # TLS stays verified for this fetch and cargo's: the no-verify above exists for meson's wrap fetches alone.
-    $rsEnv = [ordered]@{ GIT_SSL_NO_VERIFY = $null }
+    $rsEnv = [ordered]@{}
     foreach ($k in $rsPlan.Env.Keys) { $rsEnv[$k] = $rsPlan.Env[$k] }
     $cargoExit = Invoke-WithProcessEnvironment -Environment $rsEnv -ScriptBlock {
         [void](Invoke-GitClone -RepoUrl 'https://github.com/GStreamer/gst-plugins-rs.git' -Tag "gstreamer-$GstVersion" -SourceDir $rsSrcDir)
@@ -1460,7 +1419,7 @@ function Add-GstOrtPkgConfig {
         $ortInclude = Join-Path $ortRoot 'include'
         if (-not (Test-Path (Join-Path $ortLib 'onnxruntime.lib'))) { throw "onnxruntime.lib not found in $ortLib — cannot describe ONNX Runtime to pkg-config." }
         # Same env-name order as Build-OnnxFromSource.ps1, or a standalone run writes a stale version into the .pc.
-        $ortVersion = Get-SourceBuildVersion -Value '' -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.31.1' -StripVPrefix
+        $ortVersion = Get-SourceBuildVersion -Value '' -EnvironmentVariables @('ONNXRUNTIME_VERSION', 'ONNX_VERSION') -DefaultValue '1.32.0' -StripVPrefix
         # Some layouts put ORT's headers under include\onnxruntime\core\session too.
         $ortIncludes = @($ortInclude, (Join-Path $ortInclude 'onnxruntime'),
             (Join-Path $ortInclude 'onnxruntime\core\session')) | Where-Object { Test-Path $_ }
@@ -1715,7 +1674,7 @@ try {
 
     Assert-GstConfiguredSources -gpuEnv $gpuEnv -resolvedBuildDir $resolvedBuildDir -gstSrcDir $gstSrcDir
 
-    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir -gstSrcDir $gstSrcDir -scriptAssetRoot $scriptAssetRoot
+    $gstJobs = Invoke-GstCompile -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedLogDir $resolvedLogDir
 
     Invoke-GstInstall -mesonExe $mesonExe -resolvedBuildDir $resolvedBuildDir -resolvedInstallDir $resolvedInstallDir -gpuEnv $gpuEnv -rocmScrub $rocmScrub
 

@@ -2,7 +2,7 @@
  {
   "id": "release.workflow-dry-run-never-publishes",
   "target": ".github/workflows/release-publish.yml",
-  "find": "        if: ${{ !inputs.dry-run }}",
+  "find": "        if: ${{ !inputs.dry-run && !inputs.candidate }}",
   "replace": "        if: always()",
   "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
   "why": "a dry run on develop would tag and publish"
@@ -62,5 +62,13 @@
   "replace": "then lone=(); fi",
   "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
   "why": "a release whose artifacts input names one upload would collect nothing from it"
+ },
+ {
+  "id": "release.workflow-candidate-on-develop",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "|| [ \"${GITHUB_REF}\" != refs/heads/develop ]; }; then",
+  "replace": "; }; then",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a candidate from another branch would build for an hour and never be found"
  }
 ]

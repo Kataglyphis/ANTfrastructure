@@ -1,0 +1,26 @@
+[
+ {
+  "id": "rustdesk-windows.reboot-boot-proof",
+  "target": "linux/ansible/tasks/reboot-windows-trusted.yml",
+  "find": "      - trusted_reboot_boot_after_value != trusted_reboot_boot_before_value",
+  "replace": "      - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a responsive SSH connection alone must not prove that Windows rebooted"
+ },
+ {
+  "id": "rustdesk-windows.reboot-depth-bound",
+  "target": "linux/ansible/tasks/reboot-windows-trusted.yml",
+  "find": "    trusted_reboot_poll_batch_size: \"{{ ((trusted_reboot_poll_limit | int + 15) / 16) | int }}\"",
+  "replace": "    trusted_reboot_poll_batch_size: 1",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the derived batch size must keep the recursive include depth at or below 16"
+ },
+ {
+  "id": "rustdesk-windows.reboot-depth-count",
+  "target": "linux/ansible/tasks/reboot-windows-trusted.yml",
+  "find": "    trusted_reboot_poll_batch_count: >-\n      {{ ((trusted_reboot_poll_limit | int + trusted_reboot_poll_batch_size | int - 1)\n          / (trusted_reboot_poll_batch_size | int)) | int }}",
+  "replace": "    trusted_reboot_poll_batch_count: 1",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the measured batch count must prove the recursive include depth stays at or below 16"
+ }
+]

@@ -56,9 +56,11 @@ function Set-RustDeskPermanentPassword {
 }
 
 function Test-RustDeskSessionOpen {
-    <# .SYNOPSIS True while a remote session is open, i.e. a connection manager (--cm) runs. #>
+    <# .SYNOPSIS True while a remote session is open; throws when a process command line is unreadable. #>
     param([object[]]$Process = @(Get-CimInstance Win32_Process -Filter "Name='rustdesk.exe'"))
-    return [bool](@($Process | Where-Object { "$($_.CommandLine)" -match '\s--cm(\s|-|$)' }).Count)
+    $unknown = @($Process | Where-Object { [string]::IsNullOrWhiteSpace($_.CommandLine) })
+    if ($unknown.Count) { throw 'A RustDesk process command line is unavailable; cannot prove that no session is open' }
+    return [bool](@($Process | Where-Object { "$($_.CommandLine)" -match '(^|\s)--cm(\s|-|$)' }).Count)
 }
 
 function Test-RustDeskListening {
@@ -83,15 +85,20 @@ function Wait-RustDeskListener {
 }
 
 function Backup-RustDeskConfig {
-    <# .SYNOPSIS Copies the service and user config directories that exist; returns the names copied. #>
+    <# .SYNOPSIS Copies nonempty service and user config directories and returns the names copied. #>
     param([Parameter(Mandatory)][string]$Destination, [object]$ConfigDir = (Get-RustDeskConfigDir))
     $copied = [Collections.Generic.List[string]]::new()
     foreach ($name in 'Service', 'User') {
         $source = $ConfigDir.$name
-        if (-not (Test-Path -LiteralPath $source)) { continue }
+        $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force -ErrorAction SilentlyContinue)
+        if ($sourceFiles.Count -eq 0) { continue }
         $target = Join-Path $Destination $name.ToLowerInvariant()
         New-Item -ItemType Directory -Force -Path $target | Out-Null
-        Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force
+        # Escape wildcard characters in profile paths; -Force includes hidden config files.
+        $copySource = [Management.Automation.WildcardPattern]::Escape($source)
+        Copy-Item -Path (Join-Path $copySource '*') -Destination $target -Recurse -Force
+        $targetFiles = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force)
+        if ($targetFiles.Count -ne $sourceFiles.Count) { throw "RustDesk backup copied $($targetFiles.Count) of $($sourceFiles.Count) files for $name" }
         $copied.Add($name.ToLowerInvariant())
     }
     return @($copied)

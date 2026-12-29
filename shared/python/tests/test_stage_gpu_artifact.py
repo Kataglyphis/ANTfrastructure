@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -110,7 +111,7 @@ class StageTest(unittest.TestCase):
                 args += ["--file", name]
             subprocess.run(args, check=True, capture_output=True, text=True)
 
-    def run_stage(self, *extra: str) -> subprocess.CompletedProcess[str]:
+    def run_stage(self, *extra: str, proof: list[str] | None = None) -> subprocess.CompletedProcess[str]:
         args = [
             sys.executable,
             str(STAGE),
@@ -120,8 +121,7 @@ class StageTest(unittest.TestCase):
             str(self.output),
             "--clean-receipt",
             str(self.clean),
-            "--gpu-receipt",
-            str(self.gpu),
+            *(proof or ["--gpu-receipt", str(self.gpu)]),
             "--max-uncompressed-bytes",
             "4096",
             "--max-compression-ratio",
@@ -146,6 +146,18 @@ class StageTest(unittest.TestCase):
         self.assertEqual(
             {p.name: p.read_bytes() for p in self.output.iterdir()}, self.data
         )
+
+    def test_an_untested_version_still_needs_the_clean_host(self) -> None:
+        self.gpu.unlink()
+        self.rejected()
+        self.rejected("--untested-on-gpu")
+        result = self.run_stage(proof=["--untested-on-gpu"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({p.name: p.read_bytes() for p in self.output.iterdir()}, self.data)
+        shutil.rmtree(self.output)
+        self.clean.write_text("{}", encoding="utf-8")
+        self.assertNotEqual(self.run_stage(proof=["--untested-on-gpu"]).returncode, 0)
+        self.assertFalse(self.output.exists())
 
     def test_pinned_upload_artifact_writer_fixture(self) -> None:
         fixture = ROOT / "tests/fixtures/upload-artifact-v7.0.2-flat.zip"

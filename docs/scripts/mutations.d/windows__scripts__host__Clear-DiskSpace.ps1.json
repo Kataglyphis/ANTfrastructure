@@ -1,5 +1,13 @@
 [
  {
+  "id": "windows-lane.cleanup-reads-a-path-once",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "ForEach-Object { $_.Path } | Where-Object { $_ -and (Test-PathInFolder -Path $_ -Folder $Path) }",
+  "replace": "Where-Object { $_.Path -and (Test-PathInFolder -Path $_.Path -Folder $Path) }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
+  "why": "a program that exits between two reads has an empty path, and the cleanup then stops with an error"
+ },
+ {
   "id": "windows-lane.cleanup-decimal-mb",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "return [long][math]::Ceiling(([decimal]$GiB * 1GB) / 1000000)",

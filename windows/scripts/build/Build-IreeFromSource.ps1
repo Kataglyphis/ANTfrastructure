@@ -156,21 +156,10 @@ function Get-IreeCompilerRtCmakeArgs {
     return @("-DCMAKE_EXE_LINKER_FLAGS=$path", "-DCMAKE_SHARED_LINKER_FLAGS=$path", "-DCMAKE_MODULE_LINKER_FLAGS=$path")
 }
 
-# CleanEggInfo deletes the egg-info its own build just made on Windows paths; a configure rewrites setup.py, so every pass re-applies this.
-function Edit-IreeCleanEggInfo {
-    param([Parameter(Mandatory)][string]$BuildDir)
-    foreach ($setupPy in @((Join-Path $BuildDir 'compiler\setup.py'), (Join-Path $BuildDir 'runtime\setup.py'))) {
-        if (Invoke-InlineRegexPatch -Path $setupPy -Pattern 'shutil\.rmtree\(d, ignore_errors=True\)' `
-                -Replacement 'print(f"kataglyphis: keeping fresh egg-info {d}")' -Quiet) {
-            Write-Host "Neutralized CleanEggInfo rmtree in $setupPy"
-        }
-    }
-}
-
 # The configure args for the cp3XYt twins: the GIL pass's, Python pointed at the free-threaded venv, and no abi3, which X.Yt cannot load.
 function Get-IreeFreeThreadedCmakeArgs {
     param([Parameter(Mandatory)][string[]]$CmakeExtra, [Parameter(Mandatory)][hashtable]$Python, [Parameter(Mandatory)][string]$NumPyIncludeDir,
-        # The cross lane's: CMake 4.4.5's FindPython empties Python_SOABI there, and nanobind reads SKBUILD_SOABI before it.
+        # The reused GIL tree's SOABI needs a current-pin A/B; nanobind reads SKBUILD_SOABI first.
         [string]$Soabi = '')
     # Upstream turns abi3 on unless SOABI starts cpython-NNt, which Windows' cpXYt-win_amd64 never does (CMakeLists.txt:782-791).
     $abi3Off = @('-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF', '-DMLIR_ENABLE_PYTHON_STABLE_ABI=OFF')
@@ -260,7 +249,6 @@ function Invoke-IreeFreeThreadedTwin {
     [void](Invoke-ShieldedNative -Label 'ninja -t cleandead (GIL-only outputs)' -CommandLine "ninja -C ""$BuildDir"" -t cleandead")
     # No -Install: the shipped C:\runtime\iree stays the GIL pass's.
     Invoke-NinjaBuildWithRetry -BuildDir $BuildDir -RetryJobs 1 -MemGBPerJob 2 -LogFile (Get-PersistentBuildLogPath -Name 'iree-build-ft.log' -FallbackDir $BuildDir)
-    Edit-IreeCleanEggInfo -BuildDir $BuildDir
     foreach ($pkg in $Package) {
         # setup.py stages its install under build\ beside it; the GIL pass's copy holds the same stale modules.
         Remove-Item -LiteralPath (Join-Path $BuildDir "$($pkg.Dir)\build") -Recurse -Force -ErrorAction SilentlyContinue
@@ -460,7 +448,6 @@ function Invoke-IreePythonWheelStage {
 
     # Wheels from the build tree's synthesized packages; --no-build-isolation reuses the ninja objects instead of rebuilding LLVM.
     if ($PythonBindings -eq 'ON') {
-        Edit-IreeCleanEggInfo -BuildDir $BuildDir
         if ($Cross) {
             # Cross: only the runtime wheel, built and staged by -CrossStage (win_arm64 tag, PE check), never imported.
             $pkgDir = Join-Path $BuildDir 'runtime'
@@ -532,7 +519,7 @@ function Get-IreeFreeThreadedTwinPackage {
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
 
-$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.14.0'
+$IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.15.0'
 
 function Get-IreePythonCmakeArgs {
     param([Parameter(Mandatory)]$Plan, [bool]$Cross, [Parameter(Mandatory)]$BuildPython)

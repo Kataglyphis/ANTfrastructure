@@ -86,19 +86,12 @@ Describe 'Build-LitertWheelBazel: upstream''s source rewrites are throw-on-miss'
                 'com_google_protobuf\src\google\protobuf\json\internal\untyped_message.h' = "a, UntypedMessage, b`nstd::vector<UntypedMessage>>;`n  const ResolverPool::Message& desc() const { return *desc_; }`n"
                 'com_google_protobuf\src\google\protobuf\json\internal\untyped_message.cc' = "InsertField(*field, std::move(group))`nInsertField(field, std::move(*inner))`ntemplate <typename T>`nabsl::Status UntypedMessage::InsertField(const F& f, T&& value) {`n  old;`n}`n"
                 'com_google_protobuf\src\google\protobuf\json\internal\unparser_traits.h' = "return &msg.Get<Msg>(f->proto().number())[idx];`n"
-                'com_google_protobuf\src\google\protobuf\compiler\BUILD.bazel' = "        `"//src/google/protobuf/compiler/objectivec`",`n        `"//src/google/protobuf/compiler/rust`",`n"
             }
-            $main = @('#include "google/protobuf/compiler/objectivec/generator.h"', '#include "google/protobuf/compiler/rust/generator.h"',
-                '  objectivec::ObjectiveCGenerator objc_generator;', '  cli.RegisterGenerator("--objc_out", "--objc_opt", &objc_generator,',
-                '                        "Generate Objective-C header and source.");', '  rust::RustGenerator rust_generator;',
-                '  cli.RegisterGenerator("--rust_out", "--rust_opt", &rust_generator,', '                        "Generate Rust sources.");')
-            $files['com_google_protobuf\src\google\protobuf\compiler\main.cc'] = ($main -join "`n") + "`n"
             Write-TestFileTree -Root $d -Files $files
             $insert = Join-Path $script:PatchDir 'untyped_message_insert_field.cc'
             Invoke-LitertExternalRewrite -External $d -InsertFieldFile $insert | Out-Null
             Assert-Match 'using stored_type' ([IO.File]::ReadAllText("$pb\json\internal\untyped_message.cc")) 'InsertField replaced'
             Assert-Match 'GetMessage\(int32_t field_number' ([IO.File]::ReadAllText("$pb\json\internal\untyped_message.h")) 'accessor inserted'
-            Assert-False ([IO.File]::ReadAllText("$pb\compiler\main.cc").Contains('objc_generator')) 'objc generator gone'
             [IO.File]::WriteAllText("$pb\json\internal\unparser_traits.h", "moved upstream`n")
             [IO.File]::WriteAllText("$pb\json\internal\untyped_message.h", "a, UntypedMessage, b`n")
             Assert-Throws { Invoke-LitertExternalRewrite -External $d -InsertFieldFile $insert } -MessagePattern 'found 0 times|rewrite anchor'

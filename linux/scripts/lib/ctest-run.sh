@@ -28,6 +28,7 @@ ${CTEST_RUN_USAGE_INTRO:-Runs the ctest suite of a CMake project.} Options:
   --build-dir DIR          build tree to run ctest in (default: ${CTEST_RUN_DEFAULT_BUILD_DIR:-build})
   --build-type CONFIG      value for ctest -C (default: ${CTEST_RUN_DEFAULT_BUILD_TYPE:-Debug})
   --ctest-exclude REGEX    value for ctest -E (default: ${CTEST_RUN_DEFAULT_EXCLUDE:-<none>})
+  TEST_TIER=quick          leaves out the slow tests of scripts/nightly-tests.txt (docs/quick-and-full-tests.md)
   --timeout SECONDS        per-test limit, ctest --timeout; 0 sets none (default: ${CTEST_RUN_DEFAULT_TIMEOUT:-1500})
   --fail-on-skipped REGEX  fail when a test whose name matches REGEX is skipped; Disabled never counts (env: CTEST_FAIL_ON_SKIPPED)
   --fail-on-log-pattern REGEX  fail when a test's output has a line matching REGEX, naming the test (env: CTEST_FAIL_ON_LOG_PATTERN)
@@ -79,6 +80,11 @@ ctest_run_parse_args() {
   BUILD_DIR="${BUILD_DIR:-${BUILD_DIR_DEFAULT:-${CTEST_RUN_DEFAULT_BUILD_DIR-build}}}"
   BUILD_TYPE="${BUILD_TYPE:-${BUILD_TYPE_DEFAULT:-${CTEST_RUN_DEFAULT_BUILD_TYPE:-Debug}}}"
   CTEST_EXCLUDE="${CTEST_EXCLUDE:-${CTEST_EXCLUDE_DEFAULT:-${CTEST_RUN_DEFAULT_EXCLUDE:-}}}"
+  if [[ "${TEST_TIER:-full}" != full ]]; then
+    local _slow
+    _slow="$(python3 -I "$(dirname "${BASH_SOURCE[0]}")/../test_tier.py" skip ctest)" || err "TEST_TIER=${TEST_TIER} failed, see above"
+    [[ -z "${_slow}" ]] || CTEST_EXCLUDE="${CTEST_EXCLUDE:+(${CTEST_EXCLUDE})|}${_slow}"
+  fi
   # CTest's own DART_TESTING_TIMEOUT: a hung test ends named, not at the lane's 60 to 150 minute limit.
   CTEST_TIMEOUT="${CTEST_TIMEOUT:-${CTEST_RUN_DEFAULT_TIMEOUT:-1500}}"
   [[ "${CTEST_TIMEOUT}" =~ ^[0-9]+$ ]] || err "--timeout needs whole seconds, got: ${CTEST_TIMEOUT}"

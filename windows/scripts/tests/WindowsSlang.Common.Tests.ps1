@@ -464,6 +464,19 @@ Describe 'WindowsSlang.Common' {
       Resolve-Slangc | Should -Be 'the pinned slangc'
     }
 
+    It 'takes version and hash from one file when an older image sets only the version' {
+      $release = New-SlangReleaseFixture -Name 'stale-env' -File 'bin/slangc.exe'
+      $saved = $env:SLANG_VERSION
+      try {
+        $env:SLANG_VERSION = '2000.1.0'
+        InModuleScope WindowsSlang.Common -Parameters @{ Release = $release } -ScriptBlock {
+          Mock Invoke-DownloadWithRetry { Copy-Item -LiteralPath $Release.Zip -Destination $DestinationPath }
+          $null = Install-PinnedSlang -CacheRoot $Release.Cache
+          Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter { $Url -notlike '*2000.1.0*' }
+        }
+      } finally { $env:SLANG_VERSION = $saved }
+    }
+
     It 'fetches the pinned release with its hash once, and refuses an archive without slangc' {
       $release = @{
         Whole = New-SlangReleaseFixture -Name 'whole' -File 'bin/slangc.exe', 'bin/slang-compiler.dll'

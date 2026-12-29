@@ -334,5 +334,13 @@
   "replace": "  flatpak build-bundle \"$@\"",
   "test": "bash linux/scripts/tests/test-app-packaging-metadata.sh",
   "why": "without it a machine that has no Flathub remote cannot install the bundle and flatpak offers no source for the runtime"
+ },
+ {
+  "id": "packaging.desktop-window-class",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "StartupWMClass=${APP_PACKAGING_WM_CLASS:-${exec_name}}",
+  "replace": "StartupWMClass=${exec_name}",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "an AppImage's or a Flatpak's window matches no desktop entry, so the dock shows it without the app's icon"
  }
 ]

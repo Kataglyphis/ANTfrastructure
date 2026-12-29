@@ -2,7 +2,7 @@
  {
   "id": "data-lock.cmake-failure-stops",
   "target": "cmake/KataglyphisFetchData.cmake",
-  "find": "  if(NOT\n     _rc\n     EQUAL\n     0)",
+  "find": "  if(NOT _rc EQUAL 0)",
   "replace": "  if(FALSE)",
   "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
   "why": "a configure that goes on without its scenes fails later in the tests that read them, for no visible reason"

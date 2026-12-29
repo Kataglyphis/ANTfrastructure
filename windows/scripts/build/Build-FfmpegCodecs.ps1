@@ -25,8 +25,8 @@ $dav1dVersion = Get-SourceBuildVersion -EnvironmentVariables @('DAV1D_VERSION') 
 $dav1dSha256 = Get-SourceBuildVersion -EnvironmentVariables @('DAV1D_SHA256') -DefaultValue '8d407dd5fe7986413c937b14e67f36aebd06e1fa5cfec679d10e548476f2d5f8'
 $x264Branch = Get-SourceBuildVersion -EnvironmentVariables @('X264_MESON_BRANCH') -DefaultValue '164.3108-meson'
 $x264Commit = Get-SourceBuildVersion -EnvironmentVariables @('X264_MESON_COMMIT') -DefaultValue 'ecc833a37945073a779b42b1a9f20c4454a62fbb'
-$x265Version = Get-SourceBuildVersion -EnvironmentVariables @('X265_VERSION') -DefaultValue '4.2'
-$x265Sha256 = Get-SourceBuildVersion -EnvironmentVariables @('X265_SHA256') -DefaultValue '40b1ea0453e0309f0eba934e0ddf533f8f6295966679e8894e8f1c1c8d5e1210'
+$x265Version = Get-SourceBuildVersion -EnvironmentVariables @('X265_VERSION') -DefaultValue '4.4'
+$x265Sha256 = Get-SourceBuildVersion -EnvironmentVariables @('X265_SHA256') -DefaultValue 'b33b181351b004994cc02a92b4d24f389c2d666caf5edb8a96a43422e0989aee'
 # libvpl has no default: an unset pin means the build arg was not forwarded, never "take any version".
 $vplPin = @{}
 foreach ($key in 'LIBVPL_VERSION', 'LIBVPL_SHA256') {
@@ -106,7 +106,7 @@ function Get-CodecMesonCompiler($Sccache, [string]$ShimDir) {
     return New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command clang-cl.exe -ErrorAction Stop).Source -OutDir $ShimDir
 }
 
-# CMake 4 refuses a policy set OLD and a policy version below 3.5; x265 4.2 passes both, so a pin that fails them must not configure.
+# CMake 4 refuses a policy set OLD and a policy version below 3.5, so an x265 pin that fails either must not configure.
 function Assert-X265CmakeCompatible([string]$CMakeLists) {
     $lines = @(Get-Content -LiteralPath $CMakeLists)
     $old = @($lines -match '^\s*cmake_policy\s*\(\s*SET\s+CMP\d+\s+OLD\s*\)')
@@ -117,7 +117,7 @@ function Assert-X265CmakeCompatible([string]$CMakeLists) {
     [void]($req[0] -match $minimum)
     $policy = if ($Matches[2]) { $Matches[2] } else { $Matches[1] }
     if ([version]($policy -replace '^(\d+)$', '$1.0') -lt [version]'3.5') {
-        throw "x265 $CMakeLists asks for policy version $policy, below CMake 4's 3.5 floor; x265 4.2 declares 2.8.8...3.10"
+        throw "x265 $CMakeLists asks for policy version $policy, below CMake 4's 3.5 floor; x265 4.4 declares 3.10"
     }
 }
 
@@ -187,7 +187,7 @@ Invoke-CodecMeson -Name 'x264' -SourceDir $x264Src -Options @('-Dcli=false') -Co
 Copy-CodecStaticLib -From 'libx264.a' -PcName 'x264.pc'
 
 # ── x265: HEVC encode (CMake; x86 asm through nasm) ───────────────────────────
-$x265Url = "https://bitbucket.org/multicoreware/x265_git/downloads/x265_$x265Version.tar.gz"
+$x265Url = "https://github.com/Multicorewareinc/x265/releases/download/$x265Version/x265_$x265Version.tar.gz"
 $x265Root = Get-CodecTarball -Name "x265 $x265Version" -Sha256 $x265Sha256 -Url $x265Url
 Assert-X265CmakeCompatible (Join-Path $x265Root 'source\CMakeLists.txt')
 # The static CRT, like dav1d/x264 above and FFmpeg itself: x265's own switch rewrites /MD to /MT.
@@ -200,7 +200,7 @@ try {
         -Options '-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DENABLE_ASSEMBLY=ON', '-DSTATIC_LINK_CRT=ON'
 } finally { if ($null -eq $callerCl) { Remove-Item Env:CL -ErrorAction SilentlyContinue } else { $env:CL = $callerCl } }
 Copy-CodecStaticLib -From 'x265-static.lib' -PcName 'x265.pc'
-# 4.2's threadpool.cpp reads the CPU frequency from the registry (RegOpenKeyExA), and x265.pc does not say so.
+# x265's threadpool.cpp reads the CPU frequency from the registry (RegOpenKeyExA), and x265.pc does not say so.
 Add-CodecPcSystemLib -Pc (Join-Path $libDir 'pkgconfig\x265.pc') -Name 'advapi32'
 
 # ── libvpl: Intel QSV dispatcher (CMake); it loads Intel's runtime from the driver at run time ──

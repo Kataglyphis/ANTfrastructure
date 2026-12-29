@@ -44,9 +44,7 @@ Describe 'write-bundle-manifest: bundle self-description' {
 
         & $script:WriteManifest 'amd64'
 
-        Assert-True (Test-Path (Join-Path $script:runtime 'BUNDLE-ENV.cmd')) 'BUNDLE-ENV.cmd written'
-        Assert-True (Test-Path (Join-Path $script:runtime 'BUNDLE-ENV.ps1')) 'BUNDLE-ENV.ps1 written'
-        Assert-True (Test-Path (Join-Path $script:runtime 'BUNDLE-README.md')) 'BUNDLE-README.md written'
+        Assert-TestPathState -Root $script:runtime -Present 'BUNDLE-ENV.cmd', 'BUNDLE-ENV.ps1', 'BUNDLE-README.md'
     }
 
     It 'BUNDLE-ENV.cmd registers the bundle root and arch' {

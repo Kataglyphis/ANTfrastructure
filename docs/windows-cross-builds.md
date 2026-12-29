@@ -63,9 +63,7 @@ produce, and which gates keep it honest.
 > **Absent by construction, each named inside the bundle** (`ABSENT-ON-ARM64.txt` /
 > `COMPILER-ABSENT-ON-ARM64.txt`): the TVM and IREE **compilers** and `iree.compiler` — they need
 > an LLVM cross-built for aarch64-windows, with no upstream precedent (PyPI ships `win_amd64`
-> only); **LiteRT-LM**, whose active Bazel path has no windows-arm64 config and default-links an
-> x86_64-only prebuilt (upstream's CMake path with its constraint-provider stub is an unattempted
-> port, backlog #133(d)); and the **torch app stage**, because
+> only); and the **torch app stage**, because
 > `uv sync` must execute the target interpreter. The optional
 > `gdkpixbuf` GStreamer plugin is absent on arm64 only since 2026-09-26: gdk-pixbuf runs
 > `glib-compile-resources` at build time, and a cross build has only the target's (amd64 lost
@@ -560,11 +558,10 @@ is the same file an x64 lane uses with `target-arch: amd64`:
    - **The verdict is a printed line,** `TESTS: passed=<n> failed=<n> skipped=<n>`. The job
      fails without it, on any failure, and when nothing passed, so an empty run cannot read
      as green. The counts go to the job summary.
-   - **A `test-results-path` upload takes the reports out.** Without it the results a
-     device generates (coverage, junit, html, md) exist only in the job log: the `-tests`
-     artifact is uploaded from the build job, before the device runs. One relative path or
-     glob against the test working directory, uploaded as `<artifact-name>-test-results`
-     (OrchestrANT's arm64 pytest is the first consumer).
+   - **A `test-results-path` upload takes the reports out**, as `<artifact-name>-test-results`:
+     one path or glob against the test working directory. Without it they stay on the runner.
+   - An amd64 lane uploads its `test-artifact-dir` too, without the gate or a `test-command`.
+     The caller's own jobs run it, so a long suite can be split.
    - **`windows/scripts/build/Invoke-StagedTests.ps1` prints that line.** It is
      self-contained, since the runner has no checkout. `New-StagedTestTree`
      (`WindowsCrossBundle.Common`) copies it into the test directory and writes the `tests.json`
@@ -577,8 +574,7 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      with its NTSTATUS name, e.g. `exit -1073741819 (0xC0000005 STATUS_ACCESS_VIOLATION)`.
      When the runner's event log has a Windows Error Reporting record for that binary, the
      faulting module, offset and exception code come with it, read from the record's data,
-     not its localized message. OxidANT's arm64 WARP crash (run 36889467167) left only
-     `running 39 tests` before this. A crash looks again each second for up to
+     not its localized message. A crash looks again each second for up to
      `-CrashEventWaitSeconds` (15), in case the record comes late. OxidANT's arm64 fail-fast
      abort (`0xC0000409`) gets none at all: run 44804439631 waited the full 15 s and found no
      event 1000, while an access violation is named at once (run 44739816593). A gtest entry may
@@ -588,7 +584,8 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      An empty list refuses every skip; the field on a `cargo`, `pytest` or `exitcode` entry is an
      error. An entry's `debug_crt` names the arch of a `/MDd` suite. The runner resolves that
      arch's debug CRT and `ucrtbased.dll` before the first test, and puts them first on PATH only
-     while that entry runs. A runner without them fails before any test starts.
+     while that entry runs. A runner without them fails before any test starts. A binary
+     crashing inside a `rerun_on_fault` module, such as `d3d10warp.dll`, runs once more.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
      printing it when a test failed or none passed.  `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and
@@ -710,10 +707,10 @@ on x64 only, because an ARM64 link refuses it (`test-cmake-windows-arch.sh`). Ev
 gets `/DYNAMICBASE` and `/guard:cf`: the compiler's `/guard:cf` only emits the checks, and
 without the linker's the image carries no CFG bit, which is how BeschleunigerBallett's Windows
 binaries shipped until CON290 (none of the 13 lld-link lines of its job 136406090876 had it).
-`CPackCommon.cmake` stamps the MSI `arm64` when the package name says `aarch64`. It also
-installs the VC++ runtime without `vcruntime140_1.dll`: the arm64 redist folder carries that
-file as ARM64EC, an x64-machine PE that only x64 and ARM64EC code imports, and the arch gate
-refuses it (measured in AccelerANTgine's first cross build).
+`CPackCommon.cmake` stamps the MSI `arm64` for an `aarch64` package. It installs the VC++ runtime
+without `vcruntime140_1.dll`: the arm64 redist carries ARM64EC machine `0xA641`, not native ARM64
+`0xAA64` or x64 `0x8664`. Target-CPython repair drops that DLL beside native `vcruntime140.dll`
+and refuses other non-target binaries.
 
 A cross lane builds Release, Profile and the Debug (ASan) configuration:
 VS 2026's toolset carries the aarch64 runtime DLL and `lib/arm64` the import libs, and
@@ -744,11 +741,7 @@ OpenCV 5.1.0 retired the two MLAS rows this list carried, the `WIN32` skip (patc
 (opencv#29343, opencv#30332), so the clang-cl lanes never compile it. The
 [softfloat row](#softfloatcpp-typedef--macro-opencv) and the NEON probe edit stay.
 
-- [`/D_USE_MATH_DEFINES` (OpenCV)](#d_use_math_defines-opencv) · [`softfloat.cpp` typedef → macro (OpenCV)](#softfloatcpp-typedef--macro-opencv) · [`WITH_IPP=OFF`, `BUILD_IPP_IW=OFF` (OpenCV)](#with_ippoff-build_ipp_iwoff-opencv) · [`USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane](#use_dmlon-onnx-runtime-and-genai-since-118-with_directmlon-opencv--all-three-initially-off-on-this-lane) · [`USE_CUDA=OFF` forced by **target**, not host (GenAI, and every CUDA consumer)](#use_cudaoff-forced-by-target-not-host-genai-and-every-cuda-consumer) · [Python bindings **ON** everywhere since #120 step 2 (2026-08-24 evening): ORT wheel, GenAI wheel, `cv2`, PyAV — built for the target, staged here, imported on the device](#python-bindings-on-everywhere-since-120-step-2-2026-08-24-evening-ort-wheel-genai-wheel-cv2-pyav--built-for-the-target-staged-here-imported-on-the-device) · [`-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)](#-mllvm--aarch64-enable-compress-jump-tablesfalse-opencv) · [`have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)](#have_ssehave_sse2-gated-on-cpu_family-gst-plugins-base) · [Vulkan lib dir follows `host_machine` (gst-plugins-bad)](#vulkan-lib-dir-follows-host_machine-gst-plugins-bad) · [`-FIio.h` → assembly-safe shim (GStreamer)](#-fiioh--assembly-safe-shim-gstreamer) · [`--as=clang --target=aarch64-pc-windows-msvc` (FFmpeg)](#--asclang---targetaarch64-pc-windows-msvc-ffmpeg)
-
-### `/D_USE_MATH_DEFINES` (OpenCV)
-
-`hal/carotene`, OpenCV's ARM NEON HAL, is compiled **only** for ARM targets. It uses `M_PI`, which the C standard does not mandate and the MSVC CRT withholds unless this macro is defined — carotene assumes POSIX. Symptom: `phase.cpp(121,5): use of undeclared identifier 'M_PI'`.
+- [`softfloat.cpp` typedef → macro (OpenCV)](#softfloatcpp-typedef--macro-opencv) · [`WITH_IPP=OFF`, `BUILD_IPP_IW=OFF` (OpenCV)](#with_ippoff-build_ipp_iwoff-opencv) · [`USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane](#use_dmlon-onnx-runtime-and-genai-since-118-with_directmlon-opencv--all-three-initially-off-on-this-lane) · [`USE_CUDA=OFF` forced by **target**, not host (GenAI, and every CUDA consumer)](#use_cudaoff-forced-by-target-not-host-genai-and-every-cuda-consumer) · [Python bindings **ON** everywhere since #120 step 2 (2026-08-24 evening): ORT wheel, GenAI wheel, `cv2`, PyAV — built for the target, staged here, imported on the device](#python-bindings-on-everywhere-since-120-step-2-2026-08-24-evening-ort-wheel-genai-wheel-cv2-pyav--built-for-the-target-staged-here-imported-on-the-device) · [`-mllvm -aarch64-enable-compress-jump-tables=false` (OpenCV)](#-mllvm--aarch64-enable-compress-jump-tablesfalse-opencv) · [`have_sse`/`have_sse2` gated on `cpu_family` (gst-plugins-base)](#have_ssehave_sse2-gated-on-cpu_family-gst-plugins-base) · [Vulkan lib dir follows `host_machine` (gst-plugins-bad)](#vulkan-lib-dir-follows-host_machine-gst-plugins-bad) · [`-FIio.h` → assembly-safe shim (GStreamer)](#-fiioh--assembly-safe-shim-gstreamer) · [`--as=clang --target=aarch64-pc-windows-msvc` (FFmpeg)](#--asclang---targetaarch64-pc-windows-msvc-ffmpeg)
 
 ### `softfloat.cpp` typedef → macro (OpenCV)
 
@@ -758,7 +751,7 @@ The postcondition uses `Assert-SourceFileContent`; see [source patch policy](win
 
 ### `WITH_IPP=OFF`, `BUILD_IPP_IW=OFF` (OpenCV)
 
-IPP is Intel's x86-only primitives library; no AArch64 build exists. OpenCV still resolved and unpacked `3rdparty/ippicv/ippicv_win`, putting its headers on every core TU's include path, and the staged `.lib` is x64 COFF that lld-link would reject against an arm64 image.
+IPP is Intel's x86-only primitives library; no AArch64 build exists. OpenCV still unpacked `3rdparty/ippicv/ippicv_win` and put its headers on every core TU's include path. The staged `.lib` is x64 COFF, which lld-link rejects against an arm64 image.
 
 ### `USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane
 
@@ -940,12 +933,11 @@ This answers #114's Phase-0 Q1 **positively**: VS 18 does ship the ClangCL Platf
 ARM64. The proof is pythoncore's own warning — "Toolset ClangCL is not used for official builds"
 — firing, which requires the toolset to have resolved.
 
-One host-arch artifact still got in, and the extended arch gate earned its keep catching it:
-`vcruntime140_1.dll` has **no ARM64 edition by design** — it exists solely to carry the x64 FH4
-exception helpers, and ARM64 keeps everything in `vcruntime140.dll`. MSBuild's host-blind redist
-copy dropped the **x64** one into the ARM64 output; the gate flagged it as the single violation
-in a 932-binary run, and the stage now self-polices every staged binary's PE machine and drops
-exactly that file, under a tightly-guarded rule rather than a pattern that could grow.
+One host-arch artifact still got in; the extended arch gate caught it. `vcruntime140_1.dll` has
+**no native ARM64 edition**: the redist's ARM64EC copy carries x64 FH4 exception helpers, while
+native ARM64 uses `vcruntime140.dll`. MSBuild's host-blind copy dropped the **x64** DLL into ARM64
+output. The gate flagged the only violation in 932 binaries; the stage now checks every staged PE
+machine and drops exactly that file under a guarded rule.
 
 **What this deliberately did not include at first: the consumers.** They followed the same
 evening as step 2.
@@ -1040,12 +1032,12 @@ host `protoc`. `flatc` is built natively from the **same vendored tree** (the `f
 target, with a per-call `-TargetArch host` override at the choke point) — because generated code
 and schema compiler must come from the same flatbuffers version. `protoc` is the 21.9 GitHub
 release zip (since pinned as `LITERT_TFLITE_PROTOC_VERSION` in `versions.env`), its version derived from the
-**vendored** protobuf commit (`90b73ac3` = C++ runtime 3.21.9) — **not** the LM lane's
-`PROTOC_VERSION` (31.1 then, 36.1 today), whose generated code includes
+**vendored** protobuf commit (`90b73ac3` = C++ runtime 3.21.9) — **not** the
+protoc LiteRT-LM builds for itself, whose generated code includes
 `google/protobuf/runtime_version.h`, a header 3.21.9 does not ship. The vendored runtime picks
 the protoc family; nothing else may.
 
-**XNNPACK gets the MLAS-class per-TU treatment** (`Build-LitertFromSource.ps1`). 569 C
+**XNNPACK gets the MLAS-class per-TU treatment** (`WindowsXnnpack.Common.psm1`, shared with LiteRT-LM). 569 C
 microkernel TUs are tagged **per feature family** in `build.ninja` post-configure — families
 completed against upstream's `PROD_*` source lists: scalar `fp16arith`, `neonfp16`,
 `neonfp16arith`, `neondot`, `neondotfp16arith`, `neonbf16`, `neoni8mm`, `neoni8mmbf16`; SME
@@ -1091,10 +1083,8 @@ other half — "is `C:\temp` payload?" — is settled by #120: the **shipped** i
 is `C:\runtime\python`, and the host CPython stays build tooling.
 
 Since 2026-08-24 (#115) `media-litert` is a **real branch on this lane** — plain LiteRT
-cross-builds; see the machinery section above. Inside it, the LiteRT-**LM** stage self-skips
-(its two real Bazel blockers are recorded in the exclusion table) and stages the empty
-`litert-lm` stand-in tree itself — `Build-LitertAll.ps1`'s skip path — so the merge's
-unconditional `COPY` still finds every path it expects. **No branch is absent any more** (2026-08-24
+cross-builds; see the machinery section above. LiteRT-LM
+cross-builds in it too, since 0.21.0. **No branch is absent any more** (2026-08-24
 evening): `media-tvm` — which also carries **IREE** — cross-builds runtime-only (#116, see its own
 section), so the merge fans in three real images on both lanes. History of this paragraph, kept
 because it was wrong twice: the first version said TVM's codegen "cannot emit aarch64" (false — the
@@ -1108,7 +1098,7 @@ branches, then only `media-tvm`), providing the expected paths empty plus an `AB
 marker in each. **That stage is retired** (#116 made `media-tvm` real, runtime-only — see the next
 section): `$script:MergeRequiredBranches` is the same three-branch list on both lanes, and the
 surviving convention is that **a branch which cannot build a component ships its own empty,
-marker-carrying tree** — `Build-LitertAll.ps1` does exactly that for LiteRT-LM, and
+marker-carrying tree** —
 `Build-TvmFromSource.ps1` / `Build-IreeFromSource.ps1` drop `COMPILER-ABSENT-ON-ARM64.txt` next to
 their runtime installs. The merge's pointer contract is unchanged: `TVM_LIBRARY_PATH` / `IREE_BIN`
 must resolve on both lanes, and smoke section 19 asserts it (the first arm64 smoke run found
@@ -1220,34 +1210,11 @@ entry comes back in the same order.
 
 ### The QNN plugin EP
 
-Owner decision 2026-11-08 (BACKLOG CON232): the QNN EP is Qualcomm's plugin EP on both lanes,
-built from its pinned ORT fork `onnxruntime/onnxruntime-qnn` at `ORT_QNN_EP_VERSION`, whose
-tag tarball is checked against `ORT_QNN_EP_SOURCE_SHA256`. `Build-OrtQnnEpFromSource.ps1`
-runs as the `QNN plugin EP` stage of the ORT RUN, right after the chain ORT is installed, on
-amd64 and arm64 alike (the Community zip carries both QAIRT Windows targets). No QAIRT zip,
-no plugin, with one notice, as before.
+On amd64/arm64, `Build-OrtQnnEpFromSource.ps1` builds Qualcomm's QNN EP after chain ORT installation from `onnxruntime/onnxruntime-qnn` at `ORT_QNN_EP_VERSION`; `ORT_QNN_EP_SOURCE_SHA256` verifies the tag tarball. No QAIRT zip: one notice, no plugin.
 
-- `-Donnxruntime_ORT_HOME` makes the fork build no ORT core of its own. Its `ort-home` holds
-  the chain's `onnxruntime.dll/.lib` and `onnxruntime_providers_shared.dll/.lib` under the
-  names its prebuilt step copies, and `Get-OrtQnnEpForeignCore` fails any core in the build
-  tree whose bytes are not the chain's.
-- The plugin compiles against the ORT headers the fork was developed for: after configure,
-  `Copy-OrtQnnEpHeader` lays the fork's `_deps\ort_core-src` public headers flat into
-  `ort-home\include`. It loads into the chain's ORT through the plugin ABI. Leave the fork's
-  `ort_core` pin alone: Qualcomm validated the plugin against it.
-  `ORT_QNN_EP_CORE_COMMIT` binds that separate release to its full original Git
-  commit. The archive command fixes host autocrlf/eol settings for canonical
-  export bytes and retains repository attributes. The shared source clone verifies its version and recursively pinned
-  submodules. `git archive` packages only committed bytes; the builder replaces
-  exactly one original `ort_core` URL/hash with this local ZIP and its computed
-  SHA256. The matching CMake URL_HASH declaration changes to SHA256; its
-  six patch commands remain unchanged. Its path retains `refs/tags/v<version>.zip` for the fork's version parser.
-  CMake still extracts the archive and applies all six original patches in their
-  original order. No `FETCHCONTENT_SOURCE_DIR_ORT_CORE` override bypasses them.
-  Missing archives, drifted/duplicate dependency entries and failed archive
-  commands refuse. This proves transport only, not plugin compilation or NPU use.
-  The original 1.29.0 commit mapping is recorded in the historical
-  [Apache OpenNLP update](https://github.com/apache/opennlp/pull/1216).
+- WO22 owns plugin pin/tarball verification, `Get-OrtQnnEpForeignCore` non-chain byte rejection (:233-234) and line-161 ORT-import rejection. ORT_HOME setup/staging is shared context, not WO22: ort-home holds chain core/shared DLLs/import libs under prebuilt names; :236-237 enforcement, export/QAIRT behavior and helpers stay shared. PR550 does not retire these checks.
+- WO34 owns ort_core cloning, local ZIP/computed-SHA256 substitution and post-configure `Copy-OrtQnnEpHeader`, flattening `_deps\ort_core-src` public headers into `ort-home\include` for the chain plugin ABI. ORT_HOME suppresses core compilation. The v2.9.0 tag still fetches/patches/populates ort_core and declares ExternalProject. Keep Qualcomm's validated ort_core pin; `ORT_QNN_EP_CORE_COMMIT` identifies that separate release. Clone verifies version/submodule pins; `git archive` normalizes autocrlf/eol and preserves committed bytes/attributes. Replace exactly one original ort_core URL/hash and matching CMake URL_HASH, retaining `refs/tags/v<version>.zip` for version parsing. CMake applies six original patches in order. `FETCHCONTENT_SOURCE_DIR_ORT_CORE` cannot bypass them. Missing archives, drifted/duplicate entries and failed commands refuse. Transport only, not compilation/NPU use. Original 1.29.0 commit mapping: historical [Apache OpenNLP update](https://github.com/apache/opennlp/pull/1216). PR550 adds only prebuilt no-fetch/no-patch/no-ExternalProject-target behavior with a copy custom target. Source mode retains FetchContent/PATCH_COMMAND/SHA1/ExternalProject; deps.txt SHA1 remains, and the split file moves the editor anchor. At containing `ORT_QNN_EP_VERSION`, stage root `VERSION_NUMBER` meeting upstream's minimum for prebuilt binaries before configure. Separately verify complete header provenance before configure for every file in `core/session`, `core/providers/cpu` and `core/framework`; header/chain versions may differ. Rederive or disable the moved editor before configure. Preserve chain-library copying, the `onnxruntime_ORT_HOME` argument and shared export/QAIRT behavior. Clean effective-pin build + artifact + runtime A/B must pass before disabling only WO34 with WO22 retained. Line 213 `Invoke-OrtSourceClone` is QNN call integration only. Shared definitions stay unchanged. No present removal, pin rekeying, core-pin bump or header substitution.
+
 - The fork inherits ORT's MSVC-only `/experimental:external` and its warnings-as-errors; clang-cl reports the switch as
   unused and `-WX` makes that fatal. The ORT build's own fix runs on the fork's `build.ninja` too
   (`Update-NinjaFile -OrtMsvcOnlyFlags`), found by the first arm64 chain of 2026-11-08.
@@ -1411,7 +1378,7 @@ only: the install contains `clang_rt.builtins-x86_64.lib` and nothing else. `Tes
 has checked for the aarch64 counterpart since this lane was designed, and reported `[FAIL]` the whole time.
 
 That is not cosmetic. clang lowers 128-bit integer arithmetic to compiler-rt libcalls on aarch64, so the
-first component that does 64×64→128 math fails at **link**, not compile:
+first component that does 64×64→128 math fails at link, not compile:
 
 ```
 lld-link: error: undefined symbol: __udivti3
@@ -1422,7 +1389,7 @@ ONNX Runtime, FFmpeg and OpenCV happen not to need it. GStreamer does — which 
 invisible until the merge stage.
 
 `Install-ScoopTools.ps1` now fetches the official
-`clang+llvm-<ver>-aarch64-pc-windows-msvc.tar.xz`, extracts **only**
+`clang+llvm-<ver>-aarch64-pc-windows-msvc.tar.xz`, extracts only
 `clang_rt.builtins-aarch64.lib` (280 KB out of a 704 MB archive), drops it beside the host library, and
 deletes the archive. Measured on the build host: 0.8 min to download, 0.4 min to extract.
 
@@ -1459,20 +1426,10 @@ before 2026-08-31 under `-SkipIfPresent`. The merge-stage self-heal stays as the
 
 ### opus NEON intrinsics stay DISABLED on the cross lane (enablement reverted 2026-08-31)
 
-The speculative cross-lane enablement (`-Dopus:intrinsics=enabled`, added 2026-08-30) was proven broken
-twice once the compiler-rt fix let the GStreamer build actually reach opus. Under clang-cl aarch64, the
-RTCD path (default) applies `-mfpu=neon` — an ARM32-only flag clang-cl rejects for aarch64
-(`unsupported option '-mfpu='`), and the RTCD CPU probe `celt/arm/armcpu.c` uses MSVC's `__emit`
-intrinsic, which clang-cl does not implement. The lane is back on the 2026-08-26 proven shape:
-`-Dopus:intrinsics=disabled` on BOTH lanes (the scalar opus codec is fully functional).
-
-The working enablement recipe for a future dedicated test window: `-Dopus:intrinsics=enabled
--Dopus:rtcd=disabled` — with RTCD off, a clang-cl aarch64 build *presumes* SIMD (`opus_can_presume_simd
-= true`), so no `-mfpu=` args are applied and the `__emit`-based `arm_armcpu.c` is not compiled. The
-tradeoff to verify on a real device: dotprod and NEON are presumed unconditionally, so the image is
-Snapdragon-class-only (all current Windows-on-ARM devices qualify, but it is not a universally-safe
-default). Re-enable only with a smoke-tested device run. Tracked in
-`docs/windows-refactor-backlog.md` #135 follow-up.
+On arm64 opus runs scalar (`-Dopus:intrinsics=disabled`); amd64 builds its SIMD code. Both pass `-Dopus:rtcd=disabled`:
+on aarch64 the run-time detection applies `-mfpu=neon`, which clang-cl rejects, and `celt/arm/armcpu.c` calls MSVC's
+`__emit`, which clang-cl lacks. Without detection `intrinsics=enabled` compiles for arm64 too, but it presumes the SIMD level.
+Enable it there only after a run on a Windows arm64 device.
 
 The staged QNN runtime also extended the merge gate's knowledge: the QAIRT HTP
 stub DLLs (`QnnHtpV*Stub.dll`, `calculator*.dll` — staged beside every
@@ -1682,7 +1639,7 @@ Components with no arm64 story, and what stands in their place.
 
 ### LiteRT-LM
 
-**Blocked upstream — and the 2026-08-23 correction recorded here over-corrected (corrected again 2026-08-24).** That correction called the prebuilt `libGemmaModelConstraintProvider.lib` "optional... never the obstacle". On the active **Bazel** path that is wrong: `gemma3_data_processor` puts the x86_64-only prebuilt in the **default** Windows dependency graph, severable only via the `litert_lm_fst_constraints_disabled` config_setting (`model_data_processor/BUILD:26-33`). Both blockers are real: no windows-arm64 configuration in `.bazelrc` AND the prebuilt in the default graph (the upstream stub belongs to the non-active CMake path). Plain **LiteRT** (not `-LM`) has neither problem — pure CMake, no prebuilt — and **#115 is done (2026-08-24): it cross-builds**; `media-litert` is a real branch on this lane and the `tflite` GStreamer plugin is back among the mandatory four. The host-tool requirement was met with a natively built `flatc` from the same vendored tree plus a pinned host `protoc` 21.9 (see the LiteRT machinery section). Only LiteRT-**LM** stays excluded; its stage self-skips and stages the empty `litert-lm` stand-in tree for the merge.
+**No longer excluded.** Upstream's CMake build has a `windows-arm64` preset since 0.21.0, and the lane uses it ([the build](windows-build-matrix.md#litert-lm-pin-litert_lm_version)).
 
 ### Flutter
 

@@ -71,9 +71,10 @@ def load_config(root: str) -> tuple[dict[str, object], list[str]]:
     try:
         with open(path, "rb") as fh:
             config = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except Exception as exc:  # noqa: BLE001 -- tomllib uses several exceptions for malformed input
         return {}, [f"quality-report.toml is malformed: {exc}"]
-    if config.get("schema_version", 1) != 1:
+    version = config.get("schema_version", 1)
+    if type(version) is not int or version != SCHEMA_VERSION:
         return {}, ["quality-report.toml schema_version must be 1"]
     return config, []
 

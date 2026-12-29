@@ -14,5 +14,45 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "main.dart importing an extension the pubspec no longer carries fails at compile time, deep in an image build"
+ },
+ {
+  "id": "flet-build.client-trim-adds-anthology",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    return text.replace(LIST_HEAD, LIST_HEAD + ANTHOLOGY_ROW, 1)\n",
+  "replace": "    return text\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a client without the extension's row draws a red box for each of ANThology's controls, and only an open window shows it"
+ },
+ {
+  "id": "flet-build.client-trim-no-sqlite",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": " + HOOKS, dropped\n",
+  "replace": ", dropped\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the client would ship a libsqlite3 that nothing opens and no notice row names"
+ },
+ {
+  "id": "flet-build.client-app-name",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "source.replace(old.encode(), new.format(name=name, command=command).encode())",
+  "replace": "source",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an app's window and its flet.exe would still call themselves Flet"
+ },
+ {
+  "id": "flet-build.client-app-icon-windows",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    (client / \"windows/runner/resources/app_icon.ico\").write_bytes(head + png)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the taskbar shows Flet's icon for the app on Windows, which no Linux run sees"
+ },
+ {
+  "id": "flet-build.client-app-icon-size",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    if width != height or not 1 <= width <= 256:\n",
+  "replace": "    if width != height:\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an .ico entry stores the edge in one byte, so a 512-pixel icon would claim 256"
  }
 ]

@@ -8,13 +8,13 @@
       ansible.builtin.ping:
       ignore_unreachable: true
       register: reachable_ping
-      when: inventory_hostname not in groups['windows']
+      when: inventory_hostname not in groups['windows'] + groups['pcs'] | default([])
 
     - name: Reach each Windows host
       ansible.windows.win_ping:
       ignore_unreachable: true
       register: reachable_win_ping
-      when: inventory_hostname in groups['windows']
+      when: inventory_hostname in groups['windows'] + groups['pcs'] | default([])
 
     - name: Group the hosts that answered
       ansible.builtin.group_by:

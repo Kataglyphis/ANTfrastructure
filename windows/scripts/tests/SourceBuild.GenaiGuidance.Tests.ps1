@@ -6,7 +6,7 @@
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsTargetArch.Common.psm1') -Force
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsSourceBuild.Common.psm1') -Force -DisableNameChecking
 $script:GenaiScript = 'windows\scripts\build\Build-OnnxGenaiFromSource.ps1'
-. (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiScript -FunctionName 'Get-GenaiCmakeCacheMap', 'Get-GenaiGuidanceCmakeArgs', 'Get-GenaiGuidanceFinding', 'Install-GenaiRustTarget', 'Get-GenaiDepsCommit', 'Get-GenaiLlguidanceUpstreamDir', 'Assert-GenaiLlguidanceLock')
+. (Get-ScriptFunctionDefinition -ScriptPath $script:GenaiScript -FunctionName 'Get-GenaiGuidanceCmakeArgs', 'Get-GenaiGuidanceFinding', 'Install-GenaiRustTarget', 'Get-GenaiDepsCommit', 'Get-GenaiLlguidanceUpstreamDir', 'Assert-GenaiLlguidanceLock')
 
 $script:GuidanceCache = @'
 USE_GUIDANCE:BOOL=ON
@@ -91,14 +91,15 @@ Describe 'GenAI llguidance: wiring' {
     It 'throws on a finding (mutation)' {
         Assert-Match 'if \(\$genaiGuidance\.Count -gt 0\) \{ throw ' $ast.Extent.Text
     }
-    It 'mounts the Rust leaf and its sibling on the GenAI RUN alone, never in buildmods' {
+    It 'mounts the Rust leaf and its sibling on the two RUNs that add a Rust target, never in buildmods' {
         $dockerfile = Get-TestRepoText 'windows\Dockerfile.media-builder'
         foreach ($leaf in 'WindowsRustToolchain.Common.psm1', 'WindowsScripts.Shared.psm1') {
             Assert-TestScriptContains -ScriptPath 'windows\Dockerfile.media-builder' -Literal "source=windows/scripts/modules/$leaf,target=C:\bkmnt\rustmods\$leaf"
         }
         $carriers = @($dockerfile -split '(?m)^RUN ' | Where-Object { $_.Contains('rustmods\WindowsRustToolchain') })
-        Assert-Equal 1 $carriers.Count 'one RUN carries it'
+        Assert-Equal 2 $carriers.Count 'two RUNs carry it'
         Assert-True ($carriers[0].Contains("-ResumeFrom 'ONNX GenAI'")) 'the GenAI RUN'
+        Assert-True ($carriers[1].Contains('Build-LitertAll.ps1')) 'the LiteRT-LM RUN'
         Assert-False ($dockerfile.Contains('windows\scripts\modules\WindowsRustToolchain')) 'not COPYd into buildmods'
     }
     It 'ships the smoke script with the shared fixture and calls it from the Base group' {

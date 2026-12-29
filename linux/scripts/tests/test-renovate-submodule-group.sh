@@ -75,4 +75,17 @@ t_assert_eq "null" "$(_rule external/foo https://github.com/x/foo.git groupName)
 t_case "every repository still clones its submodules"
 t_assert_eq "true" "$(python3 -I -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["cloneSubmodules"]))' "${PRESET}")"
 
+t_case "a local run turns the clone off, which Renovate refuses on platform=local"
+_global_cfg() {
+  # shellcheck disable=SC2034
+  MGR_DEFAULT_OFF="$1" GLOBAL_CFG="" RUN_DIR="$(mktemp -d)"
+  run_scratch() { :; }
+  eval "$(sed -n '/^write_global_config() {/,/^}/p' "${PRESET%/*}/linux/scripts/renovate-local.sh")"
+  write_global_config
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["force"]["cloneSubmodules"], sorted(d))' "${GLOBAL_CFG}"
+  rm -rf "${RUN_DIR:?}"
+}
+t_assert_eq "False ['force']" "$(_global_cfg "")"
+t_assert_eq "False ['force', 'git-submodules', 'pre-commit']" "$(_global_cfg "git-submodules,pre-commit")"
+
 t_summary

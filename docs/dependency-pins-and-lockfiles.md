@@ -140,11 +140,11 @@ group and directory overrides, and fails unless every pin carries a hash. It use
   exports and installs with `--require-hashes`.
 - `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export.
 - `linux-x64.yml` exports `quality/dartdoc` into `RUNNER_TEMP` before `pip install --require-hashes`.
-- cmake-format: `uv_pip_install_locked_project` calls the helper with `--locked --python <venv>`;
+- gersemi: `uv_pip_install_locked_project` calls the helper with `--locked --python <venv>`;
   Windows has `Install-UvLockedProject`.
 
 A consumer that wants a requirements file calls the helper from its hub submodule:
-`bash third_party/ANTfrastructure/linux/scripts/01-core/uv-lock-export.sh third_party/ANTfrastructure/quality/cmake-format "${RUNNER_TEMP}/cmake-format.txt"`.
+`bash third_party/ANTfrastructure/linux/scripts/01-core/uv-lock-export.sh third_party/ANTfrastructure/quality/gersemi "${RUNNER_TEMP}/gersemi.txt"`.
 
 So a Renovate update of a uv project is complete with its `pyproject.toml` and `uv.lock`:
 the hosted App needs no regeneration step and no `pip_requirements` exclusion.
@@ -478,7 +478,7 @@ source checksums carry explicit `bump:hold` ownership beside each pin; re-derive
 each complete version/commit/hash tuple when the owning requirements move.
 They add no checksum exemption and do not establish a successful library build.
 
-**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `PROTOC_VERSION`/`PROTOBUF_VERSION` must match LiteRT-LM's internal `protobuf.cmake` pin (auto-bumping protoc to latest shipped gencode its runtime `#error`s on). Re-derive held keys manually when their master pin moves.
+**`bump:hold` marker:** a comment line containing `bump:hold <reason>` directly above a `KEY=` in versions.env blocks every `bump_versions.py` write for that key (reported as `HELD`); Renovate's `--apply` does not read the marker and is kept off a held key only by `.github/renovate.json`'s approval rule. Use it for pins that are **slaved to another project's internals**, not independent software — e.g. `LITERT_TFLITE_PROTOC_VERSION` must match LiteRT's vendored protobuf commit. Re-derive held keys manually when their master pin moves.
 
 `common.sh` loads `versions.env` at load time through `load_versions_env` (`01-core/load-versions-env.sh`: parsed line by line and exported, never `source`d; a value already set in the environment wins), and `artifact-common.sh` gets it by sourcing `common.sh`. Per-Dockerfile ARG defaults are safety nets and should match.
 
@@ -603,8 +603,8 @@ A commit its owner fixes becomes a safe-tier spec. The sweep runs after Renovate
 call. So `spec_llvm_commit` and `spec_tvm_commit` read the tag Renovate just wrote, and
 `LLVM_COMMIT` and `TVM_COMMIT` move with it. `spec_libvpx_meson_commit` takes the head of
 the branch the new GStreamer's `vpx.wrap` names, and hashes its archive. It runs once per
-GStreamer version: `LIBVPX_MESON_GSTREAMER_VERSION` records the last one, so a moving branch
-alone never re-keys the Windows media build. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
+GStreamer version, recorded in `LIBVPX_MESON_GSTREAMER_VERSION`, and never takes an older port.
+A moving branch alone re-keys nothing. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
 and moves `FFMPEG_TAG_COMMIT` with its archive's stream hash, `FFMPEG_SHA256`. The ORT and
 GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` through
 `sync_versions.py`, which the same call runs. The full report also lists every version one call does not move.
@@ -703,10 +703,8 @@ dependencies without making report or dry-run modes mutate this baseline.
 `overrides` in that `package.json`, when present, holds security pins only: a dependency Renovate pins exactly
 at a vulnerable version (markdown-it 15.0.2 → 15.0.3, GHSA-gfr2-rv44-r23c and GHSA-vfgh-jcmw-g37q). Drop an entry once a Renovate bump depends on the fixed version itself.
 The current tracked Renovate release pins fixed markdown-it directly, so its former override is gone.
-Renovate 45.25.3 pins glob 14.0.7 and minimatch 11.0.10 itself, the fixed version, so the minimatch override now only
-lifts `mv`'s `2 || 3` copy under Renovate's subtree (GHSA-3924-r96c-gp9w). `cacache` takes glob 14.0.7 and `gaxios` rimraf 6.1.4, which lift their glob and minimatch
-past GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g and GHSA-g3hv-75wg-m249; `cross-spawn` 7.1.1 (GHSA-w3gc-668g-rf8f) and
-`tar` 8.1.0 is global, the release Renovate 45.25.3 declares itself. Packages that ask for tar 7 (`^7.5.3`, `^7.5.7`) get it too, as they did at 8.0.3. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
+Renovate 45.54.6 needs these: minimatch 11.0.19 under its subtree, glob 14.0.9 for `cacache`, rimraf 6.1.6 for `gaxios`, and
+cross-spawn 7.1.2, tar 8.1.10, css-what 8.1.0 and domutils 4.1.2 everywhere. `npm audit` then finds nothing. Two stay: deepmerge 4.3.1 has no patched release (GHSA-gcqx-w48m-w2h4), and bunyan's optional
 `mv → rimraf 2 → glob 6` serves only its rotating-file stream, which Renovate's logger refuses, and rimraf 6 would
 silently drop mv's callback.
 
@@ -821,7 +819,7 @@ scope. To spell out the same selection, use `--managers pep621,custom.regex`.
 
 A pin with no annotation at all is a different gap: Renovate never sees it. Most
 of those are slaved to an annotated key (a SHA256, a commit, a URL, MIGraphX to
-ROCm), and their bump rides on that key's. Five were not, and were annotated, each hiding a release at the time: `X265_VERSION` (bitbucket-tags, 4.2),
+ROCm), and their bump rides on that key's. Five were not, and were annotated, each hiding a release at the time: `X265_VERSION` (4.2),
 `FLATPAK_RUNTIME_VERSION` (gitlab-tags on freedesktop-sdk, 25.08 and 26.08),
 `CHROME_FOR_TESTING_VERSION` (the `custom.chrome-for-testing` datasource, Stable
 only), `HAILORT_VERSION` and `TAPPAS_VERSION`. Still deliberately unannotated:

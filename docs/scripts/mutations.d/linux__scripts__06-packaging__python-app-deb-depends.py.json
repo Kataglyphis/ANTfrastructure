@@ -126,5 +126,13 @@
   "replace": "(re.escape('export GST_PLUGIN_PATH",
   "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
   "why": "a bundle with GStreamer plugins writes this line into every launcher, which must pass"
+ },
+ {
+  "id": "python.deb-depends.gl-opened-by-name",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "        imports |= EPOXY_OPENS\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "on an Ubuntu without them the installed app's Flet window never opened: Couldn't open libGLESv2.so.2"
  }
 ]

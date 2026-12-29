@@ -147,18 +147,18 @@ trees), `build-tools/` (the host bootstrap prefix), `rust/`,
 
 Four properties worth internalising:
 
-- **A resume is not a re-verification.** Read against the pinned cerbero 1.29.2:
+- A resume is not a re-verification. Read against the pinned cerbero 1.29.2:
   `Oven._cook_recipe_step` returns before it ever calls the step function when
   that step is already in the pickle (`build/oven.py:511`), and `_cook_recipe`
   skips the whole recipe once `needs_build` is false (`:554`). The only caller
   of `Source.verify()` — the sha256 against the recipe's `tarball_checksum` — is
   the fetch step itself (`build/source.py:366/378/458`). Bytes reused out of
   `sources/local` are therefore never re-hashed: they buy speed, not trust.
-- **The pickle only invalidates on recipe content.** A recipe's status is thrown
+- The pickle only invalidates on recipe content. A recipe's status is thrown
   away when its `built_version` changes, or when the content hash of the recipe
   file plus its patch files changes (`build/cookbook.py:426-440`;
   `Recipe.get_checksum` = `files_checksum` over the recipe's own FILES, not over
-  the tarball) — so the sed-patched recipes in that script (PKGCFG-MIRROR,
+  the tarball) — so the sed-patched recipes in that script (SPANDSP-MIRROR,
   soundtouch, glib libiconv) do invalidate themselves. Nothing in the pickle
   knows about the toolchain, which is why `ANDROID_NDK_VERSION` and
   `ANDROID_API_LEVEL` are part of the cachemount id: a pin bump must start a NEW
@@ -292,7 +292,7 @@ The default is one named file per mount. A directory mount re-keys its RUN on an
 | `Dockerfile.media` | `ffmpeg` | `linux/scripts/03-media/build/ffmpeg`; `linux/scripts/01-core`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `pyav` | `linux/scripts/01-core`; `linux/scripts/03-media/build/pyav`; `/usr/local/lib/onnxruntime-cpu` from `onnxruntime`; `/opt/openvino` from `openvino` |
 | `Dockerfile.media` | `gstreamer` | `linux/scripts/03-media/build/gstreamer`; `linux/scripts/01-core`; `linux/scripts/patches/gstreamer` |
-| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libcamera`; `linux/scripts/patches/libyuv` |
+| `Dockerfile.media` | `libcamera` | `linux/scripts/03-media/build/libcamera`; `linux/scripts/01-core`; `linux/scripts/patches/libyuv` |
 | `Dockerfile.media` | `opencv-gst` | `linux/scripts/03-media/build/opencv`; `linux/scripts/01-core` |
 | `Dockerfile.media` | `deepstream` | `linux/scripts/01-core`; `linux/deepstream-sbsa` |
 | `Dockerfile.media` | `final` | `linux/scripts/03-media/runtime`; `linux/scripts/01-core` |
@@ -1303,39 +1303,14 @@ per-language hit, noncacheable and error counters before claiming a useful cache
 
 ## Module interfaces and the cache key (CON336)
 
-sccache keys a compile on its arguments and its source. A C++ importer's object also depends on the binary module
-interface (BMI) it reads, and the key does not include that BMI. After a `*.ixx` interface changes, an importer whose
-own source did not change can come back from the cache, built against the old interface. On 2026-12-01 a
-BeschleunigerBallett v1 to v2 build did exactly that: the engine crashed in `UploadQueue::UploadQueue` under ASan.
+sccache hashes every binary module interface (BMI) that a compile names with `-fmodule-file=`. It does so under
+clang and, since 0.19, under clang-cl. For clang-cl, CMake's module map names every BMI an importer reads. That
+includes transitive ones. So an interface edit makes each importer miss. No extra cache key is needed.
 
-The fix is a key suffix. `sccache_module_buster <source-root>` (`linux/scripts/01-core/sccache-module-buster.sh`) and
-`Get-ModuleInterfaceBuster -SourceRoot` (`windows/scripts/modules/WindowsModuleCacheKey.Common.psm1`) hash the paths
-and contents of the root's `*.ixx` files, skipping `.git` and `build*` directories. A build driver exports the result
-as `SCCACHE_C_CUSTOM_CACHE_BUSTER` before `cmake --build`. sccache mixes that value into every C and C++ key, so an
-interface edit makes the next compile a miss.
-
-Consumers adopt it in their own build drivers:
-
-```bash
-source "${HUB}/linux/scripts/01-core/sccache-module-buster.sh"
-export SCCACHE_C_CUSTOM_CACHE_BUSTER="$(sccache_module_buster "${SRC}")"
-```
-
-```powershell
-Import-Module (Join-Path $hub 'windows\scripts\modules\WindowsModuleCacheKey.Common.psm1') -DisableNameChecking
-$env:SCCACHE_C_CUSTOM_CACHE_BUSTER = Get-ModuleInterfaceBuster -SourceRoot $src
-```
-
-Cost: the buster is per tree, so after an interface edit every compile in the next build misses, importers or not.
-
-Proven: the rules (contents, not modification times; `*.ixx` only; `build*` and `.git` skipped) in
-`test-sccache-module-buster.sh` and `ModuleCacheKey.Tests.ps1`. In the CI image's sccache 0.19.0, an identical compile
-with the same buster is a hit and a changed buster is a miss. Not proven: the BeschleunigerBallett v1 to v2 rebuild
-with the buster set. Nor is the stale object reproduced. sccache already hashes each BMI that the compile names, on
-the clang path and, since 0.19, on the clang-cl path too. The module map CMake 4.4 writes for clang-cl names every BMI
-the importer reads, transitive ones included. On Linux, the sccache build the Windows lane ran that day missed
-correctly on clang and on clang-cl. It did so for a direct import, a re-exported import and an implementation unit whose
-interface imports the changed module, with direct mode off and on. Every importer of the changed module missed, and every other compile hit. The cause is still open; the buster does not depend on it.
+One stale object is unexplained. A BeschleunigerBallett v1 to v2 build crashed in `UploadQueue::UploadQueue` under
+ASan. Its object came from the old interface. It never reproduced on Linux. We tried direct, re-exported and
+interface-held imports, with direct mode off and on. If it returns, keep the build's `SCCACHE_LOG` for the importing
+file. It shows which BMIs the key saw.
 
 ## Caching discipline
 
@@ -2139,8 +2114,7 @@ a timeout, a reset connection) under a compile burst loses the write for good.
 ORT Web reaches the cache two ways, and each covers compiles the other cannot:
 
 - **The CMake launcher in front of em++**, exported by `compiler_cache_launcher_env` as for every
-  build. The hub sccache's patch `0003` detects em++ and keys it by both Emscripten's and its clang's
-  version, so the media stage also proves that patch.
+  build. The hub sccache's patch `0001` keys em++ by both Emscripten's and its clang's version.
 - **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
   links, on the fresh emscripten cache each media build starts with.
 

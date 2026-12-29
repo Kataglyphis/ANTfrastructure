@@ -21,7 +21,7 @@ from mutation_manifest import load_source
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = "/workspace/linux/scripts/03-media/build/migraphx/source-proof.sh"
-LOCKS = ("quality/pyproject.toml", "quality/uv.lock", "quality/cmake-format/pyproject.toml", "quality/cmake-format/uv.lock")
+LOCKS = ("quality/pyproject.toml", "quality/uv.lock", "quality/gersemi/pyproject.toml", "quality/gersemi/uv.lock")
 
 
 def selected_recipes(source: Path, manifests: list[Path]) -> list[dict[str, str]]:

@@ -358,5 +358,13 @@
   "replace": "  return 0",
   "test": "bash linux/scripts/tests/test-vulkan-gcc-runtime-links.sh",
   "why": "the sdk stage linked the host's x86-64 libstdc++ into /usr/lib/aarch64-linux-gnu until the ELF machine check refused it"
+ },
+ {
+  "id": "vulkan.sdk-skips-its-apt-install",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      ./vulkansdk --skip-deps -j",
+  "replace": "      ./vulkansdk -j",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "./vulkansdk then runs apt-get install without -y, and the SDK stage dies at its prompt"
  }
 ]
