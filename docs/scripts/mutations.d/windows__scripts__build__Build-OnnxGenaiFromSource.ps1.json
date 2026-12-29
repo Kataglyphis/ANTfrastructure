@@ -174,5 +174,29 @@
   "replace": "-Replacement 'set(CMAKE_CXX_STANDARD 23)' `",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiExtensionsCxx20.Tests.ps1 -ResultFile logs/code-quality/genai-extensions-mutation.json",
   "why": "as C++17 the extensions include a coroutine header the STL refuses under clang (STL1009)"
+ },
+ {
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
+  "id": "lib.genai-wheel-licence-list",
+  "find": "\"$($_.Name)/**\" } else",
+  "replace": "\"$($_.Name)\" } else",
+  "why": "setuptools takes files only, so llguidance's crate texts stay out of the wheel"
+ },
+ {
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
+  "id": "lib.genai-wheel-licence-count",
+  "find": "    if ($have -ne $want) {",
+  "replace": "    if ($have -eq 0) {",
+  "why": "a wheel that lost most of its texts passes"
+ },
+ {
+  "target": "windows/scripts/build/Build-OnnxGenaiFromSource.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.GenaiLicense.Tests.ps1",
+  "id": "lib.genai-d3d12-licence-own-package",
+  "find": "-match '^microsoft[._]direct3d[._]d3d12'",
+  "replace": "-match '^microsoft'",
+  "why": "DirectML's terms are shipped as D3D12Core's"
  }
 ]

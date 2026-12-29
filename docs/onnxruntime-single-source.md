@@ -710,11 +710,10 @@ builds fetch every ORT-family source through
 
 - **Why not `versions.env`.** `Dockerfile.base` mounts `versions.env`, so a pin there re-keys
   the whole chain. The pins stay beside the Media scripts until the next full rebuild moves
-  them. The ORT and GenAI rows are derived: `sync_versions.py
-  --write` copies their tag and commit from `versions.env` (`ONNXRUNTIME_VERSION`,
-  `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` and the GenAI pair), and `--check` fails on a row that
-  differs. A held commit therefore holds the Linux row too. The first fallback of each row is
-  copied from `tool-pins.env` the same way.
+  them. The rows are derived: `sync_versions.py --write` copies tags and
+  commits from `versions.env` (`ONNXRUNTIME_VERSION`, `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT`, the GenAI pair) and
+  `tool-pins.env` (GenAI's two dependencies, mirrors). `--check` fails on a row that differs.
+  The version sweep reads both dependencies from the held GenAI's `deps.txt`.
 
 The Windows lane checks the same commits
 (`Invoke-OrtSourceClone`) and falls back in the same order: our mirror, then `ROCm/onnxruntime`

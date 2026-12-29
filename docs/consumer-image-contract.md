@@ -62,8 +62,8 @@ consumer's working tree.
 `02-toolchain/android-sdk.sh` installs the full `openjdk-21-jdk` in the stage
 that BUILDS the SDK, but `Dockerfile.package` copied only `/opt/android-sdk` until the add-on split —
 apt had put the JDK in `/usr/lib/jvm`, which is not part of that COPY. The
-runtime image therefore carried a complete Android SDK and no Java at all, and
-the failure surfaces in Gradle rather than in Flutter, one layer below where a
+runtime image therefore carried a complete Android SDK and no Java at all.
+The failure surfaces in Gradle rather than in Flutter, one layer below where a
 reader looks.
 
 The runtime image installs `JDK_PACKAGE` (`01-core/versions.env`,
@@ -124,7 +124,7 @@ path, because that is the sentence someone will paste into a search.
 ## Per-arch exemptions
 
 `_consumer_contract_exempt` is a `<arch>:<row>` table, same contract as
-`_parity_exempt`: listed means reviewed, and an arm that **stops** applying fails
+`_parity_exempt`: listed means reviewed, and an arm that stops applying fails
 so the table cannot rot in place. Each arm is re-checked by **its own** probe
 fact, named by `_consumer_exempt_fact`. `yes`, or a count above zero, is `STALE` and
 names the arm for deletion. A missing fact is `NOFACT`, never a grant.
@@ -451,7 +451,7 @@ none, and arm64 and riscv64 ship no Android payload in either tag
 | variable | value |
 | --- | --- |
 | `GSTREAMER_ROOT_ANDROID` | `/opt/android/gstreamer` |
-| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime` |
+| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime`, [the emulator's](android-python.md#onnx-runtime-for-the-emulator) in `x86_64/` |
 | `LITERT_ROOT_ANDROID` | `/opt/android/litert` |
 | `OPENCV_ROOT_ANDROID` | `/opt/android/opencv` |
 | `IREE_ROOT_ANDROID` | `/opt/android/iree` |
@@ -1870,13 +1870,11 @@ it up in the add-on's stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython (3.14.11 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
-| flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
-| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
+| the patched build template, [our own CPython](android-python.md) and Flet's dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `PYTHON_VERSION`, `FLET_*` and `CPYTHON_ANDROID_DEP_*` in `versions.env` |
+| flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt`, `flet-build-msgpack.requirements.txt` |
+| the Python that packs an app | `/opt/flet/host-python` | a venv of the image's Python |
+| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` with ANThology's controls at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
-
-Our own CPython for Android builds against beeware's source deps (`CPYTHON_ANDROID_DEP_*`). GitHub publishes no
-digests for those assets, so the pins are the digests of the release assets, and no build step reads them yet.
 
 ```bash
 flet-build build apk --yes --arch arm64-v8a x86_64
@@ -1887,15 +1885,17 @@ CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolch
 ```
 
 Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
-`flet-build-shim.py`, which changes three things:
+`flet-build-shim.py`, which changes four things:
 
 - Flutter: Flet wants the Flutter minor it was released with and
   otherwise installs that SDK. The shim gives it the image's version.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
-- Offline: `dart run serious_python:main` resolves packages online even when the pub cache
-  is warm. The shim runs `flutter pub get --offline` first, and gives pip `/opt/flet/wheels`
+- Offline: `dart run serious_python:main` and `flutter build` resolve packages online even when the pub
+  cache is warm. The shim runs `flutter pub get --offline` before each, and gives pip `/opt/flet/wheels`
   through `PIP_FIND_LINKS`.
+- Python: `FLET_PYTHON_BUILD_MANIFEST` and three `SERIOUS_PYTHON_*` variables name our own build.
+  Nothing is downloaded. A value that a lane sets wins.
 
 The template is patched once, at image build, in the cache, since flet-cli never revalidates a
 cached template:
@@ -1906,9 +1906,7 @@ cached template:
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
   [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
   `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
-- `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` name the seeded files.
-  serious_python then downloads nothing. Its Gradle unpacks every ABI in Flet's
-  manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
+- Flutter's design packages move to the desktop client's lock ([why](android-python.md#an-app-with-anthologys-controls)).
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
 provides them. The wheelhouse only covers `flet` itself. Gradle and pub caches are writable by
