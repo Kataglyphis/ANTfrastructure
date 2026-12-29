@@ -21,6 +21,26 @@ bash third_party/ANTfrastructure/linux/scripts/06-packaging/check-gpu-image-runt
 - For `migraphx` the image must also have AMD's plugin module and its texts.
 - A second argument names a library directory other than the image's own.
 
+## Choose the ONNX Runtime
+
+Every image points `ORT_LIB_LOCATION`, `ORT_DYLIB_PATH` and the loader at the CPU build. For a GPU build, choose the
+provider first:
+
+```bash
+source /opt/scripts/packaging/ort-select.sh cuda          # or migraphx, or cpu
+bash /opt/scripts/packaging/ort-select.sh cuda ./my-app   # for one command
+```
+
+- It sets `ORT_LIB_LOCATION`, `ORT_DYLIB_PATH` and `ORT_PROVIDER_LIBRARY`, the plugin that the program registers. That
+  last one is empty for `cpu`. The library directory also goes first in `LD_LIBRARY_PATH`, which beats a program's RUNPATH.
+- It stops with the missing file's name if the image does not ship the provider.
+- For `migraphx` the library is the CPU build, because AMD's plugin loads into it.
+
+The wrapper smoke proves this in every image and on every architecture (`check-ort-selection.sh`). It links a C program
+for each provider and runs it. The program must load the chosen ONNX Runtime alone, and the provider beside it.
+A provider that the image lacks must be refused. Not covered: the provider is loaded but not registered, because
+that needs a GPU.
+
 ## Check a whole candidate
 
 Run one command inside the image that built the packages. The options say where your files lie:

@@ -1388,25 +1388,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
       dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
-- [ ] **CON196 — select the GPU ONNX Runtime reliably in consumer images** [M, ★★★].
-      On 2026-10-30 both cached GPU images exported `ORT_LIB_LOCATION` pointing at
-      `/usr/local/lib/onnxruntime-cpu/lib`, even though the CUDA or MIGraphX runtime was at
-      `/usr/local/lib/onnxruntime-gpu/lib`. That CPU default is intentional. In a local
-      AccelerANTgine probe the image's library search path could also resolve OpenCV's ORT
-      ahead of the requested GPU core despite the executable's RPATH. Provide and document an
-      explicit provider-specific setup for builds and runtime loading without changing the CPU
-      default. Before the next GPU image publication, prove on each published child that a
-      consumer links and loads the requested chain GPU core and matching provider, with no
-      foreign or stale ORT; exercise the CPU setup too and make a missing provider fail clearly.
-      An actual GPU inference and operator-placement profile remains a separate hardware check.
-      On 2026-10-30 the NVIDIA arm64 child
-      `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
-      passed the shared unstripped wheel check for its aarch64 GPU ORT core, shared bridge and
-      CUDA provider under user-mode QEMU. The image's Python ORT also ran its bundled sigmoid
-      sample using CPU, while advertising CUDA; the image retains the CPU default. These checks
-      do not prove requested consumer linking, chain runtime selection or GPU execution.
-      **2026-11-02:** the consumers choose it themselves until then: AccelerANTgine's
-      `scripts/linux/ci-gpu-candidate.sh` and the `ORT_LIB_LOCATION` in OmniAccelerANT's `linux-gpu-candidates.yml`.
+- [ ] **CON196 — the consumers choose the GPU ONNX Runtime through the image** [S, ★★].
+      [`ort-select.sh`](docs/linux-gpu-package-checks.md#choose-the-onnx-runtime) ships from the next image on, and the
+      wrapper smoke proves it on each child. **Left:** (1) AccelerANTgine's `scripts/linux/ci-gpu-candidate.sh` and
+      OmniAccelerANT's `linux-gpu-candidates.yml` still set the paths by hand; move both to it once the GPU images
+      are published. (2) A GPU inference with its operator placement stays a separate check on the hardware.
 
 - [ ] **CON197 — provide cargo-expand for Flutter Rust Bridge code generation in Linux images** [S, ★★].
       On 2026-10-31, an isolated OmniAccelerANT/OxidANT code-generation check in the Linux

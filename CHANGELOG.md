@@ -34,6 +34,12 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — A consumer chooses the GPU ONNX Runtime by name (CON196)
+
+- Every image now ships `/opt/scripts/packaging/ort-select.sh cpu|cuda|migraphx`. It points the build and the loader at
+  that provider's ONNX Runtime, and stops with the missing file's name if the image lacks it.
+- The wrapper smoke links a program for each provider in every image. It must load the chosen ONNX Runtime alone.
+
 ## 2026-12-29 — An Android app can link LiteRT from the image
 
 - `/opt/android/litert` held four command-line tools and nothing to link (CON366). It now also has `lib/libLiteRt.so` and

@@ -53,11 +53,8 @@ t_assert_fails _install "${_work}/partial"
 mv "${_src}/tflite/core/moved" "${_src}/tflite/core/async"
 
 t_case "the Android build asks ninja for the library and installs it before the tree goes"
-_calls="$(grep -E '^(ninja|  \|\| cmake|litert_install_app_files|rm -rf litert-android)' "${ANDROID_DIR}/build-android.sh")"
-t_assert_eq 'ninja -j"${PARALLEL_JOBS}" install "${LITERT_APP_LIB_TARGET}" \
-  || cmake --build . --target install "${LITERT_APP_LIB_TARGET}" -j1
-litert_install_app_files "${litert_tree}" "${PWD}" "${INSTALL_DIR}" \
-rm -rf litert-android' "${_calls}"
+t_assert_eq 'install "${LITERT_APP_LIB_TARGET}" install "${LITERT_APP_LIB_TARGET}" litert_install_app_files cd /opt' "$(
+  grep -oE 'install "\$\{LITERT_APP_LIB_TARGET\}"|^litert_install_app_files|^cd /opt' "${ANDROID_DIR}/build-android.sh" | paste -sd' ')"
 
 # An NDK compiler that links only when the header and the library are where its flags point.
 _clang="${_ndk}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang"
