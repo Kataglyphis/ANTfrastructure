@@ -76,6 +76,10 @@ t_case 'desktop and icon staging keeps entry fields and exact project image byte
 _app_packaging_stage_desktop_icon "$_work/app.desktop" org.example.fixture 'Demo App' AppRun demo "$APP_PACKAGING_ICON_FILE" "$_work/copied.png"
 t_assert_contains "$(cat "$_work/app.desktop")" 'Exec=AppRun'
 t_assert_contains "$(cat "$_work/app.desktop")" 'Icon=demo'
+t_assert_contains "$(cat "$_work/app.desktop")" 'StartupWMClass=AppRun'
+APP_PACKAGING_WM_CLASS=demo-gui app_packaging_create_desktop_file "$_work/window.desktop" org.example.fixture 'Demo App' AppRun demo
+t_assert_contains "$(cat "$_work/window.desktop")" $'StartupWMClass=demo-gui\n' "a wrapper's name is not the window's (mutation)"
+t_assert_contains "$(cat "${TESTS_DIR}/../06-packaging/python-app-package.sh")" 'export APP_PACKAGING_WM_CLASS="${GUI_SCRIPT}"' "a Python app names its window's command"
 t_assert_ok cmp "$APP_PACKAGING_ICON_FILE" "$_work/copied.png"
 t_assert_eq 1 "$(t_rc _app_packaging_stage_desktop_icon "$_work/no-icon.desktop" org.example.fixture 'Demo App' runner demo '' "$_work/absent.png")"
 t_assert_fails test -e "$_work/absent.png"

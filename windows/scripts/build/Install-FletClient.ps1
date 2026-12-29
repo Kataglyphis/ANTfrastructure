@@ -13,7 +13,10 @@ param(
     [string]$VersionsEnvPath = (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/versions.env'),
     [string]$PatchDir = (Join-Path $PSScriptRoot '../patches/flet-plugins'),
     # One app's ANThology checkout: its widgets instead of the pinned commit's, and the desktop client alone.
-    [string]$AnthologyTree = ''
+    [string]$AnthologyTree = '',
+    # That app's app.json, whose name and icon the client gets, and the directory its icon is relative to.
+    [string]$AppConfig = '',
+    [string]$AppRoot = '.'
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../modules/WindowsScripts.Shared.psm1') -Force
@@ -66,8 +69,8 @@ function Invoke-FletFlutter {
 
 # Output goes to the host, so the trim's lines never become Build-FletClient's return value.
 function Invoke-FletTrim {
-    param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$ClientDir)
-    & $Python -I $TrimScript --client $ClientDir | Out-Host
+    param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$ClientDir, [string[]]$AppArguments = @())
+    & $Python -I $TrimScript --client $ClientDir @AppArguments | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "flet-client-trim.py refused $ClientDir (exit $LASTEXITCODE)" }
 }
 
@@ -153,12 +156,20 @@ function Invoke-FletPubGet {
     if ($LASTEXITCODE -ne 0) { throw "pub resolved packages that $Lock does not hold (exit $LASTEXITCODE)" }
 }
 
+# An app's own client carries that app's name and icon; the image's client takes none.
+function Get-FletAppArgument {
+    param([string]$AnthologyTree, [string]$AppConfig, [string]$AppRoot)
+    if (-not $AnthologyTree) { return @() }
+    if (-not $AppConfig) { throw '-AnthologyTree needs -AppConfig, the app.json whose name and icon the client gets' }
+    return @('--app', $AppConfig, '--root', $AppRoot)
+}
+
 # Trims, locks and builds both clients, or for one app the desktop client alone; returns the Release folder that holds flet.exe.
 function Build-FletClient {
     param([Parameter(Mandatory)][string]$ClientDir, [Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$Python,
         [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$Lock, [Parameter(Mandatory)]$Target,
-        [Parameter(Mandatory)][string]$PatchDir, [Parameter(Mandatory)][string]$PubCache, [switch]$ForApp)
-    Invoke-FletTrim -Python $Python -TrimScript $TrimScript -ClientDir $ClientDir
+        [Parameter(Mandatory)][string]$PatchDir, [Parameter(Mandatory)][string]$PubCache, [string[]]$AppArguments = @(), [switch]$ForApp)
+    Invoke-FletTrim -Python $Python -TrimScript $TrimScript -ClientDir $ClientDir -AppArguments $AppArguments
     Invoke-FletPubGet -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $Lock -ForApp:$ForApp
     Invoke-FletPluginPatch -PatchDir $PatchDir -Lock $Lock -PubCache $PubCache
     Invoke-FletWindowsBuild -Flutter $Flutter -ClientDir $ClientDir
@@ -191,6 +202,7 @@ function Publish-FletClient {
 $target = Get-FletClientTarget -Arch $Arch
 $inputs = Get-FletBuildInputs -VersionsEnvPath $VersionsEnvPath
 $forApp = [bool]$AnthologyTree
+$appArguments = @(Get-FletAppArgument -AnthologyTree $AnthologyTree -AppConfig $AppConfig -AppRoot $AppRoot)
 $work = New-TemporaryDirectory -Prefix 'flet-client-'
 $callersPubCache = $env:PUB_CACHE
 try {
@@ -202,7 +214,7 @@ try {
     } else { Get-AnthologySource -Commit $inputs.AnthologyCommit -Sha256 $inputs.AnthologySha256 -WorkDir $work }
     $clientDir = Join-Path $work 'client'
     $releaseDir = Build-FletClient -ClientDir $clientDir -Flutter (Join-Path $inputs.FlutterBin 'flutter.bat') -Python $Python `
-        -TrimScript $TrimScript -Lock $LockFile -Target $target -ForApp:$forApp `
+        -TrimScript $TrimScript -Lock $LockFile -Target $target -ForApp:$forApp -AppArguments $appArguments `
         -PatchDir $PatchDir -PubCache $(if ($env:PUB_CACHE) { $env:PUB_CACHE } else { throw 'PUB_CACHE is not set; windows/Dockerfile sets it before this script' })
     $stamp = "flet=$($inputs.Version) flutter=$(Get-FlutterFrameworkVersion -FlutterBin $inputs.FlutterBin) extensions=anthology_flet@$($inputs.AnthologyCommit.Substring(0, 12))"
     Publish-FletClient -ReleaseDir $releaseDir -ClientDir $clientDir -Destination $Destination -Stamp $stamp -ForApp:$forApp

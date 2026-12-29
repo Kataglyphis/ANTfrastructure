@@ -98,7 +98,7 @@ _client
 _checkout
 : > "${INSTALLER_LOG}"
 BUILDER="${OWN}" _reaches_runtime "own client" FLET_VIEW_PATH="${work}/none"
-t_assert_eq "app ${work}/work/flet-client ANThology" "$(cat "${INSTALLER_LOG}")" "one build, from the checkout app.json names"
+t_assert_eq "app ${work}/work/flet-client ANThology packaging/app.json" "$(cat "${INSTALLER_LOG}")" "one build, from the checkout app.json names"
 t_assert_eq "own engine" "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the bundle carries the client of this build"
 
 t_case "a client that does not build, or a checkout that is not there, is refused before the bundle is reset"

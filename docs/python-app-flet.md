@@ -20,6 +20,21 @@ A change in ANThology then reaches the packages with the app's own submodule pin
 Flutter. They take the widgets from the checkout and build no web client. The client's `BUILD` file names the
 commit of the checkout. On ten cores of a Ryzen 9 9950X the Linux client takes about three minutes.
 
+## The app's name and icon
+
+An app's own client is called what the app is called. `flet-client-trim.py --app` reads three keys of `app.json` before
+the build:
+
+| Key | Where it shows |
+| --- | --- |
+| `name` | The window's title until the app sets one; on Windows also what the taskbar calls `flet.exe` |
+| `gui_script`, else the first of `scripts` | On Linux the window's class, by which a dock finds the desktop entry |
+| `icon`, a square PNG of at most 256 pixels | The window, the dock and `flet.exe` |
+
+The packages write the same command as `StartupWMClass` into the desktop entry, for the AppImage and the Flatpak too.
+The file stays `flet` or `flet.exe`, because Flet's Python package starts it by that name. The image's client keeps
+Flet's name and icon, since it serves every app.
+
 ## Which packages it may use
 
 ANThology's own version may move freely. Every package from pub.dev must be a row of the committed lock

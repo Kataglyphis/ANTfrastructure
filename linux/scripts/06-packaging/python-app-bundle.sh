@@ -116,7 +116,7 @@ flet_verify_licenses() {
 FLET_ANTHOLOGY="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_anthology", ""); print(v if isinstance(v, str) else "invalid")' "${CONFIG}")"
 if [ "${FLET_CLIENT}" = true ] && [ -n "${FLET_ANTHOLOGY}" ]; then
   [ -f "${FLET_ANTHOLOGY}/packages/anthology_flet/pubspec.yaml" ] || err "app.json flet_anthology names no ANThology checkout: ${FLET_ANTHOLOGY}"
-  bash "${SCRIPT_DIR}/install-flet-client.sh" app "${WORK_DIR}/flet-client" "${FLET_ANTHOLOGY}" || err "could not build the Flet client with ${FLET_ANTHOLOGY}"
+  bash "${SCRIPT_DIR}/install-flet-client.sh" app "${WORK_DIR}/flet-client" "${FLET_ANTHOLOGY}" "${CONFIG}" || err "could not build the Flet client with ${FLET_ANTHOLOGY}"
   FLET_VIEW_PATH="${WORK_DIR}/flet-client/linux"
 fi
 if [ "${FLET_CLIENT}" = true ]; then
@@ -248,6 +248,15 @@ install_genai_wheel() {
   uv pip install --python "$1" --break-system-packages --compile-bytecode --no-index --no-deps "$2"
 }
 
+# genai_run_path <site-packages>: the wheel's run path names the image's ONNX Runtime; in the bundle the chain ORT is the package beside it.
+genai_run_path() {
+  local lib
+  for lib in "$1"/onnxruntime_genai/libonnxruntime-genai*.so; do
+    # shellcheck disable=SC2016
+    patchelf --set-rpath '$ORIGIN/../onnxruntime/capi' "${lib}" || return 1
+  done
+}
+
 # Resolve against chain ORT immediately: the PyPI provider may lack this Python ABI.
 install_python_app_packages() {
   local python="$1" app="$2" ort="$3" work="$4" provider_names provider extra
@@ -367,6 +376,7 @@ ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
 closure_args=(--copies "${WORK_DIR}/closure-copies.tsv")
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+[ -z "${genai_wheel}" ] || genai_run_path "${site_packages}" || err "could not point the GenAI library at the bundle's ONNX Runtime"
 # An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
 if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
   ALLOWED_UNRESOLVED+=(libdnnl.so.3)

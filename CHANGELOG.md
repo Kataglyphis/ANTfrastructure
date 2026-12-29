@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — An app's own Flet client carries its name and icon (CON109)
+
+- The client that `flet_anthology` builds takes `name`, `gui_script` and `icon` from `packaging/app.json`: the title, the
+  window's class on Linux, and `flet.exe`'s icon and description on Windows ([docs](docs/python-app-flet.md)). Until now
+  each app's window showed Flet's icon under Flet's name.
+- `StartupWMClass` in a Python app's desktop entry is that command in every format. An AppImage named `AppRun` there and a
+  Flatpak its wrapper, which no window is called.
+- The GenAI library in a Linux bundle finds the bundle's ONNX Runtime. `chain_genai` had stopped every bundle at the
+  provenance check, which no pull request here builds.
+
 ## 2026-12-29 — A Python app's package can run language models (CON109)
 
 - `chain_genai` in `packaging/app.json` puts the image's ONNX Runtime GenAI wheel into the bundle, on Linux and Windows x64
