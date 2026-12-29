@@ -1,4 +1,4 @@
-"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter, pwsh, Gradle or the Windows lane, and the coverage line.
+"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter, pwsh, Gradle or the Windows lane, and the lines a run reports.
 
 Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that needs a
 WebGPU adapter without the marker line: that suite runs here and fails the push on a host without one.
@@ -34,6 +34,7 @@ _LANE_MARKER = re.compile(r"^# mutation-gate: runs on the Windows lane$", re.MUL
 LANE_SUITES = os.path.join("windows", "scripts", "tests")
 WINDOWS_LANE = "runs on the Windows lane"
 ON_WINDOWS = os.name == "nt"
+_FAILURE_LINE = re.compile(r"\bFAIL\b|^\s*not ok\b")
 _RANGE = re.compile(r"[^\s.]+(?:\.[^\s.]+)*\.\.\.[^\s.]+(?:\.[^\s.]+)*")
 
 
@@ -206,6 +207,17 @@ def coverage_line(proved: int, selected: int, delegated: int, skipped: int, tota
         return f"coverage: proved {proved} of {total}: the whole manifest"
     return (f"coverage: proved {proved} of {selected} selected; {delegated} delegated to CI, {skipped} skipped by this host; "
             f"the manifest holds {total}, and only a full run proves them all")
+
+
+def output_excerpt(output: str) -> str:
+    """The first and last lines, and the failures reported between them, each with the line that says why."""
+    lines = [line for line in output.strip().splitlines() if line.strip()]
+    middle = lines[3:-3]
+    reported = {index + step for index, line in enumerate(middle) if _FAILURE_LINE.search(line) for step in (0, 1)}
+    failed = [line for index, line in enumerate(middle) if index in reported][:6]
+    excerpt = lines if len(lines) <= 6 else [*lines[:3], "...", *failed, *lines[-3:]]
+    return " | ".join(line[:500] for line in excerpt) or "<empty>"
+
 
 def lane_suites(test: str) -> list[str]:
     """The suite file names an Invoke-Tests.ps1 or Invoke-HarnessSuite.ps1 command passes to -Only."""
