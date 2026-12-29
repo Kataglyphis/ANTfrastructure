@@ -8,7 +8,7 @@
   "why": "a clang-cl coverage build would fail to link its instrumented tests"
  },
  {
-  "id": "coverage.gcc-counts-atomically",
+  "id": "lib.gcc-coverage-counts-atomically",
   "target": "cmake/Tests.cmake",
   "find": "--coverage -fprofile-update=atomic -O0",
   "replace": "--coverage -O0",
