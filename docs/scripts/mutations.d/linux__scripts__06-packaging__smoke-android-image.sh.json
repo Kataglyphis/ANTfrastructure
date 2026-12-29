@@ -46,5 +46,13 @@
   "replace": "key = (\"\", got)",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "one sample per machine would let a wrong object hide behind a Python tree"
+ },
+ {
+  "id": "packaging.android-python-is-the-images-minor",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "test -s \"${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython$1.so\"",
+  "replace": "compgen -G \"${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython3.*.so\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an add-on that fell back to Flet's prebuilt 3.14 passes as if it carried our Python"
  }
 ]

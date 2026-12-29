@@ -356,7 +356,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("ORT_WEBGPU_WINDOWS_DAWN_VERSION", spec_ort_webgpu_dawn, "windows rocm WebGPU EP spike (with ONNXRUNTIME_VERSION; its SHA256 rides along)"),
     ("ORT_DNNL_WINDOWS_VERSION", spec_ort_dnnl, "windows ORT DNNL EP (with ONNXRUNTIME_VERSION; its commit rides along)"),
     ("ORT_EMSDK_VERSION", spec_ort_emsdk, "linux media ORT Web emsdk (with ONNXRUNTIME_VERSION; its commit, release, node and both SHA256s ride along)"),
-    ("FLET_PYTHON_BUILD_DATE", spec_flet_python_build, "flet build's python-build release: its manifest's Python, dart bridge, host CPython and Android digests move with it (with FLET_BUILD_VERSION)"),
+    ("FLET_PYTHON_BUILD_DATE", spec_flet_python_build, "flet build's python-build release: its manifest, packing scripts and dart bridge move with it (with FLET_BUILD_VERSION)"),
     ("PLAYWRIGHT_FIREFOX_REVISION", spec_playwright_firefox, "Playwright's Firefox for the installer's Linux zips (with PY_PLAYWRIGHT_VERSION; both zip SHA256s ride along)"),
     ("OPENVINO_COMMIT", spec_openvino_commit, "linux media amd64 OpenVINO source build (with OPENVINO_VERSION)"),
     ("LIBVPX_MESON_COMMIT", spec_libvpx_meson_commit, "windows GStreamer media branch (with GSTREAMER_VERSION)"),
@@ -426,7 +426,7 @@ REPORT: list[tuple[str, Spec]] = [
 MANUAL = [
     # beeware's CPython Android deps: each tag moves by hand, with its ABI digests (bump:hold).
     "CPYTHON_ANDROID_DEP_BZIP2_TAG", "CPYTHON_ANDROID_DEP_LIBFFI_TAG", "CPYTHON_ANDROID_DEP_OPENSSL_TAG",
-    "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
+    "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG", "CPYTHON_ANDROID_DEP_ZSTD_TAG",
     # Moves with ACL_VERSION by hand; the build refuses any other commit.
     "ACL_COMMIT",
     # Moves with the three patches on top of it (upstream-patches-ml.md 143 to 145).

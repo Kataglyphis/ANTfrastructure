@@ -75,7 +75,7 @@ _out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
 t_assert_eq 0 "${_rc}" "the pinned uv re-locks the stale lock"
 t_assert_contains "${_out}" "re-locked flet-cli 1.2.0 -> 1.3.0 with uv 0.14.0, 39 entries" "the write names the versions, the uv and the entry count"
 t_assert_eq "" "$(cmp -s "${_lock}" "${_w}/relocked.txt" || echo differs)" "the lock is the verified output"
-t_assert_contains "$(cat "${_log}")" "argv: pip compile --generate-hashes --universal --python-version 3.14 --no-header --no-annotate" "uv compiles with the pinned options and Python's minor"
+t_assert_contains "$(cat "${_log}")" "argv: pip compile --generate-hashes --universal --python-version 3.15 --no-header --no-annotate" "uv compiles with the pinned options and Python's minor"
 t_assert_contains "$(cat "${_log}")" "flet-cli==1.3.0" "the input names the new flet-cli"
 _out="$(_run "${_env_new}" "${_lock}" "${_fake}" --write 2>&1)"; _rc=$?
 t_assert_eq 0 "${_rc}" "a second --write finds the lock current"

@@ -23,9 +23,9 @@ _audit_rows "the ORT source commits, the Dawn tag and the oneDNN tag are sweep r
   "the two commits and the tag are safe rows, the SHA256 rides along with the tag"
 
 _audit_rows "the Flet and Playwright pins are sweep rows: the build date and the Firefox revision own their extras (CON305)" \
-  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_VERSION', 'FLET_DART_BRIDGE_VERSION', 'FLET_HOST_PYTHON_BUILD_DATE', 'FLET_PYTHON_ANDROID_ARM64_V8A_SHA256', 'FLET_DART_BRIDGE_X86_64_SHA256', 'FLET_HOST_PYTHON_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
-  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
-  "the build date is a row, its Python, bridge, host and digests are its extras; the template digest stays a checksum"
+  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_BUILD_SOURCE_SHA256', 'FLET_DART_BRIDGE_VERSION', 'FLET_DART_BRIDGE_SOURCE_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
+  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
+  "the build date is a row, its sources and the bridge are its extras; the template digest stays a checksum"
 
 t_case "the ESP32 pins: each digest is a bump extra of its espup or espflash version; ESP-IDF and ESP-WHO are hand pins"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python

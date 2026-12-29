@@ -38,5 +38,29 @@
   "replace": "    if False:\n        sys.exit(f\"[flet-build] ERROR: {args.apk} lacks",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "a warm build that dropped an ABI would still pass as proof that both build"
+ },
+ {
+  "id": "flet-build.python-dist-modules",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "    missing += [mod for mod in args.module if not any(name.startswith(f\"modules/{mod}.\") for name in inside)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "an app then stops at its first import of a module that the build dropped in silence"
+ },
+ {
+  "id": "flet-build.python-tables-once",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "re.sub(own_row, \"\", path.read_text(encoding=\"utf-8\"))",
+  "replace": "path.read_text(encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a second run on the same cache writes the row twice, and Dart refuses the duplicate key"
+ },
+ {
+  "id": "flet-build.python-manifest-default",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "    manifest[\"default_python_version\"] = minor\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "flet-cli packs an app without requires-python with Flet's 3.14, which the image does not carry"
  }
 ]

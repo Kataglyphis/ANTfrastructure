@@ -18,12 +18,12 @@ _sha() { sha256sum "$1" | cut -d' ' -f1; }
 _tool() { ${PY} -I "${TOOL}" "$@" 2>&1; echo "RC=$?"; }
 
 t_case "every Flet pin is in versions.env, each checksum a sha256"
-for _k in FLET_BUILD_VERSION FLET_PYTHON_BUILD_DATE FLET_PYTHON_VERSION FLET_DART_BRIDGE_VERSION FLET_HOST_PYTHON_BUILD_DATE; do
+for _k in FLET_BUILD_VERSION FLET_PYTHON_BUILD_DATE PYTHON_VERSION FLET_DART_BRIDGE_VERSION; do
   t_assert_eq 1 "$(_pin "${_k}" | grep -c .)" "${_k} is pinned"
 done
-for _k in FLET_BUILD_TEMPLATE_SHA256 FLET_PYTHON_BUILD_MANIFEST_SHA256 FLET_PYTHON_ANDROID_ARM64_V8A_SHA256 \
-          FLET_PYTHON_ANDROID_X86_64_SHA256 FLET_DART_BRIDGE_ARM64_V8A_SHA256 FLET_DART_BRIDGE_X86_64_SHA256 FLET_HOST_PYTHON_SHA256 \
-          FLET_PYTHON_ANDROID_ARMEABI_V7A_SHA256 FLET_DART_BRIDGE_ARMEABI_V7A_SHA256; do
+_LIBS="BZIP2 LIBFFI OPENSSL SQLITE XZ ZSTD"
+for _k in FLET_BUILD_TEMPLATE_SHA256 FLET_PYTHON_BUILD_MANIFEST_SHA256 FLET_PYTHON_BUILD_SOURCE_SHA256 FLET_DART_BRIDGE_SOURCE_SHA256 \
+          PYTHON_TGZ_SHA256 $(for _l in ${_LIBS}; do printf 'CPYTHON_ANDROID_DEP_%s_%s_SHA256 ' "${_l}" ARM64_V8A "${_l}" X86_64; done); do
   t_assert_eq 1 "$(_pin "${_k}" | grep -cxE '[0-9a-f]{64}')" "${_k} is a sha256"
 done
 
@@ -33,6 +33,8 @@ t_assert_contains "$(cat "${_LOCK}")" "flet-cli==$(_pin FLET_BUILD_VERSION) \\"
 t_assert_contains "$(cat "${_LOCK}")" "flet==$(_pin FLET_BUILD_VERSION) \\"
 t_assert_eq 0 "$(grep -E '^[a-z]' "${_LOCK}" | grep -cv ' \\$')" "no requirement line without a --hash continuation"
 t_assert_contains "$(cat "${SCRIPTS}/06-packaging/flet-build-android-wheels.requirements.txt")" "flet==$(_pin FLET_BUILD_VERSION) \\"
+t_assert_eq "" "$(grep '^msgpack' "${SCRIPTS}/06-packaging/flet-build-android-wheels.requirements.txt")" "no index has msgpack's Android wheel for our Python"
+t_assert_eq 1 "$(grep -c '^msgpack==.* \\$' "${SCRIPTS}/06-packaging/flet-build-msgpack.requirements.txt")"
 
 # --- the template patch ---
 _TPL="${_W}/tpl"
@@ -52,6 +54,7 @@ _tpl_fixture() {
   printf 'subprojects {\n    project.evaluationDependsOn(":app")\n}\n' > "${root}/build.gradle.kts"
   printf 'android {\n    ndkVersion = flutter.ndkVersion\n}\n' > "${root}/app/build.gradle.kts"
   printf 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.3.1-all.zip\n' > "${root}/gradle/wrapper/gradle-wrapper.properties"
+  printf 'dependencies:\n  serious_python: 6.2.0\n' > "${_TPL}/build/{{cookiecutter.out_dir}}/pubspec.yaml"
   printf "const templateDefaultGradleVersion = '9.5.0';\nconst templateAndroidGradlePluginVersion = '9.3.1';\nconst String templateKotlinGradlePluginVersion = '2.4.20';\n" \
     > "${_W}/flutter/packages/flutter_tools/lib/src/android/gradle_utils.dart"
   _zip_tpl
@@ -103,15 +106,15 @@ t_assert_contains "$(_patch)" "defines no templateAndroidGradlePluginVersion"
 t_case "the PyO3 config names the staged libpython, and none is written without it (mutation)"
 t_needs "a POSIX Python" t_posix_python
 mkdir -p "${_W}/py/lib"
-: > "${_W}/py/lib/libpython3.14.so"
-_OUT="$(_tool pyo3-config --lib-dir "${_W}/py/lib" --python 3.14 --out "${_W}/py/pyo3-config.txt")"
+: > "${_W}/py/lib/libpython3.15.so"
+_OUT="$(_tool pyo3-config --lib-dir "${_W}/py/lib" --python 3.15 --out "${_W}/py/pyo3-config.txt")"
 t_assert_contains "${_OUT}" "RC=0"
 _CFG="$(cat "${_W}/py/pyo3-config.txt")"
-t_assert_contains "${_CFG}" "lib_name=python3.14"
+t_assert_contains "${_CFG}" "lib_name=python3.15"
 t_assert_contains "${_CFG}" "lib_dir=${_W}/py/lib"
 t_assert_contains "${_CFG}" "shared=true"
-rm "${_W}/py/lib/libpython3.14.so" "${_W}/py/pyo3-config.txt"
-t_assert_contains "$(_tool pyo3-config --lib-dir "${_W}/py/lib" --python 3.14 --out "${_W}/py/pyo3-config.txt")" "PyO3 would have nothing to link"
+rm "${_W}/py/lib/libpython3.15.so" "${_W}/py/pyo3-config.txt"
+t_assert_contains "$(_tool pyo3-config --lib-dir "${_W}/py/lib" --python 3.15 --out "${_W}/py/pyo3-config.txt")" "PyO3 would have nothing to link"
 t_assert_fails test -e "${_W}/py/pyo3-config.txt"
 
 _apk() {
@@ -120,12 +123,12 @@ z = zipfile.ZipFile(sys.argv[1], "w")
 for n in sys.argv[2:]: z.writestr(n, b"x")' "${_W}/app.apk" "$@"
 }
 t_case "the warm APK must carry Flutter, libpython and the bridge for every ABI (mutation)"
-_apk lib/arm64-v8a/libflutter.so lib/arm64-v8a/libpython3.14.so lib/arm64-v8a/libdart_bridge.so \
-     lib/x86_64/libflutter.so lib/x86_64/libpython3.14.so lib/x86_64/libdart_bridge.so
-t_assert_contains "$(_tool apk-abis --apk "${_W}/app.apk" --python 3.14 --abi arm64-v8a --abi x86_64)" "RC=0"
-_apk lib/arm64-v8a/libflutter.so lib/arm64-v8a/libpython3.14.so lib/arm64-v8a/libdart_bridge.so lib/x86_64/libflutter.so
-_OUT="$(_tool apk-abis --apk "${_W}/app.apk" --python 3.14 --abi arm64-v8a --abi x86_64)"
-t_assert_contains "${_OUT}" "lacks lib/x86_64/libpython3.14.so, lib/x86_64/libdart_bridge.so"
+_apk lib/arm64-v8a/libflutter.so lib/arm64-v8a/libpython3.15.so lib/arm64-v8a/libdart_bridge.so \
+     lib/x86_64/libflutter.so lib/x86_64/libpython3.15.so lib/x86_64/libdart_bridge.so
+t_assert_contains "$(_tool apk-abis --apk "${_W}/app.apk" --python 3.15 --abi arm64-v8a --abi x86_64)" "RC=0"
+_apk lib/arm64-v8a/libflutter.so lib/arm64-v8a/libpython3.15.so lib/arm64-v8a/libdart_bridge.so lib/x86_64/libflutter.so
+_OUT="$(_tool apk-abis --apk "${_W}/app.apk" --python 3.15 --abi arm64-v8a --abi x86_64)"
+t_assert_contains "${_OUT}" "lacks lib/x86_64/libpython3.15.so, lib/x86_64/libdart_bridge.so"
 t_assert_contains "${_OUT}" "RC=1"
 
 # --- the shim, over stand-in flet modules ---
@@ -153,11 +156,13 @@ def main():
     print(flet.version.flutter_version, sdk.MINIMAL_PACKAGES, os.environ.get("PIP_FIND_LINKS"))
     print(build_base.CALLS)
     print("dist", os.environ.get("SERIOUS_PYTHON_BUILD_DIST"), os.environ.get("SERIOUS_PYTHON_DART_BRIDGE_DIST"))
+    print("python", os.environ.get("FLET_PYTHON_BUILD_MANIFEST"), os.environ.get("SERIOUS_PYTHON_HOST_PYTHON"))
 EOF
 mkdir -p "${_W}/wheels" "${_W}/pydist"
-printf '{"flutter_version": "3.50.1", "compile_sdk": "36", "build_tools": "36.0.0", "wheelhouse": "%s", "python_dist": "%s", "bridge_dist": "%s"}\n' \
-  "${_W}/wheels" "${_W}/pydist" "${_W}/no-such" > "${_W}/flet-build.json"
-_shim() { env -u PIP_FIND_LINKS -u SERIOUS_PYTHON_BUILD_DIST -u SERIOUS_PYTHON_DART_BRIDGE_DIST PYTHONPATH="${_FAKE}" FLET_BUILD_CONFIG="${_W}/flet-build.json" ${PY} "${SHIM}" 2>&1; }
+: > "${_W}/pydist/manifest.json"
+printf '{"flutter_version": "3.50.1", "compile_sdk": "36", "build_tools": "36.0.0", "wheelhouse": "%s", "python_dist": "%s", "bridge_dist": "%s", "python_manifest": "%s", "host_python": "%s"}\n' \
+  "${_W}/wheels" "${_W}/pydist" "${_W}/no-such" "${_W}/pydist/manifest.json" "${_W}/no-such/python" > "${_W}/flet-build.json"
+_shim() { env -u PIP_FIND_LINKS -u SERIOUS_PYTHON_BUILD_DIST -u SERIOUS_PYTHON_DART_BRIDGE_DIST -u FLET_PYTHON_BUILD_MANIFEST -u SERIOUS_PYTHON_HOST_PYTHON PYTHONPATH="${_FAKE}" FLET_BUILD_CONFIG="${_W}/flet-build.json" ${PY} "${SHIM}" 2>&1; }
 
 t_case "the shim hands Flet the image's Flutter and SDK packages (mutation)"
 _OUT="$(_shim)"
@@ -168,36 +173,127 @@ t_needs "a POSIX Python" t_posix_python
 t_assert_contains "${_OUT}" "[['flutter', 'pub', 'get', '--offline'], ['dart', 'run', '--suppress-analytics', 'serious_python:main', 'package'], ['flutter', 'build', 'apk']]"
 t_assert_contains "${_OUT}" "${_W}/wheels"
 t_assert_contains "${_OUT}" "dist ${_W}/pydist None"
+t_assert_contains "${_OUT}" "python ${_W}/pydist/manifest.json None"
 rm -rf "${_W:?}/wheels"
 t_assert_contains "$(_shim)" "build-tools;36.0.0'] None"
+
+# --- our own Python: its manifest row, serious_python's tables and the packed archive ---
+t_case "the manifest gets a default row for our Python, and says when Flet publishes that minor itself"
+t_needs "a POSIX Python" t_posix_python
+printf '{"default_python_version": "3.14", "dart_bridge_version": "1.12.0", "release": "20261027", "pythons": {"3.14": {"full_version": "3.14.10", "standalone_release_date": "20261026", "pyodide_version": "314.0.8", "pyodide_platform_tag": "pyemscripten-2026.0-wasm32", "android_abis": ["arm64-v8a", "x86_64", "armeabi-v7a"], "prerelease": false}}}' > "${_W}/upstream.json"
+_manifest() { _tool python-manifest --src "$1" --dst "${_W}/manifest.json" --python 3.15.9 --abi arm64-v8a --abi x86_64; }
+_OUT="$(_manifest "${_W}/upstream.json")"
+t_assert_contains "${_OUT}" "RC=0"
+t_assert_eq 0 "$(grep -c NOTE <<< "${_OUT}")"
+t_assert_eq "3.15 3.15.9 arm64-v8a,x86_64 3.14.10" "$(${PY} -c 'import json, sys
+m = json.load(open(sys.argv[1])); p = m["pythons"]
+print(m["default_python_version"], p["3.15"]["full_version"], ",".join(p["3.15"]["android_abis"]), p["3.14"]["full_version"])' "${_W}/manifest.json")"
+cp "${_W}/manifest.json" "${_W}/again.json"
+t_assert_contains "$(_manifest "${_W}/again.json")" "NOTE: Flet publishes Python 3.15 for Android now"
+
+_pub_fixture() {
+  local dart="$1/hosted/pub.dev/serious_python-6.2.0/lib/src" android="$1/hosted/pub.dev/serious_python_android-6.2.0/android"
+  mkdir -p "${dart}" "${android}"
+  printf 'const defaultPythonVersion = "3.14";\nconst pythonReleases = <String, PythonRelease>{\n  "3.14": PythonRelease(\n    standaloneVersion: "3.14.10",\n  ),\n};\n' > "${dart}/python_versions.dart"
+  printf 'default_python_version=3.14\n3.14.full_version=3.14.10\n3.14.android_abis=arm64-v8a,x86_64,armeabi-v7a\n' > "${android}/python_versions.properties"
+}
+_tables() { _tool python-tables --manifest "${_W}/manifest.json" --pub-cache "$1" --version 6.2.0; }
+t_case "both tables of the cached serious_python name our Python beside upstream's, once however often it runs"
+_pub_fixture "${_W}/pub"
+t_assert_contains "$(_tables "${_W}/pub")" "RC=0"
+t_assert_contains "$(_tables "${_W}/pub")" "RC=0"
+_DART="$(cat "${_W}/pub/hosted/pub.dev/serious_python-6.2.0/lib/src/python_versions.dart")"
+t_assert_contains "${_DART}" 'const defaultPythonVersion = "3.15";'
+t_assert_contains "${_DART}" $'  "3.15": PythonRelease(\n    standaloneVersion: "3.15.9",'
+t_assert_contains "${_DART}" $'    androidAbis: ["arm64-v8a", "x86_64"],\n    prerelease: false,\n  ),\n};'
+t_assert_eq 2 "$(grep -c ': PythonRelease($' <<< "${_DART}")"
+t_assert_eq $'default_python_version=3.15\n3.14.full_version=3.14.10\n3.14.android_abis=arm64-v8a,x86_64,armeabi-v7a\n3.15.full_version=3.15.9\n3.15.android_abis=arm64-v8a,x86_64' \
+  "$(cat "${_W}/pub/hosted/pub.dev/serious_python_android-6.2.0/android/python_versions.properties")"
+
+t_case "a serious_python whose table reads differently is refused (mutation)"
+_pub_fixture "${_W}/pub"
+sed -i 's/defaultPythonVersion/standardPython/' "${_W}/pub/hosted/pub.dev/serious_python-6.2.0/lib/src/python_versions.dart"
+t_assert_contains "$(_tables "${_W}/pub")" "0 times, want 1"
+t_assert_contains "$(_tables "${_W}/none")" "ERROR: no ${_W}/none/hosted/pub.dev/serious_python-6.2.0"
+
+# _pack <tarball> <libpython minor> <module...>: an archive as package-for-dart.sh writes it.
+cat > "${_W}/pack.py" <<'EOF'
+import io, sys, tarfile, zipfile
+out, abi, *modules = sys.argv[1:]
+bundle = io.BytesIO()
+with zipfile.ZipFile(bundle, "w") as z:
+    for m in modules:
+        z.writestr(f"modules/{m}.cpython-315-android.so", b"x")
+files = {f"libpython3.15.so": f"elf-{abi}".encode(), "libpythonbundle.so": bundle.getvalue()}
+files.update({f"lib{n}_python.so": b"x" for n in ("crypto", "ssl", "sqlite3")})
+# Many members after libpython, as upstream's: a grep -m1 pipe closed on tar mid-listing, and pipefail called it missing.
+files.update({f"stdlib/module-{i:04d}-with-a-long-enough-name.py": b"" for i in range(3000)})
+with tarfile.open(out, "w:gz") as tar:
+    for name, data in files.items():
+        info = tarfile.TarInfo("./" + name)
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+EOF
+_MODULES="$(sed -n 's/^FB_PYTHON_MODULES=(\(.*\))$/\1/p' "${SCRIPTS}/06-packaging/flet-build-python.sh")"
+t_case "a packed Python without a module its build dropped is refused (mutation)"
+_dist() { _tool python-dist --python 3.15 --tarball "${_W}/dist.tar.gz" --module _ssl --module _decimal; }
+${PY} "${_W}/pack.py" "${_W}/dist.tar.gz" x _ssl _decimal
+t_assert_contains "$(_dist)" "RC=0"
+${PY} "${_W}/pack.py" "${_W}/dist.tar.gz" x _ssl _decimal2
+t_assert_contains "$(_dist)" "dist.tar.gz lacks _decimal"
+t_assert_contains "${_MODULES}" "_decimal"
 
 # --- install-flet-build.sh over fixtures behind a fake curl ---
 _FIX="${_W}/fixtures"
 mkdir -p "${_FIX}"
 t_fake_curl "${_W}/fakebin"
+# _src_tar <file> <dir>: <dir> as the only top directory of a source archive.
+_src_tar() { tar -czf "${_FIX}/$1" -C "${_W}/src" "$2"; }
 _fb_fixture() {
-  local f abi
+  local lib tag abi cp="${_W}/src/Python-3.15.9/Platforms/Android"
   _tpl_fixture
   cp "${_W}/tpl.zip" "${_FIX}/flet-build-template.zip"
-  printf '{}' > "${_FIX}/manifest.json"
-  printf 'host' > "${_FIX}/cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
-  for abi in arm64-v8a x86_64 armeabi-v7a; do
-    mkdir -p "${_W}/pyt-${abi}/stdlib"; printf 'elf-%s' "${abi}" > "${_W}/pyt-${abi}/libpython3.14.so"
-    # A stdlib after libpython, as upstream's: a grep -m1 pipe closed on tar mid-listing, and pipefail called it missing.
-    seq -f 'module-%04g-with-a-long-enough-name.py' 1 3000 | (cd "${_W}/pyt-${abi}/stdlib" && xargs touch)
-    tar -czf "${_FIX}/python-android-dart-3.14.10-${abi}.tar.gz" -C "${_W}/pyt-${abi}" ./libpython3.14.so ./stdlib
-    printf 'bridge-%s' "${abi}" > "${_FIX}/libdart_bridge-android-${abi}-py3.14.so"
-  done
+  cp "${_W}/upstream.json" "${_FIX}/manifest.json"
+  rm -rf "${_W:?}/src"; mkdir -p "${cp}" "${_W}/src/python-build-20261027/android" "${_W}/src/dart-bridge-1.12.0/android" "${_W}/ndk"
+  printf 'ndk_version=27.3.1\n' > "${cp}/android-env.sh"
   {
-    printf 'FLET_BUILD_VERSION=1.1.4\nFLET_PYTHON_BUILD_DATE=20261027\nFLET_PYTHON_VERSION=3.14.10\n'
-    printf 'FLET_DART_BRIDGE_VERSION=1.11.0\nFLET_HOST_PYTHON_BUILD_DATE=20261026\nFLUTTER_VERSION=3.50.1\n'
+    printf 'import os, sys\nfrom pathlib import Path\nDEPS = [\n'
+    for lib in ${_LIBS}; do printf '    "%s-1.0-1",\n' "${lib,,}"; done
+    cat <<'EOF'
+]
+command, *rest = sys.argv[1:]
+assert (Path(os.environ["ANDROID_HOME"]) / "ndk/27.3.1").is_dir()
+with open(os.environ["FAKE_CALLS"], "a") as calls:
+    print(*sys.argv[1:], "api", os.environ["ANDROID_API_LEVEL"], "arch", os.environ.get("TARGET_ARCH", "unset"), file=calls)
+if command == "make-build":
+    Path("cross-build/build").mkdir(parents=True)
+    Path("cross-build/build/python").touch()
+if command == "make-host":
+    assert len(list(Path(os.environ["CACHE_DIR"]).glob(f"*-1.0-1-{rest[0]}.tar.gz"))) == 6
+    Path("cross-build", rest[0], "prefix/lib").mkdir(parents=True)
+EOF
+  } > "${cp}/__main__.py"
+  _src_tar Python-3.15.9.tgz Python-3.15.9
+  printf '#!/bin/bash\nset -eu\n[ -d "$1/android/$3/python-$2/lib" ] && command -v python3.15 >/dev/null\nmkdir -p dist\n%s "%s" "dist/python-android-dart-$2-$3.tar.gz" "$3" %s\n' \
+    "${PY}" "${_W}/pack.py" "${1:-${_MODULES}}" > "${_W}/src/python-build-20261027/android/package-for-dart.sh"
+  _src_tar 20261027.tar.gz python-build-20261027
+  printf '#!/bin/bash\nprintf "bridge-%%s" "$2" > "$3/libdart_bridge-android-$2-py3.15.so"\n' > "${_W}/src/dart-bridge-1.12.0/android/build.sh"
+  _src_tar v1.12.0.tar.gz dart-bridge-1.12.0
+  {
+    printf 'FLET_BUILD_VERSION=1.1.4\nFLET_PYTHON_BUILD_DATE=20261027\nPYTHON_VERSION=3.15.9\nFLET_DART_BRIDGE_VERSION=1.12.0\nFLUTTER_VERSION=3.50.1\n'
     printf 'ANDROID_NDK_VERSION=30.0.1\nANDROID_BUILD_TOOLS=36.0.0\nANDROID_COMPILE_SDK=36\nANDROID_CMAKE_VERSION=4.1.2\n'
     printf 'FLET_BUILD_TEMPLATE_SHA256=%s\n' "$(_sha "${_FIX}/flet-build-template.zip")"
     printf 'FLET_PYTHON_BUILD_MANIFEST_SHA256=%s\n' "$(_sha "${_FIX}/manifest.json")"
-    printf 'FLET_HOST_PYTHON_SHA256=%s\n' "$(_sha "${_FIX}/cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz")"
-    for f in ARM64_V8A:arm64-v8a X86_64:x86_64 ARMEABI_V7A:armeabi-v7a; do
-      printf 'FLET_PYTHON_ANDROID_%s_SHA256=%s\n' "${f%%:*}" "$(_sha "${_FIX}/python-android-dart-3.14.10-${f#*:}.tar.gz")"
-      printf 'FLET_DART_BRIDGE_%s_SHA256=%s\n' "${f%%:*}" "$(_sha "${_FIX}/libdart_bridge-android-${f#*:}-py3.14.so")"
+    printf 'PYTHON_TGZ_SHA256=%s\n' "$(_sha "${_FIX}/Python-3.15.9.tgz")"
+    printf 'FLET_PYTHON_BUILD_SOURCE_SHA256=%s\n' "$(_sha "${_FIX}/20261027.tar.gz")"
+    printf 'FLET_DART_BRIDGE_SOURCE_SHA256=%s\n' "$(_sha "${_FIX}/v1.12.0.tar.gz")"
+    for lib in ${_LIBS}; do
+      tag="${lib,,}-1.0-1"
+      printf 'CPYTHON_ANDROID_DEP_%s_TAG=%s\n' "${lib}" "${tag}"
+      for abi in ARM64_V8A:aarch64 X86_64:x86_64; do
+        printf '%s %s' "${lib}" "${abi}" > "${_FIX}/${tag}-${abi#*:}-linux-android.tar.gz"
+        printf 'CPYTHON_ANDROID_DEP_%s_%s_SHA256=%s\n' "${lib}" "${abi%%:*}" "$(_sha "${_FIX}/${tag}-${abi#*:}-linux-android.tar.gz")"
+      done
     done
   } > "${_W}/fb.env"
 }
@@ -207,7 +303,12 @@ _fb_run() {
   rm -rf "${_W:?}/root"; mkdir -p "${_W}/root/android" "${_W}/root/jdk/bin"
   printf '#!/bin/sh\necho "javac 21.0.13" >&2\n' > "${_W}/root/jdk/bin/javac"; chmod +x "${_W}/root/jdk/bin/javac"
   [ -z "${2:-}" ] || : > "${_W}/root/android/$2"
+  # The image's Python: a venv is one empty file here, and anything else runs on the host's.
+  printf '#!/bin/sh\nif [ "$1" = -m ]; then mkdir -p "$3/bin" && : > "$3/bin/python"; else exec %s "$@"; fi\n' "${PY}" > "${_W}/root/python3"
+  chmod +x "${_W}/root/python3"
+  : > "${_W}/calls"
   out="$(env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
+    TARGET_ARCH=amd64 ANDROID_API_LEVEL=34 ANDROID_NDK_HOME="${_W}/ndk" FAKE_CALLS="${_W}/calls" FB_PYTHON="${_W}/root/python3" \
     FB_ARCH="$1" FB_SKIP_WARM=1 RUNTIME_UID="$(id -u)" VERSIONS_ENV="${_W}/fb.env" JAVA_HOME="${_W}/root/jdk" \
     ANDROID_PAYLOAD_DIR="${_W}/root/android" FLUTTER_ROOT="${_W}/flutter" FLET_HOME="${_W}/root/flet" \
     FLET_BIN_DIR="${_W}/root/bin" GRADLE_USER_HOME="${_W}/root/gradle" PUB_CACHE="${_W}/root/pub" \
@@ -215,28 +316,46 @@ _fb_run() {
   printf '%s\nRC=%s\n' "${out}" "${rc}"
 }
 
-t_case "an amd64 install seeds every download at the path Flet reads and stages libpython per ABI"
+t_case "an amd64 install builds Python and the bridge per ABI where Flet reads them, and stages libpython"
 t_needs "a POSIX Python and tar" t_posix_python
 _fb_fixture
 mkdir -p "${_W}/flutter/bin"; t_write_exec_stub "${_W}/flutter/bin/flutter"
+_pub_fixture "${_W}/pub-upstream"
+printf '#!/bin/sh\n[ "$*" = "pub cache add $4 --version 6.2.0" ] && mkdir -p "$PUB_CACHE" && cp -r "%s/hosted" "$PUB_CACHE/"\n' "${_W}/pub-upstream" > "${_W}/flutter/bin/dart"
+chmod +x "${_W}/flutter/bin/dart"
 _OUT="$(_fb_run amd64)"
 t_assert_contains "${_OUT}" "RC=0"
-t_assert_contains "${_OUT}" "OK: flet-build 1.1.4 on Flutter 3.50.1, JDK 21, ABIs arm64-v8a x86_64"
+t_assert_contains "${_OUT}" "OK: flet-build 1.1.4, Python 3.15.9 on Flutter 3.50.1, JDK 21, ABIs arm64-v8a x86_64"
 _C="${_W}/root/flet/cache"
-for _f in python-build/manifest-20261027.json build-template/v1.1.4/flet-build-template.zip \
-          python-build-standalone/20261026/cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz \
-          python-build/v3.14.10/python-android-dart-3.14.10-x86_64.tar.gz dart-bridge/v1.11.0/libdart_bridge-android-arm64-v8a-py3.14.so \
-          python-build/v3.14.10/python-android-dart-3.14.10-armeabi-v7a.tar.gz dart-bridge/v1.11.0/libdart_bridge-android-armeabi-v7a-py3.14.so; do
+for _f in python-build/manifest.json build-template/v1.1.4/flet-build-template.zip \
+          python-build/v3.15.9/python-android-dart-3.15.9-arm64-v8a.tar.gz python-build/v3.15.9/python-android-dart-3.15.9-x86_64.tar.gz; do
   t_assert_ok test -s "${_C}/${_f}"
 done
-t_assert_eq "elf-x86_64" "$(cat "${_W}/root/android/python/x86_64/lib/libpython3.14.so")" "the x86_64 libpython is that ABI's"
+t_assert_eq "bridge-arm64-v8a" "$(cat "${_C}/dart-bridge/v1.12.0/libdart_bridge-android-arm64-v8a-py3.15.so")"
+t_assert_eq "elf-x86_64" "$(cat "${_W}/root/android/python/x86_64/lib/libpython3.15.so")" "the x86_64 libpython is that ABI's"
 t_assert_contains "$(cat "${_W}/root/android/python/arm64-v8a/pyo3-config.txt")" "lib_dir=${_W}/root/android/python/arm64-v8a/lib"
+t_assert_contains "$(cat "${_W}/root/pub/hosted/pub.dev/serious_python_android-6.2.0/android/python_versions.properties")" "3.15.full_version=3.15.9"
+t_assert_ok test -e "${_W}/root/flet/host-python/bin/python"
 t_assert_ok test -d "${_W}/root/gradle"
 t_assert_ok test -d "${_W}/root/pub"
 
-t_case "a CPython tarball off its checksum is refused (mutation)"
+t_case "CPython's tooling runs for API 24 without the image's TARGET_ARCH, and builds _decimal (mutation)"
+t_assert_eq $'configure-build api 24 arch unset\nmake-build api 24 arch unset
+configure-host aarch64-linux-android -- --with-system-libmpdec=no api 24 arch unset\nmake-host aarch64-linux-android api 24 arch unset
+configure-host x86_64-linux-android -- --with-system-libmpdec=no api 24 arch unset\nmake-host x86_64-linux-android api 24 arch unset' "$(cat "${_W}/calls")"
+
+t_case "a library that CPython asks for and versions.env does not pin stops the build before it compiles (mutation)"
+sed -i 's/^CPYTHON_ANDROID_DEP_ZSTD_TAG=.*/CPYTHON_ANDROID_DEP_ZSTD_TAG=zstd-0.9-1/' "${_W}/fb.env"
+for _a in aarch64 x86_64; do cp "${_FIX}/zstd-1.0-1-${_a}-linux-android.tar.gz" "${_FIX}/zstd-0.9-1-${_a}-linux-android.tar.gz"; done
+_OUT="$(_fb_run amd64)"
+t_assert_contains "${_OUT}" "ERROR: CPython 3.15.9 asks for 'bzip2-1.0-1 libffi-1.0-1 openssl-1.0-1 sqlite-1.0-1 xz-1.0-1 zstd-1.0-1', versions.env pins"
+t_assert_eq "" "$(cat "${_W}/calls")"
+
+t_case "a packed Python that lost a module stops the install, and a CPython off its checksum is refused (mutation)"
+_fb_fixture "_ssl _ctypes"
+t_assert_contains "$(_fb_run amd64)" "lacks _bz2, _decimal"
 _fb_fixture
-printf 'tampered' >> "${_FIX}/python-android-dart-3.14.10-x86_64.tar.gz"
+printf 'tampered' >> "${_FIX}/Python-3.15.9.tgz"
 t_assert_contains "$(_fb_run amd64)" "Checksum verification FAILED"
 
 t_case "arm64, and an image without an SDK, record why there is no Flet build but still own the ENV trees"
@@ -256,9 +375,14 @@ t_case "the add-on runs the installer before the emulator, with every file it re
 _FB_AT="$(grep -n 'bash /android-scripts/06-packaging/install-flet-build.sh' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
 _EMU_AT="$(grep -n 'bash /android-scripts/06-packaging/install-android-emulator.sh' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
 t_assert_ok test "${_FB_AT:-99999}" -lt "${_EMU_AT:-0}"
-for _f in install-flet-build.sh flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt flet-build-android-wheels.requirements.txt; do
+for _f in install-flet-build.sh flet-build-python.sh flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt \
+          flet-build-android-wheels.requirements.txt flet-build-msgpack.requirements.txt; do
   t_assert_contains "$(cat "${TESTS_DIR}/../script-closures/android-addon.txt")" "06-packaging/${_f}|06-packaging/${_f}"
 done
+
+t_case "the step installs rsync first, which Flet's packing script calls and the image lacks"
+_RSYNC_AT="$(grep -n 'apt-get install .* rsync;' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
+t_assert_ok test "${_RSYNC_AT:-99999}" -lt "${_FB_AT:-0}"
 
 t_case "the image names the caches the warm build filled"
 t_assert_contains "${_ADDON_STAGE}" $'ENV FLET_CACHE_DIR=/opt/flet/cache \\\n    GRADLE_USER_HOME=/opt/gradle \\\n    PUB_CACHE=/opt/pub-cache'

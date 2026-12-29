@@ -142,14 +142,14 @@ its own license terms.
 | flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
 | Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
-| Flet's CPython for Android (amd64 image) | 3.14.11 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
-| bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
+| CPython for Android (:latest-android) | 3.15.3 | [github.com/python/cpython](https://github.com/python/cpython) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
+| bzip2 (CPython for Android build) | bzip2-1.0.8-3 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
 | libffi (CPython for Android build) | libffi-3.4.4-3 | [sourceware.org/libffi](https://sourceware.org/libffi/) | MIT |
-| SQLite (CPython for Android build) | sqlite-3.45.3-3 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
+| SQLite (CPython for Android build) | sqlite-3.53.4-0 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | xz / liblzma (CPython for Android build) | xz-5.4.6-1 | [tukaani.org/xz](https://tukaani.org/xz/) | 0BSD (liblzma; the xz tools are not built) |
-| OpenSSL (CPython for Android build) | openssl-3.0.15-4 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| OpenSSL (CPython for Android build) | openssl-3.5.10-0 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| Zstandard (CPython for Android build) | zstd-1.6.0-0 | [github.com/facebook/zstd](https://github.com/facebook/zstd) | BSD-3-Clause (or GPL-2.0) |
 | dart-bridge for Android (amd64 image) | 1.12.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
-| python-build-standalone CPython (flet-build's host Python, amd64) | 20261215 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
 
 ### Test runtimes (`Dockerfile.package`)
 

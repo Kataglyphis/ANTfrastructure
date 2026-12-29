@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — Flet's Android build runs on our own Python 3.15
+
+- The android add-on builds CPython at `PYTHON_VERSION` and Flet's Dart bridge from source for arm64-v8a and x86_64, instead
+  of taking Flet's 3.14.11 ([docs](docs/android-python.md)). A Flet app for Android and the same app on the
+  desktop now share one Python minor. No published image has it yet: it comes with the next build of `:latest-android`.
+- An app with its own Rust or C module needs a `cp315` Android wheel then. `/opt/android/python/<abi>` carries
+  `libpython3.15.so` and the PyO3 config for it.
+- `CPYTHON_ANDROID_DEP_*` names the libraries CPython 3.15.3 asks for, zstd among them. The pins of Flet's prebuilt CPython,
+  its bridge and its host Python are gone.
+- The add-on's smoke took any file named `cmake`, and by disk order that was CMake's shell completion, which failed the check.
+  It now takes `bin/cmake`.
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel

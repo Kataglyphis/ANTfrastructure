@@ -762,9 +762,9 @@
               }
             },
             {
-              "name": "Flet's CPython for Android (amd64 image)",
-              "var": "FLET_PYTHON_VERSION",
-              "url": "https://github.com/flet-dev/python-build",
+              "name": "CPython for Android (:latest-android)",
+              "var": "PYTHON_VERSION",
+              "url": "https://github.com/python/cpython",
               "license": "PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0",
               "spdx": "PSF-2.0 AND MIT AND Apache-2.0"
             },
@@ -804,18 +804,18 @@
               "spdx": "Apache-2.0"
             },
             {
+              "name": "Zstandard (CPython for Android build)",
+              "var": "CPYTHON_ANDROID_DEP_ZSTD_TAG",
+              "url": "https://github.com/facebook/zstd",
+              "license": "BSD-3-Clause (or GPL-2.0)",
+              "spdx": "BSD-3-Clause"
+            },
+            {
               "name": "dart-bridge for Android (amd64 image)",
               "var": "FLET_DART_BRIDGE_VERSION",
               "url": "https://github.com/flet-dev/dart-bridge",
               "license": "MIT",
               "spdx": "MIT"
-            },
-            {
-              "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
-              "var": "FLET_HOST_PYTHON_BUILD_DATE",
-              "url": "https://github.com/astral-sh/python-build-standalone",
-              "license": "PSF License (CPython)",
-              "spdx": "PSF-2.0"
             }
           ]
         },

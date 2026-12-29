@@ -30,5 +30,13 @@
   "replace": "  if false; then\n    printf 'uid %s cannot run",
   "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
   "why": "'not found' for a file that is there sends the reader to the download instead of the rights"
+ },
+ {
+  "id": "packaging.android-smoke-cmake-is-the-program",
+  "target": "linux/scripts/06-packaging/smoke-android.sh",
+  "find": "-path '*/bin/cmake' -type f",
+  "replace": "-name \"cmake\" -type f",
+  "test": "bash linux/scripts/tests/test-android-sdk-rights.sh",
+  "why": "the add-on's gate fails or passes by the order the disk lists CMake's shell completion in"
  }
 ]

@@ -34,7 +34,7 @@
  {
   "id": "flet-build.shim-seeded-dists",
   "target": "linux/scripts/06-packaging/flet-build-shim.py",
-  "find": "os.environ.setdefault(name, config[folder])",
+  "find": "os.environ.setdefault(name, config[key])",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "serious_python then revalidates its downloads, which an offline build cannot"

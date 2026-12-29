@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""patch-template|pyo3-config|apk-abis: Flet's Android build on the image's Flutter and SDK. See docs/consumer-image-contract.md#flet-builds-android-apks-offline"""
+"""patch-template|python-*|pyo3-config|apk-abis: Flet's Android build on the image's Flutter and SDK. See docs/consumer-image-contract.md#flet-builds-android-apks-offline"""
 
 import argparse
+import io
+import json
 import re
 import sys
+import tarfile
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 GRADLE_UTILS = "packages/flutter_tools/lib/src/android/gradle_utils.dart"
 
@@ -67,6 +71,15 @@ def template_rules(versions: dict[str, str], pin_block: str) -> dict[str, list[t
     }
 
 
+def apply_rules(name: str, text: str, rules: list[tuple[str, str]]) -> tuple[str, str]:
+    """The text with every rule applied, and the error of the first one that did not match exactly once."""
+    for pattern, repl in rules:
+        text, n = re.subn(pattern, repl, text)
+        if n != 1:
+            return text, f"{name} matched /{pattern}/ {n} times, want 1"
+    return text, ""
+
+
 def rewrite_members(zin: zipfile.ZipFile, zout: zipfile.ZipFile, rules: dict[str, list[tuple[str, str]]]) -> str:
     """Copy every member, rewriting the ruled ones; the first rule that misses, or a file no member had, is the error."""
     done: set[str] = set()
@@ -74,11 +87,9 @@ def rewrite_members(zin: zipfile.ZipFile, zout: zipfile.ZipFile, rules: dict[str
         data = zin.read(info)
         suffix = next((s for s in rules if info.filename.endswith(s)), None)
         if suffix is not None:
-            text = data.decode("utf-8")
-            for pattern, repl in rules[suffix]:
-                text, n = re.subn(pattern, repl, text)
-                if n != 1:
-                    return f"{info.filename} matched /{pattern}/ {n} times, want 1"
+            text, error = apply_rules(info.filename, data.decode("utf-8"), rules[suffix])
+            if error:
+                return error
             data = text.encode("utf-8")
             done.add(suffix)
         zout.writestr(info, data)
@@ -98,6 +109,75 @@ def patch_template(args: argparse.Namespace) -> None:
         sys.exit(f"[flet-build] ERROR: {error}")
     tmp.replace(dst)
     say(f"template on AGP {versions['agp']}, KGP {versions['kgp']}, Gradle {versions['gradle']}, NDK {args.ndk}")
+
+
+def python_manifest(args: argparse.Namespace) -> None:
+    """Flet's release manifest with a row for our own Python, which becomes the default."""
+    manifest = json.loads(Path(args.src).read_text(encoding="utf-8"))
+    rows = manifest["pythons"]
+    minor = args.python.rpartition(".")[0]
+    if minor in rows:
+        say(f"NOTE: Flet publishes Python {minor} for Android now, so our own build can go")
+    # The fields copied from Flet's default row name web and desktop downloads, which an APK build never reads.
+    rows[minor] = {**rows[manifest["default_python_version"]], "full_version": args.python, "android_abis": args.abi,
+                   "prerelease": False}
+    manifest["default_python_version"] = minor
+    Path(args.dst).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    say(f"manifest {args.dst} names Python {args.python} for {', '.join(args.abi)}")
+
+
+def dart_row(minor: str, row: dict[str, Any]) -> str:
+    """One PythonRelease entry, as serious_python's gen_version_tables writes it."""
+    abis = ", ".join(f'"{abi}"' for abi in row["android_abis"])
+    return (f'  "{minor}": PythonRelease(\n'
+            f'    standaloneVersion: "{row["full_version"]}",\n'
+            f'    standaloneReleaseDate: "{row["standalone_release_date"]}",\n'
+            f'    pyodideVersion: "{row["pyodide_version"]}",\n'
+            f'    pyodidePlatformTag: "{row["pyodide_platform_tag"]}",\n'
+            f"    androidAbis: [{abis}],\n"
+            f"    prerelease: {str(row['prerelease']).lower()},\n"
+            "  ),\n")
+
+
+def python_tables(args: argparse.Namespace) -> None:
+    """The manifest's default Python in the two tables that serious_python's packages carry; a second run changes nothing."""
+    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    minor = manifest["default_python_version"]
+    row = manifest["pythons"][minor]
+    hosted = Path(args.pub_cache) / "hosted/pub.dev"
+    key = re.escape(minor)
+    tables = {
+        hosted / f"serious_python-{args.version}/lib/src/python_versions.dart": (
+            rf'(?ms)^  "{key}": PythonRelease\(\n.*?^  \),\n',
+            [(r'(const defaultPythonVersion = ")[^"]+', rf"\g<1>{minor}"), (r"(?m)^\};$", dart_row(minor, row) + "};")]),
+        hosted / f"serious_python_android-{args.version}/android/python_versions.properties": (
+            rf"(?m)^{key}\.(?:full_version|android_abis)=.*\n",
+            [(r"(?m)^(default_python_version=).*$", rf"\g<1>{minor}"),
+             (r"(?s)\A(.*?)\n*\Z", rf"\g<1>\n{minor}.full_version={row['full_version']}\n{minor}.android_abis={','.join(row['android_abis'])}\n")]),
+    }
+    for path, (own_row, rules) in tables.items():
+        if not path.is_file():
+            sys.exit(f"[flet-build] ERROR: no {path}")
+        text, error = apply_rules(str(path), re.sub(own_row, "", path.read_text(encoding="utf-8")), rules)
+        if error:
+            sys.exit(f"[flet-build] ERROR: {error}")
+        path.write_text(text, encoding="utf-8")
+    say(f"serious_python {args.version} packs Python {row['full_version']}")
+
+
+def python_dist(args: argparse.Namespace) -> None:
+    """The packed CPython carries its libraries and every extension module that its build may drop without failing."""
+    with tarfile.open(args.tarball) as tar:
+        members = {m.name.removeprefix("./"): m for m in tar.getmembers()}
+        bundle = members.get("libpythonbundle.so")
+        data = tar.extractfile(bundle) if bundle else None
+        inside = zipfile.ZipFile(io.BytesIO(data.read())).namelist() if data else []
+    libraries = [f"libpython{args.python}.so", "libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so"]
+    missing = [lib for lib in libraries if lib not in members]
+    missing += [mod for mod in args.module if not any(name.startswith(f"modules/{mod}.") for name in inside)]
+    if missing:
+        sys.exit(f"[flet-build] ERROR: {args.tarball} lacks {', '.join(missing)}")
+    say(f"{Path(args.tarball).name} carries {', '.join(args.module)}")
 
 
 def pyo3_config(args: argparse.Namespace) -> None:
@@ -128,6 +208,20 @@ def main(argv: Sequence[str]) -> None:
     for name in ("src", "dst", "flutter-root", "ndk", "build-tools", "compile-sdk", "cmake"):
         p.add_argument(f"--{name}", required=True)
     p.set_defaults(fn=patch_template)
+    p = sub.add_parser("python-manifest")
+    for name in ("src", "dst", "python"):
+        p.add_argument(f"--{name}", required=True)
+    p.add_argument("--abi", action="append", required=True)
+    p.set_defaults(fn=python_manifest)
+    p = sub.add_parser("python-tables")
+    for name in ("manifest", "pub-cache", "version"):
+        p.add_argument(f"--{name}", required=True)
+    p.set_defaults(fn=python_tables)
+    p = sub.add_parser("python-dist")
+    for name in ("tarball", "python"):
+        p.add_argument(f"--{name}", required=True)
+    p.add_argument("--module", action="append", required=True)
+    p.set_defaults(fn=python_dist)
     p = sub.add_parser("pyo3-config")
     for name in ("lib-dir", "python", "out"):
         p.add_argument(f"--{name}", required=True)

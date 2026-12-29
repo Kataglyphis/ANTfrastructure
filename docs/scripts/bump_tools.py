@@ -390,43 +390,19 @@ def flet_release_date(flet_version: str) -> str:
 
 
 def flet_manifest_extras(date: str) -> dict[str, str]:
-    """What one python-build release date pins: its manifest, the Python and dart bridge it names, the host CPython and the Android digests."""
-    android_keys = {  # the ABIs python-build publishes, and the versions.env key each digest pins
-        "arm64-v8a": "FLET_PYTHON_ANDROID_ARM64_V8A_SHA256",
-        "x86_64": "FLET_PYTHON_ANDROID_X86_64_SHA256",
-        "armeabi-v7a": "FLET_PYTHON_ANDROID_ARMEABI_V7A_SHA256",
-    }
-    bridge_keys = {
-        "arm64-v8a": "FLET_DART_BRIDGE_ARM64_V8A_SHA256",
-        "x86_64": "FLET_DART_BRIDGE_X86_64_SHA256",
-        "armeabi-v7a": "FLET_DART_BRIDGE_ARMEABI_V7A_SHA256",
-    }
+    """What one python-build release date pins: its manifest, its packing scripts, and the dart bridge source the manifest names."""
     raw = bv.http_bytes(f"https://github.com/flet-dev/python-build/releases/download/{date}/manifest.json")
-    manifest = json.loads(raw)
-    minor = manifest["default_python_version"]
-    py = manifest["pythons"][minor]
-    full, host_date, bridge = py["full_version"], py["standalone_release_date"], manifest["dart_bridge_version"]
-    missing = sorted(set(android_keys) - set(py["android_abis"]))
-    if missing:
-        raise RuntimeError(f"python-build {date} lists no Android ABI {missing} for Python {minor}")
-    extras = {
+    bridge = json.loads(raw)["dart_bridge_version"]
+    return {
         "FLET_PYTHON_BUILD_MANIFEST_SHA256": hashlib.sha256(raw).hexdigest(),
-        "FLET_PYTHON_VERSION": full,
+        "FLET_PYTHON_BUILD_SOURCE_SHA256": bv.gh_archive_sha256("flet-dev/python-build", date),
         "FLET_DART_BRIDGE_VERSION": bridge,
-        "FLET_HOST_PYTHON_BUILD_DATE": host_date,
-        "FLET_HOST_PYTHON_SHA256": bv.gh_asset_digest(
-            "astral-sh/python-build-standalone", host_date,
-            f"cpython-{full}+{host_date}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"),
+        "FLET_DART_BRIDGE_SOURCE_SHA256": bv.gh_archive_sha256("flet-dev/dart-bridge", f"v{bridge}"),
     }
-    for abi, key in android_keys.items():
-        extras[key] = bv.gh_asset_digest("flet-dev/python-build", date, f"python-android-dart-{full}-{abi}.tar.gz")
-    for abi, key in bridge_keys.items():
-        extras[key] = bv.gh_asset_digest("flet-dev/dart-bridge", f"v{bridge}", f"libdart_bridge-android-{abi}-py{minor}.so")
-    return extras
 
 
 def spec_flet_python_build(cur: str) -> SpecResult:
-    """flet-cli's PYTHON_BUILD_RELEASE_DATE at FLET_BUILD_VERSION; that release's manifest sets the Python, dart bridge and host CPython (CON305)."""
+    """flet-cli's PYTHON_BUILD_RELEASE_DATE at FLET_BUILD_VERSION; that release's manifest sets the dart bridge (CON305)."""
     date = flet_release_date(bv.read_env()["FLET_BUILD_VERSION"])
     return date, (flet_manifest_extras(date) if date != cur and bv.WRITE_MODE else {})
 

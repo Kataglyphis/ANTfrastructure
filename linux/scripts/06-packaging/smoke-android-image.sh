@@ -146,11 +146,15 @@ android_abi_probe() {
   _android_abi_py | python3 - "${ANDROID_PAYLOAD_DIR}"
 }
 
-# flet's Android Python, for the two ABIs flet-build targets.
-for _abi in arm64-v8a x86_64; do
-  _android_row "flet's libpython for ${_abi}" compgen -G "${ANDROID_PAYLOAD_DIR}/python/${_abi}/lib/libpython3.*.so"
-  _android_row "flet's pyo3-config for ${_abi}" test -s "${ANDROID_PAYLOAD_DIR}/python/${_abi}/pyo3-config.txt"
-done
+# <minor>: the Android Python for both ABIs flet-build targets is the image's own minor, never Flet's older one.
+android_python_rows() {
+  local abi
+  for abi in arm64-v8a x86_64; do
+    _android_row "libpython$1 for ${abi}" test -s "${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython$1.so"
+    _android_row "the pyo3-config of Python $1 for ${abi}" grep -qx "lib_name=python$1" "${ANDROID_PAYLOAD_DIR}/python/${abi}/pyo3-config.txt"
+  done
+}
+android_python_rows "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 
 _android_row "the GStreamer tree is present" test -d "${GSTREAMER_ROOT_ANDROID:-/nonexistent}"
 _android_row "the ONNX Runtime tree is present" test -d "${ONNXRUNTIME_ROOT_ANDROID:-/nonexistent}"

@@ -3478,22 +3478,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
+Upstream python-build has no 3.15 row, neither in release 20261221 nor on main. The owner chose an own build over waiting. **In source since 2026-12-29, not in an image yet:** the android add-on builds CPython at `PYTHON_VERSION` and the Dart bridge from source ([docs](docs/android-python.md)). The step ran up to the warm APK in a container of `:latest-android` (`a5a21bed`).
 
-On 2026-12-29 CPython 3.15.3, the Dart bridge and OrchestrANT's Rust module were built by hand in `:latest-android` (`a5a21bed`) for arm64-v8a and x86_64, on the image's NDK 30. Nothing has run on Android yet, and no image holds it.
-
-- [ ] **Own CPython 3.15 Android runtime in `:latest-android`** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins; output `python-android-dart-<version>-<abi>.tar.gz` (12 MB each). The hand build of 2026-12-29 ran python-build 20261221's `android/build-from-source.sh`, which compiles the libraries from source too. Our NDK pin works. What the image step must bring:
-  - CPython 3.15 keeps its Android tooling in `Platforms/Android/` and starts it as `python3 Platforms/Android`. `build-from-source.sh` and `build.sh` still look in `Android/`.
-  - `unset TARGET_ARCH` first (CON379), or zstd does not compile.
-  - `rsync`, which `package-for-dart.sh` calls and the image lacks.
-  - `--with-system-libmpdec=no` for `configure-host`: 3.15 takes its bundled libmpdec only when asked, and without it `_decimal` is missing.
-  - The `CPYTHON_ANDROID_DEP_*` pins are not what 3.15.3 asks for: bzip2 1.0.8-3 (pinned 1.0.8-2), OpenSSL 3.5.10-0 (3.0.15-4), SQLite 3.53.4-0 (3.45.3-3), and zstd 1.6.0-0 has no pin. A build from source needs source digests instead.
-  - armeabi-v7a was not built. serious_python's main branch unpacks only the ABIs an app targets, so check whether the pinned release still needs it.
-- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `d0bc8067fd7ee6f003e8ada25dcada8c1c994cf8` (tag v1.12.0, the `FLET_DART_BRIDGE_VERSION` pin). Its `android/build.sh` built both ABIs unchanged on 2026-12-29. serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
-- [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
-- [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
-- [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
-- [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
+- [ ] **Rebuild `:latest-android`** [owner]. Only on the owner's go. Watch the `flet-build` step's time and the layer's size: it now compiles CPython three times. Done when `smoke-android-image.sh` passes on the new image.
+- [ ] **Runtime test** [S]. Boot the emulator and start an APK built with it: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). Until then the build is checked only statically.
+- [ ] **Drop our build when Flet publishes 3.15** [S]. The step prints a `NOTE` once Flet's manifest has the row. Compare the module lists before the switch.
 
 ## Directory mounts (closure rule, 2026-12-09)
 
