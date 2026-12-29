@@ -11,7 +11,7 @@ LLAMA_CPP_PREFIX="${LLAMA_CPP_PREFIX:-/opt/llama-cpp}"
 LLAMA_CPP_WORK_DIR="${LLAMA_CPP_WORK_DIR:-/tmp/llama-cpp-build}"
 LLAMA_CPP_REPO="${LLAMA_CPP_REPO:-https://github.com/ggml-org/llama.cpp}"
 LLAMA_CPP_PATCH_DIR="${LLAMA_CPP_PATCH_DIR:-/opt/scripts/patches/llama-cpp}"
-LLAMA_CPP_PATCHES=(001-spacemit-attention-longer-texts.patch 002-spacemit-attention-row-maxima.patch)
+LLAMA_CPP_PATCHES=(001-spacemit-attention-longer-texts.patch)
 LLAMA_CPP_PROGRAMS=(llama-server llama-bench)
 
 # <dir>: the pinned commit and nothing else, with every patch on top.
