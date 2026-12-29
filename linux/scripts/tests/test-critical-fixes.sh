@@ -180,6 +180,7 @@ F
            "build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh build"; do
     printf 'RUN --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n    bash /opt/scripts/03-media/%s\n' "${r}"
   done | _write "${d}/linux/Dockerfile.media"
+  printf '*\n!linux/scripts/03-media/ort-provenance.sh\n' | _write "${d}/linux/Dockerfile.media.dockerignore"
   printf 'ORT_CHAIN_SOURCE_ROOTS=(/opt/onnxruntime)\nort_assert_chain_only() { :; }\n' | _write "${m}/ort-provenance.sh"
   printf '  ort_assert_chain_only genai --stamp "${out}/ort-provenance/genai.json" --tree "${src}" "${g2[@]}"\n' \
     | _write "${m}/verify-genai-ort.sh"

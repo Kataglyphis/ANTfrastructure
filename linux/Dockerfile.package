@@ -37,6 +37,10 @@ ARG RUNTIME_UID=1001
 # on|off per arch from runtime_host_payload, off on arm64/riscv64: docs/artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it
 ARG HOST_PAYLOAD=on
 
+# The three scripts of the deepstream RUN, so an edit beside them re-keys nothing.
+FROM scratch AS deepstream-scripts
+COPY linux/scripts/05-frameworks/deepstream.sh linux/scripts/05-frameworks/deepstream-verify.sh linux/scripts/05-frameworks/stage-deepstream-sbsa.sh /opt/scripts/05-frameworks/
+
 FROM --platform=${ARTIFACT_PLATFORM} ${ARTIFACT_IMAGE} AS artifact-source
 # Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
 ARG FRESH_RUN_ID
@@ -402,7 +406,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false set -euo pipefail; \
 
 # DeepStream's runtime wiring and gates, or proof that the image carries none: docs/linux-accelerator-images.md#deepstream-nvidia-variant
 LABEL kataglyphis.step=deepstream
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/05-frameworks,target=/opt/scripts/05-frameworks,readonly \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,from=deepstream-scripts,source=/opt/scripts/05-frameworks,target=/opt/scripts/05-frameworks,ro \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \
     set -euo pipefail; \

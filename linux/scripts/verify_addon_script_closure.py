@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--root", default=str(HUB), help="the checkout to grade (default: this hub)")
     root = Path(parser.parse_args(argv).root).resolve()
-    dockerfiles = sorted((root / "linux").glob("Dockerfile.*"))
+    dockerfiles = sorted(p for p in (root / "linux").glob("Dockerfile.*") if p.suffix != ".dockerignore")
     if not dockerfiles:
         print(f"ERROR: addon-closure: no linux/Dockerfile.* under {root}", file=sys.stderr)
         return 2

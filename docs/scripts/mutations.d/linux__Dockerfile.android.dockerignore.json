@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rust.web-lane-producer-closure-common",
+  "target": "linux/Dockerfile.android.dockerignore",
+  "find": "!linux/scripts/01-core/common.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh is the one resolver; a RUN without it decides the cache on its own"
+ },
+ {
+  "id": "rust.web-lane-producer-closure-versions-env",
+  "target": "linux/Dockerfile.android.dockerignore",
+  "find": "!linux/scripts/01-core/versions.env\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh loads versions.env from its own directory, and an absent pin file fails the load"
+ },
+ {
+  "id": "rust.web-lane-producer-mount-closure",
+  "target": "linux/Dockerfile.android.dockerignore",
+  "find": "!linux/scripts/01-core/cross-apt.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "android-sdk's /opt/scripts/core is an older 01-core; every file cross-env.sh sources must be mounted fresh"
+ },
+ {
+  "id": "lib.directory-visitor-android-fresh-platform",
+  "target": "linux/Dockerfile.android.dockerignore",
+  "find": "!linux/scripts/01-core/platform.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "The Android web build mounts the same fresh platform owner as its cross-environment module."
+ }
+]

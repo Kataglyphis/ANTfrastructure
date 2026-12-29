@@ -3445,12 +3445,6 @@ Upstream python-build has no 3.15 row, neither in release 20261221 nor on main. 
 - [ ] **Runtime test** [S]. Boot the emulator and start an APK built with it: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). Until then the build is checked only statically.
 - [ ] **Drop our build when Flet publishes 3.15** [S]. The step prints a `NOTE` once Flet's manifest has the row. Compare the module lists before the switch.
 
-## Directory mounts (closure rule, 2026-12-09)
-
-- [ ] **Decide each named directory mount** [owner]. `docs/build-cache-tiers.md` § 1 names every directory a RUN mounts whole. For each one, keep it as a named exception or split it into per-file lists. A split re-keys its layer, so it waits for a planned rebuild boundary.
-
-- [ ] **Share the compiler-cache closure instead of one mount list per RUN** [owner]. The flutter, toolchain and android stages bind the same resolver files in every RUN that compiles. The three rows in `docs/scripts/code-dupes.allow` (18, 142 and 43 → 49) are the owner-approved exceptions for it. A shared place re-keys every compiling layer, so it waits for a planned rebuild boundary and for riscv64 to build again.
-
 ## Local patches that go at a version bump (2026-12-23)
 
 Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin and

@@ -29,7 +29,7 @@ DOC = "docs/build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts"
 FIX = ("re-run with a per-run build arg instead: append_fresh_run_args (linux/scripts/01-core/build-helpers.sh) or "
        f"Get-BkFreshRunArguments (windows/Build-Buildkit.ps1); see {DOC}")
 SCRIPTS = (".sh", ".bash", ".py", ".ps1", ".psm1", ".mk", ".yml", ".yaml")
-DOCKERFILE_NAME = re.compile(r"^Dockerfile(?:\.[\w.-]+)?$")
+DOCKERFILE_NAME = re.compile(r"^Dockerfile(?:\.[\w.-]+)?(?<!\.dockerignore)$")
 NOT_DOCKERFILE = (".ps1", ".md", ".py", ".sh")
 # A package tool's own cache flag (uv, pip, apk) is no build's.
 PACKAGE_TOOL = re.compile(r"(?<![\w-])(?:uv|pip3?|apk)\s")

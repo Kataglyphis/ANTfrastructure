@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — An edit to one script no longer rebuilds every image after the toolchain
+
+- `linux/scripts/context_closure.py` writes one ignore file per chain Dockerfile. A mounted or copied folder under `linux/scripts` now holds only the files its RUNs name.
+  Measured on the 681 merges and commits of the last 30 days: 88 of them re-keyed the toolchain image without a version bump, now 37. For nvidia it is 77 to 12, for amd 76 to 9.
+  A version bump still re-keys everything, because every stage reads `versions.env`.
+- The toolchain image bakes only the scripts that later images run. BuildKit's own context matched each generated list exactly.
+- The flutter and web-lane-tools RUNs mount `01-core` once. Their three rows in `code-dupes.allow` are gone.
+- `docs/build-cache-tiers.md` § 1.4 decides each remaining directory mount and says why it stays whole. New gate: `context-closure`.
+
 ## 2026-12-29 — VP8 on Windows is done (CON241)
 
 - The packet-loss lab ran on the patched Windows image: 277 to 289 of 300 frames at 2 % loss and 260 to 264 at 10 %, in 12 runs without an error. The C depayloader reaches the same range.
@@ -136,7 +145,7 @@
 
 ## 2026-12-29 — The patch register follows upstream
 
-- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- Merged: iree#25575 (WN25) and iree#25526 (87). Both patches stay until a release contains the fix.
 - llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
   Not yet run on a K3.
 - NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.

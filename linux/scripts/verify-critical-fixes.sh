@@ -692,7 +692,7 @@ fix11_ort_gate_wiring() {
   _f11_deny "${mod} reaches a Windows Dockerfile only as per-file bind mounts (no COPY, no directory mount)" \
     "${lmod}" '' '' "--mount=type=bind,source=${F11_WIN_G2_MODULE,,}," '^windows/Dockerfile'
   _f11_deny "${hl} reaches a Linux Dockerfile only as per-file bind mounts (no COPY, no directory mount)" \
-    "${hl}" '' '' "--mount=type=bind,source=${F11_LINUX_G2_HELPER}," '^linux/Dockerfile'
+    "${hl}" '' '' "--mount=type=bind,source=${F11_LINUX_G2_HELPER}," '^linux/Dockerfile\.[a-z-]+$'
   _f11_deny "${mod} is not pulled in by WindowsSourceBuild.Common or Build-MediaCoreAll (both re-key the ONNX branch)" \
     "${lmod%.psm1}" '' '' '' '^windows/scripts/(modules/WindowsSourceBuild\.Common\.psm1|build/Build-MediaCoreAll\.ps1)$'
   _f11_verdict "$(_f11_unmounted_runs)" "every consumer RUN mounts its G2 helper"
