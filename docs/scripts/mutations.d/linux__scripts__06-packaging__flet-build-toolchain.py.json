@@ -62,5 +62,29 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "flet-cli packs an app without requires-python with Flet's 3.14, which the image does not carry"
+ },
+ {
+  "id": "flet-build.design-packages-of-the-client",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "for name, version in design.items()],\n",
+  "replace": "for name, version in {}.items()],\n",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Flet's template pins a material_ui that ANThology's controls refuse, so pub finds no solution"
+ },
+ {
+  "id": "flet-build.anthology-wheel-self-contained",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "pubspec.replace(beside, \"path: anthology\\n\").encode()",
+  "replace": "pubspec.encode()",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "in the wheel the path leads out of the package, and pub finds no ANThology there"
+ },
+ {
+  "id": "flet-build.apk-carries-the-flutter-package",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "for package in args.package\n",
+  "replace": "for package in []\n",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a warm build without ANThology leaves its packages out of the cache, and only an offline lane notices"
  }
 ]

@@ -55,12 +55,6 @@ ENV ANDROID_HOME=/opt/android-sdk \
 # Appended: platform-tools' own mke2fs would otherwise shadow /usr/sbin/mke2fs. Its own instruction, since an ENV reads ${VAR} from before itself.
 ENV PATH="${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools"
 
-# The Android build scripts the package image used to carry, so a consumer still finds them where they were.
-COPY --chmod=755 linux/scripts/03-media/build/gstreamer/android/ /opt/scripts/03-media/gstreamer/android/
-COPY --chmod=755 linux/scripts/03-media/build/litert/android/ /opt/scripts/03-media/litert/android/
-COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/android/ /opt/scripts/03-media/onnxruntime/android/
-COPY --chmod=755 linux/scripts/03-media/build/opencv/android/ /opt/scripts/03-media/opencv/android/
-
 USER root
 
 # Flet's Android build on the image's Flutter, JDK and SDK, its caches warm: docs/consumer-image-contract.md#flet-builds-android-apks-offline

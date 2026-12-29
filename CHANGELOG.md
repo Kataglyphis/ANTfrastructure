@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
+
+- `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
+  holds ANThology's controls. An app with them needs no pub.dev then (CON381).
+- `flet-build-toolchain.py anthology-wheel` packs those controls as the wheel an app depends on.
+- `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the x86_64 emulator, where OxidANT fell back to tract.
+- The add-on no longer ships the four Android build scripts under `/opt/scripts/03-media`. They lacked the file each of them
+  reads first, so none could start, and no repository runs them (CON365).
+- No published image has this yet: it comes with the next chain build and the next `:latest-android`.
+
 ## 2026-12-29 — Flet's Android build runs on our own Python 3.15
 
 - The android add-on builds CPython at `PYTHON_VERSION` and Flet's Dart bridge from source for arm64-v8a and x86_64, instead

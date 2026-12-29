@@ -451,7 +451,7 @@ none, and arm64 and riscv64 ship no Android payload in either tag
 | variable | value |
 | --- | --- |
 | `GSTREAMER_ROOT_ANDROID` | `/opt/android/gstreamer` |
-| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime` |
+| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime`, [the emulator's](android-python.md#onnx-runtime-for-the-emulator) in `x86_64/` |
 | `LITERT_ROOT_ANDROID` | `/opt/android/litert` |
 | `OPENCV_ROOT_ANDROID` | `/opt/android/opencv` |
 | `IREE_ROOT_ANDROID` | `/opt/android/iree` |
@@ -1876,7 +1876,7 @@ it up in the add-on's stage:
 | the patched build template, [our own CPython](android-python.md) and Flet's dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `PYTHON_VERSION`, `FLET_*` and `CPYTHON_ANDROID_DEP_*` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt`, `flet-build-msgpack.requirements.txt` |
 | the Python that packs an app | `/opt/flet/host-python` | a venv of the image's Python |
-| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
+| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` with ANThology's controls at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
 
 ```bash
@@ -1909,6 +1909,7 @@ cached template:
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
   [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
   `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
+- Flutter's design packages move to the desktop client's lock ([why](android-python.md#an-app-with-anthologys-controls)).
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
 provides them. The wheelhouse only covers `flet` itself. Gradle and pub caches are writable by

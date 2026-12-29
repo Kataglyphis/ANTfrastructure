@@ -763,12 +763,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
       that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
       Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
-- [ ] **CON380 — two gaps OrchestrANT's first Android app showed** [S, ★]. Found 2026-12-29. Neither blocks an image build.
-      1. `flet-build`'s warm cache lacks the `material_ui` and `cupertino_ui` that ANThology needs, so an app with
-         ANThology's widgets needs pub.dev. The warm build should resolve the versions in `flet-client.pubspec.lock`.
-      2. `/opt/android/onnxruntime` is arm64-v8a only. On the x86_64 emulator OxidANT falls back to tract, so ONNX Runtime
-         stays untested there.
-      Done when that app builds without a network and its emulator run names ONNX Runtime.
+- [ ] **CON381 — two gaps OrchestrANT's first Android app showed** [S, ★]. Found 2026-12-29. **In source since
+      2026-12-29, not in an image yet.** `flet-build`'s warm cache now holds the packages of ANThology's controls, and
+      `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the emulator.
+      Open: the next image rebuild, on the owner's go. Done when `:latest-android` passes its smoke with both.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
@@ -2432,10 +2430,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       stamps hold. (2) Drop the OpenVINO plugin's empty entry at its build in `38-build-openvino-plugin-ep.sh`, so the
       pass has nothing left to change.
 
-- [ ] **CON365 — the Android add-on ships build scripts that cannot start** [S, ★]. Found 2026-12-22:
-      `Dockerfile.android-addon` copies the GStreamer, LiteRT, ONNX Runtime and OpenCV scripts, but not
-      `03-media/android-build-preamble.sh`, which each of them sources first, nor `linux/scripts/patches`. Copy both,
-      or stop shipping the scripts. Read from the sources; `:latest-android` is not published yet.
 - [ ] **CON366 — `/opt/android/litert` is no SDK** [M, ★]. Found 2026-12-22 in the cross image: `ninja install` puts four
       command-line tools there and no library or header, so an app cannot link LiteRT through `LITERT_ROOT_ANDROID`. The
       smoke test asks only for the directory. Done when the tree holds what an app links, or the name goes.

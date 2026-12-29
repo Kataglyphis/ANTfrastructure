@@ -54,16 +54,18 @@ _tpl_fixture() {
   printf 'subprojects {\n    project.evaluationDependsOn(":app")\n}\n' > "${root}/build.gradle.kts"
   printf 'android {\n    ndkVersion = flutter.ndkVersion\n}\n' > "${root}/app/build.gradle.kts"
   printf 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.3.1-all.zip\n' > "${root}/gradle/wrapper/gradle-wrapper.properties"
-  printf 'dependencies:\n  serious_python: 6.2.0\n' > "${_TPL}/build/{{cookiecutter.out_dir}}/pubspec.yaml"
+  printf 'dependencies:\n  cupertino_ui: 1.1.2\n  material_ui: 1.7.0\n  serious_python: 6.2.0\n' > "${_TPL}/build/{{cookiecutter.out_dir}}/pubspec.yaml"
   printf "const templateDefaultGradleVersion = '9.5.0';\nconst templateAndroidGradlePluginVersion = '9.3.1';\nconst String templateKotlinGradlePluginVersion = '2.4.20';\n" \
     > "${_W}/flutter/packages/flutter_tools/lib/src/android/gradle_utils.dart"
   _zip_tpl
 }
 _patch() {
   _tool patch-template --src "${_W}/tpl.zip" --dst "${_W}/out.zip" --flutter-root "${_W}/flutter" --ndk 30.0.1 \
-    --build-tools 36.0.0 --compile-sdk 36 --cmake 4.1.2
+    --build-tools 36.0.0 --compile-sdk 36 --cmake 4.1.2 --lock "${1:-${_LOCK}}"
 }
-_member() { ${PY} -c 'import sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]).decode())' "${_W}/out.zip" "build/{{cookiecutter.out_dir}}/android/$1"; }
+_LOCK="${SCRIPTS}/06-packaging/flet-client.pubspec.lock"
+_locked() { grep -A7 "^  $1:" "${_LOCK}" | sed -n 's/^    version: "\(.*\)"/\1/p'; }
+_member() { ${PY} -c 'import posixpath, sys, zipfile; print(zipfile.ZipFile(sys.argv[1]).read(posixpath.normpath(sys.argv[2])).decode())' "${_W}/out.zip" "build/{{cookiecutter.out_dir}}/android/$1"; }
 
 t_case "the template takes this Flutter's own AGP, KGP and Gradle, and pins every subproject to the image's SDK"
 _tpl_fixture
@@ -81,6 +83,14 @@ t_assert_contains "${_ROOT_GRADLE}" 'android.externalNativeBuild.cmake.version =
 _PIN_AT="$(grep -n 'android.ndkVersion' <<< "${_ROOT_GRADLE}" | cut -d: -f1)"
 _DEP_AT="$(grep -n 'evaluationDependsOn' <<< "${_ROOT_GRADLE}" | cut -d: -f1)"
 t_assert_ok test "${_PIN_AT:-99}" -lt "${_DEP_AT:-0}"
+
+t_case "the template takes the desktop client's design packages, which ANThology's controls need (mutation)"
+_PUBSPEC="$(_member ../pubspec.yaml)"
+t_assert_contains "${_PUBSPEC}" $'\n'"  material_ui: $(_locked material_ui)"$'\n'
+t_assert_contains "${_PUBSPEC}" $'\n'"  cupertino_ui: $(_locked cupertino_ui)"$'\n'
+t_assert_contains "${_PUBSPEC}" "  serious_python: 6.2.0"
+printf 'packages:\n  cupertino_ui:\n    version: "1.1.8"\n' > "${_W}/short.lock"
+t_assert_contains "$(_patch "${_W}/short.lock")" "locks no material_ui"
 
 t_case "a template the patch no longer fits is refused, never shipped half-patched (mutation)"
 _tpl_fixture
@@ -130,6 +140,10 @@ _apk lib/arm64-v8a/libflutter.so lib/arm64-v8a/libpython3.15.so lib/arm64-v8a/li
 _OUT="$(_tool apk-abis --apk "${_W}/app.apk" --python 3.15 --abi arm64-v8a --abi x86_64)"
 t_assert_contains "${_OUT}" "lacks lib/x86_64/libpython3.15.so, lib/x86_64/libdart_bridge.so"
 t_assert_contains "${_OUT}" "RC=1"
+_apk lib/x86_64/libflutter.so lib/x86_64/libpython3.15.so lib/x86_64/libdart_bridge.so assets/flutter_assets/packages/anthology/a
+_abis() { _tool apk-abis --apk "${_W}/app.apk" --python 3.15 --abi x86_64 --package "$1"; }
+t_assert_contains "$(_abis anthology)" "RC=0"
+t_assert_contains "$(_abis antholog)" "lacks the Flutter package antholog"
 
 # --- the shim, over stand-in flet modules ---
 _FAKE="${_W}/fake"
@@ -368,6 +382,37 @@ t_assert_fails test -e "${_W}/root/flet/cache/python-build"
 t_assert_contains "$(_fb_run amd64 .android-payload-off)" "no Flet Android build on amd64: this image ships no Android SDK"
 t_assert_contains "$(cat "${_W}/root/android/.flet-build-off")" ".android-payload-off"
 
+# --- ANThology's controls ---
+_ANT="${_W}/ANThology"
+mkdir -p "${_ANT}/lib/src" "${_ANT}/assets/fonts" "${_ANT}/packages/anthology_flet/lib"
+printf 'name: anthology\n' > "${_ANT}/pubspec.yaml"
+printf 'class A {}\n' > "${_ANT}/lib/src/a.dart"
+printf 'font' > "${_ANT}/assets/fonts/F.ttf"
+printf 'name: anthology_flet\ndependencies:\n  anthology:\n    path: ../..\n' > "${_ANT}/packages/anthology_flet/pubspec.yaml"
+printf 'class Extension {}\n' > "${_ANT}/packages/anthology_flet/lib/anthology_flet.dart"
+_wheel() { _tool anthology-wheel --anthology "${_ANT}" --out "${_W}/wheels" --version 0.1.0; }
+
+t_case "ANThology's controls become a wheel that Flet reads as one extension, ANThology beside them (mutation)"
+t_assert_contains "$(_wheel)" "anthology_flet-0.1.0-py3-none-any.whl holds 5 files"
+rm -rf "${_W}/site"; ${PY} -m zipfile -e "${_W}/wheels/anthology_flet-0.1.0-py3-none-any.whl" "${_W}/site"
+_EXT="${_W}/site/flutter/anthology_flet"
+t_assert_contains "$(cat "${_EXT}/pubspec.yaml")" "path: anthology"
+t_assert_ok test -s "${_EXT}/lib/anthology_flet.dart"
+for _f in pubspec.yaml lib/src/a.dart assets/fonts/F.ttf; do t_assert_ok test -s "${_EXT}/anthology/${_f}"; done
+t_assert_eq "" "$(find "${_W}/site/flutter" -mindepth 1 -maxdepth 1 ! -name anthology_flet)" "Flet takes every folder here for an extension"
+t_assert_eq 8 "$(wc -l < "${_W}/site/anthology_flet-0.1.0.dist-info/RECORD")"
+
+t_case "an ANThology whose controls name it another way is refused (mutation)"
+sed -i 's#path: ../..#path: ../../core#' "${_ANT}/packages/anthology_flet/pubspec.yaml"
+t_assert_contains "$(_wheel)" "no longer names ANThology by path: ../.."
+
+t_case "the warm build takes ANThology's controls from the client's pinned commit, and its APK must hold them"
+_WARM="$(bash -c 'source "$1"; declare -f fb_anthology_wheel fb_warm fc_anthology' _ "${FB}")"
+t_assert_contains "${_WARM}" 'anthology_flet==0.1.0'
+t_assert_contains "${_WARM}" 'fb_anthology_wheel "${work}"'
+t_assert_contains "${_WARM}" 'ANThology/archive/${ANTHOLOGY_COMMIT}.tar.gz'
+t_assert_contains "${_WARM}" '--package anthology'
+
 # --- image wiring ---
 _ADDON_STAGE="$(sed -n '/^FROM \${SOURCE_IMAGE} AS android$/,/^FROM /p' "${ADDONF}")"
 
@@ -376,7 +421,8 @@ _FB_AT="$(grep -n 'bash /android-scripts/06-packaging/install-flet-build.sh' <<<
 _EMU_AT="$(grep -n 'bash /android-scripts/06-packaging/install-android-emulator.sh' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
 t_assert_ok test "${_FB_AT:-99999}" -lt "${_EMU_AT:-0}"
 for _f in install-flet-build.sh flet-build-python.sh flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt \
-          flet-build-android-wheels.requirements.txt flet-build-msgpack.requirements.txt; do
+          flet-build-android-wheels.requirements.txt flet-build-msgpack.requirements.txt \
+          install-flet-client.sh flet-client.pubspec.lock; do
   t_assert_contains "$(cat "${TESTS_DIR}/../script-closures/android-addon.txt")" "06-packaging/${_f}|06-packaging/${_f}"
 done
 

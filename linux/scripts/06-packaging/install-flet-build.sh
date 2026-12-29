@@ -21,6 +21,8 @@ FB_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FB_ABIS=(arm64-v8a x86_64)
 # shellcheck source=linux/scripts/06-packaging/flet-build-python.sh
 source "${FB_HERE}/flet-build-python.sh"
+# shellcheck source=linux/scripts/06-packaging/install-flet-client.sh
+source "${FB_HERE}/install-flet-client.sh"
 
 # The trees the image ENV names, on every arch, owned by the image user who writes them.
 fb_hand_over() {
@@ -75,7 +77,7 @@ fb_seed_cache() {
   python3 -I "${FB_HERE}/flet-build-toolchain.py" patch-template --src "${upstream}" \
     --dst "${FLET_CACHE_DIR}/build-template/v${FLET_BUILD_VERSION}/flet-build-template.zip" \
     --flutter-root "${FLUTTER_ROOT}" --ndk "${ANDROID_NDK_VERSION:?}" --build-tools "${ANDROID_BUILD_TOOLS:?}" \
-    --compile-sdk "${ANDROID_COMPILE_SDK:?}" --cmake "${ANDROID_CMAKE_VERSION:?}"
+    --compile-sdk "${ANDROID_COMPILE_SDK:?}" --cmake "${ANDROID_CMAKE_VERSION:?}" --lock "${FB_HERE}/flet-client.pubspec.lock"
   rm -f "${upstream}"
 }
 
@@ -159,25 +161,34 @@ fb_stage_python() {
   fi
 }
 
-# One stub `flet build apk` for both ABIs fills Flutter's, pub's, Gradle's and pip's caches.
+# <work>: ANThology's controls at the client's commit, as the wheel an app takes them from.
+fb_anthology_wheel() {
+  FC_ANTHOLOGY_TREE="" fc_anthology "$1"
+  python3 -I "${FB_HERE}/flet-build-toolchain.py" anthology-wheel --anthology "$1/ANThology" --out "$1/wheels" --version 0.1.0
+}
+
+# One stub `flet build apk` for both ABIs, with ANThology's controls, fills Flutter's, pub's, Gradle's and pip's caches.
 fb_warm() {
-  local app apk
+  local app apk work
   app="$(mktemp -d)"
-  printf '[project]\nname = "fletwarm"\nversion = "0.1.0"\nrequires-python = ">=%s"\ndependencies = ["flet==%s"]\n[tool.flet]\norg = "dev.kataglyphis"\n' \
+  work="$(mktemp -d)"
+  fb_anthology_wheel "${work}"
+  printf '[project]\nname = "fletwarm"\nversion = "0.1.0"\nrequires-python = ">=%s"\ndependencies = ["flet==%s", "anthology_flet==0.1.0"]\n[tool.flet]\norg = "dev.kataglyphis"\n' \
     "${PYTHON_VERSION%.*}" "${FLET_BUILD_VERSION}" > "${app}/pyproject.toml"
   printf 'import flet as ft\nft.run(lambda page: page.add(ft.Text("warm")))\n' > "${app}/main.py"
   # serious_python resolves the app before flet's doctor step would fetch sky_engine.
   "${FLUTTER_ROOT}/bin/flutter" --suppress-analytics precache --android --no-ios --no-web --no-linux --no-macos \
     --no-windows --no-fuchsia
   # No daemon may outlive the RUN that started it.
-  (cd "${app}" && env GRADLE_OPTS=-Dorg.gradle.daemon=false 'ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy=in-process' \
+  (cd "${app}" && env PIP_FIND_LINKS="${work}/wheels ${FLET_HOME}/wheels" GRADLE_OPTS=-Dorg.gradle.daemon=false 'ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy=in-process' \
     "${FLET_BIN_DIR}/flet-build" build apk --yes --no-rich-output --arch "${FB_ABIS[@]}")
   apk="$(find "${app}/build/apk" -name '*.apk' | head -1)"
   [ -n "${apk}" ] || { echo "ERROR: the warm build produced no APK" >&2; return 1; }
   local abi_args=()
   for abi in "${FB_ABIS[@]}"; do abi_args+=(--abi "${abi}"); done
-  python3 -I "${FB_HERE}/flet-build-toolchain.py" apk-abis --apk "${apk}" --python "${PYTHON_VERSION%.*}" "${abi_args[@]}"
-  rm -rf "${app:?}"
+  python3 -I "${FB_HERE}/flet-build-toolchain.py" apk-abis --apk "${apk}" --python "${PYTHON_VERSION%.*}" \
+    --package anthology "${abi_args[@]}"
+  rm -rf "${app:?}" "${work:?}"
   # Rebuilt on demand offline, and the wrapper zips are dead once unpacked.
   rm -rf "${GRADLE_USER_HOME:?}/daemon" "${GRADLE_USER_HOME}/caches/build-cache-1"
   if [ -d "${GRADLE_USER_HOME}/wrapper/dists" ]; then

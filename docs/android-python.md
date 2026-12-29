@@ -26,6 +26,27 @@ Flet publishes Android builds of CPython up to 3.14. Every Python in the images 
   packages with C or Rust code need a `cp315` Android wheel too, which the app's lane builds.
 - `PUB_CACHE` must be the image's. serious_python from another cache knows only Flet's versions.
 
+## An app with ANThology's controls
+
+An app takes them as a wheel, since Flet registers every folder of a package's `flutter/` as a Flutter extension:
+
+```bash
+python3 third_party/ANTfrastructure/linux/scripts/06-packaging/flet-build-toolchain.py anthology-wheel \
+  --anthology third_party/ANThology --out build/wheels --version 1.0.0
+PIP_FIND_LINKS="build/wheels /opt/flet/wheels" flet-build build apk --yes --arch arm64-v8a x86_64
+```
+
+Flet's template pins a `material_ui` that ANThology's controls refuse. The add-on's copy of the template takes it and
+`cupertino_ui` from `flet-client.pubspec.lock`. Its warm build holds the controls, so such an app builds without pub.dev.
+
+## ONNX Runtime for the emulator
+
+`/opt/android/onnxruntime` is arm64-v8a. Its folder `x86_64/` is a second root with `lib/`, `include/` and `licenses/` for
+the x86_64 emulator, built from the same source. The Java archive is arm64-v8a only.
+
+An app for both ABIs packs each library for its own ABI. Without the second one, OxidANT falls back to tract on the
+emulator, and a lane there proves nothing about ONNX Runtime. The other Android libraries stay arm64-v8a only.
+
 ## What is proven
 
 The step ran on 2026-12-29 in a container of the published `:latest-android`, up to the warm APK for both ABIs. The images
