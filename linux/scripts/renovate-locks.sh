@@ -34,6 +34,7 @@ lock_kinds() {
   case "${mgr}" in
     cargo)  printf '%s\n' 'Cargo.lock cargo' ;;
     pep621) printf '%s\n' 'uv.lock uv' 'poetry.lock poetry' 'pdm.lock pdm' ;;
+    pip-compile) printf '%s\n' 'requirements.lock uv' ;;
     npm)    printf '%s\n' 'package-lock.json npm' 'yarn.lock yarn' 'pnpm-lock.yaml pnpm' ;;
     pub)    if grep -q '^[[:space:]]*flutter[[:space:]]*:' "${TARGET}/${file}" 2>/dev/null; then
               printf '%s\n' 'pubspec.lock flutter'
@@ -224,7 +225,11 @@ run_lock_tool() {
   case "${tool}" in
     cargo)        run_cargo_lock "${dir}" "${dep}" "${cur}"; return $? ;;
     dart|flutter) argv=("${tool}" pub get) ;;
-    uv)           argv=(uv lock) ;;
+    uv)           argv=(uv lock)
+                  # A requirements lock names its own command, in uv's header; any other command is not run.
+                  if [ "${LOCK_JOB_NOW%%|*}" = pip-compile ]; then
+                    read -r -a argv < <(sed -n '2s/^#    uv pip compile /uv pip compile /p' "${dir}/requirements.lock") || return 1
+                  fi ;;
     poetry)       argv=(poetry lock) ;;
     pdm)          argv=(pdm lock) ;;
     npm)          argv=(npm install --package-lock-only --ignore-scripts) ;;

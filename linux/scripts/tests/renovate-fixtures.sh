@@ -44,6 +44,7 @@ cat > "${CONFIG}" <<'JSON'
    ["/(^|/)(workflow-templates|\\.(?:github|gitea|forgejo)/(?:workflows|actions))/.+\\.ya?ml$/"]},
  "pip_requirements":{"managerFilePatterns":
    ["/(^|/)[\\w-]*requirements([-._]\\w+)?\\.(txt|pip)$/"]},
+ "pip-compile":{"managerFilePatterns":["/(^|/)requirements\\.lock$/"]},
  "pre-commit":{"enabled":false,
    "managerFilePatterns":["/(^|/)\\.pre-commit-config\\.ya?ml$/"]},
  "git-submodules":{"enabled":false,"managerFilePatterns":["/(^|/)\\.gitmodules$/"]},
