@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The web apps' start screen speaks French
+
+- `shared/web/javascript/`: `setMessage` takes a French text as its last argument, and the cookie notice and the loading
+  message have one. A call without it stays English for a French visitor. Each app gets both files with its next sync.
+
 ## 2026-12-29 — An app's own Flet client carries its name and icon (CON109)
 
 - The client that `flet_anthology` builds takes `name`, `gui_script` and `icon` from `packaging/app.json`: the title, the

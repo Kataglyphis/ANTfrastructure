@@ -1,0 +1,10 @@
+[
+ {
+  "id": "docs-site.web-loading-message-french",
+  "target": "shared/web/javascript/init.js",
+  "find": ", 'Encore un peu de patience …'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-messages.sh",
+  "why": "each message of the start screen hands its French text over"
+ }
+]
