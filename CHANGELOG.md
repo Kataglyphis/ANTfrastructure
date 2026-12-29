@@ -26,8 +26,8 @@
 ## 2026-12-29 — The nightly wslc pass removes an image pulled by digest
 
 - Such an image has a repository and no tag. The pass asked for `repository:<none>`, wslc answered `invalid reference
-  format`, and the pass failed every night. It now removes the image by its ID, and keeps one that a container names by digest.
-  A host takes the fix when `Install-WslcMaintenance.ps1` runs again.
+  format`, and the pass failed on each night with too little free space. It now removes the image by its ID, and keeps
+  one that a container names by digest. A host takes the fix when `Install-WslcMaintenance.ps1` runs again.
 
 ## 2026-12-29 — A run in the CI image no longer waits 3 s for rootless nerdctl
 
