@@ -757,6 +757,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and Android runs.
 ## Open — Linux image (all arches)
 
+- [ ] **CON379 — the images stop exporting `TARGET_ARCH`** [S, ★★★]. Owner request 2026-12-29. **In source since
+      2026-12-29, not in an image yet.** GNU make puts a variable of this name into its built-in compile rule, so
+      `make a.o` ran `cc amd64 -c -o a.o a.c`. It broke zstd's Makefile in the Android Python build.
+      `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
+      that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
+      Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
@@ -3386,6 +3392,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `llguidance-crates/` with a `manifest.json` of hashes, which the Linux gate requires. Left: a chain that
       publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
       by hash instead of keeping copies.
+      Read 2026-12-29 in `:latest` (`235032a1`): `/usr/local/lib/onnxruntime-genai/licenses` holds all of them. The wheel
+      still has none: `onnxruntime_genai-0.19.0.dist-info` has no `licenses/`, and its METADATA says only MIT. An app package takes the
+      wheel, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
+      Left as well: put the texts into the wheel's `dist-info/licenses` on Linux and Windows. The Windows DirectML wheel
+      also needs the text of the `D3D12Core.dll` it brings.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
@@ -3462,10 +3473,18 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
+Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
 
-- [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
-- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
+On 2026-12-29 CPython 3.15.3, the Dart bridge and OrchestrANT's Rust module were built by hand in `:latest-android` (`a5a21bed`) for arm64-v8a and x86_64, on the image's NDK 30. Nothing has run on Android yet, and no image holds it.
+
+- [ ] **Own CPython 3.15 Android runtime in `:latest-android`** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins; output `python-android-dart-<version>-<abi>.tar.gz` (12 MB each). The hand build of 2026-12-29 ran python-build 20261221's `android/build-from-source.sh`, which compiles the libraries from source too. Our NDK pin works. What the image step must bring:
+  - CPython 3.15 keeps its Android tooling in `Platforms/Android/` and starts it as `python3 Platforms/Android`. `build-from-source.sh` and `build.sh` still look in `Android/`.
+  - `unset TARGET_ARCH` first (CON379), or zstd does not compile.
+  - `rsync`, which `package-for-dart.sh` calls and the image lacks.
+  - `--with-system-libmpdec=no` for `configure-host`: 3.15 takes its bundled libmpdec only when asked, and without it `_decimal` is missing.
+  - The `CPYTHON_ANDROID_DEP_*` pins are not what 3.15.3 asks for: bzip2 1.0.8-3 (pinned 1.0.8-2), OpenSSL 3.5.10-0 (3.0.15-4), SQLite 3.53.4-0 (3.45.3-3), and zstd 1.6.0-0 has no pin. A build from source needs source digests instead.
+  - armeabi-v7a was not built. serious_python's main branch unpacks only the ABIs an app targets, so check whether the pinned release still needs it.
+- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `d0bc8067fd7ee6f003e8ada25dcada8c1c994cf8` (tag v1.12.0, the `FLET_DART_BRIDGE_VERSION` pin). Its `android/build.sh` built both ABIs unchanged on 2026-12-29. serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
 - [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
 - [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
 - [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.

@@ -1,5 +1,5 @@
 diff --git a/ggml/src/ggml-cpu/spacemit/ime.cpp b/ggml/src/ggml-cpu/spacemit/ime.cpp
-index 0d6a798fd..b5255e64a 100644
+index b782ac2..af9305c 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/ime.cpp
 @@ -977,7 +977,10 @@ class tensor_traits_common : public tensor_traits_base {
@@ -68,7 +68,7 @@ index 0d6a798fd..b5255e64a 100644
                      params, dst, ir0, ir1, ggml::cpu::riscv64_spacemit::tls_context.tcm_buffer,
                      ggml::cpu::riscv64_spacemit::tls_context.tcm_buffer_size);
 diff --git a/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp b/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
-index 5d5083ebd..59d908d51 100644
+index 5d5083e..59d908d 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/ime2_kernels.cpp
 @@ -1,11 +1,14 @@
@@ -607,7 +607,7 @@ index 5d5083ebd..59d908d51 100644
  }  // namespace ime2
  }  // namespace spacemit_kernels
 diff --git a/ggml/src/ggml-cpu/spacemit/ime_kernels.h b/ggml/src/ggml-cpu/spacemit/ime_kernels.h
-index 476a0e74b..0943aa7a9 100644
+index 476a0e7..0943aa7 100644
 --- a/ggml/src/ggml-cpu/spacemit/ime_kernels.h
 +++ b/ggml/src/ggml-cpu/spacemit/ime_kernels.h
 @@ -1,5 +1,7 @@
@@ -634,7 +634,7 @@ index 476a0e74b..0943aa7a9 100644
  }  // namespace ime2
  }  // namespace spacemit_kernels
 diff --git a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
-index c8a25e025..e2d54b690 100644
+index e902ac5..9cadebb 100644
 --- a/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
 +++ b/ggml/src/ggml-cpu/spacemit/rvv_kernels.cpp
 @@ -1,6 +1,7 @@
@@ -983,10 +983,10 @@ index c8a25e025..e2d54b690 100644
                                                                    size_t              tcm_buffer_size) {
      GGML_ASSERT(flash_attn_ext_supported_shape_vlen1024_vf16(DK, DV));
 +    GGML_ASSERT(DK <= R::max_d && DV <= R::max_d);
-     float S[QLEN] = { 0.0f };       // sum
-     float M[QLEN] = { -INFINITY };  // maximum KQ value
- 
-@@ -674,11 +519,11 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+     float S[QLEN] = {};
+     float M[QLEN];
+     std::fill_n(M, QLEN, -INFINITY);
+@@ -675,11 +520,11 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
      char *       kv_tile_buffer       = (char *) (qv_buffer + QLEN * DK);
  
      {
@@ -1002,7 +1002,7 @@ index c8a25e025..e2d54b690 100644
          }
      }
  
-@@ -713,10 +558,10 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -714,10 +559,10 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
                  const _Float16 * k_data = (const _Float16 *) (k_data_row + ic * nbk1);
                  const _Float16 * v_data = (const _Float16 *) (v_data_row + ic * nbv1);
  
@@ -1017,7 +1017,7 @@ index c8a25e025..e2d54b690 100644
                  mv_tile_pack[ic_step] = mv;
                  ic_step++;
              }
-@@ -778,51 +623,45 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -779,51 +624,45 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
                          M[i]           = tile_max;
                          S[i] *= ms;
  
@@ -1092,7 +1092,7 @@ index c8a25e025..e2d54b690 100644
                  }
  
                  ic_step = 0;
-@@ -835,20 +674,20 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -836,20 +675,20 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
              const char * k_data = k_data_row + ic * nbk1;
              const char * v_data = v_data_row + ic * nbv1;
  
@@ -1120,7 +1120,7 @@ index c8a25e025..e2d54b690 100644
                  s                     = s * scale;
                  if (logit_softcap != 0.0f) {
                      s = logit_softcap * tanhf(s);
-@@ -860,28 +699,28 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -861,28 +700,28 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
                  float ms = 1.0f;  // upon new higher max val, scale VKQ and KQ sum with this value
                  float vs = 1.0f;  // post-softmax KQ value, expf(s - M)
  
@@ -1155,7 +1155,7 @@ index c8a25e025..e2d54b690 100644
  
          // sinks
          if (sinks[i]) {
-@@ -893,7 +732,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -894,7 +733,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
              if (s > M[i]) {
                  ms      = expf(M[i] - s);
                  M[i]    = s;
@@ -1164,7 +1164,7 @@ index c8a25e025..e2d54b690 100644
              } else {
                  vs = expf(s - M[i]);
              }
-@@ -904,12 +743,13 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
+@@ -905,12 +744,13 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_mrow(float **
          // V /= S
          const float S_inv = S[i] == 0.0f ? 0.0f : 1.0f / S[i];
  
@@ -1180,7 +1180,7 @@ index c8a25e025..e2d54b690 100644
  static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *       pq,
                                                                  const char *        k_data_row,
                                                                  const char *        v_data_row,
-@@ -925,13 +765,14 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -926,13 +766,14 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
                                                                  int64_t             DV,
                                                                  int64_t             DK) {
      GGML_ASSERT(flash_attn_ext_supported_shape_vlen1024_vf16(DK, DV));
@@ -1197,7 +1197,7 @@ index c8a25e025..e2d54b690 100644
  
      for (int64_t ic = 0; ic < nek1; ++ic) {
          const float mv = mp ? slope * ((_Float16 *) mp)[ic] : 0.0f;
-@@ -941,10 +782,10 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -942,10 +783,10 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
  
          const char * k_data = k_data_row + ic * nbk1;
  
@@ -1211,7 +1211,7 @@ index c8a25e025..e2d54b690 100644
  
          s = s * scale;  // scale KQ value
  
-@@ -961,7 +802,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -962,7 +803,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
  
          const char * v_data = v_data_row + ic * nbv1;
  
@@ -1220,7 +1220,7 @@ index c8a25e025..e2d54b690 100644
  
          if (s > M) {
              // s is new maximum, ms < 1.0f, vs == expf(s - s) == 1.0f
-@@ -969,18 +810,18 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -970,18 +811,18 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
              ms = expf(Mold - M);
  
              // V = V*expf(Mold - M)
@@ -1242,7 +1242,7 @@ index c8a25e025..e2d54b690 100644
  
      // sinks
      if (sinks) {
-@@ -992,7 +833,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -993,7 +834,7 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
          if (s > M) {
              ms      = expf(M - s);
              M       = s;
@@ -1251,7 +1251,7 @@ index c8a25e025..e2d54b690 100644
          } else {
              vs = expf(s - M);
          }
-@@ -1003,9 +844,9 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
+@@ -1004,9 +845,9 @@ static void flash_attn_ext_f16_one_chunk_inner_vlen1024_vf16_m1(const float *
      // V /= S
      const float S_inv = S == 0.0f ? 0.0f : 1.0f / S;
  
@@ -1263,7 +1263,7 @@ index c8a25e025..e2d54b690 100644
  }
  
  }  // namespace
-@@ -1118,12 +959,17 @@ void memcpy2d(void * dst, int64_t dst_stride, const void * src, int64_t src_stri
+@@ -1119,12 +960,17 @@ void memcpy2d(void * dst, int64_t dst_stride, const void * src, int64_t src_stri
      }
  }
  
@@ -1287,7 +1287,7 @@ index c8a25e025..e2d54b690 100644
      const ggml_tensor * q     = dst->src[0];
      const ggml_tensor * k     = dst->src[1];
      const ggml_tensor * v     = dst->src[2];
-@@ -1262,13 +1108,13 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
+@@ -1263,13 +1109,13 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
              dst_buffer[2] = (float *) ((char *) dst->data + (iq3_2 * ne2 * ne1 + iq2_2 + iq1_2 * ne1) * nb1);
              dst_buffer[3] = (float *) ((char *) dst->data + (iq3_3 * ne2 * ne1 + iq2_3 + iq1_3 * ne1) * nb1);
  
@@ -1308,7 +1308,7 @@ index c8a25e025..e2d54b690 100644
                  scale, logit_softcap, slope, nek1, nbk1, nbv1, DV, DK, tcm_buffer, tcm_buffer_size);
          } else if (tcm_buffer != nullptr && 2 * KV_row_size < tcm_buffer_size && ir < (ir1 - 1) && mp_equal_2 &&
                     ik3_1 == ik3 && ik2_1 == ik2 && iv3_1 == iv3 && iv2_1 == iv2) {
-@@ -1283,17 +1129,17 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
+@@ -1284,17 +1130,17 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
              dst_buffer[0] = (float *) ((char *) dst->data + (iq3 * ne2 * ne1 + iq2 + iq1 * ne1) * nb1);
              dst_buffer[1] = (float *) ((char *) dst->data + (iq3_1 * ne2 * ne1 + iq2_1 + iq1_1 * ne1) * nb1);
  
@@ -1334,7 +1334,7 @@ index c8a25e025..e2d54b690 100644
                  pq,                                                                          //
                  (const char *) k->data + (ik2 * nbk2 + ik3 * nbk3),                          //
                  (const char *) v->data + (iv2 * nbv2 + iv3 * nbv3),                          //
-@@ -1305,6 +1151,374 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
+@@ -1306,6 +1152,374 @@ void forward_flash_attn_ext_f16_one_chunk_vlen1024_vf16(const ggml_compute_param
      }
  }
  
@@ -1710,7 +1710,7 @@ index c8a25e025..e2d54b690 100644
                                                      ggml_tensor *               dst,
                                                      int                         ir0,
 diff --git a/ggml/src/ggml-cpu/spacemit/rvv_kernels.h b/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
-index a76b57074..d586a9d39 100644
+index a76b570..d586a9d 100644
 --- a/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
 +++ b/ggml/src/ggml-cpu/spacemit/rvv_kernels.h
 @@ -3,10 +3,13 @@

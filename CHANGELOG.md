@@ -45,6 +45,31 @@
 - A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
   the run's older index undid a commit made meanwhile.
 
+## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
+
+- Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
+  `bump_versions.py` moves the commit with the tag.
+
+## 2026-12-26 — Build folders inside a checkout may be deleted
+
+- The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
+  path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
+  `test-claude-deny-rules.sh` checks both sides.
+
+## 2026-12-29 — The patch register follows upstream
+
+- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
+  Not yet run on a K3.
+- NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.
+
+## 2026-12-29 — `make` compiles again in the published images (CON379)
+
+- `linux/Dockerfile.torch` empties `TARGET_ARCH` after its last build step. GNU make puts that variable into its own compile
+  rule, so `make a.o` ran `cc amd64 -c a.c` and failed. `TARGETARCH` still names the arch.
+- The contract row `make-cc` compiles a file that way in every image. The published images get the fix with their next build
+  ([docs](docs/image-decisions.md#the-published-images-leave-target_arch-empty)).
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel
@@ -203,6 +228,11 @@
 
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
 - A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
+## 2026-12-28 — The fleet's update ends green on the control node again
+
+- *Update the fleet* failed at its last step on 6, 13 and 20 December. systemd refused the timer's path with `..`, and a reboot scheduled first closed SSH for that step. The path is normalized and the timer comes first.
+- The control node now reboots five minutes after the run instead of two, so Semaphore is recreated on its new image before that.
 
 ## 2026-12-28 — Quality reports follow declared CI artifacts
 
@@ -551,6 +581,11 @@ A second pass over the register removed what has no effect at our pins:
 - WL19 names google-ai-edge/LiteRT-LM#5234, and the LiteRT page names #5235.
 - The Linux page's "What to send first" lists only what is still unsent. The consumer page drops the mlflow row.
 - sccache 0.23.0 is out. `0003-emcc-launcher-detection.patch` does not apply on it.
+
+## 2026-12-26 — GCC's coverage counts survive threads
+
+- `myproject_enable_coverage` adds `-fprofile-update=atomic` under GCC. Two threads counting one line could leave a
+  negative count. gcovr then ended with 64 after 1161 passed tests (BeschleunigerBallett #160).
 
 ## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
 

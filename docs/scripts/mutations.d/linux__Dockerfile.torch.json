@@ -262,5 +262,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-hailo-build.sh",
   "why": "Nothing in this stage loads versions.env, so a pin the RUN does not pass stops the Hailo build."
+ },
+ {
+  "id": "probe.published-target-arch-empty",
+  "target": "linux/Dockerfile.torch",
+  "find": "\nENV TARGET_ARCH=\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "GNU make puts an exported TARGET_ARCH into its own compile rule, so every consumer Makefile that uses the rule stops"
  }
 ]
