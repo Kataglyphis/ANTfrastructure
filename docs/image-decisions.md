@@ -144,8 +144,8 @@ These are recorded so nobody files them as gaps:
   that drive pwsh skip there with their reason, `pwsh is not on PATH` (CON131).
 - ORT QNN is opt-in on arm64.
 - The Android host tools are x86-64 only (upstream's shape).
-- `wasm-bindgen-cli` is installed at lane time, because its version must match the
-  consumer's own `Cargo.lock`. `cxxbridge` is baked into `:winamd64` at
+- `wasm-bindgen` ships in `:latest` at the release OxidANT locks ([page](image-wasm-bindgen.md)). A consumer on another
+  lock installs its own at lane time. `cxxbridge` is baked into `:winamd64` at
   `CXXBRIDGE_CMD_VERSION`, the `cxx` OxidANT locks, which its consumers follow (CON145);
   `:latest` builds it from source at that pin.
 - riscv64 builds its own `slangc`. Slang has no riscv64 release.

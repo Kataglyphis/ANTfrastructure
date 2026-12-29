@@ -55,8 +55,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| A GPU package from the build to the release: the variants, the names, the clean host, the check on your own machine, the promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
-| Checking finished Linux GPU packages: the image, the whole candidate, your layout, which ONNX Runtime loads, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| A GPU package from build to release: variants, names, clean host, the check on your own machine, promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| Checking finished Linux GPU packages: the image, the whole candidate, your layout, the ONNX Runtime it loads, handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
@@ -77,7 +77,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 
 | Topic | Page |
 |---|---|
-| Building in the Linux image, presets, rootless lanes, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
+| Building in the Linux image, presets, packages that run outside it | [`linux-build-basics.md`](linux-build-basics.md) |
 | Package launchers: the list of glibc's libraries, a launcher's environment, GStreamer in a bundle | [`linux-package-launchers.md`](linux-package-launchers.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
 | Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
@@ -86,9 +86,11 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | CUDA, ROCm, SBSA, DeepStream, TensorRT, Intel GPU, Hailo and Jetson | [`linux-accelerator-images.md`](linux-accelerator-images.md) |
 | Hailo in the image chain | [`hailo-support.md`](hailo-support.md) |
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
-| `:latest-gates`, the T0 and T1 gate image | [`gates-image.md`](gates-image.md) |
-| `:latest-esp` and the other feature add-ons | [`addon-images.md`](addon-images.md) |
-| Android SDK, NDK and CMake versions in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |
+| `:latest-gates` | [`gates-image.md`](gates-image.md) |
+| `wasm-bindgen` in `:latest` | [`image-wasm-bindgen.md`](image-wasm-bindgen.md) |
+| `:latest-esp` and other add-ons | [`addon-images.md`](addon-images.md) |
+| Python on Android | [`android-python.md`](android-python.md) |
+| Android SDK, NDK and CMake in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |
 | Why a built component can vanish before `:latest` | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
 | The foreign-arch Vulkan SDK | [`vulkan-foreign-arch-sdk.md`](vulkan-foreign-arch-sdk.md) |
 | The amd64 `x86-64-v3` floor | [`amd64-x86-64-v3-baseline.md`](amd64-x86-64-v3-baseline.md) |
@@ -104,9 +106,10 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Runtime services, raw `gst-launch-1.0` pipelines, Android GStreamer, the webserver image | [`runtime-services.md`](runtime-services.md) |
 | The offline secret scan per arch | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
 | Setting up a Linux build host: drivers, rootless stack, disk, apt, UFW, RustDesk, WSL2 checks | [`linux-host-setup.md`](linux-host-setup.md) |
-| Automated RustDesk updates for existing Linux and Windows installations | [`rustdesk-updates.md`](rustdesk-updates.md) |
+| Automated RustDesk updates on Linux and Windows | [`rustdesk-updates.md`](rustdesk-updates.md) |
 | Updating Windows PCs that are not always on, by one click | [`pc-updates.md`](pc-updates.md) |
-| The reclaim script's work-clone, leftovers and Windows-drive steps, and an agent's permission to run it | [`automatic-reclaim.md`](automatic-reclaim.md) |
+| Rootless container runs | [`rootless-container-runs.md`](rootless-container-runs.md) |
+| The reclaim script's work-clone, leftovers and Windows-drive steps | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |

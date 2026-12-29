@@ -183,7 +183,7 @@ check_android_cmake() {
   local android_cmake="${ANDROID_SDK_ROOT}/cmake"
   if [ -d "${android_cmake}" ]; then
     local cmake_bin
-    cmake_bin="$(find "${android_cmake}" -name "cmake" -type f 2>/dev/null | head -1 || true)"
+    cmake_bin="$(find "${android_cmake}" -path '*/bin/cmake' -type f 2>/dev/null | head -1 || true)"
     if [ -x "${cmake_bin}" ]; then
       local cmake_ver
       cmake_ver="$("${cmake_bin}" --version 2>/dev/null | head -1 || true)"

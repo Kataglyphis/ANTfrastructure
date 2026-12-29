@@ -35,6 +35,106 @@
 - Renovate's `pip-compile` manager moves pin and lock together, still three days after a release. The local driver refreshes
   such a lock with the `uv pip compile` command in its header.
 
+## 2026-12-29 — The fleet update's test sees a directory with '..' without Ansible too
+
+- `test-fleet-update.sh` proved the normalized working directory only where `ansible-playbook` is installed, so the
+  recorded mutation survived on every other host and in the CI image. A check of the expression itself now runs everywhere.
+
+## 2026-12-29 — The nightly wslc pass removes an image pulled by digest
+
+- Such an image has a repository and no tag. The pass asked for `repository:<none>`, wslc answered `invalid reference
+  format`, and the pass failed on each night with too little free space. It now removes the image by its ID, and keeps
+  one that a container names by digest. A host takes the fix when `Install-WslcMaintenance.ps1` runs again.
+
+## 2026-12-29 — A run in the CI image no longer waits 3 s for rootless nerdctl
+
+- `run-in-ci-image.sh` hides the session bus from rootless nerdctl. At every removal nerdctl waited 3 s for health check
+  timers it had never made, and a run stopped in that time left its container in state `Created`
+  ([docs](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). Measured on nerdctl 2.4.4: 6.0 s became
+  2.6 s for a container that does nothing. nerdctl still logs two warnings, with other words.
+
+## 2026-12-29 — A run in the CI image brings back neither build caches nor an older git index
+
+- `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
+  stderr ([docs](docs/rootless-container-runs.md#what-the-copy-leaves-out)). A cargo target directory of 18 GB had come
+  back and nearly filled a drive. A virtual environment and a directory with tracked files still travel. `--volume` keeps
+  a cache between runs.
+- A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
+  the run's older index undid a commit made meanwhile.
+
+## 2026-12-29 — An edit to one script no longer rebuilds every image after the toolchain
+
+- `linux/scripts/context_closure.py` writes one ignore file per chain Dockerfile. A mounted or copied folder under `linux/scripts` now holds only the files its RUNs name.
+  Measured on the 681 merges and commits of the last 30 days: 88 of them re-keyed the toolchain image without a version bump, now 37. For nvidia it is 77 to 12, for amd 76 to 9.
+  A version bump still re-keys everything, because every stage reads `versions.env`.
+- The toolchain image bakes only the scripts that later images run. BuildKit's own context matched each generated list exactly.
+- The flutter and web-lane-tools RUNs mount `01-core` once. Their three rows in `code-dupes.allow` are gone.
+- `docs/build-cache-tiers.md` § 1.4 decides each remaining directory mount and says why it stays whole. New gate: `context-closure`.
+
+## 2026-12-29 — VP8 on Windows is done (CON241)
+
+- The packet-loss lab ran on the patched Windows image: 277 to 289 of 300 frames at 2 % loss and 260 to 264 at 10 %, in 12 runs without an error. The C depayloader reaches the same range.
+  The published chain's smoke log passes the VP8 loopback and holds no `ERROR:` line. The failure page now names the cause.
+
+## 2026-12-27 — A full C: no longer damages the WSL disk unnoticed
+
+- Linux and Windows chains start only with 100 GB free on C:, and `run-in-ci-image.sh` only with 50 GB. A build had filled the
+  drive, which turned the distro read-only and stopped WSL from starting. `FORCE_LOW_DISK=1` or `-MinFreeGb` overrides it.
+- `build-cross-chain.sh` starts `Repair-WslDisk.ps1 -Watch` on Windows by itself; `CROSS_HOST_DISK_WATCH=0` turns it off.
+- `Repair-WslDisk.ps1 -Rewrite` holds the scattered free room back, tries a refused write-back again, and stops at 74 % instead
+  of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
+- `Repair-WslDisk.ps1 -Maintain` does everything that is due in one go: block table, `e2fsck -p` on a file system that recorded
+  errors, the room of freed blocks that `fstrim` leaves in the disk file, and the piece list.
+
+
+
+## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
+
+- `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
+  holds ANThology's controls. An app with them needs no pub.dev then (CON381).
+- `flet-build` resolves the Flutter packages from the cache a second time, right before `flutter build`. An app's own
+  extension joins only after the first time, and the build asked pub.dev again.
+- Dart's `sqlite3` takes the library Python brings on Android. It downloaded its own from GitHub in every build.
+- `flet-build-toolchain.py anthology-wheel` packs those controls as the wheel an app depends on.
+- `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the x86_64 emulator, where OxidANT fell back to tract.
+- The add-on no longer ships the four Android build scripts under `/opt/scripts/03-media`. They lacked the file each of them
+  reads first, so none could start, and no repository runs them (CON365).
+- No published image has this yet: it comes with the next chain build and the next `:latest-android`.
+
+## 2026-12-29 — The Linux chain can fetch GenAI 0.20.0
+
+- `source-pins.txt` still named the `onnxruntime-extensions` commit of GenAI 0.19, so `20-fetch.sh` would have stopped every
+  Linux and Android chain. A real Android build found it.
+- `ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT` and `ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT` in `tool-pins.env` now hold both commits, and
+  the version sweep reads them from GenAI's own `deps.txt`. `sync_versions.py --check` compares the rows.
+- `/opt/android/onnxruntime` leaves out ONNX Runtime's own test library.
+
+## 2026-12-29 — Flet's Android build runs on our own Python 3.15
+
+- The android add-on builds CPython at `PYTHON_VERSION` and Flet's Dart bridge from source for arm64-v8a and x86_64, instead
+  of taking Flet's 3.14.11 ([docs](docs/android-python.md)). A Flet app for Android and the same app on the
+  desktop now share one Python minor. No published image has it yet: it comes with the next build of `:latest-android`.
+- An app with its own Rust or C module needs a `cp315` Android wheel then. `/opt/android/python/<abi>` carries
+  `libpython3.15.so` and the PyO3 config for it.
+- `CPYTHON_ANDROID_DEP_*` names the libraries CPython 3.15.3 asks for, zstd among them. The pins of Flet's prebuilt CPython,
+  its bridge and its host Python are gone.
+- The add-on's smoke took any file named `cmake`, and by disk order that was CMake's shell completion, which failed the check.
+  It now takes `bin/cmake`.
+
+## 2026-12-29 — The GenAI wheel carries the licence texts of what is linked into it
+
+- The chain's `onnxruntime_genai` wheel holds llguidance and its Rust crates, but only GenAI's own licence texts. Linux and
+  Windows builds now put every text of the GenAI install into the wheel's `dist-info/licenses` and name it in METADATA (CON327).
+- The Windows DirectML build adds Microsoft's terms for `D3D12Core.dll`. No published image has either yet: they come with
+  the next chain build.
+## 2026-12-29 — The Linux image ships wasm-bindgen and gersemi (CON380)
+
+- `:latest` gets `wasm-bindgen` 0.2.131 with its test runner on every arch, at the release OxidANT locks. AccelerANTgine's
+  demo job compiled it for 83 s in every run. A consumer on another lock can still replace it with `cargo install`
+  ([docs](docs/image-wasm-bindgen.md)).
+- `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
+- Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
+
 ## 2026-12-29 — The COCO class names in German and French
 
 - `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
@@ -51,9 +151,40 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — A consumer chooses the GPU ONNX Runtime by name (CON196)
+
+- Every image now ships `/opt/scripts/packaging/ort-select.sh cpu|cuda|migraphx`. It points the build and the loader at
+  that provider's ONNX Runtime, and stops with the missing file's name if the image lacks it.
+- The wrapper smoke links a program for each provider in every image. It must load the chosen ONNX Runtime alone.
+
+## 2026-12-29 — An Android app can link LiteRT from the image
+
+- `/opt/android/litert` held four command-line tools and nothing to link (CON366). It now also has `lib/libLiteRt.so` and
+  the C API's headers. The add-on's smoke test compiles and links a program against them.
+- `:latest-android` no longer carries the GStreamer, LiteRT, ONNX Runtime and OpenCV build scripts (CON365). They could
+  not start there, because the files they load first were missing, and no consumer used them.
+
+## 2026-12-29 — `/workspace` ships empty
+
+- The published image held an empty `hailort.log` in `/workspace`. The Hailo step now turns that log off, and the build fails
+  if any step leaves a file there.
+- `FT_QEMU_SYSROOT` is the only place searched when it is set. Three suites that assumed a runner now pass in the image too.
+
+## 2026-12-29 — LiteRT no longer writes past cpuinfo's L2 list (CON364)
+
+- LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake
+  module patch that source, for the Linux libraries, the wheel and Android (record 170). The images get it with their next build.
+- Both cpuinfo patches also take the merged cpuinfo#414: two texts of `/proc/cpuinfo` end inside their buffers (CON367).
+- Ubuntu Ports has riscv64's `libgcc-s1` `16-20260322-1ubuntu1.1` now, so the arm64 chain no longer waits for it.
+
+## 2026-12-29 — A red baseline names its failure
+
+- When a mutation's own test is already red, `verify_mutations.py` prints the failed lines from the middle of the output too.
+  Before, it showed only the first and last three lines.
+
 ## 2026-12-29 — The patch register follows upstream
 
-- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- Merged: iree#25575 (WN25) and iree#25526 (87). Both patches stay until a release contains the fix.
 - llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
   Not yet run on a K3.
 - NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.litert-cpuinfo-step",
+  "target": "linux/scripts/patches/litert/003-cpuinfo-l2-count.patch",
+  "find": "+  PATCH_COMMAND \"${CPUINFO_PATCH_EXECUTABLE}\" -p1 -i\n+    \"${CMAKE_CURRENT_LIST_DIR}/cpuinfo_l2_cache_count.patch\"\n",
+  "replace": "+  PATCH_COMMAND \"${CMAKE_COMMAND}\" -E echo\n+    \"${CMAKE_CURRENT_LIST_DIR}/cpuinfo_l2_cache_count.patch\"\n",
+  "test": "bash linux/scripts/tests/test-litert-cpuinfo-l2-count.sh",
+  "why": "a module that names the change without applying it still builds the source with the fault"
+ },
+ {
+  "id": "lib.litert-cpuinfo-reconfigure",
+  "target": "linux/scripts/patches/litert/003-cpuinfo-l2-count.patch",
+  "find": "+  UPDATE_DISCONNECTED TRUE\n",
+  "replace": "+  # UPDATE_DISCONNECTED TRUE\n",
+  "test": "bash linux/scripts/tests/test-litert-cpuinfo-l2-count.sh",
+  "why": "a second configure of the same folder would apply the change again and stop the build"
+ },
+ {
+  "id": "lib.litert-cpuinfo-same-change",
+  "target": "linux/scripts/patches/litert/003-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t\ttemp_l2.size = sysfs_l2_size;\n",
+  "replace": "++\t\t\t\ttemp_l2.size = temp_l2.size;\n",
+  "test": "bash linux/scripts/tests/test-litert-cpuinfo-l2-count.sh",
+  "why": "the walks are tested on ONNX Runtime's copy only, so LiteRT's copy must not differ from it"
+ }
+]

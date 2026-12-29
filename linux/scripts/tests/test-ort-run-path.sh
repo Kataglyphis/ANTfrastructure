@@ -115,7 +115,7 @@ t_assert_contains "$(t_rt_call "${SANDBOX}" 'printf "%s|" "${_ORT_RUN_PATH_ROOTS
 t_assert_contains "$(sed -n '/^main()/,/^}/p' "${SMOKE}")" 'check_ort_run_paths "${image_tag}" "${target_arch}"'
 
 # The producer's functions, with err and info as the build's common.sh behaves.
-for _fn in genai_read_run_path genai_absolute_run_path genai_fix_run_paths genai_fix_wheel_run_paths; do
+for _fn in genai_read_run_path genai_absolute_run_path genai_fix_run_paths genai_finish_wheels; do
   _src="$(t_fn_src "${PRODUCER}" "${_fn}")" || exit 1
   eval "${_src}"
 done
@@ -190,7 +190,10 @@ fake_py() {
   printf '%s %s\n' "$3" "$4" >> "${WORK}/wheel.log"
   case "$3:${WHEEL_MODE}" in
     unpack:no-package) mkdir -p "$6/onnxruntime_genai-0.19.0/onnxruntime_genai-0.19.0.dist-info" ;;
-    unpack:*) mkdir -p "$6/onnxruntime_genai-0.19.0/onnxruntime_genai"; cp -a "${WORK}/wheel-libs/." "$6/onnxruntime_genai-0.19.0/onnxruntime_genai/" ;;
+    unpack:*)
+      mkdir -p "$6/onnxruntime_genai-0.19.0/onnxruntime_genai" "$6/onnxruntime_genai-0.19.0/onnxruntime_genai-0.19.0.dist-info"
+      [ "${WHEEL_MODE}" = no-metadata ] || printf 'Metadata-Version: 2.4\nName: onnxruntime-genai\n\nAbout\n' > "$6/onnxruntime_genai-0.19.0/onnxruntime_genai-0.19.0.dist-info/METADATA"
+      cp -a "${WORK}/wheel-libs/." "$6/onnxruntime_genai-0.19.0/onnxruntime_genai/" ;;
     pack:pack-fails) return 1 ;;
     pack:no-wheel) ;;
     pack:*) tar -C "$4" -cf "$6/onnxruntime_genai-0.19.0-cp315-cp315-linux_aarch64.whl" . ;;
@@ -200,12 +203,16 @@ WHEELS="${WORK}/wheels"
 WHL="${WHEELS}/onnxruntime_genai-0.19.0-cp315-cp315-linux_aarch64.whl"
 _lib "${WORK}/wheel-libs/libonnxruntime-genai.so" "${BROKEN}"
 _lib "${WORK}/wheel-libs/onnxruntime_genai.cpython-315-aarch64-linux-gnu.so" '$ORIGIN'
-# [mode]: a fresh wheel dir, then genai_fix_wheel_run_paths over it with the fake python.
+LICENSES="${WORK}/licenses"
+mkdir -p "${LICENSES}/llguidance-crates/toktrie-1.0"
+printf 'MIT llguidance' > "${LICENSES}/llguidance-LICENSE"
+printf 'MIT toktrie' > "${LICENSES}/llguidance-crates/toktrie-1.0/LICENSE"
+# [mode] [licence dir]: a fresh wheel dir, then genai_finish_wheels over it with the fake python.
 _fix_wheels() {
   rm -rf "${WHEELS}" "${WORK}/wheel.log"
   mkdir -p "${WHEELS}" && printf original > "${WHL}"
   : > "${WORK}/patchelf.log"
-  (export PATH="${WORK}/bin:${PATH}" WHEEL_MODE="${1:-}" HOST_PYTHON=fake_py; genai_fix_wheel_run_paths "${WHEELS}") 2>&1
+  (export PATH="${WORK}/bin:${PATH}" WHEEL_MODE="${1:-}" HOST_PYTHON=fake_py; genai_finish_wheels "${WHEELS}" "${2:-${LICENSES}}") 2>&1
 }
 
 t_case "producer: the library a GenAI wheel embeds is fixed, and the repacked wheel replaces the original"
@@ -218,13 +225,22 @@ t_assert_eq "${FIXED}" "$(genai_read_run_path "${WORK}/repacked/onnxruntime_gena
 t_assert_eq '$ORIGIN' "$(genai_read_run_path "${WORK}/repacked/onnxruntime_genai/onnxruntime_genai.cpython-315-aarch64-linux-gnu.so")"
 t_assert_eq 1 "$(find "${WHEELS}" -type f | wc -l | tr -d ' ')"
 
-t_case "producer: a GenAI wheel whose run paths are already clean is not repacked"
+t_case "producer: the wheel carries the licence texts of its static llguidance, and METADATA names them (CON327)"
+_info="${WORK}/repacked/onnxruntime_genai-0.19.0.dist-info"
+t_assert_eq "MIT llguidance|MIT toktrie" "$(cat "${_info}/licenses/llguidance-LICENSE")|$(cat "${_info}/licenses/llguidance-crates/toktrie-1.0/LICENSE")"
+t_assert_eq $'Metadata-Version: 2.4\nLicense-File: llguidance-LICENSE\nLicense-File: llguidance-crates/toktrie-1.0/LICENSE\nName: onnxruntime-genai\n\nAbout' "$(cat "${_info}/METADATA")"
+
+t_case "producer: a wheel whose run paths are already clean gets the texts too"
 _lib "${WORK}/wheel-libs/libonnxruntime-genai.so" "${FIXED}"
-_out="$(_fix_wheels)"
-t_assert_eq "" "${_out}"
-t_assert_eq "unpack ${WHL}" "$(cat "${WORK}/wheel.log")"
-t_assert_eq original "$(cat "${WHL}")"
+t_assert_eq "" "$(_fix_wheels)"
+t_assert_contains "$(tar -tf "${WHL}")" "dist-info/licenses/llguidance-LICENSE"
 _lib "${WORK}/wheel-libs/libonnxruntime-genai.so" "${BROKEN}"
+
+t_case "producer: no licence text or no METADATA stops the build"
+mkdir -p "${WORK}/no-licenses"
+t_assert_contains "$(_fix_wheels "" "${WORK}/no-licenses")" "ERR:no licence text in ${WORK}/no-licenses for ${WHL}"
+t_assert_contains "$(_fix_wheels "" "${WORK}/missing")" "ERR:cannot add the licence texts of ${WORK}/missing to ${WHL}"
+t_assert_contains "$(_fix_wheels no-metadata)" "ERR:${WHL} has no METADATA"
 
 t_case "producer: a wheel without the package, a failed repack or a repack without a wheel stops the build"
 t_assert_contains "$(_fix_wheels no-package)" "ERR:${WHL} has no onnxruntime_genai package"
@@ -233,9 +249,11 @@ t_assert_contains "$(_fix_wheels no-wheel)" "ERR:repacking ${WHL} did not make e
 
 t_case "producer: a wheel dir without a GenAI wheel is left alone"
 rm -rf "${WHEELS}" && mkdir -p "${WHEELS}"
-t_assert_eq "" "$(HOST_PYTHON=fake_py genai_fix_wheel_run_paths "${WHEELS}" 2>&1)"
+t_assert_eq "" "$(HOST_PYTHON=fake_py genai_finish_wheels "${WHEELS}" "${LICENSES}" 2>&1)"
 
-t_case "producer: the build fixes the wheels after they are collected"
-t_assert_grep "${PRODUCER}" '^genai_fix_wheel_run_paths "\$\{GENAI_OUTPUT_DIR\}/wheels"$'
+t_case "producer: the wheels are finished once every licence text is staged"
+t_assert_grep "${PRODUCER}" '^genai_finish_wheels "\$\{GENAI_OUTPUT_DIR\}/wheels" "\$\{GENAI_OUTPUT_DIR\}/licenses/onnxruntime-genai"$'
+_line() { grep -n "^ *$1 " "${PRODUCER}" | tail -1 | cut -d: -f1; }
+t_assert_ok test "$(_line genai_install_llguidance_crate_licenses)" -lt "$(_line genai_finish_wheels)"
 
 t_summary

@@ -102,5 +102,21 @@
   "replace": "bv.sha256_of_url(exe)",
   "test": "bash linux/scripts/tests/test-bump-rustup.sh",
   "why": "a bump would pin whatever bytes the CDN served, unchecked against rustup's published .sha256"
+ },
+ {
+  "id": "lib.genai-dep-commit",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    return rows[0][-1]\n\n\ndef spec_genai_extensions_commit",
+  "replace": "    return \"\"\n\n\ndef spec_genai_extensions_commit",
+  "test": "bash linux/scripts/tests/test-bump-genai-deps.sh",
+  "why": "the pin would keep the old GenAI's commit, and the Linux chain stops in its fetch step"
+ },
+ {
+  "id": "lib.genai-dep-one-row",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "if len(rows) != 1 or not re.fullmatch(r\"[0-9a-f]{40}\", rows[0][-1]):",
+  "replace": "if len(rows) != 1:",
+  "test": "bash linux/scripts/tests/test-bump-genai-deps.sh",
+  "why": "an abbreviated commit is no identity, and the fetch by hash fails on it"
  }
 ]

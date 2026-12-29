@@ -7,6 +7,8 @@ An arm64 app on x86 Android reads a fixed /proc/cpuinfo with two cores, and with
 four CPUs the count is zero: the fill writes through a null pointer while
 libonnxruntime.so loads. On arm64 Linux the list can be too short instead. The
 change to cpuinfo is pytorch/cpuinfo#457 (with #418) without its test.
+It also ends the Hardware and Revision texts of /proc/cpuinfo inside their buffers,
+as pytorch/cpuinfo#414 does.
 
 diff --git a/cmake/external/onnxruntime_external_deps.cmake b/cmake/external/onnxruntime_external_deps.cmake
 --- a/cmake/external/onnxruntime_external_deps.cmake
@@ -39,7 +41,7 @@ diff --git a/cmake/patches/cpuinfo/l2_cache_count.patch b/cmake/patches/cpuinfo/
 new file mode 100644
 --- /dev/null
 +++ b/cmake/patches/cpuinfo/l2_cache_count.patch
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,127 @@
 +diff --git a/src/arm/linux/init.c b/src/arm/linux/init.c
 +--- a/src/arm/linux/init.c
 ++++ b/src/arm/linux/init.c
@@ -146,3 +148,24 @@ new file mode 100644
 + 		}
 + 	}
 + 
++diff --git a/src/arm/linux/cpuinfo.c b/src/arm/linux/cpuinfo.c
++--- a/src/arm/linux/cpuinfo.c
+++++ b/src/arm/linux/cpuinfo.c
++@@ -875,7 +875,7 @@
++ 				/* BogoMIPS is useless, don't parse */
++ 			} else if (memcmp(line_start, "Hardware", key_length) == 0) {
++ 				size_t value_length = value_end - value_start;
++-				if (value_length > CPUINFO_HARDWARE_VALUE_MAX) {
+++				if (value_length >= CPUINFO_HARDWARE_VALUE_MAX) {
++ 					cpuinfo_log_warning(
++ 						"length of Hardware value \"%.*s\" in /proc/cpuinfo exceeds limit (%d): truncating to the limit",
++ 						(int)value_length,
++@@ -890,7 +890,7 @@
++ 					"parsed /proc/cpuinfo Hardware = \"%.*s\"", (int)value_length, value_start);
++ 			} else if (memcmp(line_start, "Revision", key_length) == 0) {
++ 				size_t value_length = value_end - value_start;
++-				if (value_length > CPUINFO_REVISION_VALUE_MAX) {
+++				if (value_length >= CPUINFO_REVISION_VALUE_MAX) {
++ 					cpuinfo_log_warning(
++ 						"length of Revision value \"%.*s\" in /proc/cpuinfo exceeds limit (%d): truncating to the limit",
++ 						(int)value_length,

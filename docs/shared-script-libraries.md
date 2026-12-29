@@ -1469,14 +1469,8 @@ primary group, else 0. The image's user comes from the local copy, pulled first 
 refused before any engine call, and so is an `--env` without `=`. `--privileged` is passed on as it
 is; the consumers' CI lanes run privileged, so a local run that should match them asks for it.
 
-**Under a rootless engine on Linux the command runs as the image's user, as in CI.** Only the
-container's root maps to the host user, so only root can write the bind mount, and a refusal test
-never refuses for root. Without `--user` the container starts as root, copies the checkout from
-`/host-checkout` to `/workspace` and runs the command as the image's user through `setpriv`.
-Files whose ctime changed go back; deletions do not. What is in a `--volume` stays there. A root image, or
-`--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=--no-same-owner`
-([why](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)). A caller's
-`--user` and `TAR_OPTIONS` are kept.
+**Under a rootless engine on Linux the command runs as the image's user, as in CI**, on a copy of the
+checkout: [rootless-container-runs.md](rootless-container-runs.md).
 
 `--memory SIZE` (`12g`) and `--cpus N` (`6`, `2.5`) cap the container. Without them, `RUN_IN_CI_IMAGE_MEMORY`
 and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the memory limit, so a container at its cap
@@ -2926,7 +2920,7 @@ A helper copied into an image or a consumer needs the files it sources or import
 | Copied `ci_packaging.sh` carries `ci-compiler-cache.sh`; cache-enabled copies need the full core layout. |
 | Copied host proof tools carry `host_commands.py`; the watcher also carries `preflight-status.py`, and isolated preflight carries both scripts under `isolated-preflight/`. |
 | Copied `append-operational-memory.py` carries both `operational_memory` modules, `host_commands.py` and `source_ci/common.py`; preserve controller refusals, exact prefix checks and exclusive backups. |
-| Copied `run-in-ci-image.sh` carries the shared `lib/cli-value-options.sh` and logging companions; the mutation recipe contract lives in `mutation_parse.py` beside its runner. |
+| Copied `run-in-ci-image.sh` carries `ci-image-copy-run.sh`, the shared `lib/cli-value-options.sh` and logging companions; the mutation recipe contract lives in `mutation_parse.py` beside its runner. |
 | Proof-workflow test copies carry `proof_workflow_ft_tests.py` and `proof_workflow_cleanup_tests.py`; preserve their selected script roots and the owning EngineFixture lifecycle. |
 | Copied `verify_mutations.py` carries `mutation_workspace.py` beside its parse, push and shard companions, including consumer-hook fixtures; preserve normalized target paths and source-copy defaults. Hook fixtures isolate inherited per-command Git configuration. |
 | Copied QNN configure suites carry `fixtures/qnn-build-driver.sh`; keep the worker in Bash scope. |

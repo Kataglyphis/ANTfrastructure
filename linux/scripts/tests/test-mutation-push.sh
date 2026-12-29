@@ -57,6 +57,14 @@ _rig() {
   _g push -q origin develop
 }
 
+t_case "a failure in the middle of a long run is named with its reason"
+_excerpt="$(cd "${REPO}/docs/scripts" && python3 -c '
+from mutation_push import output_excerpt
+ok = "\n".join("  [ ok ] {} %d" % n for n in range(1, 10))
+print(output_excerpt(ok.format(*["before"] * 9) + "\n  [FAIL] it broke\n    Expected: 1\n" + ok.format(*["after"] * 9)))')"
+t_assert_contains "${_excerpt}" "before 3 | ... |   [FAIL] it broke |     Expected: 1 |   [ ok ] after 7"
+t_assert_eq "0" "$(printf '%s\n' "${_excerpt}" | grep -c 'before 9')"
+
 t_case "a push proves what it changes and hands WebGPU-adapter suites to CI, with the count"
 _rig
 echo '# edit' >> "${_work}/repo/plain.sh"

@@ -306,16 +306,16 @@
  {
   "id": "lint-tools.contract-wants-no-hadolint-on-riscv64",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; }",
-  "replace": "                       [ \"${arch}\" != riscv64 ] || { _gl=''; }",
+  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; _gm=''; }",
+  "replace": "                       [ \"${arch}\" != riscv64 ] || { _gl=''; _gm=''; }",
   "test": "bash linux/scripts/tests/test-lint-tools.sh",
   "why": "every riscv64 image would fail the lint-tools row for a hadolint it is not meant to ship"
  },
  {
   "id": "lint-tools.contract-wants-no-gitleaks-on-riscv64",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; }",
-  "replace": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; }",
+  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; _gm=''; }",
+  "replace": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gm=''; }",
   "test": "bash linux/scripts/tests/test-lint-tools.sh",
   "why": "gitleaks publishes no riscv64 binary, so a riscv64 image must report none (CON222)"
  },
@@ -442,8 +442,8 @@
  {
   "id": "runtime-gates.consumer-tools-vulkan-dev-dispatched",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|",
-  "replace": "        auditwheel|woff2|rust-codegen|slangc|googletest|",
+  "find": "        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|vulkan-dev|googletest|",
+  "replace": "        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|googletest|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route is a silently dropped consumer promise"
  },
@@ -522,8 +522,8 @@
  {
   "id": "flet-build.client-contract-riscv64-commit",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "    flet-client)  _v=FLUTTER_VERSION; [ \"$2\" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT\n",
-  "replace": "    flet-client)  _v=FLUTTER_VERSION\n",
+  "find": "  if [ \"$1\" = riscv64 ]; then _rt_versions_env_pin FLUTTER_RISCV64_MAIN_COMMIT; else",
+  "replace": "  if false; then :; else",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "riscv64's client is built on a pinned commit and carries it in its stamp; compared with the release, every correct riscv64 image fails"
  },
@@ -542,6 +542,22 @@
   "replace": "FACT ort-lib-real)\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the resolved path is right even when the loader took a link in a folder without provider libraries"
+ },
+ {
+  "id": "lint-tools.contract-gersemi-pin-unreadable",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  printf '%s' \"${_pin:-unpinned}\"",
+  "replace": "  printf '%s' \"${_pin}\"",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "an empty pin equals the empty report of an image that ships no gersemi, so the row would pass"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-wasm-bindgen-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        auditwheel|woff2|rust-codegen|wasm-bindgen|",
+  "replace": "        auditwheel|woff2|rust-codegen|",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the dispatcher does not route would ship an image whose browser lanes compile wasm-bindgen in every run"
  },
  {
   "id": "probe.make-cc-uses-the-built-in-rule",

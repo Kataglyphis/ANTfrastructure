@@ -763,6 +763,14 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
       that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
       Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
+- [ ] **CON380 — `:latest` ships `wasm-bindgen` and `gersemi`** [S, ★★]. Owner request 2026-12-29. In source, not built.
+      Tried in a container of the current `:latest` on amd64 only. Done when the next chain's contract smoke is green for
+      the rows `wasm-bindgen` and `lint-tools` on all three arches, and AccelerANTgine's demo job no longer compiles
+      `wasm-bindgen-cli`.
+- [ ] **CON381 — two gaps OrchestrANT's first Android app showed** [S, ★]. Found 2026-12-29. **In source since
+      2026-12-29, not in an image yet.** `flet-build`'s warm cache now holds the packages of ANThology's controls, and
+      `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the emulator.
+      Open: the next image rebuild, on the owner's go. Done when `:latest-android` passes its smoke with both.
 - [ ] **CON382 — `ansible.yml` runs in `:latest-gates`** [S, ★★]. Owner decision 2026-12-29: Ansible and ansible-lint go
       into the gates image only. **In source since 2026-12-29, built locally for amd64, not published.** The lane and the image
       run the same `linux/ansible/scripts/check-playbooks.sh`. Open: the first publish of `:latest-slim` and `:latest-gates`
@@ -1101,7 +1109,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       lanes. Proved in a throwaway `:winamd64` with simplified meson flags: `gstvpx.dll` builds, and `vp8enc` and `vp9enc` round trips exit 0.
       On arm64 only the four `-march` forms were compiled, with a no-flag control failing. Left: a chain's smoke on both lanes, a full arm64
       libvpx build, and AccelerANTgine's capability check on that image.
-      **2026-11-12:** a published `:winamd64` carries `gstvpx.dll`; OmniAccelerANT's Windows x64 package picked it up (run 43214335515; the image's digest was not read). VP8 through `webrtcsink` does not decode there: CON241.
+      **2026-11-12:** a published `:winamd64` carries `gstvpx.dll`; OmniAccelerANT's Windows x64 package picked it up (run 43214335515; the image's digest was not read). VP8 through `webrtcsink` decodes since the image of 2026-12-14.
       On 2026-10-30 the cached `:winamd64-nvidia` digest
       `b472f91ba9553937a1c62f476ef6d01a878db4d44c754091ece08fb21ba11777` had
       no `gstvpx.dll`, and its own `gst-inspect-1.0 vp8enc` reported no such element.
@@ -1393,25 +1401,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       Legacy RPATH can take precedence over a bundle's `LD_LIBRARY_PATH` and affect inherited
       dependency lookup. Removing just these two paths in disposable GPU copies allowed their dependency
       scans to pass, but is not a fresh image or application build proof.
-- [ ] **CON196 — select the GPU ONNX Runtime reliably in consumer images** [M, ★★★].
-      On 2026-10-30 both cached GPU images exported `ORT_LIB_LOCATION` pointing at
-      `/usr/local/lib/onnxruntime-cpu/lib`, even though the CUDA or MIGraphX runtime was at
-      `/usr/local/lib/onnxruntime-gpu/lib`. That CPU default is intentional. In a local
-      AccelerANTgine probe the image's library search path could also resolve OpenCV's ORT
-      ahead of the requested GPU core despite the executable's RPATH. Provide and document an
-      explicit provider-specific setup for builds and runtime loading without changing the CPU
-      default. Before the next GPU image publication, prove on each published child that a
-      consumer links and loads the requested chain GPU core and matching provider, with no
-      foreign or stale ORT; exercise the CPU setup too and make a missing provider fail clearly.
-      An actual GPU inference and operator-placement profile remains a separate hardware check.
-      On 2026-10-30 the NVIDIA arm64 child
-      `sha256:6cc1a6744b88cb0e4e031c79e1a0e8bcf9d7e0277f8fac63686b5a59368f5d11`
-      passed the shared unstripped wheel check for its aarch64 GPU ORT core, shared bridge and
-      CUDA provider under user-mode QEMU. The image's Python ORT also ran its bundled sigmoid
-      sample using CPU, while advertising CUDA; the image retains the CPU default. These checks
-      do not prove requested consumer linking, chain runtime selection or GPU execution.
-      **2026-11-02:** the consumers choose it themselves until then: AccelerANTgine's
-      `scripts/linux/ci-gpu-candidate.sh` and the `ORT_LIB_LOCATION` in OmniAccelerANT's `linux-gpu-candidates.yml`.
+- [ ] **CON196 — the consumers choose the GPU ONNX Runtime through the image** [S, ★★].
+      [`ort-select.sh`](docs/linux-gpu-package-checks.md#choose-the-onnx-runtime) ships from the next image on, and the
+      wrapper smoke proves it on each child. **Left:** (1) AccelerANTgine's `scripts/linux/ci-gpu-candidate.sh` and
+      OmniAccelerANT's `linux-gpu-candidates.yml` still set the paths by hand; move both to it once the GPU images
+      are published. (2) A GPU inference with its operator placement stays a separate check on the hardware.
 
 - [ ] **CON197 — provide cargo-expand for Flutter Rust Bridge code generation in Linux images** [S, ★★].
       On 2026-10-31, an isolated OmniAccelerANT/OxidANT code-generation check in the Linux
@@ -2396,12 +2390,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       and a cpu or jsep build whose receipt names one. The mutants `docs-site.ort-web-runtime-required` and
       `docs-site.ort-web-core-no-runtime` hold both rules. Left: the amd64 media build above. Develop-red #592 (ORT Web parity) clears when `:latest` is republished with the schema 3 receipt.
 
-- [ ] **CON364 — LiteRT's cpuinfo writes past its L2 list too** [S, ★]. Found 2026-12-22: `tflite/tools/cmake/modules/cpuinfo.cmake`
-      fetches cpuinfo 783a616b, which has the bug of [patch 141](docs/upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows).
-      An arm64 app that opens a CPU interpreter from `LITERT_ROOT_ANDROID` on the x86_64 emulator should die; no consumer
-      does that today. `l2_cache_count.patch` applies to that revision unchanged, and the source then passes four mock
-      cases. Give that module a patch step under `linux/scripts/patches/litert/`, applied by `litert/build-litert.sh` and
-      `litert/android/build-android.sh`. Done when both configure runs fetch the patched source and a suite proves it.
 
 - [ ] **CON307 — GenAI's run path is relative** [S, ★★]. Seen 2026-11-27 in `:latest` `abb3030d` (arm64):
       `/usr/local/lib/onnxruntime-genai/lib/libonnxruntime-genai.so` has `RUNPATH usr/local/lib/onnxruntime-cpu/lib:`.
@@ -2411,7 +2399,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       entry, and have the runtime smoke refuse a relative or empty run path on any shipped ORT library. Re-keys the
       media image.
       **In source since 2026-11-28:** `60-build-genai.sh` makes the run path absolute in GenAI's lib dir and inside
-      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_fix_wheel_run_paths`). The
+      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_finish_wheels`). The
       runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
       `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
@@ -2431,19 +2419,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       stamps hold. (2) Drop the OpenVINO plugin's empty entry at its build in `38-build-openvino-plugin-ep.sh`, so the
       pass has nothing left to change.
 
-- [ ] **CON365 — the Android add-on ships build scripts that cannot start** [S, ★]. Found 2026-12-22:
-      `Dockerfile.android-addon` copies the GStreamer, LiteRT, ONNX Runtime and OpenCV scripts, but not
-      `03-media/android-build-preamble.sh`, which each of them sources first, nor `linux/scripts/patches`. Copy both,
-      or stop shipping the scripts. Read from the sources; `:latest-android` is not published yet.
-- [ ] **CON366 — `/opt/android/litert` is no SDK** [M, ★]. Found 2026-12-22 in the cross image: `ninja install` puts four
-      command-line tools there and no library or header, so an app cannot link LiteRT through `LITERT_ROOT_ANDROID`. The
-      smoke test asks only for the directory. Done when the tree holds what an app links, or the name goes.
 - [ ] **CON369 — `riscv64-sysroot.sh` stops rewriting the std module map** [S, ★]. Opened 2026-12-23: `rebase_module_maps`
   repairs a map that the published riscv64 image links into GCC's libsubdir. Done when a `:latest` built with the
   corrected `swap-native-gcc.sh` is promoted, and the function is gone with its tests and recipes.
-- [ ] **CON367 — cpuinfo ends two `/proc/cpuinfo` texts one byte too late** [S, ★]. Found 2026-12-22: ONNX Runtime's pinned
-      cpuinfo writes past its buffer for a `Hardware` value of 64 or a `Revision` of 9 characters. The fix is
-      `pytorch/cpuinfo#414`, still open. No board of ours has such a value; take it with the next cpuinfo patch or pin.
 
 ## Open — Linux arm64 and riscv64
 
@@ -2478,7 +2456,6 @@ uses today. All numbers are from the owner's board:
       unfiled patches stay ours: GStreamer refuses merge requests and texts written with AI, so only the owner can propose
       them there, in their own words. Done when that package shows the lower cost.
 
-- [ ] **arm64 chain waits for Ports (riscv64 libgcc)** [owner]. The compiler stage builds riscv64 cross-LLVM too. `cross_pin_foreign_libgcc` (`linux/scripts/01-core/cross-apt.sh`) pins riscv64's `libgcc-s1` and `gcc-16-base` to the host's `16-20260322-1ubuntu1.1`, but Ports publishes only `16-20260322-1ubuntu1` for riscv64 in `resolute`, and nothing in `resolute-updates` or `resolute-security` (checked 2026-12-12). A run before that fails at the same apt step. Owner decision 2026-12-12: wait for Ports.
 
 - [ ] **CON70 — a riscv64 Flutter engine, for OmniAccelerANT's and Flet's riscv64 lanes** [L, ★].
       Owner decisions: riscv64 ships Flutter and Flet's client like the other arches, without an exemption, and
@@ -2607,23 +2584,11 @@ uses today. All numbers are from the owner's board:
         `android` and `android-sdk`.
       - Time one arm64 consumer pull against the 4.19 min median: about 1.1-1.3 min less is expected.
 
-- [ ] **CON241 — VP8 through `webrtcsink` does not decode in `:winamd64`** [M, ★★★]. Found 2026-11-12 in
-      OmniAccelerANT run 43214335515, job 131178764652 ("web / ObservANT package (windows x64)"), on an
-      image that carries `gstvpx.dll` (CON183). The packaged camera service and a `gst-launch-1.0` `webrtcsrc`
-      viewer from the same image negotiate VP8 (`encoding-name=VP8`). `rtpvp8depay` gives `video/x-vp8`
-      640x480, `vp8dec` gets its sink caps and never sets src caps, neither side logs a warning, and the
-      viewer gets no 60 frames in 90 s. With H.264 only, before the image had the plugin, the same test
-      passed nine times. Consumer workaround in work: OxidANT offers H.264 first on Windows.
-      **Cause: found, chain proof pending.** The stream-start gap in `rtpvp8depay2` (gst-plugins-rs) is real and patched (`001-vp8depay-keyframe-first.patch`).
-      A default of `request-keyframe=true` was tried and the chain (`cpu-chain-console-20261212-011721.txt`) still failed the
-      smoke test, so it is not the cause. Suspects: the sender (`webrtcsink`, `keyframe-mode=disabled`, `keyframe-max-dist=2000`,
-      CBR at a 150 ms buffer) and the DISCONT flag after each reset. Sender experiment `Test-Vp8SenderKeyframe.ps1` (vp8enc `keyframe-mode=auto`, `keyframe-max-dist=60`): both loopback variants still time out, so periodic sender keyframes alone do not end the stall; whether the encoder emitted them was not measured. DISCONT experiment `Test-Vp8DiscontExperiment.ps1` (depayloader never sets DISCONT): the Rust consumer still stalls in "Waiting for start of picture" with receive-queue overruns from about 38 s, the same pattern, so DISCONT is not the cause. Retransmission experiment `Test-Vp8NoRetransmit.ps1` (webrtcsink `do-retransmission=false`, baseline image): still times out. The baseline trace shows about 6100 `RTX timer` lines from the receiver's jitter buffer, but turning the sender's retransmission off does not end the stall, so it is a symptom or a second path. Loss timeline `Test-Vp8LossTimeline.ps1` (baseline image, one run): decoding runs at 36 to 40 frames a second for 3 s, then stops. Missing packets (RTX timers) come at about 45 a second from the start and never stop, and no frame completes after 3 s. The receive-queue overruns only start at 55 s, 52 s after the stop, so the queue is not the trigger. The producer's packet count is not logged, so the loss ratio is unknown. UDP counters `Test-Vp8UdpCounters.ps1` (one run): 14 datagrams sent and 163 received in about 90 s, 52 to closed ports, no receive errors. The sent count is too low for 30 fps video, so these counters may not cover the loopback path; do not use them as proof. ICE `Test-Vp8ConsentTimeline.ps1`: both sides reach ICE connected and completed by 1 s, with no later state change or consent revocation. Sender `Test-Vp8SenderTimeline.ps1`: vp8enc finishes 30 frames a second for the whole run (88 s), bitrate lines stop at 19 s, and no warnings after 1 s. So the encoder does not stop; the packets are lost between the sender's send path and the receiver, and the 52 datagrams to closed ports point at a candidate pair that does not reach the receiver's socket (unproven). ICE candidates `Test-Vp8IcePair.ps1`: both sides add host candidates on the container IP (172.21.46.48) and server-reflexive candidates on the public address, with the same host IP on both sides. No selected or nominated pair is logged at level 6, so the pair that carries the media is still unknown. At `nice:9`, `webrtcbin:9` and `NICE_DEBUG`/`G_MESSAGES_DEBUG`, this build logs no libnice line at all, so the pair cannot be read from the logs. Stats probe `Test-Vp8IcePairStats.ps1` (webrtcbin `get-stats` at each ICE state change, probe patch in webrtcsink, not shipped): the selected candidate pair at ICE connected (0.73 s) is IPv6 link-local on both ends, `fe80::9cd9:fcbd:ac1d:248c` ports 54124 and 54126. A link-local address needs a scope (interface index) to route; without it, datagrams can go to the wrong place or nowhere. This is the strongest lead, not yet proven: the pair choice is shown, the drop is not. IPv4-only probe `Test-Vp8IcePairV4Only.ps1` (IPv6 candidates dropped on sink and consumer, one run, probe image bk-windows-media): 3 IPv6 candidates dropped per side; the selected pair is now IPv4 host 172.21.36.37 on both ends, and the loopback still times out (`consumer exit -1, timed out True`). So the IPv6 link-local pair is not the cause of the stall. Packet count `Test-Vp8PacketCount.ps1` (webrtcbin `get-stats` once a second on both sides, one run, bk-windows-media; two earlier attempts crashed on a glib timer called from a tokio thread, fixed with a std thread): the sender's packets-sent and the consumer's packets-received match at every second (8316 on both sides at about 50 s), the consumer's packets-lost is 0 for the whole run, and the loopback still times out. So the transport delivers what is sent. The RTX timers in the jitter buffer contradict a clean transport, so the jitter-buffer probe `Test-Vp8JitterBuffer.ps1` (buffer probe on webrtcbin's source pad, one run): the output keeps flowing for the whole 89 s, the sequence numbers run without a break (seq-breaks=0), so the jitter buffer hands every packet on. The stall is downstream of the jitter buffer, in the depayloader or after it. Next: `Test-Vp8DepayProbe.ps1` (shipped depayloader patch plus drop and frame counters) gave: 30 frames a second out of the depayloader for the whole run, no drop lines, so the depayloader is not the stall. The consumer log (`Test-Vp8DepayProbe.ps1`, decoder and queue lines) shows the chain: at 0.49 s vp8dec0 sends a reconfigure event upstream; decodebin3 reconfigures output video_0 to multiqueue0 and reuses vp8dec0; multiqueue0:queue_0 reports overruns at 0.53 to 0.62 s; at 2.15 s vp8dec0 returns `flow error eos`; from then on multiqueue0 drops every buffer as an EOS buffer. The stall is an EOS in decodebin3's path, triggered by the reconfigure at 0.49 s. the caps and negotiation lines (0.3 to 0.5 s) show the reconfigure is normal decodebin3 setup after the first caps, not an error. The 60-frame EOS is by design (`identity eos-after=60`, Test-Vp8LoopbackDecode): vp8dec gets `flow error eos` at 2.15 s, exactly at frame 60. The consumer still does not finish: the run timed out in one case and exited 1 in another (the run-to-run result varies). Exit 1 came from an upstream assertion in rtpvp8depay2 (`assert!(state.pending_frame.is_empty())`, imp.rs line 324 at HEAD) reached at 21.5 s, right before an ICE transport error (nicesrc). So the depayloader can panic on a frame start after a loss. Done: the assert is now a drop of the incomplete frame, in the shipped patch 001, with the regression test `test_vp8_new_frame_start_drops_incomplete_frame` (red without, green with) and mutation `gst.webrtc-vp8-incomplete-frame-drop`. The CPU chain did not start: the host preflight disk gate stopped it (C: 30.2 GB free, gate 40 GB). `Clear-DiskSpace.ps1` report-only finds 0 GB on its allowlist; the 113 GB `C:\ProgramData\Docker.bak-20260821-171434` husk is skipped as unsafe, and the container layers need an elevated `-Apply`. The chain then ran (`cpu-chain-console-20261212-193700.txt`): smoke Passed 297, Failed 1, Skipped 2, the same VP8 test. EOS probes on that image, one run each: `Test-EosIdentityBus.ps1` (no WebRTC) shows `identity eos-after=60` posts EOS on the bus, also in the consumer's shape. `Test-EosWebRtcPath.ps1`: H.264 posts EOS and exits 0; VP8 times out while `multiqueue0:queue_0` logs "Dropping EOS buffer" 3455 times. `Test-EosConsumerShapes.ps1`: no consumer end posts EOS on VP8. `Test-EosProducerEnds.ps1`: a producer that ends after 60 frames tears the session down (signalling error, stream error, exit 1). `Test-EosSigintConsumer.ps1`: the smoke shape passes with the C `rtpvp8depay` (`rtpvp8depay2` ranked 0: exit 0, EOS) and times out with the Rust `rtpvp8depay2`. A console Ctrl+C ends no `webrtcsrc` consumer, H.264 included, so it does not separate the codecs. The depayloader decides the result. Proven in code: `RtpBaseDepay2::finish_pending_buffers` logs a failed push and returns `Ok`, so `rtpjitterbuffer` never sees the downstream EOS ([windows-failures.md](docs/windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos)). Fixed by `002-basedepay-return-push-error.patch`, red without and green with it in `Test-GstRsPatchUnit.ps1` (193 lib tests). **2026-12-13, chain proof:** `cpu-chain-console-20261213-122223.txt`, resumed at media-merge, exited 0 with the smoke gate green (298 assertions, 2 skipped), `[PASS] WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames`. The same smoke log still carried CON68's teardown `ERROR:` inside a `[WARN]`. `003-signaller-queue-before-stop.patch` fixes that race in the signaller, and the gate no longer excuses it (CHANGELOG 2026-12-13). Next: the chain `cpu-chain-console-20261213-132859.txt` with no `ERROR:` in its smoke log, then `Test-Vp8DepayLoss.ps1` on the new image. Then close.
-      The arm64 bundle gate does not run either VP8 check.
-
 ## Open — the Windows arm64 bundle and unpublished variants
 
 - [b] **CON30 — The `:winarm64` bundle** [L, ★]. Blocked on hardware and owner
       decisions.
+      - The bundle gate runs no VP8 check: neither the `webrtcsink` loopback nor `vp8enc` to `vp8dec`.
       - The aarch64 ASan runtime ships in the bundle since 2026-10-03: VS 2026's MSVC
         toolset carries clang_rt.asan_dynamic-aarch64.dll (+ the dbg twin), the merge
         stage stages both into C:\runtime\bin, the arch gate machine-checks them and
@@ -3398,10 +3363,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
       by hash instead of keeping copies.
       Read 2026-12-29 in `:latest` (`235032a1`): `/usr/local/lib/onnxruntime-genai/licenses` holds all of them. The wheel
-      still has none: `onnxruntime_genai-0.19.0.dist-info` has no `licenses/`, and its METADATA says only MIT. An app package takes the
-      wheel, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
-      Left as well: put the texts into the wheel's `dist-info/licenses` on Linux and Windows. The Windows DirectML wheel
-      also needs the text of the `D3D12Core.dll` it brings.
+      holds GenAI's own two texts as package data, but nothing of the llguidance code linked into it. An app package takes
+      the wheel alone, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
+      In source since 2026-12-29, not in an image yet: both lanes put every staged text into the wheel's
+      `dist-info/licenses` (`genai_finish_wheels`, `Add-GenaiWheelLicense`). The Windows DirectML wheel also gets the
+      terms of the `D3D12Core.dll` it brings. The build stops when a text is missing.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
@@ -3478,28 +3444,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
+Upstream python-build has no 3.15 row, neither in release 20261221 nor on main. The owner chose an own build over waiting. **In source since 2026-12-29, not in an image yet:** the android add-on builds CPython at `PYTHON_VERSION` and the Dart bridge from source ([docs](docs/android-python.md)). The step ran up to the warm APK in a container of `:latest-android` (`a5a21bed`).
 
-On 2026-12-29 CPython 3.15.3, the Dart bridge and OrchestrANT's Rust module were built by hand in `:latest-android` (`a5a21bed`) for arm64-v8a and x86_64, on the image's NDK 30. Nothing has run on Android yet, and no image holds it.
-
-- [ ] **Own CPython 3.15 Android runtime in `:latest-android`** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins; output `python-android-dart-<version>-<abi>.tar.gz` (12 MB each). The hand build of 2026-12-29 ran python-build 20261221's `android/build-from-source.sh`, which compiles the libraries from source too. Our NDK pin works. What the image step must bring:
-  - CPython 3.15 keeps its Android tooling in `Platforms/Android/` and starts it as `python3 Platforms/Android`. `build-from-source.sh` and `build.sh` still look in `Android/`.
-  - `unset TARGET_ARCH` first (CON379), or zstd does not compile.
-  - `rsync`, which `package-for-dart.sh` calls and the image lacks.
-  - `--with-system-libmpdec=no` for `configure-host`: 3.15 takes its bundled libmpdec only when asked, and without it `_decimal` is missing.
-  - The `CPYTHON_ANDROID_DEP_*` pins are not what 3.15.3 asks for: bzip2 1.0.8-3 (pinned 1.0.8-2), OpenSSL 3.5.10-0 (3.0.15-4), SQLite 3.53.4-0 (3.45.3-3), and zstd 1.6.0-0 has no pin. A build from source needs source digests instead.
-  - armeabi-v7a was not built. serious_python's main branch unpacks only the ABIs an app targets, so check whether the pinned release still needs it.
-- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `d0bc8067fd7ee6f003e8ada25dcada8c1c994cf8` (tag v1.12.0, the `FLET_DART_BRIDGE_VERSION` pin). Its `android/build.sh` built both ABIs unchanged on 2026-12-29. serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
-- [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
-- [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
-- [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
-- [ ] **Pins, licenses and docs** [M]. After the build passes: versions.env keys for the own artifacts, the Flet row in `docs/third-party-licenses.md`, and the Flet section of `docs/consumer-image-contract.md`.
-
-## Directory mounts (closure rule, 2026-12-09)
-
-- [ ] **Decide each named directory mount** [owner]. `docs/build-cache-tiers.md` § 1 names every directory a RUN mounts whole. For each one, keep it as a named exception or split it into per-file lists. A split re-keys its layer, so it waits for a planned rebuild boundary.
-
-- [ ] **Share the compiler-cache closure instead of one mount list per RUN** [owner]. The flutter, toolchain and android stages bind the same resolver files in every RUN that compiles. The three rows in `docs/scripts/code-dupes.allow` (18, 142 and 43 → 49) are the owner-approved exceptions for it. A shared place re-keys every compiling layer, so it waits for a planned rebuild boundary and for riscv64 to build again.
+- [ ] **Rebuild `:latest-android`** [owner]. Only on the owner's go. Watch the `flet-build` step's time and the layer's size: it now compiles CPython three times. Done when `smoke-android-image.sh` passes on the new image.
+- [ ] **Runtime test** [S]. Boot the emulator and start an APK built with it: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). Until then the build is checked only statically.
+- [ ] **Drop our build when Flet publishes 3.15** [S]. The step prints a `NOTE` once Flet's manifest has the row. Compare the module lists before the switch.
 
 ## Local patches that go at a version bump (2026-12-23)
 
@@ -3529,6 +3478,7 @@ Waiting for a suitable pin and proof:
 - [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
+- [b] **nerdctl with nerdctl#5391**: `run-in-ci-image.sh` hides the session bus from rootless nerdctl ([why](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). 2.4.5 lacks it.
 - [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
 - [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO2, WO3, WO4. 1.32.0 lacks all three.
 

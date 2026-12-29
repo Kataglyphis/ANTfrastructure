@@ -1,0 +1,154 @@
+[
+ {
+  "id": "host.run-image-copy-drops-to-image-user",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$cmd\"",
+  "replace": "HOME=\"$h\" bash -lc \"$cmd\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The copy exists so the command runs as the image's user; without setpriv it runs as root."
+ },
+ {
+  "id": "host.run-image-copy-writes-back-by-ctime",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "(find . -cnewer \"${copied}\"",
+  "replace": "(find . -newer \"${copied}\"",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A tool that restores old mtimes still changes ctime, so only ctime finds every file the run wrote."
+ },
+ {
+  "id": "host.run-image-copy-in-leaves-volumes-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${volumes[@]}\" \"${left[@]/#/--exclude=}\" \"${locks[@]}\" -cf - .",
+  "replace": "\"${left[@]/#/--exclude=}\" \"${locks[@]}\" -cf - .",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A volume's stale copy in the checkout would be copied over the volume, tens of GB for a cargo target/."
+ },
+ {
+  "id": "host.run-image-copy-back-leaves-volumes-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${volumes[@]}\" \"${left[@]/#/--exclude=}\" \"${locks[@]}\" --null -T -",
+  "replace": "\"${left[@]/#/--exclude=}\" \"${locks[@]}\" --null -T -",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "What the run wrote into a volume would land in the checkout, where a bind mount never puts it."
+ },
+ {
+  "id": "host.run-image-copy-keeps-nanoseconds",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "tar -C /host-checkout --format=posix",
+  "replace": "tar -C /host-checkout",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "tar's own format cuts an mtime to seconds, so a source edited in the second of the last build looks built."
+ },
+ {
+  "id": "host.run-image-copy-in-leaves-caches-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${left[@]/#/--exclude=}\" \"${locks[@]}\" -cf - .",
+  "replace": "\"${locks[@]}\" -cf - .",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A build directory of tens of GB would be written into the container before every run."
+ },
+ {
+  "id": "host.run-image-copy-back-leaves-caches-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${left[@]/#/--exclude=}\" \"${locks[@]}\" --null -T -",
+  "replace": "\"${kept[@]/#/--exclude=}\" \"${locks[@]}\" --null -T -",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A cargo target directory of 18 GB came back and nearly filled the drive."
+ },
+ {
+  "id": "host.run-image-copy-cache-signature",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "[ \"$(head -c 43 \"${tag}\")\" = 'Signature: 8a477f597d28d172789f06886806bc55' ] || continue",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "The tag counts only with its signature; a file that merely has the name must not hide its directory."
+ },
+ {
+  "id": "host.run-image-copy-keeps-virtual-environments",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "[ ! -e \"${tag%/*}/pyvenv.cfg\" ] || continue",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "uv tags a virtual environment too, and a second run starts the Python the first one installed there."
+ },
+ {
+  "id": "host.run-image-copy-root-tag-hides-nothing",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "! -path ./CACHEDIR.TAG ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A tag at the checkout root would leave the whole checkout out."
+ },
+ {
+  "id": "host.run-image-copy-volume-cache-not-named",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "skip+=(-path \"${volume#--exclude=}\" -prune -o)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A cache on a volume is left out for being on a volume; naming it would tell the reader to add the volume it has."
+ },
+ {
+  "id": "host.run-image-copy-host-git-wins",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "LC_ALL=C comm -z23 - \"${before}\"",
+  "replace": "head -c 0",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "The run's git status rewrites its older index; copied back, it undid a commit made on the host meanwhile."
+ },
+ {
+  "id": "host.run-image-copy-idle-host-gets-the-index",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "LC_ALL=C comm -z23 - \"${before}\"",
+  "replace": "cat",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A run may commit or update a submodule; without its index the host shows that commit as staged for removal."
+ },
+ {
+  "id": "host.run-image-copy-in-leaves-locks-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${locks[@]}\" -cf - .",
+  "replace": "-cf - .",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A hook runs the container while git holds index.lock, and that copy stops every git add in the run."
+ },
+ {
+  "id": "host.run-image-copy-back-leaves-locks-out",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "\"${locks[@]}\" --null -T -",
+  "replace": "--null -T -",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A lock left by a killed git would block git on the host, where nobody holds it."
+ },
+ {
+  "id": "host.run-image-copy-keeps-the-workdir",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "mapfile -d '' -t left < <(cd /host-checkout && cache_dirs)",
+  "replace": "cd /host-checkout; mapfile -d '' -t left < <(cache_dirs)",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "The command must start in --workdir, not where the copy looked for caches."
+ },
+ {
+  "id": "host.run-image-copy-tracked-files-travel",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "[ -n \"$(git -c safe.directory='*' -C \"${tag%/*}\" ls-files 2>/dev/null | head -c 1)\" ] || printf",
+  "replace": "printf",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A tracked directory with a tag is source; left out, the run's git reports its files as deleted."
+ },
+ {
+  "id": "host.run-image-copy-compares-state-not-time",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "-printf '%T@ %s %p\\0'",
+  "replace": "-printf '0 0 %p\\0'",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "Without a file's own mtime and size, a host commit looks like the file that was copied in, and the run's index undoes it."
+ },
+ {
+  "id": "host.run-image-copy-names-one-word-each",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "printf ' %q' \"${@#./}\"",
+  "replace": "printf ' %s' \"${@#./}\"",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "A left-out path with a blank would read as two paths in the one line that names it."
+ }
+]

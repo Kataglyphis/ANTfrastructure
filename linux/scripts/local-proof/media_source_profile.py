@@ -71,7 +71,7 @@ def descendant_source(producer: Path, selected: Path, proof_path: Path, parent: 
 
 def changed_inputs(source: Path, parent: str, head: str, dockerfiles: tuple[str, ...]) -> tuple[set[str], list[str]]:
     """Every build input the given Dockerfiles read at the parent, and those whose Git object differs at head."""
-    inputs = {*FIXED_INPUTS, *dockerfiles}
+    inputs = {*FIXED_INPUTS, *dockerfiles, *(f'{name}.dockerignore' for name in dockerfiles)}
     for name in dockerfiles:
         inputs |= dockerfile_inputs(checked_run(['git', '-C', str(source), 'show', f'{parent}:{name}']).stdout)
     return inputs, sorted(path for path in inputs if _object(source, parent, path) != _object(source, head, path))

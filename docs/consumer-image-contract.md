@@ -62,8 +62,8 @@ consumer's working tree.
 `02-toolchain/android-sdk.sh` installs the full `openjdk-21-jdk` in the stage
 that BUILDS the SDK, but `Dockerfile.package` copied only `/opt/android-sdk` until the add-on split —
 apt had put the JDK in `/usr/lib/jvm`, which is not part of that COPY. The
-runtime image therefore carried a complete Android SDK and no Java at all, and
-the failure surfaces in Gradle rather than in Flutter, one layer below where a
+runtime image therefore carried a complete Android SDK and no Java at all.
+The failure surfaces in Gradle rather than in Flutter, one layer below where a
 reader looks.
 
 The runtime image installs `JDK_PACKAGE` (`01-core/versions.env`,
@@ -124,7 +124,7 @@ path, because that is the sentence someone will paste into a search.
 ## Per-arch exemptions
 
 `_consumer_contract_exempt` is a `<arch>:<row>` table, same contract as
-`_parity_exempt`: listed means reviewed, and an arm that **stops** applying fails
+`_parity_exempt`: listed means reviewed, and an arm that stops applying fails
 so the table cannot rot in place. Each arm is re-checked by **its own** probe
 fact, named by `_consumer_exempt_fact`. `yes`, or a count above zero, is `STALE` and
 names the arm for deletion. A missing fact is `NOFACT`, never a grant.
@@ -451,7 +451,7 @@ none, and arm64 and riscv64 ship no Android payload in either tag
 | variable | value |
 | --- | --- |
 | `GSTREAMER_ROOT_ANDROID` | `/opt/android/gstreamer` |
-| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime` |
+| `ONNXRUNTIME_ROOT_ANDROID` | `/opt/android/onnxruntime`, [the emulator's](android-python.md#onnx-runtime-for-the-emulator) in `x86_64/` |
 | `LITERT_ROOT_ANDROID` | `/opt/android/litert` |
 | `OPENCV_ROOT_ANDROID` | `/opt/android/opencv` |
 | `IREE_ROOT_ANDROID` | `/opt/android/iree` |
@@ -720,6 +720,7 @@ with the pins (`_consumer_image_tool_verdict`). A missing or off-pin tool is `BA
 | `auditwheel` | `auditwheel` and `patchelf` in `/opt/venv` (CON190) | `PY_AUDITWHEEL_VERSION`, `PY_PATCHELF_VERSION` | all |
 | `woff2` | `brotli`, so fontTools writes WOFF2 | `PY_BROTLI_VERSION` | all |
 | `rust-codegen` | `cargo expand` and `cxxbridge`, each run on real input (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
+| `wasm-bindgen` | `wasm-bindgen` and its test runner, recorded for cargo ([page](image-wasm-bindgen.md)) | `WASM_BINDGEN_VERSION` | all |
 | `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
 | `vulkan-dev` | `pkg-config vulkan` from `/opt/vulkan`'s SDK, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
@@ -862,27 +863,23 @@ skip there ([image-decisions.md](image-decisions.md#deliberate--not-gaps)).
 ### shellcheck and hadolint
 
 The torch stage puts them on `PATH` in `/usr/local/bin` (CON83): shellcheck on every arch,
-hadolint on amd64 and arm64, at the
-`SHELLCHECK_VERSION` and `HADOLINT_VERSION` pins in `tool-pins.env`, the same pins the
-hub's lint gates bootstrap. `install-lint-tools.sh` takes each release binary through
-`download_verified_install` against its per-arch SHA256, and fails the stage when a tool
-does not report its pin.
+hadolint on amd64 and arm64, at the pins in `tool-pins.env` that the hub's lint gates bootstrap.
+`install-lint-tools.sh` takes each release binary through `download_verified_install` against its
+per-arch SHA256, and fails the stage when a tool does not report its pin.
 
 - **shellcheck** publishes a riscv64 build, pinned as `SHELLCHECK_LINUX_RISCV64_SHA256`.
-  `lint-shell.sh` bootstraps the same asset on a riscv64 host.
-- **hadolint publishes none for riscv64, and the riscv64 image ships without it.**
-  A source build under QEMU took about two hours of every riscv64 wrapper, and CI lints
-  Dockerfiles on amd64 anyway. `install-lint-tools.sh` prints
-  `NOTE: hadolint publishes no riscv64 binary; none is installed` there.
+  `lint-shell.sh` bootstraps it on a riscv64 host.
+- **hadolint publishes none for riscv64, so that image ships without it.** A source build under
+  QEMU took about two hours of every riscv64 wrapper, and CI lints Dockerfiles on amd64 anyway.
 - **gitleaks** (owner decision 2026-11-20, CON222): the secret scan's `GITLEAKS_VERSION` on amd64 and arm64, so
-  `lint-secrets.sh` finds it on `PATH` and the gate runs without network. The install fails unless the binary reports
-  the pin and finds a GitHub-shaped token it plants at run time. gitleaks publishes no riscv64 build, so the riscv64
-  image ships none, and `lint-secrets.sh` refuses to run there.
-- The pins live in `tool-pins.env`, not `versions.env`: only the torch stage reads them,
-  so a lint-tool bump rebuilds the torch stage, never the compiler.
+  `lint-secrets.sh` runs without network. The install fails unless the binary reports the pin and finds a GitHub-shaped
+  token it plants at run time. It has no riscv64 build, and `lint-secrets.sh` refuses to run there.
+- gersemi, the CMake formatter, comes from `quality/gersemi/uv.lock` into `/opt/lint-tools/gersemi` on amd64 and arm64.
+  The install fails unless it flags an unformatted file. It has no riscv64 wheel.
+- No pin lives in `versions.env`, so a lint-tool bump rebuilds the torch stage, never the compiler.
 
-The `lint-tools` contract row compares what the three binaries report with the pins, on
-every arch; on riscv64 it requires that neither hadolint nor gitleaks reports at all.
+The `lint-tools` contract row compares what the four tools report with the pins, on
+every arch; on riscv64 it requires that only shellcheck reports.
 
 ### GNU time measures peak RSS
 
@@ -1604,8 +1601,8 @@ Why these four, read from `ort-sys` 2.0.0-rc.15 (the checksum OxidANT's
 - Keep `ORT_LIB_PATH` unset and never export a falsy `CARGO_NET_OFFLINE`.
 - On the Linux GPU variants the variables name the CPU chain build, which is what
   `ld.so` resolves. An NVIDIA consumer points both at `onnxruntime-gpu/lib`, which is
-  chain-built too; rocm has no such tree, its MIGraphX EP is the plugin under
-  `ORT_AMDGPU_EP_ROOT` over the CPU core. On `:winarm64` they name the aarch64 chain ORT.
+  chain-built too, with [`ort-select.sh`](linux-gpu-package-checks.md#choose-the-onnx-runtime);
+  rocm's MIGraphX EP is a plugin over the CPU core. On `:winarm64` they name the aarch64 chain ORT.
 - `ORT_DYLIB_PATH` is baked in, so inside the image a program that honours it loads
   the image's copy, not one staged beside its exe. A bundle smoke run inside the
   image should unset it to exercise the staged copy.
@@ -1873,13 +1870,11 @@ it up in the add-on's stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython (3.14.11 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
-| flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
-| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
+| the patched build template, [our own CPython](android-python.md) and Flet's dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `PYTHON_VERSION`, `FLET_*` and `CPYTHON_ANDROID_DEP_*` in `versions.env` |
+| flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt`, `flet-build-msgpack.requirements.txt` |
+| the Python that packs an app | `/opt/flet/host-python` | a venv of the image's Python |
+| warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` with ANThology's controls at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
-
-Our own CPython for Android builds against beeware's source deps (`CPYTHON_ANDROID_DEP_*`). GitHub publishes no
-digests for those assets, so the pins are the digests of the release assets, and no build step reads them yet.
 
 ```bash
 flet-build build apk --yes --arch arm64-v8a x86_64
@@ -1890,15 +1885,17 @@ CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolch
 ```
 
 Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
-`flet-build-shim.py`, which changes three things:
+`flet-build-shim.py`, which changes four things:
 
 - Flutter: Flet wants the Flutter minor it was released with and
   otherwise installs that SDK. The shim gives it the image's version.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
-- Offline: `dart run serious_python:main` resolves packages online even when the pub cache
-  is warm. The shim runs `flutter pub get --offline` first, and gives pip `/opt/flet/wheels`
+- Offline: `dart run serious_python:main` and `flutter build` resolve packages online even when the pub
+  cache is warm. The shim runs `flutter pub get --offline` before each, and gives pip `/opt/flet/wheels`
   through `PIP_FIND_LINKS`.
+- Python: `FLET_PYTHON_BUILD_MANIFEST` and three `SERIOUS_PYTHON_*` variables name our own build.
+  Nothing is downloaded. A value that a lane sets wins.
 
 The template is patched once, at image build, in the cache, since flet-cli never revalidates a
 cached template:
@@ -1909,9 +1906,7 @@ cached template:
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
   [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
   `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
-- `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` name the seeded files.
-  serious_python then downloads nothing. Its Gradle unpacks every ABI in Flet's
-  manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
+- Flutter's design packages move to the desktop client's lock ([why](android-python.md#an-app-with-anthologys-controls)).
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
 provides them. The wheelhouse only covers `flet` itself. Gradle and pub caches are writable by

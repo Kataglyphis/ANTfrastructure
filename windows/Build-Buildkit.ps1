@@ -89,8 +89,8 @@ param(
     [switch]$SkipStepLogGate,
     # Disables the detached per-run resource CSV sampler.
     [switch]$NoResourceLog,
-    # Below ~25 GB hcsshim fails in ways that do not look like a disk problem.
-    [int]$MinFreeGb = 40
+    # A drive that runs full damages WSL's disk too, and hcsshim fails below ~25 GB: docs/wsl-disk-repair.md
+    [int]$MinFreeGb = 100
 )
 
 Set-StrictMode -Version Latest

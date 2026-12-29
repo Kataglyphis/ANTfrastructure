@@ -142,14 +142,14 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
 | Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
-| Flet's CPython for Android (amd64 image) | 3.14.11 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
-| bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
+| CPython for Android (:latest-android) | 3.15.3 | [github.com/python/cpython](https://github.com/python/cpython) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
+| bzip2 (CPython for Android build) | bzip2-1.0.8-3 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
 | libffi (CPython for Android build) | libffi-3.4.4-3 | [sourceware.org/libffi](https://sourceware.org/libffi/) | MIT |
-| SQLite (CPython for Android build) | sqlite-3.45.3-3 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
+| SQLite (CPython for Android build) | sqlite-3.53.4-0 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | xz / liblzma (CPython for Android build) | xz-5.4.6-1 | [tukaani.org/xz](https://tukaani.org/xz/) | 0BSD (liblzma; the xz tools are not built) |
-| OpenSSL (CPython for Android build) | openssl-3.0.15-4 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| OpenSSL (CPython for Android build) | openssl-3.5.10-0 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| Zstandard (CPython for Android build) | zstd-1.6.0-0 | [github.com/facebook/zstd](https://github.com/facebook/zstd) | BSD-3-Clause (or GPL-2.0) |
 | dart-bridge for Android (amd64 image) | 1.12.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
-| python-build-standalone CPython (flet-build's host Python, amd64) | 20261215 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
 
 ### Test runtimes (`Dockerfile.package`)
 
@@ -167,6 +167,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.131 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
@@ -176,6 +177,7 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
+| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
@@ -377,7 +379,6 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | --- | --- | --- | --- |
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
-| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | Ansible | pinned in linux/ansible/requirements.txt | [github.com/ansible-community/ansible-build-data](https://github.com/ansible-community/ansible-build-data) | GPL-3.0-or-later |
 | ansible-lint | pinned in linux/ansible/requirements-lint.txt | [github.com/ansible/ansible-lint](https://github.com/ansible/ansible-lint) | GPL-3.0-or-later |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
@@ -575,6 +576,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
 
+### gersemi — Linux Images
+
+- **Licence:** MPL-2.0
+- **Source:** <https://github.com/BlankSpruce/gersemi>
+- **Revision:** locked in quality/gersemi/uv.lock
+
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 
 - **Licence:** GPL-3.0-or-later
@@ -717,12 +724,6 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://archive.ubuntu.com/ubuntu/>
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
-
-### gersemi — Host Build Infrastructure (runs on the build host)
-
-- **Licence:** MPL-2.0
-- **Source:** <https://github.com/BlankSpruce/gersemi>
-- **Revision:** locked in quality/gersemi/uv.lock
 
 ### Ansible — Host Build Infrastructure (runs on the build host)
 

@@ -1099,7 +1099,7 @@ function Assert-WebRtcLoopbackSmoke {
     } -FailMessage $FailMessage
 }
 
-# A plain vp8enc ! vp8dec passed while VP8 through webrtcsink decoded nothing (BACKLOG CON241).
+# A plain vp8enc ! vp8dec passed while VP8 through webrtcsink decoded nothing (docs/windows-media-failures.md).
 function Assert-Vp8WebRtcSmoke {
     Assert-Test -Name "GStreamer vp8enc with webrtcsink's settings -> RTP -> vp8dec decodes every frame" -Condition {
         Assert-GstVp8RealtimeRoundTrip -GstLaunch (Get-Command gst-launch-1.0 -ErrorAction Stop).Source -Frames 60

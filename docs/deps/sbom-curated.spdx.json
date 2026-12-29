@@ -1119,10 +1119,10 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
     },
     {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
-      "name": "Flet's CPython for Android (amd64 image)",
-      "versionInfo": "3.14.11",
-      "downloadLocation": "https://github.com/flet-dev/python-build",
+      "SPDXID": "SPDXRef-Package-Linux-Images-CPython-for-Android-latest-android-90208101",
+      "name": "CPython for Android (:latest-android)",
+      "versionInfo": "3.15.3",
+      "downloadLocation": "https://github.com/python/cpython",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "PSF-2.0 AND MIT AND Apache-2.0",
@@ -1134,7 +1134,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-bzip2-CPython-for-Android-build-05e99410",
       "name": "bzip2 (CPython for Android build)",
-      "versionInfo": "bzip2-1.0.8-2",
+      "versionInfo": "bzip2-1.0.8-3",
       "downloadLocation": "https://sourceware.org/bzip2/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1160,7 +1160,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-SQLite-CPython-for-Android-build-41211dba",
       "name": "SQLite (CPython for Android build)",
-      "versionInfo": "sqlite-3.45.3-3",
+      "versionInfo": "sqlite-3.53.4-0",
       "downloadLocation": "https://www.sqlite.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1186,7 +1186,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OpenSSL-CPython-for-Android-build-0a861177",
       "name": "OpenSSL (CPython for Android build)",
-      "versionInfo": "openssl-3.0.15-4",
+      "versionInfo": "openssl-3.5.10-0",
       "downloadLocation": "https://www.openssl.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1197,6 +1197,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Zstandard-CPython-for-Android-build-5a8ec4ff",
+      "name": "Zstandard (CPython for Android build)",
+      "versionInfo": "zstd-1.6.0-0",
+      "downloadLocation": "https://github.com/facebook/zstd",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
       "name": "dart-bridge for Android (amd64 image)",
       "versionInfo": "1.12.0",
@@ -1205,19 +1218,6 @@
       "supplier": "NOASSERTION",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
-      "licenseComments": "Obligations: keep-notice, include-text"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5",
-      "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
-      "versionInfo": "20261215",
-      "downloadLocation": "https://github.com/astral-sh/python-build-standalone",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "PSF-2.0",
-      "licenseConcluded": "PSF-2.0",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text"
@@ -1379,6 +1379,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040",
+      "name": "wasm-bindgen",
+      "versionInfo": "0.2.131",
+      "downloadLocation": "https://github.com/wasm-bindgen/wasm-bindgen",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd",
       "name": "cxxbridge (crate cxxbridge-cmd)",
       "versionInfo": "1.0.206",
@@ -1429,6 +1442,19 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-gersemi-925f353b",
+      "name": "gersemi",
+      "versionInfo": "locked in quality/gersemi/uv.lock",
+      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a",
@@ -2848,19 +2874,6 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c",
-      "name": "gersemi",
-      "versionInfo": "locked in quality/gersemi/uv.lock",
-      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "MPL-2.0",
-      "licenseConcluded": "MPL-2.0",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
-    },
-    {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ansible-385b663c",
       "name": "Ansible",
       "versionInfo": "pinned in linux/ansible/requirements.txt",
@@ -3387,7 +3400,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-CPython-for-Android-latest-android-90208101"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -3417,12 +3430,12 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Zstandard-CPython-for-Android-build-5a8ec4ff"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -3487,6 +3500,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd"
     },
     {
@@ -3503,6 +3521,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-mingw-w64-GCC-gcc-mingw-w64-x86-64-amd64-6dbd005b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-gersemi-925f353b"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -4048,11 +4071,6 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
