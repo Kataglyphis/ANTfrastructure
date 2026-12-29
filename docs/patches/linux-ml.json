@@ -672,17 +672,17 @@
   "class": "workaround",
   "importance": "the first configure links an empty libbacktrace target",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25526",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "another author's PR"
+   "note": "another author's PR; merged, in no release yet"
   },
-  "retired_by": "IREE_VERSION at a release adding libbacktrace first",
-  "next": "drop the second configure once it merges",
+  "retired_by": "IREE_VERSION at the first release with #25526",
+  "next": "at a release with #25526, drop the second configure",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]

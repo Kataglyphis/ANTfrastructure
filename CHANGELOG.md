@@ -96,7 +96,7 @@
 
 ## 2026-12-29 — The patch register follows upstream
 
-- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- Merged: iree#25575 (WN25) and iree#25526 (87). Both patches stay until a release contains the fix.
 - llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
   Not yet run on a K3.
 - NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.
