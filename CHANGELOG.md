@@ -56,6 +56,11 @@
 - `Host.RustDesk.Tests.ps1` defines its helpers in `BeforeAll`. A new `BeforeEach` had made it a Pester suite, where helpers at
   the top of the file do not exist, so 7 tests failed in the nightly run.
 
+## 2026-12-29 — A release candidate can keep its docs site (CON377)
+
+- `build-docs.yml` takes `retention-days`, 7 by default. OmniAccelerANT's candidate keeps the site with its demo until `main`
+  puts it online. Before, that site waited for a web lane that no longer runs on `main`, and would have stayed old.
+
 ## 2026-12-28 — MLIR no longer needs the complex-number define
 
 - WN56 is gone. IREE v3.15.0's MLIR uses its own `mlir::Complex`, so `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` silenced nothing.

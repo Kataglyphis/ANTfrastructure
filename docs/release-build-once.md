@@ -17,9 +17,12 @@ files in a few minutes and builds nothing.
 - When GitHub cannot be read, the run fails. Rerun it.
 - A script that is stricter on `main`, for example about a signing certificate, has to be as strict in a candidate.
 - `main` skips the lanes, and with them whatever they publish. A lane that calls `build-docs.yml` sets
-  `publish-on-dispatch: true`, so the candidate publishes the docs site. A lane that deploys a website keeps the built
-  site as an upload, and a job of its own deploys it from `main`, as in
-  [jotrockenmitlocken](https://github.com/Kataglyphis/jotrockenmitlocken/blob/develop/.github/workflows/release.yml).
+  `publish-on-dispatch: true`, so the candidate publishes the docs site.
+- A site that may go online only with the release is kept as an upload, and a job of its own deploys it from `main`:
+  [jotrockenmitlocken](https://github.com/Kataglyphis/jotrockenmitlocken/blob/develop/.github/workflows/release.yml) and
+  [OmniAccelerANT](https://github.com/Kataglyphis/OmniAccelerANT/blob/develop/.github/workflows/release.yml) do so. With
+  `build-docs.yml`, pass `retention-days`, or the site is gone after a week.
+- A job that depends on a lane by name, such as `await-green-jobs`, never finds it on `main` after a candidate.
 
 ## Opt in
 

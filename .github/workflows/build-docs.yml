@@ -113,6 +113,10 @@ on:
           lands: a cut-off upload saves no sync state, so the next run starts over.
         type: number
         default: 30
+      retention-days:
+        description: How long the checked site's upload is kept; a release candidate's waits for main.
+        type: number
+        default: 7
       server-dir:
         description: >-
           Remote directory. Empty is the FTP account's login directory, which is every family
@@ -244,7 +248,7 @@ jobs:
           path: ${{ steps.plan.outputs.site-dir }}
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ inputs.retention-days }}
 
   # The lanes run beside this workflow, so without this gate a red commit's site still goes live.
   await-green:
