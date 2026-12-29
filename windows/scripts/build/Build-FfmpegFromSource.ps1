@@ -351,21 +351,19 @@ function Get-FfmpegVideoAccelPlan {
     if ($ffNvencOnLane) {
         Write-Host 'FFmpeg: enabling NVENC/NVDEC/CUVID via nv-codec-headers (header-only; the driver is loaded at run time)'
         # PREFIX is a forward-slash Windows path, not MSYS, so ffnvcodec.pc emits cflags cl.exe consumes directly.
-        $nvHdrRef       = if ($env:NV_CODEC_HEADERS_REF) { $env:NV_CODEC_HEADERS_REF } else { 'n13.1.15.0' }
+        $nvHdrCommit    = if ($env:NV_CODEC_HEADERS_COMMIT) { $env:NV_CODEC_HEADERS_COMMIT } else { '0a6fba9a2820628b8103464f4c8753ee05838baa' }
         $nvHdrSrc       = 'C:\temp\nv-codec-headers'
         $nvHdrPrefix    = 'C:\temp\nv-codec-headers-install'
         $nvHdrPrefixFwd = $nvHdrPrefix -replace '\\', '/'
-        if (Test-Path $nvHdrSrc)    { Remove-Item $nvHdrSrc -Recurse -Force }
         if (Test-Path $nvHdrPrefix) { Remove-Item $nvHdrPrefix -Recurse -Force }
-        # Shielded: git's "Cloning into..." stderr is terminating under PS 5.1 EAP=Stop, even with 2>&1.
-        [void](Invoke-ShieldedNative -Label 'nv-codec-headers clone' -CommandLine "git clone --branch $nvHdrRef --depth 1 https://github.com/FFmpeg/nv-codec-headers.git `"$nvHdrSrc`"")
+        [void](Invoke-GitClone -RepoUrl 'https://github.com/FFmpeg/nv-codec-headers.git' -Tag $nvHdrCommit -SourceDir $nvHdrSrc)
         $nvHdrSrcCyg = ConvertTo-MsysPath $nvHdrSrc
         [void](Invoke-ShieldedNative -Label 'nv-codec-headers make install' -CommandLine "`"$bashExe`" -c `"cd $nvHdrSrcCyg && make install PREFIX=$nvHdrPrefixFwd`"")
         $nvPc = Join-Path $nvHdrPrefix 'lib\pkgconfig\ffnvcodec.pc'
         if (Test-Path $nvPc) {
             Add-FfmpegPkgConfigDir -Dir (Join-Path $nvHdrPrefix 'lib\pkgconfig')
             $nvencFlags = @('--enable-ffnvcodec', '--enable-nvenc', '--enable-nvdec', '--enable-cuvid')
-            Write-Host "ffnvcodec $nvHdrRef installed -> $nvPc"
+            Write-Host "ffnvcodec $nvHdrCommit installed -> $nvPc"
         } else {
             Write-Warning 'nv-codec-headers install produced no ffnvcodec.pc -- FFmpeg will build without NVIDIA video accel.'
         }

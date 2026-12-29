@@ -111,4 +111,17 @@ clone_local_commit() (
 )
 t_assert_ok clone_local_commit
 
+t_case "FFmpeg's NVIDIA headers come by the pinned commit, from the mirror when the first host fails"
+nv_block="$(sed -n '/^if \[ "${ENABLE_NVIDIA:-false}" = "true" \]; then$/,/^fi$/p' "${TESTS_DIR}/../03-media/build/ffmpeg/install-deps.sh")"
+nv_headers() (
+  cd "${w}" || return 1
+  clone_pinned_repository() { printf '%s %s\n' "$1" "$3" >> "${w}/nv-calls"; if [ "${1#*videolan}" != "$1" ]; then return 1; fi; mkdir -p "$2"; }
+  make() { :; }
+  export ENABLE_NVIDIA=true NV_CODEC_HEADERS_COMMIT="$1"
+  eval "${nv_block//\/tmp\/nv-codec-headers/${w}\/nv}"
+)
+t_assert_ok nv_headers abc123
+t_assert_eq "https://git.videolan.org/git/ffmpeg/nv-codec-headers.git abc123
+https://github.com/FFmpeg/nv-codec-headers.git abc123" "$(cat "${w}/nv-calls")"
+
 t_summary

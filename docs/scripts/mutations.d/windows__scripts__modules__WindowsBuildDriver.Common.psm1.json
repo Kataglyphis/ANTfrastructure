@@ -18,8 +18,8 @@
  {
   "id": "windows-lane.ort-source-merge-scope",
   "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
-  "find": "'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'",
-  "replace": "'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES'",
+  "find": "'NV_CODEC_HEADERS_COMMIT', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'",
+  "replace": "'NV_CODEC_HEADERS_COMMIT', 'CUDA_ARCHITECTURES'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
   "why": "A core compile-only source pin must not pollute the merge cache key."
  },

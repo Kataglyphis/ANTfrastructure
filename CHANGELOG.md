@@ -28,6 +28,11 @@
 - `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
   with ANThology's words. AccelerANTgine's browser demo reads them.
 
+## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
+
+- Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
+  `bump_versions.py` moves the commit with the tag.
+
 ## 2026-12-26 — Build folders inside a checkout may be deleted
 
 - The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
