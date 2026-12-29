@@ -34,7 +34,7 @@ Each is small and open upstream:
 2. GStreamer 5, 22, 52, 146 and 147.
 3. libcamera 4.
 4. GCC 1: reply on its `gcc-patches@` thread.
-5. LLVM 163: the [draft](../linux/upstream/lldb-ctf-zlib/PR.md) is ready; the owner writes the text.
+5. LLVM 163: [llvm#257028](https://github.com/llvm/llvm-project/pull/257028) is a draft; the owner writes its description.
 6. sccache 33: coordinate one lost-S3-write issue with Windows WH11.
 
 Before filing, run [the checklist](patch-register.md#before-filing-anything). Upstream fixed

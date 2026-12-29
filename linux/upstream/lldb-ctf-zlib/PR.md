@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Target | `llvm/llvm-project` `main`, a GitHub pull request |
+| Target | `llvm/llvm-project` `main`; filed, see [the index](../README.md) |
 | Base | `9db3dfde0781`, 2026-12-28 |
 | Patch | [`0001-lldb-ctf-zlib.patch`](0001-lldb-ctf-zlib.patch), a plain diff |
 | Gates | the owner writes the commit message and the description, and says that a tool helped |

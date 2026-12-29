@@ -993,7 +993,7 @@
   "id": "WM43",
   "group": "windows-ffmpeg",
   "lane": "windows",
-  "repo": "multicoreware/x265_git",
+  "repo": "Multicorewareinc/x265",
   "change": "`CL=/w` silences x265's `-Wall`",
   "paths": [
    "windows/scripts/build/Build-FfmpegCodecs.ps1::$env:CL = '/w'"
@@ -1014,7 +1014,7 @@
   "id": "WM44",
   "group": "windows-ffmpeg",
   "lane": "windows",
-  "repo": "multicoreware/x265_git",
+  "repo": "Multicorewareinc/x265",
   "change": "`x265.pc` gains `-ladvapi32`",
   "paths": [
    "windows/scripts/build/Build-FfmpegCodecs.ps1::Add-CodecPcSystemLib -Pc (Join-Path $libDir 'pkgconfig\\x265.pc') -Name 'advapi32'"
@@ -1022,11 +1022,17 @@
   "class": "workaround",
   "importance": "FFmpeg's link test misses `RegOpenKeyExA`",
   "status": {
-   "state": "draft-ready",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "Multicorewareinc/x265#1102",
+     "upstream": "draft"
+    }
+   ],
+   "note": "x265 merges only after the author signs its contributor agreement"
   },
   "retired_by": "X265_VERSION at the first release with the fix",
-  "next": "the owner files the Bitbucket pull request",
+  "next": "the owner signs the x265 contributor agreement and marks #1102 ready for review",
   "evidence": [
    "docs/upstream-windows-media-ffmpeg.md#wm44"
   ]
