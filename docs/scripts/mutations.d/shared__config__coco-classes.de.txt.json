@@ -1,0 +1,10 @@
+[
+ {
+  "id": "shared-assets.coco-classes-de-order",
+  "target": "shared/config/coco-classes.de.txt",
+  "find": "Föhn\nZahnbürste\n",
+  "replace": "Zahnbürste\n",
+  "test": "bash linux/scripts/tests/test-coco-classes.sh",
+  "why": "a dropped line gives every later class the name of its neighbour on the German page"
+ }
+]
