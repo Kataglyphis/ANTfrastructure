@@ -325,6 +325,7 @@ COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts
 COPY --chmod=755 linux/scripts/06-packaging/intel-npu-driver.sh /opt/scripts/packaging/intel-npu-driver.sh
 COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh linux/scripts/06-packaging/media-payloads.sh /opt/scripts/packaging/
 COPY --chmod=755 linux/scripts/06-packaging/setup-vulkan-symlinks.sh /opt/scripts/packaging/setup-vulkan-symlinks.sh
+COPY --chmod=755 linux/scripts/06-packaging/ort-select.sh /opt/scripts/packaging/ort-select.sh
 COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/smoke-common.sh
 COPY --chmod=755 linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/smoke-media.sh
 COPY --chmod=755 linux/scripts/06-packaging/smoke-cross-all-arches.sh /opt/scripts/packaging/smoke-cross-all-arches.sh

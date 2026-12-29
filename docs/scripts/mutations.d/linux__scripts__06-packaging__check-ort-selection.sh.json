@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.ort-selection-one-core",
+  "target": "linux/scripts/06-packaging/check-ort-selection.sh",
+  "find": "\"\"|*$'\\n'*) echo",
+  "replace": "\"\") echo",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "a second ONNX Runtime in one process would pass"
+ },
+ {
+  "id": "packaging.ort-selection-foreign-core",
+  "target": "linux/scripts/06-packaging/check-ort-selection.sh",
+  "find": "    \"${lib}\"/*) ;;\n",
+  "replace": "    /*) ;;\n",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "another tree's ONNX Runtime would pass as the chain's"
+ },
+ {
+  "id": "packaging.ort-selection-provider-loaded",
+  "target": "linux/scripts/06-packaging/check-ort-selection.sh",
+  "find": "if [ \"${ep}\" != - ] && ",
+  "replace": "if false && ",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "a provider that never loaded would pass"
+ },
+ {
+  "id": "packaging.ort-selection-absent-refused",
+  "target": "linux/scripts/06-packaging/check-ort-selection.sh",
+  "find": "*\"'$2' needs \"*) echo",
+  "replace": "*) echo",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "a silent acceptance of a missing provider would pass"
+ }
+]

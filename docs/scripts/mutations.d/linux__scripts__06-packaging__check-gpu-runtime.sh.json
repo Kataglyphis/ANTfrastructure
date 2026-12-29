@@ -270,5 +270,13 @@
   "replace": "if true; then",
   "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
   "why": "a hipconfig from a pip SDK on PATH builds against another ROCm"
+ },
+ {
+  "id": "packaging.ort-selection-runs",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "ort_selection_verdict \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "a defined but uncalled check asserts nothing"
  }
 ]

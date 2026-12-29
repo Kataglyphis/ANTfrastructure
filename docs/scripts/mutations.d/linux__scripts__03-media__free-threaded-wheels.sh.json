@@ -110,5 +110,13 @@
   "replace": "    *) printf 'unknown\\n'; return 0 ;;\n  esac\n  row=\"${row#*|}\"\n",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
   "why": "a missing table read as unknown would let a cross store record no verdicts and pass"
+ },
+ {
+  "id": "wheels.ft-named-sysroot-only",
+  "target": "linux/scripts/03-media/free-threaded-wheels.sh",
+  "find": "|| roots=(\"${FT_QEMU_SYSROOT}\")",
+  "replace": "|| :",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "a sysroot named by the caller would be ignored, and the host's own loader would prove the twin"
  }
 ]

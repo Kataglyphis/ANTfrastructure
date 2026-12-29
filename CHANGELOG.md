@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — VP8 on Windows is done (CON241)
+
+- The packet-loss lab ran on the patched Windows image: 277 to 289 of 300 frames at 2 % loss and 260 to 264 at 10 %, in 12 runs without an error. The C depayloader reaches the same range.
+  The published chain's smoke log passes the VP8 loopback and holds no `ERROR:` line. The failure page now names the cause.
+
 ## 2026-12-27 — A full C: no longer damages the WSL disk unnoticed
 
 - Linux and Windows chains start only with 100 GB free on C:, and `run-in-ci-image.sh` only with 50 GB. A build had filled the
@@ -32,6 +37,8 @@
   of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
 - `Repair-WslDisk.ps1 -Maintain` does everything that is due in one go: block table, `e2fsck -p` on a file system that recorded
   errors, the room of freed blocks that `fstrim` leaves in the disk file, and the piece list.
+
+
 
 ## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
 
@@ -95,6 +102,32 @@
 - The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
+
+## 2026-12-29 — A consumer chooses the GPU ONNX Runtime by name (CON196)
+
+- Every image now ships `/opt/scripts/packaging/ort-select.sh cpu|cuda|migraphx`. It points the build and the loader at
+  that provider's ONNX Runtime, and stops with the missing file's name if the image lacks it.
+- The wrapper smoke links a program for each provider in every image. It must load the chosen ONNX Runtime alone.
+
+## 2026-12-29 — An Android app can link LiteRT from the image
+
+- `/opt/android/litert` held four command-line tools and nothing to link (CON366). It now also has `lib/libLiteRt.so` and
+  the C API's headers. The add-on's smoke test compiles and links a program against them.
+- `:latest-android` no longer carries the GStreamer, LiteRT, ONNX Runtime and OpenCV build scripts (CON365). They could
+  not start there, because the files they load first were missing, and no consumer used them.
+
+## 2026-12-29 — `/workspace` ships empty
+
+- The published image held an empty `hailort.log` in `/workspace`. The Hailo step now turns that log off, and the build fails
+  if any step leaves a file there.
+- `FT_QEMU_SYSROOT` is the only place searched when it is set. Three suites that assumed a runner now pass in the image too.
+
+## 2026-12-29 — LiteRT no longer writes past cpuinfo's L2 list (CON364)
+
+- LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake
+  module patch that source, for the Linux libraries, the wheel and Android (record 170). The images get it with their next build.
+- Both cpuinfo patches also take the merged cpuinfo#414: two texts of `/proc/cpuinfo` end inside their buffers (CON367).
+- Ubuntu Ports has riscv64's `libgcc-s1` `16-20260322-1ubuntu1.1` now, so the arm64 chain no longer waits for it.
 
 ## 2026-12-29 — A red baseline names its failure
 

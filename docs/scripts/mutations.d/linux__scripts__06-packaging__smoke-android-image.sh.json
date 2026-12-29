@@ -48,6 +48,22 @@
   "why": "one sample per machine would let a wrong object hide behind a Python tree"
  },
  {
+  "id": "packaging.android-litert-links",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "-lLiteRt -o /dev/null",
+  "replace": "-lLiteRt -o /dev/null || true",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "a tree without the library would pass the smoke test"
+ },
+ {
+  "id": "packaging.android-litert-row-runs",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "\"an app compiles and links LiteRT from the shipped tree\" android_litert_links",
+  "replace": "\"an app compiles and links LiteRT from the shipped tree\" true",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "a defined but uncalled check asserts nothing"
+ },
+ {
   "id": "packaging.android-python-is-the-images-minor",
   "target": "linux/scripts/06-packaging/smoke-android-image.sh",
   "find": "test -s \"${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython$1.so\"",

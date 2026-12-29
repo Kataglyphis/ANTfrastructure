@@ -461,6 +461,14 @@ t_assert_contains "${_hailo_run}" 'HAILO_NESTED_CACHE="${HAILO_NESTED_CACHE}"'
 t_assert_contains "${_hailo_run}" 'HAILO_PYHAILORT_IPO="${HAILO_PYHAILORT_IPO}"'
 t_assert_eq 0 "$(printf '%s\n' "${_torch_stage}" | grep -c 'HAILO_')" "the torch stage never sees them, so its venv RUN keeps its key"
 
+t_case "the image ships an empty working directory: HailoRT writes no log there, and any leftover fails the build"
+t_assert_contains "${_hailo_run%%build-hailort.sh*}" 'export HAILORT_LOGGER_PATH=NONE;'
+_empty_check="$(sed -n 's/^ *\(\[ -z "$(ls -A ${WORKDIR})" \] .*exit 1; }\); \\$/\1/p' "${TORCH}")"
+mkdir "${_SB_ROOT}/shipped"
+t_assert_eq 0 "$(WORKDIR="${_SB_ROOT}/shipped" t_rc bash -c "${_empty_check}")"
+: > "${_SB_ROOT}/shipped/hailort.log"
+t_assert_eq 1 "$(WORKDIR="${_SB_ROOT}/shipped" t_rc bash -c "${_empty_check}")"
+
 t_case "the orchestrators: forwarded like a pin when set, checked before the first stage"
 _hailo_args() {  # how many build args a stage gets, then the HAILO_* ones
   t_stage_build_args "$(cd "${SCRIPTS}/../.." && pwd)" arm64 \

@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    Thin wrapper: VP8 RTP loss lab, Rust rtpvp8depay2 against the C rtpvp8depay, on the image under test (BACKLOG CON241).
+    Thin wrapper: VP8 RTP loss lab, Rust rtpvp8depay2 against the C rtpvp8depay, on the image under test.
     Machinery lives in Invoke-DiagnosticProbe.ps1 — edit THERE.
 #>
 [CmdletBinding()]

@@ -299,18 +299,19 @@ _ft_prove_verdict() {
 
 # <arch>: the root under which qemu-user finds the target's dynamic loader (the multiarch / or the cross sysroot).
 _ft_qemu_sysroot() {
-  local machine root loader
+  local machine root loader roots
   machine="$(_ft_machine "$1")" || return 1
   case "${machine}" in
     aarch64) loader=ld-linux-aarch64.so.1 ;;
     riscv64) loader=ld-linux-riscv64-lp64d.so.1 ;;
     *) loader=ld-linux-x86-64.so.2 ;;
   esac
-  for root in "${FT_QEMU_SYSROOT:-}" "/usr/${machine}-linux-gnu" /; do
-    [ -n "${root}" ] || continue
+  roots=("/usr/${machine}-linux-gnu" /)
+  [ -z "${FT_QEMU_SYSROOT:-}" ] || roots=("${FT_QEMU_SYSROOT}")
+  for root in "${roots[@]}"; do
     if [ -e "${root%/}/lib/${loader}" ]; then printf '%s\n' "${root}"; return 0; fi
   done
-  printf 'free-threaded: no %s under /usr/%s-linux-gnu/lib or /lib for qemu-user\n' "${loader}" "${machine}" >&2
+  printf 'free-threaded: no %s in lib under %s for qemu-user\n' "${loader}" "${roots[*]}" >&2
   return 1
 }
 

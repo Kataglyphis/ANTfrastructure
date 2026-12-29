@@ -52,10 +52,18 @@ RT_SMOKE="${TESTS_DIR}/../06-packaging/smoke-runtime-image.sh"
 _RT_SANDBOX="$(mktemp -d)"
 trap 'rm -rf "${_RT_SANDBOX}"' EXIT
 sed '$d' "${RT_SMOKE}" > "${_RT_SANDBOX}/rt.sh"
-_RT_DEPS="$(sed -n 's|^source "${_SCRIPT_DIR}/\([^"]*\)"$|\1|p' "${RT_SMOKE}")"
-for _dep in ${_RT_DEPS}; do
-  cp "${TESTS_DIR}/../06-packaging/${_dep}" "${_RT_SANDBOX}/"
-done
+_rt_siblings() { sed -n 's/^source "${\(_SCRIPT_DIR\|BASH_SOURCE\[0\]%\/\*\)}\/\([^"]*\)"$/\2/p' "$1"; }
+# A sibling may source one of its own.
+_rt_copy() {
+  local dep
+  for dep in $(_rt_siblings "$1"); do
+    [ ! -e "${_RT_SANDBOX}/${dep}" ] || continue
+    cp "${TESTS_DIR}/../06-packaging/${dep}" "${_RT_SANDBOX}/"
+    _rt_copy "${_RT_SANDBOX}/${dep}"
+  done
+}
+_RT_DEPS="$(_rt_siblings "${RT_SMOKE}")"
+_rt_copy "${RT_SMOKE}"
 _rt_table() {
   bash -c "source '${_RT_SANDBOX}/rt.sh' >/dev/null 2>&1; $1"
 }
@@ -64,6 +72,7 @@ t_case "the sandbox loads: rt.sh and every sibling it sources"
 # rt.sh runs under set -e, so one missing sibling empties every case below.
 t_assert_contains "${_RT_DEPS}" "smoke-common.sh" "the source-line scan found the siblings"
 t_assert_eq "loaded" "$(_rt_table 'echo loaded')" "the sandboxed script must source cleanly"
+t_assert_rc 0 test -s "${_RT_SANDBOX}/check-ort-selection.sh"
 
 t_case "the sandbox trick still holds: main() is invoked on the LAST line"
 # With a trailer after it, `sed '$d'` would leave main() to run in every case.
