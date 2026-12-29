@@ -34,6 +34,12 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — `/workspace` ships empty
+
+- The published image held an empty `hailort.log` in `/workspace`. The Hailo step now turns that log off, and the build fails
+  if any step leaves a file there.
+- `FT_QEMU_SYSROOT` is the only place searched when it is set. Three suites that assumed a runner now pass in the image too.
+
 ## 2026-12-29 — LiteRT no longer writes past cpuinfo's L2 list (CON364)
 
 - LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake

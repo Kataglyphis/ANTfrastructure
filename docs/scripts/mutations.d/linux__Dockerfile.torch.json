@@ -270,5 +270,21 @@
   "replace": "\n",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "GNU make puts an exported TARGET_ARCH into its own compile rule, so every consumer Makefile that uses the rule stops"
+ },
+ {
+  "id": "hailo.no-log-in-workspace",
+  "target": "linux/Dockerfile.torch",
+  "find": "    export HAILORT_LOGGER_PATH=NONE; \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "HailoRT writes hailort.log into the working directory, so every copied checkout would hold one"
+ },
+ {
+  "id": "image.workspace-ships-empty",
+  "target": "linux/Dockerfile.torch",
+  "find": "(ls -A ${WORKDIR})\" >&2; exit 1; }",
+  "replace": "(ls -A ${WORKDIR})\" >&2; }",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a file that a build step leaves in the working directory would reach every consumer unnoticed"
  }
 ]
