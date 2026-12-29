@@ -11,7 +11,7 @@ t_needs "a POSIX Python that can read the fixture paths" t_posix_python
 _real="$(_audit_expr "bump_coverage.audit_coverage()")"
 t_assert_contains "${_real}" "rc 0" "every committed pin has a class and no table row is stale"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e '^DRIFT (' || true)" "no pin is hand-moved while its owner one call moves: the Flet and Playwright pins are sweep rows"
-for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
+for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
   t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, a sweep row, is no drift"
 done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"
@@ -23,9 +23,9 @@ _audit_rows "the ORT source commits, the Dawn tag and the oneDNN tag are sweep r
   "the two commits and the tag are safe rows, the SHA256 rides along with the tag"
 
 _audit_rows "the Flet and Playwright pins are sweep rows: the build date and the Firefox revision own their extras (CON305)" \
-  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_VERSION', 'FLET_DART_BRIDGE_VERSION', 'FLET_HOST_PYTHON_BUILD_DATE', 'FLET_PYTHON_ANDROID_ARM64_V8A_SHA256', 'FLET_DART_BRIDGE_X86_64_SHA256', 'FLET_HOST_PYTHON_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
-  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
-  "the build date is a row, its Python, bridge, host and digests are its extras; the template digest stays a checksum"
+  "'FLET_PYTHON_BUILD_DATE', 'FLET_PYTHON_BUILD_SOURCE_SHA256', 'FLET_DART_BRIDGE_VERSION', 'FLET_DART_BRIDGE_SOURCE_SHA256', 'FLET_BUILD_TEMPLATE_SHA256', 'PLAYWRIGHT_FIREFOX_REVISION', 'PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256'" \
+  "[('bump', ''), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('bump extra', 'with FLET_PYTHON_BUILD_DATE'), ('checksum', ''), ('bump', ''), ('bump extra', 'with PLAYWRIGHT_FIREFOX_REVISION')]" \
+  "the build date is a row, its sources and the bridge are its extras; the template digest stays a checksum"
 
 t_case "the ESP32 pins: each digest is a bump extra of its espup or espflash version; ESP-IDF and ESP-WHO are hand pins"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python

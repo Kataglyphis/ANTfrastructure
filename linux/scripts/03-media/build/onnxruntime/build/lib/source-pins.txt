@@ -1,5 +1,5 @@
 # name|tag|commit|fallback repositories; see docs/onnxruntime-single-source.md § Source pins and fork fallback
 onnxruntime|v1.32.0|fab30a46491a40f5e4c968b80e8a59acbbb91b53|https://github.com/Kataglyphis/onnxruntime.git https://github.com/ROCm/onnxruntime.git https://github.com/intel/onnxruntime.git
 onnxruntime-genai|v0.20.0|68745efd083d0cb03b94e7c3f175a918abf428f6|https://github.com/Kataglyphis/onnxruntime-genai.git https://github.com/Liquid4All/onnxruntime-genai.git
-onnxruntime-extensions|-|e2e119c08b4379d038bcb5c75d9111328a9b86c1|https://github.com/Kataglyphis/onnxruntime-extensions.git https://github.com/Liquid4All/onnxruntime-extensions.git
+onnxruntime-extensions|-|ff54fe1746ae8ce29f5f1ff3fe94cce9d452d88e|https://github.com/Kataglyphis/onnxruntime-extensions.git https://github.com/Liquid4All/onnxruntime-extensions.git
 llguidance|-|94fa39128ef184ffeda33845f6d333f332a34b4d|https://github.com/guidance-ai/llguidance.git

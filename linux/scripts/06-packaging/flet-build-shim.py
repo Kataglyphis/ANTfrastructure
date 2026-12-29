@@ -26,10 +26,11 @@ def apply(config: dict[str, str]) -> None:
     if wheels and os.path.isdir(wheels):
         # serious_python's pip finds the warm build's Android wheels here when PyPI is out of reach.
         os.environ.setdefault("PIP_FIND_LINKS", wheels)
-    for name, folder in (("SERIOUS_PYTHON_BUILD_DIST", "python_dist"), ("SERIOUS_PYTHON_DART_BRIDGE_DIST", "bridge_dist")):
-        # serious_python revalidates its downloads on every build; with these it takes the seeded files instead.
-        if os.path.isdir(config.get(folder, "")):
-            os.environ.setdefault(name, config[folder])
+    # Our own Python for Android, its manifest row, and the Python that packs the app: Flet publishes none for this version.
+    for name, key in (("SERIOUS_PYTHON_BUILD_DIST", "python_dist"), ("SERIOUS_PYTHON_DART_BRIDGE_DIST", "bridge_dist"),
+                      ("FLET_PYTHON_BUILD_MANIFEST", "python_manifest"), ("SERIOUS_PYTHON_HOST_PYTHON", "host_python")):
+        if os.path.exists(config.get(key, "")):
+            os.environ.setdefault(name, config[key])
 
 
 _run = build_base.BaseBuildCommand.run
@@ -37,8 +38,9 @@ _run = build_base.BaseBuildCommand.run
 
 def offline_first_run(self: Any, args: list[Any], cwd: Any, env: dict[str, str] | None = None,
                       capture_output: bool = True) -> Any:
-    """`dart run` resolves the shell's packages online; a cache-only resolve first makes a warm cache enough."""
-    if len(args) > 3 and str(args[1]) == "run" and "serious_python:main" in map(str, args):
+    """`dart run` and `flutter build` resolve the shell's packages online; a cache-only resolve first makes a warm cache enough."""
+    command = [str(arg) for arg in args]
+    if "serious_python:main" in command or command[:2] == [str(self.flutter_exe), "build"]:
         _run(self, [self.flutter_exe, "pub", "get", "--offline"], cwd, env, capture_output)
     return _run(self, args, cwd, env, capture_output)
 

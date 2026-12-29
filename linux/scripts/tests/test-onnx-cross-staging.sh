@@ -31,6 +31,8 @@ source "$work/genai.sh"
 genai_fix_run_paths() { printf '%s\n' "$1" >> "$work/genai-fixed"; }
 # test-genai-artifact-gate.sh proves the licence install; here the staged lib dir is the subject.
 genai_install_licenses() { :; }
+# test-ort-run-path.sh proves the wheel's own licence texts.
+genai_finish_wheels() { :; }
 export CROSS_TARGET_TRIPLET GENAI_CROSS_BUILD GENAI_CONFIG STRIP MEDIA_STRIP GENAI_SRC_DIR
 CROSS_TARGET_PROCESSOR='target processor'; CC='/compiler path/cc'; CXX='/compiler path/cxx'
 CROSS_TARGET_TRIPLET=fixture-linux-gnu; CROSS_RUST_TARGET=fixture-rust; HOST_PYTHON='/host python'
