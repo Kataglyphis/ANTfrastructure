@@ -55,8 +55,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | What `:latest` promises a consumer; running checks locally first | [`consumer-image-contract.md`](consumer-image-contract.md) |
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
-| A GPU package from the build to the release: the variants, the names, the clean host, the check on your own machine, the promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
-| Checking finished Linux GPU packages: the image, the whole candidate, your layout, which ONNX Runtime loads, the handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
+| A GPU package from build to release: variants, names, clean host, the check on your own machine, promotion | [`gpu-hand-receipts.md`](gpu-hand-receipts.md) |
+| Checking finished Linux GPU packages: the image, the whole candidate, your layout, the ONNX Runtime it loads, handover | [`linux-gpu-package-checks.md`](linux-gpu-package-checks.md) |
 | Building a Windows MSI: the hub's one WiX source, its facts, your additions, upgrades | [`msi-packages.md`](msi-packages.md) |
 | GStreamer plugins and the VC++ runtime in a Windows package | [`windows-package-runtime.md`](windows-package-runtime.md) |
 | Checking a finished Windows installer: install, start, remove | [`windows-installed-package-check.md`](windows-installed-package-check.md) |
@@ -87,6 +87,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Hailo in the image chain | [`hailo-support.md`](hailo-support.md) |
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
 | `:latest-gates`, the T0 and T1 gate image | [`gates-image.md`](gates-image.md) |
+| `wasm-bindgen` in `:latest` | [`image-wasm-bindgen.md`](image-wasm-bindgen.md) |
 | `:latest-esp` and the other feature add-ons | [`addon-images.md`](addon-images.md) |
 | Android SDK, NDK and CMake versions in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |
 | Why a built component can vanish before `:latest` | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
