@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 import yaml
+from ansible_prerequisite import PLAYBOOK, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 ANSIBLE = ROOT / "linux/ansible"
-PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 # Ansible resolves every module of an included file, also of tasks it then skips.
 MODULES = (
     "win_ping", "win_shell", "win_copy", "win_reboot", "win_service", "win_reg_stat",
@@ -67,7 +66,7 @@ class PcWiringTests(unittest.TestCase):
         self.assertIn("'Update my PCs|playbooks/update-pcs.yml|'\n", setup)
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+@needs_ansible
 class PcRunTests(unittest.TestCase):
     def run_playbook(self, name: str, *, off: str = "", signed_in: str = "0", full: str = "") -> tuple[int, list[str], str]:
         with tempfile.TemporaryDirectory(prefix="pc-updates-") as temporary:

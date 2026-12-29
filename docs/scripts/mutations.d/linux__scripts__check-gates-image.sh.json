@@ -14,5 +14,13 @@
   "replace": "T1_SKIP=\"mutations,script-tests,cmake-presets,powershell-lint,shellcheck\"",
   "test": "bash linux/scripts/tests/test-gates-image.sh",
   "why": "Only the T2 slugs may be skipped; every other gate must run in the image."
+ },
+ {
+  "id": "packaging.gates-check-ansible",
+  "target": "linux/scripts/check-gates-image.sh",
+  "find": "bash linux/ansible/scripts/check-playbooks.sh\n",
+  "replace": "true\n",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Preflight reads the playbooks as text; only this run proves the image's Ansible."
  }
 ]

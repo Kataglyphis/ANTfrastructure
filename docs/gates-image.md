@@ -16,6 +16,10 @@ those gates call, so a gate job pulls one small image and downloads nothing else
   `pytest`, PyYAML, markdown-it-py, Sphinx and Playwright's Python package (no browser). Its
   `python3` is the slim CPython.
 - The gersemi venv from `quality/gersemi`.
+- Ansible and ansible-lint in their own venv at `/opt/gates/ansible`, from `linux/ansible/requirements.lock`: the full
+  `ansible` package with its collections, as on the fleet's control node. `ANSIBLE_PLAYBOOK` names its
+  `ansible-playbook`, so a suite over real playbooks fails where that is missing and never skips. Both are
+  GPL-3.0-or-later and run as separate programs. No other image carries them.
 - `jq` from the distro.
 - A uv cache at `/opt/gates/uv-cache` (`UV_CACHE_DIR`) that holds every wheel of `quality/uv.lock`,
   so `lint-python-types.sh`'s locked `uv sync` runs offline.
@@ -34,14 +38,25 @@ bare runner.
    calls the gates' own bootstraps: `lint_tool_ensure` for the three release binaries,
    `lint-secrets.sh` for gitleaks, `uv sync --locked` for both venvs, and one `uvx` run of ruff
    and ty at their pins, which `lint-python-types.sh` calls through `uvx`. A tool therefore comes in
-   at the same pin and through the same checksum as on a host.
+   at the same pin and through the same checksum as on a host. Ansible comes from its
+   [lock](#the-ansible-lock) with `--require-hashes`, past the uv cache, because no gate installs it again.
 2. The `gates-smoke` target must pass before the `gates` target is tagged.
 3. The builder then runs `check-gates-image.sh` on the tagged image ([below](#the-in-image-gate-run)).
 
 The wheels are hardlinked from the uv cache in the same layer, so the venv costs no second copy.
 
-A bump of a lint pin in `tool-pins.env`, of `quality/uv.lock` or of `quality/gersemi/uv.lock`
-needs a new `:latest-gates`. `:latest` does not have to move for it.
+A bump of a lint pin in `tool-pins.env`, of `quality/uv.lock`, of `quality/gersemi/uv.lock` or of
+`linux/ansible/requirements.lock` needs a new `:latest-gates`. `:latest` does not have to move for it.
+
+### The Ansible lock
+
+`linux/ansible/requirements.lock` pins every package behind `requirements.txt` and `requirements-lint.txt` there with its
+hash. A version is written by hand only in those two files, and the control node still installs `requirements.txt`.
+Renovate moves pin and lock together, three days after a release. By hand, change the pin and run the command in the
+lock's second line in `linux/ansible`.
+
+`check-playbooks.sh` uses the Ansible on `PATH` if it is at the pins. Otherwise it installs the lock into a temporary
+venv, so a pull request that moves a pin is checked with the new release and not with the image's.
 
 ## The contract
 
@@ -54,6 +69,9 @@ row ran.
 | `runtime-user` | runs as uid 1001 |
 | `shellcheck-pin`, `actionlint-pin`, `hadolint-pin`, `gitleaks-pin`, `ruff-pin`, `ty-pin` | the tool is on `PATH` and reports its `tool-pins.env` version |
 | `gersemi-pin` | `gersemi` is on `PATH` and reports the release `quality/gersemi` locks |
+| `ansible-pin`, `ansible-lint-pin` | the tool is on `PATH` and reports the release `linux/ansible/requirements*.txt` pins |
+| `ansible-playbook` | `ANSIBLE_PLAYBOOK` names the one on `PATH`, and it runs |
+| `ansible-collections` | `ansible.posix`, `ansible.windows`, `community.general` and `community.windows` are found |
 | `python-modules` | `python3` imports `markdown_it`, `pytest` and `yaml` |
 | `jq`, `git` | they run |
 | `uv-offline-sync` | `uv sync --locked` of the quality project succeeds with `UV_OFFLINE=1` |
@@ -71,6 +89,9 @@ The smoke proves that each tool is there. It cannot prove that the gates need no
 base. It skips `mutations` and `script-tests`, which are T2, and `cmake-presets` and
 `powershell-lint`, which run PowerShell: without pwsh those gates run on the bare runner. A gate that needs a tool the image lacks then tries to download it
 and fails. Only `pkg-names` degrades to a loud SKIP offline, by its own design.
+
+After preflight the same offline copy runs `linux/ansible/scripts/check-playbooks.sh`: the syntax of every playbook,
+ansible-lint, and the suites that run real playbooks.
 
 The run uses `--user 0:0`: under rootless nerdctl, root in the container is the host user, the
 only uid that can write the mounted copy.
@@ -106,3 +127,9 @@ A local amd64 build is 322 MB compressed and 1.36 GB unpacked; its slim parent i
 - The first publish, and its pull time on a hosted runner.
 - No lane uses it. After the first publish the T1 jobs switch with `addon: gates`
   ([a CI lane in an add-on](addon-images.md#a-ci-lane-in-an-add-on)).
+- `ansible.yml` still installs the lock on the bare runner. Once the tag is published:
+  1. Add `prepare-linux-ci-host` with `addon: gates` after the checkout, and drop `setup-pinned-python`.
+  2. Run `bash linux/ansible/scripts/check-playbooks.sh` through `run-in-linux-container` with `addon: gates`.
+     Leave the promtool and amtool step on the runner: it starts containers of its own.
+  3. It is done when that job is green, its log has no `installing requirements.lock` line, and no suite in it reports a skip.
+- `linux/ansible/tests/test-backup-playbook.sh` stays a check by hand: it needs `age` and `rsync`, which the image lacks.

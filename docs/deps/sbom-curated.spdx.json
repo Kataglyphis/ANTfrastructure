@@ -2861,6 +2861,32 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
     },
     {
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ansible-385b663c",
+      "name": "Ansible",
+      "versionInfo": "linux/ansible/requirements.txt",
+      "downloadLocation": "https://github.com/ansible-community/ansible-build-data",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later",
+      "licenseConcluded": "GPL-3.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/ansible-community/ansible-build-data at linux/ansible/requirements.txt"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ansible-li-775f35db",
+      "name": "ansible-lint",
+      "versionInfo": "linux/ansible/requirements-lint.txt",
+      "downloadLocation": "https://github.com/ansible/ansible-lint",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later",
+      "licenseConcluded": "GPL-3.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/ansible/ansible-lint at linux/ansible/requirements-lint.txt"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44",
       "name": "markdown-it-py (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
@@ -4027,6 +4053,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ansible-385b663c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ansible-li-775f35db"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

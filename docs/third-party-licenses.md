@@ -107,8 +107,7 @@ native AppImage/platform companions. A passed receipt never certifies complete b
 
 ## Maintaining this list
 
-The text between the `generated:deps-table` markers is generated; a hand edit there
-is lost. The two sections after it are hand-written. Sources:
+The text between the `generated:deps-table` markers is generated. Sources:
 
 | File | Holds |
 |---|---|
@@ -139,10 +138,9 @@ Add one object to the right `subsections[].entries[]` array in `deps.json`:
 }
 ```
 
-**`spdx` is not optional.** A licence *name* cannot be turned into an
-obligation; an SPDX id can. If the id is new, add it to
+**`spdx` is not optional**: the obligations follow from it. Add a new id to
 [`scripts/license_obligations.py`](scripts/license_obligations.py) with what it
-requires, or the gate fails with the id it could not map.
+requires, or the gate fails.
 
 ### If it is copyleft, it also needs a source pointer
 
@@ -197,10 +195,8 @@ PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
 
 ### What this list is NOT
 
-It is the curated half: components this project chooses and builds. It does
-not enumerate transitive dependencies — the apt closure, cargo crates, Python
-wheels. Those come from an image scan; see [`sbom.md`](sbom.md) for how the two
-halves fit together and why neither is sufficient alone.
+It holds the components this project chooses and builds. Transitive dependencies
+(apt packages, cargo crates, Python wheels) come from an image scan: [`sbom.md`](sbom.md).
 
 ### Checking delivered package licences
 
@@ -851,6 +847,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
+| Ansible | linux/ansible/requirements.txt | [github.com/ansible-community/ansible-build-data](https://github.com/ansible-community/ansible-build-data) | GPL-3.0-or-later |
+| ansible-lint | linux/ansible/requirements-lint.txt | [github.com/ansible/ansible-lint](https://github.com/ansible/ansible-lint) | GPL-3.0-or-later |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1195,6 +1193,18 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://github.com/BlankSpruce/gersemi>
 - **Revision:** locked in quality/gersemi/uv.lock
 
+### Ansible — Host Build Infrastructure (runs on the build host)
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/ansible-community/ansible-build-data>
+- **Revision:** linux/ansible/requirements.txt
+
+### ansible-lint — Host Build Infrastructure (runs on the build host)
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/ansible/ansible-lint>
+- **Revision:** linux/ansible/requirements-lint.txt
+
 
 ## Modified components
 
@@ -1231,9 +1241,9 @@ A Windows package carrying `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`
 Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 `licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
-link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
-because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
-The owner approved the wording on 2026-11-23: it names the Visual Studio
+link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`.
+The link inside Redist.txt, `aka.ms/vs/18/redistribution.lic`, led to Bing's start page.
+The approved wording names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
 page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
 that meets the "agree to terms" condition. Downloading the runtime at install time
@@ -1288,9 +1298,9 @@ shipped with it: 7-Zip lists them as `Method = LZMA:23`. Their next releases rep
   CUDA/cuDNN from NVIDIA; Windows downloads the TensorRT zip, Linux installs it from
   NVIDIA's CUDA apt repo.  `:latest-nvidia` carries CUDA, cuDNN, DeepStream's
   TensorRT 10 and, from the first build after 2026-10-20, TensorRT 11.
-- TensorRT's `eula-review` is decided (owner, 2026-10-21): every published image carries
-  only the runtime `.so` and `.dll` files its SLA names distributable, never headers, dev
-  links, `trtexec`, Python bindings or SDK trees, and a gate fails one that does
+- TensorRT's `eula-review` is decided: every published image carries
+  only the runtime `.so` and `.dll` files its SLA names distributable. A gate fails one with headers, dev
+  links, `trtexec`, Python bindings or SDK trees
   ([`linux-accelerator-images.md` § Redistribution](linux-accelerator-images.md#redistribution)).
   From the next chain: DeepStream's TensorRT 10 without its headers and dev links, and
   `:winamd64-nvidia` with the DLLs ORT's TensorRT EP loads instead of the zip's tree
