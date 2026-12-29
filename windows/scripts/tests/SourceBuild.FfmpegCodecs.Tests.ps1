@@ -5,7 +5,7 @@
 
 . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsSourceBuild.Common.psm1' -FunctionName 'Find-TextLineIndexes')
 
-Describe 'Add-CodecPcSystemLib (x265 4.2 static lib needs advapi32)' {
+Describe 'Add-CodecPcSystemLib (the static x265 needs advapi32)' {
     BeforeAll {
         . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Get-CodecPcField', 'Add-CodecPcSystemLib')
         Import-Module (Join-Path $PSScriptRoot 'WindowsSourceBuild.TextPatchFixture.psm1') -ErrorAction Stop
@@ -15,7 +15,7 @@ Describe 'Add-CodecPcSystemLib (x265 4.2 static lib needs advapi32)' {
     }
 
     It 'appends the missing system lib to Libs: once, and leaves every other line alone' {
-        # x265 4.2's generated x265.pc, trimmed but keeping its blank line, which once failed the chain's parameter binding.
+        # x265's generated x265.pc, trimmed but keeping its blank line, which once failed the chain's parameter binding.
         $pc = "prefix=C:/runtime/ffmpeg-codecs`n`nName: x265`nLibs: -L`${libdir} -lx265`nLibs.private: -lc++`n"
         $want = $pc.Replace('-lx265', '-lx265 -ladvapi32')
         Assert-Equal $want (Invoke-OnPc $pc -Times 2) 'appended exactly once across two runs; Libs.private untouched'
@@ -39,7 +39,8 @@ Describe 'Assert-X265CmakeCompatible (x265 configures under CMake 4 without a po
         }
     }
 
-    It 'passes x265 4.2''s own header and refuses what 4.1 shipped, so the dropped CMAKE_POLICY_VERSION_MINIMUM cannot be needed again (mutation)' {
+    It 'passes the headers of x265 4.4 and 4.2 and refuses what 4.1 shipped, so the dropped CMAKE_POLICY_VERSION_MINIMUM cannot be needed again (mutation)' {
+        Test-Cml "if(POLICY CMP0042)`n    cmake_policy(SET CMP0042 NEW)`nendif()`ncmake_minimum_required (VERSION 3.10)`nif(POLICY CMP0075)`n    cmake_policy(SET CMP0075 NEW)`nendif()`n"
         Test-Cml "if(POLICY CMP0042)`n    cmake_policy(SET CMP0042 NEW)`nendif()`ncmake_minimum_required (VERSION 2.8.8...3.10) # OBJECT libraries require 2.8.8`n"
         Assert-Throws { Test-Cml "cmake_minimum_required (VERSION 2.8.8) # OBJECT libraries require 2.8.8`n" } -MessagePattern 'policy version 2\.8\.8, below'
         Assert-Throws { Test-Cml "cmake_minimum_required (VERSION 2.8.8...3.4)`n" } -MessagePattern 'policy version 3\.4, below'
@@ -47,7 +48,7 @@ Describe 'Assert-X265CmakeCompatible (x265 configures under CMake 4 without a po
         Assert-Throws { Test-Cml "project(x265)`n" } -MessagePattern 'no cmake_minimum_required'
     }
 
-    It 'pins an x265 that declares the range, and the configure passes no policy minimum' {
+    It 'pins an x265 that CMake 4 accepts, and the configure passes no policy minimum' {
         $pin = Get-TestVersionPin 'X265_VERSION'
         Assert-True ($pin -ge [version]'4.2') "X265_VERSION=$pin predates 4.2's 2.8.8...3.10: restore -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
         $script = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-FfmpegCodecs.ps1')

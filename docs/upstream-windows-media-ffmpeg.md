@@ -52,7 +52,7 @@ Pin: `FFMPEG_VERSION`. Repo: <https://github.com/FFmpeg/FFmpeg>; patches go to t
 - <a id="wm37"></a>WM37, `EXTRALIBS`: retired. The block wrote `EXTRALIBS-lib*`, which FFmpeg never reads; it links its own libraries
   through `FFLIBS` ([`common.mak:214`](https://github.com/FFmpeg/FFmpeg/blob/351935ff3dc0/ffbuild/common.mak#L214)).
 
-- <a id="wm43"></a>WM43, x265: x265 4.2, our pin, declares `cmake_minimum_required(VERSION 2.8.8...3.10)`, which CMake 4 accepts, so the policy minimum went; `Assert-X265CmakeCompatible` guards it. [x265 4.2 `CMakeLists.txt:14`](https://bitbucket.org/multicoreware/x265_git/src/4.2/source/CMakeLists.txt#lines-14)
+- <a id="wm43"></a>WM43, x265: x265 4.4, our pin, declares `cmake_minimum_required(VERSION 3.10)`, which CMake 4 accepts, so we pass no policy minimum; `Assert-X265CmakeCompatible` guards it. [x265 4.4 `CMakeLists.txt:14`](https://github.com/Multicorewareinc/x265/blob/4.4/source/CMakeLists.txt#L14)
 
 - <a id="wm44"></a>WM44, `x265.pc`: x265 drops `-ladvapi32` from `Libs.private` on purpose, although the thread pool calls `RegOpenKeyExA` since 4.2. A static MSVC build of `master` fails to link with what `x265.pc` names, and links with the [draft](../windows/upstream/x265-pc-advapi32/PR.md). Our one-liner stays until a release has it. [`CMakeLists.txt:1441`](https://github.com/Multicorewareinc/x265/blob/39debe9af/source/CMakeLists.txt#L1441), [`threadpool.cpp:967`](https://github.com/Multicorewareinc/x265/blob/39debe9af/source/common/threadpool.cpp#L967)
 

@@ -25,7 +25,7 @@
     "DAV1D_VERSION": "1.4.1",
     "X264_MESON_BRANCH": "164.3108-meson",
     "X264_MESON_COMMIT": "ecc833a37945073a779b42b1a9f20c4454a62fbb",
-    "X265_VERSION": "4.2",
+    "X265_VERSION": "4.4",
     "LIBVPL_VERSION": "2.18.0",
     "LIBCAMERA_VERSION": "v0.8.0",
     "OPENVINO_VERSION": "2026.5.1",
@@ -2676,9 +2676,9 @@
       "id": "x265",
       "name": "x265",
       "spdx": "GPL-2.0-or-later AND ISC",
-      "url": "https://bitbucket.org/multicoreware/x265_git",
+      "url": "https://github.com/Multicorewareinc/x265",
       "sources": {
-        "windows": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz"
+        "windows": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz"
       },
       "copyright": [
         "2013-2020 MulticoreWare, Inc",
@@ -2690,9 +2690,9 @@
       ],
       "notice": "FFmpeg's Windows x64 build links it statically. Its strtok_r for Windows is public domain code by Charlie Gordon.",
       "evidence": [
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/COPYING", "sha256": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49", "texts": ["standard/GPL-2.0.txt"]},
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/source/x265.h", "sha256": "cbef2ef491146a2d6c2358e8e89b9548b945782973ab74204bacdc6aad5d18ac", "states": "GPL version 2 or later"},
-        {"platforms": ["windows"], "version": "4.2", "url": "https://bitbucket.org/multicoreware/x265_git/downloads/x265_4.2.tar.gz", "member": "x265_4.2/source/common/x86/x86inc.asm", "sha256": "703ecb62720e38dd7b0731d54848d97369d7f06dd1e058840740bab49a915fb4", "lines": "1-24", "texts": ["x265/x86inc.asm.txt"]}
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/COPYING", "sha256": "d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49", "texts": ["standard/GPL-2.0.txt"]},
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/source/x265.h", "sha256": "bb93a78b54389cfed2dd4137ebcb7423c6ec66b0f9579679dc49c88e1e13aeb1", "states": "GPL version 2 or later"},
+        {"platforms": ["windows"], "version": "4.4", "url": "https://github.com/Multicorewareinc/x265/releases/download/4.4/x265_4.4.tar.gz", "member": "x265_4.4/source/common/x86/x86inc.asm", "sha256": "21a78924cd29772f98a64a14246ce7791c934af6e78664b0bf8a8d0f3df386c1", "lines": "1-24", "texts": ["x265/x86inc.asm.txt"]}
       ]
     },
     {
