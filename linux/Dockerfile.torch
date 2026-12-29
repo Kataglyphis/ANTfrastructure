@@ -192,10 +192,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     bash /opt/scripts/core/sccache-s3-level.sh drain
 ENV HAILO_PREFIX=${HAILO_PREFIX}
 
-# shellcheck on every arch and hadolint where it publishes a binary, at their tool-pins.env pins. docs/consumer-image-contract.md#shellcheck-and-hadolint
+# shellcheck on every arch, and hadolint, gitleaks and gersemi where they publish a build, at the hub's pins. docs/consumer-image-contract.md#shellcheck-and-hadolint
 COPY --chmod=755 linux/scripts/06-packaging/install-lint-tools.sh /opt/scripts/packaging/install-lint-tools.sh
 LABEL kataglyphis.step=lint-tools
-RUN --mount=type=secret,id=asset_mirror,required=false bash /opt/scripts/packaging/install-lint-tools.sh
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=quality/gersemi,target=/tmp/lint-tools/gersemi,ro \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
+    bash /opt/scripts/packaging/install-lint-tools.sh
 
 # A cross-built X.Yt names the toolchain stage's <triplet>-ar, which this image has only on PATH, and a leaked libpython breaks what is built with it. docs/consumer-image-contract.md#the-free-threaded-python
 COPY --chmod=755 linux/scripts/06-packaging/free-threaded-sysconfig-tools.py /opt/scripts/packaging/free-threaded-sysconfig-tools.py

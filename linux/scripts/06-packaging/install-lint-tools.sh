@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# [PREFIX [CORE_DIR]]: the pinned shellcheck, hadolint and gitleaks on PATH, SHA-verified. docs/consumer-image-contract.md#shellcheck-and-hadolint
+# [PREFIX [CORE_DIR [GERSEMI_PROJECT [GERSEMI_ENV]]]]: the pinned shellcheck, hadolint, gitleaks and gersemi on PATH, hash-verified. docs/consumer-image-contract.md#shellcheck-and-hadolint
 set -euo pipefail
 
 PREFIX="${1:-/usr/local/bin}"
 CORE_DIR="${2:-/opt/scripts/core}"
+GERSEMI_PROJECT="${3:-/tmp/lint-tools/gersemi}"
+GERSEMI_ENV="${4:-/opt/lint-tools/gersemi}"
 
 die() { printf 'install-lint-tools: ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -60,6 +62,21 @@ else
   printf 'install-lint-tools: NOTE: gitleaks publishes no %s binary; none is installed\n' "${arch}"
 fi
 
+# The CMake format gate's uv.lock: it holds wheels for the two arches that gitleaks publishes for, and uv never builds one.
+gm_have='no gersemi'
+if [ "${gl_arch}" != - ]; then
+  gm_pin="$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/\1/p' "${GERSEMI_PROJECT}/pyproject.toml")"
+  [ -n "${gm_pin}" ] || die "${GERSEMI_PROJECT}/pyproject.toml pins no gersemi"
+  # Compiled here: the image user cannot write bytecode into a root-owned venv.
+  UV_PROJECT_ENVIRONMENT="${GERSEMI_ENV}" UV_PYTHON_DOWNLOADS=never uv sync --project "${GERSEMI_PROJECT}" --locked --no-install-project \
+    --compile-bytecode --python /usr/local/bin/python3 || die "the locked gersemi ${gm_pin} install failed"
+  ln -sfn "${GERSEMI_ENV}/bin/gersemi" "${PREFIX}/gersemi"
+  gm_have="$("${PREFIX}/gersemi" --version | sed -n 1p)"
+  [ "${gm_have}" = "gersemi ${gm_pin}" ] || die "gersemi reports '${gm_have}', the pin is ${gm_pin}"
+else
+  printf 'install-lint-tools: NOTE: gersemi publishes no %s wheel; none is installed\n' "${arch}"
+fi
+
 have="$("${PREFIX}/shellcheck" --version | sed -n 's/^version: //p')"
 [ "${have}" = "${SHELLCHECK_VERSION#v}" ] || die "shellcheck reports '${have}', the pin is ${SHELLCHECK_VERSION}"
 gl_have='no gitleaks'
@@ -99,6 +116,12 @@ if [ "${gl_arch}" != - ]; then
   "${PREFIX}/gitleaks" detect --no-git --source "${probe}" --no-banner --redact --exit-code 7 > /dev/null 2>&1 || gl_rc=$?
   [ "${gl_rc}" = 7 ] || die "gitleaks did not report a planted GitHub token (exit ${gl_rc})"
 fi
+if [ "${gl_arch}" != - ]; then
+  printf 'project( probe )\n' > "${probe}/CMakeLists.txt"
+  gm_rc=0
+  "${PREFIX}/gersemi" --check "${probe}/CMakeLists.txt" > /dev/null 2>&1 || gm_rc=$?
+  [ "${gm_rc}" = 1 ] || die "gersemi did not report an unformatted CMakeLists.txt (exit ${gm_rc})"
+fi
 rm -rf "${probe}"
 printf 'install-lint-tools: shellcheck %s and %s in %s (%s)\n' "${SHELLCHECK_VERSION}" "${hl_have}" "${PREFIX}" "${arch}"
-printf 'install-lint-tools: %s in %s (%s)\n' "${gl_have}" "${PREFIX}" "${arch}"
+printf 'install-lint-tools: %s and %s in %s (%s)\n' "${gl_have}" "${gm_have}" "${PREFIX}" "${arch}"

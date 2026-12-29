@@ -452,6 +452,7 @@ $(_extract _consumer_versioned_contract_verdict)
 $(_extract _consumer_free_threaded_verdict)
 $(_extract _consumer_gnu_time_verdict)
 $(_extract _rt_tool_pin)
+$(_extract _rt_flutter_pin)
 $(_extract _consumer_image_tool_want)
 $(_extract _consumer_esp32_payload_verdict)
 $(_extract _consumer_image_tool_verdict)"
@@ -652,11 +653,12 @@ for _row in unknown ""; do
 done
 
 # The pinned consumer tools (CON102, 105, 137, 145, 176, 190, 197, 214, 239, 287, 309, 312, 321, 335, 359).
-_CC_TOOL_ROWS="auditwheel woff2 rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw make-cc flet-build flet-client esp32"
+_CC_TOOL_ROWS="auditwheel woff2 rust-codegen wasm-bindgen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw make-cc flet-build flet-client esp32"
 _CC_TOOLS_OK='FACT android-payload-off no
 FACT auditwheel auditwheel=6.8.2 patchelf=0.19.3.0 cli=yes
 FACT woff2 brotli=1.2.1 woff2=yes
 FACT rust-codegen cargo-expand=1.0.129 cxxbridge=1.0.205 expand=yes bridge=yes
+FACT wasm-bindgen cli=0.2.131 test-runner=0.2.131 recorded=0.2.131
 FACT slangc-present yes
 FACT slangc 2026.23.1 wgsl=yes
 FACT vulkan-dev 1.4.363 pc=ours compile=yes
@@ -677,7 +679,7 @@ FACT esp32-payload-off no
 FACT esp32-present yes
 FACT esp32 espup=0.19.0 espflash=4.6.0 rust=1.97.0.0 idf=5.5.6 esp-who=b6ac2be404f6 hello=yes'
 _cc_tool() {
-  PY_AUDITWHEEL_VERSION=6.8.2 PY_PATCHELF_VERSION=0.19.3.0 PY_BROTLI_VERSION=1.2.1 CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 \
+  PY_AUDITWHEEL_VERSION=6.8.2 PY_PATCHELF_VERSION=0.19.3.0 PY_BROTLI_VERSION=1.2.1 CARGO_EXPAND_VERSION=1.0.129 CXXBRIDGE_CMD_VERSION=1.0.205 WASM_BINDGEN_VERSION=0.2.131 \
     SLANG_VERSION=2026.23.1 VULKAN_VERSION=1.4.363.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 \
     FLET_BUILD_VERSION=1.1.4 FLUTTER_VERSION=3.50.2 FLUTTER_RISCV64_MAIN_COMMIT="${_FLUTTER_RV_COMMIT}" \
     ESPUP_VERSION=v0.19.0 ESPFLASH_VERSION=v4.6.0 ESP_RUST_TOOLCHAIN_VERSION=1.97.0.0 ESP_IDF_VERSION=v5.5.6 \
@@ -685,7 +687,7 @@ _cc_tool() {
 }
 
 t_case "the host-run probe prints every fact the tool rows read"
-for _f in auditwheel woff2 rust-codegen slangc-present slangc vulkan-dev googletest playwright-present playwright appimage-inspect libsecret \
+for _f in auditwheel woff2 rust-codegen wasm-bindgen slangc-present slangc vulkan-dev googletest playwright-present playwright appimage-inspect libsecret \
           mingw-present mingw flet-build-present flet-build flet-client-present flet-client esp32-payload-off esp32-present esp32; do
   t_assert_contains "${_CC_RAW}" "FACT ${_f} " "the ${_f} fact is printed"
 done
@@ -693,12 +695,12 @@ for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains " ${_CONSUMER_CONTRACT_ROWS} " " ${_r} " "the shipped-image smoke asserts ${_r}"
 done
 
-t_case "an image with every tool at its pin holds all fourteen rows on amd64"
+t_case "an image with every tool at its pin holds all fifteen rows on amd64"
 _out="$(_cc_tool "${_CC_TOOLS_OK}" amd64 "${_CC_TOOL_ROWS}")"
 for _r in ${_CC_TOOL_ROWS}; do
   t_assert_contains "${_out}" "OK ${_r} " "${_r}"
 done
-t_assert_contains "${_out}" "ASSERTED 14"
+t_assert_contains "${_out}" "ASSERTED 15"
 
 t_case "a tool off its pin, or one that does not run, is BAD (mutation)"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc 2026.23.1/slangc 2026.17.0}" amd64 slangc)" \
@@ -706,6 +708,8 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/slangc 2026.23.1/slangc 2026.17.0}
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/firefox=pw-42/firefox=error:TargetClosedError}" amd64 playwright)" "BAD playwright"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/brotli=1.2.1 woff2=yes/brotli= woff2=no}" amd64 woff2)" \
   'BAD woff2 the image reports "brotli= woff2=no", the contract is "brotli=1.2.1 woff2=yes"' "fontTools cannot write WOFF2 without brotli"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/test-runner=0.2.131/test-runner=}" riscv64 wasm-bindgen)" "BAD wasm-bindgen" "a lane that finds the CLI installs no test runner"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/recorded=0.2.131/recorded=}" amd64 wasm-bindgen)" "BAD wasm-bindgen" "cargo would refuse to replace it"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/configure=yes/configure=no}" amd64 googletest)" "BAD googletest"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/refuse=yes/refuse=no}" amd64 appimage-inspect)" "BAD appimage-inspect"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/prereqs=ok/prereqs=x86_64:libpython}" amd64 flet-build)" "BAD flet-build"
