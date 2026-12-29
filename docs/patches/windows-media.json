@@ -1026,13 +1026,13 @@
    "refs": [
     {
      "ref": "Multicorewareinc/x265#1102",
-     "upstream": "draft"
+     "upstream": "open"
     }
    ],
    "note": "x265 merges only after the author signs its contributor agreement"
   },
   "retired_by": "X265_VERSION at the first release with the fix",
-  "next": "the owner signs the x265 contributor agreement and marks #1102 ready for review",
+  "next": "the owner signs the x265 contributor agreement; wait for the review of #1102",
   "evidence": [
    "docs/upstream-windows-media-ffmpeg.md#wm44"
   ]

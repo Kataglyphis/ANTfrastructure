@@ -27,10 +27,10 @@
 
 - A run of `release.yml` with `candidate=true` on `develop` finishes a release and keeps its files. The new reusable `release-finished.yml` publishes them on `main` for exactly that commit, so nothing is built twice. Without a candidate `main` builds as before. No consumer changes until its `release.yml` calls it ([Build once](docs/release-build-once.md)).
 
-## 2026-12-29 — The lldb and x265 fixes are drafts upstream
+## 2026-12-29 — The lldb and x265 fixes are open upstream
 
-- Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), a draft without a description: LLVM wants that text from a person.
-- WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), a draft checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
+- Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), open for review.
+- WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), open for review and checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
 - Our x265 pin also still follows Bitbucket, whose last tag is 4.2. GitHub has 4.4 (BACKLOG).
 
 ## 2026-12-28 — MLIR no longer needs the complex-number define
