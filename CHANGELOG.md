@@ -31,6 +31,11 @@
 - `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
 - Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
 
+## 2026-12-29 — The COCO class names in German and French
+
+- `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
+  with ANThology's words. AccelerANTgine's browser demo reads them.
+
 ## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
 
 - Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
