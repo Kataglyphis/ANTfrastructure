@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.ort-mirrors-check-pushes-nothing",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "        if gap and write:\n",
+  "replace": "        if gap:\n",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "a check that pushes changes a public repository nobody asked it to"
+ },
+ {
+  "id": "lib.ort-mirrors-annotated-tag",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "return found.get(f\"{ref}^{{}}\", found.get(ref, \"\"))",
+  "replace": "return found.get(ref, \"\")",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "an annotated tag has its own hash, so a complete mirror would look like one with a moved tag"
+ },
+ {
+  "id": "lib.ort-mirrors-tag-never-moves",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "        if there and there != pin.commit:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "a tag at another commit must stop the run instead of passing for the pinned one"
+ },
+ {
+  "id": "lib.ort-mirrors-commit-is-the-identity",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "        if not held:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "a fork's tag of the same name can name other bytes"
+ },
+ {
+  "id": "lib.ort-mirrors-forks-while-upstream-is-gone",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "[upstream.format(name=pin.name), *pin.forks]",
+  "replace": "[upstream.format(name=pin.name)]",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "the mirrors matter most while Microsoft answers 404, and then only a fork has the source"
+ },
+ {
+  "id": "lib.ort-mirrors-never-force",
+  "target": "docs/scripts/sync_ort_mirrors.py",
+  "find": "git(repo, \"push\", \"-q\", pin.mirror, f\"{pin.ref}:{pin.ref}\")",
+  "replace": "git(repo, \"push\", \"-q\", \"-f\", pin.mirror, f\"{pin.ref}:{pin.ref}\")",
+  "test": "bash linux/scripts/tests/test-sync-ort-mirrors.sh",
+  "why": "a forced main would drop the mirror's own commits"
+ }
+]

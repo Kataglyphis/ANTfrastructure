@@ -735,11 +735,10 @@ The owner creates three public repositories, so CI clones without a token:
 | `Kataglyphis/onnxruntime-genai` | `microsoft/onnxruntime-genai` |
 | `Kataglyphis/onnxruntime-extensions` | `microsoft/onnxruntime-extensions` |
 
-Create each with `git clone --mirror <source>` and `git push --mirror` into the empty repository,
-from upstream or, while upstream is gone, from a fork that holds the pinned commit. Keep them
-synced the same way: a scheduled job that runs `git fetch --prune` in the mirror clone and
-`git push --mirror`. Before a bump, check that the mirror has the new tag at the pinned commit:
-`git ls-remote <mirror> refs/tags/<tag>`. A mirror never decides the
+`docs/scripts/sync_ort_mirrors.py --check` says whether each holds its pinned commit. After a bump,
+`--write` adds the new tag, or moves `main` for a source without one. It never forces or deletes,
+and it runs with your GitHub login: a workflow's token may not push changed workflow files. A push
+to `main` starts upstream's workflows in the mirror; cancel them. A mirror never decides the
 commit: the pin comes from upstream or Software Heritage.
 
 ### The emsdk pin

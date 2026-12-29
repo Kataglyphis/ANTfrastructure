@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — A script keeps our ONNX Runtime mirrors at the pins
+
+- `docs/scripts/sync_ort_mirrors.py` says whether the three mirrors hold what `source-pins.txt` pins, and `--write` adds a
+  missing tag or moves `main` forward, never by force (CON280). They had missed `v1.32.0` and GenAI `v0.20.0`.
+
 ## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
 
 - `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
