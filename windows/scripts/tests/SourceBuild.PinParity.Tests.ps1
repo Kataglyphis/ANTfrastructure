@@ -456,7 +456,7 @@ Describe 'SourceBuild pin parity (W1c): if($env:KEY){...}else{<literal>} fallbac
         Assert-KnownPinSitesDiscovered -Sites @(Get-EnvElseLiteralSite) -ResolveKey { param($site)
             if ($pins.Contains($site.Key)) { $site.Key }
         } -Scanner 'env-else-literal' -Expected @(
-                'Build-FfmpegFromSource.ps1|NV_CODEC_HEADERS_REF',
+                'Build-FfmpegFromSource.ps1|NV_CODEC_HEADERS_COMMIT',
                 'Build-TorchApp.ps1|APP_REF',
                 'Build-ToolchainAll.ps1|NUGET_VERSION',
                 'Install-Vcpkg.ps1|VCPKG_REF',

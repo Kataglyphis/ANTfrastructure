@@ -493,6 +493,11 @@ def spec_ffmpeg_tag_commit(cur: str) -> SpecResult:
     return commit, extras
 
 
+def spec_nv_codec_headers_commit(cur: str) -> SpecResult:
+    """NV_CODEC_HEADERS_REF's tag commit; Renovate moves the tag, the sweep in the same call moves this."""
+    return bv.ls_remote_tag_commit("FFmpeg/nv-codec-headers", bv.read_env()["NV_CODEC_HEADERS_REF"]), {}
+
+
 def spec_openvino_commit(cur: str) -> SpecResult:
     """OPENVINO_VERSION's tag commit; Renovate moves the release, the sweep in the same call moves this."""
     return bv.ls_remote_tag_commit("openvinotoolkit/openvino", bv.read_env()["OPENVINO_VERSION"]), {}

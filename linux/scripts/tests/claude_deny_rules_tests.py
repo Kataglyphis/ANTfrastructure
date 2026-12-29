@@ -10,13 +10,15 @@ ROOT = Path(__file__).resolve().parents[3]
 SETTINGS = ROOT / '.claude/settings.json'
 VERBS = ('rm -rf', 'rm -fr')
 HOMES = ('~', '$HOME', '${HOME}', '/home/someuser')
-CRITICAL = ('GitHub', '.ssh', '.config', '.claude', '.local/share/buildkit', '.local/share/containerd')
+CRITICAL = ('.ssh', '.config', '.claude', '.local/share/buildkit', '.local/share/containerd')
 SYSTEM = ('/etc', '/usr', '/var', '/boot', '/opt')
 ROOTS = ('/', '~', '~/', '$HOME', '$HOME/', '${HOME}', '${HOME}/')
 OWNER_ALLOWED = (
     '~/.cache/kata-buildcache/x', '$HOME/.cache/kata-buildcache/x', '/home/someuser/.cache/kata-buildcache/x',
     '~/work/x', '/home/someuser/work/x', 'logs/quarantine-1', '/home/someuser/.cache/kataglyphis/hub-x',
     '~/.cache/kataglyphis/hub-x', '$HOME/.cache/kataglyphis/hub-x', '/tmp/scratch',
+    '~/GitHub/repo/target', '$HOME/GitHub/repo/target',
+    '${HOME}/GitHub/repo/target', '/home/someuser/GitHub/repo/target',
 )
 OTHER_DENIES = [
     'Bash(winget uninstall*)', 'Bash(choco uninstall*)', 'Bash(scoop uninstall*)',
@@ -56,6 +58,13 @@ class DenyRuleTests(unittest.TestCase):
         for verb in VERBS:
             for target in ROOTS:
                 self.assertTrue(denied(f'{verb} {target}'), f'{verb} {target}')
+
+    def test_the_checkout_folder_itself_is_denied(self) -> None:
+        for verb in VERBS:
+            for home in HOMES:
+                for tail in ('', '/'):
+                    cmd = f'{verb} {home}/GitHub{tail}'
+                    self.assertTrue(denied(cmd), cmd)
 
     def test_critical_trees_and_their_contents_are_denied(self) -> None:
         for verb in VERBS:

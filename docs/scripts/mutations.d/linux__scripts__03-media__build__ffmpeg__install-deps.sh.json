@@ -22,5 +22,13 @@
   "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-openvino-stack.sh",
   "why": "libopenvino links TBB, so FFmpeg's link check needs it"
+ },
+ {
+  "id": "lib.nv-codec-headers-mirror-pinned",
+  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
+  "find": "https://github.com/FFmpeg/nv-codec-headers.git /tmp/nv-codec-headers \"${nv_codec_commit}\"",
+  "replace": "https://github.com/FFmpeg/nv-codec-headers.git /tmp/nv-codec-headers HEAD",
+  "test": "bash linux/scripts/tests/test-pinned-repository.sh",
+  "why": "a fallback without the pin would ship headers nobody checked"
  }
 ]

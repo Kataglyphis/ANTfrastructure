@@ -6,5 +6,13 @@
   "replace": "0x9e00002b",
   "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
   "why": "another word is another instruction"
+ },
+ {
+  "id": "lib.llama-cpp-keeps-row-maxima",
+  "target": "linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch",
+  "find": "\n     std::fill_n(M, QLEN, -INFINITY);",
+  "replace": "\n-    std::fill_n(M, QLEN, -INFINITY);",
+  "test": "bash linux/scripts/tests/test-llama-cpp-build.sh",
+  "why": "our patch must not take out upstream's start value for every row"
  }
 ]
