@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
+
+- Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
+  `bump_versions.py` moves the commit with the tag.
+
 ## 2026-12-26 — Build folders inside a checkout may be deleted
 
 - The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
