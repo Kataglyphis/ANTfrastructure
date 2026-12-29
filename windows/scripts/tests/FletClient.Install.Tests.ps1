@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Get-AnthologySource', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -113,18 +113,20 @@ Describe 'Get-FletClientTarget' {
 Describe 'Get-FletBuildInputs' {
     It 'reads the version, the source pin and the Flutter root the image bakes into the environment' {
         $bin = New-FlutterBin 'inputs-env' '3.50.2'
-        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; FLUTTER_BIN = $bin } {
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; ANTHOLOGY_COMMIT = 'abc'; ANTHOLOGY_SOURCE_SHA256 = 'def'; FLUTTER_BIN = $bin } {
             $inputs = Get-FletBuildInputs -VersionsEnvPath (Join-Path $script:work 'absent.env')
             $inputs.Version | Should -Be '9.9.9'
             $inputs.Sha256 | Should -Be $script:sha
             $inputs.FlutterBin | Should -Be $bin
+            $inputs.AnthologyCommit | Should -Be 'abc'
+            $inputs.AnthologySha256 | Should -Be 'def'
         }
     }
 
     It 'reads the pins from versions.env when the environment has none' {
         $envFile = Join-Path $script:work 'pins.env'
-        Set-Content -LiteralPath $envFile -Value @('FLET_BUILD_VERSION=8.8.8', "FLET_CLIENT_SOURCE_SHA256=$script:sha")
-        Invoke-WithEnv @{ FLET_BUILD_VERSION = $null; FLET_CLIENT_SOURCE_SHA256 = $null; FLUTTER_BIN = 'unused' } {
+        Set-Content -LiteralPath $envFile -Value @('FLET_BUILD_VERSION=8.8.8', "FLET_CLIENT_SOURCE_SHA256=$script:sha", 'ANTHOLOGY_COMMIT=abc', 'ANTHOLOGY_SOURCE_SHA256=def')
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = $null; FLET_CLIENT_SOURCE_SHA256 = $null; ANTHOLOGY_COMMIT = $null; ANTHOLOGY_SOURCE_SHA256 = $null; FLUTTER_BIN = 'unused' } {
             (Get-FletBuildInputs -VersionsEnvPath $envFile).Version | Should -Be '8.8.8'
         }
     }
@@ -159,6 +161,13 @@ Describe 'Get-FletClientSource' {
             (Join-Path $dest 'packages/flet/pubspec.yaml') | Should -Exist
             Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter { $ExpectedSha256 -eq $script:sha }
         } finally { Remove-TestDir -Path $dest }
+    }
+
+    It 'unpacks ANThology beside client/, where the trim points the dependency (mutation)' {
+        $scratch = New-ScratchDir 'anthology'
+        Get-AnthologySource -Commit 'abc' -Sha256 $script:sha -WorkDir $scratch
+        Join-Path $scratch 'ANThology/packages/flet/pubspec.yaml' | Should -Exist
+        Should -Invoke Invoke-DownloadWithRetry -ParameterFilter { $Url -match '/ANThology/archive/abc\.tar\.gz$' }
     }
 
     It 'refuses a pin that is not a SHA256 before anything is fetched' {
@@ -307,14 +316,14 @@ Describe 'Publish-FletClient' {
         $dest = New-ScratchDir 'pub-dest'
         Set-Content -LiteralPath (Join-Path $dest 'stale.txt') -Value 'old'
 
-        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'flet=9.9.9 flutter=3.50.2 extensions=none'
+        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'flet=9.9.9 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa'
 
         (Join-Path $dest 'stale.txt') | Should -Not -Exist
         foreach ($rel in 'windows/flet.exe', 'windows/flutter_windows.dll', 'web/main.dart.wasm', 'pubspec.lock') {
             (Join-Path $dest $rel) | Should -Exist
         }
         Assert-SameLock (Join-Path $dest 'pubspec.lock')
-        (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=none'
+        (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa'
     }
 }
 

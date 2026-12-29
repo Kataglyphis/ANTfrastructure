@@ -1925,16 +1925,19 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
 | --- | --- | --- |
 | the desktop client, `flet` and its `lib/` | `$FLET_VIEW_PATH` (`/opt/flet-client/linux`) | `flutter build linux --release` |
 | the web client | `$FLET_WEB_PATH` (`/opt/flet-client/web`) | `flutter build web --wasm --release` |
-| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision` |
+| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin, Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision`, and ANThology's commit |
 
-- Core controls only. `flet-client-trim.py` drops every extension from `pubspec.yaml` and
-  `main.dart`, and refuses a client whose two files disagree. OrchestrANT's UIs need only core
-  controls, and the trimmed client links no libmpv, libsecret or GStreamer (37 MB).
+- Flet's core controls and ANThology's widgets. `flet-client-trim.py` drops every extension of Flet
+  from `pubspec.yaml` and `main.dart`, and refuses a client whose two files disagree. The client
+  links no libmpv, libsecret or GStreamer (44 MB), and bundles no SQLite.
+- The one extension is
+  [`anthology_flet`](https://github.com/Kataglyphis/ANThology/tree/develop/packages/anthology_flet),
+  OmniAccelerANT's look for a Python program. `ANTHOLOGY_COMMIT` and `ANTHOLOGY_SOURCE_SHA256` pin it.
 - The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. A lock carries a sha256 per
   package, and `pub get --enforce-lockfile` refuses anything else. riscv64 has its own,
   `flet-client.riscv64.pubspec.lock`, because its newer Flutter pins other SDK packages. Every
   other arch reads `flet-client.pubspec.lock`.
-- When `FLET_BUILD_VERSION` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
+- When `FLET_BUILD_VERSION` or `ANTHOLOGY_COMMIT` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
   in an image with that Flutter: `bash install-flet-client.sh relock <out>`. Review the result. The
   script names the file to commit.
 - Windows x64 builds the same client in `:winamd64`. The final RUN of `windows/Dockerfile` runs
@@ -1950,8 +1953,6 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
   (the PR's merge commit) with the stable `FLUTTER_COMMIT`. Once stable descends from it, the row
   says so: build riscv64 on `FLUTTER_VERSION`, and delete both keys and riscv64's Flet lock.
-- Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
-  `FLET_VIEW_PATH` set connected on Impeller.
 - An app bundle carries this client when its `packaging/app.json` sets `flet_client`
   ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)). The image's
   `licenses/` beside the client holds Flet's LICENSE and Flutter's NOTICES.Z, with a sha256 manifest.

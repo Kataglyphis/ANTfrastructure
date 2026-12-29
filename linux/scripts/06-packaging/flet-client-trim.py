@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Trim Flet's client/ to its core controls. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
+"""Trim Flet's client/ to its core controls and add ANThology's. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
 
 import argparse
 import re
@@ -12,6 +12,14 @@ from pathlib import Path
 DEP_BLOCK = re.compile(r"^  (flet_[a-z0-9_]+):\n    path: [^\n]+\n", re.MULTILINE)
 DEPS_HEAD = "dependencies:\n"
 CORE_DEP = "  flet:\n    path: ../packages/flet\n"
+# Unpacked beside client/ by both installers.
+ANTHOLOGY_DEP = "  anthology_flet:\n    path: ../ANThology/packages/anthology_flet\n"
+# No control opens a database, so the client takes no copy of SQLite along.
+HOOKS = "\nhooks:\n  user_defines:\n    sqlite3:\n      source: system\n"
+ANTHOLOGY_IMPORT = "import 'package:anthology_flet/anthology_flet.dart' as anthology_flet;\n"
+ANTHOLOGY_ROW = "    anthology_flet.Extension(),\n"
+CORE_IMPORT = "import 'package:flet/flet.dart';\n"
+LIST_HEAD = "  List<FletExtension> extensions = [\n"
 EXT_IMPORT = re.compile(r"^import ['\"]package:(flet_[a-z0-9_]+)/[^;]*;\n", re.MULTILINE)
 EXT_ROW = re.compile(r"^\s*(flet_[a-z0-9_]+)\.Extension\(\),\n", re.MULTILINE)
 
@@ -25,7 +33,7 @@ def fail(msg: str) -> None:
 
 
 def trim_pubspec(text: str) -> tuple[str, list[str]]:
-    """The pubspec without its extension path deps, with core flet as a direct dependency."""
+    """The pubspec without its extension path deps, with core flet and ANThology as direct dependencies."""
     head, sep, rest = text.partition("\ndev_dependencies:")
     if not sep:
         fail("pubspec.yaml has no dev_dependencies section; Flet's client layout moved")
@@ -35,12 +43,14 @@ def trim_pubspec(text: str) -> tuple[str, list[str]]:
     head = DEP_BLOCK.sub("", head)
     if DEPS_HEAD not in head:
         fail("pubspec.yaml has no dependencies section")
-    head = head.replace(DEPS_HEAD, DEPS_HEAD + CORE_DEP, 1)
-    return head + sep + rest, dropped
+    if "\nhooks:" in text:
+        fail("pubspec.yaml has hooks of its own; Flet's client layout moved")
+    head = head.replace(DEPS_HEAD, DEPS_HEAD + ANTHOLOGY_DEP + CORE_DEP, 1)
+    return head + sep + rest.rstrip("\n") + "\n" + HOOKS, dropped
 
 
 def trim_main(text: str, dropped: list[str]) -> str:
-    """main.dart without the extensions' imports and Extension() rows."""
+    """main.dart with ANThology's extension in place of Flet's own."""
     imported = {m for m in EXT_IMPORT.findall(text) if m != "flet_integration_test"}
     rows = set(EXT_ROW.findall(text))
     # The import alias differs from the package for one extension, so rows are matched by count.
@@ -49,7 +59,10 @@ def trim_main(text: str, dropped: list[str]) -> str:
     text = EXT_ROW.sub("", EXT_IMPORT.sub("", text))
     if "package:flet_" in text or ".Extension()" in text:
         fail("main.dart still references an extension after the trim")
-    return text
+    if CORE_IMPORT not in text or LIST_HEAD not in text:
+        fail("main.dart has no import of flet or no list of extensions; Flet's client layout moved")
+    text = text.replace(CORE_IMPORT, ANTHOLOGY_IMPORT + CORE_IMPORT, 1)
+    return text.replace(LIST_HEAD, LIST_HEAD + ANTHOLOGY_ROW, 1)
 
 
 def trim(client: Path) -> list[str]:

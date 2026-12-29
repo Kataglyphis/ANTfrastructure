@@ -1099,8 +1099,8 @@
       "downloadLocation": "https://pub.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
-      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
-      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
+      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0 AND OFL-1.1",
+      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0 AND OFL-1.1",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://pub.dev/"

@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The Flet client draws ANThology's widgets (CON109)
+
+- The image's Flet client, desktop and web, is built with ANThology's `packages/anthology_flet`. A Python program gets
+  OmniAccelerANT's frame, search, pages, charts and legal texts from the widgets themselves. Linux on every arch and
+  Windows x64 share the trim and the pins `ANTHOLOGY_COMMIT` and `ANTHOLOGY_SOURCE_SHA256`.
+- `/opt/flet-client/BUILD` names the commit: `extensions=anthology_flet@<commit>`. Contract row `flet-client` compares it.
+- Both locks are renewed: 21 packages join, and `material_ui` and `cupertino_ui` move. The Linux client grows from 37 to 44 MB.
+- Built by hand with `install-flet-client.sh` on amd64. arm64, riscv64 and Windows wait for the next chain.
+
 ## 2026-12-29 — x265 4.4, from GitHub
 
 - `X265_VERSION` is 4.4 and follows `Multicorewareinc/x265`; x265 left Bitbucket, where 4.2 is the last tag. The tarball equals the tag.

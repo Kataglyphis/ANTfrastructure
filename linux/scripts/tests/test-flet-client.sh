@@ -19,6 +19,10 @@ t_case "the client source is pinned to FLET_BUILD_VERSION's archive by sha256"
 t_assert_eq 1 "$(_pin FLET_CLIENT_SOURCE_SHA256 | grep -cxE '[0-9a-f]{64}')" "FLET_CLIENT_SOURCE_SHA256 is a sha256"
 t_assert_contains "$(cat "${FC}")" 'archive/refs/tags/v${FLET_BUILD_VERSION}.tar.gz'
 
+t_case "ANThology's source is pinned to a commit and that archive's sha256"
+t_assert_eq 1 "$(_pin ANTHOLOGY_COMMIT | grep -cxE '[0-9a-f]{40}')" "ANTHOLOGY_COMMIT is a commit, not a branch"
+t_assert_eq 1 "$(_pin ANTHOLOGY_SOURCE_SHA256 | grep -cxE '[0-9a-f]{64}')" "ANTHOLOGY_SOURCE_SHA256 is a sha256"
+
 t_case "one Flet release for the SDK pin, the image's client and the Windows arm64 wheel store (CON108)"
 _FV="$(sed -n 's/^FLET_VERSION=//p' "${SCRIPTS}/01-core/tool-pins.env")"
 t_assert_eq "${_FV}" "$(_pin FLET_BUILD_VERSION)" "the client speaks the protocol of the SDK consumers pin"
@@ -73,21 +77,22 @@ void main() {
 EOF
 }
 
-t_case "the trim drops every extension and makes core flet a direct dependency (mutation)"
+t_case "the trim drops every extension of Flet, adds ANThology's and makes core flet a direct dependency (mutation)"
 t_needs "a POSIX Python" t_posix_python
 _client "${_W}/c"
 _OUT="$(_trim "${_W}/c")"
 t_assert_contains "${_OUT}" "dropped 3 extensions: flet_ads flet_audio flet_color_pickers"
 t_assert_contains "${_OUT}" "RC=0"
 _PS="$(cat "${_W}/c/pubspec.yaml")"
-t_assert_contains "${_PS}" $'dependencies:\n  flet:\n    path: ../packages/flet\n  flutter:'
+t_assert_contains "${_PS}" $'dependencies:\n  anthology_flet:\n    path: ../ANThology/packages/anthology_flet\n  flet:\n    path: ../packages/flet\n  flutter:'
 t_assert_eq 0 "$(grep -c 'flet_ads\|flet_audio\|flet_color_pickers' "${_W}/c/pubspec.yaml")" "no extension path dep is left"
 t_assert_contains "${_PS}" $'dev_dependencies:\n  flet_integration_test:' "dev_dependencies keep the integration-test driver"
 t_assert_contains "${_PS}" $'  integration_test:\n    sdk: flutter'
 _MD="$(cat "${_W}/c/lib/main.dart")"
-t_assert_eq 0 "$(grep -c 'flet_\|Extension()' "${_W}/c/lib/main.dart")" "no extension import or row is left"
-t_assert_contains "${_MD}" $'import \'package:flet/flet.dart\';\nimport \'package:flutter/widgets.dart\';'
-t_assert_contains "${_MD}" $'List<FletExtension> extensions = [\n  ];'
+t_assert_eq 0 "$(grep -v anthology_flet "${_W}/c/lib/main.dart" | grep -c 'flet_\|Extension()')" "no extension import or row of Flet's is left"
+t_assert_contains "${_MD}" $'import \'package:anthology_flet/anthology_flet.dart\' as anthology_flet;\nimport \'package:flet/flet.dart\';\nimport \'package:flutter/widgets.dart\';'
+t_assert_contains "${_MD}" $'List<FletExtension> extensions = [\n    anthology_flet.Extension(),\n  ];'
+t_assert_contains "${_PS}" $'\nhooks:\n  user_defines:\n    sqlite3:\n      source: system' "the client bundles no SQLite of its own (mutation)"
 
 t_case "the trim refuses a client whose layout moved"
 _client "${_W}/moved"
@@ -99,6 +104,12 @@ _OUT="$(_trim "${_W}/skew")"
 t_assert_contains "${_OUT}" "main.dart imports ['flet_ads', 'flet_audio', 'flet_color_pickers', 'flet_map']"
 t_assert_contains "${_OUT}" "RC=1"
 t_assert_contains "$(cat "${_W}/skew/pubspec.yaml")" "flet_ads:" "a refused trim writes nothing"
+_client "${_W}/list"
+sed -i 's/List<FletExtension> extensions/final extensions/' "${_W}/list/lib/main.dart"
+t_assert_contains "$(_trim "${_W}/list")" "no list of extensions" "a client that would come out without ANThology (mutation)"
+_client "${_W}/hooks"
+printf 'hooks:\n  user_defines: {}\n' >> "${_W}/hooks/pubspec.yaml"
+t_assert_contains "$(_trim "${_W}/hooks")" "has hooks of its own"
 
 # _lock_read <lock>: each package whose own block lacks a source, a version or, when hosted, a sha256; then how many packages the lock holds.
 _lock_read() {
@@ -114,7 +125,7 @@ print("packages:", len(blocks))' "$1"
 }
 
 for _lock in flet-client.pubspec.lock flet-client.riscv64.pubspec.lock; do
-  t_case "${_lock} holds core flet at FLET_BUILD_VERSION, a sha256 in each hosted package's own block, no extension (mutation)"
+  t_case "${_lock} holds core flet at FLET_BUILD_VERSION, a sha256 in each hosted package's own block, and ANThology as the one extension (mutation)"
   t_needs "a POSIX Python" t_posix_python
   t_assert_contains "$(cat "${PACKAGING}/${_lock}")" "  flet:
     dependency: \"direct main\"
@@ -125,6 +136,7 @@ for _lock in flet-client.pubspec.lock flet-client.riscv64.pubspec.lock; do
     version: \"$(_pin FLET_BUILD_VERSION)\""
   t_assert_eq "packages: $(grep -cE '^  [a-z0-9_]+:$' "${PACKAGING}/${_lock}")" "$(_lock_read "${PACKAGING}/${_lock}")" "every package is complete"
   t_assert_eq "  flet:   flet_integration_test:" "$(grep -oE '^  flet[a-z0-9_]*:$' "${PACKAGING}/${_lock}" | paste -sd ' ')" "Flet's own packages, no extension"
+  t_assert_contains "$(cat "${PACKAGING}/${_lock}")" '      path: "../ANThology/packages/anthology_flet"' "ANThology comes from its pinned source"
 done
 
 # --- install-flet-client.sh over a fixture archive behind a fake curl ---
@@ -133,6 +145,14 @@ mkdir -p "${_FIX}" "${_W}/src/flet-1.1.4/packages/flet" "${_W}/flutter/bin/cache
 _client "${_W}/src/flet-1.1.4/client"
 printf 'Apache fixture\n' > "${_W}/src/flet-1.1.4/LICENSE"
 tar -czf "${_FIX}/v1.1.4.tar.gz" -C "${_W}/src" flet-1.1.4
+_AC="$(printf 'a%.0s' $(seq 40))"
+mkdir -p "${_W}/src/ANThology-${_AC}/packages/anthology_flet"
+printf 'name: anthology_flet\n' > "${_W}/src/ANThology-${_AC}/packages/anthology_flet/pubspec.yaml"
+tar -czf "${_FIX}/${_AC}.tar.gz" -C "${_W}/src" "ANThology-${_AC}"
+# _env <Flet's sha256> <ANThology's>: the pins the installer reads.
+_env() { printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%s\nANTHOLOGY_COMMIT=%s\nANTHOLOGY_SOURCE_SHA256=%s\n' "$1" "${_AC}" "$2" > "${_W}/fc.env"; }
+_FLET_SHA="$(sha256sum "${_FIX}/v1.1.4.tar.gz" | cut -d' ' -f1)"
+_ANT_SHA="$(sha256sum "${_FIX}/${_AC}.tar.gz" | cut -d' ' -f1)"
 t_fake_curl "${_W}/fakebin"
 _REV="$(printf 'e%.0s' $(seq 40))"
 printf '{"frameworkVersion": "3.50.2", "frameworkRevision": "%s"}\n' "${_REV}" > "${_W}/flutter/bin/cache/flutter.version.json"
@@ -142,6 +162,7 @@ cat > "${_W}/flutter/bin/flutter" <<'EOF'
 printf '%s\n' "$*" >> "${FAKE_FLUTTER_LOG}"
 printf 'TAR_OPTIONS=%s\n' "${TAR_OPTIONS:-unset}" >> "${FAKE_FLUTTER_LOG}.tar"
 if [ "$2 $3" = "${FAKE_FLUTTER_FAIL}" ]; then exit 1; fi
+[ -s ../ANThology/packages/anthology_flet/pubspec.yaml ] || { echo "no ANThology beside the client" >&2; exit 1; }
 case "$2 $3" in
   "pub get") [ "${4:-}" = --enforce-lockfile ] || printf 'resolved afresh\n' > pubspec.lock ;;
   "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z ;;
@@ -149,7 +170,7 @@ case "$2 $3" in
 esac
 EOF
 chmod +x "${_W}/flutter/bin/flutter"
-printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%s\n' "$(sha256sum "${_FIX}/v1.1.4.tar.gz" | cut -d' ' -f1)" > "${_W}/fc.env"
+_env "${_FLET_SHA}" "${_ANT_SHA}"
 # One client ELF per image arch, by e_machine.
 for _elf in amd64:62 arm64:183 riscv64:243; do
   t_fake_elf "${_W}/${_elf%:*}.elf" "${_elf#*:}"
@@ -172,8 +193,8 @@ t_case "an amd64 install builds both clients against the committed lock and stam
 t_needs "a POSIX Python and tar" t_posix_python
 _OUT="$(_fc_run amd64)"
 t_assert_contains "${_OUT}" "RC=0"
-t_assert_contains "${_OUT}" "OK: Flet client flet=1.1.4 flutter=3.50.2 extensions=none on amd64"
-t_assert_eq "flet=1.1.4 flutter=3.50.2 extensions=none" "$(cat "${_W}/out/BUILD")"
+t_assert_contains "${_OUT}" "OK: Flet client flet=1.1.4 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa on amd64"
+t_assert_eq "flet=1.1.4 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa" "$(cat "${_W}/out/BUILD")"
 t_assert_ok test -x "${_W}/out/linux/flet"
 t_assert_eq "Apache fixture" "$(cat "${_W}/out/linux/licenses/flet-LICENSE")" "the install records Flet's LICENSE beside the client"
 t_assert_eq "notices" "$(cat "${_W}/out/linux/licenses/flutter-NOTICES.Z")" "the install records Flutter's NOTICES.Z beside it"
@@ -190,7 +211,7 @@ t_case "each arch builds against its own committed lock and stamps the Flutter i
 for _row in amd64:flet-client.pubspec.lock:3.50.2 arm64:flet-client.pubspec.lock:3.50.2 "riscv64:flet-client.riscv64.pubspec.lock:${_REV}"; do
   IFS=: read -r _arch _lock _stamp <<< "${_row}"
   t_assert_contains "$(_fc_run "${_arch}")" "RC=0" "${_arch}"
-  t_assert_eq "flet=1.1.4 flutter=${_stamp} extensions=none" "$(cat "${_W}/out/BUILD")" "${_arch}'s stamp"
+  t_assert_eq "flet=1.1.4 flutter=${_stamp} extensions=anthology_flet@aaaaaaaaaaaa" "$(cat "${_W}/out/BUILD")" "${_arch}'s stamp"
   t_assert_ok cmp -s "${PACKAGING}/${_lock}" "${_W}/out/pubspec.lock"
   t_assert_contains "$(RELOCK="${_W}/${_arch}.lock" _fc_run "${_arch}")" \
     "OK: wrote ${_W}/${_arch}.lock for Flet 1.1.4 on Flutter ${_stamp}; commit it as ${_lock}"$'\nRC=0'
@@ -269,11 +290,13 @@ t_assert_contains "${_OUT}" "ELF arch MISMATCH" "a Dart SDK of another arch repa
 t_assert_contains "${_OUT}" "RC=1"
 t_assert_contains "$(_fc_arm64 no-sdk - "${_W}/amd64.elf")" "RC=1" "a missing Dart SDK snapshot fails the install"
 
-t_case "a source archive off its sha256 is refused before anything is built"
-printf 'FLET_BUILD_VERSION=1.1.4\nFLET_CLIENT_SOURCE_SHA256=%064d\n' 0 > "${_W}/fc.env"
-_OUT="$(_fc_run amd64)"
-t_assert_contains "${_OUT}" "RC=1"
-t_assert_ok test ! -e "${_W}/flutter.log"
+t_case "a source archive off its sha256 is refused before anything is built, Flet's and ANThology's (mutation)"
+_NONE="$(printf '%064d' 0)"
+for _pins in "${_NONE} ${_ANT_SHA}" "${_FLET_SHA} ${_NONE}"; do
+  _env ${_pins}
+  t_assert_contains "$(_fc_run amd64)" "RC=1" "${_pins}"
+  t_assert_ok test ! -e "${_W}/flutter.log"
+done
 
 # _run_of <step>: the RUN under that label in Dockerfile.package, its mounts included.
 _run_of() { awk -v label="LABEL kataglyphis.step=$1" '$0 == label {on = 1; next} on {print} on && !/\\$/ {exit}' "${PKGF}"; }

@@ -631,8 +631,8 @@ _consumer_image_tool_want() {
     mingw)        printf 'pe=yes rust-std=yes' ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
     flet-client)  _v=FLUTTER_VERSION; [ "$2" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT
-                  printf 'flet=%s flutter=%s extensions=none ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
-                    "$(_rt_versions_env_pin "${_v}")" ;;
+                  printf 'flet=%s flutter=%s extensions=anthology_flet@%s ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
+                    "$(_rt_versions_env_pin "${_v}")" "$(_rt_versions_env_pin ANTHOLOGY_COMMIT | cut -c1-12)" ;;
     esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
                     "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
                     "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
