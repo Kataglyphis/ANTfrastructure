@@ -410,7 +410,7 @@ check_rust_toolchain() {
 }
 
 # Consumer contract. See docs/consumer-image-contract.md#the-contract
-_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel woff2 rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw make-cc flet-build flet-client esp32"
+_CONSUMER_CONTRACT_ROWS="ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel woff2 rust-codegen wasm-bindgen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw make-cc flet-build flet-client esp32"
 
 # Staged-or-every-run-pays rows. See docs/consumer-image-contract.md#what-the-image-stages-so-a-run-does-not
 _consumer_present_verdict() {
@@ -553,8 +553,8 @@ if [ -x "${_emu}/emulator" ]; then
 else
   printf 'FACT android-emulator no\n'
 fi
-printf 'FACT lint-tools shellcheck=%s hadolint=%s gitleaks=%s\n' "$(shellcheck --version 2>/dev/null | sed -n 's/^version: //p')" \
-  "$(hadolint --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" "$(gitleaks version 2>/dev/null | grep -oE '[0-9.]+' | head -1)"
+printf 'FACT lint-tools shellcheck=%s hadolint=%s gitleaks=%s gersemi=%s\n' "$(shellcheck --version 2>/dev/null | sed -n 's/^version: //p')" \
+  "$(hadolint --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" "$(gitleaks version 2>/dev/null | grep -oE '[0-9.]+' | head -1)" "$(gersemi --version 2>/dev/null | sed -n 's/^gersemi //p')"
 printf 'ENV uv-cache-seed %s\n' "${PYTHON_UV_CACHE_SEED:-}"
 printf 'FACT uv-cache-seed %s\n' "$(bash /opt/scripts/packaging/uv-cache-seed.sh verify "${PYTHON_UV_CACHE_SEED:-/nonexistent}" 2>&1 | tail -1)"
 printf 'FACT gtk4-dev %s\n' "$(bash -c 'source /opt/scripts/packaging/package-image-wiring.sh && verify_gtk4_dev_surface' 2>&1 | tail -1)"

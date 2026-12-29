@@ -1,0 +1,10 @@
+[
+ {
+  "id": "shared-assets.coco-classes-fr-order",
+  "target": "shared/config/coco-classes.fr.txt",
+  "find": "\nchat\nchien\n",
+  "replace": "\nchien\nchat\n",
+  "test": "bash linux/scripts/tests/test-coco-classes.sh",
+  "why": "two swapped lines would call every cat a dog on the French page"
+ }
+]

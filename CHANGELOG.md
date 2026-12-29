@@ -62,6 +62,19 @@
   Windows builds now put every text of the GenAI install into the wheel's `dist-info/licenses` and name it in METADATA (CON327).
 - The Windows DirectML build adds Microsoft's terms for `D3D12Core.dll`. No published image has either yet: they come with
   the next chain build.
+## 2026-12-29 — The Linux image ships wasm-bindgen and gersemi (CON380)
+
+- `:latest` gets `wasm-bindgen` 0.2.131 with its test runner on every arch, at the release OxidANT locks. AccelerANTgine's
+  demo job compiled it for 83 s in every run. A consumer on another lock can still replace it with `cargo install`
+  ([docs](docs/image-wasm-bindgen.md)).
+- `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
+- Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
+
+## 2026-12-29 — The COCO class names in German and French
+
+- `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
+  with ANThology's words. AccelerANTgine's browser demo reads them.
+
 ## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
 
 - Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).

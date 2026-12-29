@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The pinned slangc and googletest source, so a consumer build downloads neither: docs/consumer-image-contract.md#slangc-and-googletest
+# The pinned slangc, googletest source and wasm-bindgen, so a consumer build fetches none: docs/consumer-image-contract.md#slangc-and-googletest
 set -euo pipefail
 
 : "${PDT_SLANG_PREFIX:=/opt/slang}"
@@ -13,6 +13,11 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/slang-source.sh"
 
 pdt_die() { printf 'install-pinned-dev-tools: ERROR: %s\n' "$*" >&2; exit 1; }
+
+# <name> <url> <sha256> <dest>: verified and cached, or the stage stops.
+pdt_download() {
+  download_verified_cached "$2" "$3" "$4" "${TEST_RUNTIMES_CACHE_DIR}" || pdt_die "the verified $1 download failed"
+}
 
 # <dpkg arch>: "<asset arch> <sha key>"; non-zero where Slang publishes no Linux build.
 pdt_slang_asset() {
@@ -61,8 +66,8 @@ pdt_install_slang() {
   fi
   sha="${!key:?${key} is not pinned in versions.env}"
   tmp="$(mktemp -d)"
-  download_verified_cached "https://github.com/shader-slang/slang/releases/download/v${version}/slang-${version}-linux-${asset}.tar.gz" \
-    "${sha}" "${tmp}/slang.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}" || pdt_die "the verified Slang ${version} download failed"
+  pdt_download "Slang ${version}" "https://github.com/shader-slang/slang/releases/download/v${version}/slang-${version}-linux-${asset}.tar.gz" \
+    "${sha}" "${tmp}/slang.tar.gz"
   tar -xzf "${tmp}/slang.tar.gz" -C "${PDT_SLANG_PREFIX}"
   rm -rf "${tmp}"
   # The SDK's slang is built without LLVM too; this 150 MB library serves only CPU targets.
@@ -74,9 +79,8 @@ pdt_install_slang() {
 pdt_install_googletest() {
   local version="${GOOGLETEST_VERSION:?GOOGLETEST_VERSION is not pinned in tool-pins.env}" tmp
   tmp="$(mktemp -d)"
-  download_verified_cached "https://github.com/google/googletest/releases/download/v${version}/googletest-${version}.tar.gz" \
-    "${GOOGLETEST_SHA256:?GOOGLETEST_SHA256 is not pinned in tool-pins.env}" "${tmp}/googletest.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}" \
-    || pdt_die "the verified googletest ${version} download failed"
+  pdt_download "googletest ${version}" "https://github.com/google/googletest/releases/download/v${version}/googletest-${version}.tar.gz" \
+    "${GOOGLETEST_SHA256:?GOOGLETEST_SHA256 is not pinned in tool-pins.env}" "${tmp}/googletest.tar.gz"
   rm -rf "${PDT_GOOGLETEST_DIR:?}"
   mkdir -p "${PDT_GOOGLETEST_DIR}/src"
   tar -xzf "${tmp}/googletest.tar.gz" -C "${PDT_GOOGLETEST_DIR}/src" --strip-components=1
@@ -85,6 +89,37 @@ pdt_install_googletest() {
     || pdt_die "googletest-${version}.tar.gz holds no CMake project with gtest/gtest.h"
   printf '%s\n' "${version}" > "${PDT_GOOGLETEST_DIR}/VERSION"
   echo "OK: googletest ${version} source at ${PDT_GOOGLETEST_DIR}/src"
+}
+
+# Recorded as cargo's own install, or cargo refuses to replace it for a lock on another release: docs/image-wasm-bindgen.md
+pdt_install_wasm_bindgen() {
+  local version="${WASM_BINDGEN_VERSION:?WASM_BINDGEN_VERSION is not pinned in tool-pins.env}"
+  local bin="${CARGO_HOME:?}/bin" record="${CARGO_HOME}/.crates.toml" machine libc=-musl key tmp tool got
+  machine="$(sls_machine "$1")"
+  key="WASM_BINDGEN_LINUX_${machine^^}_SHA256"
+  [ -n "${!key:-}" ] || pdt_die "tool-pins.env has no ${key}"
+  # Upstream's one glibc build, and the only target triple that spells its machine differently.
+  [ "${machine}" != riscv64 ] || { machine=riscv64gc; libc=-gnu; }
+  tmp="$(mktemp -d)"
+  pdt_download "wasm-bindgen ${version}" \
+    "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${version}/wasm-bindgen-${version}-${machine}-unknown-linux${libc}.tar.gz" \
+    "${!key}" "${tmp}/wasm-bindgen.tar.gz"
+  tar -xzf "${tmp}/wasm-bindgen.tar.gz" -C "${tmp}" --strip-components=1
+  [ -s "${record}" ] || printf '[v1]\n' > "${record}"
+  # A second entry of one release is a duplicate key, and cargo then installs nothing at all.
+  sed -i '/^"wasm-bindgen-cli /,/^\]/d' "${record}"
+  printf '"wasm-bindgen-cli %s (registry+https://github.com/rust-lang/crates.io-index)" = [\n' "${version}" >> "${record}"
+  for tool in wasm-bindgen wasm-bindgen-test-runner wasm2es6js; do
+    got="$("${tmp}/${tool}" --version 2>&1 | head -1)" || true
+    [ "${got}" = "${tool} ${version}" ] || pdt_die "${tool} reports '${got}', the pin is WASM_BINDGEN_VERSION=${version}"
+    install -m 0755 "${tmp}/${tool}" "${bin}/${tool}"
+    chown --reference="${bin}" "${bin}/${tool}"
+    printf '    "%s",\n' "${tool}" >> "${record}"
+  done
+  printf ']\n' >> "${record}"
+  chown --reference="${bin}" "${record}"
+  rm -rf "${tmp}"
+  echo "OK: wasm-bindgen ${version} with its test runner in ${bin}, recorded for cargo"
 }
 
 main() {
@@ -97,6 +132,7 @@ main() {
   load_versions_env "${TOOL_PINS_ENV}"
   pdt_install_slang "$(dpkg --print-architecture)"
   pdt_install_googletest
+  pdt_install_wasm_bindgen "$(dpkg --print-architecture)"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

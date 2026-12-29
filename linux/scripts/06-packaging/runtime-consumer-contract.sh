@@ -41,13 +41,14 @@ _consumer_contract_symptom() {
     [android-emulator]='an Android lane has no device to install on: adb reports "no devices/emulators found" and every on-device test is skipped'
     [cargo-qa-tools]='every OxidANT security and coverage step cargo-installs cargo-audit, cargo-deny and cargo-tarpaulin from crates.io first, minutes of compiles per run, and its weekly rust-mutants.yml runs nothing'
     [free-threaded-python]='every X.Yt leg has uv download a free-threaded CPython first, its patch version unpinned'
-    [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted, and an offline secret scan downloads gitleaks and fails'
+    [lint-tools]='OrchestrANT'"'"'s coding bench reports "[shellcheck SKIPPED: not on PATH]" and "[hadolint SKIPPED: not on PATH]" on every row, so no bash or Dockerfile answer is linted, an offline secret scan downloads gitleaks and fails, and the CMake format gate installs gersemi in every run'
     [uv-cache-seed]='the riscv64 Python lane'"'"'s uv sync of the test extra builds numpy, matplotlib, contourpy, pillow, psutil and pyyaml under QEMU: 108 min of a 6 h job'
     [gtk4-dev]='OxidANT'"'"'s GTK GUI stops in a gtk4-rs -sys build script ("The system library `graphene-gobject-1.0` required by crate `graphene-sys` was not found" on amd64, `gtk4` elsewhere), and uid 1001 cannot apt-get the dev package'
     [gnu-time]='a peak-RSS measurement stops at "/usr/bin/time: No such file or directory" and needs a Python getrusage(RUSAGE_CHILDREN) wrapper instead, as BeschleunigerBallett'"'"'s module-build measurement did'
     [auditwheel]='the packaging driver warns "no auditwheel on PATH" and ships a linux_x86_64 wheel unrepaired, its host libraries ungrafted'
     [woff2]='fontTools stops at "No module named brotli" when it writes WOFF2, so a Flutter web build ships the emoji font'"'"'s chunks whole, about 740 KB on a page with a few emoji'
     [rust-codegen]='flutter_rust_bridge_codegen generate cargo-installs cargo-expand from crates.io, and a cxx build compiles cxxbridge-cmd through Corrosion, or fails offline'
+    [wasm-bindgen]='every browser lane compiles wasm-bindgen-cli from crates.io first, 83 s per run in AccelerANTgine, or fails offline'
     [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
     [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
     [googletest]='a gtest configure fetches googletest-1.18.0.tar.gz from GitHub'"'"'s release assets, and three Windows jobs failed on it with HTTP 618'
@@ -79,9 +80,10 @@ _consumer_versioned_verdict() {
         free-threaded-python)
                        line="$(_consumer_free_threaded_verdict "${row}" "${probe}" "$(_rt_versions_env_pin PYTHON_VERSION)")" ;;
         lint-tools)    _sc="$(_rt_tool_pin SHELLCHECK_VERSION)"; _hl="$(_rt_tool_pin HADOLINT_VERSION)"; _gl="$(_rt_tool_pin GITLEAKS_VERSION)"
-                       # hadolint and gitleaks publish no riscv64 binary, so a riscv64 image must report neither.
-                       [ "${arch}" != riscv64 ] || { _hl=''; _gl=''; }
-                       line="$(_consumer_lint_tools_verdict "${row}" "${probe}" "shellcheck=${_sc#v} hadolint=${_hl#v} gitleaks=${_gl#v}")" ;;
+                       _gm="$(_rt_gersemi_pin)"
+                       # hadolint, gitleaks and gersemi publish no riscv64 build, so a riscv64 image must report none of them.
+                       [ "${arch}" != riscv64 ] || { _hl=''; _gl=''; _gm=''; }
+                       line="$(_consumer_lint_tools_verdict "${row}" "${probe}" "shellcheck=${_sc#v} hadolint=${_hl#v} gitleaks=${_gl#v} gersemi=${_gm}")" ;;
         uv-cache-seed) line="$(_consumer_uv_seed_verdict "${row}" "${probe}" "${arch}")" ;;
         gtk4-dev)      line="$(_consumer_gtk4_verdict "${row}" "${probe}")" ;;
   esac
@@ -326,6 +328,14 @@ _rt_tool_pin() {
   _rt_env_pin tool-pins.env "$1"
 }
 
+# The gersemi release quality/gersemi locks; a pin nobody can read must not match an image without gersemi.
+_rt_gersemi_pin() {
+  local _pin
+  _pin="$(grep -o 'gersemi==[0-9.]*' "$(dirname "${BASH_SOURCE[0]}")/../../../quality/gersemi/pyproject.toml" 2>/dev/null || true)"
+  _pin="${_pin##*=}"
+  printf '%s' "${_pin:-unpinned}"
+}
+
 # CON83's lint tools on PATH at their pins: docs/consumer-image-contract.md#shellcheck-and-hadolint
 _consumer_lint_tools_verdict() {
   _consumer_versioned_contract_verdict lint "$@"
@@ -499,6 +509,9 @@ if type -P cargo >/dev/null; then
 fi
 printf 'FACT rust-codegen cargo-expand=%s cxxbridge=%s expand=%s bridge=%s\n' \
   "$(cargo expand --version 2>/dev/null | sed -n 's/^cargo-expand //p')" "$(cxxbridge --version 2>/dev/null | sed -n 's/^cxxbridge //p')" "${_ex}" "${_br}"
+printf 'FACT wasm-bindgen cli=%s test-runner=%s recorded=%s\n' "$(wasm-bindgen --version 2>/dev/null | sed -n 's/^wasm-bindgen //p')" \
+  "$(wasm-bindgen-test-runner --version 2>/dev/null | sed -n 's/^wasm-bindgen-test-runner //p')" \
+  "$(cargo install --list 2>/dev/null | sed -n 's/^wasm-bindgen-cli v\(.*\):$/\1/p')"
 if [ -n "${SLANGC:-}" ] && [ -x "${SLANGC}" ]; then
   printf '%s\n' 'RWStructuredBuffer<float> o;' \
     '[shader("compute")] [numthreads(1,1,1)] void main(uint3 i : SV_DispatchThreadID) { o[i.x] = 42.0; }' > "${_it}/p.slang"
@@ -618,6 +631,11 @@ rm -rf "${_et}"
 PROBE
 }
 
+# <arch>: riscv64 builds its own Flutter from a commit, the others take the release.
+_rt_flutter_pin() {
+  if [ "$1" = riscv64 ]; then _rt_versions_env_pin FLUTTER_RISCV64_MAIN_COMMIT; else _rt_versions_env_pin FLUTTER_VERSION; fi
+}
+
 # <row> <arch>: the FACT line the shipped image must print for it, built from its pins.
 _consumer_image_tool_want() {
   local _v
@@ -626,14 +644,15 @@ _consumer_image_tool_want() {
     auditwheel)   printf 'auditwheel=%s patchelf=%s cli=yes' "$(_rt_versions_env_pin PY_AUDITWHEEL_VERSION)" "$(_rt_versions_env_pin PY_PATCHELF_VERSION)" ;;
     woff2)        printf 'brotli=%s woff2=yes' "$(_rt_versions_env_pin PY_BROTLI_VERSION)" ;;
     rust-codegen) printf 'cargo-expand=%s cxxbridge=%s expand=yes bridge=yes' "$(_rt_tool_pin CARGO_EXPAND_VERSION)" "$(_rt_versions_env_pin CXXBRIDGE_CMD_VERSION)" ;;
+    wasm-bindgen) _v="$(_rt_tool_pin WASM_BINDGEN_VERSION)"; _v="${_v:-unpinned}"
+                  printf 'cli=%s test-runner=%s recorded=%s' "${_v}" "${_v}" "${_v}" ;;
     slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
     playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
-    flet-client)  _v=FLUTTER_VERSION; [ "$2" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT
-                  printf 'flet=%s flutter=%s extensions=anthology_flet@%s ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
-                    "$(_rt_versions_env_pin "${_v}")" "$(_rt_versions_env_pin ANTHOLOGY_COMMIT | cut -c1-12)" ;;
+    flet-client)  printf 'flet=%s flutter=%s extensions=anthology_flet@%s ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
+                    "$(_rt_flutter_pin "$2")" "$(_rt_versions_env_pin ANTHOLOGY_COMMIT | cut -c1-12)" ;;
     esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
                     "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
                     "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
@@ -686,7 +705,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|make-cc|flet-build|flet-client|esp32)
+        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|make-cc|flet-build|flet-client|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}" "${arch}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
