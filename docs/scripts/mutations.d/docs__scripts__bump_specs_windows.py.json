@@ -54,5 +54,21 @@
   "replace": "same_major_as=cur",
   "test": "bash linux/scripts/tests/test-bump-approve.sh",
   "why": "an approved WiX major must move, or the approval is a hand edit after all"
+ },
+ {
+  "id": "version-bump.openssl-windows-takes-a-bad-sha",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "        if not re.fullmatch(r\"[0-9a-f]{64}\", sha):\n",
+  "replace": "        if not sha:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a version moves without its installers' SHA256"
+ },
+ {
+  "id": "version-bump.windows-ltsc-moves-unapproved",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "    if newest == cur or not bv.approved(\"WINDOWS_LTSC\"):\n",
+  "replace": "    if newest == cur:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "--write-all moves the LTSC, which every build host must run first"
  }
 ]

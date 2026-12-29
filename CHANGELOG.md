@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The Linux image ships wasm-bindgen and gersemi (CON380)
+
+- `:latest` gets `wasm-bindgen` 0.2.131 with its test runner on every arch, at the release OxidANT locks. AccelerANTgine's
+  demo job compiled it for 83 s in every run. A consumer on another lock can still replace it with `cargo install`
+  ([docs](docs/image-wasm-bindgen.md)).
+- `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
+- Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
+
 ## 2026-12-29 — The COCO class names in German and French
 
 - `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
