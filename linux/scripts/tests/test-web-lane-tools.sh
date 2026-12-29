@@ -424,8 +424,7 @@ done
 # 8. The closure: android mounts exactly what the producer loads
 _stage() { awk -v s="$2" '$0 ~ "^FROM .* AS " s "$" {p=1; next} p && /^FROM / {exit} p' "$1"; }
 _producer="$(_stage "${DF_ANDROID}" web-lane-tools)"
-_mounted="$(printf '%s\n' "${_producer}" | grep -o 'source=linux/scripts/01-core/[a-z0-9.-]*,target=/tmp/wlt/01-core/[a-z0-9.-]*' \
-  | sed 's#.*/##' | LC_ALL=C sort | tr '\n' ' ')"
+_mounted="$(sed -n 's#^!linux/scripts/01-core/##p' "${DF_ANDROID}.dockerignore" | LC_ALL=C sort)"
 _traced() {  # the unguarded source lines, transitively, from the files the producer loads by name
   local -a todo=(cross-env.sh common.sh compiler-cache.sh) seen=()
   local f n
@@ -439,8 +438,10 @@ _traced() {  # the unguarded source lines, transitively, from the files the prod
 }
 
 _declared="$(bash -c 'source "$1"; printf "%s\n" ${WLT_CORE_FILES}' _ "${LIB}" | LC_ALL=C sort | tr '\n' ' ')"
-t_case "Dockerfile.android mounts exactly WLT_CORE_FILES"
-t_assert_eq "${_declared}" "${_mounted}" "a declared file android does not mount is missing from the producer's 01-core"
+t_case "the producer mounts 01-core, and android's context holds every WLT_CORE_FILES entry"
+t_assert_contains "${_producer}" "source=linux/scripts/01-core,target=/tmp/wlt/01-core,ro" "the producer never reads android-sdk's older copy"
+t_assert_eq "" "$(comm -23 <(printf '%s\n' "${_declared}" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort) <(printf '%s\n' "${_mounted}"))" \
+  "a declared file outside android's context is missing from the producer's 01-core"
 t_case "every file the producer's source closure reaches is declared"
 _missing="$(comm -23 <(_traced | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort) <(printf '%s\n' "${_declared}" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort) | tr '\n' ' ')"
 t_assert_eq "" "${_missing}" "a sourced file missing from WLT_CORE_FILES resolves to android-sdk's stale copy or fails late"

@@ -93,13 +93,14 @@ if [ "$#" -gt 0 ]; then
 elif [ "${LINT_ROOT_GIVEN}" -eq 1 ]; then
   DOCKERFILES=()
   while IFS= read -r -d '' df; do
-    DOCKERFILES+=("${SCAN_ROOT}/${df}")
+    case "${df}" in *.dockerignore) ;; *) DOCKERFILES+=("${SCAN_ROOT}/${df}") ;; esac
   done < <(lint_root_tracked "${SCAN_ROOT}" 'Dockerfile' 'Dockerfile.*' \
              '*/Dockerfile' '*/Dockerfile.*')
 else
   DOCKERFILES=()
   for df in linux/Dockerfile.* linux/webserver/Dockerfile linux/llm-stack/Dockerfile \
             windows/Dockerfile windows/Dockerfile.*; do
+    case "${df}" in *.dockerignore) continue ;; esac
     [ -f "${df}" ] && DOCKERFILES+=("${df}")
   done
 fi

@@ -227,7 +227,7 @@ def file_kind(name: str) -> str | None:
     # Before the Dockerfile prefix: Dockerfile.EolAttributes.Tests.ps1 is a Pester suite.
     if name.endswith((".ps1", ".psm1")):
         return "ps"
-    if name.startswith("Dockerfile"):
+    if name.startswith("Dockerfile") and not name.endswith(".dockerignore"):
         return "docker"
     if name.endswith(".md"):
         return "md"

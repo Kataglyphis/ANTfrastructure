@@ -229,11 +229,16 @@ def check_dockerfile(dockerfile: Path) -> list[str]:
     return missing
 
 
+def linux_dockerfiles() -> list[Path]:
+    """Every linux/Dockerfile.*, without the ignore files beside them."""
+    return sorted(p for p in (REPO_ROOT / "linux").glob("Dockerfile.*") if p.suffix != ".dockerignore")
+
+
 def report_core_usage() -> int:
     """--report-core-usage: core files each whole-01-core RUN mount uses; a lower bound, never a verdict."""
     core_dir = SCRIPTS_SRC / "01-core"
     core_total = len(list(core_dir.rglob("*.sh")))
-    for df in sorted((REPO_ROOT / "linux").glob("Dockerfile.*")):
+    for df in linux_dockerfiles():
         provided = build_provided(df)
         rows = []
         for lineno, line in join_continuations_numbered(read(df)):
@@ -283,7 +288,7 @@ def main() -> int:
         return report_provided(sys.argv[1:])
     if "--report-core-usage" in sys.argv[1:]:
         return report_core_usage()
-    dockerfiles = sorted((REPO_ROOT / "linux").glob("Dockerfile.*"))
+    dockerfiles = linux_dockerfiles()
     if not dockerfiles:
         print("no Dockerfiles found", file=sys.stderr)
         return 1

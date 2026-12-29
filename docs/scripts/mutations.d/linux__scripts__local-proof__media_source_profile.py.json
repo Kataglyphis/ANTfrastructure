@@ -86,5 +86,13 @@
   "replace": "'all_preflight_groups': 0,",
   "test": "bash linux/scripts/tests/test-media-source-profile.sh",
   "why": "The Media review records the checked proof's group count, not a constant."
+ },
+ {
+  "id": "handoff.media-profile-ignore-files-compared",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": ", *(f'{name}.dockerignore' for name in dockerfiles)}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_upstream_ignore_file",
+  "why": "a changed ignore file changes what an upstream image is built from"
  }
 ]
