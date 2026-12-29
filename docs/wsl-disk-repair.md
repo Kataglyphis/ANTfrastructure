@@ -3,6 +3,23 @@
 `windows/scripts/host/Repair-WslDisk.ps1` reports and repairs the `ext4.vhdx` of the default distro.
 Without a switch it changes nothing.
 
+## The one command
+
+```powershell
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Maintain
+```
+
+It does what is due, in this order, and refuses while a build or an image transfer runs in WSL:
+
+1. Clear stale entries of the block table. The old table goes to `%USERPROFILE%\claude-logs`.
+2. Repair the distro's file system if it recorded errors. `linux/host-config/check-wsl-root.sh` turns the root
+   read-only and runs `e2fsck -f -p`, which mends only what is safe. Anything worse stops the run.
+3. Give back the room of blocks the distro had freed. After write errors the disk file can keep it: 94 GB once,
+   and `fstrim` did not help.
+4. Rewrite the piece list if it is over 75 %, then `fstrim`.
+
+It stops WSL, so ask other sessions first. The rest of this page explains the single steps.
+
 ## Writes fail while C: has room
 
 **Symptom.** The guest's kernel log shows `I/O error, dev sdd` and `potential data loss`. A build may
@@ -20,12 +37,17 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1            # how full the lis
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Compact
 ```
 
-One long image build can fill the list from 72 % to 97 %. Run the watch beside every build. It
-compacts from 75 % on and ends by itself once nothing has run in WSL for some minutes:
+One long image build can fill the list from 72 % to 97 %. So `build-cross-chain.sh` starts a watch on
+Windows. It compacts from 75 % on and ends by itself once nothing has run in WSL for some minutes. Its log
+is `%USERPROFILE%\claude-logs\wsl-disk-watch-*.log`, and `CROSS_HOST_DISK_WATCH=0` turns it off. Beside
+other heavy work in WSL, start it by hand:
 
 ```powershell
 pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Watch
 ```
+
+One watch runs at a time. Never kill it: an interrupted compaction can hang. While one hangs, the watch
+cannot shorten the list.
 
 If the list stays above 75 %, join pieces too. Install the task once from an elevated PowerShell 7. It
 can only run `defrag` on this one file:
@@ -62,24 +84,21 @@ Stopping WSL and closing the file did not end it. A restart of Windows should, b
 **Fix without a restart.** Rewrite the most scattered parts of the disk. It needs no elevation:
 
 ```powershell
-pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 50, -BudgetMinutes 120
+pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -Rewrite    # stops WSL; -TargetPercent 74, -BudgetMinutes 120
 ```
 
 The script takes 10 GB of the file at a time. It copies that region and proves the copy, frees the region in
 one piece, writes it back in one go and reads it again. NTFS drops the list records of a region that is freed
-in one piece. A few regions hold most of the records, so the script starts with those.
+in one piece. A few regions hold most of the records, so the script starts with those. It stops as soon as
+the list is healthy; ask for a lower `-TargetPercent` before a long build.
 
 - **After a crash, run `-Rewrite` again.** It goes on from the copy beside the disk. Until then the file is
   called `ext4.vhdx.rewriting`, so WSL cannot start on a half written disk. Never rename it by hand.
 - **It needs room on the drive** for one region and 5 GB more.
-- **Join the free room of the drive first.** When it is scattered, the regions come back in as many pieces and the list rises
-  again. Measure it, and run `defrag C: /X` from an elevated shell if 10 GB lie in thousands of pieces:
-
-  ```powershell
-  fsutil file createnew C:\probe.bin 10737418240; (fsutil file queryextents C:\probe.bin).Count; del C:\probe.bin
-  ```
-
-  `defrag` makes several passes over hours. Stop it once 100 GB lie in a few thousand pieces.
+- **It holds the scattered free room back.** Otherwise the regions come back in as many pieces, and the list
+  rises again or Windows refuses the write. The script reserves the free room in small files under
+  `ext4.vhdx.rewriting.room` and gives only the least scattered ones back. The drive shows about 4 GB free
+  at times, so run nothing else that writes much. A killed run leaves the folder; the next run removes it.
 - **Other ways do not shorten the list.** `-Apply` joins pieces, but the list keeps its length. So does
   removing images, because their files lie between others.
 
@@ -100,6 +119,24 @@ pwsh -File windows\scripts\host\Repair-WslDisk.ps1 -FixTable -BackupPath D:\vhdx
 The script never changes an entry of a block with data. It refuses when two such blocks share a place,
 or when the vhdx was not closed cleanly. To undo it, write the saved bytes back to the start of the file.
 Afterwards run `sudo fstrim -v /` in the distro.
+
+## A build does not start: the Windows drive is too full
+
+**Symptom.** `this build not started: the Windows drive below WSL has 62G free, under its 100G floor`.
+
+**Cause.** The disk file grows with every build, but the distro shows its own free room only. When C: reaches
+zero, the distro's file system turns read-only, and the next start can fail with `ERROR_FILE_CORRUPT`.
+
+**Fix.** Free room on C: with `sudo fstrim -v /` and [windows-disk-usage.md](windows-disk-usage.md). The floors:
+
+| Start | Floor | Set by |
+|---|---|---|
+| Linux chain | 100 GB | `CROSS_HOST_MIN_FREE_GB` |
+| Windows chain | 100 GB | `-MinFreeGb` |
+| `run-in-ci-image.sh` | 50 GB | `RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB` |
+
+`FORCE_LOW_DISK=1` starts the two Linux ones anyway. The check looks once, at the start. A container started
+without these scripts is not checked.
 
 ## C: loses tens of GB during a build and gets them back
 

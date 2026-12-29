@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-27 — A full C: no longer damages the WSL disk unnoticed
+
+- Linux and Windows chains start only with 100 GB free on C:, and `run-in-ci-image.sh` only with 50 GB. A build had filled the
+  drive, which turned the distro read-only and stopped WSL from starting. `FORCE_LOW_DISK=1` or `-MinFreeGb` overrides it.
+- `build-cross-chain.sh` starts `Repair-WslDisk.ps1 -Watch` on Windows by itself; `CROSS_HOST_DISK_WATCH=0` turns it off.
+- `Repair-WslDisk.ps1 -Rewrite` holds the scattered free room back, tries a refused write-back again, and stops at 74 % instead
+  of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
+- `Repair-WslDisk.ps1 -Maintain` does everything that is due in one go: block table, `e2fsck -p` on a file system that recorded
+  errors, the room of freed blocks that `fstrim` leaves in the disk file, and the piece list.
+
 ## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
 
 - `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
@@ -85,6 +95,11 @@
 - The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
+
+## 2026-12-29 — A red baseline names its failure
+
+- When a mutation's own test is already red, `verify_mutations.py` prints the failed lines from the middle of the output too.
+  Before, it showed only the first and last three lines.
 
 ## 2026-12-29 — The patch register follows upstream
 

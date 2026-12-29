@@ -427,8 +427,8 @@ function Assert-DiskHeadroom {
     param(
         # Extra drive letters; C (the layer stores) is always checked.
         [string[]]$Drive = @('C'),
-        # Clear of the ~25 GB band where hcsshim misbehaves, with room for one heavy layer's scratch.
-        [int]$MinFreeGb = 40,
+        # Room for a whole chain; a drive that runs full damages WSL's disk too: docs/wsl-disk-repair.md
+        [int]$MinFreeGb = 100,
         [switch]$Force
     )
     $reclaim = 'Reclaim first (docs/windows-builds.md § Store GC): ' +

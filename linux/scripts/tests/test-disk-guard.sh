@@ -226,6 +226,23 @@ t_assert_eq "read ${_wd}" "$(_host_probe 0 "${_wd}")"
 t_assert_eq "" "$(_host_probe 1 "${_wd}")" "another kernel has no such drive"
 t_assert_eq "" "$(_host_probe 0 "${_wd}/none")" "not mounted here"
 
+# <Windows drive GB, empty for none> <floor> [FORCE_LOW_DISK]: rc, and the message in o.txt.
+_host_floor() { ( _host_free="$1"; FORCE_LOW_DISK="${3:-0}" _disk_guard_host_floor "$2" "this build" > "${_wd}/o.txt" 2>&1; echo "$?" ); }
+
+t_case "a Windows drive under its floor refuses the start and names both numbers and the way out"
+t_assert_eq "1" "$(_host_floor 99 100)"
+_assert_log_contains "${_wd}/o.txt" "this build not started: the Windows drive below WSL has 99G free, under its 100G floor"
+_assert_log_contains "${_wd}/o.txt" "FORCE_LOW_DISK=1"
+
+t_case "at the floor, without a Windows drive or with floor 0 the start goes on"
+t_assert_eq "0" "$(_host_floor 100 100)"
+t_assert_eq "0" "$(_host_floor '' 100)" "a plain Linux host has no such drive"
+t_assert_eq "0" "$(_host_floor 5 0)"
+
+t_case "FORCE_LOW_DISK=1 goes on and says so"
+t_assert_eq "0" "$(_host_floor 5 100 1)"
+_assert_log_contains "${_wd}/o.txt" "has 5G free, under the 100G floor of this build; FORCE_LOW_DISK=1 goes on"
+
 t_case "watch_once reclaims and RECORDS the reclaim when below threshold"
 _mkwd; _disk_guard_free_gb() { echo 10; }
 _disk_guard_watch_once "${_wd}/bc" 40 "" 3 > "${_wd}/o.txt" 2>&1
