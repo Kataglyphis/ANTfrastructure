@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The fleet update's test sees a directory with '..' without Ansible too
+
+- `test-fleet-update.sh` proved the normalized working directory only where `ansible-playbook` is installed, so the
+  recorded mutation survived on every other host and in the CI image. A check of the expression itself now runs everywhere.
+
 ## 2026-12-29 — The nightly wslc pass removes an image pulled by digest
 
 - Such an image has a repository and no tag. The pass asked for `repository:<none>`, wslc answered `invalid reference
