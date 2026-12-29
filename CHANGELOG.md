@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — `make` compiles again in the published images (CON379)
+
+- `linux/Dockerfile.torch` empties `TARGET_ARCH` after its last build step. GNU make puts that variable into its own compile
+  rule, so `make a.o` ran `cc amd64 -c a.c` and failed. `TARGETARCH` still names the arch.
+- The contract row `make-cc` compiles a file that way in every image. The published images get the fix with their next build
+  ([docs](docs/image-decisions.md#the-published-images-leave-target_arch-empty)).
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel

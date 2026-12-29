@@ -54,6 +54,7 @@ _consumer_contract_symptom() {
     [playwright]='flutter_capture_console_errors.py stops at "No module named playwright", so the web lanes run no console capture and no Firefox suite'
     [appimage-inspect]='an AppImage is inspected by running it with --appimage-extract, which executes the candidate'
     [libsecret]='Flet'"'"'s stock Linux client stops at start with "libsecret-1.so.0: cannot open shared object file"'
+    [make-cc]='a Makefile that uses make'"'"'s own compile rule stops with "amd64: linker input file not found": make puts the environment'"'"'s TARGET_ARCH into it'
     [mingw]='OxidANT'"'"'s clippy-windows.sh apt-installs mingw and adds the target as root, which the uid-1001 lane container cannot'
     [esp32]='OmniAccelerANT'"'"'s firmware build bootstraps espup'"'"'s Xtensa toolchain and espflash into a volume, and its ESP32-S3-EYE app builds in a separate espressif/idf image'
     [flet-build]='flet build apk pip-installs flet-cli into a read-only venv and fetches Flutter, a JDK and CPython for Android at build time'
@@ -574,6 +575,8 @@ if command -v appimage-inspect >/dev/null 2>&1 && command -v mksquashfs >/dev/nu
 else
   printf 'FACT appimage-inspect none\n'
 fi
+printf 'int probe(void) { return 0; }\n' > "${_it}/make-cc.c"
+printf 'FACT make-cc compile=%s TARGET_ARCH=%s\n' "$(_yn make -C "${_it}" make-cc.o)" "${TARGET_ARCH:-empty}"
 printf 'FACT libsecret %s\n' "$(_yn python3 -c 'import ctypes; ctypes.CDLL("libsecret-1.so.0")')"
 # CON342: flet-build and its Android prerequisites live in :latest-android; smoke-android-image.sh checks them there.
 if command -v flet-build >/dev/null 2>&1; then
@@ -618,6 +621,7 @@ PROBE
 # <row> <arch>: the FACT line the shipped image must print for it, built from its pins.
 _consumer_image_tool_want() {
   local _v
+  local -A _unpinned=([appimage-inspect]='list=yes refuse=yes extract=yes' [libsecret]=yes [mingw]='pe=yes rust-std=yes' [make-cc]='compile=yes TARGET_ARCH=empty')
   case "$1" in
     auditwheel)   printf 'auditwheel=%s patchelf=%s cli=yes' "$(_rt_versions_env_pin PY_AUDITWHEEL_VERSION)" "$(_rt_versions_env_pin PY_PATCHELF_VERSION)" ;;
     woff2)        printf 'brotli=%s woff2=yes' "$(_rt_versions_env_pin PY_BROTLI_VERSION)" ;;
@@ -626,9 +630,6 @@ _consumer_image_tool_want() {
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
     playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
-    appimage-inspect) printf 'list=yes refuse=yes extract=yes' ;;
-    libsecret)    printf 'yes' ;;
-    mingw)        printf 'pe=yes rust-std=yes' ;;
     flet-build)   printf '%s prereqs=ok' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" ;;
     flet-client)  _v=FLUTTER_VERSION; [ "$2" != riscv64 ] || _v=FLUTTER_RISCV64_MAIN_COMMIT
                   printf 'flet=%s flutter=%s extensions=anthology_flet@%s ldd=yes web=yes' "$(_rt_versions_env_pin FLET_BUILD_VERSION)" \
@@ -636,6 +637,7 @@ _consumer_image_tool_want() {
     esp32)        printf 'espup=%s espflash=%s rust=%s idf=%s esp-who=%s hello=yes' "$(_rt_tool_pin ESPUP_VERSION | sed 's/^v//')" \
                     "$(_rt_tool_pin ESPFLASH_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_RUST_TOOLCHAIN_VERSION)" \
                     "$(_rt_tool_pin ESP_IDF_VERSION | sed 's/^v//')" "$(_rt_tool_pin ESP_WHO_COMMIT | cut -c1-12)" ;;
+    *)            printf '%s' "${_unpinned[$1]:-}" ;;
   esac
 }
 
@@ -684,7 +686,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|flet-build|flet-client|esp32)
+        auditwheel|woff2|rust-codegen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|make-cc|flet-build|flet-client|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}" "${arch}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;
