@@ -4,6 +4,10 @@
 # Rewrites the most scattered regions of a large sparse file in place: see docs/wsl-disk-repair.md
 
 Set-StrictMode -Version Latest
+Import-Module (Join-Path $PSScriptRoot 'WindowsFreeRoom.Common.psm1')
+
+# Free room beyond a region itself, for whatever else writes to the drive meanwhile.
+$script:SpareBytes = 5GB
 
 $script:RegionSource = @'
 using System;
@@ -102,6 +106,22 @@ function Get-RewriteRange {
     return [pscustomobject]@{ Offset = $offset.ToArray(); Length = $length.ToArray(); Saved = $saved; Bytes = $bytes }
 }
 
+function Clear-FileRange {
+    # Gives the room of these ranges back to the drive and returns how many bytes they held; they read as zeros afterwards.
+    param([string]$Path, [object[]]$Range)
+    $file = [KataFileRegion]::Open($Path, 'Open')
+    try {
+        $held = 0L
+        foreach ($one in $Range) {
+            $used = [KataFileRegion]::AllocatedRanges($file, $one.Offset, $one.Length)
+            if ($used.Count -eq 0) { continue }
+            for ($i = 1; $i -lt $used.Count; $i += 2) { $held += $used[$i] }
+            [KataFileRegion]::Release($file, $one.Offset, $one.Length)
+        }
+        return $held
+    } finally { $file.Dispose() }
+}
+
 function Get-FilePieceLine {
     param([string]$Path)
     $lines = @(& fsutil.exe file queryextents $Path 2>&1)
@@ -145,7 +165,7 @@ function Save-FileRegion {
         $range = Get-RewriteRange -Range ([KataFileRegion]::AllocatedRanges($source, $Offset, $Length)) -Gap 1MB
         if ($range.Bytes -eq 0) { return $false }
         $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace
-        if ($free -lt $range.Bytes + 5GB) { throw "Too little room for the copy of a region: $([math]::Round($free / 1GB)) GB free. Nothing was changed." }
+        if ($free -lt $range.Bytes + $script:SpareBytes) { throw "Too little room for the copy of a region: $([math]::Round($free / 1GB)) GB free. Nothing was changed." }
         $target = [KataFileRegion]::Open("$Path.region", 'Create')
         try {
             $digest = [KataFileRegion]::Transfer($source, $range.Offset, $target, $range.Saved, $range.Length)
@@ -163,35 +183,52 @@ function Test-FileRegionOpen {
 
 function Write-SavedRegion {
     # Frees the region in one piece and writes it back in one go.
-    param($Disk, $Copy, $Note)
+    param($Disk, $Copy, $Note, $Reserve)
     [long[]]$offset, [long[]]$length, [long[]]$saved = $Note.Range.Offset, $Note.Range.Length, $Note.Range.Saved
     if ([IO.RandomAccess]::GetLength($Disk) -ne $Note.Size) { throw 'The note of the open region belongs to another file. Nothing was changed.' }
     if (-not (Test-RegionDigest $Copy $saved $length $Note.Digest)) { throw 'The copy of the open region is damaged. Nothing was changed: keep both files and restore a backup.' }
     [KataFileRegion]::Release($Disk, $Note.Offset, $Note.Length)
+    # The freed room is as scattered as the region was, so it is held back too.
+    if ($Reserve) { Open-FreeRoom -Reserve $Reserve -Bytes ($Note.Range.Bytes + $script:SpareBytes) }
     $null = [KataFileRegion]::Transfer($Copy, $saved, $Disk, $offset, $length)
     if (-not (Test-RegionDigest $Disk $offset $length $Note.Digest)) { throw 'The rewritten region reads back wrong. Its copy is still there: run this again.' }
 }
 
 function Restore-FileRegion {
     # Writes an open region back; its copy goes only after the file read back the same.
-    param([string]$Path)
+    param([string]$Path, $Reserve)
     if (-not (Test-FileRegionOpen -Path $Path)) { return }
     $handles = @([KataFileRegion]::Open($Path, 'Open'))
     try {
         $handles += [KataFileRegion]::Open("$Path.region", 'Open')
-        Write-SavedRegion $handles[0] $handles[1] (Get-Content -LiteralPath "$Path.region.json" -Raw | ConvertFrom-Json)
+        Write-SavedRegion $handles[0] $handles[1] (Get-Content -LiteralPath "$Path.region.json" -Raw | ConvertFrom-Json) $Reserve
     } finally { foreach ($handle in $handles) { $handle.Dispose() } }
     foreach ($done in 'region.json', 'region') { [IO.File]::Delete("$Path.$done") }
 }
 
-function Invoke-FileRewrite {
-    # Rewrites regions, the most scattered one first, until -Enough says so or the time is up.
-    param([string]$Path, [long]$RegionBytes = 10GB, [scriptblock]$Enough, [datetime]$Deadline)
-    Restore-FileRegion -Path $Path
-    foreach ($region in Get-FileRegionPlan -Path $Path -RegionBytes $RegionBytes) {
-        if ((& $Enough) -or (Get-Date) -ge $Deadline) { return }
-        if (Save-FileRegion -Path $Path -Offset $region.Offset -Length $region.Length) { Restore-FileRegion -Path $Path }
+function Restore-FileRegionPatiently {
+    # A full piece list refuses the write-back; each try frees the region again and finds other room.
+    param([string]$Path, $Reserve, [int]$Tries = 3)
+    for ($i = 1; ; $i++) {
+        try { Restore-FileRegion -Path $Path -Reserve $Reserve; return } catch [IO.IOException] {
+            if ($i -ge $Tries) { throw }
+            Write-Host "Writing the region back failed, trying again: $($_.Exception.Message)"
+        }
     }
 }
 
-Export-ModuleMember -Function Get-RewriteRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite
+function Invoke-FileRewrite {
+    # Rewrites regions, the most scattered one first, until -Enough says so or the time is up.
+    param([string]$Path, [long]$RegionBytes = 10GB, [scriptblock]$Enough, [datetime]$Deadline, [long]$KeepBytes = 4GB)
+    $reserve = New-FreeRoomReserve -Path "$Path.room" -KeepBytes $KeepBytes
+    try {
+        Restore-FileRegionPatiently -Path $Path -Reserve $reserve
+        foreach ($region in Get-FileRegionPlan -Path $Path -RegionBytes $RegionBytes) {
+            if ((& $Enough) -or (Get-Date) -ge $Deadline) { return }
+            Open-FreeRoom -Reserve $reserve -Bytes ($region.Length + $script:SpareBytes)
+            if (Save-FileRegion -Path $Path -Offset $region.Offset -Length $region.Length) { Restore-FileRegionPatiently -Path $Path -Reserve $reserve }
+        }
+    } finally { Remove-FreeRoomReserve -Path $reserve.Path }
+}
+
+Export-ModuleMember -Function Get-RewriteRange, Clear-FileRange, Get-FilePieceLine, Get-FileRegionPlan, Save-FileRegion, Test-FileRegionOpen, Restore-FileRegion, Invoke-FileRewrite

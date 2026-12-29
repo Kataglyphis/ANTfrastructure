@@ -11,6 +11,9 @@ param(
     [Parameter(ParameterSetName = 'Compact', Mandatory)][switch]$Compact,
     # Compacts whenever the list fills up, beside a build, until WSL has been idle for a while.
     [Parameter(ParameterSetName = 'Watch', Mandatory)][switch]$Watch,
+    # Returns at once and leaves the watch in a hidden window; its log goes to -LogDir.
+    [Parameter(ParameterSetName = 'Watch')][switch]$Detach,
+    [Parameter(ParameterSetName = 'Maintain')][Parameter(ParameterSetName = 'Watch')][string]$LogDir = (Join-Path $env:USERPROFILE 'claude-logs'),
     # Clears stale offsets that stop Windows from attaching the disk; WSL must be stopped. The old table is saved first.
     [Parameter(ParameterSetName = 'Table', Mandatory)][switch]$FixTable,
     [Parameter(ParameterSetName = 'Table', Mandatory)][string]$BackupPath,
@@ -18,11 +21,13 @@ param(
     [Parameter(ParameterSetName = 'Apply', Mandatory)][switch]$Apply,
     # Stops WSL and rewrites the most scattered regions of the disk; works while a compaction hangs, and needs no elevation.
     [Parameter(ParameterSetName = 'Rewrite', Mandatory)][switch]$Rewrite,
-    [Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 50,
+    # Everything that is due, in turn: block table, file system check, room of freed blocks, piece list. Stops WSL.
+    [Parameter(ParameterSetName = 'Maintain', Mandatory)][switch]$Maintain,
+    [Parameter(ParameterSetName = 'Maintain')][Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 99)][int]$TargetPercent = 74,
     # The default distro's vhdx; an elevated shell of another account must be told.
     [string]$VhdxPath = '',
     [Parameter(ParameterSetName = 'Install')][string]$ReaderSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
-    [Parameter(ParameterSetName = 'Apply')][Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 1440)][int]$BudgetMinutes = 120
+    [Parameter(ParameterSetName = 'Apply')][Parameter(ParameterSetName = 'Maintain')][Parameter(ParameterSetName = 'Rewrite')][ValidateRange(1, 1440)][int]$BudgetMinutes = 120
 )
 
 Set-StrictMode -Version Latest
@@ -99,6 +104,28 @@ function Watch-VhdxList {
         if (& $Busy) { $idle = 0 } else { $idle++ }
         & $Sleep
     }
+}
+
+function Invoke-SingleWatch {
+    # Every chain start brings a watch along, and one per session is enough.
+    param([scriptblock]$Watch, [string]$Name = 'Local\KataWslDiskWatch')
+    $mutex = [Threading.Mutex]::new($false, $Name)
+    try {
+        # A killed watch leaves its mutex abandoned, which still hands it over.
+        $mine = try { $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+        if (-not $mine) { Write-Host 'Another watch already runs.'; return }
+        try { & $Watch } finally { $mutex.ReleaseMutex() }
+    } finally { $mutex.Dispose() }
+}
+
+function Start-DetachedWatch {
+    # Nobody may end the watch from outside: a killed compaction can hang for hours, so it runs apart and ends by itself.
+    param([string]$ScriptPath, [string]$Path, [string]$LogDir)
+    $null = New-Item -ItemType Directory -Force -Path $LogDir
+    $log = Join-Path $LogDir "wsl-disk-watch-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+    Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -WindowStyle Hidden -WorkingDirectory $LogDir -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$ScriptPath`"", '-Watch', '-VhdxPath', "`"$Path`"")
+    Write-Host "The watch over the piece list runs beside the build: $log"
 }
 
 function Test-WslBusy {
@@ -179,40 +206,106 @@ function Move-ReleasedFile {
     }
 }
 
-function Invoke-WslDiskRewrite {
+function Use-HeldDisk {
     # Under its other name the disk cannot be attached while a region is open, not even after a crash.
-    param([string]$Path, [int]$TargetPercent, [int]$BudgetMinutes)
+    param([string]$Path, [scriptblock]$Body)
     $held = "$Path.rewriting"
     if (-not (Test-Path -LiteralPath $held)) {
         Stop-IdleWsl
         Move-ReleasedFile -From $Path -To $held
     }
+    try { & $Body $held }
+    finally {
+        if (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }
+        else { Move-ReleasedFile -From $held -To $Path }
+    }
+}
+
+function Invoke-WslDiskRewrite {
+    param([string]$Path, [int]$TargetPercent, [int]$BudgetMinutes)
     $enough = {
         $percent = Get-VhdxListPercent -Path $held
         Write-Host ('{0:HH:mm:ss} list {1} % full' -f (Get-Date), $percent)
         $percent -le $TargetPercent
     }
-    try { Invoke-FileRewrite -Path $held -Enough $enough -Deadline (Get-Date).AddMinutes($BudgetMinutes) }
-    finally {
-        if (Test-FileRegionOpen -Path $held) { Write-Host "One region is still open, so WSL cannot start: run -Rewrite again, it goes on from $held.region." }
-        else { Move-ReleasedFile -From $held -To $Path }
-    }
+    Use-HeldDisk -Path $Path -Body { param($held) Invoke-FileRewrite -Path $held -Enough $enough -Deadline (Get-Date).AddMinutes($BudgetMinutes) }
     if ((Get-VhdxListPercent -Path $Path) -gt $TargetPercent) { throw "The piece list is still over $TargetPercent % full." }
 }
 
+function Invoke-WslRoot {
+    # Runs a script of this checkout as root in the default distro; its exit code is the answer.
+    param([string]$Script, [string[]]$Argument = @())
+    $path = "$(& wsl.exe --cd / -u root --exec wslpath -a $Script.Replace('\', '/'))".Trim()
+    if ($LASTEXITCODE -ne 0) { throw "WSL does not start: $path" }
+    & wsl.exe --cd / -u root --exec bash $path @Argument | Out-Host
+    return $LASTEXITCODE
+}
+
+function Repair-WslFilesystem {
+    # A root with recorded errors is mended read-only, and WSL starts afresh afterwards.
+    param([string]$Script)
+    $state = Invoke-WslRoot -Script $Script
+    if ($state -eq 0) { return }
+    if ($state -ne 3) { throw "The file system check could not run (exit code $state)." }
+    $rc = Invoke-WslRoot -Script $Script -Argument '--repair'
+    & wsl.exe --shutdown
+    if ($rc -ne 0) { throw "e2fsck found more than it may mend by itself (exit code $rc): back the data up, then decide." }
+    if ((Invoke-WslRoot -Script $Script) -ne 0) { throw 'The file system still records errors after its repair.' }
+}
+
+function Clear-FreedBlock {
+    param([string]$Path)
+    $script:cleared = 0L
+    Use-HeldDisk -Path $Path -Body { param($held) $script:cleared = Clear-FileRange -Path $held -Range @(Get-VhdxFreedRange -Path $held) }
+    Write-Host ('Gave back {0:N1} GB of blocks the distro had freed.' -f ($script:cleared / 1GB))
+}
+
+function Invoke-WslDiskMaintenance {
+    param([string]$Path, [int]$TargetPercent, [int]$BudgetMinutes, [string]$BackupDir, [string]$CheckScript)
+    # A rewrite that was cut short comes first: until it ends, a region of the disk is missing.
+    if (Test-Path -LiteralPath "$Path.rewriting") { Invoke-WslDiskRewrite -Path $Path -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
+    $null = New-Item -ItemType Directory -Force -Path $BackupDir
+    Use-HeldDisk -Path $Path -Body {
+        param($held)
+        $backup = Join-Path $BackupDir "wsl-disk-table-$(Get-Date -Format 'yyyyMMdd-HHmmss').bin"
+        $stale = @(Repair-VhdxBlockTable -Path $held -BackupPath $backup).Count
+        if ($stale) { Write-Host "Cleared $stale stale entries; the old table is $backup." }
+    }
+    Repair-WslFilesystem -Script $CheckScript
+    Clear-FreedBlock -Path $Path
+    if ((Get-VhdxVerdict -ListPercent (Get-VhdxListPercent -Path $Path)) -ne 'ok') { Invoke-WslDiskRewrite -Path $Path -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
+    # Through the shell: --exec does not search /usr/sbin.
+    & wsl.exe -u root --cd / '--' fstrim -v /
+    if ($LASTEXITCODE -ne 0) { throw 'fstrim failed; the repair before it is done.' }
+    Show-VhdxList -Label 'after' -Path $Path
+}
+
+function Assert-VhdxReady {
+    # Only -Rewrite and -Maintain can go on with a disk whose rewrite was cut short.
+    param([string]$Path, [string]$Mode)
+    Assert-VhdxPath -Path $Path
+    $cutShort = Test-Path -LiteralPath "$Path.rewriting"
+    if (-not $cutShort -and -not (Test-Path -LiteralPath $Path)) { throw "Not found: $Path" }
+    if ($cutShort -and $Mode -notin 'Rewrite', 'Maintain') { throw 'A rewrite of this disk was cut short: run -Rewrite again, it goes on where it stopped.' }
+}
+
 if (-not $VhdxPath) { $VhdxPath = Get-WslDefaultVhdx }
-Assert-VhdxPath -Path $VhdxPath
-if (-not (Test-Path -LiteralPath $VhdxPath) -and -not (Test-Path -LiteralPath "$VhdxPath.rewriting")) { throw "Not found: $VhdxPath" }
-if (-not $Rewrite -and (Test-Path -LiteralPath "$VhdxPath.rewriting")) { throw "A rewrite of this disk was cut short: run -Rewrite again, it goes on where it stopped." }
+Assert-VhdxReady -Path $VhdxPath -Mode $PSCmdlet.ParameterSetName
 switch ($PSCmdlet.ParameterSetName) {
     'Install' { Install-DefragTask -Path $VhdxPath -ReaderSid $ReaderSid }
     'Apply' { Invoke-WslDiskRepair -Path $VhdxPath -BudgetMinutes $BudgetMinutes }
+    'Maintain' {
+        Invoke-WslDiskMaintenance -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes -BackupDir $LogDir -CheckScript (Join-Path $PSScriptRoot '..\..\..\linux\host-config\check-wsl-root.sh' -Resolve)
+    }
     'Rewrite' { Invoke-WslDiskRewrite -Path $VhdxPath -TargetPercent $TargetPercent -BudgetMinutes $BudgetMinutes }
     'Table' {
         if ((wsl.exe --list --running --quiet) -join '' -replace "`0", '') { throw 'WSL runs: stop it first, nothing was changed.' }
         Write-Host "Cleared $(@(Repair-VhdxBlockTable -Path $VhdxPath -BackupPath $BackupPath).Count) stale entries."
     }
-    'Watch' { Watch-VhdxList -Path $VhdxPath }
+    'Watch' {
+        if ($Detach) { Start-DetachedWatch -ScriptPath $PSCommandPath -Path $VhdxPath -LogDir $LogDir; break }
+        Invoke-SingleWatch -Watch { Watch-VhdxList -Path $VhdxPath }
+    }
     'Compact' {
         Show-VhdxList -Label 'before' -Path $VhdxPath
         Compress-VhdxList -Path $VhdxPath

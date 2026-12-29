@@ -364,7 +364,7 @@ REBUILDING it around its live data, the only reliable reclaim on ReFS guests, wh
 
 #### `Free-BuildDiskSpace.ps1`
 
-Frees C: through `Clear-DiskSpace.ps1` and checks the chain's 40 GB preflight floor. Report by default; `-Apply` needs an elevated shell. It deletes nothing itself.
+Frees C: through `Clear-DiskSpace.ps1` and checks the chain's 100 GB preflight floor. Report by default; `-Apply` needs an elevated shell. It deletes nothing itself.
 
 ```powershell
 .\windows\scripts\host\Free-BuildDiskSpace.ps1          # report, exit 2 if C: is below the floor

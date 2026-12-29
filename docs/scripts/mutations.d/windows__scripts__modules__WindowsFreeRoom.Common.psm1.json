@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.free-room-least-scattered-first",
+  "target": "windows/scripts/modules/WindowsFreeRoom.Common.psm1",
+  "find": "Sort-Object Pieces)",
+  "replace": "Sort-Object Pieces -Descending)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FreeRoom.Tests.ps1 -ResultFile logs/code-quality/free-room-mutation.json",
+  "why": "giving the scattered files back leaves the region in as many pieces as before"
+ },
+ {
+  "id": "host.free-room-keeps-a-rest",
+  "target": "windows/scripts/modules/WindowsFreeRoom.Common.psm1",
+  "find": " - $Reserve.KeepBytes) /",
+  "replace": ") /",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FreeRoom.Tests.ps1 -ResultFile logs/code-quality/free-room-mutation.json",
+  "why": "a drive reserved to the last byte breaks every other program"
+ },
+ {
+  "id": "host.free-room-leftovers-go",
+  "target": "windows/scripts/modules/WindowsFreeRoom.Common.psm1",
+  "find": "    Remove-FreeRoomReserve -Path $Path\n    # A drive",
+  "replace": "    # A drive",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FreeRoom.Tests.ps1 -ResultFile logs/code-quality/free-room-mutation.json",
+  "why": "a killed run would leave the drive full for good"
+ }
+]
