@@ -278,6 +278,9 @@ shared-config check fails on a drifted copy. OmniAccelerANT keeps no copy: it as
 `detector_labels()`. `linux/scripts/tests/test-coco-classes.sh` pins the count, the exact names
 and the row's mode.
 
+`coco-classes.de.txt` and `coco-classes.fr.txt` hold the German and the French names in the same order.
+A page reads them from the hub's checkout, so no registry row offers a copy. The detectors keep the English names.
+
 ## The bash twin
 
 `sync-shared-config.sh` is a full reimplementation, not a wrapper. No Linux image of the hub
