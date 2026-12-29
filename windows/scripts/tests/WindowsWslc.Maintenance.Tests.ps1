@@ -88,6 +88,16 @@ exit 0
     $steps.arguments | Should -Be @('rmi', 'sha256:<none><none>')
   }
 
+  It 'retires an unused image pulled by digest by its ID, and names its repository in the report' {
+    $image = Get-Image -Repository 'messense/rust-musl-cross' -Tag '<none>'
+    $ladder = @{ FreeBytes = 100GB; TaggedFloorBytes = 150GB; FamilyFloorBytes = 60GB }
+    $steps = @(Get-WslcImageRetirement -Images @($image) -Containers @() @ladder)
+    $steps.arguments | Should -Be @('rmi', $image.ID)
+    $steps.target | Should -Be 'messense/rust-musl-cross:<none> (1GB)'
+    $user = Get-Container -Name 'c' -State 'exited' -Created '2026-12-13 10:00:00 +0100 MEZ' -Image 'messense/rust-musl-cross@sha256:0a1b'
+    @(Get-WslcImageRetirement -Images @($image) -Containers @($user) @ladder) | Should -BeNullOrEmpty
+  }
+
   It 'climbs the ladder: other unused images below the tagged floor, family images only below the family floor' -ForEach @(
     @{ Free = 200GB; Expect = @() }
     @{ Free = 100GB; Expect = @('rmi', 'alpine:3.22') }
