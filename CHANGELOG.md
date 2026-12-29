@@ -23,6 +23,384 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — `make` compiles again in the published images (CON379)
+
+- `linux/Dockerfile.torch` empties `TARGET_ARCH` after its last build step. GNU make puts that variable into its own compile
+  rule, so `make a.o` ran `cc amd64 -c a.c` and failed. `TARGETARCH` still names the arch.
+- The contract row `make-cc` compiles a file that way in every image. The published images get the fix with their next build
+  ([docs](docs/image-decisions.md#the-published-images-leave-target_arch-empty)).
+
+## 2026-12-29 — The license catalogue knows D3D12Core.dll
+
+- `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel
+  brings the file, and Microsoft's package lists it as distributable. An app takes the entry like any other row.
+
+## 2026-12-29 — The web apps' start screen speaks French
+
+- `shared/web/javascript/`: `setMessage` takes a French text as its last argument, and the cookie notice and the loading
+  message have one. A call without it stays English for a French visitor. Each app gets both files with its next sync.
+- The German cookie notice says "du" now, as the website does.
+
+## 2026-12-29 — An app's own Flet client carries its name and icon (CON109)
+
+- The client that `flet_anthology` builds takes `name`, `gui_script` and `icon` from `packaging/app.json`: the title, the
+  window's class on Linux, and `flet.exe`'s icon and description on Windows ([docs](docs/python-app-flet.md)). Until now
+  each app's window showed Flet's icon under Flet's name.
+- `StartupWMClass` in a Python app's desktop entry is that command in every format. An AppImage named `AppRun` there and a
+  Flatpak its wrapper, which no window is called.
+- The GenAI library in a Linux bundle finds the bundle's ONNX Runtime. `chain_genai` had stopped every bundle at the
+  provenance check, which no pull request here builds.
+
+## 2026-12-29 — A Python app's package can run language models (CON109)
+
+- `chain_genai` in `packaging/app.json` puts the image's ONNX Runtime GenAI wheel into the bundle, on Linux and Windows x64
+  ([docs](docs/python-app-genai.md)).
+  OrchestrANT's assistant needs it: without the wheel an installed app has no local model.
+
+## 2026-12-29 — An app builds its own Flet client (CON109)
+
+- `flet_anthology` in `packaging/app.json` names an app's ANThology checkout. `python-app-bundle.sh` and
+  `New-PythonAppBundle.ps1` then build the desktop client from it instead of taking the image's. So a change in ANThology
+  needs a submodule pin and no image. Owner decision, because ANThology changes often.
+- `install-flet-client.sh app <out> <checkout>` and `Install-FletClient.ps1 -AnthologyTree` do it. ANThology's version may
+  differ from the committed lock; every package from pub.dev must still be in it with the same sha256.
+
+## 2026-12-29 — The Flet client draws ANThology's widgets (CON109)
+
+- The image's Flet client, desktop and web, is built with ANThology's `packages/anthology_flet`. A Python program gets
+  OmniAccelerANT's frame, search, pages, charts and legal texts from the widgets themselves. Linux on every arch and
+  Windows x64 share the trim and the pins `ANTHOLOGY_COMMIT` and `ANTHOLOGY_SOURCE_SHA256`.
+- `/opt/flet-client/BUILD` names the commit: `extensions=anthology_flet@<commit>`. Contract row `flet-client` compares it.
+- Both locks are renewed: 21 packages join, and `material_ui` and `cupertino_ui` move. The Linux client grows from 37 to 44 MB.
+- Built by hand with `install-flet-client.sh` on amd64. arm64, riscv64 and Windows wait for the next chain.
+
+## 2026-12-29 — x265 4.4, from GitHub
+
+- `X265_VERSION` is 4.4 and follows `Multicorewareinc/x265`; x265 left Bitbucket, where 4.2 is the last tag. The tarball equals the tag.
+- With clang-cl 23.1.7 and our switches, 4.4 builds and encodes on the host. No Windows image has been built with it.
+- The bump helper takes the hash GitHub publishes for the source tarball, and refuses a release without one.
+- `x265.pc` still names no advapi32, so WM44 stays.
+
+## 2026-12-29 — The lldb and x265 fixes are open upstream
+
+- Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), open for review.
+- WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), open for review and checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
+
+## 2026-12-29 — A release can publish what `develop` already built
+
+- A run of `release.yml` with `candidate=true` on `develop` finishes a release and keeps its files. The new reusable `release-finished.yml` publishes them on `main` for exactly that commit, so nothing is built twice. Without a candidate `main` builds as before. No consumer changes until its `release.yml` calls it ([Build once](docs/release-build-once.md)).
+
+## 2026-12-29 — A nightly run no longer cancels a release candidate (CON377)
+
+- `build-docs.yml` groups its site build by workflow too. A nightly run and a candidate on `develop` shared one group, so the
+  later one cancelled the other's docs job, and with it the release.
+- [Build a release once](docs/release-build-once.md#what-counts) says what becomes of a site that a lane publishes.
+- `Host.RustDesk.Tests.ps1` defines its helpers in `BeforeAll`. A new `BeforeEach` had made it a Pester suite, where helpers at
+  the top of the file do not exist, so 7 tests failed in the nightly run.
+
+## 2026-12-29 — A release candidate can keep its docs site (CON377)
+
+- `build-docs.yml` takes `retention-days`, 7 by default. OmniAccelerANT's candidate keeps the site with its demo until `main`
+  puts it online. Before, that site waited for a web lane that no longer runs on `main`, and would have stayed old.
+
+## 2026-12-28 — MLIR no longer needs the complex-number define
+
+- WN56 is gone. IREE v3.15.0's MLIR uses its own `mlir::Complex`, so `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` silenced nothing.
+- Proof: all 1262 MLIR and StableHLO sources at the pinned commits compile with clang-cl 23.1.7 and MSVC 14.52 without STL4037. A control file with the same flags raises it. IREE's own code and torch-mlir name no non-floating `std::complex`; they were searched, not compiled.
+- `Measure-BuildWarnings.ps1 -Baseline` lists three floods now.
+- Record 45: the CI of tvm-tirx#298 waits for a committer's `approve ci`.
+
+## 2026-12-28 — pyhailort's build tools are pinned
+
+- `PY_PYBIND11_LT3_VERSION` 2.13.6 and `PY_SCIKIT_BUILD_CORE_VERSION` 1.2.1 replace two open version ranges (168). Built with them in the published amd64 image, the module equals the shipped one, byte for byte. Upstream needs pybind11 below 3, so Renovate offers that key 2.x only.
+
+## 2026-12-28 — The owner can ship one version of the GPU packages without a check on a card
+
+- `gpu-promote.yml` takes `untested-version` and `version-file`. When the caller's version is the named one, the promotion skips the hand receipts and warns. The clean host's receipt and the approval stay required, and every other version needs its receipts as before. `stage_gpu_artifact.py` has `--untested-on-gpu` for it.
+
+## 2026-12-28 — One HailoRT patch is gone, and an unchecked TensorFlow download stops
+
+- The pyhailort build no longer passes `pybind11_DIR` (157): scikit-build-core gives CMake site-packages, and in the published amd64 image the wheel is the same, byte for byte, without it. Leaving out 72 gives an empty module, and leaving out 73 stops the build, so both stay. The module imports on Python 3.15.2.
+- FFmpeg's TensorFlow C SDK stops when `TENSORFLOW_C_SHA256` is unset. Before, it warned and fetched the archive unchecked (166). The feature is off by default.
+- `migraphx_sdk_closure_tests.py` takes Git Bash on Windows instead of the WSL launcher. It failed 22 cases there and left files in the repository root; now all 10 tests pass and nothing is left behind.
+
+## 2026-12-28 — Slang 2026.24.2
+
+- `SLANG_VERSION` moves from 2026.23.1 to 2026.24.2. naga 30.0.2 and 31.0.1 take all 85 WGSL files of OxidANT, whose shaders now copy a uniform before a function takes it.
+- That release honours `[vk::invariant]`, which OxidANT's and BeschleunigerBallett's shaders carry. The two passes that add `Invariant` (44, WN45) find nothing to add then. They stay until every image ships the new compiler.
+- `SLANG_SOURCE_COMMIT` lost its `bump:hold`. The commit comes from the version's tag, so the hold let the version move without it, and riscv64's source build would have refused the tag.
+
+## 2026-12-28 — libvpx 1.16 and the cuDNN arm64 address
+
+- The Windows GStreamer builds libvpx 1.16.0 (`meson-1.16`), whose C++17 default replaces our `cpp_std` override (WM49). With clang-cl, 1.15.2 fails without the override and 1.16.0 builds, on x64 and arm64. A VP8 and VP9 round trip gives the same sizes and error for both. The bump keeps the pin when a new GStreamer names an older port.
+- `Install-Cuda.ps1` asked for `_cuda13.5-archive.zip` on arm64, a 404. NVIDIA names both platforms by the CUDA major, and the pinned hash was already that file's. The bump now refuses a manifest with another name.
+
+## 2026-12-28 — vvdec links with GNU ld again
+
+- `install-vvdec.sh` failed on `develop` since the removal of `--allow-shlib-undefined` (161). That option had also replaced `LDFLAGS`, so vvdec linked with GNU ld. Without it lld ran, and lld cannot read GCC's LTO objects. The script now sets `USE_LLD=false`.
+- The removal had been proven with a plain CMake call, not with the script. The script itself now builds v3.3.0 on amd64, arm64 and riscv64, with the size and exports of the earlier libraries. `test-vvdec-linker.sh` fails without the setting.
+
+## 2026-12-28 — Four local patches are gone
+
+- vvdec builds without `--allow-shlib-undefined` (161) and `-Wno-error=unused-but-set-variable` (170). v3.3.0 gives the same library, byte for byte, on amd64, arm64 and riscv64. The `maybe-uninitialized` waiver (83) stays: riscv64 fails without it.
+- The arm64 OpenCV lane drops `/D_USE_MATH_DEFINES` (WN8). OpenCV 5.1.0 sets the define itself where it needs it: all modules but one file compiled for arm64 without ours, and that file fails the same way with it.
+- `Install-Cuda.ps1` no longer writes an `nv/target.h` stub (WH19). No header of the pinned CUDA and no source we checked includes it. `Assert-CudaHeaders` still requires the real `nv/target`.
+- Slang stays at 2026.23.1: naga 31.0.1 refuses the WGSL of 2026.24.2 in the same four OxidANT shaders as 30.0.2.
+
+## 2026-12-28 — Five upstream drafts, checked against today's sources
+
+- New drafts: x265 names advapi32 in `x265.pc` (WM44), and lldb's CTF plugin names zlib (163). lldb fails only with `LLVM_LINK_LLVM_DYLIB=ON`, as our build sets it; static LLVM libraries hide the defect.
+- The three GStreamer drafts (WM3, WM4, WM13) apply to today's `main`. They are plain diffs with facts now, because GStreamer takes no AI-written text. Nothing is filed.
+
+## 2026-12-28 — Three local patches go upstream
+
+- Filed: distutils#452 looks for `PCbuild` in the base installation (WN50), and onnxruntime-extensions#1195 keeps a C++ standard newer than 17 that the caller sets (WO31).
+- Filed: iree#25575 makes clang-cl take the 64-bit fallback instead of `__udivti3` (WN25). The owner approved its change and text first, as IREE's AI policy asks.
+- IREE merged #25544, so `setup.py` honours the stable-ABI switch (86). Our rewrite stays until a release has it. Every other stored upstream state matches the live one.
+- The new Windows suites share their fixtures: one cargo-retry runner and one set of meson setup arguments.
+
+## 2026-12-28 — Windows x64 app packages can carry Flet's desktop client
+
+- `flet_client` in `packaging/app.json` also takes a list of platforms, `linux` and `windows-x64`. `true` and `false` mean what they did, and `true` still fails on Windows arm64, which has no client.
+- `New-PythonAppBundle.ps1` copies the image's client to `flet-client\windows`, puts its VC++ DLLs beside `flet.exe`, and the launchers point `FLET_VIEW_PATH` at it. The published `:winamd64` has carried the client since 2026-12-14.
+- A Linux bundle with the client builds: `libsecret` no longer reaches `runtime/` before the Python runtime, which wants a fresh directory, and the client's plugins look for the engine beside them, not on their build host. `gtk-runtime.py` takes only the libraries the client needs, ships each one's copyright file, and knows the texts of the image's own GCC. The `.deb` declares `libegl1` and `libgles2`, which the window opens by name. Flutter's bridge to Java stays out, since the client never opens it and it needs a JVM.
+- The app ships Flet's licence text itself, as `licenses/flet-LICENSE`. The builder refuses an app without it.
+
+## 2026-12-27 — The full patch register reconciles independent fixes and local policy
+
+- The register now covers 266 records and 63 patch files. Linux records 151–170 and Windows WM47–WM53, WN55–WN60, WH19, WL45, WO33 and WO34 are new; no patch was deleted and no upstream issue or merge request was posted.
+- Live tag checks removed the assumed GStreamer 1.29.3 retirement: 1.28.10 contains several fixes missing from pinned 1.29.2, while WM1 and WM5 have no verified containing tag. Every fixed-upstream row names its pin blocker and clean A/B; no removal is approved.
+- Cargo retry recovery and CUDA header-order tests pass. Static application passed all 24 applicable pinned patches, with three Flet patches left to their lockfile gate. Full pinned build, ARM64, riscv64 and ROCm removal proofs remain blocked.
+
+## 2026-12-27 — Full local-patch audit classifies mixed records
+
+- WM9, WH14, WM15 and WO33 are filed upstream work; WN50's import-lib half is draft-ready; WO24, WN24, WM47 and Linux 78 are not-filed actions. No issue or merge request was posted.
+- WO29, WN50, WN24, WM35 and WH15 were split into independent policy, upstream and removal-proof decisions. No patch was deleted; removal candidates stay local pending their named A/B builds.
+- Direct probes reproduced FFmpeg's empty-export success, WN24's independent flags, WM14's three diagnostics and WO31's Ninja rejection. Current-pin checks kept WO27, WL9, WL10 and WL44 local.
+- WO15 is fixed upstream by CUTLASS#3896 in 4.9.0, while ORT still pins 4.7.0; its minimal host A/B reproduced the old specialization error and the 4.9 pattern passing. WO20's fixture now names the actual KleidiAI 1.30.0 pin, WO33 retirement requires both GenAI and CUDA pins, and WO29's comment no longer asserts an unproven zlib cause.
+
+## 2026-12-27 — Local-patch removal candidates stay local
+
+- Focused suites and isolated A/B probes earned no removal or new upstream filing. WO30, WM36, WN41, WM27, Linux 56, Linux 69, Linux 99 and Linux 150 stay `wont-file`; their records name the remaining proof.
+- The csound disable formerly sharing Linux 56's anchor is now record 150, separate from skia. The existing signedness defect stays `not-filed` in record 55; no upstream posting was made.
+
+## 2026-12-28 — PCs that are not always on update by one click
+
+- New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
+- A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
+
+## 2026-12-28 — The fleet's update ends green on the control node again
+
+- *Update the fleet* failed at its last step on 6, 13 and 20 December. systemd refused the timer's path with `..`, and a reboot scheduled first closed SSH for that step. The path is normalized and the timer comes first.
+- The control node now reboots five minutes after the run instead of two, so Semaphore is recreated on its new image before that.
+
+## 2026-12-28 — Quality reports follow declared CI artifacts
+
+- `code-quality-report.yml` adds `quality-report-mode`: `legacy` preserves every caller, `on` and `off` are explicit, and `auto` ORs the old boolean with the declared `ci-artifacts` capability. Manual dispatch declares the same defaults and accepts every mode. Install, grading and the 90-day upload share the resolved answer; the always-on measurement upload is unchanged.
+- `quality_report.py --print-capability ci-artifacts` reads remote-backed `[[artifact]]` rows without creating report output or fetching artifacts. False, true and malformed input have distinct exit statuses. Malformed schema, UTF-8 and artifact rows fail closed with exit 2, with regression and mutation coverage for the probe and every resolver mode.
+
+## 2026-12-27 — The disk cleanup survives a program that exits
+
+- `Clear-DiskSpace.ps1 -ScratchRoot` read a running program's path twice and stopped with an error when it exited in between.
+
+## 2026-12-27 — RustDesk updates follow GitHub through Ansible
+
+- Existing Linux `rustdesk` and `rustdesk-unattended-wayland` installations now select the newest stable matching `.deb` from GitHub during *Update the fleet*. The selector follows release pages, preserves the package variant and architecture, handles Debian version metadata without downgrades, and verifies the release asset's SHA-256 before `apt` installs it.
+- Existing Windows MSI installations follow the same release gate during *Update Windows*, in a PowerShell 7 that the lane looks up on each run: the protected runtime, or the stable Store package installed for all users. The lane fails closed on installation or scheduled-task query errors, backs up nonempty service and found user configuration, refuses active or unverifiable sessions and a running Chocolatey update, and restores the legacy schedule after a failed lane. It installs the matching `.msi`, verifies the version and service after a bounded startup wait, and handles a requested reboot through a bounded disconnect-tolerant poll that requires a changed `LastBootUpTime`. The manual installer uses `$PSHOME\pwsh.exe`; OpenSSH setup checks and persists the protected runtime.
+- Windows Update, winget and scoop keep the host's own shell. An earlier state of this change ran all of *Update Windows* through the protected runtime, which `win-1` does not have, and the first live run (Semaphore task 124, 2026-12-28) failed at its first task before any update.
+- The build number that RustDesk's Windows executable reports (`1.5.3+71`) counts as the same release. Without that, every successful MSI update would have ended as a version mismatch.
+- `linux/ansible/ssh_config` sends keepalives, so a connection left dead by a reboot ends after three minutes. On 2026-12-27 `srv-1` was back seven seconds after its reboot, but *Update the fleet* waited two hours on the old connection, failed, and never reached `pi-1`.
+- On Linux an open session is a `--cm` process with an established connection, and it postpones RustDesk instead of ending the serial fleet run. One host's connection manager had outlived its sessions by up to six days and would have blocked every update there.
+- The Windows lane names registry hives as `HKLM:\` and passes `msiexec` a path without a forward slash. The first live runs failed on both, before they changed RustDesk.
+- `docs/rustdesk-updates.md` owns the configuration, the safety rules and the PowerShell lookup. The offline suite covers selection and wiring; real-Ansible loopback tests cover the lookup and the reboot. Downloaded ARM64 `.deb`, ARM64 `.msi`, and unattended x86_64 `.deb` assets matched their published digests. Real `.deb` and MSI updates to 1.5.5 passed on riscv64 Linux and ARM64 Windows on 2026-12-28; the protected runtime's live ACL and startup remain untested.
+
+## 2026-12-27 — GStreamer's Windows build checks certificates again
+
+- `Build-GstreamerFromSource.ps1` no longer turns off git's certificate check for the whole build (register entry WM19). Other
+  clones in the same containers had it on all along. A test keeps the switch out of every Windows build.
+- `./vulkansdk` runs with `--skip-deps`, so the SDK stage writes no apt setting that answers every prompt with yes (entry 43).
+- Three more entries are gone, each tried first. libffi comes from GStreamer's own hashed wrap (WM23): both versions build with
+  clang-cl and pass their tests. cerbero builds its own `m4` (15). OpenCV keeps its CMake policy (WN4), which only warns.
+- The OpenVINO plugin ships from its own install rule, without the empty run path entry the packaging pass removed (entry 99).
+- The shared `.pre-commit-config.yaml` formats CMake files with gersemi.
+- cmake-format is gone from the hub: its locked project, its patched lexer (entry 47), its config and the gate's old branch.
+
+## 2026-12-27 — Snapdragon's NPU for the family's programs
+
+- G6 (`Test-OrtProvenanceTree`) knows the image's QNN plugin as a reference. It called the copy in a program `UNPROVEN`.
+- `ort-plugins.json` and the Rust helper name Qualcomm's plugin. `Copy-ChainQnnBeside` puts it into a Windows arm64 package, with
+  the NPU files of Snapdragon X and X2 and their licences; `Get-OrtPayloadFinding` knows it as a chain file.
+- First run on a real NPU, a Snapdragon X: the detector needs 22 ms a picture there, 34 ms on the CPU and 55 ms on DirectML.
+  Measure on the desktop: a program started over SSH needs 152 ms on the CPU.
+
+## 2026-12-27 — A crash in Microsoft's software renderer gets one more run
+
+- `Invoke-StagedTests.ps1` runs a test binary once more when Windows names a module of its `rerun_on_fault` list as the
+  place of the crash. The first crash stays visible as a warning, and a second one fails the lane.
+
+## 2026-12-27 — An x64 Windows lane can run its tests in jobs of their own
+
+- `container-ci-windows.yml` uploads a `test-artifact-dir` on amd64 too. BeschleunigerBallett's GPU suites take over two
+  hours there, and behind the build they hit the job's limit of four.
+
+## 2026-12-27 — riscv64 cross builds use the image's own clang
+
+- `riscv64_cross_llvm_dir` takes the image's clang 23, the x64 lane's compiler, and Ubuntu's clang 22 only without it.
+  Ubuntu's refused three of BeschleunigerBallett's test files that compile with ours.
+
+## 2026-12-27 — Slang goes back to 2026.23.1
+
+- 2026.24.2 writes WGSL that naga 30.0.2 refuses in four of OxidANT's shaders, so the pin is held.
+- `Install-PinnedSlang` reads version and hash from `versions.env` alone. An older image set only the version, and the
+  download then failed its hash.
+
+## 2026-12-27 — An MSI unpacks in the card test's own folder
+
+- The card test of the Windows AMD package failed with error 1603 before it reached the card. A font lay at 268 characters, and
+  Windows Installer writes no path over 259. `windows_installer_payload.py` names its folder shorter, which saves 20.
+
+## 2026-12-27 — A card test on Windows finds CUDA first
+
+- `gpu_hand_run.py` looks for CUDA on `PATH` before it downloads a Windows NVIDIA package, and names the missing library. Such a
+  check failed after a download of 456 MB, with a loader error deep in the app's output. `GPU_CUDA_LIBS` now names the folder
+  on Windows too.
+
+## 2026-12-27 — One badge set for every repository
+
+- `readme_badge_table.py` writes the same badges with the same labels in the same order everywhere. A badge appears when
+  the repository has the workflow; the rest is behind `All workflows`. An override file can no longer rename or add one.
+- A status badge counts push runs on the default branch only. A cancelled pull request from `develop` to `main` turned
+  seven badges of AccelerANTgine red.
+- A platform lane runs inside Nightly, so its badge names the platform instead of the last manual run's result.
+
+## 2026-12-26 — An image pull that hangs in WSL has its entry
+
+- Docker's settings name `wincred.exe`, and `nerdctl` waits for it before the first byte.
+  [What to do](docs/windows-failures.md#an-image-pull-hangs-before-the-first-byte).
+
+## 2026-12-26 — Why uploads to the shared cache break on Windows, and the host value against it
+
+- Windows gives up on a lost TCP segment after about 19 s. On a full uplink that broke 14 of 419 test uploads to the
+  bucket, and 0 of 461 with a 150 s limit on the socket. sccache does not repeat an upload.
+- `TcpMaxDataRetransmissions` = 8 on the host is the answer, not a patch: `docs/sccache-standard.md`. It needs a restart,
+  and the test after the restart is still open.
+
+## 2026-12-26 — gersemi formats the CMake files
+
+- gersemi 0.30.0, locked in `quality/gersemi`, replaces cmake-format, whose last release is from 2020 and needs our
+  lexer patch on CPython 3.15. The preflight slug `cmake-format` is now `gersemi`, the root `.gersemirc` replaces
+  `.cmake-format.yaml`, and the gates image carries the new tool. `docs/cpp-and-python-tooling.md#gersemi`.
+- `code_quality_gate_cmake_format` is the one CMake formatter gate, for the hub and for consumers. Where
+  `.cmake-format.yaml` exists and `.gersemirc` does not, it still runs cmake-format, as `Invoke-CmakeFormatStep` does on
+  Windows, and `Test-CmakeUvProjectWiring.ps1` accepts either project. So this pin alone changes no consumer;
+  `shared/config/README.md#from-cmake-format-to-gersemi` has the steps to move.
+- `code_quality_ensure_gersemi` accepts only the locked release and never builds one from source.
+  `code_quality_run_gersemi` fails on a missing `.gersemirc`, on a key gersemi does not know and on a CR or a BOM, which
+  gersemi itself accepts; its rewrite removes both. On both systems each run gets an empty cache of its own, because
+  gersemi's cache passes a file by size and time.
+- `test-gersemi.sh` (47 assertions) and 26 recipes are new. The recipes `cmake-format.gate-runs`,
+  `cmake-format.runs-first-alone` and `cmake-format.uv-missing-refuses-once` are now `gersemi.*`.
+- Three commits format 36 of the 40 CMake files, and only whitespace changed. 35 recipes follow the new text;
+  `.git-blame-ignore-revs` names the three commits. The next Linux chain compiles ONNX Runtime Web once more, because
+  `wasm.cmake` is part of its cache key.
+- Not covered: the layout of arguments of a command gersemi does not know, and a CR or a BOM on Windows.
+
+## 2026-12-26 — Windows patches tried one by one
+
+- Each patch was left out of a small build in the toolchain image (clang-cl 23.1.7), not in a full media image.
+- Gone: WN21 (IREE's egg-info; both Python builds pack a correct wheel without it), WL11 (protoc's Objective-C and Rust
+  generators; protobuf 6.31.1 builds and runs them) and WM26 (graphene's `sse2=false`).
+- WM13 shrinks. Our stub `unistd.h` had switched subprojects to their Unix branch, and five POSIX defines repaired that. One
+  define remains, and the forced `io.h` is now WM46.
+- `nvcodec` is on: GStreamer decodes and encodes on NVIDIA GPUs. opus gets its SIMD code on amd64 (WM27).
+- `svtjpegxs` is on for amd64: the wrapped SVT-JPEG-XS 0.9.0 (BSD-2-Clause-Patent). 30 frames of 720p go through encoder and
+  decoder at a quarter of the size and come back within 0.03 of 255 on average.
+- WN25 stays: without it `iree-profile.exe` misses `__udivti3`. A two-line IREE fix replaces it.
+- Three drafts wait in `windows/upstream`: IREE's 128-bit division, GStreamer's flex argument, libnice's `io.h`.
+- GStreamer compiles whole for amd64. For arm64 only the four OpenSSL links fail, because the probe skips the step that finds the
+  arm64 OpenSSL.
+- Not proven: GStreamer's libav, OpenCV, ONNX and LiteRT plugins without the defines, and any image with the changes.
+
+## 2026-12-26 — Two more dead patches go
+
+- Entry 4, libcamera's libtiff dependency: v0.8.0's `cam` and `qcam` name libtiff themselves. A riscv64 cross build of
+  `cam` with DNG output links without the patch; arm64 never had it.
+- Entry 5, GStreamer's lame probe: header and library come from the same `libmp3lame-dev`, on ports too, so a sysroot with only
+  the header does not occur.
+- Not proven: a full riscv64 media image without the two.
+
+## 2026-12-26 — Every pin moves, and the patches the new releases carry go
+
+- `renovate-local.sh` reports again: it turns off the preset's `cloneSubmodules`, which Renovate refuses on `platform=local`.
+- It counts a named tag of our own published image as nothing to look up. A malformed version of it stays a finding.
+- Every pin with a newer release moves. The larger ones: LLVM 23.1.8, ONNX Runtime 1.32.0, GenAI 0.20.0, PyTorch 2.16.0,
+  OpenVINO 2026.5.1, IREE 3.15.0, CUDA 13.5.1, DeepStream 9.2.0, QNN 2.53.0, Vulkan 1.4.370.0, Rust 1.101.0, Flutter 3.50.4,
+  Flet 1.2.0, Python 3.15.3, Node 26.15.1, CMake 4.5.2, uv 0.14.0, Renovate 45.54.6. No image is built with them yet.
+- Held: `PYTORCH_CUDA_INDEX` at cu134 (OrchestrANT's extra names it), DeepStream's SBSA image at 9.1 (NVIDIA has no 9.2 one),
+  protoc and protobuf (LiteRT-LM's), and the AMD GPU plugin's commit (the measured one).
+- Two patches go: WO17 (ONNX Runtime 1.32.0 brings an onnx whose `ScopedHandle` clang-cl compiles) and 96 (serious_python takes
+  the seeded files through `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST`). Entry 97 loses its JDK override,
+  because Flet 1.2.0 wants the image's JDK 21.
+
+## 2026-12-25 — sccache 0.23.0, with three small emcc patches
+
+- Windows pins mozilla's 0.23.0. It is a security release: ten advisories, most of them in `sccache-dist`.
+- The hub's Linux build moves to v0.23.0. `0001` and `0002` are in it (mozilla/sccache#3119, #3124), so records 30 and 31 are gone.
+- The large `0003` gives way to three small patches. It had
+  missed `EMCC_CFLAGS` in the preprocessor cache key.
+- The owner closed mozilla/sccache#3308, #3309, #3333 and #3334: too narrow for upstream. The three patches stay ours (32), and
+  `sccache-launcher.sh` keeps sccache from running twice (34).
+
+## 2026-12-26 — GCC's header units follow their headers
+
+- `gcc_header_unit_launcher.py` builds its units again when a listed header changes. Until now a kept build directory
+  went on importing the old header, and GCC called a new function in it undeclared.
+
+## 2026-12-26 — Container images get a disk of their own on WSL
+
+- `New-WslImageDisk.ps1` creates a vhdx and `image-disk.sh` hooks it up for `~/.local/share/containerd`. It comes back at every
+  start of the distro, and containerd waits for it: `docs/wsl-image-disk.md`.
+- `Repair-WslDisk.ps1 -Rewrite` failed at 97 % because the free room of C: was scattered. After `defrag C: /X` it took the list
+  from 92 % to 50 % in 90 minutes. The page says how to measure that first.
+- The delete guard exempts `test-image-disk.sh`, whose fake `mkfs` it read as a real one.
+
+## 2026-12-26 — LiteRT-LM 0.21.0 builds with CMake, on arm64 too
+
+- Windows: a chain's second stage keeps the versions the driver passed. `Import-Versions.ps1` took them for baked values and
+  put the base image's old ones back.
+- The host-tool pass of an arm64 build no longer hides variables of the script it runs. The arm64 LiteRT-LM image build stopped there.
+- The arm64 LiteRT-LM build defines `__SEH__` for C files, so clang-cl compiles protobuf's arm64 assembly (WL44).
+- XNNPACK's i8mm kernels are built with `fp16` too, as upstream does. LiteRT-LM's newer kernels need it.
+- Windows builds `litert_lm_main.exe` with upstream's CMake presets, clang-cl and sccache. The Bazel lane is gone.
+- WL12 to WL18 are gone with it: the Highway pin and its AVX-512 switch, the Dawn hash, the minizip mirror, the Android
+  edits, the `python3` shim and Bazel's clang-cl setup. Thirteen pins left `versions.env`.
+- The arm64 bundle carries LiteRT-LM for the first time.
+- **Lost:** LiteRT-LM's WebGPU backend, and on rocm its DLLs with DXC. Upstream's CMake build has no GPU backend yet,
+  so callers pass `--backend=cpu` to `litert_lm_main.exe`.
+- Every source it fetches is locked by commit in `shared/upstream/litert-lm/`. tokenizers-cpp gets a `Cargo.lock` (WL43).
+- The XNNPACK arm64 flags moved to `WindowsXnnpack.Common.psm1`, shared with the LiteRT build.
+
+## 2026-12-26 — Dead workarounds are gone
+
+- FFmpeg's `-U__USE_TIME_BITS64` (61): glibc sets the macro again, and the object files are identical without it.
+- TVM's `cxxabi.h` shim (46): no LLVM we use has that header, so it never fired.
+- GStreamer's GES `_commit` patch (WM11): GstValidate is off, so the code is never compiled. The second compile attempt stays.
+- LiteRT-LM's CMake lane (WL19 to WL42): nothing called it. Two scripts, their patches and shims are deleted.
+- `onnxruntime.rc`'s byte filter (WO10): the file is plain ASCII at our pin.
+- The zbar and pkg-config redirects (58, 19): both primaries serve the recipe's sha256, and cerbero falls back to the freedesktop mirror.
+- LiteRT-LM's edit of bare Android rules (WL15): 0.20 has none. The check that stops on an unknown shape stays.
+- OpenCV's FindPythonInterp stub (WN5) and the `CMP0148` half of WN4: our presets skip `find_python`, so neither was reached.
+- The MIGraphX plugin's `__HIP_PLATFORM_AMD__` define (106): `hip::host` passes it.
+- GenAI's edit of the installed STL (WO31): the onnxruntime-extensions build as C++20 instead, where `<coroutine>` accepts clang-cl.
+- FFmpeg's hand-written version files (WM38) stay: the image build without them ended with `Version: ..` in
+  `libavcodec.pc`. A test holds them now.
+- WO31 builds standalone on x64 with DirectML. The image build still has to prove CUDA, the Python bindings and arm64.
+
+## 2026-12-26 — riscv64 cross builds can scan for header modules
+
+- The CMake toolchain names the riscv64 baseline on the command line. `clang-scan-deps` never runs the compiler wrapper
+  that carried it, and refused BeschleunigerBallett's `vulkan.hpp` module.
+
 ## 2026-12-26 — The license of libnice and FreeType is chosen
 
 - The packages use libnice under LGPL-2.1, and the notices say so. Upstream's own answer and both texts stay.
@@ -135,6 +513,21 @@
 
 - New setting `BinaryWheelSource` of `Invoke-CiPackaging.ps1` and `Invoke-PythonCiBuild.ps1`. With `checkout`, the GIL and the free-threaded wheel are built from the checkout, so a native part the sdist does not carry reaches them. The default, `sdist`, changes nothing.
 - OrchestrANT needs it: its Windows x64 wheels lacked the Rust engine, and nothing said so ([`python-ci.md`](docs/python-ci.md#what-a-binary-wheel-is-built-from)).
+
+A second pass over the register removed what has no effect at our pins:
+
+- cerbero's glib and libiconv edit (17): we build for Android API 26, where the recipe declares the dependency itself.
+- The onnxruntime-web bundle filter (140): amd64 always builds every WASM variant. A missing one now stops the step.
+- The sccache key for C++ module interfaces (36): no build used it, and sccache hashes each interface.
+- LiteRT's proto stubs (WL1): 2.5.0 has no such files. GenAI's `RESTORE_PACKAGES` edit (WO26): the download ran anyway.
+- Unused parts of WN7 (an i8mm flag OpenCV does not have), WN21 (IREE's runtime `setup.py`), WM19
+  (`PYTHONHTTPSVERIFY`, which Python 3 ignores) and WM36 (awk and wildcard rules FFmpeg 9.1 no longer has).
+- CUDA's `nv/target` and `crt/host_config.h` stubs (part of WH15): 13.5 ships both. A missing header now stops the install.
+- llama.cpp's `vfwmadot` patch (145): the refreshed patch 143 encodes the instruction itself, to the same bytes.
+- OpenCV's `/FIcstring` (half of WN8): 5.1.0 with contrib builds without it. The CUDA modules still need an image build as proof.
+- ONNX Runtime's CUDA patches WO1, WO5, WO6 and WO19, and `/wd4067`: the CUDA plugin compiles without them, for sm75 and sm86
+  with sccache 0.23.0. The nvidia image build still has to prove sm87, sm89 and sm120.
+- The review read every record against upstream. 57 records got a new reason, status or next step.
 
 ## 2026-12-25 — The patch register matches upstream again
 
@@ -642,6 +1035,11 @@
   sources. The script now runs the recorder as its command, before it removes them.
 - `gpu_vendor_debs.py` asks apt once for all packages. One call per package took 7 of those minutes.
 
+## 2026-12-24 — The disk reclaim keeps the Forgejo mirror's data
+
+- `reclaim-build-space.sh` keeps the volume `forgejo-bb-data`. It carries no compose label, so the volumes step
+  counted it as unused whenever the mirror's container was gone and the disk was below its floor.
+
 ## 2026-12-24 — sqlite3.wasm is the 3.9.4 build
 
 - `SQLITE3_WASM_VERSION` and its checksum follow the `sqlite3` Dart package. A consumer moves its lock to 3.9.4 in the
@@ -680,6 +1078,12 @@
 - `build-docs.yml`'s `live-check` job was skipped whenever a caller did not ask for `await-green`: GitHub skips a job
   whose ancestor was skipped unless its condition has a status function. OmniAccelerANT's develop demo was published
   four times without a check.
+
+## 2026-12-24 — Agents delete merged branches without asking
+
+- `AGENTS.md` has the rule for every family repository, and `docs/repository-family.md` § Merged branches the
+  conditions. An agent still asks about every branch with unmerged work.
+- *Automatically delete head branches* is on in every active family repository.
 
 ## 2026-12-24 — A dropped connection no longer turns a nightly red
 
@@ -725,6 +1129,13 @@
 - Both arches of the nvidia android stage failed on `libc6:i386`: ports had 2.43-2ubuntu2.9, the archive still 2.8.
   `android-sdk.sh` now names `libc-gconv-modules-extra:i386` in the same install. Proven on both media images while
   the drift lasted.
+
+## 2026-12-24 — An OBS setup whose blurred background follows you
+
+- `shared/obs/` holds a profile, the scenes and a filter that shows the room only as a blurred area around the person,
+  which follows every move. Now and then an ant walks along the edge. `Install-ObsSetup.ps1`
+  finds the webcam and the microphone and leaves other scenes alone.
+- The installed template recorded a moving test picture in OBS 33.0.3 with an RTX 2080, with no lost frames reported.
 
 ## 2026-12-23 — A running CUDA build can use the idle cores
 
@@ -1853,7 +2264,7 @@ each change for this round.
 ## 2026-12-17 — The Windows upstream register lists every local change, by upstream
 
 - `docs/upstream-windows-patches.md` is now the index of a complete Windows inventory: five pages by upstream group (`upstream-windows-onnxruntime.md`, `-media.md`, `-litert.md`, `-native.md`, `-host.md`) list each patch, inline edit, shim, option workaround and pinned fork with its file, status (filed, draft ready, not filed, superseded, fixed upstream, local) and next step. The sweep covered `windows/**` and the shared patches the Windows lane applies; upstream state was checked read-only with `gh` and the GitLab API.
-- Found fixed upstream, to drop on the next bump: GStreamer's onnxinference wide path, DTLS retry and Vulkan library dir (the prepared Vulkan draft moves to superseded in `windows/upstream/README.md`); both meson interpreter rewrites (meson 1.13.0rc3); onnx's `ScopedHandle` (onnx 1.23); Slang's `Invariant` decoration (slang#15222); CPython's `get_platform()` marker; three sccache workarounds; the RDNA4 gate (AMD driver 26.11.2). LLVM #219275 is merged but not on `release/23.x`, so `llvm/001` stays.
+- Found fixed upstream, to drop on the next bump: GStreamer's onnxinference wide path, DTLS retry and Vulkan library dir (the prepared Vulkan draft moves to superseded in `windows/upstream/README.md`); both meson interpreter rewrites (meson 1.13.0rc3); onnx's `ScopedHandle` (onnx 1.23); Slang's `Invariant` decoration (slang#15222); CPython's `get_platform()` marker; three sccache workarounds; the former `Assert-NoActiveRdna4Gpu` gate (AMD driver 26.11.2; `Assert-Rdna4DriverFloor` stays local). LLVM #219275 is merged but not on `release/23.x`, so `llvm/001` stays.
 - Newly listed upstream candidates include the AMDGPU EP lifetime patches, CUTLASS's `_udiv128` guard, the DML redist casing, HailoRT's four patches, IREE's genrule, egg-info and abi3 fixes, graphene, x265, libvpl and FFmpeg's clang-cl gaps. Nothing was filed.
 
 ## 2026-12-17 — The chain autopilot waits only for a real chain, and a red pair can be retried

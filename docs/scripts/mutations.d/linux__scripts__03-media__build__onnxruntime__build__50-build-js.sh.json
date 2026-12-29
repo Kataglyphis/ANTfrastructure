@@ -38,5 +38,13 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
   "why": "An unsuccessful copy must fail even after a successful build and source verdict."
+ },
+ {
+  "id": "ort-chain.web-variant-missing",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "for variant in asyncify jspi; do",
+  "replace": "for variant in; do",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "A missing WASM variant must name itself instead of failing inside the web bundler."
  }
 ]

@@ -1,8 +1,8 @@
 """A push or pull request's mutation scope: the entries its committed ranges touch, or the whole manifest when it cannot tell.
 
 Selection is deterministic from the diff, never a sample: an entry is in scope when the range changes its target, a file
-its test command names, or its recipe. CI fails open to the whole manifest on a core file, on a path that selects no entry
-and is neither prose nor an unread member of UNREAD, and on a failed selection. Unread is proved per path against
+its test command names, or its recipe. CI fails open to the whole manifest on a core file and on a failed selection. A path
+that selects no entry and is neither prose nor an unread member of UNREAD is named, and the nightly full run proves the rest. Unread is proved per path against
 every recipe's target, test command and named suite, so a recipe that starts reading a member makes it unknown again. Does NOT cover a suite that reads a changed file its command does not name
 when another entry names that file: the range selects that entry only, and the nightly full run proves the rest.
 See docs/mutation-gate.md#the-pull-request-check
@@ -50,6 +50,7 @@ class Scope(Generic[E]):
     """The entries the range touches, and why CI must prove the whole manifest instead, if it must."""
     entries: list[E] = field(default_factory=list)
     full_reason: str = ""
+    unknown: str = ""
 
     @property
     def full(self) -> bool:
@@ -106,6 +107,7 @@ def push_scope(entries: Sequence[E], ranges: Sequence[str], root: str, manifest:
     touched, recipes = range_changes(entries, ranges, root, manifest)
     rel_manifest = os.path.relpath(manifest, root).replace(os.sep, "/")
     reasons: list[str] = []
+    unknown: list[str] = []
     words: set[str] | None = None
     for path in sorted(p for p in touched if not in_manifest(p, rel_manifest)):
         if any(fnmatch.fnmatchcase(path, p) for p in CORE):
@@ -118,11 +120,11 @@ def push_scope(entries: Sequence[E], ranges: Sequence[str], root: str, manifest:
             words = recipe_words(entries, root) if words is None else words
             if not read_by_recipes(path, words):
                 continue
-            reasons.append(f"unknown path {path}: a recipe reads this {category}, yet no entry names it")
+            unknown.append(f"unknown path {path}: a recipe reads this {category}, yet no entry names it")
             continue
-        reasons.append(f"unknown path {path}: no entry's target or test command names it")
+        unknown.append(f"unknown path {path}: no entry's target or test command names it")
     chosen = [e for e in entries if e["id"] in recipes or touches(e, touched)]
-    return Scope(chosen, "; ".join(reasons))
+    return Scope(chosen, "; ".join(reasons), "; ".join(unknown))
 
 
 def changed_entries(entries: Sequence[E], root: str, base: str) -> list[E]:
@@ -136,6 +138,8 @@ def push_entries(entries: Sequence[E], ranges: Sequence[str], root: str, manifes
     scope = push_scope(entries, ranges, root, manifest)
     if scope.full:
         say(f"  CI proves the whole manifest for this range: {scope.full_reason}")
+    if scope.unknown:
+        say(f"  The nightly run proves the rest for this range: {scope.unknown}")
     return scope.entries
 
 
@@ -160,6 +164,6 @@ def print_scope(entries: Sequence[E], ranges: Sequence[str] | None, root: str, m
     scope = ci_scope(entries, ranges, root, manifest)
     print(f"scope={'full' if scope.full else 'selected'}")
     print(f"selected={len(entries) if scope.full else len(scope.entries)}")
-    print(f"reason={scope.full_reason or 'every changed path maps to its entries'}")
+    print(f"reason={scope.full_reason or scope.unknown or 'every changed path maps to its entries'}")
     print(f"selection_sha256={selection_digest(scope.entries)}")
     return 0

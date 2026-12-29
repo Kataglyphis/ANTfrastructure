@@ -29,7 +29,7 @@ KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon
              mutations \
              gate-registry \
              shared-config \
-             cmake-format \
+             gersemi \
              cmake-presets \
              powershell-lint \
              test-deps \
@@ -96,7 +96,7 @@ check_selected() {  # check_selected slug -> 0 if this check should run
 }
 
 # A systemd unit or cron job drops ~/.local/bin, which failed every uv-backed gate separately; refuse once, naming the cause.
-for _slug in cmake-format python-lint python-types script-tests; do
+for _slug in gersemi python-lint python-types script-tests; do
   check_selected "${_slug}" || continue
   command -v uv >/dev/null 2>&1 && break
   printf "${RED}✗${NC} uv is not on PATH, and the %s gate needs it.\n   PATH=%s\n" "${_slug}" "${PATH}" >&2
@@ -114,8 +114,8 @@ source linux/scripts/lib-ordered-jobs.sh
 trap 'oj_reap' EXIT
 # PREFLIGHT_JOBS: slugs at once, default one per CPU; 1 runs each slug as it is reached, as before.
 PREFLIGHT_JOBS="$(oj_count PREFLIGHT_JOBS)" || exit 2
-# Alone, outside the batch: cmake-format builds a venv in the tree the walkers read, and the mutation gate copies the tree.
-PREFLIGHT_FIRST="cmake-format"
+# Alone, outside the batch: gersemi builds a venv in the tree the walkers read, and the mutation gate copies the tree.
+PREFLIGHT_FIRST="gersemi"
 PREFLIGHT_LAST="mutations"
 PF_SLUGS=()
 PF_NAMES=()
@@ -290,12 +290,12 @@ check_shared_config() {
 run_check shared-config "shared config owner-root sync" check_shared_config
 
 # Subshell: the bootstrap's venv activate must not leak onto our PATH.
-check_cmake_format() {
+check_gersemi() {
   (
     set -euo pipefail
     source linux/scripts/lib/code-quality.sh
     mkdir -p "${PWD}/logs/tools"
-    CODE_QUALITY_VENV_DIR="${PWD}/logs/tools/cmake-format-linux"
+    CODE_QUALITY_VENV_DIR="${PWD}/logs/tools/gersemi-linux"
     CODE_QUALITY_CMAKE_SEARCH_ROOT=.
     # The Windows patch shims' bytes are layer-cache keys; venvs can carry pip .cmake files.
     CODE_QUALITY_CMAKE_EXCLUDE_PATHS=(
@@ -305,7 +305,7 @@ check_cmake_format() {
     code_quality_gate_cmake_format
   )
 }
-run_check cmake-format "cmake-format check" check_cmake_format
+run_check gersemi "gersemi check" check_gersemi
 
 # The base presets the C++ consumers include, read by the same module their integrity suite uses.
 run_check cmake-presets "CMake base presets" bash linux/scripts/verify-cmake-presets.sh

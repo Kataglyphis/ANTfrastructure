@@ -17,7 +17,7 @@ _pin() {
   local tool="$1" pin="$2" filter="$3" got
   command -v "${tool}" >/dev/null 2>&1 || { printf '  %s is not on PATH\n' "${tool}" >&2; return 1; }
   got="$("${tool}" --version 2>&1 | sed -n "${filter}" | head -n1)" || true
-  smoke_is "${got}" "${pin}"
+  smoke_is "${got}" "${pin:-a pin}"
 }
 _uid() { smoke_is "$(id -u)" "${RUNTIME_UID}"; }
 _shellcheck() { _pin shellcheck "${SHELLCHECK_VERSION#v}" 's/^version: //p'; }
@@ -26,7 +26,7 @@ _hadolint() { _pin hadolint "${HADOLINT_VERSION#v}" 's/.*Linter \([0-9][0-9.]*\)
 _gitleaks() { _pin gitleaks "${GITLEAKS_VERSION}" '1s/^[^0-9]*\([0-9][0-9.]*\).*/\1/p'; }
 _ruff() { _pin ruff "${RUFF_VERSION}" 's/^ruff \([0-9][0-9.]*\).*/\1/p'; }
 _ty() { _pin ty "${TY_VERSION}" 's/^ty \([0-9][0-9.]*\).*/\1/p'; }
-_cmake_format() { cmake-format --version >/dev/null; }
+_gersemi() { _pin gersemi "$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/\1/p' "${GATES_ROOT}/quality/gersemi/pyproject.toml")" 's/^gersemi \([0-9][0-9.]*\).*/\1/p'; }
 _python_modules() { python3 -I -c 'import markdown_it, pytest, yaml'; }
 _jq() { smoke_is "$(printf '{"a":1}' | jq -r .a)" 1; }
 _git() { git --version >/dev/null; }
@@ -54,7 +54,7 @@ smoke_row hadolint-pin _hadolint
 smoke_row gitleaks-pin _gitleaks
 smoke_row ruff-pin _ruff
 smoke_row ty-pin _ty
-smoke_row cmake-format _cmake_format
+smoke_row gersemi-pin _gersemi
 smoke_row python-modules _python_modules
 smoke_row jq _jq
 smoke_row git _git

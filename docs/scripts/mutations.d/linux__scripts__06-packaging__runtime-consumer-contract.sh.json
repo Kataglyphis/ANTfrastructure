@@ -542,5 +542,13 @@
   "replace": "FACT ort-lib-real)\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the resolved path is right even when the loader took a link in a folder without provider libraries"
+ },
+ {
+  "id": "probe.make-cc-uses-the-built-in-rule",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "\"$(_yn make -C \"${_it}\" make-cc.o)\"",
+  "replace": "\"$(_yn true)\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a probe that never runs make calls an image with TARGET_ARCH=amd64 good"
  }
 ]

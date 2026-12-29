@@ -1,0 +1,50 @@
+---
+# Ask the host for its machine-wide PowerShell 7; never execute a PATH candidate or the per-user alias.
+- name: Find the machine-wide PowerShell 7
+  ansible.windows.win_shell:
+    cmd: |
+      $ErrorActionPreference = 'Stop'
+      if (Test-Path -LiteralPath '{{ rustdesk_pwsh_trusted_runtime }}') { return '{{ rustdesk_pwsh_trusted_runtime }}' }
+      $package = Get-AppxPackage -AllUsers -Name 'Microsoft.PowerShell' |
+        Where-Object { $_.Status -eq 'Ok' } | Sort-Object { [version]$_.Version } | Select-Object -Last 1
+      if ($package) { Join-Path $package.InstallLocation 'pwsh.exe' }
+    executable: "{{ rustdesk_pwsh_finder }}"
+    no_profile: true
+  register: rustdesk_pwsh_found
+  changed_when: false
+  when: rustdesk_pwsh_executable is not defined
+
+- name: Choose the PowerShell 7 for the RustDesk lane
+  ansible.builtin.set_fact:
+    rustdesk_pwsh_candidate: "{{ rustdesk_pwsh_executable | default(rustdesk_pwsh_found.stdout | default('') | trim) }}"
+
+- name: Normalize the PowerShell path for the trust check
+  ansible.builtin.set_fact:
+    rustdesk_pwsh_candidate_normalized: "{{ rustdesk_pwsh_candidate | regex_replace('\\\\', '/') }}"
+
+- name: Refuse a PowerShell outside the trusted installations
+  ansible.builtin.assert:
+    that:
+      - rustdesk_pwsh_candidate_normalized is search('(?i)^[a-z]:/')
+      - >-
+        rustdesk_pwsh_executable is defined or
+        rustdesk_pwsh_candidate_normalized is search(rustdesk_pwsh_trusted_pattern)
+    fail_msg: >-
+      Found no trusted PowerShell 7 ('{{ rustdesk_pwsh_candidate }}'); install PowerShell from the Microsoft Store
+      for all users, or set rustdesk_pwsh_executable to an owner-trusted absolute path
+
+- name: Prove the chosen PowerShell is version 7 or newer
+  ansible.windows.win_shell:
+    cmd: |
+      if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or newer is required' }
+      'ready'
+    executable: "{{ rustdesk_pwsh_candidate }}"
+    no_profile: true
+  register: rustdesk_pwsh_probe
+  changed_when: false
+  failed_when: rustdesk_pwsh_probe.rc | default(1) | int != 0 or rustdesk_pwsh_probe.stdout | default('') | trim != 'ready'
+
+- name: Use the proven PowerShell for the rest of the RustDesk lane
+  ansible.builtin.set_fact:
+    rustdesk_pwsh_resolved: "{{ rustdesk_pwsh_candidate }}"
+    ansible_pwsh_interpreter: "{{ rustdesk_pwsh_candidate }}"

@@ -8,12 +8,12 @@
   "why": "a runner or harness change can move every verdict, yet it names no entry"
  },
  {
-  "id": "mutations.scope-unknown-fails-open",
+  "id": "mutations.scope-unknown-is-named",
   "target": "docs/scripts/mutation_scope.py",
-  "find": "        reasons.append(f\"unknown path {path}: no entry's target or test command names it\")",
+  "find": "        unknown.append(f\"unknown path {path}: no entry's target or test command names it\")",
   "replace": "        pass",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
-  "why": "a path no entry names is a selection the diff cannot map, so CI must prove every entry"
+  "why": "an unknown path must be named, so the author sees what waits for the nightly run"
  },
  {
   "id": "mutations.scope-fragments-are-manifest",

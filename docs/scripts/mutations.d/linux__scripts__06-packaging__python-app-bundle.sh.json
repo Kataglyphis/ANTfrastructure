@@ -142,5 +142,77 @@
   "replace": "--app \"$1\" || true",
   "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
   "why": "a launcher without GStreamer's lines would load the host's plugins"
+ },
+ {
+  "id": "python.app-bundle.flet-list-ignores-linux",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "v = \"linux\" in v",
+  "replace": "v = True",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "a list that names only Windows would still copy the client into the Linux bundle"
+ },
+ {
+  "id": "python.app-bundle.flet-touches-runtime-early",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  mkdir -p \"${BUNDLE}/${FLET_BUNDLE_DIR}\"\n",
+  "replace": "  mkdir -p \"${BUNDLE}/${FLET_BUNDLE_DIR}\" \"${RUNTIME}/lib\"\n",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "python-relocate.py refuses a runtime directory that exists, so no app with the Flet client could be packaged"
+ },
+ {
+  "id": "python.app-bundle.flet-plugin-run-path-kept",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  flet_plugin_run_paths \"${BUNDLE}/${FLET_BUNDLE_DIR}/lib\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "the plugins name only their build host's directory, so the ELF closure finds no libflutter_linux_gtk.so for them"
+ },
+ {
+  "id": "python.app-bundle.java-bridge-kept",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  flet_drop_java_bridge \"${BUNDLE}/${FLET_BUNDLE_DIR}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "the bridge needs libjvm.so, for which no package can be named, so the .deb would not build"
+ },
+ {
+  "id": "python.app-bundle.used-java-bridge-dropped",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  ! grep -qaE 'dartjni|package:jni/' ",
+  "replace": "  ! grep -qaE 'no-such-name' ",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "a client that calls Java would lose the library it opens and fail on the user's machine"
+ },
+ {
+  "id": "python.app-bundle.flet-own-client-unused",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  FLET_VIEW_PATH=\"${WORK_DIR}/flet-client/linux\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "the build would make the app's client and still ship the image's, with the look of another ANThology"
+ },
+ {
+  "id": "python.app-bundle.genai-two-wheels",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "if [ \"${#found[@]}\" -ne 1 ]; then",
+  "replace": "if [ \"${#found[@]}\" -lt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh -k chain_genai",
+  "why": "with two GenAI flavours in the image the builder must not pick one silently"
+ },
+ {
+  "id": "python.app-bundle.genai-from-the-index",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "--compile-bytecode --no-index --no-deps \"$2\"",
+  "replace": "--compile-bytecode \"$2\"",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh -k chain_genai",
+  "why": "GenAI's dependencies would bring PyPI's ONNX Runtime beside the chain's"
+ },
+ {
+  "id": "python.app-genai-run-path",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "    patchelf --set-rpath '$ORIGIN/../onnxruntime/capi' \"${lib}\" || return 1\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh",
+  "why": "the GenAI library names only the image's ONNX Runtime, and the bundle's own check refuses it after the long build"
  }
 ]

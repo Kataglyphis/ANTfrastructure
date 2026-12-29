@@ -64,6 +64,14 @@
   "why": "a compose volume holds a stack's data, such as models and chats, which no build regenerates"
  },
  {
+  "id": "host.reclaim-keeps-forgejo-volume",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "forgejo-bb-data) return 0 ;;",
+  "replace": "__never__) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the volume holds the local Forgejo mirror's repositories, and it carries no compose label that would keep it"
+ },
+ {
   "id": "host.reclaim-layer-prune-keeps-120",
   "target": "linux/host-config/reclaim-build-space.sh",
   "find": "PRUNE_KEEP_GB=120 PRUNE_DUP_CACHEMOUNTS=0",

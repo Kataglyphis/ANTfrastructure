@@ -6,12 +6,7 @@ set(_KATAGLYPHIS_FETCH_DATA "${CMAKE_CURRENT_LIST_DIR}/../linux/scripts/lib/fetc
 
 # kataglyphis_fetch_data(LOCK <file> [DEST <dir>] [EXTRACT] [ONLY <name>...]): any fetch error stops the configure.
 function(kataglyphis_fetch_data)
-  cmake_parse_arguments(
-    ARG
-    "EXTRACT"
-    "LOCK;DEST"
-    "ONLY"
-    ${ARGN})
+  cmake_parse_arguments(ARG "EXTRACT" "LOCK;DEST" "ONLY" ${ARGN})
   if(NOT ARG_LOCK)
     message(FATAL_ERROR "kataglyphis_fetch_data: LOCK is required")
   endif()
@@ -29,34 +24,23 @@ function(kataglyphis_fetch_data)
   endif()
   set(_args --lock "${ARG_LOCK}")
   if(ARG_DEST)
-    list(
-      APPEND
-      _args
-      --dest
-      "${ARG_DEST}")
+    list(APPEND _args --dest "${ARG_DEST}")
   endif()
   if(ARG_EXTRACT)
     list(APPEND _args --extract)
   endif()
   foreach(_name IN LISTS ARG_ONLY)
-    list(
-      APPEND
-      _args
-      --only
-      "${_name}")
+    list(APPEND _args --only "${_name}")
   endforeach()
   execute_process(COMMAND "${_python}" -I "${_KATAGLYPHIS_FETCH_DATA}" ${_args} RESULT_VARIABLE _rc)
-  if(NOT
-     _rc
-     EQUAL
-     0)
-    message(FATAL_ERROR "kataglyphis_fetch_data: ${ARG_LOCK} was not fetched (exit ${_rc}); the lines above say why.\n"
-                        "Offline, put each file in the cache as <sha256>-<file>, or configure without the data.")
+  if(NOT _rc EQUAL 0)
+    message(
+      FATAL_ERROR
+      "kataglyphis_fetch_data: ${ARG_LOCK} was not fetched (exit ${_rc}); the lines above say why.\n"
+      "Offline, put each file in the cache as <sha256>-<file>, or configure without the data."
+    )
   endif()
   if(NOT CMAKE_SCRIPT_MODE_FILE)
-    set_property(
-      DIRECTORY
-      APPEND
-      PROPERTY CMAKE_CONFIGURE_DEPENDS "${ARG_LOCK}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ARG_LOCK}")
   endif()
 endfunction()

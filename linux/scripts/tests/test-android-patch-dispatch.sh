@@ -3,15 +3,14 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-WRAPPER="${1:-${TESTS_DIR}/../03-media/build/gstreamer/android/build-android-from-source.sh}"
-PREAMBLE="${2:-${TESTS_DIR}/../03-media/android-build-preamble.sh}"
+PREAMBLE="${1:-${TESTS_DIR}/../03-media/android-build-preamble.sh}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 scripts="$work/scripts"
 driver="$scripts/03-media/build/gstreamer/android/driver.sh"
 helper="$scripts/03-media/android-build-preamble.sh"
 project="$work/project with spaces"
-mkdir -p "$(dirname "$driver")" "$project/recipes/build-tools"
+mkdir -p "$(dirname "$driver")" "$project"
 t_fn_src "$PREAMBLE" android_apply_patch > "$helper"
 cat > "$driver" <<'DRIVER'
 set -euo pipefail
@@ -28,19 +27,13 @@ function [ {
 }
 bash() { printf '%s\n' "$#" "$@" > "$trace"; return "$patch_status"; }
 DRIVER
-t_fn_src "$WRAPPER" patch_cerbero_system_m4_usage >> "$driver"
-printf '\npatch_cerbero_system_m4_usage\nprintf "FINISHED\\n"\n' >> "$driver"
+printf 'android_apply_patch project/001-fix.patch "$(pwd)" "a fix"\nprintf "FINISHED\\n"\n' >> "$driver"
 
 for layout in container repository; do
-  for scenario in complete missing-autoconf missing-libtool failed-patch; do
+  for scenario in complete failed-patch; do
     t_case "$layout patch dispatch: $scenario"
-    touch "$project/recipes/build-tools/autoconf.recipe" "$project/recipes/build-tools/libtool.recipe"
     patch_status=0 expected_status=0
-    case "$scenario" in
-      missing-autoconf) rm "$project/recipes/build-tools/autoconf.recipe" ;;
-      missing-libtool) rm "$project/recipes/build-tools/libtool.recipe" ;;
-      failed-patch) patch_status=7; expected_status=7 ;;
-    esac
+    if [ "$scenario" = failed-patch ]; then patch_status=7; expected_status=7; fi
     trace="$work/trace"
     rm -f "$trace"
     status=0
@@ -49,16 +42,11 @@ for layout in container repository; do
     expected_output=FINISHED
     [ "$scenario" != failed-patch ] || expected_output=''
     t_assert_eq "$expected_output" "$output" 'selected patch failure remains fatal'
-    case "$scenario" in
-      missing-*) t_assert_fails test -e "$trace" ;;
-      *)
-        prefix="$scripts"
-        [ "$layout" != container ] || prefix=/opt/scripts
-        expected="$(printf '%s\n' 4 "$prefix/core/apply-patch.sh" "$prefix/patches/cerbero/001-drop-m4-dependency.patch" "$project" 'Cerbero drop m4 dependency from autoconf/libtool recipes')"
-        if [ "$layout" = repository ]; then expected="${expected/\/core\//\/01-core\/}"; fi
-        t_assert_eq "$expected" "$(cat "$trace")" 'tool, patch, target and description retain exact argv'
-        ;;
-    esac
+    prefix="$scripts"
+    [ "$layout" != container ] || prefix=/opt/scripts
+    expected="$(printf '%s\n' 4 "$prefix/core/apply-patch.sh" "$prefix/patches/project/001-fix.patch" "$project" 'a fix')"
+    if [ "$layout" = repository ]; then expected="${expected/\/core\//\/01-core\/}"; fi
+    t_assert_eq "$expected" "$(cat "$trace")" 'tool, patch, target and description retain exact argv'
   done
 done
 t_summary

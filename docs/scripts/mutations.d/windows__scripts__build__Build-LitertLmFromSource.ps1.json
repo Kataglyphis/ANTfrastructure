@@ -1,0 +1,74 @@
+[
+ {
+  "id": "windows-lane.litert-lm-source-lock",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($lock -cnotcontains \"$url $commit\") {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "a moved upstream tag builds unlocked sources without a word"
+ },
+ {
+  "id": "windows-lane.litert-lm-source-floor",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($seen -lt $Floor) { \"only $seen git checkouts",
+  "replace": "if ($false) { \"only $seen git checkouts",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "a renamed fetch directory leaves the lock check with nothing to read"
+ },
+ {
+  "id": "windows-lane.litert-lm-jar-lock",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($lock -cnotcontains \"$($jar.Name) $hash\") {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "the build runs the ANTLR jar, which upstream downloads without a hash"
+ },
+ {
+  "id": "windows-lane.litert-lm-toolchain-tool",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($got -ne $want[$name]) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "a nested project that finds cl.exe passes"
+ },
+ {
+  "id": "windows-lane.litert-lm-toolchain-launcher",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($Sccache -and -not $value['CMAKE_CXX_COMPILER_LAUNCHER']) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "a nested project without a launcher compiles uncached"
+ },
+ {
+  "id": "windows-lane.litert-lm-toolchain-floor",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "if ($seen -lt $Floor) { \"only $seen CMake projects",
+  "replace": "if ($false) { \"only $seen CMake projects",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "a moved build tree leaves the toolchain check with nothing to read"
+ },
+ {
+  "id": "windows-lane.litert-lm-cross-flatc",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "        \"-DLITERTLM_HOST_FLATC=$ext/flatbuffers/install/bin/flatc.exe\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "the arm64 lane would run the arm64 flatc on the x64 host"
+ },
+ {
+  "id": "windows-lane.litert-lm-crate-exceptions",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "\"/EHsc $simd\".Trim()",
+  "replace": "$simd",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "clang-cl compiles the cxx crate without exceptions, and it throws"
+ },
+ {
+  "id": "windows-lane.litert-lm-arm64-seh-define",
+  "target": "windows/scripts/build/Build-LitertLmFromSource.ps1",
+  "find": "\"$flags /D__SEH__\"",
+  "replace": "\"$flags\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLm.Tests.ps1 -ResultFile logs/code-quality/litert-lm-mutation.json",
+  "why": "clang-cl stops on protobuf's arm64 assembly"
+ }
+]

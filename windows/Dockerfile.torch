@@ -47,7 +47,7 @@ ENV SCCACHE_DIR="${SCCACHE_DIR}" `
     SCCACHE_IDLE_TIMEOUT="0"
 # The build venv needs the rocm_sdk trio, because `import torch` runs torch/_rocm_init.py.
 ARG ROCM_GFX_TARGETS="gfx1200;gfx1201;gfx1036"
-ARG PYTORCH_VERSION=v2.15.0
+ARG PYTORCH_VERSION=v2.16.0
 ARG TORCH_ROCM_WINDOWS_PYTORCH_COMMIT=31a77fc9c0a7c6fff15a1ff58c743f53b1a9d457
 ARG TORCH_ROCM_CMAKE_VERSION=4.4.5
 ARG TORCH_ROCM_WINDOWS_ROCM_URL=https://stable.repo.amd.com/rocm/core/whl-next/rocm/rocm-10.2.0.tar.gz

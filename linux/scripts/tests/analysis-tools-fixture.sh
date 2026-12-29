@@ -16,8 +16,11 @@ analysis_stub clang-format <<'SH'
 [[ "$1" == --version ]] && { echo "clang-format version 23.1.3 (stub)"; exit 0; }
 case "$*" in *--dry-run*drifted*) exit 1 ;; esac
 SH
-analysis_stub cmake-format <<'SH'
-exit "${STUB_CMAKE_DRIFT:-0}"
+# The locked release, so no case reaches uv; it writes a cache, as the real one does.
+analysis_stub gersemi <<SH
+[[ "\$1" == --version ]] && { echo "$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/gersemi \1/p' "$(dirname "${BASH_SOURCE[0]}")/../../../quality/gersemi/pyproject.toml")"; exit 0; }
+[[ "\$1" != --cache-dir ]] || touch "\$2/cache.db"
+exit "\${STUB_CMAKE_DRIFT:-0}"
 SH
 analysis_stub clang-tidy <<'SH'
 echo "${!#}:3:5: warning: suspicious division [bugprone-integer-division]"

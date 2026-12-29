@@ -43,13 +43,17 @@ t_assert_grep "${work}/out" 'no test binary ran'
 # _cargo_test <fixture> <cargo status>: cargo_test.sh with cargo a function that prints the fixture; output in ${work}/run.
 _cargo_test() {
   local dir; dir="$(mktemp -d "${work}/run.XXXXXX")"
+  if [ -n "${3:-}" ]; then
+    mkdir "${dir}/scripts" && printf '%s\n' "$3" > "${dir}/scripts/nightly-tests.txt"
+    printf 'fn a_slow_one() {}\n' > "${dir}/a.rs" && git -C "${dir}" init -q && git -C "${dir}" add a.rs
+  fi
   ( cd "${dir}" && FIXTURE="$1" STATUS="$2" HOME="${dir}" CARGO_HOME="${dir}/cargo-home" CARGO_SAFE_DIRECTORY='' \
       _VULKAN_ENV_SH_LOADED=1 bash -c '
       vulkan_env_default_cpu_driver() { export VK_LOADER_DRIVERS_SELECT=chosen; }
-      cargo() { case "$1" in test) echo "${VK_LOADER_DRIVERS_SELECT-<unset>}" > "${HOME}/select"; cat "${FIXTURE}"; return "${STATUS}" ;; *) echo "cargo 1.0.0" ;; esac; }
+      cargo() { case "$1" in test) echo "${VK_LOADER_DRIVERS_SELECT-<unset>}" > "${HOME}/select"; echo "$*" > "${HOME}/argv"; cat "${FIXTURE}"; return "${STATUS}" ;; *) echo "cargo 1.0.0" ;; esac; }
       rustc() { echo "rustc 1.0.0"; }
       export -f vulkan_env_default_cpu_driver cargo rustc
-      bash "$0/cargo_test.sh"' "${RUST_DIR}" ) > "${work}/run" 2>&1
+      shift "$#"; bash "$0/cargo_test.sh" ${CARGO_ARGS:-}' "${RUST_DIR}" ) > "${work}/run" 2>&1
   echo "$?" >> "${work}/run"
   printf '%s' "${dir}"
 }
@@ -70,5 +74,14 @@ t_case "a green cargo with no test binary in its log fails: a record of nothing 
 printf 'Finished dev profile\n' > "${work}/empty.txt"
 d="$(_cargo_test "${work}/empty.txt" 0)"
 t_assert_eq "1" "$(tail -n 1 "${work}/run")"
+
+t_case "TEST_TIER=quick skips the listed tests by their exact names, behind one --"
+d="$(TEST_TIER=quick _cargo_test "${fixtures}/plain-colour-slow.txt" 0 'tests::a_slow_one # 90 s')"
+t_assert_eq "0" "$(tail -n 1 "${work}/run")" "$(cat "${work}/run")"
+t_assert_eq "test --all --verbose -- --exact --skip tests::a_slow_one" "$(cat "${d}/argv")"
+d="$(TEST_TIER=quick CARGO_ARGS='-p x -- --nocapture' _cargo_test "${fixtures}/plain-colour-slow.txt" 0 a_slow_one)"
+t_assert_eq "test --all --verbose -p x -- --nocapture --exact --skip a_slow_one" "$(cat "${d}/argv")"
+d="$(_cargo_test "${fixtures}/plain-colour-slow.txt" 0 a_slow_one)"
+t_assert_eq "test --all --verbose" "$(cat "${d}/argv")" "without a tier every test runs"
 
 t_summary

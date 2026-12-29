@@ -764,8 +764,8 @@ and stops once the floor is met:
    `cross-stage-contexts` and `runtime-build-contexts`. A finished or stopped
    chain leaves them behind.
 2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
-3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
-   data such as models and chats. It keeps every volume whose name marks a
+3. `volumes`: unused volumes. It keeps compose volumes, such as models and
+   chats, and `forgejo-bb-data`, the Forgejo mirror. It keeps every volume whose name marks a
    compile cache (`sccache`, `ccache`, `cargo`, `uv-cache`, a `-uv` suffix).
    It keeps every `-build` volume. A full disk never wipes them.
 4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
@@ -1111,16 +1111,17 @@ On amd64 and arm64, `uv tool install <something>` is one command because PyPI
 has wheels. On **riscv64 there are no wheels** for the packages these CLIs
 depend on, so uv silently switches to building them from source — and then needs
 a Rust toolchain, a C toolchain, OpenSSL headers and the CPython headers that
-nothing installed for you. The errors name a compiler or a linker, never the
-missing `-dev` package, which is why this section exists.
+nothing installed. The errors name a compiler or a linker, never the
+missing `-dev` package. The `gersemi` gate and `test-gersemi.sh` refuse such a
+build instead: `PREFLIGHT_SKIP=gersemi` runs the other gates.
 
-Ready-made for the Mistral Vibe CLI, including both workarounds below:
+Ready-made for the Mistral Vibe CLI:
 
 ```bash
 bash linux/host-config/install-mistral-vibe-riscv64.sh
 ```
 
-The four things that make it work, in case you are installing something else:
+The four things that make it work:
 
 **1. The native dependencies.** `cryptography` links against OpenSSL and
 `libffi`; a `python*-dev` is needed by anything with a C extension. Install the
@@ -1248,7 +1249,7 @@ pip3 install --user --break-system-packages pytest
 `--user` writes to `~/.local/lib/python3.*/site-packages` and touches no system
 package; `--break-system-packages` only waives the PEP 668 guard.
 
-**uv**: `test-cmake-format`, `test-python-lint-gate` and the `cmake-format` /
+**uv**: `test-gersemi`, `test-python-lint-gate` and the `gersemi` /
 `ruff` gates bootstrap their tool through `uv`/`uvx`.
 Without it they fail with `Required tool not found: uv`; another version counts
 as missing:
@@ -1523,10 +1524,10 @@ too: it is a drop-in replacement (`Conflicts/Replaces/Provides: rustdesk`).
 
 ### F1. Install the unattended-wayland .deb
 
-Take a pinned release, not "latest":
-`rustdesk-unattended-wayland-<version>-x86_64.deb` from
-<https://github.com/rustdesk/rustdesk/releases> — an extra asset beside the
-plain `.deb`. 1.5.0 is what this host runs (2026-10-18).
+Install `rustdesk-unattended-wayland-<version>-x86_64.deb` from
+<https://github.com/rustdesk/rustdesk/releases>. Existing installations follow
+[the Ansible RustDesk update lane](rustdesk-updates.md), which selects the newest matching stable
+asset and preserves this variant.
 
 ```bash
 cd /tmp
@@ -1616,7 +1617,7 @@ screen. The server log names it:
 
 ```bash
 grep -iE 'drm|pipewire|deadline' ~/.local/share/logs/RustDesk/server/rustdesk_rCURRENT.log
-# Failed to accept connection from 91.19.252.171:61458: deadline has elapsed
+# Failed to accept connection from <client>: deadline has elapsed
 ```
 
 Install `rustdesk-unattended-wayland` (F1) and restart the unit. The log then

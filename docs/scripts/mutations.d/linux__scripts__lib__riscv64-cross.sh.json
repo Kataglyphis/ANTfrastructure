@@ -1,11 +1,19 @@
 [
  {
+  "id": "riscv64-cross.own-llvm-first",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "printf '%s\\n' \"${own}\"; find",
+  "replace": "find",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "the riscv64 lanes fall back to Ubuntu's clang 22, which refuses files that the x64 lane's clang compiles"
+ },
+ {
   "id": "riscv64-cross.llvm-needs-riscv64-backend",
   "target": "linux/scripts/lib/riscv64-cross.sh",
   "find": "grep -q -e ' riscv64 '",
   "replace": "true",
   "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
-  "why": "the image's own clang 23 is X86-only and newest; picked for its version, it fails every riscv64 compile with 'No available targets'"
+  "why": "an LLVM without the backend fails every riscv64 compile with 'No available targets'"
  },
  {
   "id": "riscv64-cross.wrapper-no-unused-arguments",
@@ -54,5 +62,13 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
   "why": "without a sysroot the lane would fail later and far from the cause, or compile against nothing it can run"
+ },
+ {
+  "id": "riscv64-cross.env-exports-march",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": " RISCV64_CROSS_LLVM=\"${llvm}\" RISCV64_CROSS_MARCH\n",
+  "replace": " RISCV64_CROSS_LLVM=\"${llvm}\"\n",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "CMake would refuse the lane, or scan modules for another baseline than it compiles them"
  }
 ]

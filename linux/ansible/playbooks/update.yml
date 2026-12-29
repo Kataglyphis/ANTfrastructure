@@ -28,6 +28,9 @@
       ansible.builtin.apt:
         autoremove: true
 
+    - name: Update RustDesk when its Debian package is installed
+      ansible.builtin.include_tasks: ../tasks/update-rustdesk-linux.yml
+
     - name: "Does the OS request a reboot (Ubuntu-style marker)?"
       ansible.builtin.stat:
         path: /var/run/reboot-required
@@ -150,25 +153,26 @@
 
     # ---- reboots -----------------------------------------------------------
 
+    # Semaphore runs this play, so a host timer recreates it afterwards; set before the reboot, which closes SSH (pam_nologin).
+    - name: Recreate the services that run this update, after it has ended
+      ansible.builtin.command:
+        argv: "{{ ['systemd-run', '--user', '--collect', '--on-active=90', '--unit=compose-recreate-' + (item | hash('sha1'))[:8],
+          '--working-directory=' + (playbook_dir + '/../../..') | normpath, '--setenv=PATH=/usr/local/sbin:/usr/sbin:/sbin:' + ansible_env.PATH,
+          'nerdctl', 'compose', '-f', item, 'up', '-d', '--force-recreate'] + managed_compose_deferred_services }}"
+      become: false
+      loop: "{{ managed_compose_projects | default([]) }}"
+      when: managed_compose_deferred_services | default([]) | length > 0
+      changed_when: true
+
     - name: Reboot now and wait (remote hosts only)
       ansible.builtin.reboot:
         reboot_timeout: 600
       when: update_needs_reboot and inventory_hostname not in groups['control']
 
     - name: Schedule a delayed reboot (control node; inline would kill the run)
-      ansible.builtin.command: /usr/sbin/shutdown -r +2
+      # Five minutes: the timer above fires after 90 s and must be done recreating Semaphore by then.
+      ansible.builtin.command: /usr/sbin/shutdown -r +5
       when: update_needs_reboot and inventory_hostname in groups['control']
-      changed_when: true
-
-    # Semaphore runs this play, so a timer of the host recreates it on the pulled image once the run is over.
-    - name: Recreate the services that run this update, after it has ended
-      ansible.builtin.command:
-        argv: "{{ ['systemd-run', '--user', '--collect', '--on-active=90', '--unit=compose-recreate-' + (item | hash('sha1'))[:8],
-          '--working-directory=' + playbook_dir + '/../../..', '--setenv=PATH=/usr/local/sbin:/usr/sbin:/sbin:' + ansible_env.PATH,
-          'nerdctl', 'compose', '-f', item, 'up', '-d', '--force-recreate'] + managed_compose_deferred_services }}"
-      become: false
-      loop: "{{ managed_compose_projects | default([]) }}"
-      when: managed_compose_deferred_services | default([]) | length > 0
       changed_when: true
 
 - name: Report the hosts that were not updated

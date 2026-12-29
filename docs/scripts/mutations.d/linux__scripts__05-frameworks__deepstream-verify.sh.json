@@ -61,7 +61,7 @@
   "find": "    $2 !~ /\\.so\\.10$/ {print \"FOREIGN-TRT\", $1, \"->\", $2, \"=>\", $3; next}",
   "replace": "    $2 !~ /\\.so\\.10$/ {next}",
   "test": "bash linux/scripts/tests/test-deepstream.sh",
-  "why": "DeepStream 9.1 is a TensorRT 10 build; linking the image's TensorRT 11 is the wrong ABI"
+  "why": "DeepStream 9.2 is a TensorRT 10 build; linking the image's TensorRT 11 is the wrong ABI"
  },
  {
   "id": "deepstream.verify-trt-runtime-only",

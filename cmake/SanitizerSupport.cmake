@@ -10,9 +10,11 @@ macro(myproject_supports_sanitizers)
 
   if((CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*" OR CMAKE_CXX_COMPILER_ID MATCHES ".*GNU.*") AND NOT WIN32)
     # GCC 15 ICEs on UBSan + C++20 modules; the narrow window re-enables it with GCC 16.
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
-       AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15.0
-       AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16.0)
+    if(
+      CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+      AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15.0
+      AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16.0
+    )
       message(WARNING "Disabling UBSan for GCC 15 due to compiler ICE with C++ modules.")
       set(SUPPORTS_UBSAN OFF)
     else()

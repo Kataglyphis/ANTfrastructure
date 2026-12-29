@@ -34,8 +34,8 @@ function Install-Chocolatey {
     try {
         Invoke-WebRequest -Uri 'https://community.chocolatey.org/install.ps1' -OutFile $installer -UseBasicParsing
         Assert-ChocolateyInstallerSignature -Signature (Get-AuthenticodeSignature -LiteralPath $installer)
-        # Chocolatey supports its installer under Windows PowerShell, which every Windows 11 host has.
-        & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $installer
+        # Use the already-trusted pwsh 7 runtime; never fall back to Windows PowerShell 5.1.
+        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -ExecutionPolicy Bypass -File $installer
         if ($LASTEXITCODE -ne 0) { throw "Chocolatey's installer exited $LASTEXITCODE" }
     } finally {
         Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
@@ -65,13 +65,30 @@ Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsScripts.Shared.psm1') 
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsRustDesk.Common.psm1')
 
 Assert-Elevated -Reason 'the MSI install and a SYSTEM task need admin'
-if ((Test-RustDeskSessionOpen) -and -not $Force) {
+$legacyQuery = @{
+    Namespace = 'Root/Microsoft/Windows/TaskScheduler'
+    ClassName = 'MSFT_ScheduledTask'
+    Filter = "TaskName='$script:UpdateTaskName'"
+    ErrorAction = 'Stop'
+}
+$legacyTasks = @(Get-CimInstance @legacyQuery)
+if ($legacyTasks.Count -gt 0) {
+    $legacyTask = Get-ScheduledTask -TaskName $script:UpdateTaskName -ErrorAction Stop
+    if ($legacyTask.State -eq 'Running') {
+        throw 'The legacy RustDesk Chocolatey task is running; wait for it to finish before running the manual installer'
+    }
+}
+if (-not $Force -and (Test-RustDeskSessionOpen)) {
     throw 'A RustDesk session is open and the upgrade would drop it; close it or pass -Force'
 }
 
+$existingInstallation = Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe')
 Write-Host '== 1/4 back up the RustDesk config ==' -ForegroundColor Cyan
 $backup = Join-Path $BackupRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
 $copied = @(Backup-RustDeskConfig -Destination $backup)
+if ($existingInstallation -and ($copied -notcontains 'service')) {
+    throw 'RustDesk service configuration is missing or empty; refusing to upgrade without a backup'
+}
 if ($copied.Count) { Write-Host "  $backup ($($copied -join ', '))" } else { Write-Host '  no config yet (fresh host)' }
 
 Write-Host '== 2/4 Chocolatey ==' -ForegroundColor Cyan

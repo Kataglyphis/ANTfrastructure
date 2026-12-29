@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # What `:latest` promises its consumers
 
-This page is the **contract** side of the runtime image: the properties another
+This page is the contract side of the runtime image: the properties another
 repository's CI lane may build on, written down so they are a promise rather
 than an accident of the last build. Everything here is asserted per arch by
 `check_consumer_contract` in `linux/scripts/06-packaging/runtime-consumer-contract.sh`,
@@ -23,7 +23,7 @@ and no extra `-e`:
 
 | # | Promise | Consumer symptom when it breaks |
 |---|---|---|
-| 1 | `CCACHE_DIR` and `SCCACHE_DIR` point **outside** `/workspace` and are writable | the cache is written into the consumer's bind-mounted checkout, pollutes their working tree, can be swept into CI artifacts, and on a non-ext4 host mount `flatpak-builder` aborts: *"Can't initialize ccache use: Failed to set permissions of /workspace/.ccache/disabled/ccache.conf: Operation not permitted"* |
+| 1 | `CCACHE_DIR` and `SCCACHE_DIR` point outside `/workspace` and are writable | the cache is written into the consumer's bind-mounted checkout, pollutes their working tree, can be swept into CI artifacts, and on a non-ext4 host mount `flatpak-builder` aborts: *"Can't initialize ccache use: Failed to set permissions of /workspace/.ccache/disabled/ccache.conf: Operation not permitted"* |
 | 2 | `$RUSTUP_HOME/tmp` and `$CARGO_HOME` are writable | *"could not create temp file …: Permission denied (os error 13)"* — Corrosion, cargokit and `flutter_rust_bridge_codegen` cannot run. Not workaroundable by redirecting the variable: the toolchains live in that tree, and `rustup toolchain install` (fRB asks for the `nightly` channel, the image pins a dated nightly) writes there too |
 | 3 | `ANDROID_HOME` and `ANDROID_SDK_ROOT` are set, `$ANDROID_HOME/platform-tools` exists, and the SDK's `cmdline-tools/latest/bin` + `platform-tools` are on `PATH` (`:latest-android`, amd64; `:latest` has none since the add-on split, [why](#per-arch-exemptions)) | `flutter build apk` stops with *"[!] No Android SDK found"*. Under CodeQL's `database create --command=…` the exit 1 aborts before the database is finalised, so the lane reports *"bundle source directory not found: build/app/outputs/flutter-apk"* — three steps from the cause |
 | 4 | `java` is on `PATH` and `JAVA_HOME` names a JDK with `bin/javac` | Gradle stops the Android lane with *"JAVA_HOME is not set and no 'java' command could be found in your PATH"*, and `flutter doctor` reports *"No Java Development Kit (JDK) found"* |
@@ -609,7 +609,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 
 | Row | Absent means |
 | --- | --- |
-| `flatpak-runtimes` | `flatpak list --runtime` returns **0 refs**; seven `org.freedesktop` refs, ~1.9 GB, re-downloaded per run per arch |
+| `flatpak-runtimes` | `flatpak list --runtime` returns 0 refs; seven `org.freedesktop` refs, ~1.9 GB, re-downloaded per run per arch |
 | `appimage-runtime` | `appimagetool` refetches `runtime-<arch>` from GitHub, so packaging hangs on GitHub being reachable |
 | `web-lane-tools` | `wasm-pack` (258 crates) and `flutter_rust_bridge_codegen` (174) are `cargo install`ed from source in every run |
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
@@ -620,8 +620,8 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
 have their own, because they compare versions (and `free-threaded-python` also where the
-interpreter came from). The cost of each is written down once, in
-`_consumer_contract_symptom`, which is also what the failure message prints.
+interpreter came from). `_consumer_contract_symptom` holds the cost of each, and the failure
+message prints it.
 
 ### Consumer builds need the network
 
@@ -653,7 +653,7 @@ embeds its own ONNX Runtime and failed the ORT census (`UNREGISTERED`) in the
 ### The AppImage runtime ships with the tool
 
 `appimagetool` embeds a type-2 runtime into every AppImage it builds, and fetches
-it at build time if it is not on disk. Upstream publishes that runtime **only**
+it at build time if it is not on disk. Upstream publishes that runtime only
 under the moving `continuous` tag — the exact mutable-asset trap that made
 `appimagetool` itself move to a pinned version tag (TS1, 2026-08-15), so it cannot
 be SHA-pinned.
@@ -711,9 +711,9 @@ no source fallback, which would cost hundreds of crates per tool under QEMU.
 
 ### The pinned consumer tools
 
-Each tool below is pinned, installed in the package or torch stage, and asserted by its own
+Each tool below is pinned, installed in the package or torch stage, and has a
 contract row. The row runs the tool on a small input as uid 1001 and compares one `FACT` line
-with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off its pin is `BAD`.
+with the pins (`_consumer_image_tool_verdict`). A missing or off-pin tool is `BAD`.
 
 | row | what the image ships | pin | arches |
 | --- | --- | --- | --- |
@@ -727,12 +727,13 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE from `x86_64-w64-mingw32-gcc` and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
+| `make-cc` | `make a.o` with make's own rule ([why](image-decisions.md#the-published-images-leave-target_arch-empty)) | none | all |
 | `flet-build` | Flet's Android prerequisites: libpython and PyO3 config per ABI, Rust Android targets, writable caches, template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
 | `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION`; on riscv64 `FLUTTER_RISCV64_MAIN_COMMIT` | all |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
-The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
-([below](#flet-builds-android-apks-offline)). On `:latest` the row is `SKIP`: that image ships no Android payload.
+The `flet-build` row checks prerequisites only: a real `flet-build build apk` is a lane step
+([below](#flet-builds-android-apks-offline)). On `:latest`, without Android payload, it is `SKIP`.
 
 ### slangc and googletest
 
@@ -1549,7 +1550,7 @@ The library is `${ORT_QNN_EP_ROOT}/lib/libonnxruntime_providers_qnn.so`, with th
 prefix (`qnn.perf_mode`). The Python, C++ and Rust calls are the ones under
 [AMD's plugin MIGraphX EP](#amds-plugin-migraphx-ep), with this name and root. Windows arm64 ships
 the same plugin as `onnxruntime_providers_qnn.dll` under its own `ORT_QNN_EP_ROOT`. The move per
-consumer is BACKLOG CON232; nothing in the fleet has run QNN on a Linux device yet.
+consumer is BACKLOG CON232; [its use and speed](qnn-windows.md); no Linux device ran it.
 
 ## Intel's plugin OpenVINO EP
 
@@ -1872,7 +1873,7 @@ it up in the add-on's stage:
 | what | where | pin |
 | --- | --- | --- |
 | `flet-build`, flet-cli in its own venv | `/usr/local/bin`, `/opt/flet/venv` | `FLET_BUILD_VERSION`, `flet-build.requirements.txt` |
-| the patched build template, Flet's CPython (3.14.10 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
+| the patched build template, Flet's CPython (3.14.11 as a transition: it moves to the versions.env Python once our own digest-pinned build exists) and dart-bridge per ABI | `$FLET_CACHE_DIR` (`/opt/flet/cache`) | `FLET_*_SHA256` in `versions.env` |
 | flet's Android wheels | `/opt/flet/wheels` | `flet-build-android-wheels.requirements.txt` |
 | warm Gradle and pub caches | `$GRADLE_USER_HOME` (`/opt/gradle`), `$PUB_CACHE` (`/opt/pub-cache`) | one stub `flet build apk` at image build |
 | `libpython3.X.so` and a PyO3 config per ABI | `/opt/android/python/<abi>/` | the CPython tarballs above |
@@ -1889,12 +1890,10 @@ CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ls -d "$ANDROID_HOME"/ndk/*)/toolch
 ```
 
 Flet's own checks name another toolchain, so `flet-build` runs flet-cli through
-`flet-build-shim.py`, which changes four things:
+`flet-build-shim.py`, which changes three things:
 
-- Flutter: Flet wants the Flutter minor it was released with (1.1.x wants 3.47) and
+- Flutter: Flet wants the Flutter minor it was released with and
   otherwise installs that SDK. The shim gives it the image's version.
-- JDK: Flet accepts JDK 17 only and otherwise downloads Temurin 17. The shim gives it the
-  major of `$JAVA_HOME`.
 - SDK packages: Flet runs `sdkmanager` for API 35 and build-tools 34, which the read-only SDK
   refuses. The shim names `ANDROID_COMPILE_SDK` and `ANDROID_BUILD_TOOLS`.
 - Offline: `dart run serious_python:main` resolves packages online even when the pub cache
@@ -1905,13 +1904,13 @@ The template is patched once, at image build, in the cache, since flet-cli never
 cached template:
 
 - AGP, KGP and Gradle come from `/opt/flutter`'s `gradle_utils.dart`, the versions
-  `flutter create` writes. Flet 1.1.4 ships AGP 8.13.2, and Flutter 3.50's Gradle plugin needs
-  AGP 9.1.1 or newer. Skipping the check is no fix: the plugin then fails on an AGP 9 API.
+  `flutter create` writes. Flet's template pins its own set. Flutter 3.50's Gradle plugin needs
+  AGP 9.1.1 or newer.
 - Every subproject gets the image's compileSdk, build-tools, NDK and CMake, as
   [an app](addon-images.md#an-app-builds-on-the-images-sdk-parts) does. Plugins ask for
   `flutter.ndkVersion`, an NDK the image lacks, and AGP then tries to install it.
-- serious_python's downloads are skipped when their file exists. Otherwise their ETag check
-  needs the network even with the seeded tarball there. Its Gradle unpacks every ABI in Flet's
+- `SERIOUS_PYTHON_BUILD_DIST` and `SERIOUS_PYTHON_DART_BRIDGE_DIST` name the seeded files.
+  serious_python then downloads nothing. Its Gradle unpacks every ABI in Flet's
   manifest, so `armeabi-v7a` is seeded too, although the APK leaves it out.
 
 The app's own Python dependencies still come from PyPI and `pypi.flet.dev` unless a lane
@@ -1927,16 +1926,19 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
 | --- | --- | --- |
 | the desktop client, `flet` and its `lib/` | `$FLET_VIEW_PATH` (`/opt/flet-client/linux`) | `flutter build linux --release` |
 | the web client | `$FLET_WEB_PATH` (`/opt/flet-client/web`) | `flutter build web --wasm --release` |
-| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin and Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision` |
+| the stamp the `flet-client` row reads | `/opt/flet-client/BUILD` | Flet's pin, Flutter's `frameworkVersion`, on riscv64 its `frameworkRevision`, and ANThology's commit |
 
-- Core controls only. `flet-client-trim.py` drops every extension from `pubspec.yaml` and
-  `main.dart`, and refuses a client whose two files disagree. OrchestrANT's UIs need only core
-  controls, and the trimmed client links no libmpv, libsecret or GStreamer (37 MB).
+- Flet's core controls and ANThology's widgets. `flet-client-trim.py` drops every extension of Flet
+  from `pubspec.yaml` and `main.dart`, and refuses a client whose two files disagree. The client
+  links no libmpv, libsecret or GStreamer (44 MB), and bundles no SQLite.
+- The one extension is
+  [`anthology_flet`](https://github.com/Kataglyphis/ANThology/tree/develop/packages/anthology_flet),
+  OmniAccelerANT's look for a Python program. `ANTHOLOGY_COMMIT` and `ANTHOLOGY_SOURCE_SHA256` pin it.
 - The source archive is checked against `FLET_CLIENT_SOURCE_SHA256`. A lock carries a sha256 per
   package, and `pub get --enforce-lockfile` refuses anything else. riscv64 has its own,
   `flet-client.riscv64.pubspec.lock`, because its newer Flutter pins other SDK packages. Every
   other arch reads `flet-client.pubspec.lock`.
-- When `FLET_BUILD_VERSION` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
+- When `FLET_BUILD_VERSION` or `ANTHOLOGY_COMMIT` moves, regenerate both locks; when an arch's Flutter moves, its own. Do it
   in an image with that Flutter: `bash install-flet-client.sh relock <out>`. Review the result. The
   script names the file to commit.
 - Windows x64 builds the same client in `:winamd64`. The final RUN of `windows/Dockerfile` runs
@@ -1952,8 +1954,6 @@ not on Flet's pin (owner decision). `06-packaging/install-flet-client.sh` does i
   The pin is `bump:hold`. `bump_versions.py`'s report row compares `FLUTTER_RISCV64_SUPPORT_COMMIT`
   (the PR's merge commit) with the stable `FLUTTER_COMMIT`. Once stable descends from it, the row
   says so: build riscv64 on `FLUTTER_VERSION`, and delete both keys and riscv64's Flet lock.
-- Measured on `:latest` amd64: each build takes one to four minutes, and an app run under xvfb with
-  `FLET_VIEW_PATH` set connected on Impeller.
 - An app bundle carries this client when its `packaging/app.json` sets `flet_client`
   ([python-app-bundles.md](python-app-bundles.md#the-consumers-side-packagingappjson)). The image's
   `licenses/` beside the client holds Flet's LICENSE and Flutter's NOTICES.Z, with a sha256 manifest.

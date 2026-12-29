@@ -494,5 +494,13 @@
   "replace": " -Body $body",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
   "why": "Invoke-WebRequest rejects the SigV4 Authorization value for its commas, so every re-upload failed before it left the host"
+ },
+ {
+  "id": "lib.host-arch-library-env-hides-no-name",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $libraryEnvironment = @{}\n",
+  "replace": "    $environment = $libraryEnvironment = @{}\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.HostArchLibEnv.Tests.ps1 -ResultFile logs/host-arch-lib-env-mutation.json",
+  "why": "the arm64 LiteRT-LM build would splat the helper's variables instead of its own"
  }
 ]

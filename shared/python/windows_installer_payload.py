@@ -19,6 +19,8 @@ from windows_gpu_process import run_process
 DEFAULT_FLOOR = 15 * 1024**3 + 512 * 1024**2
 DEFAULT_CUSHION = 1024**3
 DEFAULT_MAX_EXPANDED = 4 * 1024**3
+# Short on purpose: Windows Installer writes no path over 259 characters, and Flutter's fonts lie 120 deep.
+PREFIX = "p-"
 
 
 def require_space(
@@ -90,9 +92,7 @@ def msi_payload(
         ).strip()
     )
     require_space(parent, size, floor=floor, cushion=cushion, limit=limit)
-    with tempfile.TemporaryDirectory(
-        prefix="gpu-installer-payload-", dir=parent
-    ) as temp:
+    with tempfile.TemporaryDirectory(prefix=PREFIX, dir=parent) as temp:
         root = Path(temp) / "msi"
         root.mkdir()
         msiexec = Path(os.environ["SystemRoot"]) / "System32/msiexec.exe"
@@ -119,9 +119,7 @@ def msix_payload(
 ) -> Generator[Path, None, None]:
     """Extract a trusted MSIX archive and remove the temporary payload afterward."""
     inspect_zip(package, parent, floor=floor, cushion=cushion, limit=limit)
-    with tempfile.TemporaryDirectory(
-        prefix="gpu-installer-payload-", dir=parent
-    ) as temp:
+    with tempfile.TemporaryDirectory(prefix=PREFIX, dir=parent) as temp:
         root = Path(temp) / "msix"
         root.mkdir()
         with zipfile.ZipFile(package) as archive:

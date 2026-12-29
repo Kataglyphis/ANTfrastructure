@@ -144,14 +144,11 @@ removes.
 
 The apply is gated on `ARCH=riscv64` so amd64/arm64 never even invoke
 `apply-patch.sh`: their genai source tree stays byte-identical to upstream.
-Precedent for a riscv64-only patch applied exactly this way:
-`linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch`, from
-`build-libcamera.sh`.
 
 ### How it was proven to apply — MEASURED
 
-Applied, and re-applied as a no-op, against a **real clone of the pinned tag
-v0.15.2 (`ed5f4e87`)**. `apply-patch.sh` is idempotent by construction: it first
+Applied, and re-applied as a no-op, against a real clone of the pinned tag
+v0.15.2 (`ed5f4e87`). `apply-patch.sh` is idempotent by construction. It first
 tries a reverse-apply `--check` (already applied → SKIP), then a forward
 `--check` (→ APPLY), and errors loudly if neither works.
 

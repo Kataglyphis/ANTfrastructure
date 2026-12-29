@@ -30,12 +30,76 @@ Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsCrossBundle.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 
-# Windows does not build the Flet client yet; refusing beats a bundle that silently lacks it.
-function Assert-PythonAppFletClient {
-    param($App)
-    if (-not $App.ContainsKey('flet_client')) { return }
-    if ($App['flet_client'] -isnot [bool]) { throw 'app.json flet_client must be true or false' }
-    if ($App['flet_client']) { throw 'app.json flet_client is Linux-only; the Windows bundle does not carry the Flet client, so set it to false' }
+# Whether this bundle carries the part -Key names. Windows arm64 has none, so an app names its platforms there instead of getting a bundle that silently lacks it.
+function Test-PythonAppPlatformKey {
+    param($App, [string]$Key, [string]$Part, [string]$Arch)
+    $value = $App.ContainsKey($Key) ? $App[$Key] : $false
+    if ($value -is [bool]) {
+        $wanted = $value
+    } else {
+        $known = @('linux', 'windows-x64')
+        $bad = @($value | Where-Object { $_ -isnot [string] -or $_ -cnotin $known })
+        if ($value -isnot [array] -or $value.Count -eq 0 -or $bad.Count -gt 0) { throw "app.json $Key must be true, false or a list of $($known -join ', ')" }
+        $wanted = "windows-$(Get-WindowsPackageArch -Arch $Arch)" -cin $value
+    }
+    if ($wanted -and $Arch -ne 'amd64') { throw "app.json $Key is true, and no $Part exists for Windows $Arch; list the platforms that have one" }
+    return $wanted
+}
+
+function Test-PythonAppFletClient {
+    param($App, [string]$Arch)
+    return Test-PythonAppPlatformKey -App $App -Key 'flet_client' -Part 'Flet client' -Arch $Arch
+}
+
+# The image's one wheel that -Filter names; none or two stop the build.
+function Get-PythonAppChainWheel {
+    param([string]$Dir, [string]$Filter)
+    $wheel = @(Get-ChildItem -LiteralPath $Dir -Filter $Filter -File)
+    if ($wheel.Count -ne 1) { throw "Expected one chain $Filter in $Dir, found $($wheel.Count)" }
+    Write-Host "Chain wheel: $($wheel[0].Name)"
+    return $wheel[0]
+}
+
+# app.json's optional chain_genai: the image's ONNX Runtime GenAI wheel, which brings its own licence texts.
+function Install-PythonAppChainGenAi {
+    param($App, [string]$Arch, [string]$Python, [string]$WheelDir)
+    if (-not (Test-PythonAppPlatformKey -App $App -Key 'chain_genai' -Part 'chain GenAI wheel' -Arch $Arch)) { return }
+    $wheel = Get-PythonAppChainWheel -Dir $WheelDir -Filter 'onnxruntime_genai*.whl'
+    & uv pip install --python $Python --compile-bytecode --no-index --no-deps $wheel.FullName | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "installing the chain GenAI wheel failed (exit $LASTEXITCODE)" }
+}
+
+# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets, beside the app's name and icon, instead of the image's client.
+function Get-PythonAppFletSource {
+    param($App, [string]$RepoRoot, [string]$Config, [string]$WorkDir, [string]$Arch, [string]$Python)
+    if (-not $App['flet_anthology']) { return $env:FLET_VIEW_PATH }
+    $tree = Resolve-PythonAppPath $RepoRoot $App['flet_anthology']
+    if (-not (Test-Path -LiteralPath (Join-Path $tree 'packages/anthology_flet/pubspec.yaml') -PathType Leaf)) { throw "app.json flet_anthology names no ANThology checkout: $tree" }
+    $client = Join-Path $WorkDir 'flet-client'
+    & (Join-Path $PSScriptRoot '..\build\Install-FletClient.ps1') -Arch $Arch -Python $Python -Destination $client -AnthologyTree $tree `
+        -AppConfig (Resolve-PythonAppPath $RepoRoot $Config) -AppRoot $RepoRoot | Out-Host
+    return Join-Path $client 'windows'
+}
+
+# Before the bundle is reset: the client, Flutter's notices, and the app's own copy of Flet's licence, which no Flet wheel carries.
+function Assert-PythonAppFletSource {
+    param($App, [string]$Source)
+    if (-not $Source) { throw "flet_client needs FLET_VIEW_PATH, the image's Flet client (Install-FletClient.ps1)" }
+    $empty = @('flet.exe', 'data/flutter_assets/NOTICES.Z' | Where-Object { $file = [IO.FileInfo](Join-Path $Source $_); -not ($file.Exists -and $file.Length) })
+    if ($empty.Count -gt 0) { throw "no Flet client file at $(Join-Path $Source $empty[0])" }
+    $shipped = @($App['data'] | Where-Object { $_ } | ForEach-Object { $_['to'] })
+    if ('licenses/flet-LICENSE' -cnotin $shipped) { throw "flet_client needs Flet's licence text: a data entry to licenses/flet-LICENSE" }
+}
+
+# The VC++ DLLs go beside flet.exe: it is a process of its own and does not search runtime\.
+function Copy-PythonAppFletClient {
+    param([string]$Source, [string]$Bundle, [string[]]$SearchDirectory, [string]$Arch)
+    $client = Join-Path $Bundle 'flet-client/windows'
+    $texts = Join-Path $Bundle 'licenses/flet-client'
+    $null = New-Item -ItemType Directory -Force -Path $client, $texts
+    Copy-Item -Path (Join-Path $Source '*') -Destination $client -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $client 'data/flutter_assets/NOTICES.Z') -Destination (Join-Path $texts 'flutter-NOTICES.Z')
+    return Copy-PythonAppRuntimeClosure -Runtime $client -SearchDirectory $SearchDirectory -Arch $Arch
 }
 
 function Initialize-PythonAppBundleWorkspace {
@@ -53,12 +117,12 @@ function Initialize-PythonAppBundleIcon {
 }
 
 function New-PythonAppBundleLaunchers {
-    param($App, [string]$SitePackages, [string]$Bundle, [string]$WorkDir, [string]$Arch, [string]$IconResource = '')
+    param($App, [string]$SitePackages, [string]$Bundle, [string]$WorkDir, [string]$Arch, [string]$IconResource = '', [bool]$FletClient = $false)
     $entryPoints = Get-PythonAppEntryPoint -SitePackages $SitePackages -Distribution $App['distribution']
     $wanted = if ($App.ContainsKey('scripts')) { @($App['scripts']) } else { @($entryPoints.Keys) }
     foreach ($name in $wanted) {
         if (-not $entryPoints.Contains($name)) { throw "$($App['distribution']) declares no console script '$name'" }
-        $exe = New-PythonAppLauncher -Name $name -EntryPoint $entryPoints[$name] -Destination $Bundle -DataEnv $App['data_env'] -DataDir $App['data_dir'] -WorkDir $WorkDir -Arch $Arch -IconResource $IconResource
+        $exe = New-PythonAppLauncher -Name $name -EntryPoint $entryPoints[$name] -Destination $Bundle -DataEnv $App['data_env'] -DataDir $App['data_dir'] -WorkDir $WorkDir -Arch $Arch -IconResource $IconResource -FletClient $FletClient
         Write-Host "  $name -> $($entryPoints[$name]) ($exe)"
     }
     return $wanted
@@ -111,10 +175,14 @@ $arch = Get-WindowsTargetArch -Arch $TargetArch
 $cross = Test-WindowsCrossTarget -Arch $arch
 $packageArch = Get-WindowsPackageArch -Arch $arch
 $app = Get-PythonAppConfig -Path (Resolve-PythonAppPath $RepoRoot $Config)
-Assert-PythonAppFletClient -App $app
+$fletClient = Test-PythonAppFletClient -App $app -Arch $arch
 if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"
+if ($fletClient) {
+    $fletSource = Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -Config $Config -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe')
+    Assert-PythonAppFletSource -App $app -Source $fletSource
+}
 Initialize-PythonAppBundleWorkspace -App $app -RepoRoot $RepoRoot -Bundle $bundle
 $launcherIcon = Initialize-PythonAppBundleIcon -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir
 $hostPython = Join-Path $PythonBuild 'python.exe'
@@ -131,9 +199,7 @@ $appWheel = Select-PythonAppWheel -Wheels $wheels -AbiTag $abiTag -PlatformTag (
 Write-Host "App wheel: $($appWheel.Name) (runtime ABI $abiTag)"
 
 if (-not $OrtWheelDir) { $OrtWheelDir = @($env:ORT_CHAIN_WHEEL_DIR, $env:PYTHON_WHEELS, 'C:\runtime\wheels') | Where-Object { $_ } | Select-Object -First 1 }
-$ortWheel = @(Get-ChildItem -LiteralPath $OrtWheelDir -Filter 'onnxruntime-*.whl' -File)
-if ($ortWheel.Count -ne 1) { throw "Expected one chain onnxruntime-*.whl in $OrtWheelDir, found $($ortWheel.Count)" }
-Write-Host "Chain ORT wheel: $($ortWheel[0].Name)"
+$ortWheel = Get-PythonAppChainWheel -Dir $OrtWheelDir -Filter 'onnxruntime-*.whl'
 
 $chainOpenCv = $app.ContainsKey('chain_opencv') -and $app['chain_opencv']
 $runtime = Join-Path $bundle 'runtime'
@@ -149,10 +215,11 @@ Write-Host '== packages'
 if ($cross) {
     $exclude = @('onnxruntime') + @(if ($chainOpenCv) { 'opencv-python' })
     Install-PythonAppCrossPackage -HostPython $hostPython -SitePackages $sitePackages -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] `
-        -OrtWheel $ortWheel[0].FullName -WorkDir $WorkDir -Platform (Get-ClangTargetTriple -Arch $arch) -PythonVersion (($pythonVersion -split '\.')[0..1] -join '.') -Exclude $exclude
+        -OrtWheel $ortWheel.FullName -WorkDir $WorkDir -Platform (Get-ClangTargetTriple -Arch $arch) -PythonVersion (($pythonVersion -split '\.')[0..1] -join '.') -Exclude $exclude
 } else {
-    Install-PythonAppPackage -Python $python -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] -OrtWheel $ortWheel[0].FullName -WorkDir $WorkDir
+    Install-PythonAppPackage -Python $python -RepoRoot $RepoRoot -AppWheel $appWheel.FullName -Extras $app['extras'] -OrtWheel $ortWheel.FullName -WorkDir $WorkDir
 }
+Install-PythonAppChainGenAi -App $app -Arch $arch -Python $python -WheelDir $OrtWheelDir
 
 if ($chainOpenCv) {
     Write-Host '== chain OpenCV (no Media Foundation, unlike PyPI cv2)'
@@ -166,7 +233,7 @@ if ($chainOpenCv) {
 }
 
 Write-Host '== launchers'
-$wanted = @(New-PythonAppBundleLaunchers -App $app -SitePackages $sitePackages -Bundle $bundle -WorkDir $WorkDir -Arch $arch -IconResource $launcherIcon)
+$wanted = @(New-PythonAppBundleLaunchers -App $app -SitePackages $sitePackages -Bundle $bundle -WorkDir $WorkDir -Arch $arch -FletClient $fletClient -IconResource $launcherIcon)
 
 Write-Host '== data'
 $catalogueReader = Join-Path $PSScriptRoot '..\..\..\linux\scripts\06-packaging\third_party_notices_catalogue.py'
@@ -176,6 +243,11 @@ Write-Host '== VC++ runtime closure'
 $vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $VcRuntimeDir)
 $copied = @(Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $vcSearch -Arch $arch)
 Write-Host "  copied: $(@($copied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
+if ($fletClient) {
+    Write-Host "== Flet client: $fletSource, under flet-client\windows"
+    $fletCopied = @(Copy-PythonAppFletClient -Source $fletSource -SearchDirectory $vcSearch -Bundle $bundle -Arch $arch)
+    Write-Host "  copied beside it: $(@($fletCopied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
+}
 $null = Copy-MsvcRuntimeNotice -Root $bundle
 
 Write-Host '== import walk: every DLL a binary imports ships in the bundle or with Windows'
@@ -198,7 +270,7 @@ $manifest = [ordered]@{
     name = $app['name']
     arch = $arch
     wheel = $appWheel.Name
-    ort_wheel = $ortWheel[0].Name
+    ort_wheel = $ortWheel.Name
     python = $pythonVersion
     scripts = $wanted
     self_test = $report

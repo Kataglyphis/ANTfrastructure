@@ -429,6 +429,10 @@ def bundled_import(bundle: Path, path: Path, name: str, search: list[str], gpu_h
     return environment_candidate
 
 
+# GTK, and so the Flet client, draws through libepoxy, which opens these by name: no ELF lists them.
+EPOXY_OPENS = {"libEGL.so.1", "libGLESv2.so.2"}
+
+
 def ldconfig_cache() -> dict[str, str]:
     output = subprocess.run(["ldconfig", "-p"], capture_output=True, check=True, text=True,
                             env={**os.environ, "LC_ALL": "C"}).stdout.splitlines()
@@ -580,6 +584,8 @@ def dependencies(bundle: Path) -> str:
     refs: deb_dynsym.Refs = {}
     cache = ldconfig_cache()
     records = bundle_records(bundle, waived, gpu_host, preloads)
+    if any(path.name == "libepoxy.so.0" for path, *_ in records):
+        imports |= EPOXY_OPENS
     # Pass 2: the loader matches a loaded SONAME whatever RUNPATH a later importer searches, so a startup host copy wins.
     startup = startup_sonames(startup_seeds(records, bundle, preloads), cache)
     for path, direct, host, bundled, entry in records:

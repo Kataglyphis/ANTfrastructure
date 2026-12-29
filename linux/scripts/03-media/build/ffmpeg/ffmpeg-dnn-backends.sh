@@ -197,14 +197,9 @@ ensure_tensorflow_c_sdk() {
     echo "Downloading TensorFlow C SDK ${tf_version}..."
     # GCS, not GitHub releases: upstream stopped attaching C-library assets after 2.18.0.
     local tf_release_url="https://storage.googleapis.com/tensorflow/versions/${tf_version}/${tf_archive}"
-    local _tf_fetch_ok=0
-    if [ -n "${TENSORFLOW_C_SHA256:-}" ]; then
-        download_verified_file "${tf_release_url}" "${TENSORFLOW_C_SHA256}" "${cache_dir}/${tf_archive}" && _tf_fetch_ok=1
-    else
-        echo "WARNING: TENSORFLOW_C_SHA256 unset — fetching libtensorflow UNVERIFIED (add the pin to versions.env)" >&2
-        download_file "${tf_release_url}" "${cache_dir}/${tf_archive}" 3 30 300 && _tf_fetch_ok=1
-    fi
-    if [ "${_tf_fetch_ok}" = "1" ] \
+    # Asked here, not at the top: a cached SDK needs no hash.
+    local tf_sha256="${TENSORFLOW_C_SHA256:?ffmpeg-dnn-backends.sh: TENSORFLOW_C_SHA256 unset}"
+    if download_verified_file "${tf_release_url}" "${tf_sha256}" "${cache_dir}/${tf_archive}" \
         && [ -s "${cache_dir}/${tf_archive}" ]; then
         _ffmpeg_install_tensorflow_archive "${cache_dir}" "${tf_dir}" "${tf_version}" "${tf_archive}"
         return $?

@@ -11,12 +11,12 @@ host, need the stated elevation, and must never run while a build solves.
 Scan the list, then read the entry. Grouped by where the script lives; every entry is individually
 linkable, and a refusal condition or a trap gets its own paragraph, not a table cell.
 
-- **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmBazel.ps1`](#build-litertlmbazelps1) · [`Build-LitertLmFromSource.ps1`](#build-litertlmfromsourceps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
+- **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmFromSource.ps1`](#build-litertlmfromsourceps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
 - **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1) · [`Free-BuildDiskSpace.ps1`](#free-builddiskspaceps1)
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: their own page, [Windows diagnostic probes](windows-diagnostic-probes.md)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
-- **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
-- **No entry here yet** (the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
+- **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
+- **No entry here yet** (the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
 
 ### Chain components — `windows/scripts/build/`
 
@@ -77,24 +77,16 @@ Ninja+clang-cl; GPU delegate (Vulkan+OpenCL), XNNPACK, external CUDA delegate. I
 TFLite C-API `tensorflowlite_c` shared lib (`WINDOWS_EXPORT_ALL_SYMBOLS` +
 `/EXPORT:TfLiteXNNPackDelegate*`) for gst's tflite plugin.
 
-#### `Build-LitertLmBazel.ps1`
+#### `Build-LitertLmFromSource.ps1`
 
-**PRIMARY LiteRT-LM builder**: self-installs the pinned bazel + Temurin JDK, builds on Bazel's own
-clang-cl toolchain behind an aquery gate, smoke-runs `litert_lm_main.exe` (§ LiteRT-LM).
-Neutralizes the base image's Android env/WORKSPACE pollution; patches the WORKSPACE zlib URL to the
-GitHub release mirror (zlib.net is flaky). `output_base` stays container-local (wcifs rename
-hazard).
+Builds `litert_lm_main.exe` with upstream's CMake superbuild, clang-cl and sccache, on both lanes. Gates
+check the fetched sources, the tools of every nested project and the installed exe
+([the build](windows-build-matrix.md#litert-lm-pin-litert_lm_version)).
 
 #### `Build-LitertWheelBazel.ps1`
 
 The `ai-edge-litert` wheel for the pinned Python with Bazel's clang-cl toolchain, gated and
 smoke-tested, then stored in `C:\runtime\wheels`; see § The ai-edge-litert wheel.
-
-#### `Build-LitertLmFromSource.ps1`
-
-**FROZEN FALLBACK** (superseded by the Bazel builder above). Ninja+clang-cl with the v0.14.0
-export-bridge patch stack, gated on the breakage so it self-retires when upstream's CMake catches up
-(§ Source Patch Policy #7).
 
 #### `Copy-CudaRuntime.ps1`
 
@@ -129,13 +121,13 @@ checks the shipped `ffi-7.dll` with `Assert-LibffiTypeExport` before the plugin 
 Reads `C:\temp\versions.env` and sets matching process env vars, so Windows build scripts consume
 the same canonical versions as Linux.
 
+- **A build-arg wins** over the file, for every stage of a chain. The first load notes the names it kept in
+  `KATAGLYPHIS_VERSION_OVERRIDES` (process scope), because it also bakes their values into the machine scope.
 - **The file** is `windows/generated/versions.env`, which `Build-Buildkit.ps1` writes from
-  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`): the same
-  keys in the same order, minus comments and the Linux-only keys nothing under `windows/` names, so
-  a riscv64 or Android pin bump no longer re-keys the base and every stage above it. A Linux-only
-  key is one `$script:LinuxOnlyVersionKeyPattern` matches; a key that also says `WINDOWS`, or that a
-  Windows script, Dockerfile or mounted Linux file names, always stays, so a gap in the pattern
-  costs a rebuild and never a missing pin.
+  `linux/scripts/01-core/versions.env` on every run (`Write-WindowsVersionsEnv`), without comments and
+  Linux-only keys, so a Linux pin bump re-keys no Windows stage. A Linux-only key matches
+  `$script:LinuxOnlyVersionKeyPattern`; one that says `WINDOWS`, or that a Windows script, Dockerfile
+  or mounted Linux file names, always stays.
 - **Overrides.** A key counts as an explicit override only when its process value differs from its
   Machine value: the base bakes every key into the Machine environment and every container process
   inherits it, so presence alone proves nothing. An override wins the RUN and is also written back
@@ -500,7 +492,7 @@ import these.
 
 Reusable build helpers: `Invoke-GitClone`, `Invoke-CmakeConfigure`, `Get-SourceBuildVersion`,
 `Get-CudaRoot`, `Enter-VsDevCmdEnvironment`, `Invoke-SourcePatch` (idempotent, reverse-check,
-patch.exe fallback), `Edit-CppKeywordAlternatives`, `Update-NinjaFile`,
+patch.exe fallback), `Update-NinjaFile`,
 `Initialize-SourceBuildEnvironment`, `Initialize-ToolchainPythonEnvironment`, `Get-GpuEnvironment`,
 `Resolve-TensorRtRoot`, `Get-WindowsTargetSimdFlags`, `Get-WindowsTargetKernelSimdFlags` (the
 arch-agnostic pair that replaced `Get-WindowsX86SimdFlags`/`Get-WindowsX86Avx512Flags`, deleted
@@ -593,17 +585,6 @@ what it cannot see:
 [`windows-build-resources.md` § What the published image carries](windows-build-resources.md#what-the-published-image-carries).
 Tests: `ImageEnv.PublishGate.Tests.ps1` (the matcher against
 `linux/scripts/tests/image-env-cases.json`, one mutant per rule, and the driver's call order).
-
-#### `patches/litert-lm/patch-assert.cmake`
-
-*`windows/scripts/`*
-
-`patch_replace_required` / `patch_regex_replace_required`: replace-with-verification for the CMake
-source patchers (backlog #56). They `FATAL_ERROR` when a pattern matched NOTHING, instead of the old
-bare `string(REPLACE)` + unconditional "Patched …" message that let an upstream reformat silently
-restore a fixed defect. Lives INSIDE `litert-lm/` because the Dockerfile COPYs that directory
-specifically. Enforced by `Patches.CmakeNoOpGuards.Tests.ps1`; a legitimate non-source replace opts
-out with a `patch-assert-exempt` marker + reason.
 
 #### `Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`
 

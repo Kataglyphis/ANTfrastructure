@@ -36,7 +36,7 @@ Compiles a plain kernel, a thrust sort and a CUB block reduce with nvcc twice: `
 
 ## `Test-GstRsPatchUnit.ps1`
 
-Proves the gst-plugins-rs patches in the media-merge image. It applies every patch in `windows/scripts/patches/gst-plugins-rs`, then runs the lib tests of each fix's crate (`gst-plugin-rtp` or `gst-plugin-webrtc`) once per fix with only that fix's file reverted: exactly that fix's tests must fail, on assertions. When a fix's test module sits in the fixed file, the reverted file keeps that module. A last run of each crate with every fix must pass every test, with no warnings in the changed files. On a cargo error it prints the first error with its `Caused by` chain. It runs in `windows/Dockerfile.probe`; run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-GstRsPatchUnit.ps1 -BaseImage docker.io/local/kataglyphis:bk-windows-media -VerdictPattern '\[unit\]' -LogName gst-rs-patch-unit.log`. It does not cover the sender's answer to a keyframe request, the signaller's websocket send loop, nor the pipeline. The failures it proves: [the keyframe wait](windows-media-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe), [the swallowed EOS](windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) and [the signaller's teardown race](windows-media-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
+Proves the gst-plugins-rs patches in the media-merge image. It applies every patch in `windows/scripts/patches/gst-plugins-rs`, then runs each crate's lib tests once per fix. Separate partial reversals cover the VP8 keyframe and incomplete-frame repairs: each must fail only its own test, on an assertion, while the other stays green. Other fixes revert only their file. When a fix's test module sits in the fixed file, the reverted file keeps that module. A last run of each crate with every fix must pass every test, with no warnings in the changed files. On a cargo error it prints the first error with its `Caused by` chain. It runs in `windows/Dockerfile.probe`; run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-GstRsPatchUnit.ps1 -BaseImage docker.io/local/kataglyphis:bk-windows-media -VerdictPattern '\[unit\]' -LogName gst-rs-patch-unit.log`. It does not cover the sender's answer to a keyframe request, the signaller's websocket send loop, nor the pipeline. The failures it proves: [the keyframe wait](windows-media-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe), [the swallowed EOS](windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) and [the signaller's teardown race](windows-media-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
 
 ## `Get-DiskUsageReport.ps1`
 
@@ -47,10 +47,9 @@ protected roots are in [windows-disk-usage.md](windows-disk-usage.md).
 
 ## `Measure-BuildWarnings.ps1`
 
-Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline` prints the four
+Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline` prints the three
 known upstream floods against their pre-suppression counts with a verdict per family. Run it after a
-chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) and IREE's
-`_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` still earn their place: 16 % of one chain log was
+chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) still earn their place: 16 % of one chain log was
 upstream warnings, and a buildkitd without the C2 setting drops a RUN step's log past 2 MiB.
 The baseline renderer is separate from the streaming count; it still folds
 `-Wdeprecated-copy-with-user-provided-copy` into the deprecated-copy flood.

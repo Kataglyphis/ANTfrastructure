@@ -1,0 +1,26 @@
+[
+ {
+  "id": "python.gtk-runtime.every-copy-counts",
+  "target": "linux/scripts/06-packaging/gtk-runtime.py",
+  "find": "        copies = reached(bundle, args.root, copies, args.readelf)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-gtk-runtime.sh",
+  "why": "GStreamer and libcamera come from /opt, no package owns them, and an app with both and a Flet window could not be packaged"
+ },
+ {
+  "id": "python.gtk-runtime.direct-needs-only",
+  "target": "linux/scripts/06-packaging/gtk-runtime.py",
+  "find": "                todo.append(bundle / LIB_DIR / soname)\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-gtk-runtime.sh",
+  "why": "a library that GTK itself needs, such as Pango, would ship without its LGPL text"
+ },
+ {
+  "id": "python.gtk-runtime.copyright-left-out",
+  "target": "linux/scripts/06-packaging/gtk-runtime.py",
+  "find": "        names.add(COPYRIGHTS + package)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-gtk-runtime.sh",
+  "why": "an MIT or BSD library such as Pixman or libXi would ship without the notice that its licence asks for"
+ }
+]

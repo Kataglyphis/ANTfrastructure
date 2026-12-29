@@ -1,0 +1,26 @@
+[
+ {
+  "id": "quality-report.capability-schema-type-check-removed",
+  "target": "linux/scripts/quality_report_model.py",
+  "find": "    if type(version) is not int or version != SCHEMA_VERSION:",
+  "replace": "    if version != SCHEMA_VERSION:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_non_integer_schema_versions",
+  "why": "boolean true and float 1.0 are not the integer schema version 1 and must not disable grading silently"
+ },
+ {
+  "id": "quality-report.capability-utf8-error-uncaught",
+  "target": "linux/scripts/quality_report_model.py",
+  "find": "    except Exception as exc:  # noqa: BLE001 -- tomllib uses several exceptions for malformed input",
+  "replace": "    except (OSError, tomllib.TOMLDecodeError) as exc:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_invalid_utf8_without_a_traceback",
+  "why": "invalid UTF-8 is malformed configuration and must produce exit 2 without a traceback"
+ },
+ {
+  "id": "quality-report.capability-toml-parser-errors-uncaught",
+  "target": "linux/scripts/quality_report_model.py",
+  "find": "    except Exception as exc:  # noqa: BLE001 -- tomllib uses several exceptions for malformed input",
+  "replace": "    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_capability_rejects_toml_parser_resource_errors",
+  "why": "plain ValueError and RecursionError from tomllib are malformed input too, not tracebacks or false answers"
+ }
+]

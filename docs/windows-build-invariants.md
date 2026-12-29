@@ -68,7 +68,6 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 - [Every BK chain ends with a mandatory smoke gate](#every-bk-chain-ends-with-a-mandatory-smoke-gate)
 - [Never rewrite upstream sources with a bare `string(REPLACE)`](#never-rewrite-upstream-sources-with-a-bare-stringreplace)
 - [AVX-512/AMX flags never go in global CXX flags](#avx-512amx-flags-never-go-in-global-cxx-flags)
-- [Highway's AVX-512 targets: the one disabled set](#highways-avx-512-targets-the-one-disabled-set)
 - [The mandatory GStreamer plugin set is a contract, never `auto`](#the-mandatory-gstreamer-plugin-set-is-a-contract-never-auto)
 - [A missing stage artifact is a THROW, not a warning](#a-missing-stage-artifact-is-a-throw-not-a-warning)
 - [The host gets artifacts, never CMake state](#the-host-gets-artifacts-never-cmake-state)
@@ -117,7 +116,7 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 
 - [TVM builds its OWN minimal LLVM — do not "simplify" it away](#tvm-builds-its-own-minimal-llvm--do-not-simplify-it-away)
 - [freedesktop/videolan GitLab downloads must go through `Invoke-WrapDownload`](#freedesktopvideolan-gitlab-downloads-must-go-through-invoke-wrapdownload)
-- [graphene needs `-Dgraphene:sse2=false` plus the meson.build patch](#graphene-needs--dgraphenesse2false-plus-the-mesonbuild-patch)
+- [graphene needs the meson.build patch](#graphene-needs-the-mesonbuild-patch)
 - [In `RUN --mount=...,from=<stage>` the SOURCE path is Unix-style](#in-run---mountfromstage-the-source-path-is-unix-style)
 - [A whole-directory `modules` mount puts EVERY module in the cache key](#a-whole-directory-modules-mount-puts-every-module-in-the-cache-key)
 - [A file bind mount the image lacks leaves a directory behind](#a-file-bind-mount-the-image-lacks-leaves-a-directory-behind)
@@ -149,9 +148,9 @@ SHELL directives; `cmd.exe /c` may appear only inside
 
 ### Never cross a pwsh process boundary with an array parameter
 
-**Never cross a pwsh process boundary with an array parameter.** `& pwsh
+`& pwsh
 -File script.ps1 -Param 'a','b'` delivers ONE literal string INCLUDING the
-quote characters, not a two-element array. Cost (2026-08-18): the deadlock
+quote characters, not a two-element array. Cost: the deadlock
 repro's `-BuildArg` pair reached buildctl as one mangled undeclared ARG
 name, buildctl silently discarded it, and an 88-minute repro measured
 nothing while reporting success. Invoke repo scripts DIRECTLY (`&
@@ -306,13 +305,10 @@ lane that the 2026-08-23 degrade-cleanly fix unblocked.
 `(… | Measure-Object Length -Sum).Sum` throws on an empty directory — bind the
 result first (`Clear-SccacheMount.ps1`, empty cache dir).
 **StrictMode is INHERITED across `&`-invocation, so a script can already be
-under it without saying so.** `Debug-LitertlmLink.ps1`'s
-`(Get-Command 'llvm-nm.exe' -EA SilentlyContinue).Source` was a LIVE bug for
-that reason: its only caller, `Build-LitertLmFromSource.ps1`, sets
-StrictMode, and a missing `llvm-nm` — the case the code was written to
-handle — threw instead. Deliberately EXCLUDED: modules and dot-sourced
+under it without saying so.** An `(Get-Command … -EA SilentlyContinue).Source` then
+throws on a missing tool instead of handling it. Deliberately EXCLUDED: modules and dot-sourced
 scripts (`WindowsFlutter.Common`, `WindowsContainerLog.Common`,
-`Initialize-CiEnvironment.ps1`, `Export-LitertLmBridge.ps1`). A module does
+`Initialize-CiEnvironment.ps1`). A module does
 not inherit its caller's strict mode, and a dot-sourced script leaks it into
 every caller — in-repo and external — so those are behaviour changes, not
 hygiene.
@@ -363,25 +359,16 @@ on this host can.
 
 ### Never rewrite upstream sources with a bare `string(REPLACE)`
 
-**Never rewrite upstream sources with a bare `string(REPLACE)`.** Use
-`patch_replace_required` / `patch_regex_replace_required` from
-`patches/litert-lm/patch-assert.cmake`, which `FATAL_ERROR`s when the pattern
-matched nothing (backlog #56). The old pattern printed "Patched …"
-unconditionally, so an upstream reformat silently restored the defect the
-patch existed to fix — for sentencepiece's duplicate `ABSL_FLAG(minloglevel)`
-that means a link-clean `litert_lm_main.exe` that aborts on every run.
-`Patches.CmakeNoOpGuards.Tests.ps1` fails any unguarded replace; a genuine
-non-source replace opts out with a `patch-assert-exempt` marker AND a reason.
+**Never rewrite upstream sources with a bare `string(REPLACE)`.** It says nothing when the pattern
+matches nothing, so an upstream reformat silently restores the defect. Use a `.patch` file or
+`Edit-SourceFile -Require`. `Patches.CmakeNoOpGuards.Tests.ps1` fails any such replace in a `.cmake` file;
+a genuine non-source replace opts out with a `patch-assert-exempt` marker AND a reason.
 
 ### AVX-512/AMX flags never go in global CXX flags
 
 IREE's dispatched x86 AVX512-base target also needs explicit clang-cl `/clang:-mavx512{f,vl,cd,bw,dq}` options. The global `/clang:-march=x86-64-v3` takes precedence over upstream `/arch:AVX512` in either order. `Set-IreeX86KernelCmakeFlags` adds only that target's CLANG_CL branch before native and cross-host configuration; GNU and MSVC choices stay intact. A missing or changed source block fails; a repeat application preserves the bytes. Do not remove the global baseline, enable extra ISA features globally or disable the kernels to make the build pass.
 
 **AVX-512/AMX flags NEVER go in global CXX flags (final polarity, settled 2026-08-03).** Globally, clang may emit AVX-512 anywhere — the in-tree protoc AND `onnxruntime.dll`'s static initializers both crashed with `STATUS_ILLEGAL_INSTRUCTION` at run/load time on the AVX2-only build host (the import assert catches this). But entirely without the flags, MLAS's arch TUs fail to COMPILE (clang-cl gates intrinsics behind target features; MSVC doesn't). The settled design: `Build-OnnxFromSource.ps1` appends `Get-WindowsTargetKernelSimdFlags -Arch` per-TU (the name this line carried until 2026-08-24, `Get-WindowsX86Avx512Flags`, was a zero-caller compat shim until its deletion on 2026-08-26) to exactly the MLAS arch `FLAGS =` lines in build.ninja post-configure (runtime-dispatched kernels — the only code allowed to assume the features) and **asserts the tagged count against `Get-MlasKernelTuMinimum` — a THROW, not a log**. Two field lessons shape that floor: on aarch64 the x86 pattern matches nothing and a no-match patch *succeeds* (why the pattern is arch-parameterized), and on 2026-08-24 the amd64 lane broke with the floor PRESENT but too low — ORT v1.29.0 added six AVX-512 TUs outside `intrinsics/`, the stale pattern still matched 5 ≥ floor 4, and five kernels failed to compile. Floor rule: **it must be high enough that the previous broken state trips it** (now 8, against the 11 that v1.29.0 matched; the stale pattern's 5 fails loudly). When bumping `ONNXRUNTIME_VERSION`, re-measure BOTH arches' patterns against the new MLAS tree — the 1.29 bump re-measured only aarch64 and amd64 paid for it. Don't "simplify" in either direction.
-
-### Highway's AVX-512 targets: the one disabled set
-
-LiteRT's bazel build passes `--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)` on every lane. This is the one exception to "disable the kernels to make the build pass" above, decided by the owner: clang 23 cannot inline Highway 1.4.0's AVX-512 intrinsics in LiteRT's sources, and the build fails without it. Only this set, and only in `Get-LitertLmBazelArg`. The Highway pin and the x86-64-v3 floor stay. Why, and the trade-off: [the Highway entry](windows-media-failures.md#highway-under-clang-22-and-23-requires-target-feature-avx512f).
 
 ### The mandatory GStreamer plugin set is a contract, never `auto`
 
@@ -871,14 +858,10 @@ Also strip `.git` from GitLab `/-/archive/` URLs (with it, GitLab serves
 HTML even to curl). Both burned a merge run each on 2026-08-17; do not
 "unify" wrap fetching back onto the shared helper.
 
-### graphene needs `-Dgraphene:sse2=false` plus the meson.build patch
+### graphene needs the meson.build patch
 
-**graphene builds only with `-Dgraphene:sse2=false` plus the post-setup
-meson.build patch** dropping its `-Werror=undef` (it outranks our c_args —
-last flag wins; clang-cl defines no `__GNUC__`, and its MSVC SIMD path
-calls SSE4.1 intrinsics unguarded). graphene entered the build for the
-FIRST time when #88 made every wrap actually arrive — expect more
-first-ever subprojects to surface clang-cl corners after wrap fixes.
+**graphene builds only with the post-setup meson.build patch** dropping its `-Werror=undef`: it outranks our c_args,
+because the last flag wins, and clang-cl defines no `__GNUC__`.
 
 ### In `RUN --mount=...,from=<stage>` the SOURCE path is Unix-style
 
@@ -1005,10 +988,9 @@ live 2026-08-21: OxidANT's container scripts import it —
 Invoke-StevedoreBuild + rust-build/test-all — vendored into
 BeschleunigerBallett and OmniAccelerANT) plus `scripts/rust/` and
 `scripts/python/` are the shared build framework other Kataglyphis repos
-consume (this repo IS the upstream). One exception, by owner decision
-2026-10-05: `scripts/rust/Build-Windows.ps1` had no consumer and is gone.
-OxidANT owns its Windows Rust build, and the script's one shared piece,
-`Get-ANTfrastructurePin`, lives in `WindowsScripts.Shared.psm1`. Repo-internal reference audits will
+consume (this repo IS the upstream). Two unused files are gone
+by owner decision: `scripts/rust/Build-Windows.ps1` and `WindowsModuleCacheKey.Common.psm1`.
+`Get-ANTfrastructurePin` lives in `WindowsScripts.Shared.psm1`. Repo-internal reference audits will
 flag them as dead — they are library surface. Keep them lint-clean; do not
 rename exported functions without checking external consumers. Their
 build-cache cost is zero **only while every mount stays per-file** (§ A

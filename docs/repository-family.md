@@ -41,7 +41,7 @@ repositories above. Do not edit it by hand.
 | Repository | Submodule of | Release files fetched by |
 | --- | --- | --- |
 | OmniAccelerANT | none | none |
-| OxidANT | BeschleunigerBallett, OmniAccelerANT, OrchestrANT | none |
+| OxidANT | AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OrchestrANT | none |
 | AccelerANTgine | none | none |
 | ANThology | jotrockenmitlocken, OmniAccelerANT | none |
 | BeschleunigerBallett | none | none |
@@ -101,12 +101,11 @@ read on; everything else has a page of its own. In this order:
 
 1. Header: the repository's own ant logo (`images/logo.svg`, from DocumANTation's
    `scripts/make_repo_logos.py`), the name, and the tagline in one line.
-2. Badges: the CI lanes first; dependency, social and donate badges after them, in the same block.
-   The Release row starts with the [newest release](versioning.md).
-   Every workflow but a `workflow_call`-only one has its badge, which the opt-in `readme-badges` gate
-   checks ([`code-quality-tooling.md` § README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
-   The block between the `readme-badges` markers is generated: run `readme_badge_table.py --root . --write`
+2. Badges: one set for every repository, in one order, written by
+   `readme_badge_table.py --root . --write` between the `readme-badges` markers
    ([§ README badge table](readme-and-docs-gates.md#readme-badge-table-readme_badge_tablepy)).
+   The Release row starts with the [newest release](versioning.md). The opt-in `readme-badges` gate checks it
+   ([§ README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
 3. One paragraph: what it does and for whom.
 4. Highlights: at most six bullets of one line each.
 5. Quick start: clone, then the one command that builds or runs it. A screen at most.
@@ -174,6 +173,32 @@ GH_TOKEN="$(gh auth token)" python3 linux/scripts/repo_settings.py --apply  # se
 The family is what `develop_red.py` watches: the owner's public repositories on `develop`,
 without forks and archived ones. The `Nightly verdict` rule is not set here
 ([The `main` ruleset](branch-and-release-strategy.md#the-main-ruleset)).
+
+## Merged branches
+
+The owner lets an agent delete merged branches without asking. Clean up the repository you worked in
+when your pull request is merged or your task is done, on GitHub and in the local clone. Name the
+deleted branches in your summary. Leave forks, archived repositories and mirrors of upstream projects
+alone.
+
+Run `git fetch` first. Delete a branch only when all of these hold:
+
+- Its tip is in the default branch. Or its pull request was merged there, squashed or not, and the
+  branch has not moved since.
+- No open pull request uses it as head or base.
+- It is not `develop`, `main`, `master`, `gh-pages` or `release*`, and GitHub does not protect it.
+- No worktree has it checked out.
+
+```bash
+git push --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch"  # refused if it moved
+git branch -D "$branch"
+```
+
+Ask the owner about every other branch, and say what it holds. That covers unmerged commits, a pull
+request closed without a merge, and any doubt. Never remove a worktree or uncommitted work.
+
+GitHub's *Automatically delete head branches* is on, so most merged branches are gone already. Leave
+it on. `repo_settings.py` does not check it.
 
 ## Contributing
 

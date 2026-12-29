@@ -575,21 +575,30 @@ t_case "./vulkansdk gets the gcc and g++ on PATH by name, also through sudo, and
 _host="$(mktemp -d)"
 mkdir "${_host}/bin"
 for _c in gcc g++ ../vulkansdk; do t_write_exec_stub "${_host}/bin/${_c}"; done
-echo 'echo "during=$CC $CXX"' >> "${_host}/vulkansdk"
+echo 'echo "during=$CC $CXX $1"' >> "${_host}/vulkansdk"
 for _sudo in "" _strict_sudo; do
   _seen="$(cd "${_host}" && PATH="${_host}/bin:${PATH}" JOBS=1 SUDO="${_sudo}" bash -c '
     set -euo pipefail; CC=cross-gcc CXX=cross-g++
-    tee() { cat >/dev/null; }; _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
+    _vulkan_pkgconfig_use_host() { :; }; _vulkan_pkgconfig_restore() { :; }
     _strict_sudo() {
-      if [ "$1" = tee ]; then "$@"; return; fi
       local names n kept=(); IFS=, read -r -a names <<< "${1#--preserve-env=}"; shift
       for n in "${names[@]}"; do kept+=("${n}=${!n-}"); done
       env -i "${kept[@]}" "$@"
     }
     '"${_run_src}"'
     _vulkan_run_vulkansdk glslang; echo "after=${CC} ${CXX}"' 2>&1)"
-  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++
+  t_assert_eq "during=${_host}/bin/gcc ${_host}/bin/g++ --skip-deps
 after=cross-gcc cross-g++" "${_seen}" "SUDO='${_sudo}'"
+done
+
+t_case "the prerequisites hold every package ./vulkansdk would install, as it runs with --skip-deps"
+# install_deps' Ubuntu list in SDK 1.4.370.0.
+_prereqs=" $(sed -n '/host_packages=(/,/^  )/p' "${TESTS_DIR}/../02-toolchain/vulkan-install.sh" | tr '\n' ' ') "
+for _p in libglm-dev cmake libxcb-dri3-0 libxcb-present0 libpciaccess0 libpng-dev libxcb-keysyms1-dev libxcb-dri3-dev \
+  libx11-dev g++ gcc libwayland-dev libxrandr-dev libxcb-randr0-dev libxcb-ewmh-dev git python-is-python3 bison \
+  libx11-xcb-dev liblz4-dev libzstd-dev ocaml-core ninja-build pkg-config libxml2-dev wayland-protocols python3-jsonschema \
+  clang-format qtbase5-dev qt6-base-dev libxcb-glx0-dev qt6-wayland-dev python3-venv; do
+  t_assert_contains "${_prereqs}" " ${_p} "
 done
 
 t_case "the swap actually replaces the path, and the restore puts it back"

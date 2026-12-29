@@ -131,7 +131,7 @@ if cuda_cross_active; then
 fi
 BUILD_ARGS+=(--use_xnnpack)
 
-# ORT defaults telemetry on, and its vendored sqlite fails GCC 16's -Werror, which --compile_no_warning_as_error cannot reach.
+# Telemetry stays off by local policy; any vendored sqlite failure needs a current-pin repro.
 BUILD_ARGS+=(--no_telemetry)
 
 append_onnx_optional_lto_webgpu_args BUILD_ARGS

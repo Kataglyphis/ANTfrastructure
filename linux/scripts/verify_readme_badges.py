@@ -4,7 +4,7 @@
 """The badge rule: a root README.md badges every workflow under .github/workflows, and names no other.
 
 Usage: verify_readme_badges.py [--root DIR]; on only once <root>/readme-badges.allow exists.
-A block between the readme-badges markers must be what readme_badge_table.py writes.
+A block between the readme-badges markers must be what readme_badge_table.py writes instead: the family's one set.
 docs/code-quality-tooling.md#readme-badges-readme-badges
 """
 from __future__ import annotations
@@ -92,7 +92,8 @@ def grade(root: Path) -> list[str]:
     exempt, problems = load_allow(root / ALLOW)
     folder = root / ".github" / "workflows"
     automatic = {name for name in files if call_only(folder / name)}
-    for name in files:
+    generated = MARKER in text
+    for name in [] if generated else files:
         if name not in badged and name not in exempt and name not in automatic:
             unread = "" if triggers(folder / name) is not None else " (its `on:` could not be read)"
             problems.append(f"{name} has no badge in {README}{unread}; add one, or list it in {ALLOW}")
@@ -104,7 +105,7 @@ def grade(root: Path) -> list[str]:
             problems.append(f"{ALLOW} lists {name}, which {README} badges now; delete the row")
         elif name in automatic:
             problems.append(f"{ALLOW} lists {name}, which only `on: {CALL}` exempts already; delete the row")
-    if MARKER in text:
+    if generated:
         problems += block_problems(root)
     return problems
 
@@ -121,7 +122,7 @@ def run(root: Path) -> int:
         sys.stderr.write("      A badge URL holds actions/workflows/<file>/badge.svg or shields.io's "
                          "github/actions/workflow/status/<owner>/<repo>/<file>\n")
         return 1
-    print(f"{README} badges every workflow of {root}")
+    print(f"{README} badges {'the family set' if MARKER in (root / README).read_text(encoding='utf-8') else 'every workflow'} of {root}")
     return 0
 
 

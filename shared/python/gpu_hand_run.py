@@ -238,11 +238,16 @@ def vendor_image(variant: Any) -> str:
     return f"{image_reference('--repository')}:{variant.image_tag}"
 
 
+def cuda_pins() -> dict[str, str]:
+    """The versions of CUDA and cuDNN that the images build with."""
+    return dict(re.findall(r"(?m)^(CUDA|CUDNN)_VERSION=(\S+)$", (HUB / "linux/scripts/01-core/versions.env").read_text(encoding="utf-8")))
+
+
 def cuda_folder() -> Path:
     """Where the libraries of CUDA and cuDNN are: the named folder, or the one that --copy-cuda fills for these versions."""
     if named := os.environ.get("GPU_CUDA_LIBS"):
         return Path(named).resolve()
-    pins = dict(re.findall(r"(?m)^(CUDA|CUDNN)_VERSION=(\S+)$", (HUB / "linux/scripts/01-core/versions.env").read_text(encoding="utf-8")))
+    pins = cuda_pins()
     return cache_folder() / f"cuda-{pins['CUDA']}-cudnn-{pins['CUDNN']}"
 
 
@@ -375,6 +380,19 @@ def try_card(root: Path, work: Path, package: Any, wanted: int | None) -> dict[s
     return chosen
 
 
+def prepare_windows(package: Any, args: Namespace) -> dict[str, str]:
+    """Choose the GPU, and find CUDA before the download: a package for Windows leaves it to its host."""
+    chosen = chosen_gpu(package.provider, args.device_index or 0)
+    if package.provider != "cuda":
+        return chosen
+    named = os.environ.get("GPU_CUDA_LIBS")
+    path = os.pathsep.join(filter(None, (named and str(Path(named).resolve()), os.environ.get("PATH"))))
+    library = f"cublas64_{cuda_pins()['CUDA'].split('.')[0]}.dll"
+    if not any((Path(folder) / library).is_file() for folder in path.split(os.pathsep) if folder):
+        raise ValueError(f"no folder of PATH has CUDA's {library}; install CUDA, or name a folder with its and cuDNN's libraries in GPU_CUDA_LIBS")
+    return {**chosen, "PATH": path}
+
+
 def prepare_wsl(root: Path, work: Path, package: Any, args: Namespace) -> dict[str, str]:
     """Choose the GPU, and find out before the download what would stop a check under WSL."""
     if package.variant.vendor == "amd":
@@ -486,7 +504,10 @@ def check(root: Path, repository: Any, run: Run, name: str, upload: dict[str, An
     """Check the candidate on this machine, and return the folder with its receipt and its evidence."""
     package, place = repository.package(args.variant), new_try(work)
     identity = read_receipts(run, package, name, upload, place)
-    chosen = prepare_wsl(root, place, package, args) if WSL.exists() else chosen_gpu(package.provider, args.device_index or 0)
+    if package.variant.platform == "windows":
+        chosen = prepare_windows(package, args)
+    else:
+        chosen = prepare_wsl(root, place, package, args) if WSL.exists() else chosen_gpu(package.provider, args.device_index or 0)
     archive = download(run, upload, work)
     print(f"Checking {name}; the evidence goes to {place / 'evidence'}")
     on_this_host = check_on_windows if package.variant.platform == "windows" else check_on_linux

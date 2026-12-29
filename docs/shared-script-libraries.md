@@ -2007,7 +2007,7 @@ own semantics. Their optional `-Quiet` mode leaves logging and aggregate change
 counts with the caller while preserving missing-input errors, transform failures
 and regex postconditions. Existing calls keep their default warning behavior.
 
-GStreamer, IREE, LiteRT-LM, C++ keyword conversion and Ninja cleanup use this common cycle.
+GStreamer, IREE, C++ keyword conversion and Ninja cleanup use this common cycle.
 The GStreamer OpenCV 5 transformation is a pure text function so fixtures can check
 header insertion and Windows CRT substitutions without running a source build.
 `Get-TestCommandArguments -AsAst` exposes typed argument nodes so fixtures can
@@ -2461,7 +2461,7 @@ or container execution.
 coverage callers retain argument order, duplicate values and whitespace inside
 arguments. Empty values remain omitted; gcovr excludes keep their per-value
 prefix. Copied libraries carry this companion alongside their existing logging
-and tool-check dependencies. The CMake-format fixture explicitly copies it;
+and tool-check dependencies. The preflight gate fixture copies it;
 repository and submodule consumers already resolve the complete library tree.
 
 `01-core/lint-root.sh` shares scope initialization and root publication without

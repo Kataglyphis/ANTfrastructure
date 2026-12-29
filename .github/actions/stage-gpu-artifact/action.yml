@@ -11,6 +11,10 @@ inputs:
   gpu-receipt:
     description: Receipt from the successful hardware GPU profile job.
     required: true
+  untested:
+    description: "'true' for a version that the owner ships without a check on a card; the GPU receipt is then not read."
+    required: false
+    default: 'false'
   output:
     description: New output directory for checked packages.
     required: true
@@ -48,6 +52,7 @@ runs:
         GPU_ARCHIVE: ${{ inputs.archive }}
         GPU_CLEAN_RECEIPT: ${{ inputs.clean-receipt }}
         GPU_PROFILE_RECEIPT: ${{ inputs.gpu-receipt }}
+        GPU_UNTESTED: ${{ inputs.untested }}
         GPU_OUTPUT: ${{ inputs.output }}
         GPU_ARTIFACT_ID: ${{ inputs.artifact-id }}
         GPU_ARTIFACT_DIGEST: ${{ inputs.artifact-digest }}
@@ -66,8 +71,10 @@ runs:
           [[ -z "$name" ]] || files+=(--file "$name")
         done <<< "$GPU_ARTIFACT_FILES"
         [[ ${#files[@]} -gt 0 ]] || { echo 'No expected package names' >&2; exit 1; }
+        proof=(--gpu-receipt "$GPU_PROFILE_RECEIPT")
+        [[ "${GPU_UNTESTED:-}" != true ]] || proof=(--untested-on-gpu)
         python3 -I "$GITHUB_ACTION_PATH/../../../shared/python/stage_gpu_artifact.py" \
-          --archive "$GPU_ARCHIVE" --clean-receipt "$GPU_CLEAN_RECEIPT" --gpu-receipt "$GPU_PROFILE_RECEIPT" \
+          --archive "$GPU_ARCHIVE" --clean-receipt "$GPU_CLEAN_RECEIPT" "${proof[@]}" \
           --output "$GPU_OUTPUT" --artifact-id "$GPU_ARTIFACT_ID" --artifact-digest "$GPU_ARTIFACT_DIGEST" \
           --repository "$GITHUB_REPOSITORY" --revision "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
           --run-attempt "$GITHUB_RUN_ATTEMPT" --platform "$GPU_PLATFORM" --arch "$GPU_ARCH" --vendor "$GPU_VENDOR" \

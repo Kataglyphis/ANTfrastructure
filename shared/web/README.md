@@ -17,7 +17,7 @@ here and run `sync-shared-config.sh --repo-root <app> --write` in each app
 | `css/brand.css` | The brand's colours as roles such as `--kg-panel`, the button, the sky compass and the start screen. DocumANTation's file |
 | `javascript/sky-compass.js` | Draws `<kg-sky>`. DocumANTation's file |
 | `css/cookie.css` | The notice: a card in the corner, as wide as a phone's screen allows |
-| `javascript/utils.js` | `setMessage`: German text for `de*`, English otherwise |
+| `javascript/utils.js` | `setMessage`: German text for `de*`, French for `fr*`, English otherwise |
 | `javascript/cookies.js` | Shows the notice until its button sets `cookie-consent=true` for 400 days (`Max-Age`, `path=/`); `Secure` only on https, since a plain-http LAN page drops a Secure cookie |
 | `javascript/init.js` | Fills both messages. It is a file, so the page needs no inline script |
 | `javascript/ort-web-loader.mjs` | Picks the staged ORT Web build a browser can run, checks and loads that build's files only, and returns its provenance. An ES module for the worker that runs ORT, not part of the shell: [docs-sites.md § Loading ORT Web in an app](../../docs/docs-sites.md#loading-ort-web-in-an-app) |

@@ -110,5 +110,13 @@
   "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
   "why": "An extra tree measured and never gated is the benchmarks/ floor that does not exist."
+ },
+ {
+  "id": "python.test-tier-deselects",
+  "target": "linux/scripts/02-toolchain/python/ci_tests.sh",
+  "find": "  pytest_args+=(\"${slow_args[@]}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "the quick tier would run every slow test"
  }
 ]

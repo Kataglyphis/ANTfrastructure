@@ -1,0 +1,138 @@
+[
+ {
+  "id": "rustdesk-windows.session-fail-closed",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "        - rustdesk_session.stdout | trim != 'closed'",
+  "replace": "        - rustdesk_session.stdout | trim == 'open'",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an unreadable RustDesk process command line must block the MSI upgrade"
+ },
+ {
+  "id": "rustdesk-windows.running-task-guard",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "      when: rustdesk_legacy_task_before.stdout | trim == 'running'",
+  "replace": "      when: false",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a running Chocolatey update must not overlap the Ansible MSI installation"
+ },
+ {
+  "id": "rustdesk-windows.legacy-restore",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "        - not (rustdesk_update_complete | default(false) | bool)",
+  "replace": "        - false",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a failed lane must restore the legacy schedule it disabled"
+ },
+ {
+  "id": "rustdesk-windows.backup-assertion",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "          - rustdesk_backup_facts.copied | length > 0",
+  "replace": "          - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the MSI lane must prove that configuration was copied before installation"
+ },
+ {
+  "id": "rustdesk-windows.installed-preprobe",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "- name: Resolve PowerShell 7 for the RustDesk Windows lane\n  ansible.builtin.include_tasks: resolve-rustdesk-pwsh.yml\n  when: rustdesk_update | default(true) | bool",
+  "replace": "- name: Resolve PowerShell 7 for the RustDesk Windows lane\n  ansible.builtin.include_tasks: resolve-rustdesk-pwsh.yml\n  when: false",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the trusted PowerShell bootstrap must precede every native installation probe"
+ },
+ {
+  "id": "rustdesk-windows.post-disable-guard",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "          - rustdesk_legacy_task_after.stdout | trim in ['disabled', 'absent']",
+  "replace": "          - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the legacy task must be rechecked after disable and before backup or installation"
+ },
+ {
+  "id": "rustdesk-windows.pre-msi-guard",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "                if ($task.State -ne 'Disabled') {",
+  "replace": "                if ($false) {",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a legacy task that starts during the lane must stop the MSI installation"
+ },
+ {
+  "id": "rustdesk-windows.backup-nonempty",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "          - rustdesk_backup_facts.service_files | int > 0",
+  "replace": "          - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an empty service configuration directory must not count as a backup"
+ },
+ {
+  "id": "rustdesk-windows.service-wait",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "AddSeconds(60)",
+  "replace": "AddSeconds(0)",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the Windows service check must allow a bounded startup interval"
+ },
+ {
+  "id": "rustdesk-windows.preprobe-errors",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "  register: rustdesk_service_probe\n  changed_when: false\n  when: rustdesk_update | default(true) | bool",
+  "replace": "  register: rustdesk_service_probe\n  changed_when: false\n  failed_when: false\n  when: rustdesk_update | default(true) | bool",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a service probe access error must not become a successful not-installed result"
+ },
+ {
+  "id": "rustdesk-windows.task-query-errors",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "              $query = @{\n                Namespace = 'Root/Microsoft/Windows/TaskScheduler'\n                ClassName = 'MSFT_ScheduledTask'\n                Filter = \"TaskName='RustDesk Update (choco)'\"\n                ErrorAction = 'Stop'\n              }",
+  "replace": "              $query = @{\n                Namespace = 'Root/Microsoft/Windows/TaskScheduler'\n                ClassName = 'MSFT_ScheduledTask'\n                Filter = \"TaskName='RustDesk Update (choco)'\"\n                ErrorAction = 'SilentlyContinue'\n              }",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a scheduled-task query error must not look like an absent or disabled task"
+ },
+ {
+  "id": "rustdesk-windows.task-presence-proof",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "              $tasks = @(Get-CimInstance @query)",
+  "replace": "              $tasks = @()",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the pre-MSI guard must prove task absence with a successful CIM query"
+ },
+ {
+  "id": "rustdesk-windows.no-path-fallback",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "    executable: \"{{ rustdesk_pwsh_resolved }}\"\n    no_profile: true\n  register: rustdesk_windows_installed",
+  "replace": "    executable: \"{{ rustdesk_pwsh_resolved | default('pwsh') }}\"\n    no_profile: true\n  register: rustdesk_windows_installed",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an unresolved interpreter must fail rather than execute a PATH candidate"
+ },
+ {
+  "id": "rustdesk-windows.detailed-probe-errors",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "      $service = @(Get-CimInstance Win32_Service -Filter \"Name='RustDesk'\" -ErrorAction Stop)",
+  "replace": "      $service = @(Get-CimInstance Win32_Service -Filter \"Name='RustDesk'\" -ErrorAction SilentlyContinue)",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a detailed service-query error must not become a successful not-installed result"
+ },
+ {
+  "id": "rustdesk-windows.registry-path-form",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "    - 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'\n    - ",
+  "replace": "    - 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'\n    - ",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "win_reg_stat refuses a hive without its colon, so the lane fails before it reads RustDesk"
+ },
+ {
+  "id": "rustdesk-windows.msi-path-separator",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "            path: '{{ rustdesk_tmp.path }}\\{{ rustdesk_target.asset }}'",
+  "replace": "            path: \"{{ rustdesk_tmp.path }}/{{ rustdesk_target.asset }}\"",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "msiexec cannot open a package behind a forward slash and ends with 1619"
+ },
+ {
+  "id": "rustdesk-windows.msi-reboot-permission",
+  "target": "linux/ansible/tasks/update-rustdesk-windows.yml",
+  "find": "            - not (rustdesk_restart_owed | bool)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an MSI reboot must respect the signed-in check too"
+ }
+]

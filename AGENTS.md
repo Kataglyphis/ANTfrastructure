@@ -32,11 +32,12 @@ More commands: [`linux-cross-builds.md`](docs/linux-cross-builds.md#the-command-
 
 ## Rules for every family repository
 
-Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
+A consumer's `AGENTS.md` links here.
 
 - Branch from `develop`; open pull requests against it. CI has three tiers: a PR or push runs
   cheap gates and one build, nightly runs the heavy lanes, `main` releases
   ([the rule](docs/branch-and-release-strategy.md#the-rule)). Only the owner fast-forwards `main`.
+- Delete [merged branches](docs/repository-family.md#merged-branches); ask before deleting others.
 - Write commit messages as `type(scope): what changed`, with `feat`, `fix`, `docs`, `refactor`,
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
@@ -47,8 +48,7 @@ Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
 - Reuse the hub before writing a helper. Search the repo and its submodules, extend the canonical
   implementation, and pass project values as parameters
   ([adoption](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality)).
-- Search with `rg`, not `grep -r` or `findstr`: it skips ignored trees and binaries. Add `-uu` to
-  search them. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
+- Search with `rg`, not `grep -r` or `findstr`. Add `-uu` for ignored trees and binaries. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
 - Run PowerShell in `pwsh` 7, never Windows PowerShell 5.1; run Bash scripts on Windows in Git Bash.
 - Upgrade dependencies through Renovate. The GitHub App opens the pull requests; a pin it proposed
   is merged, not re-applied. The local CLI reports, and applies only what the owner asks for in that

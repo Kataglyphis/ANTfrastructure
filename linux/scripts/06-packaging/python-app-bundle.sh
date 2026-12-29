@@ -80,12 +80,20 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
-# app.json's optional flet_client: the image's Flet desktop client travels in the bundle (docs/python-app-bundles.md).
-FLET_CLIENT="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_client", False); print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
-case "${FLET_CLIENT}" in
-  true|false) ;;
-  *) err "app.json flet_client must be true or false" ;;
-esac
+# platform_key <key>: app.json's optional boolean or list of the platforms that carry a part, as New-PythonAppBundle.ps1 reads it (docs/python-app-bundles.md).
+platform_key() {
+  local value
+  value="$(python3 -c 'import json, sys
+v = json.load(open(sys.argv[1])).get(sys.argv[2], False)
+if isinstance(v, list) and v and all(p in ("linux", "windows-x64") for p in v): v = "linux" in v
+print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}" "$1")"
+  case "${value}" in
+    true|false) printf '%s' "${value}" ;;
+    *) return 1 ;;
+  esac
+}
+FLET_CLIENT="$(platform_key flet_client)" || err "app.json flet_client must be true, false or a list of linux, windows-x64"
+CHAIN_GENAI="$(platform_key chain_genai)" || err "app.json chain_genai must be true, false or a list of linux, windows-x64"
 # <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
 flet_verify_licenses() {
   local dir="$1" h s want
@@ -104,6 +112,13 @@ flet_verify_licenses() {
     fi
   done
 }
+# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets instead of the image's client.
+FLET_ANTHOLOGY="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_anthology", ""); print(v if isinstance(v, str) else "invalid")' "${CONFIG}")"
+if [ "${FLET_CLIENT}" = true ] && [ -n "${FLET_ANTHOLOGY}" ]; then
+  [ -f "${FLET_ANTHOLOGY}/packages/anthology_flet/pubspec.yaml" ] || err "app.json flet_anthology names no ANThology checkout: ${FLET_ANTHOLOGY}"
+  bash "${SCRIPT_DIR}/install-flet-client.sh" app "${WORK_DIR}/flet-client" "${FLET_ANTHOLOGY}" "${CONFIG}" || err "could not build the Flet client with ${FLET_ANTHOLOGY}"
+  FLET_VIEW_PATH="${WORK_DIR}/flet-client/linux"
+fi
 if [ "${FLET_CLIENT}" = true ]; then
   [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
   [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"
@@ -143,6 +158,20 @@ ${flet_env}
 exec "\$root/runtime/bin/python3" -I -B -c 'import sys; sys.argv[0] = "${script}"; from ${target%%:*} import ${target##*:} as _entry; sys.exit(_entry())' "\$@"
 EOF
 }
+# <lib dir>: Flutter leaves its build host's path in the plugins, so ld.so would not look beside them for the engine they need.
+flet_plugin_run_paths() {
+  local plugin
+  for plugin in "$1"/lib*_plugin.so; do
+    [ ! -f "${plugin}" ] || patchelf --set-rpath '$ORIGIN' "${plugin}" || err "could not set the run path of ${plugin}"
+  done
+}
+# <client dir>: leaves out package:jni's bridge to Java, which Flutter ships with every client and which needs a JVM; a client that names it stops the build.
+flet_drop_java_bridge() {
+  local bridge="$1/lib/libdartjni.so"
+  [ -f "${bridge}" ] || return 0
+  ! grep -qaE 'dartjni|package:jni/' "$1/lib/libapp.so" "$1/flet" || err "the Flet client uses ${bridge}, which needs Java's libjvm.so"
+  rm -f "${bridge}"
+}
 # <lib dir> <system lib dir>: copies the image's libsecret-1.so.0 beside the GTK libraries (CON104). No bundled ELF NEEDs it, so the ELF closure never copies it; the closure then adds the libraries it needs (libgcrypt, libgpg-error).
 flet_secret_stage() {
   local lib="$1" system="$2"
@@ -169,9 +198,10 @@ if [ "${FLET_CLIENT}" = true ]; then
   info "== Flet client: the image's desktop client, under ${FLET_BUNDLE_DIR}"
   mkdir -p "${BUNDLE}/${FLET_BUNDLE_DIR}"
   cp -a "${FLET_VIEW_PATH}/." "${BUNDLE}/${FLET_BUNDLE_DIR}/" || err "could not copy the Flet client from ${FLET_VIEW_PATH}"
+  flet_drop_java_bridge "${BUNDLE}/${FLET_BUNDLE_DIR}"
+  flet_plugin_run_paths "${BUNDLE}/${FLET_BUNDLE_DIR}/lib"
   flet_verify_licenses "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" || err "the copied Flet client's licence texts do not verify"
   mkdir -p "${BUNDLE}/licenses" && mv "${BUNDLE}/${FLET_BUNDLE_DIR}/licenses" "${BUNDLE}/licenses/flet-client" || err "could not move the Flet client's licence texts to licenses/"
-  flet_secret_stage "${RUNTIME}/lib" "${FLET_SECRET_LIBDIR:-/usr/lib/${MULTIARCH}}"
 fi
 
 # select_app_wheel <dir> <dist key> <arch> <abi>: the binary wheel for the runtime's ABI (or abi3), else the pure one; another ABI's binaries alone are an error.
@@ -195,6 +225,36 @@ select_app_wheel() {
     printf 'no %s wheel in %s; build it first (ci_packaging.sh)\n' "${key}" "${dir}"
   fi
   return 1
+}
+
+# select_genai_wheel <wanted> <dir>: the image's one ONNX Runtime GenAI wheel for app.json's chain_genai, which brings its own licence texts; nothing without the key.
+select_genai_wheel() {
+  local wanted="$1" dir="$2" wheel found=()
+  [ "${wanted}" = true ] || return 0
+  for wheel in "${dir}"/onnxruntime_genai*.whl; do
+    [ ! -f "${wheel}" ] || found+=("${wheel}")
+  done
+  if [ "${#found[@]}" -ne 1 ]; then
+    printf 'chain_genai: expected one chain onnxruntime_genai*.whl in %s, found %s\n' "${dir}" "${#found[@]}"
+    return 1
+  fi
+  printf '%s\n' "${found[0]}"
+}
+
+# install_genai_wheel <python> [wheel]: its dependencies, numpy and ORT, are in the runtime already.
+install_genai_wheel() {
+  [ -n "$2" ] || return 0
+  info "chain GenAI wheel: $(basename "$2")"
+  uv pip install --python "$1" --break-system-packages --compile-bytecode --no-index --no-deps "$2"
+}
+
+# genai_run_path <site-packages>: the wheel's run path names the image's ONNX Runtime; in the bundle the chain ORT is the package beside it.
+genai_run_path() {
+  local lib
+  for lib in "$1"/onnxruntime_genai/libonnxruntime-genai*.so; do
+    # shellcheck disable=SC2016
+    patchelf --set-rpath '$ORIGIN/../onnxruntime/capi' "${lib}" || return 1
+  done
 }
 
 # Resolve against chain ORT immediately: the PyPI provider may lack this Python ABI.
@@ -237,6 +297,7 @@ for wheel in "${ORT_WHEEL_DIR}"/onnxruntime*.whl; do
 done
 [ -n "${ort_wheel}" ] || err "no chain ONNX Runtime wheel in ${ORT_WHEEL_DIR}: the family ships only the chain ORT"
 info "chain ORT wheel: $(basename "${ort_wheel}")"
+genai_wheel="$(select_genai_wheel "${CHAIN_GENAI}" "${ORT_WHEEL_DIR}")" || err "${genai_wheel}"
 
 case "${PYTHON_RUNTIME}" in
   image)
@@ -259,6 +320,8 @@ case "${PYTHON_RUNTIME}" in
     ;;
   *) err "--python-runtime is image or standalone, not '${PYTHON_RUNTIME}'" ;;
 esac
+# Only now: both runtime branches want a directory that does not exist yet.
+[ "${FLET_CLIENT}" != true ] || flet_secret_stage "${RUNTIME}/lib" "/usr/lib/${MULTIARCH}"
 PY="${RUNTIME}/bin/python3"
 "${PY}" -c 'import sys; print(sys.version)'
 # The runtime decides: ci_packaging.sh ships a free-threaded twin beside the GIL wheel, and only one of them installs here.
@@ -268,6 +331,7 @@ info "app wheel for the ${abi} runtime: $(basename "${app_wheel}")"
 
 info "== locked packages (${EXTRAS[*]}) with the chain ORT, then the app wheel"
 install_python_app_packages "${PY}" "${app_wheel}" "${ort_wheel}" "${WORK_DIR}" "${EXTRAS[@]}"
+install_genai_wheel "${PY}" "${genai_wheel}"
 # python-build-standalone ships its stdlib without bytecode, which the launchers' -B would recompile on every start; the image's has it.
 "${PY}" -m compileall -q -j 0 -x '/(site-packages|test|tests|idlelib)/' "$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
 
@@ -312,6 +376,7 @@ ALLOWED_UNRESOLVED=()
 HOST_GPU_SONAMES=()
 closure_args=(--copies "${WORK_DIR}/closure-copies.tsv")
 site_packages="$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+[ -z "${genai_wheel}" ] || genai_run_path "${site_packages}" || err "could not point the GenAI library at the bundle's ONNX Runtime"
 # An image built before CON191 has a DNNL EP without libdnnl.so.3; it stays unloaded unless asked for.
 if [ -e "${site_packages}/onnxruntime/capi/libonnxruntime_providers_dnnl.so" ] && [ ! -e "${site_packages}/onnxruntime/capi/libdnnl.so.3" ]; then
   ALLOWED_UNRESOLVED+=(libdnnl.so.3)
@@ -367,10 +432,12 @@ if [ "${host_gpu_runtime}" = true ]; then
   } > "${BUNDLE}/REQUIRES-GPU-RUNTIME.txt"
 fi
 if [ "${FLET_CLIENT}" = true ]; then
+  # The client, and the library it loads by name; GStreamer's and the camera's texts are the app's own notices.
+  flet_roots=(--root "${FLET_BUNDLE_DIR}" --root runtime/lib/libsecret-1.so.0)
   # The closure truncates its copies list and never copied libsecret, which was staged before it: its row joins the list here.
   printf 'libsecret-1.so.0\t%s\n' "/usr/lib/${MULTIARCH}/libsecret-1.so.0" >> "${WORK_DIR}/closure-copies.tsv"
   info "== GTK runtime: LGPL texts for its closure, and the compiled GSettings schemas"
-  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" || err "the GTK runtime's licence texts do not stage"
+  python3 -I "${SCRIPT_DIR}/gtk-runtime.py" stage --bundle "${BUNDLE}" --copies "${WORK_DIR}/closure-copies.tsv" "${flet_roots[@]}" || err "the GTK runtime's licence texts do not stage"
 fi
 cat > "${site_packages}/sitecustomize.py" <<'PY'
 # Written by python-app-bundle.sh: loads what the protected chain ORT needs from runtime/lib, so its sonames resolve.

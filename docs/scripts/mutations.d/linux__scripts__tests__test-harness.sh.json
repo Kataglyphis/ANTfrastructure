@@ -298,7 +298,7 @@
  {
   "id": "gate-fixture.harness-stops-background-maintenance",
   "target": "linux/scripts/tests/test-harness.sh",
-  "find": "  printf '[maintenance]\\n\\tauto = false\\n' > \"${GIT_CONFIG_GLOBAL}\"\n",
+  "find": "[maintenance]\\n\\tauto = false\\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a suite that runs outside run-tests.sh, as in the mutation gate, gets its git config only from the harness"
@@ -343,5 +343,13 @@
   "replace": "      \"2 \"*) _t_pass ;;",
   "test": "bash linux/scripts/tests/test-container-guard.sh",
   "why": "a usage error ends with 2 as well, so a script that never reaches its guard would pass"
+ },
+ {
+  "id": "gate-fixture.harness-keeps-trusted-directories",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "--get-regexp '^safe\\.directory$'",
+  "replace": "--get-regexp '^no\\.such$'",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "git refuses a checkout mounted from Windows, and suites that ask git about it fail there"
  }
 ]

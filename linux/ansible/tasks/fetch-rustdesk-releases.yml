@@ -1,0 +1,28 @@
+---
+# Fetch one page; a short page ends the recursive include, and the caller rejects a truncated list.
+- name: Fetch one RustDesk release page
+  ansible.builtin.uri:
+    url: "{{ rustdesk_releases_url }}?per_page={{ rustdesk_releases_per_page | default(100) }}&page={{ rustdesk_release_page_number }}"
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: kataglyphis-ansible-rustdesk
+      X-GitHub-Api-Version: "2022-11-28"
+    return_content: true
+    status_code: 200
+    timeout: 30
+  delegate_to: localhost
+  become: false
+  register: rustdesk_release_response
+
+- name: Add the RustDesk release page to the selection input
+  ansible.builtin.set_fact:
+    rustdesk_release_items: "{{ rustdesk_release_items + rustdesk_release_response.json }}"
+    rustdesk_release_page_number: "{{ rustdesk_release_page_number + 1 }}"
+    rustdesk_release_more: >-
+      {{ rustdesk_release_response.json | length == (rustdesk_releases_per_page | default(100) | int) }}
+
+- name: Fetch the next RustDesk release page when the page was full
+  ansible.builtin.include_tasks: fetch-rustdesk-releases.yml
+  when:
+    - rustdesk_release_more | bool
+    - rustdesk_release_page_number <= (rustdesk_release_page_limit | default(100) | int)

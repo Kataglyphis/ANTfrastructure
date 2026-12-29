@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ScriptPath,
     [Parameter(Mandatory)][ValidateSet('Invoke-CmakeFormatStep', 'Initialize-UvVenvPython')][string]$CommandName,
     [ValidateRange(1, 100)][int]$ExpectedCount = 1,
-    [string]$ExpectedProjectPath = 'third_party/ANTfrastructure/quality/cmake-format'
+    [string[]]$ExpectedProjectPath = @('third_party/ANTfrastructure/quality/gersemi')
 )
 
 Set-StrictMode -Version Latest
@@ -27,8 +27,8 @@ function Assert-CmakeProjectJoin {
     if ($bound.Count -ne 2 -or $base -isnot [Management.Automation.Language.VariableExpressionAst] -or
         $child -isnot [Management.Automation.Language.StringConstantExpressionAst] -or
         $base.VariablePath.UserPath -ine $workspace.VariablePath.UserPath -or
-        $child.Value.Replace('\', '/') -cne $ExpectedProjectPath.Replace('\', '/')) {
-        throw 'UvProjectPath must join WorkspacePath with the hub cmake-format project.'
+        $child.Value.Replace('\', '/') -cnotin $ExpectedProjectPath.Replace('\', '/')) {
+        throw 'UvProjectPath must join WorkspacePath with a hub CMake formatter project.'
     }
 }
 

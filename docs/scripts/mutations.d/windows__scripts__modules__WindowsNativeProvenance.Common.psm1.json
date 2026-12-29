@@ -21,7 +21,7 @@
   "find": "    $directory = Get-MesonSubprojectDirectory -Dll $Dll -SourceDir $SourceDir\n",
   "replace": "    $directory = Join-Path $SourceDir \"subprojects\\\\$(if ($Wrap.ContainsKey($sub)) { $Wrap[$sub].Directory } else { $sub })\"\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/provenance.meson-directory-from-record.json",
-  "why": "provisioning extracts libffi away from its wrap's directory key, so the wrap's name fails the gate after a full GStreamer build"
+  "why": "a tree can lie away from its wrap's directory key, and the wrap's name then fails the gate after a full GStreamer build"
  },
  {
   "id": "provenance.defects-reported-together",

@@ -2,8 +2,8 @@
  {
   "id": "lib.chain-ort-whole-source-path",
   "target": "cmake/ChainOnnxRuntime.cmake",
-  "find": "    REGEX \"${_directory}[^ ]*\\\\.(cc|cpp|cxx|c|h|hpp|inc|cu|cuh)$\")",
-  "replace": "    REGEX \"${_directory}\")",
+  "find": "REGEX \"${_directory}[^ ]*\\\\.(cc|cpp|cxx|c|h|hpp|inc|cu|cuh)$\")",
+  "replace": "REGEX \"${_directory}\")",
   "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
   "why": "OxidANT's loader and GenAI's llguidance name the bare folder, so a library that only mentions it would pass as the chain's"
  },
@@ -26,8 +26,8 @@
  {
   "id": "lib.chain-ort-windows-separators",
   "target": "cmake/ChainOnnxRuntime.cmake",
-  "find": "            \"[/\\\\\\\\]\"\n",
-  "replace": "            \"/\"\n",
+  "find": "string(REPLACE \"/\" \"[/\\\\\\\\]\" _directory",
+  "replace": "string(REPLACE \"/\" \"/\" _directory",
   "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
   "why": "clang-cl writes backslashes, so a Windows build would refuse the image's own libraries"
  },
@@ -50,7 +50,7 @@
  {
   "id": "lib.chain-amdgpu-module-missing",
   "target": "cmake/ChainOnnxRuntime.cmake",
-  "find": "     OR NOT EXISTS \"${_module}\"\n",
+  "find": " OR NOT EXISTS \"${_module}\"",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
   "why": "an AMD build in an image without the plugin must stop at the configure and name the place, not deep inside an install"
@@ -58,7 +58,7 @@
  {
   "id": "lib.chain-amdgpu-module-is-a-file",
   "target": "cmake/ChainOnnxRuntime.cmake",
-  "find": "\n     OR IS_DIRECTORY \"${_module}\"",
+  "find": " OR IS_DIRECTORY \"${_module}\"",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cmake-chain-onnxruntime.sh",
   "why": "a folder of that name would be installed as the module, and the package would load nothing"

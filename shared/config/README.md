@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Shared tool configuration
 
-Canonical `.clang-format`, `.clang-tidy`, `.cmake-format.yaml`, `gcovr.cfg` and
+Canonical `.clang-format`, `.clang-tidy`, `.gersemirc`, `gcovr.cfg` and
 `.pre-commit-config.yaml` for Kataglyphis C++ projects, the bootstrap templates in
 `shared/windows/templates/` and `shared/linux/templates/`, and a few files that are
 read in place. `shared-assets.manifest` next to this file lists the copied ones; a
@@ -38,14 +38,9 @@ VS Code, clangd and every IDE format-on-save look for `.clang-format` in the
 tree. Dropping the local copy would silently stop formatting in the editor while
 CI kept passing, which is worse than the duplication.
 
-`.cmake-format.yaml` is not even reachable by an explicit path today: both
-runners hard-code the consumer-root name. `code-quality.sh` defaults
-`CODE_QUALITY_CMAKE_FORMAT_CONFIG` to a bare `.cmake-format.yaml` resolved
-against the search root, and `WindowsFormatting.Common.psm1` builds it as
-`Join-Path $WorkspacePath '.cmake-format.yaml'`. Remove the consumer's copy and
-`cmake-format` silently falls back to its built-in defaults — 80-column instead
-of 120, no `additional_commands` — reformatting every `CMakeLists.txt` it
-touches without one error message.
+`.gersemirc` is found the same way by an editor. The runners fail without it, because gersemi's default
+is 80 columns. `code_quality_run_gersemi` reads it in the current folder, `Invoke-CmakeFormatStep` in the
+workspace.
 
 So those copies stay, and a gate finds every drift:
 
@@ -98,7 +93,7 @@ metadata stay local. Its checks are `linux/scripts/tests/test-wheel-rewrite.sh`.
 Edit it here, then run `-Write` in each consumer and commit both. Editing a
 consumer's copy directly is what the check exists to catch.
 
-That includes this repository. Its own root `.cmake-format.yaml` is a consumer copy,
+That includes this repository. Its own root `.gersemirc` is a consumer copy,
 because its runners resolve the config at the repo root, like every consumer's.
 Refresh it with the same `-Write` run. `linux/scripts/preflight.sh` (slug `shared-config`) goes red when it drifts
 from — or goes missing against — the canonical file here. It declares what it
@@ -140,7 +135,7 @@ does not sit where the registry's default says. It is picked up automatically;
 `-Manifest` / `--manifest` points at one elsewhere. An example, with one file at its own path:
 
 ```
-cmake-format
+gersemi
 antfrastructure-sh   scripts/lib/antfrastructure.sh
 resolve-build-module
 ```
@@ -158,13 +153,13 @@ declaration is the record of the exception, and it lives in the consumer next to
 the files it describes rather than in a flag inside somebody's CI YAML.
 
 A boundary case first: **OrchestrANT takes none of the five configs.** It is
-Python-only, so the clang tools, `cmake-format` and `gcovr` have nothing to read. Its
+Python-only, so the clang tools, `gersemi` and `gcovr` have nothing to read. Its
 `.pre-commit-config.yaml` is its own ruff configuration, not a divergent copy
 of the canonical C++ one. Its manifest names none of the five, so nothing looks at
 its ruff file.
 
 **AccelerANTgine** owns three of the five: it declares `clang-format` and
-`cmake-format` and leaves the other three out.
+`gersemi` and leaves the other three out.
 
 - `.clang-tidy` — it additionally disables `clang-diagnostic-error` and sets a
   `HeaderFilterRegex`. Both are its own answer to clang-tidy seeing an `import`
@@ -174,34 +169,31 @@ its ruff file.
   strategies; forcing either on the other would weaken it.
 - `gcovr.cfg` — coverage excludes follow the directory layout.
 - `.pre-commit-config.yaml` — it runs an extra `clang-tidy` hook on commit,
-  and its `cmake-format` hook predates the canonical one (2026-09-06, which
-  also covers `CMakeLists.txt` — the model's `files:` regex stopped at
-  `\.cmake$`). Which hooks a project runs locally is a workflow choice.
+  and its CMake format hook is older than the canonical one. Which hooks a
+  project runs locally is a workflow choice.
 
 Its `.clang-format` is NOT an override: it was ahead of canonical, and canonical
 was corrected to match (below).
 
 ## The 2026-08-11 correction: canonical was the stale copy
 
-Three canonical files were wrong for **every** C++ consumer, and the drift
-report had been reading as "AccelerANTgine deviates" when it was in fact
-"AccelerANTgine is ahead":
+Three canonical files were wrong for every C++ consumer. The drift report
+said that AccelerANTgine deviates. In fact it was ahead:
 
 - `Standard: c++20` while BeschleunigerBallett sets `CMAKE_CXX_STANDARD 23`.
 - `.pre-commit-config.yaml`'s clang-format `files:` regex omitted `.ixx`, so
-  BeschleunigerBallett's **63 module interface units were never formatted**.
+  BeschleunigerBallett's 63 module interface units were never formatted.
 - `misc-include-cleaner` left enabled, which is noise on module-using code.
 
-All three fixed here and written out to the consumers. The lesson for anyone
-reading a `-Check` failure: confirm which side is actually right before running
-`-Write`.
+All three are fixed here and in the consumers. When `-Check` fails, first find
+out which side is right. Then run `-Write`.
 
 ## `ReflowComments: Never` (2026-10-12)
 
 The family rule is one-line comments (AGENTS.md § *Comments: one line, only the
 why*), and `linux/scripts/verify_comment_size.py` enforces it. With
-`ReflowComments: true` at `ColumnLimit: 120`, clang-format split any one-line
-comment longer than 120 columns into two lines, which that gate then rejects. The
+`ReflowComments: true`, clang-format split any comment longer than 120 columns
+into two lines. That gate then rejects them. The
 OmniAccelerANT plugin sweep hit it in `linux/runtime_paths.cc`. With `Never`,
 clang-format leaves comment text as written, so a long comment stays one line and
 the fix is to shorten it.
@@ -257,6 +249,24 @@ stay each app's own: title, description, CSP, Open Graph and app-only scripts di
 `shared/web/theme.manifest`. `flutter-web-htaccess` is a `body` row
 for the Apache template in `linux/webserver/templates/`, which jotrockenmitlocken deploys as
 `web/.htaccess` under its own header.
+
+## Dart and Flet brand artifacts
+
+DocumANTation generates the Dart and Flet files. `shared/brand/` holds this repository's copies so an
+app needs no nested DocumANTation checkout. `theme-brand-dart` and `theme-flet-json` compare those
+copies with the pinned theme through `shared/brand/theme.manifest`; `brand-dart` and `brand-flet-json`
+are the app-facing rows.
+
+After the DocumANTation pin moves, refresh this repository and then each consumer:
+
+```bash
+bash shared/config/sync-shared-config.sh --repo-root . --manifest shared/brand/theme.manifest --write
+bash third_party/ANTfrastructure/shared/config/sync-shared-config.sh --repo-root <app> --write
+```
+
+ANThology declares `brand-dart`. OrchestrANT declares
+`brand-flet-json orchestrant/pipeline/ui/kataglyphis-theme.json`. The docs type job checks both theme
+manifests.
 
 ## The COCO class list
 

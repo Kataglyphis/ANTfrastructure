@@ -10,19 +10,6 @@ Set-StrictMode -Version Latest
 $sharedPath = Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1'
 Import-Module $sharedPath -ErrorAction Stop
 
-function Edit-CppKeywordAlternatives {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-    if (Edit-SourceFile -Path $Path -Quiet -Transform {
-            param($content)
-            $content -replace '\bor\b', '||' -replace '\band\b', '&&' -replace '\bnot\b', '!'
-        }) {
-        Write-Host "Patched keyword alternatives in: $Path"
-    }
-}
-
 function Update-NinjaFile {
     param(
         [Parameter(Mandatory)]
@@ -169,27 +156,6 @@ function Assert-SourceFileContent {
     $text = [System.IO.File]::ReadAllText($Path)
     $verdict = @(& $Condition $text)
     if ($verdict.Count -ne 1 -or $verdict[0] -isnot [bool] -or -not $verdict[0]) { throw $FailureMessage }
-}
-
-function Edit-SourceRegexText {
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Map)
-    foreach ($edit in $Map) { $Text = [regex]::Replace($Text, $edit.Pattern, $edit.Replacement) }
-    return $Text
-}
-
-function Add-SourceRegexGuard {
-    param(
-        [Parameter(Mandatory)][AllowEmptyString()][string]$Text,
-        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Pattern,
-        [Parameter(Mandatory)][string]$Condition,
-        [string]$Comment = '',
-        [string]$Indent = ''
-    )
-    $prefix = "#if $Condition$(if ($Comment) { "  // $Comment" })`n$Indent"
-    $wrap = { param($match) $prefix + $match.Value + "`n#endif" }.GetNewClosure()
-    $map = @(foreach ($expression in $Pattern) { @{ Pattern = $expression; Replacement = [Text.RegularExpressions.MatchEvaluator]$wrap } })
-    Edit-SourceRegexText -Text $Text -Map $map
 }
 
 function Read-SourcePatchInput {
@@ -392,25 +358,6 @@ template <typename TensorType, DML_SCHEMA_FIELD_KIND Kind>
     }
 }
 
-function Edit-SourceStaticLibraryReferences {
-    param(
-        [Parameter(Mandatory)][string]$SourceRoot,
-        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$RelativePath,
-        [string]$NamePattern = '[a-zA-Z0-9_-]+',
-        [string]$NamePrefix = '',
-        [switch]$RequireLeadingSlash,
-        [scriptblock]$Description = { param($relative) "$relative : GNU static library names -> MSVC" }
-    )
-    $slash = if ($RequireLeadingSlash) { '/' } else { '' }
-    $pattern = $slash + 'lib' + [regex]::Escape($NamePrefix) + '(' + $NamePattern + ')\.a'
-    $replacement = $slash + $NamePrefix.Replace('$', '$$') + '$1.lib'
-    Invoke-SourceFilePatchSet -File $RelativePath -Patch {
-        param($relative)
-        Invoke-InlineRegexPatch -Path (Join-Path $SourceRoot $relative) -Pattern $pattern -Replacement $replacement -Guard $pattern `
-            -Description (& $Description $relative)
-    }
-}
-
 function Invoke-SourceFilePatchSet {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$File,
@@ -499,19 +446,15 @@ function Edit-SourceFile {
 
 Export-ModuleMember -Function @(
     'Invoke-OnnxDmlClangClPatch',
-    'Edit-CppKeywordAlternatives',
     'Update-NinjaFile',
     'Invoke-SourcePatch',
     'Invoke-RequiredSourcePatch', 'Invoke-SourcePatchWithFallback',
     'Invoke-InlineRegexPatch',
     'Invoke-SourceFilePatchSet',
-    'Edit-SourceStaticLibraryReferences',
     'Assert-SourceFileContent',
     'Invoke-VerifiedSourceFilePatch',
     'Add-FileBlockOnce',
     'Edit-SourceFile',
-    'Add-SourceRegexGuard',
-    'Edit-SourceRegexText',
     'Resolve-DirectoryPath',
     'New-Timestamp',
     'ConvertTo-ParameterList',

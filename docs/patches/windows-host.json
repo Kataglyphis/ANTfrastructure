@@ -27,14 +27,14 @@
   "group": "windows-buildkit",
   "lane": "windows",
   "repo": "moby/buildkit",
-  "change": "caches kept container-local: writes into a populated cache mount are lost",
+  "change": "caches kept container-local: renames into a populated cache mount fail",
   "paths": [
    "windows/Dockerfile::os error 3",
    "windows/Dockerfile.media-builder",
    "windows/Dockerfile.cache-mount-clean"
   ],
   "class": "workaround",
-  "importance": "cache writes vanish with `os error 3` on rename",
+  "importance": "renames fail with `os error 3`",
   "status": {
    "state": "not-filed",
    "refs": [],
@@ -84,7 +84,7 @@
    "windows/Dockerfile.media-merge-builder"
   ],
   "class": "workaround",
-  "importance": "steps fail at `hcs::CreateComputeSystem`",
+  "importance": "a container bound over an image-held directory fails at `hcs::CreateComputeSystem` when host and image OS builds differ",
   "status": {
    "state": "not-filed",
    "refs": []
@@ -123,7 +123,8 @@
   "repo": "VS Build Tools",
   "change": "ClangCL `LLVMInstallDir` forced; host CRT DLLs replaced on arm64",
   "paths": [
-   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::LLVMInstallDir",
+   "windows/scripts/modules/WindowsTargetArch.Common.psm1::Get-ClangClToolsetEnvironment",
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Get-ClangClToolsetEnvironment -Label 'CPython'",
    "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Copy-CpythonTargetCrt"
   ],
   "class": "workaround",
@@ -135,7 +136,7 @@
   "retired_by": "n/a: local policy, never retires",
   "next": "keep local",
   "evidence": [
-   "docs/upstream-windows-host.md#the-compiler-toolchain"
+   "docs/upstream-windows-host.md#wh6"
   ]
  },
  {
@@ -157,7 +158,7 @@
   "retired_by": "n/a: local policy, never retires",
   "next": "keep local",
   "evidence": [
-   "docs/upstream-windows-host.md#the-compiler-toolchain"
+   "docs/upstream-windows-host.md#wh7"
   ]
  },
  {
@@ -173,10 +174,24 @@
   "importance": "nothing breaks; meson's clang-cl compiles miss the cache",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [
+    {
+     "ref": "mesonbuild/meson#5428",
+     "upstream": "closed"
+    },
+    {
+     "ref": "mesonbuild/meson#9428",
+     "upstream": "merged"
+    },
+    {
+     "ref": "mesonbuild/meson#10423",
+     "upstream": "open"
+    }
+   ],
+   "note": "targeted red/green passes on master and 1.13.1 with host ccache and container sccache; all-state review covered 21/21 lexical matches plus linked prior art and found no exact equivalent; related refs do not carry the ClangCl launcher fix; pinned clang-cl 23.1.8/sccache 0.23.0 compile/cache A/B and full CI remain unproven"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "file issue: `ClangClCCompiler` gets no launcher list",
+  "retired_by": "n/a: related refs do not carry the ClangCl launcher fix",
+  "next": "owner decides whether related #10423 is scope-appropriate; prepare a new owner-written submission for the exact gap only after pinned clang-cl 23.1.8/sccache 0.23.0 compile/cache A/B and full Meson CI",
   "evidence": [
    "docs/upstream-windows-host.md#wh8"
   ]
@@ -245,12 +260,13 @@
   "importance": "failed writes are only counted, so the shared level misses objects",
   "status": {
    "state": "not-filed",
-   "refs": []
+   "refs": [],
+   "note": "one failed-write defect is shared with Linux record 33; coordinate one report, not two independent filings"
   },
   "retired_by": "n/a: no upstream fix yet",
-  "next": "file issue: failed background writes are only counted",
+  "next": "file one shared Linux/Windows failed-S3-write report with Linux record 33 after a current-pin reproduction; keep the re-upload meanwhile",
   "evidence": [
-   "docs/upstream-windows-host.md#mozillasccache"
+   "docs/upstream-windows-host.md#wh11"
   ]
  },
  {
@@ -273,8 +289,8 @@
     }
    ]
   },
-  "retired_by": "n/a: no sccache defect; #2808 was a broken cache mount",
-  "next": "keep; drop after a chain survives a broken local tier",
+  "retired_by": "n/a: #2808 was a broken cache mount, but a later arm64 hang is unexplained",
+  "next": "keep; reduce that hang first",
   "evidence": [
    "docs/upstream-windows-host.md#mozillasccache"
   ]
@@ -290,7 +306,7 @@
    "windows/scripts/modules/WindowsRustToolchain.Common.psm1"
   ],
   "class": "workaround",
-  "importance": "rustup's downloader hangs in small containers",
+  "importance": "rustup's downloader and threaded unpack can hang in small containers",
   "status": {
    "state": "wont-file",
    "refs": [
@@ -310,7 +326,7 @@
   "id": "WH14",
   "group": "windows-host-tools",
   "lane": "windows",
-  "repo": "rust-lang/cargo",
+  "repo": "rust-lang/rust",
   "change": "`cargo-retry.cmd` retries file-lock errors",
   "paths": [
    "windows/scripts/cargo-retry.cmd"
@@ -318,13 +334,19 @@
   "class": "workaround",
   "importance": "a cargo file-lock error fails the step",
   "status": {
-   "state": "wont-file",
-   "refs": []
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "rust-lang/rust#148257",
+     "upstream": "open"
+    }
+   ],
+   "note": "#148257 is a rustc failure surfaced through a build, not proof of a cargo-owned defect; current-Rust A/B is still required"
   },
-  "retired_by": "n/a: local policy, never retires",
-  "next": "keep local",
+  "retired_by": "RUST_VERSION at a release with a verified cargo fix for the reproduced lock failure",
+  "next": "track related #148257; keep the wrapper until a clean current-Rust A/B proves removal or a cargo-owned fix lands",
   "evidence": [
-   "docs/upstream-windows-host.md#host-tools"
+   "docs/upstream-windows-host.md#wh14"
   ]
  },
  {
@@ -332,18 +354,19 @@
   "group": "windows-host-tools",
   "lane": "windows",
   "repo": "NVIDIA CUDA",
-  "change": "the network installer with a component list; stub `nv/target` headers",
+  "change": "CUDA 13.4+ uses the network installer with a pinned component list",
   "paths": [
-   "windows/scripts/host/Install-Cuda.ps1::nv/target.h"
+   "windows/scripts/host/Install-Cuda.ps1::$cudaPkgs"
   ],
   "class": "workaround",
-  "importance": "the full installer exits silently in a container",
+  "importance": "the full installer exits silently in a container (0xE0E00064)",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [],
+   "note": "NVIDIA installer is closed-source; the network fallback is still required at CUDA 13.5.1"
   },
   "retired_by": "n/a: closed source, no public tracker",
-  "next": "keep; make the header stubs throw",
+  "next": "keep local; retest the full installer at each CUDA bump and simplify only after a clean container install",
   "evidence": [
    "docs/upstream-windows-host.md#wh15"
   ]
@@ -352,7 +375,7 @@
   "id": "WH17",
   "group": "windows-host-tools",
   "lane": "windows",
-  "repo": "github/codeql-action",
+  "repo": "github/codeql",
   "change": "SARIF rewritten to apply `paths-ignore`",
   "paths": [
    "windows/scripts/modules/WindowsCodeQL.Common.psm1::Get-CodeScanningPathsIgnore"
@@ -363,13 +386,18 @@
    "state": "wont-file",
    "refs": [
     {
-     "ref": "github/codeql-action#3890",
-     "upstream": "closed"
+     "ref": "github/codeql#8689",
+     "upstream": "open"
+    },
+    {
+     "ref": "github/codeql#5618",
+     "upstream": "open"
     }
-   ]
+   ],
+   "note": "Open related work only; neither ref proves an implemented paths-ignore fix or removal safety. codeql-action#3890 was reporter-closed and is not maintainer confirmation."
   },
-  "retired_by": "n/a: CodeQL ignores `paths-ignore` for traced languages on purpose",
-  "next": "keep local",
+  "retired_by": "n/a: local SARIF filtering policy; no verified upstream replacement for compiled-language `paths-ignore`, and `build-mode:none` is not a proven substitute",
+  "next": "keep local SARIF filtering; track github/codeql#8689 and github/codeql#5618 as open related work; require an effective CodeQL CLI/query-pack pin and clean build+artifact+SARIF/runtime A/B before any removal",
   "evidence": [
    "docs/upstream-windows-host.md#wh17"
   ]
@@ -385,7 +413,7 @@
    "windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag"
   ],
   "class": "policy",
-  "importance": "the NSIS mirror refuses the default agent; wasm-opt guesses features",
+  "importance": "SourceForge answers our helper's browser agent with HTML; wasm-opt rejects features outside its default set",
   "status": {
    "state": "wont-file",
    "refs": []

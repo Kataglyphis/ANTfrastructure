@@ -12,16 +12,15 @@ Describe 'CMake source patchers guard against silent no-ops (backlog #56)' {
 
     function Get-CmakePatcher {
         if (-not (Test-Path $patchRoot)) { return , @() }
-        return , @(Get-ChildItem $patchRoot -Recurse -Filter '*.cmake' -File |
-                Where-Object { $_.Name -ne 'patch-assert.cmake' })
+        return , @(Get-ChildItem $patchRoot -Recurse -Filter '*.cmake' -File)
     }
 
     It 'finds .cmake patchers to check (guards against a dead scanner)' {
         $files = Get-CmakePatcher
-        Assert-True ($files.Count -ge 5) "expected >=5 .cmake patchers under windows/scripts/patches, got $($files.Count)"
+        Assert-True ($files.Count -ge 3) "expected >=3 .cmake patchers under windows/scripts/patches, got $($files.Count)"
     }
 
-    It 'routes every source-rewriting string(REPLACE) through a guarded macro' {
+    It 'allows no bare string(REPLACE), which says nothing when it matches nothing' {
         $offenders = @()
         foreach ($f in (Get-CmakePatcher)) {
             $lines = Get-Content $f.FullName
@@ -35,28 +34,6 @@ Describe 'CMake source patchers guard against silent no-ops (backlog #56)' {
             }
         }
         $detail = ($offenders -join ', ')
-        Assert-Equal 0 $offenders.Count ("unguarded string(REPLACE) in a source patcher — use patch_replace_required / patch_regex_replace_required, or mark it '$exemptMarker' with a reason: $detail")
-    }
-
-    It 'ships the guard macros next to the patchers that include them' {
-        # The Dockerfile COPYs patches/litert-lm/ specifically, so a helper one level up would not be in the image.
-        $helper = Join-Path $patchRoot 'litert-lm\patch-assert.cmake'
-        Assert-True (Test-Path $helper) 'patches/litert-lm/patch-assert.cmake must exist (it is COPY-reachable; a parent-dir helper would not be)'
-        $body = Get-Content $helper -Raw
-        foreach ($m in @('patch_replace_required', 'patch_regex_replace_required')) {
-            Assert-True ($body -match "macro\s*\(\s*$m") "patch-assert.cmake must define macro $m"
-        }
-        # Macros, not functions: they assign to the CALLER's variable.
-        Assert-True ($body -notmatch 'function\s*\(\s*patch_replace_required') 'patch_replace_required must be a macro (functions cannot assign to the caller variable without PARENT_SCOPE)'
-        Assert-True ($body -match 'FATAL_ERROR') 'the guard must FATAL_ERROR on a no-op, not warn'
-    }
-
-    It 'has every including patcher pointing at the co-located helper' {
-        foreach ($f in (Get-CmakePatcher)) {
-            $body = Get-Content $f.FullName -Raw
-            if ($body -notmatch 'patch_(regex_)?replace_required') { continue }
-            Assert-True ($body -match 'include\s*\(\s*"?\$\{CMAKE_CURRENT_LIST_DIR\}/patch-assert\.cmake') `
-                "$($f.Name) uses the guard macros but does not include `${CMAKE_CURRENT_LIST_DIR}/patch-assert.cmake"
-        }
+        Assert-Equal 0 $offenders.Count ("unguarded string(REPLACE) in a source patcher — use a .patch file or Edit-SourceFile -Require, or mark it '$exemptMarker' with a reason: $detail")
     }
 }

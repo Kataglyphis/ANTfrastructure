@@ -41,12 +41,12 @@ function Invoke-LockedFixture {
 }
 
 Describe 'Install-UvLockedProject' {
-    It 'exports with the selected interpreter, installs hashes without dependency resolution and applies the lexer fix' {
+    It 'exports with the selected interpreter, installs hashes without dependency resolution' {
         Invoke-LockedFixture { param($project, $state, $runner)
             Invoke-WithEnv @{ UV_PYTHON = 'incorrect-python' } {
                 Install-UvLockedProject -VenvPython 'C:\venv with spaces\Scripts\python.exe' -ProjectPath $project -CommandRunner $runner
             }
-            Assert-Equal 3 $state.Calls.Count 'export, install and patch'
+            Assert-Equal 2 $state.Calls.Count 'export and install'
             Assert-Equal 'export' $state.Calls[0].Args[0] 'export runs first'
             Assert-True ($state.Calls[0].Args -contains '--locked') 'lock is mandatory'
             Assert-Equal $project $state.Calls[0].Args[2] 'project path stays one argument'
@@ -54,7 +54,6 @@ Describe 'Install-UvLockedProject' {
             Assert-True ($state.Calls[1].Args -contains '--no-deps') 'other packages remain untouched'
             Assert-True ($state.Calls[1].Args -contains '--require-hashes') 'only locked hashes install'
             Assert-Equal $state.Export $state.Calls[1].Args[-1] 'install consumes the exported lock'
-            Assert-Match 'cmakelang-py315\.py$' $state.Calls[2].Args[-1] 'the existing patch runs last'
             Assert-False (Test-Path -LiteralPath $state.Export) 'the temporary export is removed'
         }
     }
@@ -111,19 +110,16 @@ Describe 'Install-UvLockedProject' {
         }
     }
 
-    It 'keeps the copied module, locked project and Python compatibility patch as one usable closure' {
+    It 'keeps the copied module and locked project as one usable closure' {
         Invoke-InTestDir { param($dir)
             $root = Get-RepoRoot
             $modules = Join-Path $dir 'windows/scripts/modules'
             Copy-TestModuleClosure -Seed WindowsUv.Common -Destination $modules
-            $project = Join-Path $dir 'quality/cmake-format'
-            $compat = Join-Path $dir 'linux/scripts/lib/cmakelang-py315.py'
+            $project = Join-Path $dir 'quality/gersemi'
             $null = [IO.Directory]::CreateDirectory($project)
-            $null = [IO.Directory]::CreateDirectory((Split-Path $compat -Parent))
             foreach ($name in @('pyproject.toml', 'uv.lock')) {
-                Copy-Item -LiteralPath (Join-Path $root "quality/cmake-format/$name") -Destination $project -ErrorAction Stop
+                Copy-Item -LiteralPath (Join-Path $root "quality/gersemi/$name") -Destination $project -ErrorAction Stop
             }
-            Copy-Item -LiteralPath (Join-Path $root 'linux/scripts/lib/cmakelang-py315.py') -Destination $compat -ErrorAction Stop
             $moduleLiteral = ConvertTo-TestPwshLiteral -Value (Join-Path $modules 'WindowsUv.Common.psm1')
             $projectLiteral = ConvertTo-TestPwshLiteral -Value $project
             $source = @"
@@ -136,9 +132,6 @@ Install-UvLockedProject -VenvPython 'python.exe' -ProjectPath $projectLiteral -C
             Assert-Equal 0 $control.ExitCode $control.Output
             Remove-Item -LiteralPath (Join-Path $project 'uv.lock')
             Assert-TestPwshFailure -Probe (Invoke-TestPwshProbe -Source $source) -Pattern 'uv.lock' -Reason 'missing lock must fail'
-            Copy-Item -LiteralPath (Join-Path $root 'quality/cmake-format/uv.lock') -Destination $project -ErrorAction Stop
-            Remove-Item -LiteralPath $compat
-            Assert-TestPwshFailure -Probe (Invoke-TestPwshProbe -Source $source) -Pattern '(?s)cmakelang-py315.py.*missing' -Reason 'missing patch must fail'
         }
     }
 }

@@ -259,18 +259,13 @@ _vulkan_pkgconfig_restore() {
   [ -n "$3" ] && export PKG_CONFIG_ALLOW_CROSS="$3" || unset PKG_CONFIG_ALLOW_CROSS
 }
 
+# --skip-deps: install_vulkan_prereqs installs what ./vulkansdk's install_deps names.
 _vulkan_run_vulkansdk() {
-  # ./vulkansdk runs a bare sudo'd `apt-get install` that aborts at the prompt without global assume-yes.
-  ${SUDO:-} tee /etc/apt/apt.conf.d/90assume-yes >/dev/null <<'EOF'
-APT::Get::Assume-Yes "true";
-EOF
-  export DEBIAN_FRONTEND=noninteractive
-
   # ./vulkansdk builds host tools, so it must not see the cross compilers.
   local _saved_cc="${CC:-}" _saved_cxx="${CXX:-}"
   local _saved_cmake_cc="${CMAKE_C_COMPILER:-}" _saved_cmake_cxx="${CMAKE_CXX_COMPILER:-}"
   unset CMAKE_C_COMPILER CMAKE_CXX_COMPILER
-  # By name: CMake pairs /usr/bin/cc with /usr/bin/c++, the distro's compiler once apt unpacks g++ again.
+  # By name: CMake pairs /usr/bin/cc with /usr/bin/c++, which can be the distro's compiler.
   CC="$(command -v gcc)" CXX="$(command -v g++)"
   export CC CXX
 
@@ -280,10 +275,10 @@ EOF
 
   # --preserve-env only with sudo: with SUDO empty the shell runs the flag as the command (exit 127).
   if [ -n "${SUDO:-}" ]; then
-    ${SUDO} --preserve-env=PATH,CC,CXX,CMAKE_C_COMPILER_LAUNCHER,CMAKE_CXX_COMPILER_LAUNCHER,SCCACHE_SERVER_UDS,SCCACHE_DIR,LD_LIBRARY_PATH,LIBRARY_PATH,PKG_CONFIG_PATH,PKG_CONFIG_LIBDIR,PKG_CONFIG_ALLOW_CROSS,PKG_CONFIG_SYSROOT_DIR,CMAKE_PREFIX_PATH,CMAKE_INCLUDE_PATH,CPATH,C_INCLUDE_PATH,CPLUS_INCLUDE_PATH,DEBIAN_FRONTEND \
-      ./vulkansdk -j "$JOBS" "$@"
+    ${SUDO} --preserve-env=PATH,CC,CXX,CMAKE_C_COMPILER_LAUNCHER,CMAKE_CXX_COMPILER_LAUNCHER,SCCACHE_SERVER_UDS,SCCACHE_DIR,LD_LIBRARY_PATH,LIBRARY_PATH,PKG_CONFIG_PATH,PKG_CONFIG_LIBDIR,PKG_CONFIG_ALLOW_CROSS,PKG_CONFIG_SYSROOT_DIR,CMAKE_PREFIX_PATH,CMAKE_INCLUDE_PATH,CPATH,C_INCLUDE_PATH,CPLUS_INCLUDE_PATH \
+      ./vulkansdk --skip-deps -j "$JOBS" "$@"
   else
-    ./vulkansdk -j "$JOBS" "$@"
+    ./vulkansdk --skip-deps -j "$JOBS" "$@"
   fi
   _vulkan_pkgconfig_restore "${_saved_pc_libdir}" "${_saved_pc_sysroot}" "${_saved_pc_cross}"
   export CC="${_saved_cc}" CXX="${_saved_cxx}"

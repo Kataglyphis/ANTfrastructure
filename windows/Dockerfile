@@ -24,8 +24,8 @@ ENV ORT_LIB_LOCATION=$ONNX_ROOT\lib `
     ORT_DYLIB_PATH=$ONNX_ROOT\bin\onnxruntime.dll
 
 # Server Core has no Vulkan loader; rocm already installed one and the zip is x64 only, so both skip.
-ARG VULKAN_RT_WINDOWS_VERSION=1.4.363.0
-ARG VULKAN_RT_WINDOWS_ZIP_SHA256=a25a927aa8b9f0371048f1861cf88ac3b9bc9b1fb332c42d897c8ab32695769a
+ARG VULKAN_RT_WINDOWS_VERSION=1.4.370.0
+ARG VULKAN_RT_WINDOWS_ZIP_SHA256=c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f
 COPY windows\scripts\host\Install-VulkanLoader.ps1 C:\temp\scripts\
 RUN --mount=type=bind,source=windows/scripts/modules/WindowsContainerImage.Common.psm1,target=C:\temp\scripts\modules\WindowsContainerImage.Common.psm1 `
     if ($env:WINDOWS_TARGET_ARCH -eq 'amd64' -and -not $env:VULKAN_LOADER_DIR) { & 'C:\temp\scripts\Install-VulkanLoader.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\vulkan-loader' -SystemDir '' }
@@ -83,7 +83,7 @@ HEALTHCHECK --interval=5m --timeout=15s --start-period=60s --retries=3 `
 
 # One LABEL serves both lanes, so the description must be true on arm64 too.
 LABEL org.opencontainers.image.title="kataglyphis_beschleuniger" `
-      org.opencontainers.image.description="Windows developer image with ONNX Runtime, OpenCV, GStreamer, FFmpeg, LiteRT and the TVM/IREE runtimes on both lanes; TVM/IREE compilers and LiteRT-LM on amd64 only (named ABSENT inside the arm64 bundle -- see docs/windows-cross-builds.md)" `
+      org.opencontainers.image.description="Windows developer image with ONNX Runtime, OpenCV, GStreamer, FFmpeg, LiteRT, LiteRT-LM and the TVM/IREE runtimes on both lanes; TVM/IREE compilers on amd64 only (named ABSENT inside the arm64 bundle -- see docs/windows-cross-builds.md)" `
       org.opencontainers.image.version="latest" `
       org.opencontainers.image.revision="${VCS_REF}" `
       org.opencontainers.image.created="${BUILD_DATE}" `

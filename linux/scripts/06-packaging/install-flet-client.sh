@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls only: docs/consumer-image-contract.md#flets-desktop-and-web-client
+# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls and ANThology's: docs/consumer-image-contract.md#flets-desktop-and-web-client
 
 FC_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The image passes /opt/scripts/core; a checkout finds it beside this directory.
@@ -20,14 +20,30 @@ fc_lock() {
   esac
 }
 
-# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls.
+# <work>: ANThology, whose packages/anthology_flet is the client's one extension: an app's own checkout, else the pinned commit.
+fc_anthology() {
+  local work="$1"
+  if [ -n "${FC_ANTHOLOGY_TREE}" ]; then
+    mkdir -p "${work}/ANThology"
+    tar -C "${FC_ANTHOLOGY_TREE}" --exclude=./.git --exclude=./third_party --exclude=.dart_tool --exclude=./build -cf - . | tar -xf - -C "${work}/ANThology"
+    return
+  fi
+  download_verified_cached "https://github.com/Kataglyphis/ANThology/archive/${ANTHOLOGY_COMMIT}.tar.gz" \
+    "${ANTHOLOGY_SOURCE_SHA256}" "${work}/anthology.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}"
+  mkdir -p "${work}/ANThology"
+  tar -xzf "${work}/anthology.tar.gz" -C "${work}/ANThology" --strip-components=1
+  rm -f "${work}/anthology.tar.gz"
+}
+
+# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls and ANThology's, an app's under its own name and icon.
 fc_source() {
   local work="$1" top="flet-${FLET_BUILD_VERSION}"
   download_verified_cached "https://github.com/flet-dev/flet/archive/refs/tags/v${FLET_BUILD_VERSION}.tar.gz" \
     "${FLET_CLIENT_SOURCE_SHA256}" "${work}/flet.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}"
   tar -xzf "${work}/flet.tar.gz" -C "${work}" --strip-components=1 "${top}/client" "${top}/packages" "${top}/LICENSE"
   rm -f "${work}/flet.tar.gz"
-  python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client"
+  fc_anthology "${work}"
+  python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client" ${FC_APP_CONFIG:+--app "${FC_APP_CONFIG}"}
 }
 
 # <work> <args...>: flutter in the trimmed client.
@@ -68,26 +84,38 @@ fc_record_licenses() {
   } > "${lic}/notices.tsv"
 }
 
-# <work> <arch>: both clients built and installed, the desktop one checked against the image arch.
+# <work> <arch>: the committed lock carries every hosted package's sha256, and pub refuses a download that differs.
+fc_pub_get() {
+  local work="$1" lock
+  lock="$(fc_lock "$2")"
+  cp "${lock}" "${work}/client/pubspec.lock"
+  if [ -z "${FC_ANTHOLOGY_TREE}" ]; then
+    fc_flutter "${work}" pub get --enforce-lockfile
+    return
+  fi
+  # An app's ANThology may have a version the lock does not name, which --enforce-lockfile refuses.
+  fc_flutter "${work}" pub get
+  python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client" --lock "${lock}"
+}
+
+# <work> <arch>: the clients built and installed, the desktop one checked against the image arch; an app takes the desktop one alone.
 fc_build() {
   local work="$1" arch="$2" bundle version
-  # The committed lock carries every hosted package's sha256; pub refuses a download that differs.
-  cp "$(fc_lock "${arch}")" "${work}/client/pubspec.lock"
-  fc_flutter "${work}" pub get --enforce-lockfile
+  fc_pub_get "${work}" "${arch}"
   version="$(fc_flutter_version "${arch}")" || return 1
   fc_flutter "${work}" build linux --release
-  fc_flutter "${work}" build web --wasm --release
+  [ -n "${FC_ANTHOLOGY_TREE}" ] || fc_flutter "${work}" build web --wasm --release
   bundle="$(find "${work}/client/build/linux" -path '*/release/bundle' -type d | head -1)"
   [ -n "${bundle}" ] && [ -x "${bundle}/flet" ] || { echo "ERROR: flutter build linux left no bundle/flet" >&2; return 1; }
-  fc_require_file "${work}/client/build/web/main.dart.wasm" "flutter build web left no main.dart.wasm" || return 1
+  [ -n "${FC_ANTHOLOGY_TREE}" ] || fc_require_file "${work}/client/build/web/main.dart.wasm" "flutter build web left no main.dart.wasm" || return 1
   assert_elf_arch "${bundle}/flet" "${arch}"
   rm -rf "${FLET_CLIENT_DIR:?}"
   mkdir -p "${FLET_CLIENT_DIR}"
   cp -a "${bundle}" "${FLET_CLIENT_DIR}/linux"
   fc_record_licenses "${work}" "${FLET_CLIENT_DIR}/linux"
-  cp -a "${work}/client/build/web" "${FLET_CLIENT_DIR}/web"
+  [ -n "${FC_ANTHOLOGY_TREE}" ] || cp -a "${work}/client/build/web" "${FLET_CLIENT_DIR}/web"
   cp "${work}/client/pubspec.lock" "${FLET_CLIENT_DIR}/pubspec.lock"
-  printf 'flet=%s flutter=%s extensions=none\n' "${FLET_BUILD_VERSION}" "${version}" > "${FLET_CLIENT_DIR}/BUILD"
+  printf 'flet=%s flutter=%s extensions=anthology_flet@%s\n' "${FLET_BUILD_VERSION}" "${version}" "${ANTHOLOGY_COMMIT:0:12}" > "${FLET_CLIENT_DIR}/BUILD"
 }
 
 # <arch>: the engine archive's frontend server is the Dart SDK's own; Google's arm64 archive holds the x86-64 one. docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file
@@ -120,13 +148,27 @@ fc_load() {
   # shellcheck source=/dev/null
   source "${TR_CORE_DIR}/load-versions-env.sh"
   load_versions_env "${VERSIONS_ENV}"
-  : "${FLET_BUILD_VERSION:?}" "${FLET_CLIENT_SOURCE_SHA256:?}"
+  : "${FLET_BUILD_VERSION:?}" "${FLET_CLIENT_SOURCE_SHA256:?}" "${ANTHOLOGY_COMMIT:?}" "${ANTHOLOGY_SOURCE_SHA256:?}"
+}
+
+# <ANThology checkout>: the commit the stamp names; the checkout belongs to another user in CI's container.
+fc_tree_commit() {
+  [ -f "$1/packages/anthology_flet/pubspec.yaml" ] || { echo "ERROR: no packages/anthology_flet in $1; is ANThology checked out there?" >&2; return 1; }
+  git -c safe.directory='*' -C "$1" rev-parse --verify HEAD
 }
 
 main() {
   local arch work
+  FC_ANTHOLOGY_TREE=""
+  FC_APP_CONFIG=""
   fc_load
   arch="${FC_ARCH:-$(dpkg --print-architecture)}"
+  if [ "${1:-}" = app ]; then
+    FLET_CLIENT_DIR="${2:?app needs an output directory}"
+    FC_ANTHOLOGY_TREE="${3:?app needs an ANThology checkout}"
+    FC_APP_CONFIG="${4:?app needs its app.json}"
+    ANTHOLOGY_COMMIT="$(fc_tree_commit "${FC_ANTHOLOGY_TREE}")"
+  fi
   if [ "${1:-}" = relock ]; then
     fc_relock "${2:?relock needs an output path}" "${arch}"
     return 0
@@ -135,6 +177,10 @@ main() {
   fc_source "${work}"
   fc_build "${work}" "${arch}"
   rm -rf "${work:?}"
+  if [ -n "${FC_ANTHOLOGY_TREE}" ]; then
+    echo "OK: Flet client $(cat "${FLET_CLIENT_DIR}/BUILD") on ${arch} for one app"
+    return 0
+  fi
   fc_own_arch_frontend_server "${arch}"
   # flutter fetched the Linux and web engine artifacts as root into the tree uid 1001 must own.
   find "${FLUTTER_ROOT}" ! -user "${RUNTIME_UID}" -exec chown -h "${RUNTIME_UID}:${RUNTIME_UID}" {} +

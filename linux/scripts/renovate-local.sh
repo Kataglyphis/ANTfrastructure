@@ -362,7 +362,9 @@ write_global_config() {
   local -a off=()
   # Not ${x//,/ }: that also splits on spaces inside a value.
   IFS=',' read -r -a off <<<"${MGR_DEFAULT_OFF}"
-  printf '{' > "${GLOBAL_CFG}"
+  # Renovate refuses to clone submodules on platform=local, and the shared preset asks for it.
+  printf '{"force":{"cloneSubmodules":false}' > "${GLOBAL_CFG}"
+  sep=,
   for mgr in ${off[@]+"${off[@]}"}; do
     [ -n "${mgr}" ] || continue
     printf '%s"%s":{"enabled":true}' "${sep}" "${mgr}" >> "${GLOBAL_CFG}"

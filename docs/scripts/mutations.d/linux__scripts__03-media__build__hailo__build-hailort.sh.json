@@ -70,5 +70,13 @@
   "replace": "hailort-*.whl 2>/dev/null | head -1)\"",
   "test": "bash linux/scripts/tests/test-hailo-build.sh",
   "why": "an unguarded ls | head under pipefail turns 'no wheel' into errexit's silent rc 2 (shell-safety class 2)"
+ },
+ {
+  "id": "hailo.pyhailort-backend-pinned",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "\"pybind11==${PY_PYBIND11_LT3_VERSION}\"",
+  "replace": "\"pybind11>=2.13.6,<3\"",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "pybind11's headers compile into the module that ships, so a floating version changes the image without a reviewed pin."
  }
 ]

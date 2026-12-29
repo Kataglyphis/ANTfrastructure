@@ -6,5 +6,13 @@
   "replace": "download_verified_file \"$url\" \"${VULKAN_SDK_SHA256}\" \"$tarball\"",
   "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
   "why": "a failed verification must not install an older archive left at the download path"
+ },
+ {
+  "id": "vulkan.prereqs-cover-skip-deps",
+  "target": "linux/scripts/02-toolchain/vulkan-install.sh",
+  "find": " qt6-wayland-dev\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "with --skip-deps nothing else installs a package ./vulkansdk needs"
  }
 ]

@@ -110,5 +110,13 @@
   "replace": "  true || err \"--approve",
   "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
   "why": "an approval in a run without the sweep would be dropped silently"
+ },
+ {
+  "id": "renovate.local-run-clones-no-submodule",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  printf '{\"force\":{\"cloneSubmodules\":false}' > \"${GLOBAL_CFG}\"\n  sep=,",
+  "replace": "  printf '{' > \"${GLOBAL_CFG}\"",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "every local dependency report ends with 'Cannot sync git when platform=local'"
  }
 ]

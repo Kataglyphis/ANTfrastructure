@@ -81,7 +81,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-CMake-9859bdff",
       "name": "CMake",
-      "versionInfo": "4.5.1",
+      "versionInfo": "4.5.2",
       "downloadLocation": "https://cmake.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -94,7 +94,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Node.js-2c735d35",
       "name": "Node.js",
-      "versionInfo": "26.14.0",
+      "versionInfo": "26.15.1",
       "downloadLocation": "https://nodejs.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -107,7 +107,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-uv-758d77ac",
       "name": "uv",
-      "versionInfo": "0.13.13",
+      "versionInfo": "0.14.0",
       "downloadLocation": "https://github.com/astral-sh/uv",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -120,7 +120,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Vulkan-SDK-8a2ee2bf",
       "name": "Vulkan SDK",
-      "versionInfo": "1.4.363.1",
+      "versionInfo": "1.4.370.0",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -146,7 +146,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-LLVM-Clang-c755ff77",
       "name": "LLVM / Clang",
-      "versionInfo": "23.1.7",
+      "versionInfo": "23.1.8",
       "downloadLocation": "https://llvm.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -159,7 +159,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Python-5a7bc9ea",
       "name": "Python",
-      "versionInfo": "3.15.2",
+      "versionInfo": "3.15.3",
       "downloadLocation": "https://python.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -198,7 +198,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-53539972",
       "name": "ONNX Runtime",
-      "versionInfo": "v1.31.1",
+      "versionInfo": "v1.32.0",
       "downloadLocation": "https://github.com/microsoft/onnxruntime",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -206,7 +206,7 @@
       "licenseConcluded": "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime at v1.31.1"
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime at v1.32.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-oneDNN-libdnnl.so.3-beside-the-DNNL-EP-amd64-4ec318c8",
@@ -237,7 +237,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-GenAI-e3739e26",
       "name": "ONNX Runtime GenAI",
-      "versionInfo": "v0.19.0",
+      "versionInfo": "v0.20.0",
       "downloadLocation": "https://github.com/microsoft/onnxruntime-genai",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -245,7 +245,7 @@
       "licenseConcluded": "MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime-genai at v0.19.0"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime-genai at v0.20.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-LiteRT-TensorFlow-Lite-2f6ea741",
@@ -263,7 +263,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-t-fbe93356",
       "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
-      "versionInfo": "2.52.1.261105",
+      "versionInfo": "2.53.0.261127",
       "downloadLocation": "https://softwarecenter.qualcomm.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -276,7 +276,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Qualcomm-QNN-libonnx-5958d67f",
       "name": "ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64)",
-      "versionInfo": "2.7.0",
+      "versionInfo": "2.9.0",
       "downloadLocation": "https://github.com/onnxruntime/onnxruntime-qnn",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -289,7 +289,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-libo-5c1b8101",
       "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes)",
-      "versionInfo": "6403f3cefe22c78313df90eca6b01fde54afa1ed",
+      "versionInfo": "8b41c41d6d40fbfff475048c787aa98820237f2a",
       "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -302,7 +302,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OpenVINO-opt-openvino-built-from-source-with-th-84f50452",
       "name": "OpenVINO (/opt/openvino, built from source with the CPU, GPU and NPU plugins; amd64)",
-      "versionInfo": "2026.5.0",
+      "versionInfo": "2026.5.1",
       "downloadLocation": "https://github.com/openvinotoolkit/openvino",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -354,7 +354,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl--c196f3f9",
       "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Linux amd64)",
-      "versionInfo": "2.17.0",
+      "versionInfo": "2.18.0",
       "downloadLocation": "https://github.com/intel/libvpl",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -588,7 +588,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-IREE-1a4ca4e3",
       "name": "IREE",
-      "versionInfo": "v3.14.0",
+      "versionInfo": "v3.15.0",
       "downloadLocation": "https://github.com/iree-org/iree",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -601,7 +601,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-PyAV-8d5bf336",
       "name": "PyAV",
-      "versionInfo": "19.0.2",
+      "versionInfo": "19.1.0",
       "downloadLocation": "https://github.com/PyAV-Org/PyAV",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -692,7 +692,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-CUDA-Toolkit-9221b61d",
       "name": "CUDA Toolkit",
-      "versionInfo": "13.5.0",
+      "versionInfo": "13.5.1",
       "downloadLocation": "https://developer.nvidia.com/cuda-toolkit",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -731,7 +731,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-DeepStream-runtime-NVIDIA-s-prebuilt-deepstream-36710752",
       "name": "DeepStream runtime (NVIDIA's prebuilt deepstream-binaries-x86 .deb: nvvideoconvert, nvv4l2decoder, the tiler, libnvbufsurface and the nvds libraries)",
-      "versionInfo": "9.1.0",
+      "versionInfo": "9.2.0",
       "downloadLocation": "https://github.com/NVIDIA/DeepStream/releases/tag/v9.1.0",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -744,7 +744,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-DeepStream-sources-gst-plugins-gst-utils-utils--4d025ded",
       "name": "DeepStream sources (gst-plugins, gst-utils, utils; built against /opt/gstreamer)",
-      "versionInfo": "9.1.0",
+      "versionInfo": "9.2.0",
       "downloadLocation": "https://github.com/NVIDIA/DeepStream",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -950,6 +950,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink | Corresponding source required. Upstream: https://github.com/hailo-ai/hailort at 5.5.0"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-pybind11-2.x-headers-compiled-into-pyhailort-d90fefc0",
+      "name": "pybind11 2.x (headers compiled into pyhailort)",
+      "versionInfo": "2.13.6",
+      "downloadLocation": "https://github.com/pybind/pybind11",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "licenseConcluded": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Optional Accelerator — Hailo (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-protobuf-HailoRT-build-external-abf77797",
       "name": "protobuf (HailoRT build external)",
       "versionInfo": "21.12",
@@ -1017,7 +1030,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-PyTorch-dd6999e0",
       "name": "PyTorch",
-      "versionInfo": "v2.15.0",
+      "versionInfo": "v2.16.0",
       "downloadLocation": "https://pytorch.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1043,7 +1056,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flutter-SDK-36007425",
       "name": "Flutter SDK",
-      "versionInfo": "3.50.2",
+      "versionInfo": "3.50.4",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1069,7 +1082,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-flet-cli-flet-build-amd64-b3482b1f",
       "name": "flet-cli (`flet-build`, amd64)",
-      "versionInfo": "1.1.4",
+      "versionInfo": "1.2.0",
       "downloadLocation": "https://github.com/flet-dev/flet",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1082,12 +1095,12 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-desktop-and-web-client-built-from-client-12def77d",
       "name": "Flet desktop and web client (built from client/)",
-      "versionInfo": "1.1.4",
+      "versionInfo": "1.2.0",
       "downloadLocation": "https://pub.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
-      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
-      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0",
+      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0 AND OFL-1.1",
+      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause AND MIT AND BSD-2-Clause AND MPL-2.0 AND OFL-1.1",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Frameworks (Dockerfile.torch)",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://pub.dev/"
@@ -1108,7 +1121,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Flet-s-CPython-for-Android-amd64-image-e5083bab",
       "name": "Flet's CPython for Android (amd64 image)",
-      "versionInfo": "3.14.10",
+      "versionInfo": "3.14.11",
       "downloadLocation": "https://github.com/flet-dev/python-build",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1186,7 +1199,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-dart-bridge-for-Android-amd64-image-b105a1d2",
       "name": "dart-bridge for Android (amd64 image)",
-      "versionInfo": "1.11.0",
+      "versionInfo": "1.12.0",
       "downloadLocation": "https://github.com/flet-dev/dart-bridge",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1199,7 +1212,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-python-build-standalone-CPython-flet-build-s-ho-3eb7e6b5",
       "name": "python-build-standalone CPython (flet-build's host Python, amd64)",
-      "versionInfo": "20261026",
+      "versionInfo": "20261215",
       "downloadLocation": "https://github.com/astral-sh/python-build-standalone",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1212,7 +1225,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Chrome-for-Testing-amd64-arm64-cbacc559",
       "name": "Chrome for Testing (amd64, arm64)",
-      "versionInfo": "158.0.8127.107",
+      "versionInfo": "159.0.8154.112",
       "downloadLocation": "https://googlechromelabs.github.io/chrome-for-testing/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1225,7 +1238,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-chromedriver-amd64-arm64-25d99c2d",
       "name": "chromedriver (amd64, arm64)",
-      "versionInfo": "158.0.8127.107",
+      "versionInfo": "159.0.8154.112",
       "downloadLocation": "https://googlechromelabs.github.io/chrome-for-testing/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1264,7 +1277,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Slang-slangc-riscv64-built-from-source-1f468d8b",
       "name": "Slang (`slangc`; riscv64 built from source)",
-      "versionInfo": "2026.23.1",
+      "versionInfo": "2026.24.2",
       "downloadLocation": "https://github.com/shader-slang/slang",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1303,7 +1316,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-espflash-opt-esp32-bin-amd64-arm64-9b0f6136",
       "name": "espflash (`/opt/esp32/bin`, amd64, arm64)",
-      "versionInfo": "v4.6.0",
+      "versionInfo": "v4.7.0",
       "downloadLocation": "https://github.com/esp-rs/espflash",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1355,7 +1368,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-cargo-expand-4c0de437",
       "name": "cargo-expand",
-      "versionInfo": "1.0.129",
+      "versionInfo": "1.0.131",
       "downloadLocation": "https://github.com/dtolnay/cargo-expand",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1485,7 +1498,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Playwright-for-Python-opt-venv-amd64-arm64-5a1e8e35",
       "name": "Playwright for Python (`/opt/venv`, amd64, arm64)",
-      "versionInfo": "1.65.3",
+      "versionInfo": "1.66.1",
       "downloadLocation": "https://github.com/microsoft/playwright-python",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1498,7 +1511,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Playwright-s-Firefox-build-opt-ms-playwright-am-039dae27",
       "name": "Playwright's Firefox build (`/opt/ms-playwright`, amd64, arm64)",
-      "versionInfo": "1572",
+      "versionInfo": "1589",
       "downloadLocation": "https://github.com/microsoft/playwright",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1506,12 +1519,12 @@
       "licenseConcluded": "MPL-2.0",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/playwright at 1.65.3"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/playwright at 1.66.1"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-GenieX-CLI-Linux-arm64-CPU-build-75766066",
       "name": "GenieX CLI (Linux arm64 CPU build)",
-      "versionInfo": "0.12.2",
+      "versionInfo": "0.14.0",
       "downloadLocation": "https://github.com/qualcomm/GenieX",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1524,7 +1537,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Ollama-229f7e80",
       "name": "Ollama",
-      "versionInfo": "0.40.21",
+      "versionInfo": "0.40.26",
       "downloadLocation": "https://github.com/ollama/ollama",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1537,7 +1550,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-dartdoc-on-demand-API-documentation-tool-453237c0",
       "name": "dartdoc (on-demand API documentation tool)",
-      "versionInfo": "9.0.11",
+      "versionInfo": "10.0.0",
       "downloadLocation": "https://github.com/dart-lang/dartdoc",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1693,7 +1706,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Python-source-built-ClangCL-cf357141",
       "name": "Python (source-built, ClangCL)",
-      "versionInfo": "3.15.2",
+      "versionInfo": "3.15.3",
       "downloadLocation": "https://python.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1719,7 +1732,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-CMake-5d133173",
       "name": "CMake",
-      "versionInfo": "4.5.1",
+      "versionInfo": "4.5.2",
       "downloadLocation": "https://cmake.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1732,7 +1745,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-adb42f39",
       "name": "Vulkan SDK",
-      "versionInfo": "1.4.363.1",
+      "versionInfo": "1.4.370.0",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1771,7 +1784,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Flutter-SDK-0ac793ed",
       "name": "Flutter SDK",
-      "versionInfo": "3.50.2",
+      "versionInfo": "3.50.4",
       "downloadLocation": "https://flutter.dev/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1784,7 +1797,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-CUDA-9080d584",
       "name": "CUDA",
-      "versionInfo": "13.5.0",
+      "versionInfo": "13.5.1",
       "downloadLocation": "https://developer.nvidia.com/cuda-toolkit",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1823,7 +1836,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-ONNX-Runtime-plugin-EP-for-NVIDIA-TensorRT-onn-3b84cebe",
       "name": "ONNX Runtime plugin EP for NVIDIA TensorRT (onnxruntime_ep_tensorrt.dll, C:\\runtime\\lib\\onnxruntime-ep-tensorrt; nvidia variant, amd64)",
-      "versionInfo": "6403f3cefe22c78313df90eca6b01fde54afa1ed",
+      "versionInfo": "8b41c41d6d40fbfff475048c787aa98820237f2a",
       "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-tensorrt",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1901,7 +1914,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Khronos-Vulkan-loader-LunarG-VulkanRT-Componen-c2f065fc",
       "name": "Khronos Vulkan loader (LunarG VulkanRT Components: vulkan-1.dll in System32 on the rocm variant; the pinned copy and its licence in C:\\vulkan-loader, on PATH in the default and nvidia images; the arm64 bundle's copy and licence in C:\\runtime\\lavapipe)",
-      "versionInfo": "1.4.363.0",
+      "versionInfo": "1.4.370.0",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1914,7 +1927,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Mesa-lavapipe-the-CPU-Vulkan-ICD-lvp-icd.x86-6-b4888d1b",
       "name": "Mesa lavapipe (the CPU Vulkan ICD: lvp_icd.x86_64/aarch64.json + vulkan_lvp.dll in C:\\runtime\\lavapipe; mmozeiko/build-mesa, SHA256-pinned)",
-      "versionInfo": "26.3.1",
+      "versionInfo": "26.3.3",
       "downloadLocation": "https://github.com/mmozeiko/build-mesa",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1961,17 +1974,30 @@
       "licenseConcluded": "LGPL-2.0-or-later AND LGPL-2.1-or-later AND LGPL-2.1-only AND LGPL-2.0-only AND BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC AND Apache-2.0 AND LicenseRef-Ooura-Bessel",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink, state-changes, notice-file | Corresponding source required. Upstream: https://gitlab.freedesktop.org/gstreamer/gstreamer at 1.29.2 | Patched in this repository: windows/scripts/patches/gstreamer/001-ges-commit-rename.patch | MODIFIED before redistribution: The Windows build patches a GES symbol rename, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, allow-relink, state-changes, notice-file | Corresponding source required. Upstream: https://gitlab.freedesktop.org/gstreamer/gstreamer at 1.29.2 | Patched in this repository: windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch | MODIFIED before redistribution: The Windows build fixes onnxinference's model path, and carries upstream GStreamer commit 17d22abe89 in gst-plugins-bad's ext/dtls/gstdtlsconnection.c (an empty BIO read signals retry, not EOF) until GSTREAMER_VERSION moves past 1.29.2."
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-libvpx-GStreamer-meson-port-a83b1423",
       "name": "libvpx (GStreamer meson port)",
-      "versionInfo": "1.15.2",
+      "versionInfo": "1.16.0",
       "downloadLocation": "https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "BSD-3-Clause AND ISC",
       "licenseConcluded": "BSD-3-Clause AND ISC",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Windows-Image-SVT-JPEG-XS-GStreamer-svtjpegxs-plugin-amd64-b59f957a",
+      "name": "SVT-JPEG-XS (GStreamer svtjpegxs plugin, amd64)",
+      "versionInfo": "0.9.0, per GStreamer's wrap file",
+      "downloadLocation": "https://github.com/OpenVisualCloud/SVT-JPEG-XS",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "BSD-2-Clause-Patent",
+      "licenseConcluded": "BSD-2-Clause-Patent",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
       "licenseComments": "Obligations: keep-notice, include-text"
@@ -2018,7 +2044,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-ONNX-Runtime-bf008cdb",
       "name": "ONNX Runtime",
-      "versionInfo": "v1.31.1",
+      "versionInfo": "v1.32.0",
       "downloadLocation": "https://github.com/microsoft/onnxruntime",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2026,7 +2052,7 @@
       "licenseConcluded": "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime at v1.31.1"
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime at v1.32.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-XNNPACK-pthreadpool-FP16-FXdiv-static-in-onnxr-426e939a",
@@ -2070,7 +2096,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-ONNX-Runtime-GenAI-d82447c7",
       "name": "ONNX Runtime GenAI",
-      "versionInfo": "v0.19.0",
+      "versionInfo": "v0.20.0",
       "downloadLocation": "https://github.com/microsoft/onnxruntime-genai",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2078,7 +2104,7 @@
       "licenseConcluded": "MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime-genai at v0.19.0"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/microsoft/onnxruntime-genai at v0.20.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-OpenCV-55c3e88e",
@@ -2122,21 +2148,8 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-LM-52b13bdc",
       "name": "LiteRT-LM",
-      "versionInfo": "0.20.1",
+      "versionInfo": "0.21.0",
       "downloadLocation": "https://github.com/google-ai-edge/LiteRT-LM",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "Apache-2.0",
-      "licenseConcluded": "Apache-2.0",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / Media Layer",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-Windows-Image-Highway-LiteRT-LM-s-SIMD-library-the-Windows-b-a01079e6",
-      "name": "Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE)",
-      "versionInfo": "1.4.0",
-      "downloadLocation": "https://github.com/google/highway",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -2174,7 +2187,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Intel-libvpl-dispatcher-FFmpeg---enable-libvpl-fb018016",
       "name": "Intel libvpl dispatcher (FFmpeg --enable-libvpl, static; Windows amd64)",
-      "versionInfo": "2.17.0",
+      "versionInfo": "2.18.0",
       "downloadLocation": "https://github.com/intel/libvpl",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2187,7 +2200,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f",
       "name": "Vulkan SDK headers + glslc (FFmpeg --enable-vulkan; rocm variant only)",
-      "versionInfo": "1.4.363.1",
+      "versionInfo": "1.4.370.0",
       "downloadLocation": "https://vulkan.lunarg.com/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2198,48 +2211,9 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-buil-bdcaced8",
-      "name": "LiteRT-LM WebGPU accelerator + TopK sampler (built from source: ML Drift @1b18771f + LiteRT v2.4.1, linked into litert_lm_main.exe on every amd64 variant; rocm also ships libLiteRtWebGpuAccelerator.dll, libLiteRtTopKWebGpuSampler.dll and libLiteRt.dll)",
-      "versionInfo": "0.20.1",
-      "downloadLocation": "https://github.com/google-ai-edge/ml-drift",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "Apache-2.0 AND BSD-3-Clause",
-      "licenseConcluded": "Apache-2.0 AND BSD-3-Clause",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-on-every--92a77ece",
-      "name": "Dawn WebGPU (prebuilt webgpu_dawn.dll, on every amd64 variant)",
-      "versionInfo": "as prebuilt in LiteRT-LM (sha256-pinned)",
-      "downloadLocation": "https://dawn.googlesource.com/dawn",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "BSD-3-Clause AND Apache-2.0",
-      "licenseConcluded": "BSD-3-Clause AND Apache-2.0",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-152912d6",
-      "name": "DirectX Shader Compiler (dxcompiler.dll, dxil.dll; rocm variant only)",
-      "versionInfo": "per LiteRT-LM WORKSPACE (sha256-pinned)",
-      "downloadLocation": "https://github.com/microsoft/DirectXShaderCompiler",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "NCSA AND LicenseRef-Proprietary-EULA",
-      "licenseConcluded": "NCSA AND LicenseRef-Proprietary-EULA",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Windows Image / LiteRT-LM GPU Backend",
-      "licenseComments": "Obligations: keep-notice, include-text, eula-review"
-    },
-    {
       "SPDXID": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-Tint-statically-linked-into-the-ch-eb2d4171",
       "name": "Dawn WebGPU + Tint (statically linked into the chain onnxruntime.dll and onnxruntime_pybind11_state.pyd: C:\\runtime\\lib\\onnxruntime-source and every chain onnxruntime wheel)",
-      "versionInfo": "v20260916.214021",
+      "versionInfo": "v20261013.193955",
       "downloadLocation": "https://github.com/google/dawn",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2265,7 +2239,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-HIP-ggml-hip.dll-built-from-the-pinn-eeb95eb7",
       "name": "llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip)",
-      "versionInfo": "13043",
+      "versionInfo": "13722",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2278,7 +2252,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-official-prebuilt-Windows-Vulkan-rel-968cbee2",
       "name": "llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools)",
-      "versionInfo": "13043",
+      "versionInfo": "13722",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2525,7 +2499,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-sccache-Windows-lane-16ab13cf",
       "name": "sccache (Windows lane)",
-      "versionInfo": "0.21.0",
+      "versionInfo": "0.23.0",
       "downloadLocation": "https://github.com/mozilla/sccache",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2577,7 +2551,7 @@
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-Pandoc-127df2cb",
       "name": "Pandoc",
-      "versionInfo": "3.14",
+      "versionInfo": "3.15",
       "downloadLocation": "https://github.com/jgm/pandoc",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2585,7 +2559,7 @@
       "licenseConcluded": "GPL-2.0-or-later",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Documentation Image / Document Toolchain (third_party/DocumANTation/Dockerfile)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/jgm/pandoc at 3.14"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/jgm/pandoc at 3.15"
     },
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-TeX-Live-texlive-full-543e12e7",
@@ -2655,7 +2629,7 @@
     {
       "SPDXID": "SPDXRef-Package-Documentation-Image-uv-53092da1",
       "name": "uv",
-      "versionInfo": "0.13.13",
+      "versionInfo": "0.14.0",
       "downloadLocation": "https://github.com/astral-sh/uv",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2783,7 +2757,7 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3661f830",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--nerdctl-Li-afe90f93",
       "name": "nerdctl (Linux builds & container runs)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/containerd/nerdctl",
@@ -2792,11 +2766,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cb1b5f9d",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--containerd-702d031d",
       "name": "containerd",
       "versionInfo": "host install",
       "downloadLocation": "https://containerd.io/",
@@ -2805,11 +2779,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--4b8fae79",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--BuildKit-b-caf5a2f6",
       "name": "BuildKit (buildkitd)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/moby/buildkit",
@@ -2818,11 +2792,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--05cce0d0",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Stevedore--fcd2f574",
       "name": "Stevedore (Windows builds — bundled docker.exe)",
       "versionInfo": "host install",
       "downloadLocation": "https://github.com/slonopotamus/stevedore",
@@ -2831,11 +2805,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d56fdd5c",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--GenieX-on--77fcb46a",
       "name": "GenieX (on-device LLM/VLM runtime for Snapdragon; WSL2 client + Windows host server)",
       "versionInfo": "host install (GenieX CLI v0.6.1)",
       "downloadLocation": "https://github.com/qualcomm/GenieX",
@@ -2844,37 +2818,50 @@
       "licenseDeclared": "BSD-3-Clause",
       "licenseConcluded": "BSD-3-Clause",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Container Engines & Builders",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Container Engines & Builders",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ruff-2faf05e7",
       "name": "Ruff",
-      "versionInfo": "0.17.7",
+      "versionInfo": "0.17.8",
       "downloadLocation": "https://github.com/astral-sh/ruff",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--ed347a45",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e",
       "name": "ty",
-      "versionInfo": "0.0.115",
+      "versionInfo": "1.5.0",
       "downloadLocation": "https://github.com/astral-sh/ty",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--e3fc17ab",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c",
+      "name": "gersemi",
+      "versionInfo": "locked in quality/gersemi/uv.lock",
+      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44",
       "name": "markdown-it-py (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/executablebooks/markdown-it-py",
@@ -2883,11 +2870,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--32f4ea9f",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Playwright-cc84d3a9",
       "name": "Playwright (Flutter browser smoke and quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/microsoft/playwright-python",
@@ -2896,11 +2883,11 @@
       "licenseDeclared": "Apache-2.0",
       "licenseConcluded": "Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--70b0c1db",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--greenlet-P-127539d4",
       "name": "greenlet (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/python-greenlet/greenlet",
@@ -2909,11 +2896,11 @@
       "licenseDeclared": "MIT AND PSF-2.0",
       "licenseConcluded": "MIT AND PSF-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--9a46b853",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pyee-Playw-d79f7d4d",
       "name": "pyee (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/jfhbrook/pyee",
@@ -2922,11 +2909,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--542be3e2",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--typing-ext-e692efca",
       "name": "typing-extensions (Playwright dependency)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/python/typing_extensions",
@@ -2935,11 +2922,11 @@
       "licenseDeclared": "PSF-2.0",
       "licenseConcluded": "PSF-2.0",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3c7f46b3",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pytest-qua-03f01b12",
       "name": "pytest (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/pytest-dev/pytest",
@@ -2948,11 +2935,11 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d23fc132",
+      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--PyYAML-qua-704ee350",
       "name": "PyYAML (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
       "downloadLocation": "https://github.com/yaml/pyyaml",
@@ -2961,7 +2948,7 @@
       "licenseDeclared": "MIT",
       "licenseConcluded": "MIT",
       "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host, not inside any image) / Host Quality Tools",
+      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
       "licenseComments": "Obligations: keep-notice, include-text"
     }
   ],
@@ -3305,6 +3292,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-HailoRT-hailonet-GStreamer-element-e978ebee"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-pybind11-2.x-headers-compiled-into-pyhailort-d90fefc0"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -3704,6 +3696,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-SVT-JPEG-XS-GStreamer-svtjpegxs-plugin-amd64-b59f957a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-GStreamer-meson-subprojects-glib-orc-libnice-x-217f040b"
     },
     {
@@ -3764,11 +3761,6 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Highway-LiteRT-LM-s-SIMD-library-the-Windows-b-a01079e6"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Apache-TVM-fdf9f6ec"
     },
     {
@@ -3785,21 +3777,6 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Vulkan-SDK-headers-glslc-FFmpeg---enable-vulka-3990d53f"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-LiteRT-LM-WebGPU-accelerator-TopK-sampler-buil-bdcaced8"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Dawn-WebGPU-prebuilt-webgpu-dawn.dll-on-every--92a77ece"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-DirectX-Shader-Compiler-dxcompiler.dll-dxil.dl-152912d6"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -4014,72 +3991,77 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3661f830"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--nerdctl-Li-afe90f93"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cb1b5f9d"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--containerd-702d031d"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--4b8fae79"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--BuildKit-b-caf5a2f6"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--05cce0d0"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Stevedore--fcd2f574"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d56fdd5c"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--GenieX-on--77fcb46a"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--cfea6bb1"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Ruff-2faf05e7"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--ed347a45"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--e3fc17ab"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--32f4ea9f"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--70b0c1db"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--Playwright-cc84d3a9"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--9a46b853"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--greenlet-P-127539d4"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--542be3e2"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pyee-Playw-d79f7d4d"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--3c7f46b3"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--typing-ext-e692efca"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host-not-inside--d23fc132"
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--pytest-qua-03f01b12"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--PyYAML-qua-704ee350"
     }
   ]
 }

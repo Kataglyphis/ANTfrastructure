@@ -1,0 +1,18 @@
+[
+ {
+  "id": "docs-site.web-message-knows-french",
+  "target": "shared/web/javascript/utils.js",
+  "find": "{ de: messageDe, fr: messageFr }",
+  "replace": "{ de: messageDe }",
+  "test": "bash linux/scripts/tests/test-web-messages.sh",
+  "why": "a French visitor reads the page's messages in French"
+ },
+ {
+  "id": "docs-site.web-message-by-language-not-region",
+  "target": "shared/web/javascript/utils.js",
+  "find": "language.substring(0, 2)",
+  "replace": "language",
+  "test": "bash linux/scripts/tests/test-web-messages.sh",
+  "why": "de-AT and fr-CA are German and French too"
+ }
+]
