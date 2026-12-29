@@ -104,7 +104,7 @@ other architectures. ObservANT's agent runs its language model with them. Spacem
 beside its eight X100 cores, and llama.cpp moves its worker threads there by itself.
 
 - `03-media/build/llama-cpp/build-llama-cpp.sh` builds the commit `LLAMA_CPP_SPACEMIT_COMMIT` names, with
-  [our two patches](upstream-patches-ml.md#143-and-144-llamacpp-on-spacemits-ai-cores).
+  [our patch](upstream-patches-ml.md#143-llamacpp-on-spacemits-ai-cores).
 - clang compiles it: binutils 2.46, which the chain's GCC uses, has none of SpacemiT's instructions.
 - The build fails when llama.cpp's configure step did not find the A100 cores' instructions (`IME2`).
 - The programs need a K3. On other riscv64 processors they stop with an illegal instruction.

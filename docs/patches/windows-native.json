@@ -575,17 +575,17 @@
   "class": "workaround",
   "importance": "lld-link misses `__udivti3` in `iree-profile.exe`",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25575",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "in review; on main 28336c8 with clang-cl 22.1.3 both objects need `__udivti3` before the fix and not after, x64 and arm64; no full link of main"
+   "note": "merged; on main 28336c8 with clang-cl 22.1.3 both objects need `__udivti3` before the fix and not after, x64 and arm64; no full link of main"
   },
-  "retired_by": "IREE_VERSION at a release with the fix; the DIA half never",
-  "next": "wait for the review; drop the flags only after a clean build without them",
+  "retired_by": "IREE_VERSION at the first release with #25575; the DIA half never",
+  "next": "at a release with #25575, drop the flags only after a clean build without them",
   "evidence": [
    "docs/upstream-windows-opencv-iree.md#wn25"
   ]
