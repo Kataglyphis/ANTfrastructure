@@ -757,17 +757,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and Android runs.
 ## Open — Linux image (all arches)
 
-- [ ] **CON379 — the images stop exporting `TARGET_ARCH`** [M, ★★★]. Owner request 2026-12-29. `ENV TARGET_ARCH=amd64` is set in
-      `:latest` and `:latest-android`. GNU make puts a variable of this name into its built-in compile rule, so
-      `make a.o` runs `cc amd64 -c -o a.o a.c` and fails with `amd64: linker input file not found`. It broke zstd's
-      Makefile in the Android Python build, and it breaks any project that uses make's own rules.
-      `linux/Dockerfile.package` sets it for the published image; the sdk, media and android stages set it for their own steps.
-      1. Find who reads it at run time in a published image: the hub's scripts take `TARGET_ARCH` first and `TARGETARCH`
-         after it (`01-core/common.sh`, `cross-apt.sh`), `resolve_arch_list` only the first. Search the consumers too.
-      2. Drop it from the published ENV and keep `TARGETARCH`, which make does not know. Until then a build step that runs
-         `make` unsets it.
-      3. A contract row compiles a file with make's built-in rule.
-      Done when `make a.o` works in every published image without `env -u TARGET_ARCH`.
+- [ ] **CON379 — the images stop exporting `TARGET_ARCH`** [S, ★★★]. Owner request 2026-12-29. **In source since
+      2026-12-29, not in an image yet.** GNU make puts a variable of this name into its built-in compile rule, so
+      `make a.o` ran `cc amd64 -c -o a.o a.c`. It broke zstd's Makefile in the Android Python build.
+      `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
+      that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
+      Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,

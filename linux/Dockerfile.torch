@@ -275,6 +275,9 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     set -euo pipefail; \
     bash /tmp/ort-run-paths/normalize-ort-run-paths.sh
 
+# Empty and last: GNU make puts this name into its own compile rule, while the steps above still need it. docs/image-decisions.md#the-published-images-leave-target_arch-empty
+ENV TARGET_ARCH=
+
 USER kataglyphis
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

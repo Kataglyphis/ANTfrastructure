@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # What `:latest` promises its consumers
 
-This page is the **contract** side of the runtime image: the properties another
+This page is the contract side of the runtime image: the properties another
 repository's CI lane may build on, written down so they are a promise rather
 than an accident of the last build. Everything here is asserted per arch by
 `check_consumer_contract` in `linux/scripts/06-packaging/runtime-consumer-contract.sh`,
@@ -23,7 +23,7 @@ and no extra `-e`:
 
 | # | Promise | Consumer symptom when it breaks |
 |---|---|---|
-| 1 | `CCACHE_DIR` and `SCCACHE_DIR` point **outside** `/workspace` and are writable | the cache is written into the consumer's bind-mounted checkout, pollutes their working tree, can be swept into CI artifacts, and on a non-ext4 host mount `flatpak-builder` aborts: *"Can't initialize ccache use: Failed to set permissions of /workspace/.ccache/disabled/ccache.conf: Operation not permitted"* |
+| 1 | `CCACHE_DIR` and `SCCACHE_DIR` point outside `/workspace` and are writable | the cache is written into the consumer's bind-mounted checkout, pollutes their working tree, can be swept into CI artifacts, and on a non-ext4 host mount `flatpak-builder` aborts: *"Can't initialize ccache use: Failed to set permissions of /workspace/.ccache/disabled/ccache.conf: Operation not permitted"* |
 | 2 | `$RUSTUP_HOME/tmp` and `$CARGO_HOME` are writable | *"could not create temp file …: Permission denied (os error 13)"* — Corrosion, cargokit and `flutter_rust_bridge_codegen` cannot run. Not workaroundable by redirecting the variable: the toolchains live in that tree, and `rustup toolchain install` (fRB asks for the `nightly` channel, the image pins a dated nightly) writes there too |
 | 3 | `ANDROID_HOME` and `ANDROID_SDK_ROOT` are set, `$ANDROID_HOME/platform-tools` exists, and the SDK's `cmdline-tools/latest/bin` + `platform-tools` are on `PATH` (`:latest-android`, amd64; `:latest` has none since the add-on split, [why](#per-arch-exemptions)) | `flutter build apk` stops with *"[!] No Android SDK found"*. Under CodeQL's `database create --command=…` the exit 1 aborts before the database is finalised, so the lane reports *"bundle source directory not found: build/app/outputs/flutter-apk"* — three steps from the cause |
 | 4 | `java` is on `PATH` and `JAVA_HOME` names a JDK with `bin/javac` | Gradle stops the Android lane with *"JAVA_HOME is not set and no 'java' command could be found in your PATH"*, and `flutter doctor` reports *"No Java Development Kit (JDK) found"* |
@@ -62,8 +62,8 @@ consumer's working tree.
 `02-toolchain/android-sdk.sh` installs the full `openjdk-21-jdk` in the stage
 that BUILDS the SDK, but `Dockerfile.package` copied only `/opt/android-sdk` until the add-on split —
 apt had put the JDK in `/usr/lib/jvm`, which is not part of that COPY. The
-runtime image therefore carried a complete Android SDK and no Java at all, and
-the failure surfaces in Gradle rather than in Flutter, one layer below where a
+runtime image therefore carried a complete Android SDK and no Java at all.
+The failure surfaces in Gradle rather than in Flutter, one layer below where a
 reader looks.
 
 The runtime image installs `JDK_PACKAGE` (`01-core/versions.env`,
@@ -609,7 +609,7 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 
 | Row | Absent means |
 | --- | --- |
-| `flatpak-runtimes` | `flatpak list --runtime` returns **0 refs**; seven `org.freedesktop` refs, ~1.9 GB, re-downloaded per run per arch |
+| `flatpak-runtimes` | `flatpak list --runtime` returns 0 refs; seven `org.freedesktop` refs, ~1.9 GB, re-downloaded per run per arch |
 | `appimage-runtime` | `appimagetool` refetches `runtime-<arch>` from GitHub, so packaging hangs on GitHub being reachable |
 | `web-lane-tools` | `wasm-pack` (258 crates) and `flutter_rust_bridge_codegen` (174) are `cargo install`ed from source in every run |
 | `cargo-qa-tools` | `cargo-audit`, `cargo-deny` and `cargo-tarpaulin` are `cargo install`ed from crates.io before every OxidANT security and coverage step |
@@ -620,8 +620,8 @@ get it at all as uid 1001. Each row names what a consumer's build hit before its
 
 The first three share one verdict function; `cargo-qa-tools` and `free-threaded-python`
 have their own, because they compare versions (and `free-threaded-python` also where the
-interpreter came from). The cost of each is written down once, in
-`_consumer_contract_symptom`, which is also what the failure message prints.
+interpreter came from). `_consumer_contract_symptom` holds the cost of each, and the failure
+message prints it.
 
 ### Consumer builds need the network
 
@@ -653,7 +653,7 @@ embeds its own ONNX Runtime and failed the ORT census (`UNREGISTERED`) in the
 ### The AppImage runtime ships with the tool
 
 `appimagetool` embeds a type-2 runtime into every AppImage it builds, and fetches
-it at build time if it is not on disk. Upstream publishes that runtime **only**
+it at build time if it is not on disk. Upstream publishes that runtime only
 under the moving `continuous` tag — the exact mutable-asset trap that made
 `appimagetool` itself move to a pinned version tag (TS1, 2026-08-15), so it cannot
 be SHA-pinned.
@@ -711,9 +711,9 @@ no source fallback, which would cost hundreds of crates per tool under QEMU.
 
 ### The pinned consumer tools
 
-Each tool below is pinned, installed in the package or torch stage, and asserted by its own
+Each tool below is pinned, installed in the package or torch stage, and has a
 contract row. The row runs the tool on a small input as uid 1001 and compares one `FACT` line
-with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off its pin is `BAD`.
+with the pins (`_consumer_image_tool_verdict`). A missing or off-pin tool is `BAD`.
 
 | row | what the image ships | pin | arches |
 | --- | --- | --- | --- |
@@ -727,12 +727,13 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `appimage-inspect` | `unsquashfs` and `appimage-inspect` (CON214) | `squashfs-tools` from Ubuntu | all |
 | `libsecret` | `libsecret-1.so.0`, loaded with `ctypes` (CON105) | `libsecret-1-0` from Ubuntu | all |
 | `mingw` | a PE from `x86_64-w64-mingw32-gcc` and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
+| `make-cc` | `make a.o` with make's own rule ([why](image-decisions.md#the-published-images-leave-target_arch-empty)) | none | all |
 | `flet-build` | Flet's Android prerequisites: libpython and PyO3 config per ABI, Rust Android targets, writable caches, template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
 | `flet-client` | Flet's desktop and web client on the image's Flutter, libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION`; on riscv64 `FLUTTER_RISCV64_MAIN_COMMIT` | all |
 | `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
-The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
-([below](#flet-builds-android-apks-offline)). On `:latest` the row is `SKIP`: that image ships no Android payload.
+The `flet-build` row checks prerequisites only: a real `flet-build build apk` is a lane step
+([below](#flet-builds-android-apks-offline)). On `:latest`, without Android payload, it is `SKIP`.
 
 ### slangc and googletest
 
