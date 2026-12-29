@@ -44,6 +44,11 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — A red baseline names its failure
+
+- When a mutation's own test is already red, `verify_mutations.py` prints the failed lines from the middle of the output too.
+  Before, it showed only the first and last three lines.
+
 ## 2026-12-29 — The patch register follows upstream
 
 - Merged: iree#25575 (WN25). The patch stays until a release contains the fix.

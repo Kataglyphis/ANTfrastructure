@@ -252,9 +252,16 @@ def _run_test_process(
             _LIVE_GROUPS.discard(proc.pid)
 
 
+_FAILURE_LINE = re.compile(r"\bFAIL\b|^\s*not ok\b")
+
+
 def _output_excerpt(output: str) -> str:
+    """The first and last lines, and the failures reported between them, each with the line that says why."""
     lines = [line for line in output.strip().splitlines() if line.strip()]
-    excerpt = lines if len(lines) <= 6 else lines[:3] + ["..."] + lines[-3:]
+    middle = lines[3:-3]
+    reported = {index + step for index, line in enumerate(middle) if _FAILURE_LINE.search(line) for step in (0, 1)}
+    failed = [line for index, line in enumerate(middle) if index in reported][:6]
+    excerpt = lines if len(lines) <= 6 else [*lines[:3], "...", *failed, *lines[-3:]]
     return " | ".join(line[:500] for line in excerpt) or "<empty>"
 
 

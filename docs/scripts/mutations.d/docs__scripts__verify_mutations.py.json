@@ -2,10 +2,18 @@
  {
   "id": "mutations.baseline-diagnostic-head",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "lines[:3] + [\"...\"] + lines[-3:]",
-  "replace": "lines[-6:]",
+  "find": "[*lines[:3], \"...\", *failed, *lines[-3:]]",
+  "replace": "[*failed, *lines[-3:]]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
   "why": "a long assertion report must retain the first failure instead of hiding it behind the final lines of a multiline comparison"
+ },
+ {
+  "id": "mutations.baseline-names-failure",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "\"...\", *failed, *lines[-3:]",
+  "replace": "\"...\", *lines[-3:]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a suite that prints no summary would hide which of its tests is red on a runner nobody can reach"
  },
  {
   "id": "mutations.baseline-diagnostic-bounded",

@@ -142,6 +142,17 @@ t_assert_contains "${_out}" "baseline-final-summary"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c baseline-middle-omitted-10)"
 t_assert_ok test "${#_out}" -lt 4096
 
+t_case "a failure in the middle of a long baseline run is named with its reason"
+cat > "${_work}/t.sh" <<'EOF'
+for n in $(seq 9); do printf '  [ ok ] before %s\n' "$n"; done
+printf '  [FAIL] the one that broke\n         Expected: 1 Actual: 2\n'
+for n in $(seq 9); do printf '  [ ok ] after %s\n' "$n"; done
+exit 1
+EOF
+_out="$(t_out _run)"
+t_assert_contains "${_out}" "... |   [FAIL] the one that broke |          Expected: 1 Actual: 2 |   [ ok ] after 7"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'before 9')"
+
 t_case "on Linux the same exit 77 is a vacuous bite and fails the gate"
 _fixture "GUARD=on" "GUARD=off" no
 printf 'echo "  SKIP [t.sh] this host lacks the frobnicator"; exit 77\n' > "${_work}/t.sh"
