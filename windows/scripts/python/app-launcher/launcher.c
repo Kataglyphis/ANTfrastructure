@@ -64,6 +64,18 @@ int wmain(void) {
     }
 #endif
 
+#ifdef FLET_SUBDIR
+    // The bundle's own Flet client, over a caller's value; without it flet_desktop downloads one.
+    {
+        size_t fcap = wcslen(self) + 64;
+        wchar_t *flet = malloc(fcap * sizeof(wchar_t));
+        if (!flet) return 124;
+        swprintf(flet, fcap, L"%ls\\%ls", self, FLET_SUBDIR);
+        SetEnvironmentVariableW(L"FLET_VIEW_PATH", flet);
+        free(flet);
+    }
+#endif
+
     // -I keeps PYTHON* variables and the user site out, -B the install dir unwritten; argv[0] gets the launcher's name back.
     const wchar_t *args = skip_program_name(GetCommandLineW());
     size_t len = wcslen(python) + wcslen(args) + wcslen(prog) + 512;

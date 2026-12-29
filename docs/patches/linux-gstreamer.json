@@ -17,12 +17,16 @@
     {
      "ref": "gitlab:gstreamer/gstreamer!12338",
      "upstream": "merged"
+    },
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12363",
+     "upstream": "merged"
     }
    ],
-   "note": "not in 1.29.2"
+   "note": "Merged !12338/!12363 guard both includes and add the OpenCV 5 Meson fallback/prefix. Saved 1.28.10 blobs contain them; current 1.29.2 camera/segmentation/Meson blobs omit them. Main camera containment is unsaved"
   },
-  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
-  "next": "drop after the bump",
+  "retired_by": "GSTREAMER_VERSION at a tag whose saved sources contain both guarded includes and the OpenCV 5 Meson port; 1.28.10 meets that code scope, current 1.29.2 does not; clean A/B is still required",
+  "next": "at a containing tag, drop both patches only after clean GStreamer/OpenCV build and ext/opencv plugin smoke A/B; align sooner only with the per-file upstream guards",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream"
   ]
@@ -32,7 +36,7 @@
   "group": "linux-gstreamer",
   "lane": "linux",
   "repo": "gstreamer/gstreamer",
-  "change": "OpenCV 5 cascade elements removed",
+  "change": "remove OpenCV 5 cascade elements locally while upstream ports their headers",
   "paths": [
    "linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch"
   ],
@@ -44,14 +48,18 @@
     {
      "ref": "gitlab:gstreamer/gstreamer!12338",
      "upstream": "merged"
+    },
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12363",
+     "upstream": "merged"
     }
    ],
-   "note": "upstream keeps the elements"
+   "note": "Merged !12338/!12363 port all three cascade headers but do not change registration or ext/opencv Meson lists. Saved 1.28.10 headers contain the port; current 1.29.2 does not. Registration/Meson containment is unsaved"
   },
-  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
-  "next": "drop after the bump; three elements return",
+  "retired_by": "GSTREAMER_VERSION only after saved tag sources prove all three header ports and unchanged registration/ext/opencv Meson inclusion; no tag is verified for this full removal scope",
+  "next": "save candidate-tag gstopencv.cpp and ext/opencv/meson.build; keep 005c unless all three elements remain registered and built, then require clean build and registry/runtime A/B",
   "evidence": [
-   "docs/upstream-patches-gstreamer.md#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream"
+   "docs/upstream-patches-gstreamer.md#11-gstreamer-opencv-5-cascade-header-port-local-element-removal-stays"
   ]
  },
  {
@@ -59,12 +67,12 @@
   "group": "linux-gstreamer",
   "lane": "linux",
   "repo": "gstreamer/gstreamer",
-  "change": "gst-libav defines codec IDs FFmpeg 8 removed",
+  "change": "gst-libav fallback defines for codec IDs removed by newer FFmpeg",
   "paths": [
    "linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch"
   ],
   "class": "required",
-  "importance": "gst-libav fails to compile against FFmpeg 8",
+  "importance": "gst-libav comparisons fail when V308/V408/V410 are undeclared; the upstream report concerns FFmpeg 9.0 and the current pin is n9.1",
   "status": {
    "state": "fixed-upstream",
    "refs": [
@@ -73,12 +81,12 @@
      "upstream": "merged"
     }
    ],
-   "note": "in 1.28.6, not in 1.29.2"
+   "note": "Merged !12217 guards both decoder and encoder for libavcodec <63. Saved 1.28.6/1.28.10/main decoder blobs contain it; current 1.29.2 decoder omits it. Tag encoder and pinned n9.1 headers are unsaved"
   },
-  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
-  "next": "drop after the bump",
+  "retired_by": "GSTREAMER_VERSION only after saved tag sources contain both decoder and encoder guards and pinned FFmpeg headers verify the version/enum assumptions; no tag is verified for the full scope",
+  "next": "save both tag sources and pinned FFmpeg headers; do not equate local zero-defines with upstream's guard; drop the fallback only after clean gst-libav build and codec runtime A/B",
   "evidence": [
-   "docs/upstream-patches-gstreamer.md#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream"
+   "docs/upstream-patches-gstreamer.md#12-gst-libav-codec-ids-removed-by-newer-ffmpeg-fixed-upstream"
   ]
  },
  {
@@ -164,12 +172,16 @@
     {
      "ref": "gitlab:gstreamer/gstreamer!12529",
      "upstream": "merged"
+    },
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12537",
+     "upstream": "merged"
     }
    ],
-   "note": "not in 1.29.2"
+   "note": "Merged !12529/backport !12537 replace caller-filter mutation with candidate-caps append. Saved 1.28.10/main blobs contain it; current 1.29.2 retains the mutation. Code equivalence does not prove the local seven-warning symptom"
   },
-  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
-  "next": "drop after the bump",
+  "retired_by": "GSTREAMER_VERSION at a tag whose saved gstv4l2object.c contains the exact candidate-caps hunk; 1.28.10 meets that code scope, current 1.29.2 does not; clean A/B is required",
+  "next": "at a containing tag, drop only patch 010 after clean v4l2 build and encoder-start A/B shows no caps warnings; records 146/147 and patch 008 stay independent",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#146-to-148-gstreamer-the-video-unit-of-a-spacemit-k3"
   ]
@@ -200,19 +212,19 @@
   "group": "linux-gstreamer",
   "lane": "linux",
   "repo": "gstreamer/gstreamer",
-  "change": "riscv64 builds GIR targets first",
+  "change": "riscv64 prebuilds GLib/generated-header targets and Graphene GIR",
   "paths": [
    "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets"
   ],
   "class": "workaround",
-  "importance": "GTK's GIR names Graphene-1.0 without a build edge; GTK is off on riscv64 now",
+  "importance": "riscv64 keeps Graphene introspection enabled; separate GLib/generated-header and Graphene-GIR prebuild groups lack a captured failing dependency edge",
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "probably unneeded; only a riscv64 build without it proves that"
+   "note": "Graphene introspection is enabled. Separate GLib/gmodule-header/library and Graphene-GIR prebuild groups have no captured failing edge. GNOME/GLib diffs are analogies only, not Graphene containment or removal proof"
   },
   "retired_by": "n/a: no defect captured",
-  "next": "build riscv64 media without the prebuild, then drop it",
+  "next": "capture riscv64 build.ninja edges and without-prebuild failures separately for GLib/generated headers and Graphene GIR; inspect current source containment before filing or removing either group; record 54 stays separate",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
   ]
@@ -231,10 +243,10 @@
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "reproduced with 1.12.1, 1.13.0, 1.13.1 and master"
+   "note": "raw logs missing; equivalent fix/1.11.2 containment unproven"
   },
-  "retired_by": "n/a: no upstream fix yet",
-  "next": "the owner reports it, as meson takes no AI-written text",
+  "retired_by": "n/a: no proven containing fix",
+  "next": "keep; owner manually compares raw failure with PR12769/GStreamer#3247/PR8929 before reporting",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
   ]
@@ -249,14 +261,14 @@
    "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize"
   ],
   "class": "workaround",
-  "importance": "csound-sys fails where `char` is unsigned",
+  "importance": "csound-sys 0.1.2 fails where `char` is unsigned",
   "status": {
    "state": "not-filed",
    "refs": [],
-   "note": "gst-plugins-rs locks csound-sys 0.1.2"
+   "note": "Saved gst-plugins-rs main and gstreamer-1.29.2 lockfiles still select csound 0.1.8/csound-sys 0.1.2; no consumer migration ref or diff is saved. The remaining not-filed action is the complete Csound 7 consumer migration. csound 0.2.0/csound-sys 0.2.0 is a Csound 7 ABI/API regeneration, not a drop-in literal fix"
   },
-  "retired_by": "GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0",
-  "next": "MR bumping csound",
+  "retired_by": "GSTREAMER_VERSION only when its gst-plugins-rs contains the complete Csound 7 consumer migration and affected consumer API adaptations, and a clean unsigned-char build, artifact/linkage inspection and csound plugin runtime A/B pass with the local rewrite disabled; locking csound-sys 0.2.0 alone is insufficient",
+  "next": "Prepare a gst-plugins-rs consumer-migration MR for a Csound 7-compatible csound/csound-sys line, including affected consumer API adaptations; keep the local rewrite until a containing pin passes the clean unsigned-char build, artifact/linkage and csound plugin runtime A/B with the rewrite disabled",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#55-and-56-gst-plugins-rs-dependencies"
   ]
@@ -268,19 +280,41 @@
   "repo": "rust-skia/rust-skia",
   "change": "skia plugin off on riscv64",
   "paths": [
-   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia"
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::skia's gn passes a clang-only --target"
   ],
   "class": "workaround",
   "importance": "rust-skia has no riscv64 prebuilt, and its source build passes a clang-only `--target` to GCC",
   "status": {
    "state": "wont-file",
    "refs": [],
-   "note": "still so on master"
+   "note": "containment and pinned failing command unverified"
   },
   "retired_by": "n/a: nothing patched",
-  "next": "optional issue",
+  "next": "keep; capture effective-pin GN failure; owner reviews separate PR527/PR1128/issue1396 filing candidate, distinct from issues1179/1323; removal needs clean effective-pin build/artifact/runtime A/B",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#55-and-56-gst-plugins-rs-dependencies"
+  ]
+ },
+ {
+  "id": "150",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "csound plugin off on riscv64",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound has its lib and is off only as a precaution"
+  ],
+  "class": "workaround",
+  "importance": "no csound failure is captured; record 55 owns the signedness defect",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "local precaution; no riscv64 csound-enabled A/B has run"
+  },
+  "retired_by": "n/a: keep until a riscv64 csound-enabled build and plugin smoke pass",
+  "next": "run riscv64 with csound enabled and the record 55 signedness fix, then gst-inspect and a csound plugin test",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#150-gst-plugins-rs-csound-off-on-riscv64"
   ]
  },
  {
@@ -300,12 +334,20 @@
     {
      "ref": "gitlab:gstreamer/cerbero#587",
      "upstream": "closed"
+    },
+    {
+     "ref": "gitlab:gstreamer/cerbero!2308",
+     "upstream": "merged"
+    },
+    {
+     "ref": "gitlab:gstreamer/cerbero!2352",
+     "upstream": "merged"
     }
    ],
-   "note": "not in 1.29.2"
+   "note": "Saved current 1.29.2 recipe names Codeberg; saved 1.28.10/main recipes name the freedesktop mirror with the same recipe checksum. Issue #587 is related artifact evidence, not issue-to-MR causation; !2352 changes surina.net, not Codeberg"
   },
-  "retired_by": "GSTREAMER_VERSION past 1.29.2",
-  "next": "delete after the bump",
+  "retired_by": "GSTREAMER_VERSION at a cerbero tag whose saved recipe uses the freedesktop mirror and whose fetched artifact matches that recipe checksum; 1.28.10 proves recipe scope only, not live artifact or clean A/B",
+  "next": "keep the override at the current Codeberg pin; at a candidate tag verify the mirror artifact/checksum and non-Codeberg skip, then require clean Android fetch/checksum A/B before removal",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream"
   ]
@@ -325,8 +367,8 @@
    "state": "draft-ready",
    "refs": []
   },
-  "retired_by": "GSTREAMER_VERSION once the recipe names the mirror",
-  "next": "the owner sends the patch in `linux/upstream/cerbero-spandsp-mirror`",
+  "retired_by": "GSTREAMER_VERSION once the effective recipe is verified to name the mirror and a clean effective-pin Cerbero fetch/checksum/build/artifact/runtime A/B passes with the local override disabled",
+  "next": "Owner reviews and submits `linux/upstream/cerbero-spandsp-mirror/0001-cerbero-spandsp-mirror.patch`; the owner authors and posts the GStreamer MR text. Do not mark fixed-upstream or retire the local override until the effective recipe names the mirror and a clean effective-pin Cerbero fetch/checksum/build/artifact/runtime A/B passes",
   "evidence": [
    "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
   ]

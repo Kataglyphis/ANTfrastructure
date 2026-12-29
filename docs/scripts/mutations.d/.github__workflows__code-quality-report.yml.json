@@ -30,5 +30,45 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k grade",
   "why": "quality-report.sh counts ty diagnostics through python-static.sh, which resolves docs/conf.py's theme only from the fetched DocumANTation"
+ },
+ {
+  "id": "quality-report.mode-default-auto",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "        default: legacy\n  workflow_dispatch:",
+  "replace": "        default: auto\n  workflow_dispatch:",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k quality",
+  "why": "capability detection is an opt-in migration; the workflow_call default must preserve every existing caller"
+ },
+ {
+  "id": "quality-report.mode-probe-name-changed",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "--print-capability ci-artifacts",
+  "replace": "--print-capability missing",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k mode",
+  "why": "auto must query the declared ci-artifacts capability, not an unrelated or unknown name"
+ },
+ {
+  "id": "quality-report.mode-auto-branch-removed",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "            auto)\n",
+  "replace": "            legacy)\n",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k mode",
+  "why": "auto must OR the legacy boolean with the capability instead of rejecting the mode or skipping the probe"
+ },
+ {
+  "id": "quality-report.mode-dispatch-default-auto",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "        default: legacy\n\npermissions:",
+  "replace": "        default: auto\n\npermissions:",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k quality",
+  "why": "manual dispatch must expose the same legacy default as workflow_call, not silently enable capability grading"
+ },
+ {
+  "id": "quality-report.mode-empty-dispatch-defaults-removed",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "          legacy=\"${REPORT_LEGACY:-false}\"\n          mode=\"${REPORT_MODE:-legacy}\"",
+  "replace": "          legacy=\"${REPORT_LEGACY}\"\n          mode=\"${REPORT_MODE}\"",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k mode",
+  "why": "absent manual-dispatch inputs must retain the old measurement-only behavior instead of failing resolution"
  }
 ]

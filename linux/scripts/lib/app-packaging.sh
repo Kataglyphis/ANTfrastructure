@@ -373,7 +373,7 @@ Icon=${icon_name}
 Terminal=false
 Categories=Utility;Development;
 StartupNotify=true
-StartupWMClass=${exec_name}
+StartupWMClass=${APP_PACKAGING_WM_CLASS:-${exec_name}}
 X-GNOME-UsesNotifications=true
 EOF
 }

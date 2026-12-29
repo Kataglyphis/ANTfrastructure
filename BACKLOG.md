@@ -661,12 +661,23 @@ owner carries the breakage that costs.
       contract row `flet-client` checks it. Run by hand on `:latest` amd64 (Flutter 3.50.1): both builds,
       a 37 MB desktop client, and a Flet 1.1.4 app connected to it under xvfb. The chain of 2026-12-22 built both on
       all three arches, and row `flet-client` passed on each; arm64's step took 12 min under QEMU. Left:
-      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. Not built into the image or run yet.
-         Windows arm64 natively on `windows-11-arm` (Flutter cannot cross-build it, flutter/flutter#62597; OmniAccelerANT's `windows-arm64.yml` does the same). Never run yet: the dev host has no Visual Studio.
-- [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. The Linux side can start: CON102's
-      Linux client is in every arch's image (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client.
-      OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
-      to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
+      1. Windows x64 in `:winamd64` is in source (PR #640, 2026-12-09): `windows/Dockerfile` runs `Install-FletClient.ps1` for amd64, and its 15 unit cases pass on Linux. The published `:winamd64` of 2026-12-14 carries the client; no app has started it there yet.
+         Windows arm64 is CON378.
+- [ ] **CON378 — Flet's desktop client for Windows arm64** [M, ★★★]. Owner request 2026-12-29. It is the last platform of
+      OrchestrANT's packages without the client: the arm64 MSI, MSIX and zip open OpenCV's window. Flet has none to take
+      either: the one `flet-windows.zip` of its release 1.2.0 is x64, which arm64 would run under emulation.
+      1. Build it with `Install-FletClient.ps1 -Arch arm64` on `windows-11-arm`, since Flutter has no cross build
+         (flutter/flutter#62597). OmniAccelerANT's `windows-arm64.yml` already installs the pinned Flutter there
+         (`Install-PinnedFlutter.ps1`) and compiles without `cl`. This path has never run.
+      2. Decide how the client reaches the bundle: `:winarm64` is cross-built and cannot build it, so it comes from the
+         runner's lane as an artifact pinned by digest.
+      3. `New-PythonAppBundle.ps1` takes it: `flet_client` learns `windows-arm64`, `true` stops refusing arm64, and
+         `Test-TargetArch.ps1` reads the client, because an x64 one would run there without a word.
+      4. OrchestrANT: `flet_client` in `packaging/app.json`, the marker of the `app` extra, the notice's rows.
+      Done when OrchestrANT's arm64 package reports `"window": "flet"` in its self-test and the window opens on a device.
+- [ ] **CON104 — the app bundles ship the Flet client** [M, ★★]. Done for Linux x64 and arm64 and Windows x64 on 2026-12-29
+      (#1176, OrchestrANT #108): the packages carry the client and their self-test reports `"window": "flet"`. The window
+      was seen only on Linux x64, from the installed `.deb`. Windows arm64 is CON378. The plan was:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
          `FLET_VIEW_PATH` in the launchers (`docs/python-app-bundles.md`). Not flet_desktop's own
          lookup: it starts any `.exe` under `<cwd>/build/windows` (or `build/linux`) before
@@ -681,12 +692,10 @@ owner carries the breakage that costs.
          **In source 2026-12-08:** item 1, and the GTK 3 closure of item 4 with its LGPL-2, LGPL-2.1 and
          LGPL-3 texts, its GPL-2 and GPL-3 texts, the GCC Runtime Library Exception 3.1 that libgcc_s and
          libatomic name, and the four GSettings schemas. Open: gdk-pixbuf loaders (images decode only through
-         the target's own gdk-pixbuf), a GTK start under a display (none here), and an image build (the base
-         list's `libglib2.0-dev` supplies `glib-compile-schemas`; no build has run). Owner decision 2026-12-08:
+         the target's own gdk-pixbuf). Owner decision 2026-12-08:
          a bare GPL mention with no version is refused, as a bare LGPL is. On this host that refuses `libao4`,
          `libarchive13t64` and `libcrypt1`; a bundle that ships one of them stops until its version is decided.
-         Items 2 and 3 open: OrchestrANT's extra, and the arm64 check (Windows refuses `flet_client`
-         until its client ships).
+         Open: the start of the window on Windows x64 and on Linux arm64.
 - [ ] **CON105 — `:latest` lacks the runtime library Flet's stock Linux client needs** [S, ★].
       Measured 2026-10-19 on `:latest` amd64: the client flet_desktop downloads (1.0.4, light)
       stops at start with `libsecret-1.so.0: cannot open shared object file`; with `libsecret-1-0`
@@ -705,23 +714,15 @@ owner carries the breakage that costs.
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
       c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
       flet-desktop …`.
-- [ ] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Owner 2026-12-08: the first extension is the Markdown page, so the 2026-10-19 block (a widget Flet lacks) does not apply to it. CON102's client build is in source. OrchestrANT's Flet UIs take
-      ANThology's look from Python alone (Material 3, `color_scheme_seed` green accent) and use
-      only core controls, so nothing wraps ANThology yet. When something does (its markdown page,
-      openable image or pie chart are the likely first):
-      1. A `flet-anthology` extension package: per widget, a Python control class and a Dart
-         wrapper that reads the fields and returns the ANThology widget; events go back through
-         `triggerEvent`.
-      2. ANThology pinned where the client is built (`install-flet-client.sh`, so here, the way
-         OmniAccelerANT pins it: a submodule and a pubspec `path:` dependency), not in
-         OrchestrANT, which compiles no Dart.
-      3. Its Flutter floor stays at or below `FLUTTER_VERSION` (3.44.0 in its pubspec today).
-         Every package it shares with Flet's client resolved within its ranges on 2026-10-19
-         (fl_chart 1.2.0, intl 0.20.2, url_launcher 6.3.2, markdown 7.3.1).
-      4. Widgets tied to ANThology's app shell take those dependencies as arguments first:
-         `AnthologyTable` calls `context.go`, `SkillTable` and `single_page` read
-         `UserSettings`/`AppSettings`, and `open_button` needs `AnthologyLocalizations`.
-  Owner 2026-12-08: the Markdown page comes first. Status: not started.
+- [ ] **CON109 — OrchestrANT's packages open the window with ANThology's widgets** [M, ★★★]. Owner decision 2026-12-29: the
+      package build makes the Flet client, not the image, because ANThology changes often. The hub part is in source:
+      `flet_anthology` in `packaging/app.json` ([docs](docs/python-app-flet.md)). Left:
+      1. OrchestrANT: ANThology as a submodule, the key, its notice for client 1.2.0 with the libraries that are new in it
+         (`libfile_saver_plugin.so`, `libfile_selector_linux_plugin.so`), and a README picture of the installed window. The
+         packages change, so its GPU candidates need their hand runs.
+      2. OrchestrANT's pages for a photo, the assistant, the devices and the owner, with `chain_genai` in its `app.json`.
+      The image's client gets the widgets with the next regular rebuild; nothing waits for it.
+      Done when OrchestrANT's installed packages for Linux and Windows x64 open the new window.
 
 ## Open — language AI in the images
 
@@ -756,6 +757,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and Android runs.
 ## Open — Linux image (all arches)
 
+- [ ] **CON379 — the images stop exporting `TARGET_ARCH`** [S, ★★★]. Owner request 2026-12-29. **In source since
+      2026-12-29, not in an image yet.** GNU make puts a variable of this name into its built-in compile rule, so
+      `make a.o` ran `cc amd64 -c -o a.o a.c`. It broke zstd's Makefile in the Android Python build.
+      `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
+      that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
+      Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
@@ -2605,7 +2612,7 @@ uses today. All numbers are from the owner's board:
       **Cause: found, chain proof pending.** The stream-start gap in `rtpvp8depay2` (gst-plugins-rs) is real and patched (`001-vp8depay-keyframe-first.patch`).
       A default of `request-keyframe=true` was tried and the chain (`cpu-chain-console-20261212-011721.txt`) still failed the
       smoke test, so it is not the cause. Suspects: the sender (`webrtcsink`, `keyframe-mode=disabled`, `keyframe-max-dist=2000`,
-      CBR at a 150 ms buffer) and the DISCONT flag after each reset. Sender experiment `Test-Vp8SenderKeyframe.ps1` (vp8enc `keyframe-mode=auto`, `keyframe-max-dist=60`): both loopback variants still time out, so periodic sender keyframes alone do not end the stall; whether the encoder emitted them was not measured. DISCONT experiment `Test-Vp8DiscontExperiment.ps1` (depayloader never sets DISCONT): the Rust consumer still stalls in "Waiting for start of picture" with receive-queue overruns from about 38 s, the same pattern, so DISCONT is not the cause. Retransmission experiment `Test-Vp8NoRetransmit.ps1` (webrtcsink `do-retransmission=false`, baseline image): still times out. The baseline trace shows about 6100 `RTX timer` lines from the receiver's jitter buffer, but turning the sender's retransmission off does not end the stall, so it is a symptom or a second path. Loss timeline `Test-Vp8LossTimeline.ps1` (baseline image, one run): decoding runs at 36 to 40 frames a second for 3 s, then stops. Missing packets (RTX timers) come at about 45 a second from the start and never stop, and no frame completes after 3 s. The receive-queue overruns only start at 55 s, 52 s after the stop, so the queue is not the trigger. The producer's packet count is not logged, so the loss ratio is unknown. UDP counters `Test-Vp8UdpCounters.ps1` (one run): 14 datagrams sent and 163 received in about 90 s, 52 to closed ports, no receive errors. The sent count is too low for 30 fps video, so these counters may not cover the loopback path; do not use them as proof. ICE `Test-Vp8ConsentTimeline.ps1`: both sides reach ICE connected and completed by 1 s, with no later state change or consent revocation. Sender `Test-Vp8SenderTimeline.ps1`: vp8enc finishes 30 frames a second for the whole run (88 s), bitrate lines stop at 19 s, and no warnings after 1 s. So the encoder does not stop; the packets are lost between the sender's send path and the receiver, and the 52 datagrams to closed ports point at a candidate pair that does not reach the receiver's socket (unproven). ICE candidates `Test-Vp8IcePair.ps1`: both sides add host candidates on the container IP (172.21.46.48) and server-reflexive candidates on the public address 91.19.250.182, with the same host IP on both sides. No selected or nominated pair is logged at level 6, so the pair that carries the media is still unknown. At `nice:9`, `webrtcbin:9` and `NICE_DEBUG`/`G_MESSAGES_DEBUG`, this build logs no libnice line at all, so the pair cannot be read from the logs. Stats probe `Test-Vp8IcePairStats.ps1` (webrtcbin `get-stats` at each ICE state change, probe patch in webrtcsink, not shipped): the selected candidate pair at ICE connected (0.73 s) is IPv6 link-local on both ends, `fe80::9cd9:fcbd:ac1d:248c` ports 54124 and 54126. A link-local address needs a scope (interface index) to route; without it, datagrams can go to the wrong place or nowhere. This is the strongest lead, not yet proven: the pair choice is shown, the drop is not. IPv4-only probe `Test-Vp8IcePairV4Only.ps1` (IPv6 candidates dropped on sink and consumer, one run, probe image bk-windows-media): 3 IPv6 candidates dropped per side; the selected pair is now IPv4 host 172.21.36.37 on both ends, and the loopback still times out (`consumer exit -1, timed out True`). So the IPv6 link-local pair is not the cause of the stall. Packet count `Test-Vp8PacketCount.ps1` (webrtcbin `get-stats` once a second on both sides, one run, bk-windows-media; two earlier attempts crashed on a glib timer called from a tokio thread, fixed with a std thread): the sender's packets-sent and the consumer's packets-received match at every second (8316 on both sides at about 50 s), the consumer's packets-lost is 0 for the whole run, and the loopback still times out. So the transport delivers what is sent. The RTX timers in the jitter buffer contradict a clean transport, so the jitter-buffer probe `Test-Vp8JitterBuffer.ps1` (buffer probe on webrtcbin's source pad, one run): the output keeps flowing for the whole 89 s, the sequence numbers run without a break (seq-breaks=0), so the jitter buffer hands every packet on. The stall is downstream of the jitter buffer, in the depayloader or after it. Next: `Test-Vp8DepayProbe.ps1` (shipped depayloader patch plus drop and frame counters) gave: 30 frames a second out of the depayloader for the whole run, no drop lines, so the depayloader is not the stall. The consumer log (`Test-Vp8DepayProbe.ps1`, decoder and queue lines) shows the chain: at 0.49 s vp8dec0 sends a reconfigure event upstream; decodebin3 reconfigures output video_0 to multiqueue0 and reuses vp8dec0; multiqueue0:queue_0 reports overruns at 0.53 to 0.62 s; at 2.15 s vp8dec0 returns `flow error eos`; from then on multiqueue0 drops every buffer as an EOS buffer. The stall is an EOS in decodebin3's path, triggered by the reconfigure at 0.49 s. the caps and negotiation lines (0.3 to 0.5 s) show the reconfigure is normal decodebin3 setup after the first caps, not an error. The 60-frame EOS is by design (`identity eos-after=60`, Test-Vp8LoopbackDecode): vp8dec gets `flow error eos` at 2.15 s, exactly at frame 60. The consumer still does not finish: the run timed out in one case and exited 1 in another (the run-to-run result varies). Exit 1 came from an upstream assertion in rtpvp8depay2 (`assert!(state.pending_frame.is_empty())`, imp.rs line 324 at HEAD) reached at 21.5 s, right before an ICE transport error (nicesrc). So the depayloader can panic on a frame start after a loss. Done: the assert is now a drop of the incomplete frame, in the shipped patch 001, with the regression test `test_vp8_new_frame_start_drops_incomplete_frame` (red without, green with) and mutation `gst.webrtc-vp8-incomplete-frame-drop`. The CPU chain did not start: the host preflight disk gate stopped it (C: 30.2 GB free, gate 40 GB). `Clear-DiskSpace.ps1` report-only finds 0 GB on its allowlist; the 113 GB `C:\ProgramData\Docker.bak-20260821-171434` husk is skipped as unsafe, and the container layers need an elevated `-Apply`. The chain then ran (`cpu-chain-console-20261212-193700.txt`): smoke Passed 297, Failed 1, Skipped 2, the same VP8 test. EOS probes on that image, one run each: `Test-EosIdentityBus.ps1` (no WebRTC) shows `identity eos-after=60` posts EOS on the bus, also in the consumer's shape. `Test-EosWebRtcPath.ps1`: H.264 posts EOS and exits 0; VP8 times out while `multiqueue0:queue_0` logs "Dropping EOS buffer" 3455 times. `Test-EosConsumerShapes.ps1`: no consumer end posts EOS on VP8. `Test-EosProducerEnds.ps1`: a producer that ends after 60 frames tears the session down (signalling error, stream error, exit 1). `Test-EosSigintConsumer.ps1`: the smoke shape passes with the C `rtpvp8depay` (`rtpvp8depay2` ranked 0: exit 0, EOS) and times out with the Rust `rtpvp8depay2`. A console Ctrl+C ends no `webrtcsrc` consumer, H.264 included, so it does not separate the codecs. The depayloader decides the result. Proven in code: `RtpBaseDepay2::finish_pending_buffers` logs a failed push and returns `Ok`, so `rtpjitterbuffer` never sees the downstream EOS ([windows-failures.md](docs/windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos)). Fixed by `002-basedepay-return-push-error.patch`, red without and green with it in `Test-GstRsPatchUnit.ps1` (193 lib tests). **2026-12-13, chain proof:** `cpu-chain-console-20261213-122223.txt`, resumed at media-merge, exited 0 with the smoke gate green (298 assertions, 2 skipped), `[PASS] WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames`. The same smoke log still carried CON68's teardown `ERROR:` inside a `[WARN]`. `003-signaller-queue-before-stop.patch` fixes that race in the signaller, and the gate no longer excuses it (CHANGELOG 2026-12-13). Next: the chain `cpu-chain-console-20261213-132859.txt` with no `ERROR:` in its smoke log, then `Test-Vp8DepayLoss.ps1` on the new image. Then close.
+      CBR at a 150 ms buffer) and the DISCONT flag after each reset. Sender experiment `Test-Vp8SenderKeyframe.ps1` (vp8enc `keyframe-mode=auto`, `keyframe-max-dist=60`): both loopback variants still time out, so periodic sender keyframes alone do not end the stall; whether the encoder emitted them was not measured. DISCONT experiment `Test-Vp8DiscontExperiment.ps1` (depayloader never sets DISCONT): the Rust consumer still stalls in "Waiting for start of picture" with receive-queue overruns from about 38 s, the same pattern, so DISCONT is not the cause. Retransmission experiment `Test-Vp8NoRetransmit.ps1` (webrtcsink `do-retransmission=false`, baseline image): still times out. The baseline trace shows about 6100 `RTX timer` lines from the receiver's jitter buffer, but turning the sender's retransmission off does not end the stall, so it is a symptom or a second path. Loss timeline `Test-Vp8LossTimeline.ps1` (baseline image, one run): decoding runs at 36 to 40 frames a second for 3 s, then stops. Missing packets (RTX timers) come at about 45 a second from the start and never stop, and no frame completes after 3 s. The receive-queue overruns only start at 55 s, 52 s after the stop, so the queue is not the trigger. The producer's packet count is not logged, so the loss ratio is unknown. UDP counters `Test-Vp8UdpCounters.ps1` (one run): 14 datagrams sent and 163 received in about 90 s, 52 to closed ports, no receive errors. The sent count is too low for 30 fps video, so these counters may not cover the loopback path; do not use them as proof. ICE `Test-Vp8ConsentTimeline.ps1`: both sides reach ICE connected and completed by 1 s, with no later state change or consent revocation. Sender `Test-Vp8SenderTimeline.ps1`: vp8enc finishes 30 frames a second for the whole run (88 s), bitrate lines stop at 19 s, and no warnings after 1 s. So the encoder does not stop; the packets are lost between the sender's send path and the receiver, and the 52 datagrams to closed ports point at a candidate pair that does not reach the receiver's socket (unproven). ICE candidates `Test-Vp8IcePair.ps1`: both sides add host candidates on the container IP (172.21.46.48) and server-reflexive candidates on the public address, with the same host IP on both sides. No selected or nominated pair is logged at level 6, so the pair that carries the media is still unknown. At `nice:9`, `webrtcbin:9` and `NICE_DEBUG`/`G_MESSAGES_DEBUG`, this build logs no libnice line at all, so the pair cannot be read from the logs. Stats probe `Test-Vp8IcePairStats.ps1` (webrtcbin `get-stats` at each ICE state change, probe patch in webrtcsink, not shipped): the selected candidate pair at ICE connected (0.73 s) is IPv6 link-local on both ends, `fe80::9cd9:fcbd:ac1d:248c` ports 54124 and 54126. A link-local address needs a scope (interface index) to route; without it, datagrams can go to the wrong place or nowhere. This is the strongest lead, not yet proven: the pair choice is shown, the drop is not. IPv4-only probe `Test-Vp8IcePairV4Only.ps1` (IPv6 candidates dropped on sink and consumer, one run, probe image bk-windows-media): 3 IPv6 candidates dropped per side; the selected pair is now IPv4 host 172.21.36.37 on both ends, and the loopback still times out (`consumer exit -1, timed out True`). So the IPv6 link-local pair is not the cause of the stall. Packet count `Test-Vp8PacketCount.ps1` (webrtcbin `get-stats` once a second on both sides, one run, bk-windows-media; two earlier attempts crashed on a glib timer called from a tokio thread, fixed with a std thread): the sender's packets-sent and the consumer's packets-received match at every second (8316 on both sides at about 50 s), the consumer's packets-lost is 0 for the whole run, and the loopback still times out. So the transport delivers what is sent. The RTX timers in the jitter buffer contradict a clean transport, so the jitter-buffer probe `Test-Vp8JitterBuffer.ps1` (buffer probe on webrtcbin's source pad, one run): the output keeps flowing for the whole 89 s, the sequence numbers run without a break (seq-breaks=0), so the jitter buffer hands every packet on. The stall is downstream of the jitter buffer, in the depayloader or after it. Next: `Test-Vp8DepayProbe.ps1` (shipped depayloader patch plus drop and frame counters) gave: 30 frames a second out of the depayloader for the whole run, no drop lines, so the depayloader is not the stall. The consumer log (`Test-Vp8DepayProbe.ps1`, decoder and queue lines) shows the chain: at 0.49 s vp8dec0 sends a reconfigure event upstream; decodebin3 reconfigures output video_0 to multiqueue0 and reuses vp8dec0; multiqueue0:queue_0 reports overruns at 0.53 to 0.62 s; at 2.15 s vp8dec0 returns `flow error eos`; from then on multiqueue0 drops every buffer as an EOS buffer. The stall is an EOS in decodebin3's path, triggered by the reconfigure at 0.49 s. the caps and negotiation lines (0.3 to 0.5 s) show the reconfigure is normal decodebin3 setup after the first caps, not an error. The 60-frame EOS is by design (`identity eos-after=60`, Test-Vp8LoopbackDecode): vp8dec gets `flow error eos` at 2.15 s, exactly at frame 60. The consumer still does not finish: the run timed out in one case and exited 1 in another (the run-to-run result varies). Exit 1 came from an upstream assertion in rtpvp8depay2 (`assert!(state.pending_frame.is_empty())`, imp.rs line 324 at HEAD) reached at 21.5 s, right before an ICE transport error (nicesrc). So the depayloader can panic on a frame start after a loss. Done: the assert is now a drop of the incomplete frame, in the shipped patch 001, with the regression test `test_vp8_new_frame_start_drops_incomplete_frame` (red without, green with) and mutation `gst.webrtc-vp8-incomplete-frame-drop`. The CPU chain did not start: the host preflight disk gate stopped it (C: 30.2 GB free, gate 40 GB). `Clear-DiskSpace.ps1` report-only finds 0 GB on its allowlist; the 113 GB `C:\ProgramData\Docker.bak-20260821-171434` husk is skipped as unsafe, and the container layers need an elevated `-Apply`. The chain then ran (`cpu-chain-console-20261212-193700.txt`): smoke Passed 297, Failed 1, Skipped 2, the same VP8 test. EOS probes on that image, one run each: `Test-EosIdentityBus.ps1` (no WebRTC) shows `identity eos-after=60` posts EOS on the bus, also in the consumer's shape. `Test-EosWebRtcPath.ps1`: H.264 posts EOS and exits 0; VP8 times out while `multiqueue0:queue_0` logs "Dropping EOS buffer" 3455 times. `Test-EosConsumerShapes.ps1`: no consumer end posts EOS on VP8. `Test-EosProducerEnds.ps1`: a producer that ends after 60 frames tears the session down (signalling error, stream error, exit 1). `Test-EosSigintConsumer.ps1`: the smoke shape passes with the C `rtpvp8depay` (`rtpvp8depay2` ranked 0: exit 0, EOS) and times out with the Rust `rtpvp8depay2`. A console Ctrl+C ends no `webrtcsrc` consumer, H.264 included, so it does not separate the codecs. The depayloader decides the result. Proven in code: `RtpBaseDepay2::finish_pending_buffers` logs a failed push and returns `Ok`, so `rtpjitterbuffer` never sees the downstream EOS ([windows-failures.md](docs/windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos)). Fixed by `002-basedepay-return-push-error.patch`, red without and green with it in `Test-GstRsPatchUnit.ps1` (193 lib tests). **2026-12-13, chain proof:** `cpu-chain-console-20261213-122223.txt`, resumed at media-merge, exited 0 with the smoke gate green (298 assertions, 2 skipped), `[PASS] WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames`. The same smoke log still carried CON68's teardown `ERROR:` inside a `[WARN]`. `003-signaller-queue-before-stop.patch` fixes that race in the signaller, and the gate no longer excuses it (CHANGELOG 2026-12-13). Next: the chain `cpu-chain-console-20261213-132859.txt` with no `ERROR:` in its smoke log, then `Test-Vp8DepayLoss.ps1` on the new image. Then close.
       The arm64 bundle gate does not run either VP8 check.
 
 ## Open — the Windows arm64 bundle and unpublished variants
@@ -3385,6 +3392,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `llguidance-crates/` with a `manifest.json` of hashes, which the Linux gate requires. Left: a chain that
       publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
       by hash instead of keeping copies.
+      Read 2026-12-29 in `:latest` (`235032a1`): `/usr/local/lib/onnxruntime-genai/licenses` holds all of them. The wheel
+      still has none: `onnxruntime_genai-0.19.0.dist-info` has no `licenses/`, and its METADATA says only MIT. An app package takes the
+      wheel, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
+      Left as well: put the texts into the wheel's `dist-info/licenses` on Linux and Windows. The Windows DirectML wheel
+      also needs the text of the `D3D12Core.dll` it brings.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
@@ -3461,10 +3473,18 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 
 ## Flet Android runtime on Python 3.15 (owner choice, 2026-12-09)
 
-Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Nothing here is built yet: container builds wait until the open tasks are done or blocked. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
+Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on main, so no date is known. The owner chose an own stack over waiting. Flet switches to the `versions.env` Python with this build; 3.14.11 stays until then.
 
-- [ ] **Own CPython 3.15.2 Android runtime, three ABIs** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins. Recipe: python-build `android/build.sh`, `package-for-dart.sh` and the two mobile-forge scripts; output `python-android-dart-3.15.2-<abi>.tar.gz`. NDK: try our pin first; CPython's tooling pins 27.3.13750724, so fall back to it only if the build fails.
-- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `88a09156741509583bfdce5b155329aa90b88c7b` (tag v1.11.0). serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
+On 2026-12-29 CPython 3.15.3, the Dart bridge and OrchestrANT's Rust module were built by hand in `:latest-android` (`a5a21bed`) for arm64-v8a and x86_64, on the image's NDK 30. Nothing has run on Android yet, and no image holds it.
+
+- [ ] **Own CPython 3.15 Android runtime in `:latest-android`** [L]. Source: the tarball whose digest `PYTHON_TGZ_SHA256` pins; output `python-android-dart-<version>-<abi>.tar.gz` (12 MB each). The hand build of 2026-12-29 ran python-build 20261221's `android/build-from-source.sh`, which compiles the libraries from source too. Our NDK pin works. What the image step must bring:
+  - CPython 3.15 keeps its Android tooling in `Platforms/Android/` and starts it as `python3 Platforms/Android`. `build-from-source.sh` and `build.sh` still look in `Android/`.
+  - `unset TARGET_ARCH` first (CON379), or zstd does not compile.
+  - `rsync`, which `package-for-dart.sh` calls and the image lacks.
+  - `--with-system-libmpdec=no` for `configure-host`: 3.15 takes its bundled libmpdec only when asked, and without it `_decimal` is missing.
+  - The `CPYTHON_ANDROID_DEP_*` pins are not what 3.15.3 asks for: bzip2 1.0.8-3 (pinned 1.0.8-2), OpenSSL 3.5.10-0 (3.0.15-4), SQLite 3.53.4-0 (3.45.3-3), and zstd 1.6.0-0 has no pin. A build from source needs source digests instead.
+  - armeabi-v7a was not built. serious_python's main branch unpacks only the ABIs an app targets, so check whether the pinned release still needs it.
+- [ ] **Dart bridge for 3.15** [M]. Build `libdart_bridge-android-<abi>-py3.15.so` from `flet-dev/dart-bridge` at commit `d0bc8067fd7ee6f003e8ada25dcada8c1c994cf8` (tag v1.12.0, the `FLET_DART_BRIDGE_VERSION` pin). Its `android/build.sh` built both ABIs unchanged on 2026-12-29. serious_python reads it through `SERIOUS_PYTHON_DART_BRIDGE_DIST`.
 - [ ] **Version table** [S]. A local manifest with a 3.15 row, fed to `serious_python:gen_version_tables --manifest` and to flet-cli through `FLET_PYTHON_BUILD_MANIFEST`. The pyodide fields are placeholders: only web builds read them.
 - [ ] **Build and check** [M]. Static checks on the APK: the 3.15 libpython, and the bridge's DT_NEEDED naming it.
 - [ ] **Runtime test** [S]. Boot the amd64 emulator lane and install the APK with `--abi arm64-v8a`: see [the emulator section](docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm). The image build never boots the emulator, because its build host has no KVM. Until this runs, the stack is verified only statically.
@@ -3478,19 +3498,23 @@ Upstream python-build has no 3.15 row yet, neither in release 20261221 nor on ma
 
 ## Local patches that go at a version bump (2026-12-23)
 
-Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin; this
-list groups them, so one bump removes all of its patches. Build without them before deleting.
+Upstream has fixed these. Each record's `retired_by` in [the register](docs/patch-register.md) names the pin and
+required proof; grouping does not authorize a shared deletion. Build without each patch before deleting it.
 
 The release exists, so the bump is ours to make:
 
-- [ ] **slang 2026.24.2**: 44, WN45 [M, ★]. Held at 2026.23.1: naga refuses the new WGSL
-  ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). The shaders must use `[vk::invariant]` too.
+- [ ] **Slang's `Invariant` passes**: 44, WN45 [S, ★]. The pin is at 2026.24.2 and the shaders use `[vk::invariant]`
+  ([why](docs/upstream-patches-toolchain.md#44-slang-invariant-on-position)). Drop both passes once every image ships it, and
+  regenerate OxidANT's WGSL then. Before that image ships, BeschleunigerBallett needs an OxidANT pin with OxidANT#237:
+  on its pin `7e7bc0e8` naga refuses four shaders of the new compiler. A bare pin move does not build
+  (BeschleunigerBallett#135); #160 there adapts the engine.
 
-Waiting for upstream:
+Waiting for a suitable pin and proof:
 
-- [b] **GStreamer 1.29.3**: 10, 11, 12, 18, 148, WM1, WM2, WM5, WM6, WM7.
+- [b] **GStreamer at a verified containing tag**: 10, 11, 12, 18, 148, WM2, WM6 and WM7 have fixes in 1.28.10 but not pinned 1.29.2; WM1 and WM5 are on `main` with no containing tag verified. No 1.29.3 tag exists. Retire each record only after its own clean A/B.
+- [b] **GStreamer cairo wrap**: WM48 needs cairo 1.18.6+ in the wrap; clean configure/build/runtime A/B remains required.
 - [b] **OpenCV after 5.1.0**: 65, 67, WN1, WN54. 65 is in 5.2.0; 67 and WN54 need bundled libpng 1.6.59.
-- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534). The 3.16.0 pre-releases have both.
+- [b] **IREE after 3.15.0**: WN22 (iree#25537), WN23 (iree#25534), 86 (iree#25544). The 3.16.0 pre-releases have the first two; 86 merged after rc20261228.
 - [b] **LiteRT with protobuf 32 or later**: WL9, WL10.
 - [b] **libcamera with a newer libyuv wrap**: 16. Ask libcamera for the bump.
 - [b] **Vulkan SDK with slang 2026.24.1**: 42. SDK 1.4.370.0 is too old.
@@ -3561,3 +3585,13 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       runtime, with x264 and x265 linked, and carry FFmpeg's `GPL-3.0.txt` only: no x264 or x265 text and
       no source archive. The CPack path (`New-PortableBundle`) has no source-offer gate; only the Python
       app path does. BeschleunigerBallett v1.7.1 ships no GPL binary. The legal question stays open.
+
+## A release that does not build twice
+
+- [ ] **CON377 — a release on `main` publishes the files of a finished candidate** [L, ★★★]. Owner decision 2026-12-28, for every
+      repository: never build the same commit twice. The hub's part is `release-finished.yml` and `candidate` in `release-publish.yml`
+      ([how](docs/release-build-once.md)). Since 2026-12-29 every `release.yml` has it: OmniAccelerANT, OxidANT, OrchestrANT,
+      AccelerANTgine, BeschleunigerBallett, ANThology, DocumANTation and jotrockenmitlocken. ModelANT needs nothing: only a tag
+      builds a model. Open: no candidate has been published from `main` yet, and BeschleunigerBallett's docs job still needs
+      `publish-on-dispatch: true`.
+      Done when a release of each publishes without a second build.

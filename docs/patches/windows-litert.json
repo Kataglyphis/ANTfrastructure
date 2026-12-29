@@ -121,7 +121,7 @@
    "refs": []
   },
   "retired_by": "n/a: local choice",
-  "next": "keep local: upstream uses MSVC",
+  "next": "keep local; upstream's Windows clang-cl configuration differs",
   "evidence": [
    "docs/upstream-windows-litert.md#google-ai-edgelitert"
   ]
@@ -153,22 +153,44 @@
   "group": "windows-litert",
   "lane": "windows",
   "repo": "google-ai-edge/LiteRT",
-  "change": "prebuilts, pip and OpenVINO repos overridden",
+  "change": "prebuilts and OpenVINO repos overridden",
   "paths": [
    "windows/scripts/build/Build-LitertWheelBazel.ps1::New-LitertPrebuiltsRepo",
-   "windows/scripts/build/Build-LitertWheelBazel.ps1::New-PipOverrideRepo",
    "windows/scripts/build/Build-LitertWheelBazel.ps1::OPENVINO_NATIVE_DIR"
   ],
   "class": "policy",
-  "importance": "the prebuilts and OpenVINO carry no hash; pip 24.3.1 failed on Python 3.15",
+  "importance": "the source prebuilt/OpenVINO downloads declare no SHA256; local overrides enforce hash/offline policy, but empty OPENVINO_NATIVE_DIR leaves a separate Windows fallback and no effective artifact proof",
   "status": {
    "state": "wont-file",
-   "refs": []
+   "refs": [],
+   "note": "local override policy; inspected OpenVINO channel is release 2026.5.0, not the script comment's nightly; no effective repository output, fetched-archive or dependency-graph proof; pip override split to WL45"
   },
-  "retired_by": "n/a: local choice",
-  "next": "keep prebuilts and OpenVINO; test a wheel build without the pip override",
+  "retired_by": "n/a: local override/hash policy pending effective-repository evidence and clean pinned A/B",
+  "next": "keep both overrides local; capture the effective Bazel repository graph and fetched artifacts, then require clean pinned build + artifact + runtime A/B before narrowing; do not retire them with WL45's pip A/B",
   "evidence": [
-   "docs/upstream-windows-litert.md#google-ai-edgelitert"
+   "docs/upstream-windows-litert.md#wl8"
+  ]
+ },
+ {
+  "id": "WL45",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "bazel-contrib/rules_python",
+  "change": "pypi__pip overridden with CPython's ensurepip wheel",
+  "paths": [
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::New-PipOverrideRepo"
+  ],
+  "class": "workaround",
+  "importance": "rules_python's pinned pip 24.3.1 failed on Python 3.15 typing in historical probe P5; current need is unproven",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "only the historical P5 probe exists; no clean current wheel build without the override has run"
+  },
+  "retired_by": "n/a: no current-pin failure captured",
+  "next": "run a clean current LiteRT wheel build without New-PipOverrideRepo; drop it if green, otherwise capture the rules_python/pip diagnostic and file there",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl45"
   ]
  },
  {
@@ -178,17 +200,19 @@
   "repo": "protocolbuffers/protobuf",
   "change": "java `context.h` includes `field_common.h`",
   "paths": [
-   "windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite"
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::compiler\\java\\context.h",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::compiler\\java\\BUILD.bazel"
   ],
   "class": "required",
   "importance": "protoc's java generator does not compile",
   "status": {
    "state": "fixed-upstream",
    "refs": [],
-   "note": "in protobuf v32.0"
+   "note": "v32 source carries field_common.h/BUILD changes; current LiteRT protobuf pin is v6.31.1. Saved CI and direct local rewrites cover context.h/BUILD.bazel, but effective tree/graph and clean wheel build + artifact + runtime A/B are unproven"
   },
-  "retired_by": "LITERT_VERSION once it pins protobuf v32.0 or later",
-  "next": "drop at LiteRT's protobuf bump",
+  "retired_by": "LITERT_VERSION at a reconciled effective pin containing protobuf v32+, after effective fetched-tree/dependency-graph verification and clean pinned wheel build + artifact + runtime A/B",
+  "next": "keep the rewrites now; at a reconciled containing pin inspect the effective external/com_google_protobuf tree and dependency graph, then require clean pinned wheel build + artifact + runtime A/B before retiring any proven-redundant hunk",
   "evidence": [
    "docs/upstream-windows-litert.md#wl9"
   ]
@@ -201,17 +225,19 @@
   "change": "`UntypedMessage` holds `unique_ptr`; `InsertField` rewritten",
   "paths": [
    "windows/scripts/patches/litert/untyped_message_insert_field.cc",
-   "windows/scripts/build/Build-LitertWheelBazel.ps1::Get-LitertGetMessageSource"
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::Get-LitertGetMessageSource",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::unparser_traits.h"
   ],
   "class": "required",
   "importance": "an incomplete type in a `std::variant` fails",
   "status": {
    "state": "fixed-upstream",
    "refs": [],
-   "note": "v32.0 fixes it another way"
+   "note": "v32 changes fields_ to absl::flat_hash_map<int32_t, std::unique_ptr<Value>>, but leaves UntypedMessage variant/vector alternatives by value; saved v6.31.1 source has direct storage. Coupled CI/direct rewrites lack effective tree/graph and clean wheel build + artifact + runtime A/B"
   },
-  "retired_by": "LITERT_VERSION once it pins protobuf v32.0 or later",
-  "next": "build once at the protobuf bump, then drop",
+  "retired_by": "LITERT_VERSION at a reconciled effective pin containing protobuf v32+, after hunk-by-hunk effective fetched-tree/dependency-graph verification and clean pinned wheel build + artifact + runtime A/B",
+  "next": "keep the coupled rewrite set now; at a reconciled containing pin inspect the effective external/com_google_protobuf tree and dependency graph, then require clean pinned wheel build + artifact + runtime A/B before retiring any proven-redundant hunk",
   "evidence": [
    "docs/upstream-windows-litert.md#wl10"
   ]
@@ -252,10 +278,10 @@
   "status": {
    "state": "fixed-upstream",
    "refs": [],
-   "note": "on `main`; not in v37.1"
+   "note": "fixed on main with the _WIN32 guard; sources.lock pins protobuf 36.1 f377bfef, which still has only #ifndef __SEH__"
   },
   "retired_by": "LITERT_LM_VERSION once its protobuf has the `_WIN32` check",
-  "next": "drop after the bump",
+  "next": "at a protobuf bump with the _WIN32 guard, drop only after a clean arm64 LiteRT-LM build and upb artifact/runtime A/B",
   "evidence": [
    "docs/upstream-windows-litert.md#wl44"
   ]

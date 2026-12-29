@@ -10,11 +10,13 @@ project_name="${SEMAPHORE_PROJECT:-Fleet}"
 # name|playbook|cron in SEMAPHORE_SCHEDULE_TIMEZONE (empty: by hand only)[|arguments, split at spaces[|app, default ansible]]
 templates=(
   'Ping the fleet|playbooks/ping.yml|'
-  # Before the fleet's update: that one may reboot the control node two minutes after it ends.
+  # Before the fleet's update: that one may reboot the control node five minutes after it ends.
   'Update the Tasmota plugs|playbooks/update-tasmota.yml|30 3 * * 0'
   'Update the bitShake reader|playbooks/update-bitshake.yml|40 3 * * 0'
   'Update Windows|playbooks/update-windows.yml|50 3 * * 0'
   'Update the fleet|playbooks/update.yml|30 4 * * 0'
+  # By hand: the PCs are not always on.
+  'Update my PCs|playbooks/update-pcs.yml|'
   'Back up to the NAS|playbooks/backup.yml|0 7 * * 6'
   # Daily, before the exporters; the playbook writes a set only once the newest is 3 days old.
   'Back up the GitHub repositories|playbooks/backup-github.yml|15 1 * * *'

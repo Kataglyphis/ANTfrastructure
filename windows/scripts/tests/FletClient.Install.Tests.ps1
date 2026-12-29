@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletAppArgument', 'Get-FletClientSource', 'Get-AnthologySource', 'Copy-AnthologyTree', 'Get-AnthologyTreeCommit', 'Invoke-FletPubGet', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -50,9 +50,9 @@ BeforeAll {
     }
 
     # Build-FletClient for amd64 on an X64 host, against the shared lock.
-    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript) {
+    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript, [switch]$ForApp, [string[]]$AppArguments = @()) {
         Build-FletClient -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $script:lock `
-            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches -ForApp:$ForApp -AppArguments $AppArguments
     }
 
     function script:New-ScratchDir([string]$Name) {
@@ -113,18 +113,20 @@ Describe 'Get-FletClientTarget' {
 Describe 'Get-FletBuildInputs' {
     It 'reads the version, the source pin and the Flutter root the image bakes into the environment' {
         $bin = New-FlutterBin 'inputs-env' '3.50.2'
-        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; FLUTTER_BIN = $bin } {
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = '9.9.9'; FLET_CLIENT_SOURCE_SHA256 = $script:sha; ANTHOLOGY_COMMIT = 'abc'; ANTHOLOGY_SOURCE_SHA256 = 'def'; FLUTTER_BIN = $bin } {
             $inputs = Get-FletBuildInputs -VersionsEnvPath (Join-Path $script:work 'absent.env')
             $inputs.Version | Should -Be '9.9.9'
             $inputs.Sha256 | Should -Be $script:sha
             $inputs.FlutterBin | Should -Be $bin
+            $inputs.AnthologyCommit | Should -Be 'abc'
+            $inputs.AnthologySha256 | Should -Be 'def'
         }
     }
 
     It 'reads the pins from versions.env when the environment has none' {
         $envFile = Join-Path $script:work 'pins.env'
-        Set-Content -LiteralPath $envFile -Value @('FLET_BUILD_VERSION=8.8.8', "FLET_CLIENT_SOURCE_SHA256=$script:sha")
-        Invoke-WithEnv @{ FLET_BUILD_VERSION = $null; FLET_CLIENT_SOURCE_SHA256 = $null; FLUTTER_BIN = 'unused' } {
+        Set-Content -LiteralPath $envFile -Value @('FLET_BUILD_VERSION=8.8.8', "FLET_CLIENT_SOURCE_SHA256=$script:sha", 'ANTHOLOGY_COMMIT=abc', 'ANTHOLOGY_SOURCE_SHA256=def')
+        Invoke-WithEnv @{ FLET_BUILD_VERSION = $null; FLET_CLIENT_SOURCE_SHA256 = $null; ANTHOLOGY_COMMIT = $null; ANTHOLOGY_SOURCE_SHA256 = $null; FLUTTER_BIN = 'unused' } {
             (Get-FletBuildInputs -VersionsEnvPath $envFile).Version | Should -Be '8.8.8'
         }
     }
@@ -159,6 +161,13 @@ Describe 'Get-FletClientSource' {
             (Join-Path $dest 'packages/flet/pubspec.yaml') | Should -Exist
             Should -Invoke Invoke-DownloadWithRetry -Times 1 -Exactly -ParameterFilter { $ExpectedSha256 -eq $script:sha }
         } finally { Remove-TestDir -Path $dest }
+    }
+
+    It 'unpacks ANThology beside client/, where the trim points the dependency (mutation)' {
+        $scratch = New-ScratchDir 'anthology'
+        Get-AnthologySource -Commit 'abc' -Sha256 $script:sha -WorkDir $scratch
+        Join-Path $scratch 'ANThology/packages/flet/pubspec.yaml' | Should -Exist
+        Should -Invoke Invoke-DownloadWithRetry -ParameterFilter { $Url -match '/ANThology/archive/abc\.tar\.gz$' }
     }
 
     It 'refuses a pin that is not a SHA256 before anything is fetched' {
@@ -273,6 +282,61 @@ Describe 'Invoke-FletPluginPatch: clang-cl fixes for the plugins the lock pins' 
     }
 }
 
+Describe 'An app''s own ANThology' {
+    BeforeAll {
+        Mock Get-ClangClToolsetEnvironment { @{ LLVMInstallDir = 'C:\fake-llvm'; LLVMToolsVersion = '23' } }
+        # flutter and the trim as commands, so the real calls' arguments are what is read.
+        function script:Invoke-AppFlutter {
+            $tool = @($args | Where-Object { $_ -ne '--suppress-analytics' })
+            $script:appCalls += "flutter $tool"
+            Write-FakeFlutterOutput -ClientDir (Get-Location).Path -Arguments $tool
+            $global:LASTEXITCODE = 0
+        }
+        function script:Invoke-AppPython {
+            $script:appCalls += if ($args -contains '--lock') { "lock check against $(Split-Path $args[-1] -Leaf)" } else { "trim $($args | Select-Object -Skip 4)".Trim() }
+            $global:LASTEXITCODE = if ($args -contains '--lock') { $script:lockExit } else { 0 }
+        }
+    }
+
+    BeforeEach { $script:appCalls = @(); $script:lockExit = 0 }
+
+    It 'resolves with ANThology''s own version, holds pub.dev''s packages to the lock and builds the desktop client alone (mutation)' {
+        $client = New-ScratchDir 'client-app'
+        $release = Invoke-FletAmd64Build $client 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp -AppArguments (Get-FletAppArgument -AnthologyTree 'tree' -AppConfig 'app.json' -AppRoot 'repo')
+        ($script:appCalls -join '|') | Should -Be 'trim --app app.json --root repo|flutter pub get|lock check against flet-client.pubspec.lock|flutter build windows --release'
+        $dest = New-ScratchDir 'app-dest'
+        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'stamp' -ForApp
+        Join-Path $dest 'windows/flet.exe' | Should -Exist
+        Join-Path $dest 'web' | Should -Not -Exist
+    }
+
+    It 'gives the image''s client no app''s name, and refuses an app''s client without its app.json' {
+        @(Get-FletAppArgument -AnthologyTree '' -AppConfig 'app.json' -AppRoot '.').Count | Should -Be 0
+        Get-ErrorText { Get-FletAppArgument -AnthologyTree 'tree' -AppConfig '' -AppRoot '.' } | Should -Match 'needs -AppConfig'
+    }
+
+    It 'builds nothing when pub resolved a package the lock does not hold (mutation)' {
+        $script:lockExit = 1
+        Get-ErrorText { Invoke-FletAmd64Build (New-ScratchDir 'client-foreign') 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp } |
+            Should -Match 'pub resolved packages that .*flet-client\.pubspec\.lock does not hold'
+        $script:appCalls | Should -Not -Contain 'flutter build windows --release'
+    }
+
+    It 'copies the checkout without git''s data and its submodules, names its commit, and refuses a folder that is no checkout (mutation)' {
+        $tree = New-ScratchDir 'app-tree'
+        Write-TestFileTree -Root $tree -Files @{ 'packages/anthology_flet/pubspec.yaml' = 'name: anthology_flet'; 'lib/anthology.dart' = 'widgets'; 'third_party/README' = 'submodule' }
+        & git -C $tree init -q
+        & git -C $tree add -A
+        & git -C $tree -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=NUL commit -qm fixture
+        $into = New-ScratchDir 'app-work'
+        Copy-AnthologyTree -Tree $tree -WorkDir $into
+        (Get-ChildItem -LiteralPath (Join-Path $into 'ANThology') -Force -Name | Sort-Object) -join ' ' | Should -Be 'lib packages'
+        Join-Path $into 'ANThology/packages/anthology_flet/pubspec.yaml' | Should -Exist
+        Get-AnthologyTreeCommit -Tree $tree | Should -Be (& git -C $tree rev-parse HEAD)
+        Get-ErrorText { Copy-AnthologyTree -Tree (New-ScratchDir 'no-tree') -WorkDir $into } | Should -Match 'is ANThology checked out there'
+    }
+}
+
 Describe 'Build-FletClient with tools that print' {
     BeforeAll {
         Mock Get-ClangClToolsetEnvironment { @{ LLVMInstallDir = 'C:\fake-llvm'; LLVMToolsVersion = '23' } }
@@ -307,14 +371,14 @@ Describe 'Publish-FletClient' {
         $dest = New-ScratchDir 'pub-dest'
         Set-Content -LiteralPath (Join-Path $dest 'stale.txt') -Value 'old'
 
-        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'flet=9.9.9 flutter=3.50.2 extensions=none'
+        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'flet=9.9.9 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa'
 
         (Join-Path $dest 'stale.txt') | Should -Not -Exist
         foreach ($rel in 'windows/flet.exe', 'windows/flutter_windows.dll', 'web/main.dart.wasm', 'pubspec.lock') {
             (Join-Path $dest $rel) | Should -Exist
         }
         Assert-SameLock (Join-Path $dest 'pubspec.lock')
-        (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=none'
+        (Get-Content -Raw -LiteralPath (Join-Path $dest 'BUILD')).Trim() | Should -Be 'flet=9.9.9 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa'
     }
 }
 

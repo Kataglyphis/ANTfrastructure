@@ -431,6 +431,8 @@ MANUAL = [
     "ACL_COMMIT",
     # Moves with the three patches on top of it (upstream-patches-ml.md 143 to 145).
     "LLAMA_CPP_SPACEMIT_COMMIT",
+    # Moved by hand with the two Flet client locks (bump:hold in versions.env).
+    "ANTHOLOGY_COMMIT",
     # The hub's sccache build, which Linux installs for its emcc patches (shared/upstream/sccache).
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
     "SCCACHE_LINUX_DOWNLOAD_BASE", "SCCACHE_LINUX_VERSION", "SCCACHE_LINUX_X86_64_SHA256",
@@ -459,6 +461,7 @@ MANUAL = [
     "LIBVPX_VERSION",
     # Deliberate pins and non-versions
     "PY_SETUPTOOLS_LT82_VERSION",  # deliberate <82 compat pin — pairs with PY_SETUPTOOLS_VERSION
+    "PY_PYBIND11_LT3_VERSION",  # deliberate <3 pin for pyhailort — pairs with PY_PYBIND11_VERSION
     "TORCH_ROCM_CMAKE_VERSION",  # deliberate <4.5 pin for torch 2.15's mixed HIP frontend
     "FLATPAK_RUNTIME_VERSION",     # freedesktop runtime BRANCH (26.08), not a package version
     # The owner picks ESP-IDF's release (bump:hold in tool-pins.env); ESP_IDF_COMMIT follows it.

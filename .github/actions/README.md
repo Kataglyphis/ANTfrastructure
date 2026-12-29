@@ -1,15 +1,14 @@
 # Reusable GitHub composite actions
 
-Composite actions that every Kataglyphis repository shares. Call them with the full path:
+Call these shared composite actions by full path:
 
 ```yaml
 - name: Cleanup disk space
   uses: Kataglyphis/ANTfrastructure/.github/actions/cleanup-disk-space@develop
 ```
 
-Every call names `develop`, by owner directive, and the workflow lint refuses every other ref, a commit too
-([rule](../../docs/consumer-workflow-refs.md)). `main` lags behind: its `versions.env` still names the retired
-`:latest-cross`.
+Every call names `develop`; other refs fail workflow lint ([rule](../../docs/consumer-workflow-refs.md)).
+`main`'s `versions.env` still names retired `:latest-cross`.
 
 ## Available actions
 
@@ -239,6 +238,10 @@ without `.yml`), `request`. Output: `lanes`, the chosen ones between single spac
 with one at each end, for `contains(needs.<job>.outputs.lanes, ' <lane> ')`. The rule
 it serves: [`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md);
 its cases: `linux/scripts/tests/test-requested-lanes.sh`.
+
+### `publish-lane-badges`
+
+Write Shields endpoints; see [lane badges](../../docs/lane-badges.md).
 
 ### `nightly-verdict`
 The `Nightly verdict` of a `nightly.yml` that starts with `nightly-gate.yml`. Call it in a job

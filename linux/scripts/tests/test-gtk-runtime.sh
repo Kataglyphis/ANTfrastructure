@@ -46,7 +46,15 @@ SH
 # runtime_cli <fixture> <command>: gtk-runtime.py against the fixture's roots.
 runtime_cli() {
   python3 -I "${SUBJECT}" "$2" --bundle "$1/bundle" --copies "$1/copies.tsv" --doc-root "$1/doc" \
-    --common-root "$1/common" --schema-source "$1/schemas" --dpkg-query "$1/dpkg-query"
+    --common-root "$1/common" --schema-source "$1/schemas" --dpkg-query "$1/dpkg-query" --readelf "$1/readelf" "${@:3}"
+}
+# needs <fixture> <bundle path> <soname>...: an ELF by its magic, and what the fake readelf lists for it.
+needs() {
+  local f="$1" path="$2"; shift 2
+  mkdir -p "$(dirname "${f}/bundle/${path}")" && printf '\177ELF fixture\n' > "${f}/bundle/${path}"
+  printf ' 0x1 (NEEDED) Shared library: [%s]\n' "$@" > "${f}/bundle/${path}.needed"
+  printf '#!/bin/sh\ncat "$2.needed"\n' > "${f}/readelf"
+  chmod +x "${f}/readelf"
 }
 # staged <fixture>: stage the bundle, which must succeed, and set L and N to its licence dir and notices.
 staged() { t_assert_rc 0 runtime_cli "$1" stage; L="$1/bundle/licenses/gtk-runtime"; N="${L}/notices.tsv"; }
@@ -63,7 +71,7 @@ missing_text_refused() {
   t_assert_fails test -e "${F}/bundle/licenses/gtk-runtime/notices.tsv"
 }
 
-t_case "an LGPL library gets the text its copyright names, a bare LGPL beside a version adds nothing, and a MIT library gets none"
+t_case "an LGPL library gets the text its copyright names, a bare LGPL beside a version adds nothing, and a MIT library gets its own notice only"
 F="$(t_mktemp -d)"; fixture "${F}"
 add_lib "${F}" libcairo.so.2 libcairo2 'Lesser General Public License (LGPL) version 2.1. The Mozilla Public License (MPL) version 1.1 is the other option.'
 add_lib "${F}" libmixed.so.1 libmixed1 "$(printf 'License: LGPL\nLicense: LGPL-2.1+')"
@@ -73,7 +81,8 @@ t_assert_ok cmp -s "${F}/common/LGPL-2" "${L}/LGPL-2"
 t_assert_ok cmp -s "${F}/common/LGPL-2.1" "${L}/LGPL-2.1"
 t_assert_grep "${N}" "${TAB}libcairo2${TAB}runtime/lib/libcairo.so.2${TAB}LGPL-2\.1\$"
 t_assert_grep "${N}" "${TAB}libmixed1${TAB}runtime/lib/libmixed.so.1${TAB}LGPL-2\.1\$"
-t_assert_no_grep "${N}" "libmit1"
+t_assert_eq "copyright/libmit1" "$(awk -F '\t' '$2 == "libmit1" { print $4 }' "${N}")"
+t_assert_ok cmp -s "${F}/doc/libmit1/copyright" "${L}/copyright/libmit1"
 t_assert_grep "${N}" "${TAB}libgtk-3-common${TAB}runtime/share/glib-2.0/schemas/gschemas.compiled${TAB}LGPL-2\$"
 t_assert_rc 0 runtime_cli "${F}" verify
 
@@ -175,5 +184,40 @@ add_owner "${G}" "/fake/usr/lib/libsecret-1.so.0" libsecret-1-0
 add_copyright "${G}" libsecret-1-0 'License: LGPL-2.1+'
 staged "${G}"
 t_assert_no_grep "${G}/bundle/licenses/gtk-runtime/notices.tsv" "libsecret-1-0"
+
+t_case "with roots only the copies they need count: a camera library that no package owns is the app's own notice"
+F="$(t_mktemp -d)"; fixture "${F}"
+add_lib "${F}" libgtk-3.so.0 libgtk-3-0 'License: LGPL-2+'
+add_lib "${F}" libpango.so.0 libpango0 'License: LGPL-2.1+'
+add_lib "${F}" libsecret-1.so.0 libsecret-1-0 'License: LGPL-2.1+'
+needs "${F}" flet-client/linux/flet libgtk-3.so.0 libc.so.6
+needs "${F}" flet-client/linux/lib/liba_plugin.so libgtk-3.so.0
+needs "${F}" runtime/lib/libgtk-3.so.0 libpango.so.0
+needs "${F}" runtime/lib/libpango.so.0 libgtk-3.so.0
+needs "${F}" runtime/lib/libsecret-1.so.0 libc.so.6
+printf 'camera\n' > "${F}/bundle/runtime/lib/libcamera.so.0"
+printf 'libcamera.so.0\t/opt/libcamera/lib/libcamera.so.0\n' >> "${F}/copies.tsv"
+ROOTS=(--root flet-client/linux --root runtime/lib/libsecret-1.so.0)
+t_assert_rc 1 runtime_cli "${F}" stage
+t_assert_rc 0 runtime_cli "${F}" stage "${ROOTS[@]}"
+N="${F}/bundle/licenses/gtk-runtime/notices.tsv"
+for soname in libgtk-3.so.0 libpango.so.0 libsecret-1.so.0; do t_assert_grep "${N}" "${TAB}runtime/lib/${soname}${TAB}LGPL-2"; done
+t_assert_no_grep "${N}" libcamera
+t_assert_rc 0 runtime_cli "${F}" verify "${ROOTS[@]}"
+t_assert_contains "$(runtime_cli "${F}" stage --root flet-client/none 2>&1)" "need none of the copied libraries"
+printf '\177ELF broken\n' > "${F}/bundle/flet-client/linux/lib/libbroken.so"
+t_assert_contains "$(runtime_cli "${F}" stage "${ROOTS[@]}" 2>&1)" "cannot read what"
+
+t_case "the image's own GCC, which no package owns, brings the exception's text and GPL 3"
+F="$(t_mktemp -d)"; fixture "${F}"
+mkdir -p "${F}/gcc-16/share/licenses/gcc-runtime"
+printf '%s\n' 'GCC RUNTIME LIBRARY EXCEPTION' '' 'This GCC Runtime Library Exception is a permission under the GNU General Public License, version 3.' \
+  'It meets the' 'requirements of the license of GCC.' > "${F}/gcc-16/share/licenses/gcc-runtime/COPYING.RUNTIME"
+printf 'gcc\n' > "${F}/bundle/runtime/lib/libstdc++.so.6"
+printf 'libstdc++.so.6\t%s\n' "${F}/gcc-16/lib64/libstdc++.so.6" >> "${F}/copies.tsv"
+staged "${F}"
+t_assert_ok cmp -s "${F}/gcc-16/share/licenses/gcc-runtime/COPYING.RUNTIME" "${L}/GCC-RLE-3.1"
+t_assert_ok cmp -s "${F}/common/GPL-3" "${L}/GPL-3"
+t_assert_contains "$(cat "${N}")" "gcc-16${TAB}runtime/lib/libstdc++.so.6${TAB}GPL-3"
 
 t_summary

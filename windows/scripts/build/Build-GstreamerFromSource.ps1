@@ -804,10 +804,10 @@ function Get-GstMesonSetupArgs {
         '-Dgst-plugins-bad:mediafoundation=enabled',
         # wasapi v1 needs Core Audio GUIDs no SDK import lib carries; wasapi2 is built by default.
         '-Dgst-plugins-bad:wasapi=disabled',
-        # x86-64 only. Its own c_args keep our ISA floor from overriding its AVX-512 flags (docs/upstream-windows-media.md#wm17).
+        # x86-64 only. Its own c_args keep our ISA floor from overriding its AVX-512 flags (docs/upstream-windows-media-evidence.md#wm17).
         "-Dgst-plugins-bad:svtjpegxs=$(if ($script:GstCross) { 'disabled' } else { 'enabled' })",
         '-Dsvtjpegxs:c_args=-fcommon',
-        # cairo's win32 backend crashes clang-cl (LLVM 22), and cairo has no option to drop it, so every cairo requester is off.
+        # cairo 1.18.4 breaks clang-cl attributes; requesters stay off until the wrap carries the fix (docs/upstream-windows-media-evidence.md#wm48).
         '-Dgst-plugins-good:cairo=disabled',
         '-Dgst-plugins-base:pango=disabled',
         '-Dgst-plugins-bad:analyticsoverlay=disabled',
@@ -825,8 +825,6 @@ function Get-GstMesonSetupArgs {
         '-Dgst-plugins-bad:va=disabled',
         # The port refuses a shared build off ELF and Darwin, and its tools and tests are not shipped.
         '-Dvpx:default_library=static',
-        # The port defaults to gnu++11,c++11 and unpacks after the cpp_std sweep; MSVC's STL needs C++14 or later.
-        '-Dvpx:cpp_std=c++17',
         '-Dvpx:examples=disabled',
         '-Dvpx:tools=disabled',
         '-Dvpx:docs=disabled',

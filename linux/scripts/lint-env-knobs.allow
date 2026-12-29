@@ -469,3 +469,7 @@ SCCACHE_S3_DRAIN_TIMEOUT
 CROSS_RUNTIME_SKIP_MANIFEST
 # verify_mutations.py sets it for every recipe test: the mirror's name, so a recipe's build cache can be one per mirror.
 MUTATION_MIRROR
+# Not an operator switch: the stub flutter test-flet-client.sh writes copies this lock, as pub resolved an app's own checkout.
+FAKE_RESOLVED
+# Not an operator switch: the stub installer test-python-app-flet-client.sh writes fails with it, for the refused bundle.
+INSTALLER_FAILS

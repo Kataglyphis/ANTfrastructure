@@ -104,6 +104,8 @@ def cudnn_windows_arm64_sha256(manifest: CudnnRedistManifest, cuda_major: str) -
     entry = manifest.get("cudnn", {}).get("windows-arm64", {}).get(cuda_major)
     if not entry or not entry.get("sha256"):
         raise RuntimeError(f"cuDNN manifest has no windows-arm64 {cuda_major} zip")
+    if not entry.get("relative_path", "").endswith(f"_{cuda_major}-archive.zip"):
+        raise RuntimeError(f"Install-Cuda.ps1 cannot name the windows-arm64 cuDNN zip {entry.get('relative_path')}")
     return entry["sha256"]
 
 
@@ -404,17 +406,15 @@ def spec_sqlite3_wasm(cur: str) -> SpecResult:
 
 
 def x265_pin(v: str) -> dict[str, str]:
-    return {"X265_SHA256": bv.sha256_of_url(f"https://bitbucket.org/multicoreware/x265_git/downloads/x265_{v}.tar.gz")}
+    return {"X265_SHA256": bv.gh_asset_digest("Multicorewareinc/x265", v, f"x265_{v}.tar.gz")}
 
 
 def spec_x265(cur: str) -> SpecResult:
-    """The newest x265_<v>.tar.gz in Bitbucket's downloads, the tarball Build-FfmpegCodecs.ps1 fetches; tags alone are not releases."""
-    data = bv.http_json("https://api.bitbucket.org/2.0/repositories/multicoreware/x265_git/downloads?pagelen=100")
-    found = [m.group(1) for d in data.get("values", [])
-             if (m := re.fullmatch(r"x265_(\d+(?:\.\d+)+)\.tar\.gz", d.get("name", "")))]
-    if not found:
-        raise RuntimeError("Bitbucket lists no x265_<version>.tar.gz download")
-    v = max(found, key=bv._vkey)
+    """x265's newest release, whose x265_<v>.tar.gz Build-FfmpegCodecs.ps1 fetches; a release without that tarball refuses."""
+    rel = bv.http_json("https://api.github.com/repos/Multicorewareinc/x265/releases/latest")
+    v = rel["tag_name"]
+    if f"x265_{v}.tar.gz" not in [a["name"] for a in rel.get("assets", [])]:
+        raise RuntimeError(f"x265 {v} publishes no x265_{v}.tar.gz")
     return v, (bv.x265_pin(v) if v != cur and bv.WRITE_MODE else {})
 
 
@@ -471,6 +471,10 @@ def spec_libvpx_meson_commit(cur: str) -> SpecResult:
     url, rev = bv.gstreamer_git_wrap(gst, "vpx")
     if url.removesuffix("/") != LIBVPX_MESON_URL:
         raise RuntimeError(f"GStreamer {gst}'s vpx.wrap moved libvpx to {url}; Build-GstreamerFromSource.ps1 fetches {LIBVPX_MESON_URL}")
+    port = re.fullmatch(r"meson-(\d+)\.(\d+)", rev)
+    # Ports before 1.16 default to C++11, which MSVC's STL refuses.
+    if port and tuple(map(int, port.groups())) < tuple(map(int, env["LIBVPX_VERSION"].split(".")[:2])):
+        return cur, {"LIBVPX_MESON_GSTREAMER_VERSION": gst}
     commit = rev if re.fullmatch(r"[0-9a-f]{40}", rev) else bv.ls_remote_branch_commit(url, rev)
     extras = {"LIBVPX_MESON_GSTREAMER_VERSION": gst}
     if commit != cur and bv.WRITE_MODE:

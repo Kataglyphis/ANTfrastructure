@@ -140,6 +140,71 @@ jobs:
             *) echo "::error::setup-pinned-python reported ${PYTHON}, but PATH has ${got}"; exit 1 ;;
           esac
 
+  lane-badges:
+    name: publish-lane-badges
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Plant the skipped lane's previous endpoint
+        env:
+          PAGES: ${{ runner.temp }}/lane-badges
+        run: |
+          set -euo pipefail
+          mkdir -p "${PAGES}/badges"
+          printf 'keep this endpoint\n' > "${PAGES}/badges/windows-x64.json"
+
+      - name: publish-lane-badges
+        id: badges
+        uses: ./.github/actions/publish-lane-badges
+        with:
+          labels: |
+            {
+              "linux-arm64": "Linux arm64",
+              "windows-x64": "Windows x64"
+            }
+          results: |
+            {
+              "linux-arm64": {"result": "success"},
+              "windows-x64": {"result": "skipped"}
+            }
+          pages-dir: ${{ runner.temp }}/lane-badges
+
+      - name: The schema is Shields' and the skipped endpoint is byte-for-byte intact
+        env:
+          PAGES: ${{ runner.temp }}/lane-badges
+          WRITTEN: ${{ steps.badges.outputs.written }}
+        run: |
+          set -euo pipefail
+          [ "${WRITTEN}" = 1 ] || { echo "::error::publish-lane-badges reported written=${WRITTEN}"; exit 1; }
+          [ "$(cat "${PAGES}/badges/windows-x64.json")" = 'keep this endpoint' ] || {
+            echo "::error::a skipped lane replaced its previous endpoint"
+            exit 1
+          }
+          python3 - "${PAGES}" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          badge = json.loads((Path(sys.argv[1]) / "badges/linux-arm64.json").read_text())
+          expected = {"schemaVersion": 1, "label": "Linux arm64", "color": "brightgreen"}
+          if set(badge) != {"schemaVersion", "label", "message", "color"}:
+              raise SystemExit(f"wrong Shields fields: {badge}")
+          for key, value in expected.items():
+              if badge[key] != value:
+                  raise SystemExit(f"wrong {key}: {badge}")
+          if not re.fullmatch(r"passed \d{4}-\d{2}-\d{2}", badge["message"]):
+              raise SystemExit(f"wrong message: {badge}")
+          PY
+
   # clone-into-short-path (Linux half: the submodule-exclusion logic)
   linux-clone:
     name: clone-into-short-path (exclusion logic)

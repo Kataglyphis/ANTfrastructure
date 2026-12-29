@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rustdesk-linux.update-gate",
+  "target": "linux/ansible/tasks/update-rustdesk-linux.yml",
+  "find": "      when:\n        - rustdesk_target.update_needed | bool\n        - (rustdesk_force",
+  "replace": "      when:\n        - true\n        - (rustdesk_force",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "a current RustDesk package must not enter the download and install block"
+ },
+ {
+  "id": "rustdesk-linux.post-install-comparison",
+  "target": "linux/ansible/tasks/update-rustdesk-linux.yml",
+  "find": "              - rustdesk_after_selection_json.installed_matches | bool",
+  "replace": "              - rustdesk_version_after.stdout | trim == rustdesk_target.version",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "Debian revisions and trailing zeroes must use the shared version comparison after installation"
+ },
+ {
+  "id": "rustdesk-linux.service-wait",
+  "target": "linux/ansible/tasks/update-rustdesk-linux.yml",
+  "find": "          retries: 30",
+  "replace": "          retries: 0",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "the Linux service check must allow a bounded startup interval"
+ },
+ {
+  "id": "rustdesk-linux.session-gate",
+  "target": "linux/ansible/tasks/update-rustdesk-linux.yml",
+  "find": "        - (rustdesk_force | default(false) | bool) or not (rustdesk_session_open | bool)",
+  "replace": "        - true",
+  "test": "bash linux/scripts/tests/test-rustdesk-update.sh",
+  "why": "an install during a live session drops it"
+ }
+]

@@ -18,7 +18,7 @@
  {
   "id": "packaging.gpu-stage-two-receipts",
   "target": "shared/python/stage_gpu_artifact.py",
-  "find": "if manifests[0] != manifests[1]:",
+  "find": "if manifests[0] != manifests[-1]:",
   "replace": "if False:",
   "test": "python3 shared/python/tests/test_stage_gpu_artifact.py",
   "why": "the clean-host and GPU checks must describe the same package bytes"

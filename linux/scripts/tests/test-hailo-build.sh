@@ -354,6 +354,10 @@ _out="$(_pyext "${_REAL_SYMS}" AArch64 arm64 off nowheel)"
 t_assert_contains "${_out}" "no _pyhailort*.so in"
 t_assert_contains "${_out}" "rc=1"
 
+# build-hailort.sh's own message helpers, for the functions taken out of it.
+_SAY="$(grep -E '^(die|info|warn)\(\) ' "${BUILD}")"
+t_assert_eq 3 "$(printf '%s\n' "${_SAY}" | wc -l | tr -d ' ')" "all three helpers were found"
+
 # build-hailort.sh's install_pyhailort, with /opt/venv moved into the sandbox, under set -e as in the build.
 _INSTALL_FN="$(t_fn_src "${BUILD}" install_pyhailort)" || exit 1
 _INSTALL_FN="$(printf '%s\n' "${_INSTALL_FN}" | sed 's#/opt/venv#${SB}/venv#g')"
@@ -362,9 +366,7 @@ _install() {
   local syms="${_REAL_SYMS}"
   [ "${2:-}" != stub ] || syms="${_STUB_SYMS}"
   _hb "${_INSTALL_FN}
-    die() { printf 'ERROR: %s\n' \"\$*\" >&2; exit 1; }
-    info() { printf '[INFO] %s\n' \"\$*\"; }
-    warn() { printf 'WARN: %s\n' \"\$*\" >&2; }
+${_SAY}
     cat > \"\${SB}/dynsym\" <<'SYMS'
 ${syms}
 SYMS
@@ -422,6 +424,23 @@ for _m in off upstream; do
   t_assert_contains "${_out}" $'IRC=0\nUV-NOT-RUN' "${_m}"
 done
 
+t_case "build_pyhailort: the build backend is installed at exactly the two pins"
+_BUILD_FN="$(t_fn_src "${BUILD}" build_pyhailort)" || exit 1
+_out="$(_hb "${_BUILD_FN}
+${_SAY}
+  python3() { printf 'PYTHON3 %s\n' \"\$*\"; return 1; }
+  HAILORT_SRC=\"\${SB}/src\" HAILO_PREFIX=\"\${SB}/hailo\" PY_SCIKIT_BUILD_CORE_VERSION=1.0 PY_PYBIND11_LT3_VERSION=2.0
+  d=\"\${HAILORT_SRC}/hailort/libhailort/bindings/python\"
+  mkdir -p \"\${d}/platform\" \"\${d}/src\"
+  printf 'set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)\n' > \"\${d}/src/CMakeLists.txt\"
+  : > \"\${d}/platform/pyproject.toml\"
+  build_pyhailort")"
+t_assert_contains "${_out}" " scikit-build-core==1.0 pybind11==2.0"
+t_assert_contains "${_out}" "ERROR: could not install the pyhailort build backend"
+for _k in PY_SCIKIT_BUILD_CORE_VERSION PY_PYBIND11_LT3_VERSION; do
+  t_assert_contains "$(cat "${BUILD}")" ": \"\${${_k}:?${_k} must be set (versions.env)}\"" "an unset ${_k} stops the script"
+done
+
 # ---- 7. cap parity ------------------------------------------------------------------------------
 t_case "the Hailo RUN's cache caps are Dockerfile.base's (the runtime image lost base's ENV)"
 _hailo_run="$(awk '/id=hailo-build-\$\{TARGETARCH\}/,/^ENV HAILO_PREFIX=/' "${TORCH}")"
@@ -452,6 +471,16 @@ t_assert_contains "${_set}" $'\nHAILO_NESTED_CACHE=off\nHAILO_PYHAILORT_IPO=upst
 _unset="$(unset HAILO_NESTED_CACHE HAILO_PYHAILORT_IPO; _hailo_args)"
 t_assert_ok test "$(printf '%s\n' "${_unset}" | sed -n 's/^ARGS=//p')" -gt 100
 t_assert_eq 0 "$(printf '%s\n' "${_unset}" | grep -c '^HAILO_')" "unset, no build arg: the Dockerfile default decides"
+
+t_case "pyhailort's two pins reach the Hailo RUN from versions.env"
+_pin_args="$(t_stage_build_args "$(cd "${SCRIPTS}/../.." && pwd)" arm64)"
+for _k in PY_SCIKIT_BUILD_CORE_VERSION PY_PYBIND11_LT3_VERSION; do
+  _want="$(sed -n "s/^${_k}=//p" "${SCRIPTS}/01-core/versions.env")"
+  t_assert_ok test -n "${_want}"
+  t_assert_contains "${_pin_args}"$'\n' $'\n'"${_k}=${_want}"$'\n' "forwarded as a build arg"
+  t_assert_contains "${_final}" $'\n'"ARG ${_k}=${_want}"$'\n'
+  t_assert_contains "${_hailo_run}" "${_k}=\"\${${_k}}\""
+done
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" "_VERSION_BUILD_ARG_VARS+=(HAILO_NESTED_CACHE HAILO_PYHAILORT_IPO)"
 t_assert_contains "$(cat "${SCRIPTS}/lib-orchestrator.sh")" 'source "${_LIB_ORCHESTRATOR_DIR}/03-media/build/hailo/hailo-build-lib.sh"'
 t_assert_contains "$(t_fn_src "${SCRIPTS}/build-cross-chain.sh" _chain_validate_stages)" "hailo_validate_knobs || exit 2" \

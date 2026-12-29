@@ -64,6 +64,8 @@ MAINTAINER="${MAINTAINER:-${PUBLISHER:-${APP_NAME}} <noreply@invalid>}"
 read -r -a SCRIPTS <<< "$(app scripts)"
 read -r -a SELF_TEST <<< "$(app self_test)"
 [ -n "${GUI_SCRIPT}" ] || GUI_SCRIPT="${SCRIPTS[0]}"
+# The window's name in every format; an AppImage's and a Flatpak's Exec is a wrapper with another.
+export APP_PACKAGING_WM_CLASS="${GUI_SCRIPT}"
 # The wheel name's second field is its version: orchestrant-0.0.28-py3-none-any.whl.
 VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["wheel"].split("-")[1])' "${BUNDLE}/bundle.json")"
 DEB_ARCH="$(app_packaging_map_arch_to_deb "$(uname -m)")"
