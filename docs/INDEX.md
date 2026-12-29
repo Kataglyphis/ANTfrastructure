@@ -77,7 +77,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 
 | Topic | Page |
 |---|---|
-| Building in the Linux image, presets, packages that run outside the image | [`linux-build-basics.md`](linux-build-basics.md) |
+| Building in the Linux image, presets, packages that run outside it | [`linux-build-basics.md`](linux-build-basics.md) |
 | Package launchers: the list of glibc's libraries, a launcher's environment, GStreamer in a bundle | [`linux-package-launchers.md`](linux-package-launchers.md) |
 | The cross chain: stages, commands, handoff, push and publish rules | [`linux-cross-builds.md`](linux-cross-builds.md) |
 | Building `:latest`, nvidia and rocm in a row; uploads beside the next build; one arch at a time on a small disk | [`family-run.md`](family-run.md) |
@@ -108,7 +108,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Automated RustDesk updates on Linux and Windows | [`rustdesk-updates.md`](rustdesk-updates.md) |
 | Updating Windows PCs that are not always on, by one click | [`pc-updates.md`](pc-updates.md) |
 | Rootless container runs | [`rootless-container-runs.md`](rootless-container-runs.md) |
-| The reclaim script's work-clone, leftovers and Windows-drive steps, and who may run it | [`automatic-reclaim.md`](automatic-reclaim.md) |
+| The reclaim script's work-clone, leftovers and Windows-drive steps | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | WSL writes fail while C: has room, or WSL stops with `ERROR_FILE_CORRUPT`: `Repair-WslDisk.ps1` | [`wsl-disk-repair.md`](wsl-disk-repair.md) |
