@@ -510,7 +510,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-llama.cpp-opt-llama-cpp-for-SpacemiT-s-AI-cores-1d9cb216",
       "name": "llama.cpp (/opt/llama-cpp, for SpacemiT's AI cores; riscv64)",
-      "versionInfo": "e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8",
+      "versionInfo": "cf8334daa97a30a5ec5bae9c16469afbf5999e58",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

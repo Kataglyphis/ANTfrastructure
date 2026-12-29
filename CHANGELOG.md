@@ -31,6 +31,19 @@
 - `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
 - Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
 
+## 2026-12-26 — Build folders inside a checkout may be deleted
+
+- The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
+  path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
+  `test-claude-deny-rules.sh` checks both sides.
+
+## 2026-12-29 — The patch register follows upstream
+
+- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
+  Not yet run on a K3.
+- NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.
+
 ## 2026-12-29 — `make` compiles again in the published images (CON379)
 
 - `linux/Dockerfile.torch` empties `TARGET_ARCH` after its last build step. GNU make puts that variable into its own compile
@@ -549,6 +562,11 @@ A second pass over the register removed what has no effect at our pins:
 - WL19 names google-ai-edge/LiteRT-LM#5234, and the LiteRT page names #5235.
 - The Linux page's "What to send first" lists only what is still unsent. The consumer page drops the mlflow row.
 - sccache 0.23.0 is out. `0003-emcc-launcher-detection.patch` does not apply on it.
+
+## 2026-12-26 — GCC's coverage counts survive threads
+
+- `myproject_enable_coverage` adds `-fprofile-update=atomic` under GCC. Two threads counting one line could leave a
+  negative count. gcovr then ended with 64 after 1161 passed tests (BeschleunigerBallett #160).
 
 ## 2026-12-26 — A K3's AI cores last a day under full load (CON373)
 
