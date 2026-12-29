@@ -27,6 +27,7 @@
 
 - `shared/web/javascript/`: `setMessage` takes a French text as its last argument, and the cookie notice and the loading
   message have one. A call without it stays English for a French visitor. Each app gets both files with its next sync.
+- The German cookie notice says "du" now, as the website does.
 
 ## 2026-12-29 — An app's own Flet client carries its name and icon (CON109)
 
