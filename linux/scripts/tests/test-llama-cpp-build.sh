@@ -82,11 +82,11 @@ t_assert_eq "bin/llama-bench bin/llama-server licenses/LICENSE licenses/LICENSE-
 t_assert_eq "llama.cpp ${HEAD_SHA}" "$(cat "${_T}/prefix/provenance.txt")"
 t_assert_contains "${out}" "strip ${_T}/prefix"
 
-t_case "the shipped patches encode vfwmadot directly and set every row's maximum"
+t_case "the shipped patch encodes vfwmadot directly and leaves upstream's start of every row's maximum alone"
 P="${S}/patches/llama-cpp"
 t_assert_eq "16" "$(grep -c '^+ *SMT_VFWMADOT(' "${P}/001-spacemit-attention-longer-texts.patch")"
 t_assert_eq "0" "$(grep -c '^+ *"vfwmadot' "${P}/001-spacemit-attention-longer-texts.patch")"
 t_assert_contains "$(cat "${P}/001-spacemit-attention-longer-texts.patch")" '.insn 4, 0x9e00402b | (" #vd " << 7) | (" #vs1 " << 15) | (" #vs2 " << 20)'
-t_assert_contains "$(cat "${P}/002-spacemit-attention-row-maxima.patch")" '+    std::fill_n(M, QLEN, -INFINITY);'
+t_assert_eq "0" "$(grep -c '^-.*std::fill_n(M, QLEN, -INFINITY)' "${P}/001-spacemit-attention-longer-texts.patch")"
 
 t_summary
