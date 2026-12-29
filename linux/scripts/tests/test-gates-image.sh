@@ -204,7 +204,10 @@ t_assert_eq 3 "$(FAKE_RC=3 _check img:gates >/dev/null 2>&1; echo $?)"
 _playbook_suite() { env -u ANSIBLE_PLAYBOOK PATH="${_plain}" "$@" bash "${TESTS_DIR}/test-fleet-update.sh" 2>&1; }
 _plain="${_work}/plain"
 mkdir -p "${_plain}"
-for _tool in bash dirname python3; do ln -s "$(command -v "${_tool}")" "${_plain}/${_tool}"; done
+for _tool in bash dirname; do ln -s "$(command -v "${_tool}")" "${_plain}/${_tool}"; done
+# A link would take the image's python3 out of its venv, and PyYAML with it.
+printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "$(command -v python3)" > "${_plain}/python3"
+chmod +x "${_plain}/python3"
 
 t_case "a suite over real playbooks skips out loud on a plain host, and fails where the image promises Ansible"
 t_assert_contains "$(_playbook_suite)" "SKIP [RecreateTimerTests] this host lacks ansible-playbook"

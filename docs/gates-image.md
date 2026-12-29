@@ -118,8 +118,8 @@ after `CROSS_SLIM_IMAGE=1` in the same run. Both stay opt-in until their first p
 
 ## Size
 
-A local amd64 build is 322 MB compressed and 1.36 GB unpacked; its slim parent is 192 MB and
-808 MB. Playwright's Python package, which the quality lock carries for the browser suites, is
+A local amd64 build is 369 MB compressed and 1.73 GB unpacked; its slim parent is 192 MB and
+808 MB. Ansible is 46 MB and 315 MB of that, most of it the collections of the full package. Playwright's Python package, which the quality lock carries for the browser suites, is
 163 MB of the venv unpacked.
 
 ## Not yet
