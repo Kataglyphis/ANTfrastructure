@@ -144,6 +144,22 @@
   "why": "a second writer of ORT_LIB_LOCATION/ORT_DYLIB_PATH can point the ort crate at a non-chain ORT"
  },
  {
+  "id": "critical-fixes.ort-select-exemption-is-narrow",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "ort_(lib_location|dylib_path)=\\$\\{lib$'",
+  "replace": "ort_(lib_location|dylib_path)='",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a widened exemption lets ort-select.sh name any ONNX Runtime by its path"
+ },
+ {
+  "id": "critical-fixes.ort-select-chain-folders",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "onnxruntime-(cpu|gpu)/lib\")",
+  "replace": "onnxruntime-[a-z]+/lib\")",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort-select.sh could point an app at an ONNX Runtime the chain did not build"
+ },
+ {
   "id": "critical-fixes.ort-opencv-have-preset",
   "target": "linux/scripts/verify-critical-fixes.sh",
   "find": "if (fn && !fb) bad = bad FP[f] \" \"",

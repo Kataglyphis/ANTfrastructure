@@ -35,6 +35,7 @@ bash /opt/scripts/packaging/ort-select.sh cuda ./my-app   # for one command
   last one is empty for `cpu`. The library directory also goes first in `LD_LIBRARY_PATH`, which beats a program's RUNPATH.
 - It stops with the missing file's name if the image does not ship the provider.
 - For `migraphx` the library is the CPU build, because AMD's plugin loads into it.
+- It names only the chain's own folders. The `critical-fixes` gate refuses any other path in it.
 
 The wrapper smoke proves this in every image and on every architecture (`check-ort-selection.sh`). It links a C program
 for each provider and runs it. The program must load the chosen ONNX Runtime alone, and the provider beside it.
