@@ -2430,9 +2430,6 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON369 — `riscv64-sysroot.sh` stops rewriting the std module map** [S, ★]. Opened 2026-12-23: `rebase_module_maps`
   repairs a map that the published riscv64 image links into GCC's libsubdir. Done when a `:latest` built with the
   corrected `swap-native-gcc.sh` is promoted, and the function is gone with its tests and recipes.
-- [ ] **CON367 — cpuinfo ends two `/proc/cpuinfo` texts one byte too late** [S, ★]. Found 2026-12-22: ONNX Runtime's pinned
-      cpuinfo writes past its buffer for a `Hardware` value of 64 or a `Revision` of 9 characters. The fix is
-      `pytorch/cpuinfo#414`, still open. No board of ours has such a value; take it with the next cpuinfo patch or pin.
 
 ## Open — Linux arm64 and riscv64
 

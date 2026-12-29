@@ -59,6 +59,7 @@ assert_source() {
 
 mkdir -p "${WORK}/cpuinfo/src/arm/linux" "${WORK}/project"
 cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-caches.c.txt" "${WORK}/cpuinfo/src/arm/linux/init.c"
+cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-texts.c.txt" "${WORK}/cpuinfo/src/arm/linux/cpuinfo.c"
 : > "${WORK}/cpuinfo/CMakeLists.txt"
 git_tree "${WORK}/cpuinfo"
 printf '%s\n' 'cmake_minimum_required(VERSION 3.16)' 'project(probe NONE)' 'include(cpuinfo)' > "${WORK}/project/CMakeLists.txt"

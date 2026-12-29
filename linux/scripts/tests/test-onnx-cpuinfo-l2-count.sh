@@ -6,10 +6,16 @@ source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/ort-cpu-patch-fixture.sh"
 for _tool in cc patch; do t_skip_unless "${_tool}" command -v "${_tool}"; done
 
-# cpuinfo_tree <dir>: the pinned cache pass at its source path.
+# cpuinfo_tree <dir>: the pinned cache pass and text parser at their source paths.
 cpuinfo_tree() {
   mkdir -p "$1/src/arm/linux" || return 1
-  cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-caches.c.txt" "$1/src/arm/linux/init.c"
+  cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-caches.c.txt" "$1/src/arm/linux/init.c" \
+    && cp "${TESTS_DIR}/fixtures/cpuinfo-arm-linux-texts.c.txt" "$1/src/arm/linux/cpuinfo.c"
+}
+# text_end <cpuinfo tree> <Hardware|Revision> <length>: where the parser ends a value of that length.
+text_end() {
+  [ -x "$1/texts" ] || cc -std=gnu11 "-DTEXT_PARSE=\"$1/src/arm/linux/cpuinfo.c\"" -o "$1/texts" "${TESTS_DIR}/fixtures/cpuinfo-text-probe.c" || return 1
+  "$1/texts" "$2" "$3"
 }
 # cache_pass <cpuinfo tree> <own|shared|none> <known> <late>: runs that pass and prints how many L2 caches it counted and filled.
 cache_pass() {
@@ -25,6 +31,8 @@ cpuinfo_tree "${WORK}/pinned" || exit 1
 for l2 in own shared; do t_assert_eq 139 "$(t_rc cache_pass "${WORK}/pinned" "${l2}" 0 0)" "the fixture must carry the bug (${l2} L2)"; done
 t_assert_eq '3 counted, 4 filled' "$(cache_pass "${WORK}/pinned" own 3 0 2>&1)"
 t_assert_eq '1 counted, 2 filled' "$(cache_pass "${WORK}/pinned" shared 2 0 2>&1)"
+t_assert_eq 'past the buffer' "$(text_end "${WORK}/pinned" Hardware 64 2>&1)"
+t_assert_eq 'past the buffer' "$(text_end "${WORK}/pinned" Revision 9 2>&1)"
 
 for backend in plain git; do
   tree="${WORK}/${backend}"
@@ -41,6 +49,9 @@ for backend in plain git; do
     t_assert_eq '2 counted, 2 filled' "$(cache_pass "${tree}/cpuinfo" shared "${known}" 0 2>&1)" "the table knows ${known} cores"
   done
   t_assert_eq '2 counted, 2 filled' "$(cache_pass "${tree}/cpuinfo" none 4 0 2>&1)" 'only the table knows an L2'
+  for text in 'Hardware 63' 'Hardware 64' 'Hardware 65' 'Revision 8' 'Revision 9' 'Revision 10'; do
+    t_assert_eq 'inside' "$(text_end "${tree}/cpuinfo" "${text% *}" "${text#* }" 2>&1)" "${text} characters"
+  done
   # Cores that come online between the two walks.
   for l2 in own shared; do t_assert_eq '0 counted, 0 filled' "$(cache_pass "${tree}/cpuinfo" "${l2}" 0 4 2>&1)" "${l2} L2"; done
   t_assert_eq '3 counted, 3 filled' "$(cache_pass "${tree}/cpuinfo" own 0 1 2>&1)"

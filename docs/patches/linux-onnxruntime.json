@@ -439,7 +439,7 @@
   "group": "linux-onnxruntime",
   "lane": "linux",
   "repo": "pytorch/cpuinfo",
-  "change": "the L2 count takes the size from sysfs, as the fill does, and both writes check the bounds",
+  "change": "the L2 count takes the size from sysfs, as the fill does, both writes check the bounds, and two texts end inside their buffers",
   "paths": [
    "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch"
   ],
@@ -455,6 +455,10 @@
     {
      "ref": "pytorch/cpuinfo#398",
      "upstream": "open"
+    },
+    {
+     "ref": "pytorch/cpuinfo#414",
+     "upstream": "merged"
     },
     {
      "ref": "pytorch/cpuinfo#457",

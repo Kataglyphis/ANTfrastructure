@@ -38,6 +38,7 @@
 
 - LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake
   module patch that source, for the Linux libraries, the wheel and Android (record 170). The images get it with their next build.
+- Both cpuinfo patches also take the merged cpuinfo#414: two texts of `/proc/cpuinfo` end inside their buffers (CON367).
 - Ubuntu Ports has riscv64's `libgcc-s1` `16-20260322-1ubuntu1.1` now, so the arm64 chain no longer waits for it.
 
 ## 2026-12-29 — The patch register follows upstream
