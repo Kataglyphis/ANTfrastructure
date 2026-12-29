@@ -189,6 +189,11 @@
 - New playbook `update-pcs.yml` and Semaphore template *Update my PCs*, started by hand. It updates every host of the new inventory group `pcs` that answers and skips the others. The steps are those of *Update Windows*.
 - A PC restarts only when nobody is signed in; otherwise the log says `RESTART DUE`. A PC with less than 20 GB free is refused. `win-1` restarts as before. See `docs/pc-updates.md`.
 
+## 2026-12-28 — The fleet's update ends green on the control node again
+
+- *Update the fleet* failed at its last step on 6, 13 and 20 December. systemd refused the timer's path with `..`, and a reboot scheduled first closed SSH for that step. The path is normalized and the timer comes first.
+- The control node now reboots five minutes after the run instead of two, so Semaphore is recreated on its new image before that.
+
 ## 2026-12-28 — Quality reports follow declared CI artifacts
 
 - `code-quality-report.yml` adds `quality-report-mode`: `legacy` preserves every caller, `on` and `off` are explicit, and `auto` ORs the old boolean with the declared `ci-artifacts` capability. Manual dispatch declares the same defaults and accepts every mode. Install, grading and the 90-day upload share the resolved answer; the always-on measurement upload is unchanged.

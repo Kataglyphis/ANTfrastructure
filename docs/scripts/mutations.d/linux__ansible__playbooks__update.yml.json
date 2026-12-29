@@ -1,0 +1,18 @@
+[
+ {
+  "id": "fleet-update.normalized-path",
+  "target": "linux/ansible/playbooks/update.yml",
+  "find": "(playbook_dir + '/../../..') | normpath",
+  "replace": "playbook_dir + '/../../..'",
+  "test": "bash linux/scripts/tests/test-fleet-update.sh",
+  "why": "systemd refuses a working directory with '..', so Semaphore stayed on its old image and the run ended red"
+ },
+ {
+  "id": "fleet-update.reboot-delay",
+  "target": "linux/ansible/playbooks/update.yml",
+  "find": "/usr/sbin/shutdown -r +5",
+  "replace": "/usr/sbin/shutdown -r +2",
+  "test": "bash linux/scripts/tests/test-fleet-update.sh",
+  "why": "a reboot 30 s after the timer can cut the recreation of Semaphore short"
+ }
+]
