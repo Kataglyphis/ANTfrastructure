@@ -59,7 +59,8 @@ def tagged_commit(repo: Path, url: str, ref: str) -> str:
     rc, out = git(repo, "ls-remote", url, ref, f"{ref}^{{}}")
     if rc != 0:
         raise RuntimeError(f"{url} does not answer: {out.splitlines()[-1] if out else rc}")
-    found = dict(reversed(line.split("\t")) for line in out.splitlines() if "\t" in line)
+    rows = (line.split("\t", 1) for line in out.splitlines() if "\t" in line)
+    found = {name: commit for commit, name in rows}
     return found.get(f"{ref}^{{}}", found.get(ref, ""))
 
 
