@@ -1,8 +1,14 @@
 # Selected source -> image path; this is a staging plan, not build or runtime acceptance.
 @addon-core
+01-core/ubuntu-mirror.sh|01-core/ubuntu-mirror.sh
 06-packaging/install-flet-build.sh|06-packaging/install-flet-build.sh
 06-packaging/flet-build-toolchain.py|06-packaging/flet-build-toolchain.py
+06-packaging/flet-build-python.sh|06-packaging/flet-build-python.sh
 06-packaging/flet-build-shim.py|06-packaging/flet-build-shim.py
+06-packaging/install-flet-client.sh|06-packaging/install-flet-client.sh
+06-packaging/flet-client.pubspec.lock|06-packaging/flet-client.pubspec.lock
+06-packaging/flet-client-trim.py|06-packaging/flet-client-trim.py
 06-packaging/flet-build.requirements.txt|06-packaging/flet-build.requirements.txt
 06-packaging/flet-build-android-wheels.requirements.txt|06-packaging/flet-build-android-wheels.requirements.txt
+06-packaging/flet-build-msgpack.requirements.txt|06-packaging/flet-build-msgpack.requirements.txt
 06-packaging/install-android-emulator.sh|06-packaging/install-android-emulator.sh

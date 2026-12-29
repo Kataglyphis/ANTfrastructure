@@ -326,12 +326,43 @@ t_case "flet's Python is judged by the ABI its own directory names"
 t_assert_eq "0 0" "$(_abi_python_fails arm64-v8a 183) $(_abi_python_fails x86_64 62)"
 t_assert_eq "1 1 1" "$(_abi_python_fails arm64-v8a 62) $(_abi_python_fails x86_64 183) $(_abi_python_fails other 183)"
 
+t_case "ONNX Runtime's x86_64 folder is the emulator's, and the tree above it stays the device's"
+_abi_ort_fails() {
+  _abi_gate "ABI arm64-v8a"$'\n'"MACH $2 1 /opt/android/onnxruntime/$1/libonnxruntime.so" | grep -c '^FAIL' || true
+}
+t_assert_eq "0 0" "$(_abi_ort_fails lib 183) $(_abi_ort_fails x86_64/lib 62)"
+t_assert_eq "1 1" "$(_abi_ort_fails lib 62) $(_abi_ort_fails x86_64/lib 183)"
+
+# _python_rows <minor>: the add-on's Python rows over the fixture tree.
+_python_rows() {
+  ANDROID_PAYLOAD_DIR="${_py}" bash -c '
+    '"${_STUBS}"'
+    _android_ok=0
+    '"$(t_runtime_function "${ADDON_SMOKE}" _android_row)"'
+    '"$(t_runtime_function "${ADDON_SMOKE}" android_python_rows)"'
+    android_python_rows "$1"
+    echo "FAILURES=${FAILURES} OK=${_android_ok}"' _ "$1" 2>&1
+}
+_py="$(t_mktemp -d)"
+for _a in arm64-v8a x86_64; do
+  mkdir -p "${_py}/python/${_a}/lib"
+  printf 'elf' > "${_py}/python/${_a}/lib/libpython3.14.so"
+  printf 'version=3.14\nlib_name=python3.14\n' > "${_py}/python/${_a}/pyo3-config.txt"
+done
+
+t_case "the Android Python must be the image's own minor, for both ABIs"
+t_assert_contains "$(_python_rows 3.14)" "FAILURES=0 OK=4"
+t_assert_contains "$(_python_rows 3.15)" "FAILURES=4 OK=0" "Flet's older Python does not pass for ours"
+
 t_case "the walker counts each Python tree apart, so one cannot hide behind the other"
 _aw="$(t_mktemp -d)"
-mkdir -p "${_aw}/lib" "${_aw}/python/x86_64/lib" "${_aw}/python/arm64-v8a/lib"
+mkdir -p "${_aw}/lib" "${_aw}/python/x86_64/lib" "${_aw}/python/arm64-v8a/lib" "${_aw}/onnxruntime/x86_64/lib" "${_aw}/onnxruntime/lib"
 _elf() { python3 -c 'import struct,sys; open(sys.argv[2],"wb").write(b"\x7fELF"+bytes(14)+struct.pack("<H",int(sys.argv[1])))' "$1" "$2"; }
 _elf 62 "${_aw}/lib/a.so"; _elf 62 "${_aw}/python/x86_64/lib/b.so"; _elf 183 "${_aw}/python/arm64-v8a/lib/c.so"
-t_assert_eq "MACH 183 1 ${_aw}/python/arm64-v8a/lib/c.so
+_elf 183 "${_aw}/onnxruntime/x86_64/lib/d.so"; _elf 183 "${_aw}/onnxruntime/lib/e.so"
+t_assert_eq "MACH 183 1 ${_aw}/onnxruntime/lib/e.so
+MACH 183 1 ${_aw}/onnxruntime/x86_64/lib/d.so
+MACH 183 1 ${_aw}/python/arm64-v8a/lib/c.so
 MACH 62 1 ${_aw}/lib/a.so
 MACH 62 1 ${_aw}/python/x86_64/lib/b.so" \
   "$(bash -c "$(t_runtime_function "${ADDON_SMOKE}" _android_abi_py)"$'\n_android_abi_py' | python3 - "${_aw}" | LC_ALL=C sort)"

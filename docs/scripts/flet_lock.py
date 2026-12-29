@@ -4,7 +4,7 @@
 The lock follows FLET_BUILD_VERSION (flet-cli). When it names another flet-cli, --write re-locks it with uv
 and writes nothing unless the result names flet-cli and flet at that version, carries no comment, and hashes
 every entry. The uv must be the one FLET_LOCK_UV_VERSION pins; any other uv is refused before a lock is written.
-Python's minor comes from FLET_PYTHON_VERSION. Other requirements files keep the rule in dependency-updates.md.
+Python's minor comes from PYTHON_VERSION. Other requirements files keep the rule in dependency-updates.md.
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     env = VERSIONS_ENV.read_text(encoding="utf-8")
     want = read_pin("FLET_BUILD_VERSION", env)
     pinned_uv = read_pin("FLET_LOCK_UV_VERSION", env)
-    python_minor = ".".join(read_pin("FLET_PYTHON_VERSION", env).split(".")[:2])
+    python_minor = ".".join(read_pin("PYTHON_VERSION", env).split(".")[:2])
     have = locked_flet_cli(LOCK.read_text(encoding="utf-8"))
     if have == want:
         print(f"flet lock: current, flet-cli {want}")

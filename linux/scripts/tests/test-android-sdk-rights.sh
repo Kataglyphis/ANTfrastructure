@@ -10,7 +10,7 @@ ADDON="${TESTS_DIR}/../../Dockerfile.android-addon"
 t_skip_unless "chmod mode bits (Git Bash derives them from the file)" t_posix_modes
 t_source_functions "${INSTALLER}" open_sdk_to_every_user || exit 1
 t_source_functions "${SMOKE}" _unusable _check_open_to_every_user check_sdk_root check_adb \
-  _check_ndk_object _check_ndk_compiler check_ndk check_build_tools || exit 1
+  _check_ndk_object _check_ndk_compiler check_ndk check_build_tools check_android_cmake || exit 1
 t_export_pins ANDROID_NDK_VERSION ANDROID_API_LEVEL ANDROID_BUILD_TOOLS
 
 ANDROID_HOME="$(t_mktemp -d)/sdk"
@@ -79,5 +79,14 @@ t_assert_contains "${found}" "NDK clang for aarch64: uid $(id -u) cannot run"
 t_assert_contains "${found}" "NDK clang for x86_64: not found at"
 t_assert_contains "${found}" "INFO: the NDK has no riscv64 clang for API ${ANDROID_API_LEVEL}"
 t_assert_contains "${found}" "failures=3"
+
+t_case "CMake is the program, not its shell completion of the same name, whatever order the disk lists them in"
+_file 644 "${ANDROID_HOME}/cmake/4.1.2/share/bash-completion/completions/cmake"
+_file 755 "${ANDROID_HOME}/cmake/4.1.2/bin/cmake"
+find() { command find "$@" | LC_ALL=C sort -r; }
+found="$(FAILURES=0; check_android_cmake 2>&1; echo "failures=${FAILURES}")"
+unset -f find
+t_assert_contains "${found}" "PASS Android CMake:"
+t_assert_contains "${found}" "failures=0"
 
 t_summary

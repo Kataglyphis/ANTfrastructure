@@ -40,6 +40,45 @@
 
 
 
+## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
+
+- `flet-build`'s template takes `material_ui` and `cupertino_ui` from the desktop client's lock, and the add-on's warm build
+  holds ANThology's controls. An app with them needs no pub.dev then (CON381).
+- `flet-build` resolves the Flutter packages from the cache a second time, right before `flutter build`. An app's own
+  extension joins only after the first time, and the build asked pub.dev again.
+- Dart's `sqlite3` takes the library Python brings on Android. It downloaded its own from GitHub in every build.
+- `flet-build-toolchain.py anthology-wheel` packs those controls as the wheel an app depends on.
+- `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the x86_64 emulator, where OxidANT fell back to tract.
+- The add-on no longer ships the four Android build scripts under `/opt/scripts/03-media`. They lacked the file each of them
+  reads first, so none could start, and no repository runs them (CON365).
+- No published image has this yet: it comes with the next chain build and the next `:latest-android`.
+
+## 2026-12-29 — The Linux chain can fetch GenAI 0.20.0
+
+- `source-pins.txt` still named the `onnxruntime-extensions` commit of GenAI 0.19, so `20-fetch.sh` would have stopped every
+  Linux and Android chain. A real Android build found it.
+- `ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT` and `ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT` in `tool-pins.env` now hold both commits, and
+  the version sweep reads them from GenAI's own `deps.txt`. `sync_versions.py --check` compares the rows.
+- `/opt/android/onnxruntime` leaves out ONNX Runtime's own test library.
+
+## 2026-12-29 — Flet's Android build runs on our own Python 3.15
+
+- The android add-on builds CPython at `PYTHON_VERSION` and Flet's Dart bridge from source for arm64-v8a and x86_64, instead
+  of taking Flet's 3.14.11 ([docs](docs/android-python.md)). A Flet app for Android and the same app on the
+  desktop now share one Python minor. No published image has it yet: it comes with the next build of `:latest-android`.
+- An app with its own Rust or C module needs a `cp315` Android wheel then. `/opt/android/python/<abi>` carries
+  `libpython3.15.so` and the PyO3 config for it.
+- `CPYTHON_ANDROID_DEP_*` names the libraries CPython 3.15.3 asks for, zstd among them. The pins of Flet's prebuilt CPython,
+  its bridge and its host Python are gone.
+- The add-on's smoke took any file named `cmake`, and by disk order that was CMake's shell completion, which failed the check.
+  It now takes `bin/cmake`.
+
+## 2026-12-29 — The GenAI wheel carries the licence texts of what is linked into it
+
+- The chain's `onnxruntime_genai` wheel holds llguidance and its Rust crates, but only GenAI's own licence texts. Linux and
+  Windows builds now put every text of the GenAI install into the wheel's `dist-info/licenses` and name it in METADATA (CON327).
+- The Windows DirectML build adds Microsoft's terms for `D3D12Core.dll`. No published image has either yet: they come with
+  the next chain build.
 ## 2026-12-29 — The Linux image ships wasm-bindgen and gersemi (CON380)
 
 - `:latest` gets `wasm-bindgen` 0.2.131 with its test runner on every arch, at the release OxidANT locks. AccelerANTgine's

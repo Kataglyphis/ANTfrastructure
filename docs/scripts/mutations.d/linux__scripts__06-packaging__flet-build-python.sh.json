@@ -1,0 +1,34 @@
+[
+ {
+  "id": "flet-build.python-libraries-pinned",
+  "target": "linux/scripts/06-packaging/flet-build-python.sh",
+  "find": "  [ \"${asked}\" = \"${pinned}\" ] \\\n",
+  "replace": "  true \\\n",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "CPython downloads a library the pins do not name, and nothing checks it"
+ },
+ {
+  "id": "flet-build.python-api-24",
+  "target": "linux/scripts/06-packaging/flet-build-python.sh",
+  "find": " ANDROID_API_LEVEL=\"${FB_PYTHON_API}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "the image's API 34 gives a Python that no older phone loads, under wheels tagged android_24"
+ },
+ {
+  "id": "flet-build.python-without-target-arch",
+  "target": "linux/scripts/06-packaging/flet-build-python.sh",
+  "find": "    unset TARGET_ARCH\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "an image that exports TARGET_ARCH hands it to the compiler as a file name"
+ },
+ {
+  "id": "flet-build.python-bundled-libmpdec",
+  "target": "linux/scripts/06-packaging/flet-build-python.sh",
+  "find": " -- --with-system-libmpdec=no",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "CPython 3.15 then leaves _decimal out and still succeeds"
+ }
+]
