@@ -28,6 +28,11 @@
 - The packet-loss lab ran on the patched Windows image: 277 to 289 of 300 frames at 2 % loss and 260 to 264 at 10 %, in 12 runs without an error. The C depayloader reaches the same range.
   The published chain's smoke log passes the VP8 loopback and holds no `ERROR:` line. The failure page now names the cause.
 
+## 2026-12-29 — The COCO class names in German and French
+
+- `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
+  with ANThology's words. AccelerANTgine's browser demo reads them.
+
 ## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
 
 - Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
