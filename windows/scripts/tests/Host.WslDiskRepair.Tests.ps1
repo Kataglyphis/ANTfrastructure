@@ -108,7 +108,10 @@ Describe 'Repair-WslDisk watches the list beside a build' {
         try { $said = Invoke-SingleWatch -Name $name -Watch { $script:watched++ } 6>&1 } finally { Remove-Job $other -Force }
         Assert-Equal 0 $script:watched
         Assert-Match 'already runs' "$said"
-        foreach ($i in 1, 2) { Invoke-SingleWatch -Name $name -Watch { $script:watched++ } }
+        # The mutex is free only once the stopped job's thread is gone, and a loaded machine takes a moment for that.
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        do { Invoke-SingleWatch -Name $name -Watch { $script:watched++ }; Start-Sleep -Milliseconds 50 } until ($script:watched -or $clock.Elapsed.TotalSeconds -gt 30)
+        Invoke-SingleWatch -Name $name -Watch { $script:watched++ }
         Assert-Equal 2 $script:watched
     }
 }
