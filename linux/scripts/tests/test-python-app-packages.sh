@@ -9,6 +9,7 @@ t_skip_unless "Python with tomllib" python3 -c 'import tomllib'
 eval "$(t_fn_src "${SUBJECT}" install_python_app_packages)" || exit 1
 eval "$(t_fn_src "${SUBJECT}" select_genai_wheel)" || exit 1
 eval "$(t_fn_src "${SUBJECT}" install_genai_wheel)" || exit 1
+eval "$(t_fn_src "${SUBJECT}" genai_run_path)" || exit 1
 eval "$(t_fn_src "${SUBJECT}" platform_key)" || exit 1
 info() { :; }
 
@@ -117,6 +118,18 @@ t_assert_contains "$(cat calls/0.txt)" $'--no-index\n--no-deps\n'"${_genai}" "fr
 : > "wheels here/onnxruntime_genai_cuda-1.0-cp315-cp315-linux_x86_64.whl"
 t_assert_contains "$(select_genai_wheel true "wheels here")" "found 2" "two flavours are no choice for the builder"
 t_assert_contains "$(cat "${SUBJECT}")" 'install_genai_wheel "${PY}" "${genai_wheel}"' "the real bundle installs it"
+
+t_case "the GenAI libraries look for ONNX Runtime in the package beside them, not in the image (mutation)"
+mkdir -p site/onnxruntime_genai
+: > site/onnxruntime_genai/libonnxruntime-genai.so
+: > site/onnxruntime_genai/libonnxruntime-genai-cuda.so
+patchelf() { printf '%s\n' "$*" >> patchelf.log; return "${PATCHELF_RC:-0}"; }
+genai_run_path site
+t_assert_eq '--set-rpath $ORIGIN/../onnxruntime/capi site/onnxruntime_genai/libonnxruntime-genai-cuda.so
+--set-rpath $ORIGIN/../onnxruntime/capi site/onnxruntime_genai/libonnxruntime-genai.so' "$(LC_ALL=C sort patchelf.log)" "every library of the wheel"
+PATCHELF_RC=1 t_assert_fails genai_run_path site
+unset -f patchelf
+t_assert_contains "$(cat "${SUBJECT}")" '[ -z "${genai_wheel}" ] || genai_run_path "${site_packages}" || err' "the real bundle does it before its closure"
 
 t_case "a platform key is a boolean or a list of known platforms"
 export CONFIG=app.json  # platform_key reads it

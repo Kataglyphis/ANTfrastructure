@@ -13,6 +13,9 @@ The value is `true`, `false`, or a list of `linux` and `windows-x64`, as for [`f
 bundle's runtime. They take it without its dependencies, because PyPI's ONNX Runtime would come with them. The image must
 hold exactly one GenAI wheel; none or two stop the build.
 
+On Linux the wheel's library looks for ONNX Runtime in the image. The builder points it at the chain's ONNX Runtime in the
+bundle, the package beside it. The provenance check at the end refuses a library that finds none.
+
 The wheel brings GenAI's licence and its notices. OxidANT's Rust engine loads the library from the wheel, after every
 other place it looks in. The package carries no model: the app downloads one, or the reader installs
 [a model package](language-ai.md#models-and-model-packages).

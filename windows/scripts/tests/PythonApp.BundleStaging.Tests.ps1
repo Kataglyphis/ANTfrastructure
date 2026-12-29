@@ -185,6 +185,8 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
             try { Assert-Equal 'C:\image\windows' (Get-PythonAppFletSource -App @{} -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py) } finally { $env:FLET_VIEW_PATH = $callers }
             Assert-Throws { Get-PythonAppFletSource -App @{ flet_anthology = 'ANThology' } -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py } -MessagePattern 'names no ANThology checkout'
         }
+        $source = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/python/New-PythonAppBundle.ps1')
+        Assert-Match '-AppConfig \(Resolve-PythonAppPath \$RepoRoot \$Config\) -AppRoot \$RepoRoot' $source 'the client gets the name and icon of the app.json being packaged'
     }
 
     It 'refuses a missing or incomplete Flet client and an app without the licence text' {

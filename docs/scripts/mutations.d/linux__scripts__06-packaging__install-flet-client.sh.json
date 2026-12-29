@@ -118,5 +118,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "each package build would copy git's data and a whole second hub into its scratch"
+ },
+ {
+  "id": "flet-build.client-app-config",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": " ${FC_APP_CONFIG:+--app \"${FC_APP_CONFIG}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the app's own client is built under Flet's name and icon"
  }
 ]

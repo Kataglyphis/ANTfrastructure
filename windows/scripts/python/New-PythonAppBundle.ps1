@@ -69,14 +69,15 @@ function Install-PythonAppChainGenAi {
     if ($LASTEXITCODE -ne 0) { throw "installing the chain GenAI wheel failed (exit $LASTEXITCODE)" }
 }
 
-# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets instead of the image's client.
+# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets, beside the app's name and icon, instead of the image's client.
 function Get-PythonAppFletSource {
-    param($App, [string]$RepoRoot, [string]$WorkDir, [string]$Arch, [string]$Python)
+    param($App, [string]$RepoRoot, [string]$Config, [string]$WorkDir, [string]$Arch, [string]$Python)
     if (-not $App['flet_anthology']) { return $env:FLET_VIEW_PATH }
     $tree = Resolve-PythonAppPath $RepoRoot $App['flet_anthology']
     if (-not (Test-Path -LiteralPath (Join-Path $tree 'packages/anthology_flet/pubspec.yaml') -PathType Leaf)) { throw "app.json flet_anthology names no ANThology checkout: $tree" }
     $client = Join-Path $WorkDir 'flet-client'
-    & (Join-Path $PSScriptRoot '..\build\Install-FletClient.ps1') -Arch $Arch -Python $Python -Destination $client -AnthologyTree $tree | Out-Host
+    & (Join-Path $PSScriptRoot '..\build\Install-FletClient.ps1') -Arch $Arch -Python $Python -Destination $client -AnthologyTree $tree `
+        -AppConfig (Resolve-PythonAppPath $RepoRoot $Config) -AppRoot $RepoRoot | Out-Host
     return Join-Path $client 'windows'
 }
 
@@ -179,7 +180,7 @@ if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"
 if ($fletClient) {
-    $fletSource = Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe')
+    $fletSource = Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -Config $Config -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe')
     Assert-PythonAppFletSource -App $app -Source $fletSource
 }
 Initialize-PythonAppBundleWorkspace -App $app -RepoRoot $RepoRoot -Bundle $bundle

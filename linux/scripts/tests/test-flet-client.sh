@@ -29,9 +29,16 @@ t_assert_eq "${_FV}" "$(_pin FLET_BUILD_VERSION)" "the client speaks the protoco
 t_assert_contains "$(_pin PYTEST_WINDOWS_ARM64_FLET_URL)" "/flet-${_FV}-py3-none-any.whl"
 t_assert_contains "$(_pin PYTEST_WINDOWS_ARM64_FLET_DESKTOP_URL)" "/flet_desktop-${_FV}-py3-none-any.whl"
 
-# _client <dir>: Flet's client/ as v1.1.4 lays it out, one import split over two lines and one alias unlike its package.
+# _png <file> <width> <height>: a PNG's signature and size, all the trim reads of an icon.
+_png() { ${PY} -I -c 'import struct, sys; open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">II", int(sys.argv[2]), int(sys.argv[3])) + b"pixels")' "$@"; }
+
+# _client <dir>: Flet's client/ as v1.1.4 lays it out, one import split over two lines and one alias unlike its package; the runners name it.
 _client() {
-  mkdir -p "$1/lib"
+  mkdir -p "$1/lib" "$1/linux/icons/hicolor/512x512/apps" "$1/windows/runner/resources"
+  printf 'gtk_header_bar_set_title(header_bar, "flet");\ngtk_window_set_title(window, "flet");\ng_set_prgname(APPLICATION_ID);\n' > "$1/linux/my_application.cc"
+  printf "Flet's icon\n" | tee "$1/linux/app_icon.png" "$1/windows/runner/resources/app_icon.ico" > "$1/linux/icons/hicolor/512x512/apps/com.appveyor.flet.png"
+  printf 'if (!window.Create(L"Flet", origin, size)) {\r\n' > "$1/windows/runner/main.cpp"
+  printf 'VALUE "CompanyName", "Appveyor Systems Inc."\r\nVALUE "FileDescription", "Flet description" "\\0"\r\nVALUE "ProductName", "Flet" "\\0"\r\n' > "$1/windows/runner/Runner.rc"
   cat > "$1/pubspec.yaml" <<'EOF'
 dependencies:
   flutter:
@@ -111,6 +118,61 @@ _client "${_W}/hooks"
 printf 'hooks:\n  user_defines: {}\n' >> "${_W}/hooks/pubspec.yaml"
 t_assert_contains "$(_trim "${_W}/hooks")" "has hooks of its own"
 
+# _app <key: value, ...>: an app.json beside its icon, in an app's checkout.
+mkdir -p "${_W}/app/images" "${_W}/app/packaging"
+_png "${_W}/app/images/logo.png" 256 256
+_app() { printf '{%s}\n' "$1" > "${_W}/app/packaging/app.json"; }
+_brand() { ${PY} -I "${TRIM}" --client "$1" --app "${_W}/app/packaging/app.json" --root "${_W}/app" 2>&1; echo "RC=$?"; }
+
+t_case "an app's client carries the app's name, command and icon on Linux and Windows, and Flet stays its maker (mutation)"
+t_needs "a POSIX Python" t_posix_python
+_app '"name": "Demo App", "gui_script": "demo", "scripts": ["other"], "icon": "images/logo.png"'
+_client "${_W}/named"
+_OUT="$(_brand "${_W}/named")"
+t_assert_contains "${_OUT}" "named Demo App, with its icon"
+t_assert_contains "${_OUT}" "RC=0"
+t_assert_eq 'gtk_header_bar_set_title(header_bar, "Demo App");
+gtk_window_set_title(window, "Demo App");
+g_set_prgname("demo");' "$(cat "${_W}/named/linux/my_application.cc")" "the window's title and class"
+t_assert_ok cmp -s "${_W}/app/images/logo.png" "${_W}/named/linux/app_icon.png"
+t_assert_eq "./hicolor/256x256/apps/demo.png" "$(cd "${_W}/named/linux/icons" && find . -type f)" "no icon of Flet's is left"
+t_assert_eq $'if (!window.Create(L"Demo App", origin, size)) {\r' "$(cat "${_W}/named/windows/runner/main.cpp")" "a Windows source keeps its line ends"
+_RC_FILE="$(cat "${_W}/named/windows/runner/Runner.rc")"
+t_assert_contains "${_RC_FILE}" '"FileDescription", "Demo App"' "what the taskbar shows"
+t_assert_contains "${_RC_FILE}" '"ProductName", "Demo App"'
+t_assert_contains "${_RC_FILE}" '"CompanyName", "Appveyor Systems Inc."' "the program is still Flet's"
+_ICO="${_W}/named/windows/runner/resources/app_icon.ico"
+t_assert_eq "00 00 01 00 01 00 00 00 00 00 01 00 20 00 1e 00 00 00 16 00 00 00" "$(head -c 22 "${_ICO}" | od -An -v -tx1 | xargs)" "one 256-pixel image of 30 bytes, 22 bytes in"
+t_assert_ok cmp -s "${_W}/app/images/logo.png" <(tail -c +23 "${_ICO}")
+_app '"name": "Demo", "scripts": ["first", "second"], "icon": "images/logo.png"'
+_client "${_W}/first"
+t_assert_contains "$(_brand "${_W}/first")" "RC=0"
+t_assert_contains "$(cat "${_W}/first/linux/my_application.cc")" 'g_set_prgname("first")' "the first script without a gui_script, as the packages take it"
+
+t_case "a client without a usable name or icon, or of another layout, is refused (mutation)"
+_png "${_W}/app/images/wide.png" 256 128
+_png "${_W}/app/images/large.png" 512 512
+printf 'no image\n' > "${_W}/app/images/text.png"
+while IFS='|' read -r _json _want; do
+  _app "${_json}"
+  _client "${_W}/refused"
+  _OUT="$(_brand "${_W}/refused")"
+  t_assert_contains "${_OUT}" "${_want}" "${_json}"
+  t_assert_contains "${_OUT}" "RC=1" "${_json}"
+  t_assert_contains "$(cat "${_W}/refused/linux/my_application.cc")" "g_set_prgname(APPLICATION_ID)" "nothing is renamed"
+done <<'EOF'
+"name": "Demo", "gui_script": "demo"|names no icon
+"name": "De\"mo", "gui_script": "demo", "icon": "images/logo.png"|names the app
+"name": "Demo", "icon": "images/logo.png"|and its command ''
+"name": "Demo", "gui_script": "demo", "icon": "images/wide.png"|is no square PNG of 1 to 256 pixels
+"name": "Demo", "gui_script": "demo", "icon": "images/large.png"|is no square PNG of 1 to 256 pixels
+"name": "Demo", "gui_script": "demo", "icon": "images/text.png"|is no square PNG of 1 to 256 pixels
+EOF
+_app '"name": "Demo", "gui_script": "demo", "icon": "images/logo.png"'
+_client "${_W}/renamed"
+printf 'g_set_prgname("own");\n' > "${_W}/renamed/linux/my_application.cc"
+t_assert_contains "$(_brand "${_W}/renamed")" 'linux/my_application.cc holds "flet" 0 times, not 2'
+
 # _lock_read <lock>: each package whose own block lacks a source, a version or, when hosted, a sha256; then how many packages the lock holds.
 _lock_read() {
   ${PY} -I -c 'import re, sys
@@ -166,7 +228,7 @@ if [ "$2 $3" = "${FAKE_FLUTTER_FAIL}" ]; then exit 1; fi
 ls -A ../ANThology > "${FAKE_FLUTTER_LOG}.anthology"
 case "$2 $3" in
   "pub get") if [ "${4:-}" != --enforce-lockfile ]; then if [ -n "${FAKE_RESOLVED:-}" ]; then cat "${FAKE_RESOLVED}" > pubspec.lock; else printf 'resolved afresh\n' > pubspec.lock; fi; fi ;;
-  "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z ;;
+  "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z && cp linux/app_icon.png build/linux/x64/release/bundle/data/ ;;
   "build web") mkdir -p build/web && { [ -n "${FAKE_NO_WASM:-}" ] || printf wasm > build/web/main.dart.wasm; } && printf html > build/web/index.html ;;
 esac
 EOF
@@ -182,11 +244,12 @@ done
 _fc_run() {
   local _arch="$1"
   shift
+  cd "${_W}/app" || return 1
   rm -rf "${_W:?}/out" "${_W}/flutter.log" "${_W}/flutter.log.tar"
   env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
     FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/${_arch}.elf" FAKE_FLUTTER_FAIL="${FAKE_FLUTTER_FAIL:-}" FAKE_NO_WASM="${FAKE_NO_WASM:-}" \
     FC_ARCH="${_arch}" RUNTIME_UID="$(id -u)" VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" \
-    "$@" bash "${FC}" ${RELOCK:+relock "${RELOCK}"} ${APP_TREE:+app "${_W}/out" "${APP_TREE}"} 2>&1
+    "$@" bash "${FC}" ${RELOCK:+relock "${RELOCK}"} ${APP_TREE:+app "${_W}/out" "${APP_TREE}" "${_W}/app/packaging/app.json"} 2>&1
   echo "RC=$?"
 }
 
@@ -317,6 +380,8 @@ t_assert_eq "lib packages" "$(paste -sd ' ' "${_W}/flutter.log.anthology")" "nei
 t_assert_ok test -x "${_W}/out/linux/flet"
 t_assert_ok test -s "${_W}/out/linux/licenses/notices.tsv"
 t_assert_ok test ! -e "${_W}/out/web"
+t_assert_ok cmp -s "${_W}/app/images/logo.png" "${_W}/out/linux/data/app_icon.png"
+t_assert_contains "${_OUT}" "named Demo, with its icon" "the app.json reaches the trim (mutation)"
 
 t_case "an app's build refuses a pub.dev package the committed lock does not hold, before the long build (mutation)"
 _MOVED="${_W}/moved.lock"

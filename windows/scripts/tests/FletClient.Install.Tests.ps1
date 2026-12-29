@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Get-AnthologySource', 'Copy-AnthologyTree', 'Get-AnthologyTreeCommit', 'Invoke-FletPubGet', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletAppArgument', 'Get-FletClientSource', 'Get-AnthologySource', 'Copy-AnthologyTree', 'Get-AnthologyTreeCommit', 'Invoke-FletPubGet', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -50,9 +50,9 @@ BeforeAll {
     }
 
     # Build-FletClient for amd64 on an X64 host, against the shared lock.
-    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript, [switch]$ForApp) {
+    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript, [switch]$ForApp, [string[]]$AppArguments = @()) {
         Build-FletClient -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $script:lock `
-            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches -ForApp:$ForApp
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches -ForApp:$ForApp -AppArguments $AppArguments
     }
 
     function script:New-ScratchDir([string]$Name) {
@@ -293,7 +293,7 @@ Describe 'An app''s own ANThology' {
             $global:LASTEXITCODE = 0
         }
         function script:Invoke-AppPython {
-            $script:appCalls += if ($args -contains '--lock') { "lock check against $(Split-Path $args[-1] -Leaf)" } else { 'trim' }
+            $script:appCalls += if ($args -contains '--lock') { "lock check against $(Split-Path $args[-1] -Leaf)" } else { "trim $($args | Select-Object -Skip 4)".Trim() }
             $global:LASTEXITCODE = if ($args -contains '--lock') { $script:lockExit } else { 0 }
         }
     }
@@ -302,12 +302,17 @@ Describe 'An app''s own ANThology' {
 
     It 'resolves with ANThology''s own version, holds pub.dev''s packages to the lock and builds the desktop client alone (mutation)' {
         $client = New-ScratchDir 'client-app'
-        $release = Invoke-FletAmd64Build $client 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp
-        ($script:appCalls -join '|') | Should -Be 'trim|flutter pub get|lock check against flet-client.pubspec.lock|flutter build windows --release'
+        $release = Invoke-FletAmd64Build $client 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp -AppArguments (Get-FletAppArgument -AnthologyTree 'tree' -AppConfig 'app.json' -AppRoot 'repo')
+        ($script:appCalls -join '|') | Should -Be 'trim --app app.json --root repo|flutter pub get|lock check against flet-client.pubspec.lock|flutter build windows --release'
         $dest = New-ScratchDir 'app-dest'
         Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'stamp' -ForApp
         Join-Path $dest 'windows/flet.exe' | Should -Exist
         Join-Path $dest 'web' | Should -Not -Exist
+    }
+
+    It 'gives the image''s client no app''s name, and refuses an app''s client without its app.json' {
+        @(Get-FletAppArgument -AnthologyTree '' -AppConfig 'app.json' -AppRoot '.').Count | Should -Be 0
+        Get-ErrorText { Get-FletAppArgument -AnthologyTree 'tree' -AppConfig '' -AppRoot '.' } | Should -Match 'needs -AppConfig'
     }
 
     It 'builds nothing when pub resolved a package the lock does not hold (mutation)' {

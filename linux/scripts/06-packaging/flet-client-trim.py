@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Trim Flet's client/ to its core controls and add ANThology's; with --lock, check what pub resolved instead. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
+"""Trim Flet's client/ to its core controls and add ANThology's, with --app under one app's name and icon; with --lock, check what pub resolved instead. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
 
 import argparse
+import json
 import re
+import shutil
+import struct
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -23,6 +26,17 @@ LIST_HEAD = "  List<FletExtension> extensions = [\n"
 EXT_IMPORT = re.compile(r"^import ['\"]package:(flet_[a-z0-9_]+)/[^;]*;\n", re.MULTILINE)
 LOCK_ROW = re.compile(r"^  ([a-z0-9_]+):\n((?: {4}.*\n)+)", re.MULTILINE)
 EXT_ROW = re.compile(r"^\s*(flet_[a-z0-9_]+)\.Extension\(\),\n", re.MULTILINE)
+# Where the client names itself: the file, the text there, how often, and an app's own text. The executable stays flet, which flet_desktop starts.
+IDENTITY = (
+    ("linux/my_application.cc", '"flet"', 2, '"{name}"'),
+    ("linux/my_application.cc", "g_set_prgname(APPLICATION_ID)", 1, 'g_set_prgname("{command}")'),
+    ("windows/runner/main.cpp", 'L"Flet"', 1, 'L"{name}"'),
+    ("windows/runner/Runner.rc", '"FileDescription", "Flet description"', 1, '"FileDescription", "{name}"'),
+    ("windows/runner/Runner.rc", '"ProductName", "Flet"', 1, '"ProductName", "{name}"'),
+)
+# Both go into C string literals as they are.
+PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]*")
+PNG_HEAD = b"\x89PNG\r\n\x1a\n"
 
 
 def say(msg: str) -> None:
@@ -75,6 +89,42 @@ def trim(client: Path) -> list[str]:
     return dropped
 
 
+def square_png(path: Path) -> tuple[bytes, int]:
+    """The app's icon and its edge; an .ico image holds 256 pixels at most."""
+    png = path.read_bytes()
+    width, height = struct.unpack(">II", png[16:24]) if png.startswith(PNG_HEAD) and len(png) > 24 else (0, 0)
+    if width != height or not 1 <= width <= 256:
+        fail(f"{path} is no square PNG of 1 to 256 pixels")
+    return png, width
+
+
+def brand(client: Path, config: Path, root: Path) -> str:
+    """The client under the app's name, command and icon from its app.json, on Linux and Windows."""
+    app = json.loads(config.read_text(encoding="utf-8"))
+    # The desktop entry's StartupWMClass is the same command, so a dock finds the window's icon.
+    name, command = str(app.get("name", "")), str(app.get("gui_script") or [*app.get("scripts", []), ""][0])
+    if not PLAIN.fullmatch(name) or not PLAIN.fullmatch(command):
+        fail(f"{config} names the app '{name}' and its command '{command}'; the client takes letters, digits, spaces and ._+-")
+    if not app.get("icon"):
+        fail(f"{config} names no icon, which an app's own client needs")
+    png, edge = square_png(root / app["icon"])
+    for file, old, count, new in IDENTITY:
+        # Bytes: a Windows source keeps its line ends.
+        source = (client / file).read_bytes()
+        if source.count(old.encode()) != count:
+            fail(f"{file} holds {old} {source.count(old.encode())} times, not {count}; Flet's client layout moved")
+        (client / file).write_bytes(source.replace(old.encode(), new.format(name=name, command=command).encode()))
+    (client / "linux/app_icon.png").write_bytes(png)
+    shutil.rmtree(client / "linux/icons")
+    themed = client / f"linux/icons/hicolor/{edge}x{edge}/apps"
+    themed.mkdir(parents=True)
+    (themed / f"{command}.png").write_bytes(png)
+    # One PNG frame behind the icon directory; 256 is stored as 0.
+    head = struct.pack("<HHHBBBBHHII", 0, 1, 1, edge % 256, edge % 256, 0, 0, 1, 32, len(png), 22)
+    (client / "windows/runner/resources/app_icon.ico").write_bytes(head + png)
+    return name
+
+
 def hosted(lock: str) -> dict[str, list[str]]:
     """Each pub.dev package of a lock with its sha256, url and version; who asks for it may differ."""
     return {
@@ -100,12 +150,16 @@ def main(argv: Sequence[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client", required=True, help="Flet's client/ directory")
     parser.add_argument("--lock", help="the committed lock that must hold every package pub resolved")
+    parser.add_argument("--app", help="the app.json whose name, command and icon the client gets")
+    parser.add_argument("--root", default=".", help="the directory that app.json's icon is relative to")
     args = parser.parse_args(argv)
     if args.lock:
         say(f"{check_lock(Path(args.client), Path(args.lock))} hosted packages match {Path(args.lock).name}")
         return
     dropped = trim(Path(args.client))
     say(f"dropped {len(dropped)} extensions: {' '.join(dropped)}")
+    if args.app:
+        say(f"named {brand(Path(args.client), Path(args.app), Path(args.root))}, with its icon")
 
 
 if __name__ == "__main__":

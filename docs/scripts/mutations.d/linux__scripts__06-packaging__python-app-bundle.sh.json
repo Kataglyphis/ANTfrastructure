@@ -206,5 +206,13 @@
   "replace": "--compile-bytecode \"$2\"",
   "test": "bash linux/scripts/tests/test-python-app-packages.sh -k chain_genai",
   "why": "GenAI's dependencies would bring PyPI's ONNX Runtime beside the chain's"
+ },
+ {
+  "id": "python.app-genai-run-path",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "    patchelf --set-rpath '$ORIGIN/../onnxruntime/capi' \"${lib}\" || return 1\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh",
+  "why": "the GenAI library names only the image's ONNX Runtime, and the bundle's own check refuses it after the long build"
  }
 ]

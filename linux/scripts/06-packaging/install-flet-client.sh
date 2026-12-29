@@ -35,7 +35,7 @@ fc_anthology() {
   rm -f "${work}/anthology.tar.gz"
 }
 
-# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls and ANThology's.
+# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls and ANThology's, an app's under its own name and icon.
 fc_source() {
   local work="$1" top="flet-${FLET_BUILD_VERSION}"
   download_verified_cached "https://github.com/flet-dev/flet/archive/refs/tags/v${FLET_BUILD_VERSION}.tar.gz" \
@@ -43,7 +43,7 @@ fc_source() {
   tar -xzf "${work}/flet.tar.gz" -C "${work}" --strip-components=1 "${top}/client" "${top}/packages" "${top}/LICENSE"
   rm -f "${work}/flet.tar.gz"
   fc_anthology "${work}"
-  python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client"
+  python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client" ${FC_APP_CONFIG:+--app "${FC_APP_CONFIG}"}
 }
 
 # <work> <args...>: flutter in the trimmed client.
@@ -160,11 +160,13 @@ fc_tree_commit() {
 main() {
   local arch work
   FC_ANTHOLOGY_TREE=""
+  FC_APP_CONFIG=""
   fc_load
   arch="${FC_ARCH:-$(dpkg --print-architecture)}"
   if [ "${1:-}" = app ]; then
     FLET_CLIENT_DIR="${2:?app needs an output directory}"
     FC_ANTHOLOGY_TREE="${3:?app needs an ANThology checkout}"
+    FC_APP_CONFIG="${4:?app needs its app.json}"
     ANTHOLOGY_COMMIT="$(fc_tree_commit "${FC_ANTHOLOGY_TREE}")"
   fi
   if [ "${1:-}" = relock ]; then
