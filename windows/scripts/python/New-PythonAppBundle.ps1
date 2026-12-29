@@ -156,8 +156,10 @@ $fletClient = Test-PythonAppFletClient -App $app -Arch $arch
 if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"
-$fletSource = if ($fletClient) { Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe') }
-if ($fletClient) { Assert-PythonAppFletSource -App $app -Source $fletSource }
+if ($fletClient) {
+    $fletSource = Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe')
+    Assert-PythonAppFletSource -App $app -Source $fletSource
+}
 Initialize-PythonAppBundleWorkspace -App $app -RepoRoot $RepoRoot -Bundle $bundle
 $launcherIcon = Initialize-PythonAppBundleIcon -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir
 $hostPython = Join-Path $PythonBuild 'python.exe'
