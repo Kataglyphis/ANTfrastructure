@@ -280,7 +280,7 @@
   "why": "HailoRT writes hailort.log into the working directory, so every copied checkout would hold one"
  },
  {
-  "id": "image.workspace-ships-empty",
+  "id": "packaging.workspace-ships-empty",
   "target": "linux/Dockerfile.torch",
   "find": "(ls -A ${WORKDIR})\" >&2; exit 1; }",
   "replace": "(ls -A ${WORKDIR})\" >&2; }",

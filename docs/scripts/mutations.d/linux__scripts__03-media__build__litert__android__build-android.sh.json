@@ -22,5 +22,21 @@
   "replace": "\"litert/002-tensorflow-headers-pybind11-lib.patch\"",
   "test": "bash linux/scripts/tests/test-litert-cpuinfo-l2-count.sh",
   "why": "an interpreter would kill an arm64 app on the x86_64 emulator"
+ },
+ {
+  "id": "lib.litert-app-built",
+  "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
+  "find": "ninja -j\"${PARALLEL_JOBS}\" install \"${LITERT_APP_LIB_TARGET}\"",
+  "replace": "ninja -j\"${PARALLEL_JOBS}\" install",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "the install target alone need not build the shared library"
+ },
+ {
+  "id": "lib.litert-app-installed",
+  "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
+  "find": "litert_install_app_files \"${litert_tree}\"",
+  "replace": ": \"${litert_tree}\"",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "the image would hold only the command-line tools again"
  }
 ]

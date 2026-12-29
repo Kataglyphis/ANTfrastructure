@@ -34,6 +34,13 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — An Android app can link LiteRT from the image
+
+- `/opt/android/litert` held four command-line tools and nothing to link (CON366). It now also has `lib/libLiteRt.so` and
+  the C API's headers. The add-on's smoke test compiles and links a program against them.
+- `:latest-android` no longer carries the GStreamer, LiteRT, ONNX Runtime and OpenCV build scripts (CON365). They could
+  not start there, because the files they load first were missing, and no consumer used them.
+
 ## 2026-12-29 — `/workspace` ships empty
 
 - The published image held an empty `hailort.log` in `/workspace`. The Hailo step now turns that log off, and the build fails

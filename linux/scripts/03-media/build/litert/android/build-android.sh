@@ -19,6 +19,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/litert-tensor-examples.sh"
 # shellcheck source=litert-samsung-dispatch.sh
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/litert-samsung-dispatch.sh"
+# shellcheck source=litert-app-files.sh
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/litert-app-files.sh"
 
 android_build_preamble_init "Android LiteRT build" "${ANDROID_API_LEVEL:-34}"
 
@@ -105,7 +108,10 @@ done
 litert_samsung_dispatch_verify "${PWD}" || exit 1
 
 PARALLEL_JOBS="$(media_jobs)"
-ninja -j"${PARALLEL_JOBS}" install || cmake --build . --target install -j1
+ninja -j"${PARALLEL_JOBS}" install "${LITERT_APP_LIB_TARGET}" \
+  || cmake --build . --target install "${LITERT_APP_LIB_TARGET}" -j1
+litert_install_app_files "${litert_tree}" "${PWD}" "${INSTALL_DIR}" \
+  "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 
 cd /opt
 rm -rf litert-android

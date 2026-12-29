@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.litert-app-inputs-checked",
+  "target": "linux/scripts/03-media/build/litert/android/litert-app-files.sh",
+  "find": "\"${wanted}\" >&2; return 1; }",
+  "replace": "\"${wanted}\" >&2; }",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "a build without the library would ship a tree that no app can link"
+ },
+ {
+  "id": "lib.litert-app-stripped",
+  "target": "linux/scripts/03-media/build/litert/android/litert-app-files.sh",
+  "find": "--strip-unneeded",
+  "replace": "--strip-debug",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "the exact strip call keeps the symbol tables and the debug info out of the image"
+ },
+ {
+  "id": "lib.litert-app-tflite-headers",
+  "target": "linux/scripts/03-media/build/litert/android/litert-app-files.sh",
+  "find": "litert/c tflite/c tflite/core/c tflite/core/async/c",
+  "replace": "litert/c",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "the C API includes the C headers of tflite, so an app would not compile"
+ },
+ {
+  "id": "lib.litert-app-header-failure",
+  "target": "linux/scripts/03-media/build/litert/android/litert-app-files.sh",
+  "find": "\"${prefix}/include\" {} +) || return 1",
+  "replace": "\"${prefix}/include\" {} +) || :",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "a header directory that upstream moved would leave a partial SDK behind a green build"
+ },
+ {
+  "id": "lib.litert-app-config-header",
+  "target": "linux/scripts/03-media/build/litert/android/litert-app-files.sh",
+  "find": "    cp \"${build}/${config}\" \"${prefix}/${config}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-litert-app-files.sh",
+  "why": "every C header includes the generated build_config.h"
+ }
+]
