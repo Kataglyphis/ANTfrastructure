@@ -61,6 +61,7 @@
     "cpython/xml-etree-ElementTree.py.txt": "57d014d2b2af440929ad4a8969f1912355f79af410695da4f602e8e05fe4801d",
     "cuda/LICENSE": "b305b6a8403837284106bed3b03aca0f7692ee321895a21aa9091757a5eebd64",
     "cudnn/LICENSE": "295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf",
+    "d3d12core/LICENSE.txt": "5239850894610071566f7ecee0b751fde43c862032d92b99d7d0f596b3433ebd",
     "dav1d/COPYING": "b327887de263238deaa80c34cdd2ff3e0ba1d35db585ce14a37ce3e74ee389e9",
     "dav1d/x86inc.asm.txt": "28e1d08c3aab06bb2a0bf15365261cf8b371fe1ba8c4427b351e57429dd80e06",
     "directml/LICENSE.txt": "a05138e3a085ff60a44881eedfa58dccb03ecc1d7b1f6ae888418e8c2fec4b8d",
@@ -587,6 +588,20 @@
       ],
       "evidence": [
         {"platforms": ["windows"], "version": "9.29.0.40", "url": "https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/windows-x86_64/cudnn-windows-x86_64-9.29.0.40_cuda13-archive.zip", "member": "cudnn-windows-x86_64-9.29.0.40_cuda13-archive/LICENSE", "sha256": "295a1b7118d3417f5d6a943e5f87b59e2a0631fb277129c3b15dee6248adc7cf", "texts": ["cudnn/LICENSE"]}
+      ]
+    },
+    {
+      "id": "d3d12core",
+      "name": "Microsoft DirectX 12 Agility SDK runtime (D3D12Core)",
+      "spdx": "LicenseRef-Microsoft-DirectX",
+      "url": "https://devblogs.microsoft.com/directx/directx12agility/",
+      "source": "https://www.nuget.org/packages/Microsoft.Direct3D.D3D12",
+      "copyright": [
+        "Microsoft Corporation"
+      ],
+      "notice": "Microsoft's redistributable DirectX 12 runtime, which ONNX Runtime GenAI's DirectML build brings, not open source.",
+      "evidence": [
+        {"platforms": ["windows"], "version": "1.614.1", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg", "archive_sha256": "9880aa91602dd51dd6cf7911a2bca7a2323513b15338573cde014b3356eeaff2", "member": "LICENSE.txt", "sha256": "5239850894610071566f7ecee0b751fde43c862032d92b99d7d0f596b3433ebd", "texts": ["d3d12core/LICENSE.txt"]}
       ]
     },
     {
