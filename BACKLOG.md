@@ -763,6 +763,12 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
       that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
       Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
+- [ ] **CON380 — two gaps OrchestrANT's first Android app showed** [S, ★]. Found 2026-12-29. Neither blocks an image build.
+      1. `flet-build`'s warm cache lacks the `material_ui` and `cupertino_ui` that ANThology needs, so an app with
+         ANThology's widgets needs pub.dev. The warm build should resolve the versions in `flet-client.pubspec.lock`.
+      2. `/opt/android/onnxruntime` is arm64-v8a only. On the x86_64 emulator OxidANT falls back to tract, so ONNX Runtime
+         stays untested there.
+      Done when that app builds without a network and its emulator run names ONNX Runtime.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
