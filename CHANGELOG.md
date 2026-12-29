@@ -45,6 +45,11 @@
 - A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
   the run's older index undid a commit made meanwhile.
 
+## 2026-12-29 — The COCO class names in German and French
+
+- `shared/config/coco-classes.de.txt` and `coco-classes.fr.txt` name the 80 classes in the order of `coco-classes.txt`,
+  with ANThology's words. AccelerANTgine's browser demo reads them.
+
 ## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
 
 - Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
