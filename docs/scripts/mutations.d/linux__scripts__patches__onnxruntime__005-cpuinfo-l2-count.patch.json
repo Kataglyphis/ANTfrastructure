@@ -54,5 +54,21 @@
   "replace": "/patches/l2_cache_count.patch\n       )\n     endif()\n",
   "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
   "why": "a step that names a missing file stops ONNX Runtime's configure in the middle of an image build"
+ },
+ {
+  "id": "lib.ort-cpuinfo-hardware-end",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t\tif (value_length >= CPUINFO_HARDWARE_VALUE_MAX) {\n",
+  "replace": "++\t\t\t\tif (value_length > CPUINFO_HARDWARE_VALUE_MAX) {\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "a Hardware text of exactly 64 characters would put its end into the byte after the buffer"
+ },
+ {
+  "id": "lib.ort-cpuinfo-revision-end",
+  "target": "linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch",
+  "find": "++\t\t\t\tif (value_length >= CPUINFO_REVISION_VALUE_MAX) {\n",
+  "replace": "++\t\t\t\tif (value_length > CPUINFO_REVISION_VALUE_MAX) {\n",
+  "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
+  "why": "the same for a Revision of exactly 9 characters"
  }
 ]

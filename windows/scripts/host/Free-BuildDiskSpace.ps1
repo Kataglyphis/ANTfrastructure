@@ -5,7 +5,7 @@
 .DESCRIPTION
     Calls Clear-DiskSpace.ps1 (report by default, -Apply to delete) and prints C: free space before and
     after. It deletes nothing itself. Exits 2 when C: is still below the floor, which is the chain's preflight
-    gate (40 GB). Not covered: Docker husk folders that Clear-DiskSpace.ps1 skips as junctions; those stay an
+    gate (100 GB). Not covered: Docker husk folders that Clear-DiskSpace.ps1 skips as junctions; those stay an
     owner action (windows-host-setup.md § Make space for a chain).
 .PARAMETER Apply
     Delete what Clear-DiskSpace.ps1 lists. Needs an elevated shell.
@@ -15,7 +15,7 @@
 [CmdletBinding()]
 param(
     [switch]$Apply,
-    [int]$MinFreeGb = 40
+    [int]$MinFreeGb = 100
 )
 
 $ErrorActionPreference = 'Stop'

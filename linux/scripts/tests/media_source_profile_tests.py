@@ -123,6 +123,10 @@ class MediaSourceProfileTests(unittest.TestCase):
         self.change({'linux/Dockerfile.sdk': DOCKERFILES['linux/Dockerfile.sdk'] + 'RUN true\n'})
         self.refused('linux/Dockerfile.sdk')
 
+    def test_upstream_ignore_file_change_is_refused(self) -> None:
+        self.change({'linux/Dockerfile.toolchain.dockerignore': '*\n'})
+        self.refused('linux/Dockerfile.toolchain.dockerignore')
+
     def test_closure_member_change_is_refused(self) -> None:
         self.change({'linux/scripts/05-frameworks/sdk-only.sh': 'changed closure\n'})
         self.refused('selected SDK or GPU script closure')

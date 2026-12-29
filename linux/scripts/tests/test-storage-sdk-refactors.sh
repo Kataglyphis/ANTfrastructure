@@ -13,6 +13,8 @@ arch_list_to_words() { printf 'amd64 arm64\n'; }
 stage_enabled() { return 1; }
 _chain_runtime_lane_need_gb() { printf '120'; }
 is_dry_run() { [ "${DRY_RUN:-0}" = 1 ] && return 0; return 1; }
+source "${TESTS_DIR}/../01-core/disk-guard.sh"
+_disk_guard_host_free_gb() { printf '%s' "${HOST_FREE:-}"; }
 _disk_guard_free_gb() {
   : "${BEFORE:=20}"
   if [ -f "${WORK}/trimmed" ] || [ -f "${WORK}/reclaimed" ]; then printf '%s' "${AFTER:-150}"; else printf '%s' "${BEFORE:-20}"; fi
@@ -39,6 +41,37 @@ _rt_preflight() {
 _rt_preflight runtime > "${WORK}/rt.txt"
 t_assert_no_grep "${WORK}/rt.txt" 'also enters the runtime lane'
 t_assert_contains "$(_rt_preflight sdk)" '~240G total' "an earlier start still pays both"
+
+t_case "a Windows drive under 100G refuses the build before anything is trimmed"
+t_assert_contains "$(HOST_FREE=99 _preflight)" 'this build not started: the Windows drive below WSL has 99G free, under its 100G floor'
+t_assert_eq 1 "$(HOST_FREE=99 _preflight >/dev/null 2>&1; echo $?)"
+t_assert_eq no "$(test -e "${WORK}/trimmed" && echo yes || echo no)"
+t_assert_contains "$(HOST_FREE=99 BEFORE=500 _preflight)" 'too full for a build' "a guest with room does not help"
+t_assert_contains "$(HOST_FREE=100 BEFORE=500 _preflight)" 'disk preflight OK'
+t_assert_contains "$(HOST_FREE=60 CROSS_HOST_MIN_FREE_GB=50 BEFORE=500 _preflight)" 'disk preflight OK' "the floor is the owner's to set"
+t_assert_contains "$(HOST_FREE=5 DRY_RUN=1 _preflight)" '[DRY RUN]' "a dry run builds nothing"
+
+t_case "a build beside other work asks for the same room on the Windows drive"
+_check_rc() { ( export TARGET_ARCHES=amd64 FROM_STAGE=sdk BUILDKIT_CACHE_DIR="${WORK}/cache" BEFORE=500; _chain_disk_check >/dev/null 2>&1; echo "$?" ); }
+t_assert_eq 3 "$(HOST_FREE=99 _check_rc)"
+t_assert_eq 0 "$(HOST_FREE=100 _check_rc)"
+
+t_case "a chain under WSL starts the watch over the disk file on Windows, and no other run does"
+mkdir -p "${WORK}/drive/Program Files/PowerShell/7" "${WORK}/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/watch.args"\nexit "${FAKE_PWSH_RC-0}"\n' "${WORK}" > "${WORK}/drive/Program Files/PowerShell/7/pwsh.exe"
+printf '#!/bin/sh\necho "W:$2"\n' > "${WORK}/bin/wslpath"
+chmod +x "${WORK}/drive/Program Files/PowerShell/7/pwsh.exe" "${WORK}/bin/wslpath"
+_watch() { : > "${WORK}/watch.args"; ( export PATH="${WORK}/bin:/usr/bin:/bin" CROSS_HOST_DRIVE="${WORK}/drive" REPO_ROOT=/hub; _chain_host_disk_watch ); }
+t_assert_eq "" "$(HOST_FREE=200 _watch)"
+t_assert_grep "${WORK}/watch.args" '-File W:/hub/windows/scripts/host/Repair-WslDisk.ps1 -Watch -Detach$'
+t_assert_contains "$(HOST_FREE=200 FAKE_PWSH_RC=1 _watch)" 'did not start' "a missing watch is said, and stops no build"
+HOST_FREE="" _watch
+t_assert_eq "" "$(cat "${WORK}/watch.args")" "no Windows drive"
+HOST_FREE=200 DRY_RUN=1 _watch
+t_assert_eq "" "$(cat "${WORK}/watch.args")" "a dry run"
+HOST_FREE=200 CROSS_HOST_DISK_WATCH=0 _watch
+t_assert_eq "" "$(cat "${WORK}/watch.args")" "switched off"
+t_assert_grep "${TESTS_DIR}/../build-cross-chain.sh" '^  _chain_host_disk_watch$'
 
 t_case "forced low disk returns before trimming"
 t_assert_contains "$(FORCE_LOW_DISK=1 _preflight)" 'continuing on the warm cache'

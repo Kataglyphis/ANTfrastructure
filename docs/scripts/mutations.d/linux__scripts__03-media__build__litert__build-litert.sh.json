@@ -94,5 +94,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
   "why": "with a staged QAIRT the vendors tree is built, and v2.5.0's default-on Samsung would hit the GCC 16 ICE and the missing SDK header"
+ },
+ {
+  "id": "lib.litert-cpuinfo-linux",
+  "target": "linux/scripts/03-media/build/litert/build-litert.sh",
+  "find": "/opt/scripts/patches/litert/003-cpuinfo-l2-count.patch",
+  "replace": "/opt/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch",
+  "test": "bash linux/scripts/tests/test-litert-cpuinfo-l2-count.sh",
+  "why": "the arm64 libraries and the wheel would keep the write past the list"
  }
 ]

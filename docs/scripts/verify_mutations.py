@@ -33,6 +33,7 @@ from mutation_push import (
     coverage_line,
     flag_clash,
     lane_selection,
+    output_excerpt,
     refuse_without_pwsh,
     set_aside,
 )
@@ -252,23 +253,17 @@ def _run_test_process(
             _LIVE_GROUPS.discard(proc.pid)
 
 
-def _output_excerpt(output: str) -> str:
-    lines = [line for line in output.strip().splitlines() if line.strip()]
-    excerpt = lines if len(lines) <= 6 else lines[:3] + ["..."] + lines[-3:]
-    return " | ".join(line[:500] for line in excerpt) or "<empty>"
-
-
 def passes(cmd: str, root: str, timeout: float) -> tuple[bool | None, str | None]:
     """Run one test command unmutated; returns (ok, why), ok None for a host skip. A timeout is not a pass."""
     rc, timed_out, output = _run_test(cmd, root, timeout)
     if timed_out:
         leader = "still running" if rc is None else f"exited rc={rc}"
-        return False, f"timed out after {timeout}s (a timeout is not a pass); leader {leader}; output excerpt: {_output_excerpt(output)}"
+        return False, f"timed out after {timeout}s (a timeout is not a pass); leader {leader}; output excerpt: {output_excerpt(output)}"
     if rc == 77 and HOST_MAY_SKIP:
         skip = [l.strip() for l in output.splitlines() if "SKIP [" in l][:1]
         return None, (skip or ["the suite exited 77"])[0]
     if rc != 0:
-        return False, f"exited rc={rc}; output excerpt: {_output_excerpt(output)}"
+        return False, f"exited rc={rc}; output excerpt: {output_excerpt(output)}"
     return True, None
 
 
@@ -520,7 +515,7 @@ def setup_mirror(root: str, script: str | None) -> bool:
     if timed_out or rc != 0:
         detail = "timed out after 900s" if timed_out else f"exited rc={rc}"
         sys.stderr.write(
-            f"FAIL: setup script {script} {detail}; output excerpt: {_output_excerpt(output)}\n"
+            f"FAIL: setup script {script} {detail}; output excerpt: {output_excerpt(output)}\n"
         )
         return False
     return True

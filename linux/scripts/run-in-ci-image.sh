@@ -12,6 +12,8 @@ source "${_SCRIPT_DIR}/01-core/sccache-s3-level.sh"
 source "${_SCRIPT_DIR}/lib/git-hooks-check.sh"
 # shellcheck source=linux/scripts/lib/clone-eol.sh
 source "${_SCRIPT_DIR}/lib/clone-eol.sh"
+# shellcheck source=linux/scripts/01-core/disk-guard.sh
+source "${_SCRIPT_DIR}/01-core/disk-guard.sh"
 
 die() { printf 'run-in-ci-image.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -27,6 +29,8 @@ USER_SPEC=""
 : "${RUN_IN_CI_IMAGE_CPUS:=}"
 # A local copy older than this many days is pulled again before the run; 0 keeps any local copy.
 : "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS:=7}"
+# Below this much room on the Windows drive under WSL no container starts; 0 turns the check off.
+: "${RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB:=50}"
 # A cap turns a runaway build into one killed container instead of a host that swaps until it freezes.
 MEMORY="${RUN_IN_CI_IMAGE_MEMORY:-}"
 CPUS="${RUN_IN_CI_IMAGE_CPUS:-}"
@@ -102,6 +106,9 @@ has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)
   || die "--cpus needs a positive number like 6 or 2.5, got \"${CPUS}\""
 [[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" =~ ^[0-9]+$ ]] \
   || die "RUN_IN_CI_IMAGE_MAX_AGE_DAYS needs whole days like 7, got \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\""
+[[ "${RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB}" =~ ^[0-9]+$ ]] \
+  || die "RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB needs whole GB like 50, got \"${RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB}\""
+_disk_guard_host_floor "${RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB}" "this container run" || exit 3
 
 # host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then uname -r for WSL.
 host_kind() {

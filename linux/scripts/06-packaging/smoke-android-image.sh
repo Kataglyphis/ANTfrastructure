@@ -149,6 +149,20 @@ android_abi_probe() {
   _android_abi_py | python3 - "${ANDROID_PAYLOAD_DIR}"
 }
 
+# LiteRT's C API as an app's native code uses it, from the shipped tree alone.
+android_litert_links() {
+  local root="${LITERT_ROOT_ANDROID:-/nonexistent}" machine
+  case "${ANDROID_TARGET_ABI:-}" in
+    arm64-v8a) machine=aarch64 ;;
+    x86_64) machine=x86_64 ;;
+    *) return 1 ;;
+  esac
+  printf '%s\n' '#include "litert/c/litert_compiled_model.h"' '#include "litert/c/litert_environment.h"' \
+    'int main(void) { LiteRtEnvironment e; return LiteRtCreateEnvironment(0, 0, &e) != kLiteRtStatusOk; }' \
+    | "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/${machine}-linux-android${ANDROID_API_LEVEL}-clang" \
+      -x c - "-I${root}/include" "-L${root}/lib" -lLiteRt -o /dev/null
+}
+
 # <minor>: the Android Python for both ABIs flet-build targets is the image's own minor, never Flet's older one.
 android_python_rows() {
   local abi
@@ -164,7 +178,7 @@ _android_row "the ONNX Runtime tree is present" test -d "${ONNXRUNTIME_ROOT_ANDR
 for _l in libonnxruntime.so libonnxruntime-genai.so; do
   _android_row "${_l} for the x86_64 emulator" test -s "${ONNXRUNTIME_ROOT_ANDROID:-/nonexistent}/x86_64/lib/${_l}"
 done
-_android_row "the LiteRT tree is present" test -d "${LITERT_ROOT_ANDROID:-/nonexistent}"
+_android_row "an app compiles and links LiteRT from the shipped tree" android_litert_links
 _android_row "the OpenCV tree is present" test -d "${OPENCV_ROOT_ANDROID:-/nonexistent}"
 
 # flet-build's prerequisites: the Android Rust targets, writable caches and the cached build template. CON342 moved them here.

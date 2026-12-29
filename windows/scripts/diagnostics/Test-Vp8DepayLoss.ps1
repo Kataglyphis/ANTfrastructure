@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# Lab for BACKLOG CON241: one VP8 RTP stream with packet loss, decoded by one depayloader per variant; runs in the image under test.
+# Lab for docs/windows-media-failures.md: one VP8 RTP stream with packet loss, decoded by one depayloader per variant; runs in the image under test.
 [CmdletBinding()]
 param([string]$Nonce = '')
 $ErrorActionPreference = 'Stop'

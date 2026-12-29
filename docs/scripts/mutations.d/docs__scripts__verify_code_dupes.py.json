@@ -106,8 +106,8 @@
  {
   "id": "code-dupes.ps-before-dockerfile",
   "target": "docs/scripts/verify_code_dupes.py",
-  "find": "    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"\n    if name.startswith(\"Dockerfile\"):\n        return \"docker\"",
-  "replace": "    if name.startswith(\"Dockerfile\"):\n        return \"docker\"\n    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"",
+  "find": "    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"\n    if name.startswith(\"Dockerfile\") and not name.endswith(\".dockerignore\"):\n        return \"docker\"",
+  "replace": "    if name.startswith(\"Dockerfile\") and not name.endswith(\".dockerignore\"):\n        return \"docker\"\n    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"",
   "test": "env SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
   "why": "windows/scripts/tests/Dockerfile.EolAttributes.Tests.ps1 is a Pester suite; read as a Dockerfile it yields no instruction and is guarded by nothing"
  },

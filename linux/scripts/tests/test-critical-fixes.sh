@@ -169,11 +169,18 @@ ENV ORT_PREFER_DYNAMIC_LINK=1
 ENV ORT_SKIP_DOWNLOAD=1
 ENV ORT_DYLIB_PATH=${ONNXRUNTIME_OUTPUT_DIR}/lib/libonnxruntime.so
 F
+  _write "${d}/linux/scripts/06-packaging/ort-select.sh" <<'F'
+  local prefix=/usr/local/lib lib provider="" file
+    cpu) lib="${prefix}/onnxruntime-cpu/lib" ;;
+    cuda) lib="${prefix}/onnxruntime-gpu/lib" provider="${prefix}/onnxruntime-gpu/lib/libonnxruntime_providers_cuda.so" ;;
+  export ORT_LIB_LOCATION="${lib}" ORT_DYLIB_PATH="${lib}/libonnxruntime.so" ORT_PROVIDER_LIBRARY="${provider}"
+F
   for r in build/opencv/build-opencv.sh build/ffmpeg/build-ffmpeg.sh build/gstreamer/common/build-gstreamer-stage.sh \
            "verify-genai-ort.sh --src-dir /opt/onnxruntime-genai" "build/onnxruntime/build/35-build-migraphx-plugin-ep.sh build" \
            "build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh build"; do
     printf 'RUN --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n    bash /opt/scripts/03-media/%s\n' "${r}"
   done | _write "${d}/linux/Dockerfile.media"
+  printf '*\n!linux/scripts/03-media/ort-provenance.sh\n' | _write "${d}/linux/Dockerfile.media.dockerignore"
   printf 'ORT_CHAIN_SOURCE_ROOTS=(/opt/onnxruntime)\nort_assert_chain_only() { :; }\n' | _write "${m}/ort-provenance.sh"
   printf '  ort_assert_chain_only genai --stamp "${out}/ort-provenance/genai.json" --tree "${src}" "${g2[@]}"\n' \
     | _write "${m}/verify-genai-ort.sh"
@@ -365,6 +372,9 @@ linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh	$a if ffmpeg_probe_pk
 windows/Dockerfile	/ORT_SKIP_DOWNLOAD=1/d	windows/Dockerfile sets ORT_SKIP_DOWNLOAD=1
 windows/Dockerfile	s|\$ONNX_ROOT\\lib|C:\\onnxruntime\\lib|	windows/Dockerfile sets ORT_LIB_LOCATION to the chain lib dir
 windows/Dockerfile.media-merge-builder	s|onnxruntime-source|onnxruntime|	ONNX_ROOT is the chain install
+linux/scripts/06-packaging/ort-select.sh	$a export ORT_DYLIB_PATH=/opt/pyke/libonnxruntime.so	set only by the two final images
+linux/scripts/06-packaging/ort-select.sh	s|{prefix}/onnxruntime-cpu/lib|{prefix}/onnxruntime-pyke/lib|	picks only the chain's own ONNX Runtime folders
+linux/scripts/06-packaging/ort-select.sh	s|prefix=/usr/local/lib|prefix=/opt/pyke|	picks only the chain's own ONNX Runtime folders
 linux/Dockerfile.package	/ORT_DYLIB_PATH/d	sets ORT_DYLIB_PATH to the chain library
 linux/Dockerfile.package	s|ORT_PREFER_DYNAMIC_LINK=1|ORT_PREFER_DYNAMIC_LINK=0|	sets ORT_PREFER_DYNAMIC_LINK=1
 windows/scripts/build/Test-Container.ps1	/Get-OrtCrateEnvFinding/d	the Windows smoke asserts the ort crate env

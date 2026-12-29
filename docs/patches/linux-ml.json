@@ -538,8 +538,8 @@
   "repo": "google-ai-edge/LiteRT",
   "change": "neon2sse CMake policy minimum scoped to LiteRT configures",
   "paths": [
-   "linux/scripts/03-media/build/litert/build-litert.sh:184",
-   "linux/scripts/03-media/build/litert/build-litert.sh:258"
+   "linux/scripts/03-media/build/litert/build-litert.sh:189",
+   "linux/scripts/03-media/build/litert/build-litert.sh:263"
   ],
   "class": "workaround",
   "importance": "the bundled neon2sse fails CMake 4",
@@ -605,6 +605,35 @@
   ]
  },
  {
+  "id": "170",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "pytorch/cpuinfo",
+  "change": "LiteRT's CMake module patches the cpuinfo it fetches: the L2 count takes the size from sysfs, as the fill does",
+  "paths": [
+   "linux/scripts/patches/litert/003-cpuinfo-l2-count.patch",
+   "linux/scripts/03-media/build/litert/build-litert.sh::003-cpuinfo-l2-count.patch",
+   "linux/scripts/03-media/build/litert/android/build-android.sh::003-cpuinfo-l2-count.patch"
+  ],
+  "class": "required",
+  "importance": "an arm64 app that opens a LiteRT CPU interpreter can write past cpuinfo's L2 list, or through a null pointer on the x86_64 Android emulator",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "pytorch/cpuinfo#457",
+     "upstream": "open"
+    }
+   ],
+   "note": "the same source change as 141; the step in LiteRT's module is ours"
+  },
+  "retired_by": "LITERT_VERSION at a release whose cpuinfo contains pytorch/cpuinfo#457",
+  "next": "follow #457, then LiteRT's cpuinfo pin; drop it together with 141 or after it",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#170"
+  ]
+ },
+ {
   "id": "86",
   "group": "linux-ml",
   "lane": "linux",
@@ -643,17 +672,17 @@
   "class": "workaround",
   "importance": "the first configure links an empty libbacktrace target",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "iree-org/iree#25526",
-     "upstream": "open"
+     "upstream": "merged"
     }
    ],
-   "note": "another author's PR"
+   "note": "another author's PR; merged, in no release yet"
   },
-  "retired_by": "IREE_VERSION at a release adding libbacktrace first",
-  "next": "drop the second configure once it merges",
+  "retired_by": "IREE_VERSION at the first release with #25526",
+  "next": "at a release with #25526, drop the second configure",
   "evidence": [
    "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
   ]

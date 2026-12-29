@@ -7,7 +7,8 @@ source "${TESTS_DIR}/test-harness.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 mkdir -p "${work}/bin"
-for tool in bash env awk grep sed head tail cat tr cut wc chmod mkdir rm cp mv dirname basename \
+# The image's GCC links with <arch>-linux-gnu-ld, never plain ld.
+for tool in "$(uname -m)-linux-gnu-ld" bash env awk grep sed head tail cat tr cut wc chmod mkdir rm cp mv dirname basename \
             readlink mktemp touch sleep sort ls file cc gcc as ld readelf timeout find uname date; do
   path="$(command -v "${tool}" 2>/dev/null || true)"
   [ -z "${path}" ] || ln -s "${path}" "${work}/bin/${tool}"
