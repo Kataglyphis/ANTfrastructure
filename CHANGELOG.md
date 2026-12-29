@@ -29,6 +29,12 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — LiteRT no longer writes past cpuinfo's L2 list (CON364)
+
+- LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake
+  module patch that source, for the Linux libraries, the wheel and Android (record 170). The images get it with their next build.
+- Ubuntu Ports has riscv64's `libgcc-s1` `16-20260322-1ubuntu1.1` now, so the arm64 chain no longer waits for it.
+
 ## 2026-12-29 — The patch register follows upstream
 
 - Merged: iree#25575 (WN25). The patch stays until a release contains the fix.

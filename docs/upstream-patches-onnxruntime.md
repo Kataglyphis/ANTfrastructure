@@ -252,4 +252,4 @@ Checked upstream: open [cpuinfo#457](https://github.com/pytorch/cpuinfo/pull/457
 patch mirrors it without its test. [#418](https://github.com/pytorch/cpuinfo/pull/418) and
 [#398](https://github.com/pytorch/cpuinfo/pull/398) are related; merged #438 and reviewed commits are partial. Removal
 needs verified effective-pin count/fill+bounds/null guards and clean ORT build + artifact + runtime A/B. LiteRT
-containment remains unchecked ([BACKLOG.md](../BACKLOG.md)).
+gets the same change from [record 170](upstream-patches-ml-evidence.md#170).

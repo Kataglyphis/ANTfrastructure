@@ -28,7 +28,7 @@ INSTALL_DIR="${LITERT_ROOT_ANDROID:-/opt/android/litert}"
 : "${CMAKE_POLICY_VERSION_MINIMUM:=3.5}"
 
 apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
-    g++ git cmake ninja-build python3 python3-pip curl ca-certificates
+    g++ git cmake ninja-build patch python3 python3-pip curl ca-certificates
 
 android_clone_shallow "https://github.com/google-ai-edge/LiteRT.git" "${LITERT_VERSION}" litert-android
 
@@ -37,6 +37,12 @@ vendor_fetch_args=()
 litert_vendor_fetch_args vendor_fetch_args "${PWD}" 0 || exit 1
 litert_prune_tensor_examples "${PWD}"
 litert_tree="${PWD}"
+
+# Without it an interpreter kills an arm64 app on x86 Android; see docs/upstream-patches-ml-evidence.md § 170.
+android_apply_patch \
+  "litert/003-cpuinfo-l2-count.patch" \
+  "${PWD}" \
+  "LiteRT cpuinfo L2 count"
 
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 

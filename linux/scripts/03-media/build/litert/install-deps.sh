@@ -17,7 +17,7 @@ if is_cross; then
   report_cross_python_development "[INFO] " "[WARN] " "skipping LiteRT Python wheel support"
 fi
 
-install_deps_preamble build-essential cmake git pkg-config curl unzip cpio gfortran ninja-build
+install_deps_preamble build-essential cmake git patch pkg-config curl unzip cpio gfortran ninja-build
 
 install_target_packages "${target_packages[@]}"
 

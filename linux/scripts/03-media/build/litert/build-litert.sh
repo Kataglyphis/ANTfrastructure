@@ -161,6 +161,11 @@ configure_litert() {
     info Configuring LiteRT build...
 
     litert_prune_tensor_examples "${LITERT_SRC}"
+    # The wheel builds from this tree too; see docs/upstream-patches-ml-evidence.md § 170.
+    bash /opt/scripts/core/apply-patch.sh \
+        /opt/scripts/patches/litert/003-cpuinfo-l2-count.patch \
+        "${LITERT_SRC}" \
+        "LiteRT cpuinfo L2 count"
     cd "${LITERT_SRC}/litert"
 
     local host_cc host_cxx
