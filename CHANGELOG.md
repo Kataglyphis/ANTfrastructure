@@ -35,6 +35,13 @@
 - The add-on's smoke took any file named `cmake`, and by disk order that was CMake's shell completion, which failed the check.
   It now takes `bin/cmake`.
 
+## 2026-12-29 — The GenAI wheel carries the licence texts of what is linked into it
+
+- The chain's `onnxruntime_genai` wheel holds llguidance and its Rust crates, but only GenAI's own licence texts. Linux and
+  Windows builds now put every text of the GenAI install into the wheel's `dist-info/licenses` and name it in METADATA (CON327).
+- The Windows DirectML build adds Microsoft's terms for `D3D12Core.dll`. No published image has either yet: they come with
+  the next chain build.
+
 ## 2026-12-29 — The license catalogue knows D3D12Core.dll
 
 - `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel

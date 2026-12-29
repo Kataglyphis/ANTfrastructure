@@ -2411,7 +2411,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       entry, and have the runtime smoke refuse a relative or empty run path on any shipped ORT library. Re-keys the
       media image.
       **In source since 2026-11-28:** `60-build-genai.sh` makes the run path absolute in GenAI's lib dir and inside
-      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_fix_wheel_run_paths`). The
+      its wheel, which embeds the same build-tree file (`genai_fix_run_paths`, `genai_finish_wheels`). The
       runtime smoke's `check_ort_run_paths` refuses a relative or empty entry on every library under
       `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages. On `abb3030d` (arm64) it fails four
       entries, two in each GenAI copy; every other ORT, QNN and GenAI library there names only `$ORIGIN` or nothing.
@@ -3398,10 +3398,11 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       publishes them, the consumer switch. Done when both images' GenAI roots carry them and a consumer stages them
       by hash instead of keeping copies.
       Read 2026-12-29 in `:latest` (`235032a1`): `/usr/local/lib/onnxruntime-genai/licenses` holds all of them. The wheel
-      still has none: `onnxruntime_genai-0.19.0.dist-info` has no `licenses/`, and its METADATA says only MIT. An app package takes the
-      wheel, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
-      Left as well: put the texts into the wheel's `dist-info/licenses` on Linux and Windows. The Windows DirectML wheel
-      also needs the text of the `D3D12Core.dll` it brings.
+      holds GenAI's own two texts as package data, but nothing of the llguidance code linked into it. An app package takes
+      the wheel alone, so OrchestrANT's licence checks went red until its notice took the texts from the hub's catalogue (#1203).
+      In source since 2026-12-29, not in an image yet: both lanes put every staged text into the wheel's
+      `dist-info/licenses` (`genai_finish_wheels`, `Add-GenaiWheelLicense`). The Windows DirectML wheel also gets the
+      terms of the `D3D12Core.dll` it brings. The build stops when a text is missing.
 - [ ] **CON328 — the Linux GenAI install drops the unused `libllguidance.so`** [S, ★]. `:latest` still installs
       `lib/libllguidance.so` beside `libonnxruntime-genai.so`, though GenAI links llguidance statically (no NEEDED
       entry, checked 2026-11-30). `Build-OnnxGenaiFromSource.ps1` already removes the Windows copy (38 MB). In source
