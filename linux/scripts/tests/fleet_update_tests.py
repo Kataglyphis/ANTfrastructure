@@ -52,6 +52,11 @@ class RebootOrderTests(unittest.TestCase):
         delay = number(r"shutdown -r \+(\d+)$", tasks[REBOOT]["ansible.builtin.command"])
         self.assertGreaterEqual(delay * 60 - timer, 120)
 
+    def test_systemd_gets_a_normalized_directory(self) -> None:
+        # RecreateTimerTests proves it for real, but only where Ansible is installed.
+        argv = next(task for task in update_tasks() if task["name"] == RECREATE)["ansible.builtin.command"]["argv"]
+        self.assertRegex(argv, r"'--working-directory=' \+ \([^()]*\) \| normpath,")
+
 
 @unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
 class RecreateTimerTests(unittest.TestCase):

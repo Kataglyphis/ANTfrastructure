@@ -98,11 +98,14 @@ function Get-WslcImageRetirement {
     foreach ($i in @($Images)) {
         $ref = "$($i.Repository):$($i.Tag)"
         if ($ref -in $used -or $i.ID -in $used -or [string]$i.Containers -notin '0', 'N/A') { continue }
+        # An image pulled by digest has a repository and no tag, and its containers name it repository@digest.
+        if ($i.Tag -eq '<none>' -and @($used -like "$($i.Repository)@*").Count -gt 0) { continue }
         $reason = Get-WslcImageReason -Image $i -FreeBytes $FreeBytes -TaggedFloorBytes $TaggedFloorBytes -FamilyFloorBytes $FamilyFloorBytes
         if (-not $reason) { continue }
-        # rmi by ID refuses an image with several tags, so a tagged image goes by its reference.
-        $target = if ($i.Repository -eq '<none>') { [string]$i.ID } else { $ref }
-        New-WslcStep -Kind 'image' -Target "$target ($($i.Size))" -Reason $reason -Arguments @('rmi', $target)
+        # rmi by ID refuses an image with several tags, so a tagged image goes by its reference; repository:<none> is no reference.
+        $target = if ($i.Tag -eq '<none>') { [string]$i.ID } else { $ref }
+        $name = if ($i.Repository -eq '<none>') { $target } else { $ref }
+        New-WslcStep -Kind 'image' -Target "$name ($($i.Size))" -Reason $reason -Arguments @('rmi', $target)
     }
 }
 

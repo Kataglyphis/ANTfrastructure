@@ -623,7 +623,7 @@ class RunnerTests(
         self.assertNotIn("TAR_OPTIONS=--no-same-owner", run)
         steps = ["tar -C /host-checkout", "tar -C /workspace -xpf -", 'chown -R "$u:$g" /workspace',
                  'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"',
-                 "find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0",
+                 '(find . -cnewer "${copied}" ! -type d -print0',
                  "tar -C /host-checkout -xf - --no-same-owner"]
         self.assertEqual(sorted(steps, key=script.find), steps)
         self.assertNotIn(-1, [script.find(step) for step in steps])

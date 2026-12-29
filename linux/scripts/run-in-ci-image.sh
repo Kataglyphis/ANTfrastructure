@@ -321,6 +321,9 @@ printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %
 COMMON=("${ON_PLATFORM[@]}")
 if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi
 
+# Rootless nerdctl waits 3 s per removal for health check units it never made, and a run killed meanwhile stays as Created; an unreachable bus ends the wait. See docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl
+if [ "${ENGINE##*/}" = nerdctl ] && [ "${EUID}" -ne 0 ]; then export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent; fi
+
 # Earlier root runs leave root-owned entries in a volume, so the whole tree is handed over but only what is not owned yet is changed; a user without a group gets its primary one, or 0 as the engine does.
 HAND_OVER_SCRIPT='u="${1%%:*}" g="${1#*:}"; [ "$g" != "$1" ] || g="$(id -g "$u" 2>/dev/null)" || g=0; find "$2" \( ! -user "$u" -o ! -group "$g" \) -exec chown -h "$u:$g" {} +'
 # hand_volumes_to <user[:group]>: hands every named volume's whole tree to the run's user and group.
@@ -394,16 +397,7 @@ else
     volume="${volume%/}"
     case "${volume#*:}" in /workspace/?*) VOLUME_EXCLUDES+=("--exclude=./${volume#*:/workspace/}") ;; esac
   done
-  # ctime also finds a file whose old mtime a tool restored; posix keeps an mtime's nanoseconds; tar's exit 1 only says a file changed meanwhile.
-  # shellcheck disable=SC2016 # expands in the container's bash, not here.
-  COPY_RUN='u="$1"; cmd="$2"; shift 2; g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { echo "run-in-ci-image.sh: the image has no user $u" >&2; exit 2; }
-(set -o pipefail; tar -C /host-checkout --format=posix --anchored --no-wildcards "$@" -cf - . | tar -C /workspace -xpf -) || [ "$?" -eq 1 ] && chown -R "$u:$g" /workspace || { echo "run-in-ci-image.sh: could not copy the checkout for $u" >&2; exit 2; }
-if [ -e /run/secrets/sccache_s3 ]; then install -m 600 -o "$u" -g "$g" /run/secrets/sccache_s3 /tmp/sccache_s3 && export SCCACHE_S3_SECRET_FILE=/tmp/sccache_s3 || exit 2; fi
-touch /tmp/run-in-ci-image.copied
-HOME="$h" setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"; rc=$?
-(cd /workspace && find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0 | tar --anchored --no-wildcards "$@" --null -T - -cf - | tar -C /host-checkout -xf - --no-same-owner) \
-  || { echo "run-in-ci-image.sh: could not copy the run'"'"'s files back to the checkout" >&2; [ "$rc" -ne 0 ] || rc=2; }
-exit "$rc"'
+  COPY_RUN="$(<"${_SCRIPT_DIR}/ci-image-copy-run.sh")"
   ARGS+=("${IMAGE}" bash -c "${EMPTY_CHECK}; ${COPY_RUN}" run-in-ci-image "${CI_USER}" "${INNER}" "${VOLUME_EXCLUDES[@]}")
 fi
 

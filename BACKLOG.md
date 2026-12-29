@@ -3473,6 +3473,7 @@ Waiting for a suitable pin and proof:
 - [b] **Ubuntu with Mesa 26.3**: 95. 26.04 has 26.2.4.
 - [b] **ROCm after 10.2**: 112.
 - [b] **LLVM with llvm#219275**: WN32, likely 24.x. 23.1.8 lacks it.
+- [b] **nerdctl with nerdctl#5391**: `run-in-ci-image.sh` hides the session bus from rootless nerdctl ([why](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). 2.4.5 lacks it.
 - [b] **onnxruntime-genai after 0.20.0**: 3 (genai#3115), WO27.
 - [b] **ONNX Runtime with onnxruntime#34748, #34747 and #29741**: 100, WO2, WO3, WO4. 1.32.0 lacks all three.
 

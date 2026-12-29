@@ -23,6 +23,33 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The fleet update's test sees a directory with '..' without Ansible too
+
+- `test-fleet-update.sh` proved the normalized working directory only where `ansible-playbook` is installed, so the
+  recorded mutation survived on every other host and in the CI image. A check of the expression itself now runs everywhere.
+
+## 2026-12-29 — The nightly wslc pass removes an image pulled by digest
+
+- Such an image has a repository and no tag. The pass asked for `repository:<none>`, wslc answered `invalid reference
+  format`, and the pass failed on each night with too little free space. It now removes the image by its ID, and keeps
+  one that a container names by digest. A host takes the fix when `Install-WslcMaintenance.ps1` runs again.
+
+## 2026-12-29 — A run in the CI image no longer waits 3 s for rootless nerdctl
+
+- `run-in-ci-image.sh` hides the session bus from rootless nerdctl. At every removal nerdctl waited 3 s for health check
+  timers it had never made, and a run stopped in that time left its container in state `Created`
+  ([docs](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). Measured on nerdctl 2.4.4: 6.0 s became
+  2.6 s for a container that does nothing. nerdctl still logs two warnings, with other words.
+
+## 2026-12-29 — A run in the CI image brings back neither build caches nor an older git index
+
+- `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
+  stderr ([docs](docs/rootless-container-runs.md#what-the-copy-leaves-out)). A cargo target directory of 18 GB had come
+  back and nearly filled a drive. A virtual environment and a directory with tracked files still travel. `--volume` keeps
+  a cache between runs.
+- A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
+  the run's older index undid a commit made meanwhile.
+
 ## 2026-12-29 — An edit to one script no longer rebuilds every image after the toolchain
 
 - `linux/scripts/context_closure.py` writes one ignore file per chain Dockerfile. A mounted or copied folder under `linux/scripts` now holds only the files its RUNs name.

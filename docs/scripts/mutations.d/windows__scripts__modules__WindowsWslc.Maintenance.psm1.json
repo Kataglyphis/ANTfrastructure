@@ -110,5 +110,21 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
   "why": "the task's copy must hold every module the pass imports"
+ },
+ {
+  "id": "host.wslc-maint-digest-image-by-id",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "$target = if ($i.Tag -eq '<none>')",
+  "replace": "$target = if ($i.Repository -eq '<none>')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "wslc refuses repository:<none> as a reference, so the nightly pass failed on every image pulled by digest"
+ },
+ {
+  "id": "host.wslc-maint-digest-image-in-use-kept",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($i.Tag -eq '<none>' -and @($used -like \"$($i.Repository)@*\").Count -gt 0) { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a container names its image repository@digest, and the pass must not ask wslc for an image in use"
  }
 ]
