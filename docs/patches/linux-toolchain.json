@@ -64,13 +64,12 @@
    "refs": [
     {
      "ref": "llvm/llvm-project#257028",
-     "upstream": "draft"
+     "upstream": "open"
     }
-   ],
-   "note": "the draft has no description yet; LLVM wants it written by a person"
+   ]
   },
   "retired_by": "LLVM_RELEASE at the first release with the LINK_LIBS fix",
-  "next": "the owner writes the description of #257028 and marks it ready for review",
+  "next": "wait for the review of #257028",
   "evidence": [
    "docs/upstream-patches-toolchain.md#163"
   ]
