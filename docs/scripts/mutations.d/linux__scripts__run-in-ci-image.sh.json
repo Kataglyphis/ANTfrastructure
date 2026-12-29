@@ -542,5 +542,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
   "why": "with HOME=/tmp/home git writes no config, so a checkout of another owner is refused as dubious"
+ },
+ {
+  "id": "host.run-image-nerdctl-bus-hidden",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "Rootless nerdctl waits 3 s per removal for timers it never made, and a run stopped in that time leaves its container behind."
+ },
+ {
+  "id": "host.run-image-docker-keeps-the-bus",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${ENGINE##*/}\" = nerdctl ] && [ \"${EUID}\" -ne 0 ]; then export",
+  "replace": "if [ \"${EUID}\" -ne 0 ]; then export",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "Only nerdctl has the fault; another engine keeps the bus of the caller."
  }
 ]

@@ -30,3 +30,27 @@ A root image, or `--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=
 - cargo tags only a directory it creates itself. A target directory made with `mkdir` before the build still comes back.
 
 `tests/test-run-in-ci-image-copy.sh` holds it over a fake engine.
+
+## The session bus is hidden from nerdctl
+
+The image has a `HEALTHCHECK`. Rootless nerdctl makes no systemd timer for it, yet when it removes the container it
+asks systemd to stop one and always waits 3 s ([nerdctl#5389](https://github.com/containerd/nerdctl/issues/5389)):
+
+```text
+failed to stop unit <id>.timer: Unit <id>.timer not loaded.
+force cleanup timed out for container <id>, but cleanup may continue in background
+```
+
+Every run lost those 3 s, and 3 s more per `--volume` handed over. A run stopped in that time left its container in
+state `Created`, and its anonymous `/workspace` volume with the whole copy.
+
+`run-in-ci-image.sh` therefore points `DBUS_SESSION_BUS_ADDRESS` at a path that does not exist for its two `run` calls, so
+nerdctl goes on at once. It then logs `systemd DBUS connect error during force cleanup` and `force cleanup encountered
+errors but continuing`; neither is a fault. The variable does the same for a `nerdctl run --rm` you type.
+
+- `--no-healthcheck` does not help: nerdctl takes the same path for a check that is `NONE`.
+- The image keeps its `HEALTHCHECK`, which docker and rootful nerdctl run.
+- A reader that leaves early still leaves a container behind. With `| head`, nerdctl dies when it writes a warning to the closed
+  pipe, before the removal. Pipe into `tail` or a file.
+
+[`reclaim-build-space.sh --leftovers`](automatic-reclaim.md#leftovers) removes containers left behind, never their volumes.

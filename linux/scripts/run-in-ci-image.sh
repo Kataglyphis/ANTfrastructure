@@ -314,6 +314,9 @@ printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %
 COMMON=("${ON_PLATFORM[@]}")
 if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi
 
+# Rootless nerdctl waits 3 s per removal for health check units it never made, and a run killed meanwhile stays as Created; an unreachable bus ends the wait. See docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl
+if [ "${ENGINE##*/}" = nerdctl ] && [ "${EUID}" -ne 0 ]; then export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent; fi
+
 # Earlier root runs leave root-owned entries in a volume, so the whole tree is handed over but only what is not owned yet is changed; a user without a group gets its primary one, or 0 as the engine does.
 HAND_OVER_SCRIPT='u="${1%%:*}" g="${1#*:}"; [ "$g" != "$1" ] || g="$(id -g "$u" 2>/dev/null)" || g=0; find "$2" \( ! -user "$u" -o ! -group "$g" \) -exec chown -h "$u:$g" {} +'
 # hand_volumes_to <user[:group]>: hands every named volume's whole tree to the run's user and group.

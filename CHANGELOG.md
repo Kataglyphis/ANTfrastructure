@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — A run in the CI image no longer waits 3 s for rootless nerdctl
+
+- `run-in-ci-image.sh` hides the session bus from rootless nerdctl. At every removal nerdctl waited 3 s for health check
+  timers it had never made, and a run stopped in that time left its container in state `Created`
+  ([docs](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). Measured on nerdctl 2.4.4: 6.0 s became
+  2.6 s for a container that does nothing. nerdctl still logs two warnings, with other words.
+
 ## 2026-12-29 — A run in the CI image brings back neither build caches nor an older git index
 
 - `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
