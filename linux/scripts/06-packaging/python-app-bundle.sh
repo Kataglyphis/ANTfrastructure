@@ -107,6 +107,13 @@ flet_verify_licenses() {
     fi
   done
 }
+# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets instead of the image's client.
+FLET_ANTHOLOGY="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get("flet_anthology", ""); print(v if isinstance(v, str) else "invalid")' "${CONFIG}")"
+if [ "${FLET_CLIENT}" = true ] && [ -n "${FLET_ANTHOLOGY}" ]; then
+  [ -f "${FLET_ANTHOLOGY}/packages/anthology_flet/pubspec.yaml" ] || err "app.json flet_anthology names no ANThology checkout: ${FLET_ANTHOLOGY}"
+  bash "${SCRIPT_DIR}/install-flet-client.sh" app "${WORK_DIR}/flet-client" "${FLET_ANTHOLOGY}" || err "could not build the Flet client with ${FLET_ANTHOLOGY}"
+  FLET_VIEW_PATH="${WORK_DIR}/flet-client/linux"
+fi
 if [ "${FLET_CLIENT}" = true ]; then
   [ -n "${FLET_VIEW_PATH:-}" ] || err "flet_client needs FLET_VIEW_PATH, the image's Flet client (install-flet-client.sh)"
   [ -x "${FLET_VIEW_PATH}/flet" ] || err "no Flet client at ${FLET_VIEW_PATH}/flet"

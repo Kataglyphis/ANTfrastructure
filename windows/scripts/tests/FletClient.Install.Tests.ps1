@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Get-AnthologySource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Get-AnthologySource', 'Copy-AnthologyTree', 'Get-AnthologyTreeCommit', 'Invoke-FletPubGet', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -50,9 +50,9 @@ BeforeAll {
     }
 
     # Build-FletClient for amd64 on an X64 host, against the shared lock.
-    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript) {
+    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript, [switch]$ForApp) {
         Build-FletClient -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $script:lock `
-            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches -ForApp:$ForApp
     }
 
     function script:New-ScratchDir([string]$Name) {
@@ -279,6 +279,56 @@ Describe 'Invoke-FletPluginPatch: clang-cl fixes for the plugins the lock pins' 
 
     It 'appends -Wno-error after the project''s own options, where it outranks the template''s /WX (mutation)' {
         ((Get-FletClangClTargets) -join "`n") | Should -Match '<AdditionalOptions>%\(AdditionalOptions\) -Wno-error</AdditionalOptions>'
+    }
+}
+
+Describe 'An app''s own ANThology' {
+    BeforeAll {
+        Mock Get-ClangClToolsetEnvironment { @{ LLVMInstallDir = 'C:\fake-llvm'; LLVMToolsVersion = '23' } }
+        # flutter and the trim as commands, so the real calls' arguments are what is read.
+        function script:Invoke-AppFlutter {
+            $tool = @($args | Where-Object { $_ -ne '--suppress-analytics' })
+            $script:appCalls += "flutter $tool"
+            Write-FakeFlutterOutput -ClientDir (Get-Location).Path -Arguments $tool
+            $global:LASTEXITCODE = 0
+        }
+        function script:Invoke-AppPython {
+            $script:appCalls += if ($args -contains '--lock') { "lock check against $(Split-Path $args[-1] -Leaf)" } else { 'trim' }
+            $global:LASTEXITCODE = if ($args -contains '--lock') { $script:lockExit } else { 0 }
+        }
+    }
+
+    BeforeEach { $script:appCalls = @(); $script:lockExit = 0 }
+
+    It 'resolves with ANThology''s own version, holds pub.dev''s packages to the lock and builds the desktop client alone (mutation)' {
+        $client = New-ScratchDir 'client-app'
+        $release = Invoke-FletAmd64Build $client 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp
+        ($script:appCalls -join '|') | Should -Be 'trim|flutter pub get|lock check against flet-client.pubspec.lock|flutter build windows --release'
+        $dest = New-ScratchDir 'app-dest'
+        Publish-FletClient -ReleaseDir $release -ClientDir $client -Destination $dest -Stamp 'stamp' -ForApp
+        Join-Path $dest 'windows/flet.exe' | Should -Exist
+        Join-Path $dest 'web' | Should -Not -Exist
+    }
+
+    It 'builds nothing when pub resolved a package the lock does not hold (mutation)' {
+        $script:lockExit = 1
+        Get-ErrorText { Invoke-FletAmd64Build (New-ScratchDir 'client-foreign') 'Invoke-AppFlutter' 'Invoke-AppPython' 'trim-app.py' -ForApp } |
+            Should -Match 'pub resolved packages that .*flet-client\.pubspec\.lock does not hold'
+        $script:appCalls | Should -Not -Contain 'flutter build windows --release'
+    }
+
+    It 'copies the checkout without git''s data and its submodules, names its commit, and refuses a folder that is no checkout (mutation)' {
+        $tree = New-ScratchDir 'app-tree'
+        Write-TestFileTree -Root $tree -Files @{ 'packages/anthology_flet/pubspec.yaml' = 'name: anthology_flet'; 'lib/anthology.dart' = 'widgets'; 'third_party/README' = 'submodule' }
+        & git -C $tree init -q
+        & git -C $tree add -A
+        & git -C $tree -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=NUL commit -qm fixture
+        $into = New-ScratchDir 'app-work'
+        Copy-AnthologyTree -Tree $tree -WorkDir $into
+        (Get-ChildItem -LiteralPath (Join-Path $into 'ANThology') -Force -Name | Sort-Object) -join ' ' | Should -Be 'lib packages'
+        Join-Path $into 'ANThology/packages/anthology_flet/pubspec.yaml' | Should -Exist
+        Get-AnthologyTreeCommit -Tree $tree | Should -Be (& git -C $tree rev-parse HEAD)
+        Get-ErrorText { Copy-AnthologyTree -Tree (New-ScratchDir 'no-tree') -WorkDir $into } | Should -Match 'is ANThology checked out there'
     }
 }
 

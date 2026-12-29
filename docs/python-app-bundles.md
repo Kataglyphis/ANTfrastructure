@@ -60,7 +60,7 @@ components into `to` ([the shared catalogue](native-license-catalogue.md#take-a-
 rows through `python-app-data.py`, Windows through `New-PythonAppBundle.ps1`.
 An app that runs GStreamer adds a `gstreamer` block (Linux; [below](#gstreamer)).
 
-An app that opens a Flet window adds `flet_client`. The builder copies the
+An app that opens a Flet window adds `flet_client`. Some [build their own](python-app-flet.md). Else the builder copies the
 image's desktop client ([consumer contract](consumer-image-contract.md#flets-desktop-and-web-client))
 from `$FLET_VIEW_PATH` to `flet-client/linux/` or `flet-client/windows/`. Every launcher sets `FLET_VIEW_PATH` to that copy.
 flet_desktop still checks `<cwd>/build/<platform>` first.
@@ -74,7 +74,7 @@ so `true` fails there. A missing client or licence text fails before the bundle 
 
 On Linux the client's licence texts travel in `licenses/flet-client/`. They are Flet's Apache-2.0 `LICENSE`,
 Flutter's `NOTICES.Z` (the pub packages' and the engine's notices) and `notices.tsv`. The manifest
-holds each text's sha256. The image writes them. The builder checks each text against its row before
+holds each text's sha256. The builder checks each text against its row before
 the reset and again after the copy. See [third-party-licenses.md](third-party-licenses.md).
 
 On Windows the app itself ships Flet's `LICENSE`, as a `data` entry to `licenses/flet-LICENSE`.
@@ -90,7 +90,7 @@ GPL, the GCC Runtime Library Exception) in `licenses/gtk-runtime/`. The build re
 
 libsecret-1.so.0 travels too, beside the GTK libraries. No bundled ELF NEEDs it, so the builder copies it before the ELF closure.
 The closure then adds what it needs: libgcrypt and libgpg-error. The builder adds its row to the copies list after the closure,
-so `gtk-runtime.py` stages its LGPL text. The launchers set no library path for it, as they set none for the GTK libraries.
+so `gtk-runtime.py` stages its LGPL text. The launchers set no library path for it, as they set none for GTK's libraries.
 A program that loads it by name finds the copy only through the bundled loader.
 
 The gdk-pixbuf loaders are not bundled. gdk-pixbuf 2.44 decodes PNG and JPEG in glycin loaders at

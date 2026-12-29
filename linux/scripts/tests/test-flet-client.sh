@@ -163,8 +163,9 @@ printf '%s\n' "$*" >> "${FAKE_FLUTTER_LOG}"
 printf 'TAR_OPTIONS=%s\n' "${TAR_OPTIONS:-unset}" >> "${FAKE_FLUTTER_LOG}.tar"
 if [ "$2 $3" = "${FAKE_FLUTTER_FAIL}" ]; then exit 1; fi
 [ -s ../ANThology/packages/anthology_flet/pubspec.yaml ] || { echo "no ANThology beside the client" >&2; exit 1; }
+ls -A ../ANThology > "${FAKE_FLUTTER_LOG}.anthology"
 case "$2 $3" in
-  "pub get") [ "${4:-}" = --enforce-lockfile ] || printf 'resolved afresh\n' > pubspec.lock ;;
+  "pub get") if [ "${4:-}" != --enforce-lockfile ]; then if [ -n "${FAKE_RESOLVED:-}" ]; then cat "${FAKE_RESOLVED}" > pubspec.lock; else printf 'resolved afresh\n' > pubspec.lock; fi; fi ;;
   "build linux") mkdir -p build/linux/x64/release/bundle/lib build/linux/x64/release/bundle/data/flutter_assets && cp "${FAKE_FLET_ELF}" build/linux/x64/release/bundle/flet && printf 'notices\n' > build/linux/x64/release/bundle/data/flutter_assets/NOTICES.Z ;;
   "build web") mkdir -p build/web && { [ -n "${FAKE_NO_WASM:-}" ] || printf wasm > build/web/main.dart.wasm; } && printf html > build/web/index.html ;;
 esac
@@ -177,7 +178,7 @@ for _elf in amd64:62 arm64:183 riscv64:243; do
   chmod +x "${_W}/${_elf%:*}.elf"
 done
 
-# _fc_run <arch> [VAR=value...]: the installer into a throwaway prefix, with each extra assignment in its environment; RELOCK=<out> runs its relock.
+# _fc_run <arch> [VAR=value...]: the installer into a throwaway prefix, with each extra assignment in its environment; RELOCK=<out> runs its relock, APP_TREE=<checkout> its build for one app.
 _fc_run() {
   local _arch="$1"
   shift
@@ -185,7 +186,7 @@ _fc_run() {
   env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
     FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/${_arch}.elf" FAKE_FLUTTER_FAIL="${FAKE_FLUTTER_FAIL:-}" FAKE_NO_WASM="${FAKE_NO_WASM:-}" \
     FC_ARCH="${_arch}" RUNTIME_UID="$(id -u)" VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" \
-    "$@" bash "${FC}" ${RELOCK:+relock "${RELOCK}"} 2>&1
+    "$@" bash "${FC}" ${RELOCK:+relock "${RELOCK}"} ${APP_TREE:+app "${_W}/out" "${APP_TREE}"} 2>&1
   echo "RC=$?"
 }
 
@@ -289,6 +290,55 @@ _OUT="$(_fc_arm64 wrong-sdk "${_W}/amd64.elf" "${_W}/amd64.elf")"
 t_assert_contains "${_OUT}" "ELF arch MISMATCH" "a Dart SDK of another arch repairs nothing (mutation)"
 t_assert_contains "${_OUT}" "RC=1"
 t_assert_contains "$(_fc_arm64 no-sdk - "${_W}/amd64.elf")" "RC=1" "a missing Dart SDK snapshot fails the install"
+
+# An app's own ANThology: a checkout whose commit is not the pin, with a folder no build reads.
+_TREE="${_W}/checkout"
+mkdir -p "${_TREE}/packages/anthology_flet" "${_TREE}/third_party" "${_TREE}/lib"
+printf 'name: anthology_flet\n' > "${_TREE}/packages/anthology_flet/pubspec.yaml"
+printf 'widgets\n' > "${_TREE}/lib/anthology.dart"
+printf 'submodule\n' > "${_TREE}/third_party/README"
+_git() { git -C "${_TREE}" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+_git init -q && _git add -A && _git commit -qm fixture
+_TREE_COMMIT="$(_git rev-parse HEAD)"
+# What pub writes for it: the committed lock with ANThology's own version moved on.
+_RESOLVED="${_W}/resolved.lock"
+sed '/^  anthology:$/,/^    version:/s/^    version: .*/    version: "99.0.0"/' "${PACKAGING}/flet-client.pubspec.lock" > "${_RESOLVED}"
+
+t_case "an app's build takes ANThology from its checkout, builds the desktop client alone and stamps that commit (mutation)"
+_env "${_FLET_SHA}" "$(printf '%064d' 0)"
+_OUT="$(APP_TREE="${_TREE}" _fc_run amd64 FAKE_RESOLVED="${_RESOLVED}")"
+_env "${_FLET_SHA}" "${_ANT_SHA}"
+t_assert_fails cmp -s "${_RESOLVED}" "${PACKAGING}/flet-client.pubspec.lock"
+t_assert_contains "${_OUT}" "RC=0" "no archive of ANThology is fetched, so its pin does not matter"
+t_assert_eq "flet=1.1.4 flutter=3.50.2 extensions=anthology_flet@${_TREE_COMMIT:0:12}" "$(cat "${_W}/out/BUILD")"
+t_assert_eq "--suppress-analytics pub get
+--suppress-analytics build linux --release" "$(cat "${_W}/flutter.log")" "no web client, and ANThology's version may differ from the lock's"
+t_assert_eq "lib packages" "$(paste -sd ' ' "${_W}/flutter.log.anthology")" "neither git's data nor a submodule is copied"
+t_assert_ok test -x "${_W}/out/linux/flet"
+t_assert_ok test -s "${_W}/out/linux/licenses/notices.tsv"
+t_assert_ok test ! -e "${_W}/out/web"
+
+t_case "an app's build refuses a pub.dev package the committed lock does not hold, before the long build (mutation)"
+_MOVED="${_W}/moved.lock"
+sed '0,/^      sha256: .*/s//      sha256: "0000"/' "${_RESOLVED}" > "${_MOVED}"
+_ADDED="${_W}/added.lock"
+{
+  sed '/^sdks:/,$d' "${_RESOLVED}"
+  printf '  zz_new:\n    dependency: transitive\n    description:\n      name: zz_new\n      sha256: "1111"\n      url: "https://pub.dev"\n    source: hosted\n    version: "1.0.0"\n'
+} > "${_ADDED}"
+for _row in "${_MOVED}:does not hold " "${_ADDED}:does not hold zz_new " "/dev/null:names no hosted package"; do
+  _OUT="$(APP_TREE="${_TREE}" _fc_run amd64 FAKE_RESOLVED="${_row%%:*}")"
+  t_assert_contains "${_OUT}" "${_row#*:}" "${_row%%:*}"
+  t_assert_contains "${_OUT}" "RC=1" "${_row%%:*}"
+  t_assert_eq "--suppress-analytics pub get" "$(cat "${_W}/flutter.log")" "nothing is built"
+done
+
+t_case "an app's build without a checkout says so before anything is fetched (mutation)"
+mkdir -p "${_W}/no-checkout"
+_OUT="$(APP_TREE="${_W}/no-checkout" _fc_run amd64)"
+t_assert_contains "${_OUT}" "no packages/anthology_flet in ${_W}/no-checkout; is ANThology checked out there?"
+t_assert_contains "${_OUT}" "RC=1"
+t_assert_ok test ! -e "${_W}/flutter.log"
 
 t_case "a source archive off its sha256 is refused before anything is built, Flet's and ANThology's (mutation)"
 _NONE="$(printf '%064d' 0)"

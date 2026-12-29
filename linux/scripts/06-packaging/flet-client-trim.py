@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Trim Flet's client/ to its core controls and add ANThology's. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
+"""Trim Flet's client/ to its core controls and add ANThology's; with --lock, check what pub resolved instead. See docs/consumer-image-contract.md#flets-desktop-and-web-client"""
 
 import argparse
 import re
@@ -21,6 +21,7 @@ ANTHOLOGY_ROW = "    anthology_flet.Extension(),\n"
 CORE_IMPORT = "import 'package:flet/flet.dart';\n"
 LIST_HEAD = "  List<FletExtension> extensions = [\n"
 EXT_IMPORT = re.compile(r"^import ['\"]package:(flet_[a-z0-9_]+)/[^;]*;\n", re.MULTILINE)
+LOCK_ROW = re.compile(r"^  ([a-z0-9_]+):\n((?: {4}.*\n)+)", re.MULTILINE)
 EXT_ROW = re.compile(r"^\s*(flet_[a-z0-9_]+)\.Extension\(\),\n", re.MULTILINE)
 
 
@@ -74,10 +75,35 @@ def trim(client: Path) -> list[str]:
     return dropped
 
 
+def hosted(lock: str) -> dict[str, list[str]]:
+    """Each pub.dev package of a lock with its sha256, url and version; who asks for it may differ."""
+    return {
+        name: sorted(line for line in block.splitlines() if "dependency:" not in line)
+        for name, block in LOCK_ROW.findall(lock)
+        if "    source: hosted\n" in block
+    }
+
+
+def check_lock(client: Path, committed: Path) -> int:
+    """Refuse a pub.dev package the committed lock does not hold; a path package may move, as ANThology does."""
+    known = hosted(committed.read_text(encoding="utf-8"))
+    resolved = hosted((client / "pubspec.lock").read_text(encoding="utf-8"))
+    if not known or not resolved:
+        fail("a pub lock names no hosted package; pub's lock format moved")
+    foreign = [name for name, row in resolved.items() if known.get(name) != row]
+    if foreign:
+        fail(f"{committed.name} does not hold {' '.join(foreign)} as pub resolved it; relock it in the hub")
+    return len(resolved)
+
+
 def main(argv: Sequence[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client", required=True, help="Flet's client/ directory")
+    parser.add_argument("--lock", help="the committed lock that must hold every package pub resolved")
     args = parser.parse_args(argv)
+    if args.lock:
+        say(f"{check_lock(Path(args.client), Path(args.lock))} hosted packages match {Path(args.lock).name}")
+        return
     dropped = trim(Path(args.client))
     say(f"dropped {len(dropped)} extensions: {' '.join(dropped)}")
 

@@ -182,5 +182,13 @@
   "replace": "  ! grep -qaE 'no-such-name' ",
   "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
   "why": "a client that calls Java would lose the library it opens and fail on the user's machine"
+ },
+ {
+  "id": "python.app-bundle.flet-own-client-unused",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  FLET_VIEW_PATH=\"${WORK_DIR}/flet-client/linux\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
+  "why": "the build would make the app's client and still ship the image's, with the look of another ANThology"
  }
 ]
