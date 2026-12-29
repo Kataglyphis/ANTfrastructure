@@ -71,6 +71,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     mold_pins,
     nvidia_apt_packages,
     ort_dawn_row,
+    oxidant_locked,
     rocm_windows_tarball_url,
     spec_cargo_audit,
     spec_cargo_deny,
@@ -110,6 +111,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_tappas,
     spec_tensorflow_c,
     spec_tensorrt,
+    spec_wasm_bindgen,
     spec_wasm_pack,
     spec_webdavclient,
     spec_windows_ltsc,
@@ -117,6 +119,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     spec_x265,
     sqlite3_wasm_pin,
     tensorrt_windows_zip_url,
+    wasm_bindgen_pins,
     web_lane_pins,
     x265_pin,
 )
@@ -344,6 +347,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("CARGO_MUTANTS_VERSION", spec_cargo_mutants, "linux package image cargo QA layer (amd64)"),
     ("WASM_PACK_VERSION", spec_wasm_pack, "linux package image web-lane layer"),
     ("CXXBRIDGE_CMD_VERSION", spec_cxxbridge, "linux package image web-lane layer + windows base rust layer (follows OxidANT's lock)"),
+    ("WASM_BINDGEN_VERSION", spec_wasm_bindgen, "linux package pinned-dev-tools layer (follows OxidANT's lock)"),
     ("LAVAPIPE_VERSION", spec_lavapipe, "windows lavapipe ICD (amd64 + arm64)"),
     ("FLUTTER_VERSION", spec_flutter, "linux sdk flutter layer"),
     # Commits of tags Renovate moves: the sweep runs after Renovate in the same call.

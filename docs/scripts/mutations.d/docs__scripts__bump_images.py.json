@@ -158,5 +158,13 @@
   "replace": "    if False and f\"x265_{v}.tar.gz\" not in [",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "a release with binaries only would pin a version whose source tarball is a 404 in the Windows build"
+ },
+ {
+  "id": "lib.bump-wasm-bindgen-riscv64-archive",
+  "target": "docs/scripts/bump_images.py",
+  "find": "f\"wasm-bindgen-{v}-riscv64gc-unknown-linux-gnu.tar.gz\"",
+  "replace": "f\"wasm-bindgen-{v}-riscv64gc-unknown-linux-musl.tar.gz\"",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "upstream publishes the riscv64 archive for glibc only, so the bump would find no asset and keep the old hash"
  }
 ]

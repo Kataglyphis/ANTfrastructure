@@ -308,13 +308,32 @@ def spec_flutter_rust_bridge(cur: str) -> SpecResult:
     return v, (bv.web_lane_pins("flutter_rust_bridge_codegen", v) if v != cur and bv.WRITE_MODE else {})
 
 
+def oxidant_locked(crate: str) -> str:
+    """The one version of crate in OxidANT's Cargo.lock."""
+    lock = bv.http_text("https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock")
+    locked = set(re.findall(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"$', lock, re.MULTILINE))
+    if len(locked) != 1:
+        raise RuntimeError(f"OxidANT's Cargo.lock holds {len(locked)} versions of {crate}, expected exactly 1")
+    return locked.pop()
+
+
 def spec_cxxbridge(cur: str) -> SpecResult:
     """OxidANT's lock decides, not the newest crate: Corrosion builds its own cxxbridge unless the image's is at the locked cxx."""
-    lock = bv.http_text("https://raw.githubusercontent.com/Kataglyphis/OxidANT/develop/Cargo.lock")
-    locked = set(re.findall(r'^name = "cxx"\nversion = "([^"]+)"$', lock, re.MULTILINE))
-    if len(locked) != 1:
-        raise RuntimeError(f"OxidANT's Cargo.lock holds {len(locked)} versions of cxx, expected exactly 1")
-    return locked.pop(), {}
+    return bv.oxidant_locked("cxx"), {}
+
+
+def wasm_bindgen_pins(v: str) -> dict[str, str]:
+    return bv._asset_pins("wasm-bindgen/wasm-bindgen", v, [
+        ("WASM_BINDGEN_LINUX_X86_64_SHA256", f"wasm-bindgen-{v}-x86_64-unknown-linux-musl.tar.gz"),
+        ("WASM_BINDGEN_LINUX_AARCH64_SHA256", f"wasm-bindgen-{v}-aarch64-unknown-linux-musl.tar.gz"),
+        ("WASM_BINDGEN_LINUX_RISCV64_SHA256", f"wasm-bindgen-{v}-riscv64gc-unknown-linux-gnu.tar.gz"),
+    ])
+
+
+def spec_wasm_bindgen(cur: str) -> SpecResult:
+    """OxidANT's lock decides: the CLI refuses a module that another wasm-bindgen built."""
+    v = bv.oxidant_locked("wasm-bindgen")
+    return v, (bv.wasm_bindgen_pins(v) if v != cur and bv.WRITE_MODE else {})
 
 
 def gitleaks_pins(v: str) -> dict[str, str]:
