@@ -3487,8 +3487,6 @@ The release exists, so the bump is ours to make:
   regenerate OxidANT's WGSL then. Before that image ships, BeschleunigerBallett needs an OxidANT pin with OxidANT#237:
   on its pin `7e7bc0e8` naga refuses four shaders of the new compiler. A bare pin move does not build
   (BeschleunigerBallett#135); #160 there adapts the engine.
-- [ ] **x265 from GitHub** [S]: `X265_VERSION`, its Renovate line and the download addresses name Bitbucket, whose last
-  tag is 4.2. x265 moved to `Multicorewareinc/x265`, which has 4.4. Retires no patch.
 
 Waiting for a suitable pin and proof:
 

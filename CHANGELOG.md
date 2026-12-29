@@ -32,11 +32,17 @@
 - Both locks are renewed: 21 packages join, and `material_ui` and `cupertino_ui` move. The Linux client grows from 37 to 44 MB.
 - Built by hand with `install-flet-client.sh` on amd64. arm64, riscv64 and Windows wait for the next chain.
 
+## 2026-12-29 — x265 4.4, from GitHub
+
+- `X265_VERSION` is 4.4 and follows `Multicorewareinc/x265`; x265 left Bitbucket, where 4.2 is the last tag. The tarball equals the tag.
+- With clang-cl 23.1.7 and our switches, 4.4 builds and encodes on the host. No Windows image has been built with it.
+- The bump helper takes the hash GitHub publishes for the source tarball, and refuses a release without one.
+- `x265.pc` still names no advapi32, so WM44 stays.
+
 ## 2026-12-29 — The lldb and x265 fixes are open upstream
 
 - Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), open for review.
 - WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), open for review and checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
-- Our x265 pin also still follows Bitbucket, whose last tag is 4.2. GitHub has 4.4 (BACKLOG).
 
 ## 2026-12-28 — MLIR no longer needs the complex-number define
 

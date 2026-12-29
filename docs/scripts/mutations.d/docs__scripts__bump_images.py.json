@@ -150,5 +150,13 @@
   "replace": "    if not locked:\n        raise RuntimeError(f\"OxidANT's Cargo.lock",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "with two cxx versions in the lock, set.pop() would pin either one, and Corrosion would build the other again"
+ },
+ {
+  "id": "lib.bump-x265-tarball-published",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if f\"x265_{v}.tar.gz\" not in [",
+  "replace": "    if False and f\"x265_{v}.tar.gz\" not in [",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a release with binaries only would pin a version whose source tarball is a 404 in the Windows build"
  }
 ]
