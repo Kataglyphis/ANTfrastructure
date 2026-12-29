@@ -22,5 +22,29 @@
   "replace": "  true || pdt_die \"${stamp} says",
   "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
   "why": "a source build of another version, commit or arch must not be installed as the pin"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-wasm-bindgen-version-checked",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "    [ \"${got}\" = \"${tool} ${version}\" ] || pdt_die",
+  "replace": "    true || pdt_die",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a wasm-bindgen that is not the pin refuses every module that OxidANT's lock builds"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-wasm-bindgen-recorded",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "    printf '    \"%s\",\\n' \"${tool}\" >> \"${record}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "without cargo's record, a cargo install of another release stops with 'binary already exists', and a lane on another lock cannot build"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-wasm-bindgen-one-entry",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  sed -i '/^\"wasm-bindgen-cli /,/^\\]/d' \"${record}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "two entries of one release are a duplicate key in .crates.toml, and every cargo install then stops at the file"
  }
 ]

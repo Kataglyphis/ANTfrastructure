@@ -22,5 +22,21 @@
   "replace": "  [ \"${gl_rc}\" = 7 ] || true",
   "test": "bash linux/scripts/tests/test-lint-tools.sh",
   "why": "a gitleaks that finds nothing would turn the offline secret scan into a pass (CON222)"
+ },
+ {
+  "id": "lint-tools.gersemi-checks-the-pin",
+  "target": "linux/scripts/06-packaging/install-lint-tools.sh",
+  "find": "  [ \"${gm_have}\" = \"gersemi ${gm_pin}\" ] || die",
+  "replace": "  true || die",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "a gersemi off the lock formats differently, so every lane would still install its own"
+ },
+ {
+  "id": "lint-tools.gersemi-reports-an-unformatted-file",
+  "target": "linux/scripts/06-packaging/install-lint-tools.sh",
+  "find": "  [ \"${gm_rc}\" = 1 ] || die",
+  "replace": "  true || die",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "a gersemi that starts but cannot check a file is no gate"
  }
 ]

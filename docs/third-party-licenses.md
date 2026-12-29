@@ -1,16 +1,16 @@
 # Third-Party Software & Licenses
 
-The images this project publishes bundle open-source and proprietary
-components. This page lists the major ones, their versions and their licenses.
+The published images bundle open-source and proprietary components. This page
+lists the major ones with their versions and licenses.
 
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
 `org.opencontainers.image.licenses="MIT"` label on the published images. Each
-component below keeps its own terms.
+component keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
-binds the selected Python package version and configured CMake origin before
+binds the Python package version and configured CMake origin before
 checking the original notice hash.
 
 ## GCC runtime original texts
@@ -19,7 +19,7 @@ Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
 The selected sources must be nonempty regular files matching the same
-members of that invocation's source archive. A missing, rewritten or linked input,
+members of its source archive. A missing, rewritten or linked input,
 an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
 refreshed; linked destinations and linked output files refuse.
 
@@ -34,7 +34,7 @@ carry the texts into their packages and verify the finished payloads.
 
 The Linux GStreamer setup retains selected original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
-monorepo checkout. `monorepo/` has the release's root `LICENSE`, six selected
+monorepo checkout. `monorepo/` has the release's root `LICENSE`, six
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
 
 `rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
@@ -640,6 +640,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.131 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
 | libsecret (`libsecret-1-0`) | Ubuntu apt | [gitlab.gnome.org/GNOME/libsecret](https://gitlab.gnome.org/GNOME/libsecret) | LGPLv2.1+ |
@@ -649,6 +650,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
+| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
@@ -850,7 +852,6 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
-| gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1046,6 +1047,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
 
+### gersemi — Linux Images
+
+- **Licence:** MPL-2.0
+- **Source:** <https://github.com/BlankSpruce/gersemi>
+- **Revision:** locked in quality/gersemi/uv.lock
+
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 
 - **Licence:** GPL-3.0-or-later
@@ -1188,12 +1195,6 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://archive.ubuntu.com/ubuntu/>
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
-
-### gersemi — Host Build Infrastructure (runs on the build host)
-
-- **Licence:** MPL-2.0
-- **Source:** <https://github.com/BlankSpruce/gersemi>
-- **Revision:** locked in quality/gersemi/uv.lock
 
 
 ## Modified components

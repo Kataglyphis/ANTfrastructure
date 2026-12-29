@@ -1379,6 +1379,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040",
+      "name": "wasm-bindgen",
+      "versionInfo": "0.2.131",
+      "downloadLocation": "https://github.com/wasm-bindgen/wasm-bindgen",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd",
       "name": "cxxbridge (crate cxxbridge-cmd)",
       "versionInfo": "1.0.206",
@@ -1429,6 +1442,19 @@
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://archive.ubuntu.com/ubuntu/"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-gersemi-925f353b",
+      "name": "gersemi",
+      "versionInfo": "locked in quality/gersemi/uv.lock",
+      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MPL-2.0",
+      "licenseConcluded": "MPL-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a",
@@ -2848,19 +2874,6 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c",
-      "name": "gersemi",
-      "versionInfo": "locked in quality/gersemi/uv.lock",
-      "downloadLocation": "https://github.com/BlankSpruce/gersemi",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "MPL-2.0",
-      "licenseConcluded": "MPL-2.0",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Host Build Infrastructure (runs on the build host) / Host Quality Tools",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
-    },
-    {
       "SPDXID": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--markdown-i-e75dec44",
       "name": "markdown-it-py (quality analysis)",
       "versionInfo": "locked in quality/uv.lock",
@@ -3461,6 +3474,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-cxxbridge-crate-cxxbridge-cmd-228d62cd"
     },
     {
@@ -3477,6 +3495,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-mingw-w64-GCC-gcc-mingw-w64-x86-64-amd64-6dbd005b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-gersemi-925f353b"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -4022,11 +4045,6 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--ty-5018c80e"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Host-Build-Infrastructure-runs-on-the-build-host--gersemi-0e905b9c"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
