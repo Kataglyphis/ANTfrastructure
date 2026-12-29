@@ -92,12 +92,14 @@ class ProbeDependencyTests(unittest.TestCase):
         self.assertEqual(self.original_lock["python_tag"], "cp" + "".join(pins["PYTHON_VERSION"].split(".")[:2]))
 
     def test_corrupted_artifact_or_recorded_wheel_hash_refuses(self) -> None:
-        self.wheel.write_bytes(self.wheel.read_bytes() + b"changed")
+        intact = self.wheel.read_bytes()
+        self.wheel.write_bytes(intact + b"changed")
         self.record["wheel_sha256"] = g.digest(self.wheel)
         self.save_record()
         with self.assertRaisesRegex(ValueError, "hashes"):
             self.verify()
-        self.write_wheel()
+        # A wheel zipped again carries a new time, and then the artifact hash refuses it first.
+        self.wheel.write_bytes(intact)
         self.record["wheel_sha256"] = "0" * 64
         self.save_record()
         with self.assertRaisesRegex(ValueError, "hashes"):
