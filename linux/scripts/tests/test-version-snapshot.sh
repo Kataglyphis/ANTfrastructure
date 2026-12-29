@@ -175,6 +175,11 @@ _PINS=linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt
 _red "ORT source pins differ from the pin files:" \
   "${_PINS}" 's/^onnxruntime-genai|\([^|]*\)|[0-9a-f]*|/onnxruntime-genai|\1|0000000000000000000000000000000000000000|/'
 
+t_case "check_source_pins — GenAI's own dependencies follow tool-pins.env too, or its fetch refuses them hours into the chain (mutation)"
+for _dep in onnxruntime-extensions llguidance; do
+  _red "ORT source pins differ from the pin files:" "${_PINS}" "s/^${_dep}|-|[0-9a-f]*|/${_dep}|-|0000000000000000000000000000000000000000|/"
+done
+
 t_case "check_source_pins — our mirror must be the first fallback, before the forks"
 _red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime.git ##'
 _red "ORT source pins differ from the pin files:" "${_PINS}" \

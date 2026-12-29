@@ -217,6 +217,38 @@ function Install-GenaiLicense {
     Write-Host "GenAI licence texts in ${dest}: $((Get-ChildItem -LiteralPath $dest).Name -join ', ')"
 }
 
+# D3D12Core.dll is Microsoft's own binary: its terms travel with it, into the install and the wheel.
+function Install-GenaiD3D12License {
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Dll, [Parameter(Mandatory)][string]$LicenseDir)
+    if (-not (Test-Path -LiteralPath $Dll)) { return }
+    $terms = Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Filter 'LICENSE.txt' |
+        Where-Object { $_.Directory.Name -match '^microsoft[._]direct3d[._]d3d12' } | Select-Object -First 1
+    if (-not $terms) { throw "D3D12Core.dll is staged, but its NuGet package under $BuildDir has no LICENSE.txt" }
+    Copy-Item -LiteralPath $terms.FullName -Destination (Join-Path $LicenseDir 'D3D12Core-LICENSE.txt') -Force
+}
+
+# An app takes the wheel alone, so setuptools packs every staged licence text into its dist-info (CON327).
+function Add-GenaiWheelLicense {
+    param([Parameter(Mandatory)][string]$WheelDir, [Parameter(Mandatory)][string]$LicenseDir)
+    $names = @(Get-ChildItem -LiteralPath $LicenseDir -ErrorAction SilentlyContinue | Sort-Object Name |
+            ForEach-Object { if ($_.PSIsContainer) { "$($_.Name)/**" } else { $_.Name } })
+    if ($names.Count -eq 0) { throw "no licence text in $LicenseDir for the GenAI wheel" }
+    Copy-Item -Path (Join-Path $LicenseDir '*') -Destination $WheelDir -Recurse -Force
+    [IO.File]::WriteAllText((Join-Path $WheelDir 'setup.cfg'), "[metadata]`nlicense_files =`n    $($names -join "`n    ")`n")
+}
+
+# setuptools only warns about a licence file it cannot find, so the built wheel is counted against the install.
+function Assert-GenaiWheelLicense {
+    param([string]$DistDir, [string]$LicenseDir)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $built = @([IO.Directory]::GetFiles($DistDir, 'onnxruntime_genai*.whl'))
+    if ($built.Count -ne 1) { throw "$($built.Count) GenAI wheels in $DistDir, not one" }
+    $archive = [IO.Compression.ZipFile]::OpenRead($built[0])
+    try { $have = @($archive.Entries.FullName -match '^[^/]+\.dist-info/licenses/.*[^/]$').Count } finally { $archive.Dispose() }
+    $want = [IO.Directory]::GetFiles($LicenseDir, '*', 'AllDirectories').Count
+    if ($have -ne $want) { throw "the GenAI wheel carries $have licence text(s), its install has $want" }
+}
+
 function Install-GenaiBuiltArtifacts {
     param([string]$SourceDir, [string]$BuildDir, [string]$InstallDir)
 
@@ -255,7 +287,7 @@ function Install-GenaiBuiltArtifacts {
 }
 
 function Invoke-GenaiWheelStage {
-    param([string]$BuildDir, [object]$Python, [bool]$PythonOn, [bool]$Cross, [string]$TargetArch)
+    param([string]$BuildDir, [string]$LicenseDir, [object]$Python, [bool]$PythonOn, [bool]$Cross, [string]$TargetArch)
 
     # Python wheel from what BUILD_WHEEL=ON assembled, before Remove-SourceBuildTree
     $genaiWheelDir = Join-Path $BuildDir 'wheel'
@@ -271,6 +303,7 @@ function Invoke-GenaiWheelStage {
         if (Select-String -Path (Join-Path $genaiWheelDir 'setup.py') -Pattern 'dependency = "onnxruntime-' -Quiet) {
             throw "genai setup.py still names a suffixed onnxruntime package after the #126 fix-up -- upstream changed _onnxruntime_dependency(); update the pattern"
         }
+        Add-GenaiWheelLicense -WheelDir $genaiWheelDir -LicenseDir $LicenseDir
     }
     if (-not $PythonOn) {
         # BUILD_WHEEL=OFF configures no setup.py, so the final else's hard gate must not fire.
@@ -290,7 +323,7 @@ function Invoke-GenaiWheelStage {
         # BUILD_WHEEL=ON is set above, so a missing setup.py would silently drop the wheel.
         throw "genai wheel dir has no setup.py under $genaiWheelDir although BUILD_WHEEL=ON -- BUILD_WHEEL layout changed? Wheel would NOT be staged."
     }
-
+    if ($PythonOn) { Assert-GenaiWheelLicense -DistDir (Join-Path $genaiWheelDir 'dist') -LicenseDir $LicenseDir }
 }
 
 $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $PSScriptRoot
@@ -549,8 +582,10 @@ Copy-SidecarDll -SidecarName 'D3D12Core.dll' -SearchDir $genaiBuildDir `
     -SidecarFilter { $_.FullName -match '\\(_deps|__nuget)\\' -and $_.Directory.Name -eq $d3d12ArchDir } `
     -Destination (Join-Path $genaiInstallDir 'lib') `
     -Reason 'the DML runtime will fail to init the Agility SDK device. Verify the Microsoft.Direct3D.D3D12 NuGet restore'
+$genaiLicenseDir = Join-Path $genaiInstallDir 'licenses\onnxruntime-genai'
+Install-GenaiD3D12License -BuildDir $genaiBuildDir -Dll (Join-Path $genaiInstallDir 'lib\D3D12Core.dll') -LicenseDir $genaiLicenseDir
 
-Invoke-GenaiWheelStage -BuildDir $genaiBuildDir -Python $py -PythonOn $genaiPythonOn -Cross $genaiCross -TargetArch $genaiTargetArch
+Invoke-GenaiWheelStage -BuildDir $genaiBuildDir -LicenseDir $genaiLicenseDir -Python $py -PythonOn $genaiPythonOn -Cross $genaiCross -TargetArch $genaiTargetArch
 
 # Again after the build (a build-time fetch lands in the tree too), and the install must hold no ORT copy of its own.
 $genaiOrtPost = @(Get-GenaiOrtTreeFinding -TreeRoot $SourceDir -OrtRoot $genaiOrtRoot) + @(Get-GenaiOrtTreeFinding -TreeRoot $genaiInstallDir -OrtRoot $genaiOrtRoot -ForbidCopies)

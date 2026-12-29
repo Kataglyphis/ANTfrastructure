@@ -14,5 +14,29 @@
   "replace": "\"onnxruntime/001-android-gradle-agp8-compat.patch\"",
   "test": "bash linux/scripts/tests/test-onnx-cpuinfo-l2-count.sh",
   "why": "without the patch an arm64 app dies on the x86_64 emulator when it loads the library"
+ },
+ {
+  "id": "lib.android-ort-emulator-root",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-android.sh",
+  "find": "ort_android_build x86_64 \"${INSTALL_DIR}/x86_64\"",
+  "replace": "ort_android_build \"${ANDROID_ABI}\" \"${INSTALL_DIR}/x86_64\"",
+  "test": "bash linux/scripts/tests/test-android-ort-abis.sh",
+  "why": "an emulator root with the device's library fails only when an app loads it"
+ },
+ {
+  "id": "lib.android-ort-library-landed",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-android.sh",
+  "find": "[ -s \"${install}/lib/libonnxruntime.so\" ]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-android-ort-abis.sh",
+  "why": "the copy loop passes on zero matches, so an empty root would ship"
+ },
+ {
+  "id": "lib.android-ort-no-test-library",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-android.sh",
+  "find": " ! -name \"*_test_*\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-android-ort-abis.sh",
+  "why": "ONNX Runtime 1.32 builds a 5 MB test library whose name the copy pattern takes too"
  }
 ]

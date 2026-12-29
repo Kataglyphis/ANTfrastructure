@@ -9,7 +9,7 @@ from pin_rewrite import assert_write_within_root
 
 SOURCE_PINS = "linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt"
 
-# Row name -> (tag key, commit key, mirror key); "" keeps the row's value: GenAI's deps.txt names the extensions commit.
+# Row name -> (tag key, commit key, mirror key); "" keeps the row's tag, or its fallbacks.
 ROWS: dict[str, tuple[str, str, str]] = {
     "onnxruntime": ("ONNXRUNTIME_VERSION", "ONNXRUNTIME_WINDOWS_SOURCE_COMMIT", "ONNXRUNTIME_MIRROR_REPO"),
     "onnxruntime-genai": (
@@ -17,7 +17,8 @@ ROWS: dict[str, tuple[str, str, str]] = {
         "ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT",
         "ONNXRUNTIME_GENAI_MIRROR_REPO",
     ),
-    "onnxruntime-extensions": ("", "", "ONNXRUNTIME_EXTENSIONS_MIRROR_REPO"),
+    "onnxruntime-extensions": ("", "ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT", "ONNXRUNTIME_EXTENSIONS_MIRROR_REPO"),
+    "llguidance": ("", "ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT", ""),
 }
 
 
@@ -25,10 +26,10 @@ def _wanted(fields: list[str], versions: dict[str, str]) -> list[str]:
     """The row the pin files ask for: our mirror is the first fallback, the forks keep their order after it."""
     tag_key, commit_key, mirror_key = ROWS[fields[0]]
     tag = versions[tag_key] if tag_key else fields[1]
-    commit = versions[commit_key] if commit_key else fields[2]
-    mirror = versions[mirror_key]
-    forks = [url for url in fields[3].split() if url != mirror]
-    return [fields[0], tag, commit, " ".join([mirror, *forks]), *fields[4:]]
+    commit = versions[commit_key]
+    mirror = [versions[mirror_key]] if mirror_key else []
+    forks = [url for url in fields[3].split() if url not in mirror]
+    return [fields[0], tag, commit, " ".join([*mirror, *forks]), *fields[4:]]
 
 
 def _sync(root: Path, versions: dict[str, str], write: bool) -> tuple[list[str], list[str]]:
