@@ -3569,6 +3569,8 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
 
 - [ ] **CON377 — a release on `main` publishes the files of a finished candidate** [L, ★★★]. Owner decision 2026-12-28, for every
       repository: never build the same commit twice. The hub's part is `release-finished.yml` and `candidate` in `release-publish.yml`
-      ([how](docs/release-build-once.md)). Open: each `release.yml` of OmniAccelerANT, OxidANT, OrchestrANT,
-      AccelerANTgine, BeschleunigerBallett, ANThology, DocumANTation, jotrockenmitlocken and ModelANT (its own `release-data-item.yml`).
-      Also open: a push to `main` still builds the docs site again. Done when a release of each publishes without a second build.
+      ([how](docs/release-build-once.md)). Since 2026-12-29 every `release.yml` has it: OmniAccelerANT, OxidANT, OrchestrANT,
+      AccelerANTgine, BeschleunigerBallett, ANThology, DocumANTation and jotrockenmitlocken. ModelANT needs nothing: only a tag
+      builds a model. Open: no candidate has been published from `main` yet; BeschleunigerBallett's docs job still needs
+      `publish-on-dispatch: true`; the `docs.yml` of OmniAccelerANT and OxidANT still builds on a push to `main`.
+      Done when a release of each publishes without a second build.

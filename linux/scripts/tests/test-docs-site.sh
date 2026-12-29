@@ -308,6 +308,10 @@ t_assert_contains "$(_job site)" 'DOCS_ISOLATED_APPS: ${{ inputs.isolated-apps }
 # shellcheck disable=SC2016
 t_assert_contains "$(_job site)" 'args+=(--isolated-app "${app}")'
 
+t_case "build-docs.yml: a nightly run beside a release candidate cancels no site build"
+# shellcheck disable=SC2016
+t_assert_contains "$(_job site)" 'group: docs-site-${{ inputs.site-name }}-${{ github.ref }}-${{ github.workflow }}'
+
 t_case "build-docs.yml: clean hosted disks before pulling the family image"
 site="$(_job site)"
 prepare="$(printf '%s\n' "$site" | awk '/- name: Prepare CI host / { inside=1; next } inside && /^      - name:/ { exit } inside')"

@@ -48,6 +48,14 @@
 
 - A run of `release.yml` with `candidate=true` on `develop` finishes a release and keeps its files. The new reusable `release-finished.yml` publishes them on `main` for exactly that commit, so nothing is built twice. Without a candidate `main` builds as before. No consumer changes until its `release.yml` calls it ([Build once](docs/release-build-once.md)).
 
+## 2026-12-29 — A nightly run no longer cancels a release candidate (CON377)
+
+- `build-docs.yml` groups its site build by workflow too. A nightly run and a candidate on `develop` shared one group, so the
+  later one cancelled the other's docs job, and with it the release.
+- [Build a release once](docs/release-build-once.md#what-counts) says what becomes of a site that a lane publishes.
+- `Host.RustDesk.Tests.ps1` defines its helpers in `BeforeAll`. A new `BeforeEach` had made it a Pester suite, where helpers at
+  the top of the file do not exist, so 7 tests failed in the nightly run.
+
 ## 2026-12-28 — MLIR no longer needs the complex-number define
 
 - WN56 is gone. IREE v3.15.0's MLIR uses its own `mlir::Complex`, so `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` silenced nothing.

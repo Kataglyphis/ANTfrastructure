@@ -156,9 +156,9 @@ jobs:
     name: Build and check the site
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
-    # A newer commit on the same ref makes this build moot; the publish job below is never cancelled.
+    # A newer commit makes the same workflow's build moot, never another's, such as a release candidate's; the publish is never cancelled.
     concurrency:
-      group: docs-site-${{ inputs.site-name }}-${{ github.ref }}
+      group: docs-site-${{ inputs.site-name }}-${{ github.ref }}-${{ github.workflow }}
       cancel-in-progress: true
     env:
       DOCS_COMMAND: ${{ inputs.command }}

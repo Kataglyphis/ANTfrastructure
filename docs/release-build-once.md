@@ -16,6 +16,10 @@ files in a few minutes and builds nothing.
 - Without a candidate, or after its upload expired, `main` builds as before.
 - When GitHub cannot be read, the run fails. Rerun it.
 - A script that is stricter on `main`, for example about a signing certificate, has to be as strict in a candidate.
+- `main` skips the lanes, and with them whatever they publish. A lane that calls `build-docs.yml` sets
+  `publish-on-dispatch: true`, so the candidate publishes the docs site. A lane that deploys a website keeps the built
+  site as an upload, and a job of its own deploys it from `main`, as in
+  [jotrockenmitlocken](https://github.com/Kataglyphis/jotrockenmitlocken/blob/develop/.github/workflows/release.yml).
 
 ## Opt in
 
