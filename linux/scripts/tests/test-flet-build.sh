@@ -11,6 +11,8 @@ SHIM="${SCRIPTS}/06-packaging/flet-build-shim.py"
 VENV="${SCRIPTS}/01-core/versions.env"
 ADDONF="${SCRIPTS}/../Dockerfile.android-addon"
 PY="${PREFLIGHT_PYTHON:-python3}"
+# The installer runs on a bare PATH, which lacks a python3.15 that CI unpacked elsewhere.
+_PY_PATH="$(${PY} -c 'import sys; print(sys.executable)')"
 
 _W="$(t_mktemp -d)"
 _pin() { sed -n "s/^$1=//p" "${VENV}" | head -1; }
@@ -291,7 +293,7 @@ EOF
   } > "${cp}/__main__.py"
   _src_tar Python-3.15.9.tgz Python-3.15.9
   printf '#!/bin/bash\nset -eu\n[ -d "$1/android/$3/python-$2/lib" ] && command -v python3.15 >/dev/null\nmkdir -p dist\n%s "%s" "dist/python-android-dart-$2-$3.tar.gz" "$3" %s\n' \
-    "${PY}" "${_W}/pack.py" "${1:-${_MODULES}}" > "${_W}/src/python-build-20261027/android/package-for-dart.sh"
+    "${_PY_PATH}" "${_W}/pack.py" "${1:-${_MODULES}}" > "${_W}/src/python-build-20261027/android/package-for-dart.sh"
   _src_tar 20261027.tar.gz python-build-20261027
   printf '#!/bin/bash\nprintf "bridge-%%s" "$2" > "$3/libdart_bridge-android-$2-py3.15.so"\n' > "${_W}/src/dart-bridge-1.12.0/android/build.sh"
   _src_tar v1.12.0.tar.gz dart-bridge-1.12.0
@@ -320,7 +322,7 @@ _fb_run() {
   printf '#!/bin/sh\necho "javac 21.0.13" >&2\n' > "${_W}/root/jdk/bin/javac"; chmod +x "${_W}/root/jdk/bin/javac"
   [ -z "${2:-}" ] || : > "${_W}/root/android/$2"
   # The image's Python: a venv is one empty file here, and anything else runs on the host's.
-  printf '#!/bin/sh\nif [ "$1" = -m ]; then mkdir -p "$3/bin" && : > "$3/bin/python"; else exec %s "$@"; fi\n' "${PY}" > "${_W}/root/python3"
+  printf '#!/bin/sh\nif [ "$1" = -m ]; then mkdir -p "$3/bin" && : > "$3/bin/python"; else exec %s "$@"; fi\n' "${_PY_PATH}" > "${_W}/root/python3"
   chmod +x "${_W}/root/python3"
   : > "${_W}/calls"
   out="$(env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
