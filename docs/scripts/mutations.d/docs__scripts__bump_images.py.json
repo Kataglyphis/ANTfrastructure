@@ -80,22 +80,6 @@
   "why": "the report would tell riscv64 to leave main for a stable release that lacks its engine"
  },
  {
-  "id": "version-bump.openssl-windows-takes-a-bad-sha",
-  "target": "docs/scripts/bump_images.py",
-  "find": "        if not re.fullmatch(r\"[0-9a-f]{64}\", sha):\n",
-  "replace": "        if not sha:\n",
-  "test": "bash linux/scripts/tests/test-bump-versions.sh",
-  "why": "a version moves without its installers' SHA256"
- },
- {
-  "id": "version-bump.windows-ltsc-moves-unapproved",
-  "target": "docs/scripts/bump_images.py",
-  "find": "    if newest == cur or not bv.approved(\"WINDOWS_LTSC\"):\n",
-  "replace": "    if newest == cur:\n",
-  "test": "bash linux/scripts/tests/test-bump-versions.sh",
-  "why": "--write-all moves the LTSC, which every build host must run first"
- },
- {
   "id": "lib.bump-tensorrt-arm64-zip-gated",
   "target": "docs/scripts/bump_images.py",
   "find": "    if v == cur or not all(bv.url_present(url) for url in urls.values()):",
@@ -150,6 +134,14 @@
   "replace": "    if not locked:\n        raise RuntimeError(f\"OxidANT's Cargo.lock",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "with two cxx versions in the lock, set.pop() would pin either one, and Corrosion would build the other again"
+ },
+ {
+  "id": "lib.bump-nv-codec-commit",
+  "target": "docs/scripts/bump_images.py",
+  "find": "bv.read_env()[\"NV_CODEC_HEADERS_REF\"]), {}",
+  "replace": "\"master\"), {}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the commit must follow the tag Renovate wrote, or both lanes keep the old headers"
  },
  {
   "id": "lib.bump-x265-tarball-published",

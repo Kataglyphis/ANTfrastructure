@@ -637,6 +637,8 @@ print("ffmpeg report", bv.spec_ffmpeg_tag_commit("a" * 40))
 bv.WRITE_MODE = True
 print("ffmpeg bump", bv.spec_ffmpeg_tag_commit("a" * 40))
 print("ffmpeg same", bv.spec_ffmpeg_tag_commit("c" * 40))
+bv.read_env = lambda: {"NV_CODEC_HEADERS_REF": "n13.1.15.0"}
+print("nvcodec", bv.spec_nv_codec_headers_commit("a" * 40))
 print("asked", asked)
 PY
 )"
@@ -649,6 +651,8 @@ t_assert_contains "${_out}" "ffmpeg report ('${_c40}', {})" "a report run hashes
 t_assert_contains "${_out}" "ffmpeg bump ('${_c40}', {'FFMPEG_SHA256': 'stream:https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz'})" "--write pins the tag archive's stream hash, the one both lanes check"
 t_assert_contains "${_out}" "ffmpeg same ('${_c40}', {})" "an unmoved FFmpeg tag drags no hash"
 t_assert_contains "${_out}" "('FFmpeg/FFmpeg', 'n9.1')" "and FFMPEG_TAG_COMMIT from the current FFMPEG_VERSION tag"
+t_assert_contains "${_out}" "nvcodec ('${_c40}', {})" "the header tag's commit is NV_CODEC_HEADERS_COMMIT"
+t_assert_contains "${_out}" "('FFmpeg/nv-codec-headers', 'n13.1.15.0')" "read from the current NV_CODEC_HEADERS_REF tag"
 
 t_case "LIBVPX_MESON_COMMIT moves once per GStreamer version, with its archive SHA256 (offline)"
 _out="$(_bv_offline <<'PY'

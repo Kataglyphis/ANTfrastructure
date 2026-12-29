@@ -512,6 +512,11 @@ def spec_ffmpeg_tag_commit(cur: str) -> SpecResult:
     return commit, extras
 
 
+def spec_nv_codec_headers_commit(cur: str) -> SpecResult:
+    """NV_CODEC_HEADERS_REF's tag commit; Renovate moves the tag, the sweep in the same call moves this."""
+    return bv.ls_remote_tag_commit("FFmpeg/nv-codec-headers", bv.read_env()["NV_CODEC_HEADERS_REF"]), {}
+
+
 def spec_openvino_commit(cur: str) -> SpecResult:
     """OPENVINO_VERSION's tag commit; Renovate moves the release, the sweep in the same call moves this."""
     return bv.ls_remote_tag_commit("openvinotoolkit/openvino", bv.read_env()["OPENVINO_VERSION"]), {}
@@ -741,52 +746,6 @@ def spec_tensorflow_c(cur: str) -> SpecResult:
     ):
         tag = cur
     return tag, {}
-
-
-_SLPROWEB_HASHES = "https://raw.githubusercontent.com/slproweb/opensslhashes/master/win32_openssl_hashes.json"
-
-
-def openssl_windows_pins(files: Mapping[str, Mapping[str, object]], cur: str) -> SpecResult:
-    """slproweb's newest full x64 OpenSSL in its published hash list, and both installers' SHA256 from that list."""
-    versions = [str(f["basever"]) for f in files.values()
-                if (f.get("arch"), f.get("bits"), f.get("light"), f.get("installer"), f.get("subver")) == ("INTEL", 64, False, "exe", "")]
-    if not versions:
-        raise RuntimeError("slproweb's hash list names no full 64-bit OpenSSL installer")
-    v = max(versions, key=bv._vkey)
-    if v == cur:
-        return v, {}
-    u = v.replace(".", "_")
-    extras = {}
-    for key, name in (("OPENSSL_WINDOWS_X64_EXE_SHA256", f"Win64OpenSSL-{u}.exe"),
-                      ("OPENSSL_WINDOWS_ARM64_EXE_SHA256", f"Win64ARMOpenSSL-{u}.exe")):
-        sha = str(files.get(name, {}).get("sha256", ""))
-        if not re.fullmatch(r"[0-9a-f]{64}", sha):
-            raise RuntimeError(f"slproweb's hash list has no sha256 for {name}")
-        extras[key] = sha
-    return v, extras
-
-
-def spec_openssl_windows(cur: str) -> SpecResult:
-    # slproweb publishes the hashes; its per-connection throttle makes re-hashing two 300 MB installers take hours.
-    return openssl_windows_pins(bv.http_json(_SLPROWEB_HASHES)["files"], cur)
-
-
-def windows_ltsc_newest(tags: Sequence[str]) -> str:
-    """The newest ltsc<year> tag of an MCR tag list, as the year."""
-    years = [m.group(1) for t in tags if (m := re.fullmatch(r"ltsc(\d{4})", t))]
-    if not years:
-        raise RuntimeError("MCR lists no ltsc<year> tag for windows/servercore")
-    return max(years)
-
-
-def spec_windows_ltsc(cur: str) -> SpecResult:
-    # A new LTSC needs build hosts on that Windows release (process isolation), so only --approve moves it.
-    newest = windows_ltsc_newest(bv.http_json("https://mcr.microsoft.com/v2/windows/servercore/tags/list")["tags"])
-    if newest == cur or not bv.approved("WINDOWS_LTSC"):
-        if newest != cur:
-            print(f"  note: MCR serves ltsc{newest}; --approve WINDOWS_LTSC moves it with WINDOWS_BASE_DIGEST")
-        return cur, {}
-    return newest, {"WINDOWS_BASE_DIGEST": bv.manifest_digest(f"mcr.microsoft.com/windows/servercore:ltsc{newest}")}
 
 
 def spec_flutter_riscv64_main(cur: str) -> SpecResult:

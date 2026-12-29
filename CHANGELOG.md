@@ -31,6 +31,11 @@
 - `:latest` gets the locked `gersemi` on amd64 and arm64, so the CMake format gate downloads nothing.
 - Two contract rows check both, `wasm-bindgen` and `lint-tools`. No image is built yet: the next chain is the proof.
 
+## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
+
+- Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
+  `bump_versions.py` moves the commit with the tag.
+
 ## 2026-12-26 — Build folders inside a checkout may be deleted
 
 - The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every

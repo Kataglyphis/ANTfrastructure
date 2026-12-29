@@ -107,7 +107,7 @@ function Get-MediaCoreVersionArg {
         'ORT_TENSORRT_EP_PROTOBUF_VERSION', 'ORT_TENSORRT_EP_PROTOBUF_SHA256', 'ORT_TENSORRT_EP_ONNX_COMMIT', 'ORT_TENSORRT_EP_ONNX_SHA256',
         'ORT_TENSORRT_EP_GSL_VERSION', 'ORT_TENSORRT_EP_GSL_SHA256', 'ORT_TENSORRT_EP_FLATBUFFERS_VERSION', 'ORT_TENSORRT_EP_FLATBUFFERS_SHA256',
         # AMF headers (fetched on the rocm lane only) and FFmpeg's static software codecs (Build-FfmpegCodecs.ps1, amd64).
-        'NV_CODEC_HEADERS_REF', 'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256', 'DAV1D_VERSION', 'DAV1D_SHA256',
+        'NV_CODEC_HEADERS_COMMIT', 'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256', 'DAV1D_VERSION', 'DAV1D_SHA256',
         'X264_MESON_BRANCH', 'X264_MESON_COMMIT', 'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256',
         # build-opencv resolves the CPython it builds bindings against.
         'CUDA_ARCHITECTURES', 'PYTHON_VERSION'
@@ -170,7 +170,7 @@ function Get-MediaMergeVersionArg {
     param([Parameter(Mandatory)][hashtable]$VersionTable)
     # No merge ARG exists for these; forwarding them only warns and pollutes the merge stage's cache key.
     $branchOnly = @(
-        'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT',
+        'NV_CODEC_HEADERS_COMMIT', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT',
         'AMF_HEADERS_VERSION', 'AMF_HEADERS_SHA256',   # media-core: FFmpeg AMF headers
         'DAV1D_VERSION', 'DAV1D_SHA256', 'X264_MESON_BRANCH', 'X264_MESON_COMMIT',
         'X265_VERSION', 'X265_SHA256', 'LIBVPL_VERSION', 'LIBVPL_SHA256', # media-core: FFmpeg's static codecs
