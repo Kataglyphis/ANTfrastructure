@@ -518,10 +518,24 @@ def closure_contract() -> tuple[int, list[str]]:
                     failures.append(
                         f"{path.name}:{line} lacks its fresh read-only platform owner"
                     )
-    if len(pairs) != 6:
+    if len(pairs) != 5:
         failures.append(
-            f"expected six audited cross-env RUN closures, found {len(pairs)}"
+            f"expected five audited cross-env RUN closures, found {len(pairs)}"
         )
+    # A mount of all of 01-core holds what the stage's ignore file lets in.
+    folders = [
+        path
+        for path in sorted((ROOT / "linux").glob("Dockerfile*.dockerignore"))
+        if "!linux/scripts/01-core/cross-env.sh" in path.read_text(encoding="utf-8").splitlines()
+    ]
+    pairs.extend(folders)
+    if ROOT / "linux/Dockerfile.android.dockerignore" not in folders:
+        failures.append("the Android web build's ignore file lacks cross-env.sh")
+    failures.extend(
+        f"{path.name} lets in cross-env.sh without its platform owner"
+        for path in folders
+        if "!linux/scripts/01-core/platform.sh" not in path.read_text(encoding="utf-8").splitlines()
+    )
     for stage in ("sdk", "torch"):
         if not fresh_copy(
             stage, "linux/scripts/01-core/platform.sh", "/opt/scripts/core/platform.sh"
@@ -533,7 +547,7 @@ def closure_contract() -> tuple[int, list[str]]:
         failures.append(
             "SDK lacks its current LLVM entry alongside the fresh platform owner"
         )
-    return len(pairs) + 4, failures
+    return len(pairs) + 5, failures
 
 
 def main() -> int:

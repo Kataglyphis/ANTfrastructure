@@ -34,8 +34,8 @@
  {
   "id": "handoff.media-source-dockerfiles-fixed",
   "target": "linux/scripts/local-proof/media_source_profile.py",
-  "find": "    inputs = {*FIXED_INPUTS, *dockerfiles}",
-  "replace": "    inputs = set(FIXED_INPUTS)",
+  "find": "    inputs = {*FIXED_INPUTS, *dockerfiles, *(",
+  "replace": "    inputs = {*FIXED_INPUTS, *(",
   "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_upstream_dockerfile",
   "why": "an upstream Dockerfile edit re-keys its stage even when no mounted script changes"
  },

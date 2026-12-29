@@ -79,6 +79,13 @@ _regenerate
 _holds media "${S}/01-core/media-only.sh" "the RUN reads it through the stage"
 _lacks toolchain "${S}/01-core/media-only.sh" "the stage mount hides the baked copy too"
 
+t_case "a mount hides the whole folder below it, also a file it does not bring itself"
+_put "${S}/01-core/hidden.sh" 'true'
+_put linux/Dockerfile.media 'FROM scratch AS parts' "COPY ${S}/01-core/media-only.sh /parts/" 'FROM sdk AS one' \
+  'RUN --mount=type=bind,from=parts,source=/parts,target=/opt/scripts/core,ro bash /opt/scripts/core/media-only.sh || bash /opt/scripts/core/hidden.sh'
+_regenerate
+_lacks toolchain "${S}/01-core/hidden.sh" "the RUN cannot open the baked copy, so the toolchain need not carry it"
+
 t_case "a newly named file is missing until the lists are rewritten"
 _put linux/Dockerfile.media 'FROM sdk AS one' "RUN --mount=type=bind,source=${S}/01-core,target=/opt/scripts/core,ro bash /opt/scripts/core/media-only.sh spare.sh"
 t_assert_eq 1 "$(t_rc _gate)" "the build would not find spare.sh"
