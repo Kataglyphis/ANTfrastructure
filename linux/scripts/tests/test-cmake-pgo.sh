@@ -82,4 +82,9 @@ cov="$(printf '%s\n' 'set(CMAKE_CXX_COMPILER_ID Clang)' 'set(MSVC TRUE)' 'set(CM
   'add_library(t INTERFACE)' 'myproject_enable_coverage(t)' 'get_target_property(_v t INTERFACE_LINK_LIBRARIES)' 'message(STATUS "LIBS<${_v}>")')"
 t_assert_eq 'clang_rt.profile-x86_64' "$(prop LIBS "${cov}")" "coverage's runtime"
 
+t_case "GCC's coverage counts are atomic, for tests that run threads"
+gnu="$(printf '%s\n' 'set(CMAKE_CXX_COMPILER_ID GNU)' 'set(CMAKE_BUILD_TYPE Debug)' "include(\"${HUB_CMAKE}/Tests.cmake\")" \
+  'add_library(t INTERFACE)' 'myproject_enable_coverage(t)' 'get_target_property(_v t INTERFACE_COMPILE_OPTIONS)' 'message(STATUS "OPTS<${_v}>")')"
+t_assert_eq '--coverage;-fprofile-update=atomic;-O0;-g' "$(prop OPTS "${gnu}")" "GCC's coverage flags"
+
 t_summary

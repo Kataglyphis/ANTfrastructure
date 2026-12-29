@@ -228,10 +228,10 @@
      "upstream": "open"
     }
    ],
-   "note": "#174 covers these missing headers and the typedef warning; the typedef waiver is split to 162"
+   "note": "#174 covers these missing headers and the typedef warning; the typedef waiver is split to 162; NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains and suggests a fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
-  "next": "wait for #174; drop the force-inclusion only after a clean GCC 16 build without it",
+  "next": "the owner answers or closes #174; drop the force-inclusion only after a clean GCC 16 build without it",
   "evidence": [
    "docs/upstream-patches-media.md#90-to-94-deepstream"
   ]
@@ -255,10 +255,10 @@
      "upstream": "open"
     }
    ],
-   "note": "#174 explicitly names both the missing headers and this typedef warning; compat headers remain in 91"
+   "note": "#174 explicitly names both the missing headers and this typedef warning; compat headers remain in 91; NVIDIA supports only its Ubuntu 24.04 and JetPack toolchains and suggests a fork"
   },
   "retired_by": "DEEPSTREAM_VERSION at the first release with the #174 fix; current-pin A/B required",
-  "next": "wait for #174; drop the waiver only after a clean GCC 16 build without it",
+  "next": "the owner answers or closes #174; drop the waiver only after a clean GCC 16 build without it",
   "evidence": [
    "docs/upstream-patches-media.md#162"
   ]
