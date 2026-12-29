@@ -43,14 +43,14 @@ android_apply_patch \
 : "${ANDROID_HOME:?ANDROID_HOME must be set}"
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 
-# <build dir> <name pattern> <destination>: the build tree holds several copies of each file, so the first of each name.
+# <build dir> <name pattern> <destination>: the build tree holds several copies of each file, so the first of each name, without ORT's own test libraries.
 ort_copy_built() {
   local artifact base
   mkdir -p "$3"
   while IFS= read -r -d '' artifact; do
     base="$(basename "${artifact}")"
     [ -e "$3/${base}" ] || cp "${artifact}" "$3/"
-  done < <(find "$1/Release" -name "$2" -print0)
+  done < <(find "$1/Release" -name "$2" ! -name "*_test_*" -print0)
 }
 
 # <abi> <install dir> <build dir> [build.sh arguments]: ONNX Runtime and GenAI for one ABI, as lib/, include/ and licenses/.

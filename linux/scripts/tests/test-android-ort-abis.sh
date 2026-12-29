@@ -21,6 +21,7 @@ while [ $# -gt 0 ]; do
 done
 mkdir -p "${dir}/Release/copy"
 [ "${abi}" = "${FAKE_NO_LIBRARY:-}" ] || printf '%s' "${abi}" | tee "${dir}/Release/copy/libonnxruntime.so" > "${dir}/Release/libonnxruntime.so"
+printf test > "${dir}/Release/libonnxruntime_runtime_path_test_shared_library.so"
 [ -z "${java:-}" ] || printf '%s' "${abi}" > "${dir}/Release/onnxruntime-release.aar"
 EOF
 chmod +x "${_WORK}/src/build.sh"
@@ -36,6 +37,7 @@ t_assert_eq "x86_64 x86_64" "$(cat "${_R}/x86_64/lib/libonnxruntime.so") $(cat "
 for _root in "${_R}" "${_R}/x86_64"; do t_assert_ok test -s "${_root}/include/onnxruntime_c_api.h"; done
 t_assert_eq "arm64-v8a" "$(cat "${_R}/java/onnxruntime-release.aar")" "the Java archive is the device's"
 t_assert_fails test -e "${_R}/x86_64/java"
+t_assert_eq "" "$(find "${_R}" -name "*_test_*")" "ONNX Runtime's own test library stays out"
 
 t_case "an x86_64 image has one root, and no second build"
 t_assert_contains "$(_build x86_64 "${_WORK}/x86")" "RC=0"

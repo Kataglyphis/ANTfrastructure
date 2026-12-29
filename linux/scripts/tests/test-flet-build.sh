@@ -54,7 +54,7 @@ _tpl_fixture() {
   printf 'subprojects {\n    project.evaluationDependsOn(":app")\n}\n' > "${root}/build.gradle.kts"
   printf 'android {\n    ndkVersion = flutter.ndkVersion\n}\n' > "${root}/app/build.gradle.kts"
   printf 'distributionUrl=https\\://services.gradle.org/distributions/gradle-9.3.1-all.zip\n' > "${root}/gradle/wrapper/gradle-wrapper.properties"
-  printf 'dependencies:\n  cupertino_ui: 1.1.2\n  material_ui: 1.7.0\n  serious_python: 6.2.0\n' > "${_TPL}/build/{{cookiecutter.out_dir}}/pubspec.yaml"
+  printf 'dependencies:\n  cupertino_ui: 1.1.2\n  material_ui: 1.7.0\n  serious_python: 6.2.0\nflutter:\n  uses-material-design: true\n' > "${_TPL}/build/{{cookiecutter.out_dir}}/pubspec.yaml"
   printf "const templateDefaultGradleVersion = '9.5.0';\nconst templateAndroidGradlePluginVersion = '9.3.1';\nconst String templateKotlinGradlePluginVersion = '2.4.20';\n" \
     > "${_W}/flutter/packages/flutter_tools/lib/src/android/gradle_utils.dart"
   _zip_tpl
@@ -89,6 +89,7 @@ _PUBSPEC="$(_member ../pubspec.yaml)"
 t_assert_contains "${_PUBSPEC}" $'\n'"  material_ui: $(_locked material_ui)"$'\n'
 t_assert_contains "${_PUBSPEC}" $'\n'"  cupertino_ui: $(_locked cupertino_ui)"$'\n'
 t_assert_contains "${_PUBSPEC}" "  serious_python: 6.2.0"
+t_assert_contains "${_PUBSPEC}" $'    sqlite3:\n      source:\n        android: system\n      name_android: sqlite3_python\nflutter:\n  uses-material-design: true' "Dart's sqlite3 takes Python's library (mutation)"
 printf 'packages:\n  cupertino_ui:\n    version: "1.1.8"\n' > "${_W}/short.lock"
 t_assert_contains "$(_patch "${_W}/short.lock")" "locks no material_ui"
 

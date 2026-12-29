@@ -66,10 +66,18 @@
  {
   "id": "flet-build.design-packages-of-the-client",
   "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
-  "find": "for name, version in design.items()],\n",
-  "replace": "for name, version in {}.items()],\n",
+  "find": "for name, version in design.items()),\n",
+  "replace": "for name, version in {}.items()),\n",
   "test": "bash linux/scripts/tests/test-flet-build.sh",
   "why": "Flet's template pins a material_ui that ANThology's controls refuse, so pub finds no solution"
+ },
+ {
+  "id": "flet-build.sqlite-from-python",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "            (r\"(?m)^flutter:$\", SQLITE_HOOK + r\"\\g<0>\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Dart's sqlite3 downloads its library from GitHub in every project, so an offline lane fails in Gradle"
  },
  {
   "id": "flet-build.anthology-wheel-self-contained",

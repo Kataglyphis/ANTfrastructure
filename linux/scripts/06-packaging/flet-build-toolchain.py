@@ -19,6 +19,8 @@ from typing import Any
 GRADLE_UTILS = "packages/flutter_tools/lib/src/android/gradle_utils.dart"
 # Flutter's own widgets, which left the SDK: Flet's template pins older ones than ANThology's controls take.
 DESIGN_PACKAGES = ("cupertino_ui", "material_ui")
+# On Android Dart's sqlite3 takes the library Python brings; by default it downloads its own from GitHub in every build.
+SQLITE_HOOK = "hooks:\n  user_defines:\n    sqlite3:\n      source:\n        android: system\n      name_android: sqlite3_python\n"
 
 
 def say(msg: str) -> None:
@@ -84,7 +86,10 @@ def template_rules(versions: dict[str, str], pin_block: str, design: dict[str, s
         "/android/gradle/wrapper/gradle-wrapper.properties": [
             (r"(gradle-)[0-9][0-9.]*(-(?:all|bin)\.zip)", rf"\g<1>{versions['gradle']}\g<2>"),
         ],
-        "/pubspec.yaml": [(rf"(?m)^(  {name}: ).*$", rf"\g<1>{version}") for name, version in design.items()],
+        "/pubspec.yaml": [
+            *((rf"(?m)^(  {name}: ).*$", rf"\g<1>{version}") for name, version in design.items()),
+            (r"(?m)^flutter:$", SQLITE_HOOK + r"\g<0>"),
+        ],
     }
 
 

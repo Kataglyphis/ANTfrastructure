@@ -371,6 +371,26 @@ def spec_onnxruntime_genai_windows_commit(cur: str) -> SpecResult:
     return bv.ls_remote_tag_commit("microsoft/onnxruntime-genai", bv.read_env()["ONNXRUNTIME_GENAI_VERSION"]), {}
 
 
+def _genai_dep_commit(name: str) -> str:
+    """The commit GenAI's cmake/deps.txt names for `name`, at the GenAI commit the pin files hold."""
+    commit = bv.read_env()["ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT"]
+    text = bv.http_text(f"https://raw.githubusercontent.com/microsoft/onnxruntime-genai/{commit}/cmake/deps.txt")
+    rows = [line.strip().split(";") for line in text.splitlines() if line.startswith(f"{name};")]
+    if len(rows) != 1 or not re.fullmatch(r"[0-9a-f]{40}", rows[0][-1]):
+        raise RuntimeError(f"GenAI's cmake/deps.txt has {len(rows)} {name} row(s), not one name;url;commit row")
+    return rows[0][-1]
+
+
+def spec_genai_extensions_commit(cur: str) -> SpecResult:
+    """onnxruntime-extensions as GenAI pins it; the Linux and Android fetch refuses any other commit."""
+    return _genai_dep_commit("onnxruntime_extensions"), {}
+
+
+def spec_genai_llguidance_commit(cur: str) -> SpecResult:
+    """llguidance as GenAI pins it; test-llguidance-cargo-lock.sh then asks for the lock patch of the new commit."""
+    return _genai_dep_commit("llguidance"), {}
+
+
 # Flet's build pins follow one flet-cli release: its wheel names a python-build date, whose manifest names the rest (CON305).
 PLAYWRIGHT_FIREFOX_CDN = "https://cdn.playwright.dev/builds/firefox/{revision}/{zip}"
 

@@ -165,6 +165,8 @@ from bump_tools import (  # noqa: F401  re-exported: tests and the spec modules 
     spec_flet_python_build,
     spec_flutter,
     spec_garage,
+    spec_genai_extensions_commit,
+    spec_genai_llguidance_commit,
     spec_git,
     spec_gstreamer,
     spec_hadolint,
@@ -354,6 +356,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     # Held by bump:hold in versions.env (owner decision): each row derives its pin from the ORT release it follows, and writes once its hold is lifted.
     ("ONNXRUNTIME_WINDOWS_SOURCE_COMMIT", spec_onnxruntime_windows_commit, "windows ORT source build (with ONNXRUNTIME_VERSION)"),
     ("ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT", spec_onnxruntime_genai_windows_commit, "windows GenAI source build (with ONNXRUNTIME_GENAI_VERSION)"),
+    ("ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT", spec_genai_extensions_commit, "linux and android GenAI source builds (with ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT)"),
+    ("ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT", spec_genai_llguidance_commit, "linux and android GenAI source builds (with ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT)"),
     ("ORT_WEBGPU_WINDOWS_DAWN_VERSION", spec_ort_webgpu_dawn, "windows rocm WebGPU EP spike (with ONNXRUNTIME_VERSION; its SHA256 rides along)"),
     ("ORT_DNNL_WINDOWS_VERSION", spec_ort_dnnl, "windows ORT DNNL EP (with ONNXRUNTIME_VERSION; its commit rides along)"),
     ("ORT_EMSDK_VERSION", spec_ort_emsdk, "linux media ORT Web emsdk (with ONNXRUNTIME_VERSION; its commit, release, node and both SHA256s ride along)"),

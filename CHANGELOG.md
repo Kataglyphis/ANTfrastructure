@@ -29,11 +29,20 @@
   holds ANThology's controls. An app with them needs no pub.dev then (CON381).
 - `flet-build` resolves the Flutter packages from the cache a second time, right before `flutter build`. An app's own
   extension joins only after the first time, and the build asked pub.dev again.
+- Dart's `sqlite3` takes the library Python brings on Android. It downloaded its own from GitHub in every build.
 - `flet-build-toolchain.py anthology-wheel` packs those controls as the wheel an app depends on.
 - `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the x86_64 emulator, where OxidANT fell back to tract.
 - The add-on no longer ships the four Android build scripts under `/opt/scripts/03-media`. They lacked the file each of them
   reads first, so none could start, and no repository runs them (CON365).
 - No published image has this yet: it comes with the next chain build and the next `:latest-android`.
+
+## 2026-12-29 — The Linux chain can fetch GenAI 0.20.0
+
+- `source-pins.txt` still named the `onnxruntime-extensions` commit of GenAI 0.19, so `20-fetch.sh` would have stopped every
+  Linux and Android chain. A real Android build found it.
+- `ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT` and `ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT` in `tool-pins.env` now hold both commits, and
+  the version sweep reads them from GenAI's own `deps.txt`. `sync_versions.py --check` compares the rows.
+- `/opt/android/onnxruntime` leaves out ONNX Runtime's own test library.
 
 ## 2026-12-29 — Flet's Android build runs on our own Python 3.15
 

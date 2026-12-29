@@ -11,7 +11,7 @@ t_needs "a POSIX Python that can read the fixture paths" t_posix_python
 _real="$(_audit_expr "bump_coverage.audit_coverage()")"
 t_assert_contains "${_real}" "rc 0" "every committed pin has a class and no table row is stale"
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e '^DRIFT (' || true)" "no pin is hand-moved while its owner one call moves: the Flet and Playwright pins are sweep rows"
-for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
+for _moved in LLVM_COMMIT TVM_COMMIT LIBVPX_MESON_COMMIT ONNXRUNTIME_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT ONNXRUNTIME_GENAI_EXTENSIONS_COMMIT ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT ORT_WEBGPU_WINDOWS_DAWN_VERSION ORT_DNNL_WINDOWS_VERSION ORT_DNNL_WINDOWS_COMMIT; do
   t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e "${_moved} .*(renovate)" || true)" "${_moved}, a sweep row, is no drift"
 done
 t_assert_eq "0" "$(printf '%s\n' "${_real}" | grep -c -e 'OUTSIDE THE PIN FILES' || true)" "source-pins.txt follows versions.env through sync_versions.py, so nothing is listed outside"

@@ -37,7 +37,7 @@ PIP_FIND_LINKS="build/wheels /opt/flet/wheels" flet-build build apk --yes --arch
 ```
 
 Flet's template pins a `material_ui` that ANThology's controls refuse. The add-on's copy of the template takes it and
-`cupertino_ui` from `flet-client.pubspec.lock`. Its warm build holds the controls, so such an app builds without pub.dev.
+`cupertino_ui` from `flet-client.pubspec.lock`. Its warm build holds the controls, so such an app builds without a network, apart from its own PyPI packages.
 
 ## ONNX Runtime for the emulator
 
