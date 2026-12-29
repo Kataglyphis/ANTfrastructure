@@ -62,5 +62,13 @@
   "replace": "<AdditionalOptions>-Wno-error %(AdditionalOptions)</AdditionalOptions>",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
   "why": "before the project's options, the template's /WX turns the warnings back into errors"
+ },
+ {
+  "id": "flet-build.client-anthology-beside-client",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "    $destination = Join-Path $WorkDir 'ANThology'\n",
+  "replace": "    $destination = Join-Path $WorkDir 'anthology-src'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-anthology-mutation.json",
+  "why": "pub finds no anthology_flet at the path the trim wrote, in the last step of an hours-long image build"
  }
 ]

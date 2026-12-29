@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls only: docs/consumer-image-contract.md#flets-desktop-and-web-client
+# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls and ANThology's: docs/consumer-image-contract.md#flets-desktop-and-web-client
 
 FC_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The image passes /opt/scripts/core; a checkout finds it beside this directory.
@@ -20,13 +20,24 @@ fc_lock() {
   esac
 }
 
-# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls.
+# <work>: ANThology at its pinned commit, whose packages/anthology_flet is the client's one extension.
+fc_anthology() {
+  local work="$1"
+  download_verified_cached "https://github.com/Kataglyphis/ANThology/archive/${ANTHOLOGY_COMMIT}.tar.gz" \
+    "${ANTHOLOGY_SOURCE_SHA256}" "${work}/anthology.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}"
+  mkdir -p "${work}/ANThology"
+  tar -xzf "${work}/anthology.tar.gz" -C "${work}/ANThology" --strip-components=1
+  rm -f "${work}/anthology.tar.gz"
+}
+
+# <work>: Flet's client/, packages/ and LICENSE at FLET_BUILD_VERSION, the client trimmed to core controls and ANThology's.
 fc_source() {
   local work="$1" top="flet-${FLET_BUILD_VERSION}"
   download_verified_cached "https://github.com/flet-dev/flet/archive/refs/tags/v${FLET_BUILD_VERSION}.tar.gz" \
     "${FLET_CLIENT_SOURCE_SHA256}" "${work}/flet.tar.gz" "${TEST_RUNTIMES_CACHE_DIR}"
   tar -xzf "${work}/flet.tar.gz" -C "${work}" --strip-components=1 "${top}/client" "${top}/packages" "${top}/LICENSE"
   rm -f "${work}/flet.tar.gz"
+  fc_anthology "${work}"
   python3 -I "${FC_HERE}/flet-client-trim.py" --client "${work}/client"
 }
 
@@ -87,7 +98,7 @@ fc_build() {
   fc_record_licenses "${work}" "${FLET_CLIENT_DIR}/linux"
   cp -a "${work}/client/build/web" "${FLET_CLIENT_DIR}/web"
   cp "${work}/client/pubspec.lock" "${FLET_CLIENT_DIR}/pubspec.lock"
-  printf 'flet=%s flutter=%s extensions=none\n' "${FLET_BUILD_VERSION}" "${version}" > "${FLET_CLIENT_DIR}/BUILD"
+  printf 'flet=%s flutter=%s extensions=anthology_flet@%s\n' "${FLET_BUILD_VERSION}" "${version}" "${ANTHOLOGY_COMMIT:0:12}" > "${FLET_CLIENT_DIR}/BUILD"
 }
 
 # <arch>: the engine archive's frontend server is the Dart SDK's own; Google's arm64 archive holds the x86-64 one. docs/artifact-copy-completeness.md#flutters-arm64-engine-archive-holds-an-x86-64-file
@@ -120,7 +131,7 @@ fc_load() {
   # shellcheck source=/dev/null
   source "${TR_CORE_DIR}/load-versions-env.sh"
   load_versions_env "${VERSIONS_ENV}"
-  : "${FLET_BUILD_VERSION:?}" "${FLET_CLIENT_SOURCE_SHA256:?}"
+  : "${FLET_BUILD_VERSION:?}" "${FLET_CLIENT_SOURCE_SHA256:?}" "${ANTHOLOGY_COMMIT:?}" "${ANTHOLOGY_SOURCE_SHA256:?}"
 }
 
 main() {

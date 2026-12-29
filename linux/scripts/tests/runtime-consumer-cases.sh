@@ -670,7 +670,7 @@ FACT mingw pe=yes rust-std=yes
 FACT flet-build-present yes
 FACT flet-build 1.1.4 prereqs=ok
 FACT flet-client-present yes
-FACT flet-client flet=1.1.4 flutter=3.50.2 extensions=none ldd=yes web=yes
+FACT flet-client flet=1.1.4 flutter=3.50.2 extensions=anthology_flet@aaaaaaaaaaaa ldd=yes web=yes
 ENV esp32-env /opt/esp32/env.sh
 FACT esp32-payload-off no
 FACT esp32-present yes
@@ -680,7 +680,7 @@ _cc_tool() {
     SLANG_VERSION=2026.23.1 VULKAN_VERSION=1.4.363.1 GOOGLETEST_VERSION=1.18.0 PY_PLAYWRIGHT_VERSION=1.65.3 \
     FLET_BUILD_VERSION=1.1.4 FLUTTER_VERSION=3.50.2 FLUTTER_RISCV64_MAIN_COMMIT="${_FLUTTER_RV_COMMIT}" \
     ESPUP_VERSION=v0.19.0 ESPFLASH_VERSION=v4.6.0 ESP_RUST_TOOLCHAIN_VERSION=1.97.0.0 ESP_IDF_VERSION=v5.5.6 \
-    ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 _cc_tr "$@"
+    ESP_WHO_COMMIT=b6ac2be404f65027ff3a2bc231a946d2d475ba91 ANTHOLOGY_COMMIT="$(printf 'a%.0s' $(seq 40))" _cc_tr "$@"
 }
 
 t_case "the host-run probe prints every fact the tool rows read"

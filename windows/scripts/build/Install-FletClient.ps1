@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls only: the Windows twin of 06-packaging/install-flet-client.sh. windows/Dockerfile's final RUN runs it.
+# Flet's desktop and web client from its client/ sources on the image's Flutter, core controls and ANThology's: the Windows twin of 06-packaging/install-flet-client.sh. windows/Dockerfile's final RUN runs it.
 [CmdletBinding()]
 param(
     [ValidateSet('amd64', 'arm64')][string]$Arch = 'amd64',
@@ -39,6 +39,8 @@ function Get-FletBuildInputs {
     return [pscustomobject]@{
         Version = Get-ANTfrastructurePin -Name 'FLET_BUILD_VERSION' -VersionsEnvPath $VersionsEnvPath
         Sha256 = Get-ANTfrastructurePin -Name 'FLET_CLIENT_SOURCE_SHA256' -VersionsEnvPath $VersionsEnvPath
+        AnthologyCommit = Get-ANTfrastructurePin -Name 'ANTHOLOGY_COMMIT' -VersionsEnvPath $VersionsEnvPath
+        AnthologySha256 = Get-ANTfrastructurePin -Name 'ANTHOLOGY_SOURCE_SHA256' -VersionsEnvPath $VersionsEnvPath
         FlutterBin = $env:FLUTTER_BIN
     }
 }
@@ -72,6 +74,15 @@ function Get-FletClientSource {
     param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$WorkDir)
     Save-PinnedTarball -Url "https://github.com/flet-dev/flet/archive/refs/tags/v$Version.tar.gz" -Sha256 $Sha256 `
         -Destination $WorkDir -StripComponents 1 -Description "flet $Version source"
+}
+
+# ANThology goes beside client/: the trim's path dependency points at its packages/anthology_flet.
+function Get-AnthologySource {
+    param([Parameter(Mandatory)][string]$Commit, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$WorkDir)
+    $destination = Join-Path $WorkDir 'ANThology'
+    New-Item -ItemType Directory -Path $destination -Force | Out-Null
+    Save-PinnedTarball -Url "https://github.com/Kataglyphis/ANThology/archive/$Commit.tar.gz" -Sha256 $Sha256 `
+        -Destination $destination -StripComponents 1 -Description "ANThology $Commit source"
 }
 
 # Each patch is <package>-<version>.patch, so a lock bump that moves a patched plugin fails here instead of patching other sources.
@@ -149,11 +160,12 @@ $inputs = Get-FletBuildInputs -VersionsEnvPath $VersionsEnvPath
 $work = New-TemporaryDirectory -Prefix 'flet-client-'
 try {
     Get-FletClientSource -Version $inputs.Version -Sha256 $inputs.Sha256 -WorkDir $work
+    Get-AnthologySource -Commit $inputs.AnthologyCommit -Sha256 $inputs.AnthologySha256 -WorkDir $work
     $clientDir = Join-Path $work 'client'
     $releaseDir = Build-FletClient -ClientDir $clientDir -Flutter (Join-Path $inputs.FlutterBin 'flutter.bat') -Python $Python `
         -TrimScript $TrimScript -Lock $LockFile -Target $target `
         -PatchDir $PatchDir -PubCache $(if ($env:PUB_CACHE) { $env:PUB_CACHE } else { throw 'PUB_CACHE is not set; windows/Dockerfile sets it before this script' })
-    $stamp = "flet=$($inputs.Version) flutter=$(Get-FlutterFrameworkVersion -FlutterBin $inputs.FlutterBin) extensions=none"
+    $stamp = "flet=$($inputs.Version) flutter=$(Get-FlutterFrameworkVersion -FlutterBin $inputs.FlutterBin) extensions=anthology_flet@$($inputs.AnthologyCommit.Substring(0, 12))"
     Publish-FletClient -ReleaseDir $releaseDir -ClientDir $clientDir -Destination $Destination -Stamp $stamp
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

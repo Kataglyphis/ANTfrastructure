@@ -14,5 +14,21 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "main.dart importing an extension the pubspec no longer carries fails at compile time, deep in an image build"
+ },
+ {
+  "id": "flet-build.client-trim-adds-anthology",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    return text.replace(LIST_HEAD, LIST_HEAD + ANTHOLOGY_ROW, 1)\n",
+  "replace": "    return text\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a client without the extension's row draws a red box for each of ANThology's controls, and only an open window shows it"
+ },
+ {
+  "id": "flet-build.client-trim-no-sqlite",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": " + HOOKS, dropped\n",
+  "replace": ", dropped\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the client would ship a libsqlite3 that nothing opens and no notice row names"
  }
 ]

@@ -86,5 +86,13 @@
   "replace": "  version=\"$(fc_flutter_version \"${arch}\")\" || true\n",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "a client stamped with no Flutter version is noticed only by the final gate, after the long builds"
+ },
+ {
+  "id": "flet-build.client-anthology-pinned",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    \"${ANTHOLOGY_SOURCE_SHA256}\" \"${work}/anthology.tar.gz\"",
+  "replace": "    \"$(curl -fsSL \"https://github.com/Kataglyphis/ANThology/archive/${ANTHOLOGY_COMMIT}.tar.gz\" | sha256sum | cut -d' ' -f1)\" \"${work}/anthology.tar.gz\"",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "whatever the server sends would be built into the client"
  }
 ]

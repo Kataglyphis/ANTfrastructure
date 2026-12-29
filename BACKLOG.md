@@ -714,23 +714,13 @@ owner carries the breakage that costs.
       and FastAPI on amd64 and arm64, absent by decision on riscv64. The published `:winamd64` (`3189832e…`, revision
       c9ef6ccc) predates the gate. Done when a default-lane torch stage prints `frontend extra installed: flet …,
       flet-desktop …`.
-- [ ] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Owner 2026-12-08: the first extension is the Markdown page, so the 2026-10-19 block (a widget Flet lacks) does not apply to it. CON102's client build is in source. OrchestrANT's Flet UIs take
-      ANThology's look from Python alone (Material 3, `color_scheme_seed` green accent) and use
-      only core controls, so nothing wraps ANThology yet. When something does (its markdown page,
-      openable image or pie chart are the likely first):
-      1. A `flet-anthology` extension package: per widget, a Python control class and a Dart
-         wrapper that reads the fields and returns the ANThology widget; events go back through
-         `triggerEvent`.
-      2. ANThology pinned where the client is built (`install-flet-client.sh`, so here, the way
-         OmniAccelerANT pins it: a submodule and a pubspec `path:` dependency), not in
-         OrchestrANT, which compiles no Dart.
-      3. Its Flutter floor stays at or below `FLUTTER_VERSION` (3.44.0 in its pubspec today).
-         Every package it shares with Flet's client resolved within its ranges on 2026-10-19
-         (fl_chart 1.2.0, intl 0.20.2, url_launcher 6.3.2, markdown 7.3.1).
-      4. Widgets tied to ANThology's app shell take those dependencies as arguments first:
-         `AnthologyTable` calls `context.go`, `SkillTable` and `single_page` read
-         `UserSettings`/`AppSettings`, and `open_button` needs `AnthologyLocalizations`.
-  Owner 2026-12-08: the Markdown page comes first. Status: not started.
+- [ ] **CON109 — ANThology widgets as a Flet extension** [M, ★]. Owner 2026-12-29: OrchestrANT's window is rebuilt after
+      OmniAccelerANT's with as many of ANThology's widgets as possible. **In source 2026-12-29:** ANThology's
+      `packages/anthology_flet` wraps the frame, page parts, chart, notices and legal texts, and `install-flet-client.sh`
+      and `Install-FletClient.ps1` build the client with it at `ANTHOLOGY_COMMIT`. Left:
+      1. The next chain builds it on arm64, riscv64 and Windows x64, and row `flet-client` passes on each.
+      2. OrchestrANT draws with it: its window looks for the widgets in the client and keeps the plain one without them.
+      3. The wrappers for the assistant (`ChatPanel`) and the owner's page, once OrchestrANT has something behind them.
 
 ## Open — language AI in the images
 
