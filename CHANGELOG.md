@@ -35,6 +35,10 @@
 - Record 163 is [llvm#257028](https://github.com/llvm/llvm-project/pull/257028), open for review.
 - WM44 is [x265#1102](https://github.com/Multicorewareinc/x265/pull/1102), open for review and checked with MSVC and clang-cl on `master`. x265 moved to GitHub in 2026-04; our draft still named Bitbucket.
 
+## 2026-12-29 — A release can publish what `develop` already built
+
+- A run of `release.yml` with `candidate=true` on `develop` finishes a release and keeps its files. The new reusable `release-finished.yml` publishes them on `main` for exactly that commit, so nothing is built twice. Without a candidate `main` builds as before. No consumer changes until its `release.yml` calls it ([Build once](docs/release-build-once.md)).
+
 ## 2026-12-28 — MLIR no longer needs the complex-number define
 
 - WN56 is gone. IREE v3.15.0's MLIR uses its own `mlir::Complex`, so `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` silenced nothing.

@@ -586,7 +586,7 @@ t_assert_contains "${publish}" "contents: write"
 
 t_case "release-publish.yml: only a dry run passes a failed version check, and it never publishes"
 t_assert_contains "${check}" '[ "${DRY_RUN}" = true ] || exit 1'
-t_assert_contains "${publish}" "if: \${{ !inputs.dry-run }}"
+t_assert_contains "${publish}" "if: \${{ !inputs.dry-run && !inputs.candidate }}"
 t_assert_contains "${publish}" "publish-github-release.sh"
 t_assert_contains "${publish}" '[ "${GITHUB_REF}" = refs/heads/main ] ||'
 t_assert_contains "${publish}" "collect-release-assets.sh"
@@ -597,5 +597,12 @@ t_assert_contains "${check}" '--notes-template "${NOTES_TEMPLATE}" --check'
 t_assert_contains "${publish}" '--notes-template "${NOTES_TEMPLATE}" "${files[@]}"'
 t_assert_contains "${publish}" '--notes-template "${NOTES_TEMPLATE}" --notes-only "${files[@]}"'
 t_assert_eq 0 "$(grep -c 'continue-on-error' "${WORKFLOW}")" "a release step that may fail is a release that silently stops"
+
+t_case "release-publish.yml: a candidate is built on develop, is no dry run, and keeps its files and notes"
+t_assert_contains "${check}" '[ "${GITHUB_REF}" != refs/heads/develop ]'
+t_assert_contains "${check}" "a candidate is built on develop and is no dry run"
+t_assert_contains "${publish}" "name: release-candidate-files"
+t_assert_contains "${publish}" "mv release candidate/files"
+t_assert_contains "${publish}" 'cp "${RUNNER_TEMP}/release-notes.md" candidate/release-notes.md'
 
 t_summary
