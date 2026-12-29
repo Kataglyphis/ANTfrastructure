@@ -53,6 +53,16 @@
   Windows builds now put every text of the GenAI install into the wheel's `dist-info/licenses` and name it in METADATA (CON327).
 - The Windows DirectML build adds Microsoft's terms for `D3D12Core.dll`. No published image has either yet: they come with
   the next chain build.
+## 2026-12-27 — FFmpeg's NVIDIA headers come by commit
+
+- Both lanes fetch nv-codec-headers at `NV_CODEC_HEADERS_COMMIT`, not by tag name, so a moved tag changes nothing (register entry WM40, now gone).
+  `bump_versions.py` moves the commit with the tag.
+
+## 2026-12-26 — Build folders inside a checkout may be deleted
+
+- The `rm` deny rules in `.claude/settings.json` cover the `~/GitHub` folder itself, no longer every
+  path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
+  `test-claude-deny-rules.sh` checks both sides.
 
 ## 2026-12-29 — The patch register follows upstream
 

@@ -598,14 +598,15 @@ key in one class:
 A `bump extra` is a key quoted in its owner's spec. It counts only as far as that spec writes it.
 
 The brief report names two risks. **Drift** is a set `FOLLOWS` pin whose owner one call moves.
-Renovate bumps `ONNXRUNTIME_VERSION`, and ORT's Dawn tag stays. A held drift pin says so.
+Example: `ONNXRUNTIME_VERSION` moves, ORT's Dawn tag stays.
 A commit its owner fixes becomes a safe-tier spec. The sweep runs after Renovate in the same
 call. So `spec_llvm_commit` and `spec_tvm_commit` read the tag Renovate just wrote, and
 `LLVM_COMMIT` and `TVM_COMMIT` move with it. `spec_libvpx_meson_commit` takes the head of
 the branch the new GStreamer's `vpx.wrap` names, and hashes its archive. It runs once per
 GStreamer version, recorded in `LIBVPX_MESON_GSTREAMER_VERSION`, and never takes an older port.
 A moving branch alone re-keys nothing. `spec_ffmpeg_tag_commit` reads the FFmpeg tag
-and moves `FFMPEG_TAG_COMMIT` with its archive's stream hash, `FFMPEG_SHA256`. The ORT and
+and moves `FFMPEG_TAG_COMMIT` with its archive's stream hash, `FFMPEG_SHA256`.
+`NV_CODEC_HEADERS_COMMIT` follows its tag likewise. The ORT and
 GenAI rows of `source-pins.txt` take their tag and commit from `versions.env` through
 `sync_versions.py`, which the same call runs. The full report also lists every version one call does not move.
 
