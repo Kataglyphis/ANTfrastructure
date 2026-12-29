@@ -80,15 +80,20 @@ DATA_ENV="$(cfg data_env)"
 DATA_DIR="$(cfg data_dir)"
 LICENSE_FILE="$(cfg license_file)"
 app_packaging_validate_project_license "${LICENSE_FILE}" || err "the Python app license is required"
-# app.json's optional flet_client, a boolean or the platforms that carry the client, as New-PythonAppBundle.ps1 reads it (docs/python-app-bundles.md).
-FLET_CLIENT="$(python3 -c 'import json, sys
-v = json.load(open(sys.argv[1])).get("flet_client", False)
+# platform_key <key>: app.json's optional boolean or list of the platforms that carry a part, as New-PythonAppBundle.ps1 reads it (docs/python-app-bundles.md).
+platform_key() {
+  local value
+  value="$(python3 -c 'import json, sys
+v = json.load(open(sys.argv[1])).get(sys.argv[2], False)
 if isinstance(v, list) and v and all(p in ("linux", "windows-x64") for p in v): v = "linux" in v
-print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}")"
-case "${FLET_CLIENT}" in
-  true|false) ;;
-  *) err "app.json flet_client must be true, false or a list of linux, windows-x64" ;;
-esac
+print("true" if v is True else "false" if v is False else "invalid")' "${CONFIG}" "$1")"
+  case "${value}" in
+    true|false) printf '%s' "${value}" ;;
+    *) return 1 ;;
+  esac
+}
+FLET_CLIENT="$(platform_key flet_client)" || err "app.json flet_client must be true, false or a list of linux, windows-x64"
+CHAIN_GENAI="$(platform_key chain_genai)" || err "app.json chain_genai must be true, false or a list of linux, windows-x64"
 # <dir>: the Flet client's texts, each matching its notices.tsv row, and the two the bundle must carry.
 flet_verify_licenses() {
   local dir="$1" h s want
@@ -222,6 +227,27 @@ select_app_wheel() {
   return 1
 }
 
+# select_genai_wheel <wanted> <dir>: the image's one ONNX Runtime GenAI wheel for app.json's chain_genai, which brings its own licence texts; nothing without the key.
+select_genai_wheel() {
+  local wanted="$1" dir="$2" wheel found=()
+  [ "${wanted}" = true ] || return 0
+  for wheel in "${dir}"/onnxruntime_genai*.whl; do
+    [ ! -f "${wheel}" ] || found+=("${wheel}")
+  done
+  if [ "${#found[@]}" -ne 1 ]; then
+    printf 'chain_genai: expected one chain onnxruntime_genai*.whl in %s, found %s\n' "${dir}" "${#found[@]}"
+    return 1
+  fi
+  printf '%s\n' "${found[0]}"
+}
+
+# install_genai_wheel <python> [wheel]: its dependencies, numpy and ORT, are in the runtime already.
+install_genai_wheel() {
+  [ -n "$2" ] || return 0
+  info "chain GenAI wheel: $(basename "$2")"
+  uv pip install --python "$1" --break-system-packages --compile-bytecode --no-index --no-deps "$2"
+}
+
 # Resolve against chain ORT immediately: the PyPI provider may lack this Python ABI.
 install_python_app_packages() {
   local python="$1" app="$2" ort="$3" work="$4" provider_names provider extra
@@ -262,6 +288,7 @@ for wheel in "${ORT_WHEEL_DIR}"/onnxruntime*.whl; do
 done
 [ -n "${ort_wheel}" ] || err "no chain ONNX Runtime wheel in ${ORT_WHEEL_DIR}: the family ships only the chain ORT"
 info "chain ORT wheel: $(basename "${ort_wheel}")"
+genai_wheel="$(select_genai_wheel "${CHAIN_GENAI}" "${ORT_WHEEL_DIR}")" || err "${genai_wheel}"
 
 case "${PYTHON_RUNTIME}" in
   image)
@@ -295,6 +322,7 @@ info "app wheel for the ${abi} runtime: $(basename "${app_wheel}")"
 
 info "== locked packages (${EXTRAS[*]}) with the chain ORT, then the app wheel"
 install_python_app_packages "${PY}" "${app_wheel}" "${ort_wheel}" "${WORK_DIR}" "${EXTRAS[@]}"
+install_genai_wheel "${PY}" "${genai_wheel}"
 # python-build-standalone ships its stdlib without bytecode, which the launchers' -B would recompile on every start; the image's has it.
 "${PY}" -m compileall -q -j 0 -x '/(site-packages|test|tests|idlelib)/' "$("${PY}" -I -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
 

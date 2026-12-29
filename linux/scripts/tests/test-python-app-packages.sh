@@ -7,6 +7,10 @@ SCRIPT_DIR="$(cd "${TESTS_DIR}/../06-packaging" && pwd)"
 SUBJECT="${SCRIPT_DIR}/python-app-bundle.sh"
 t_skip_unless "Python with tomllib" python3 -c 'import tomllib'
 eval "$(t_fn_src "${SUBJECT}" install_python_app_packages)" || exit 1
+eval "$(t_fn_src "${SUBJECT}" select_genai_wheel)" || exit 1
+eval "$(t_fn_src "${SUBJECT}" install_genai_wheel)" || exit 1
+eval "$(t_fn_src "${SUBJECT}" platform_key)" || exit 1
+info() { :; }
 
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
 cd "${_work}" || exit 1
@@ -93,6 +97,39 @@ t_assert_eq "" "$(printf '%s\n' "${_resolve}" | grep -E '^--(no-deps|no-index)$'
 t_assert_contains "$(cat calls/2.txt)" $'--no-deps\napp with spaces.whl' "app follows the resolved packages"
 t_assert_eq 3 "$(find calls -name '*.txt' | wc -l | tr -d ' ')" "no later index install, uninstall or fallback"
 t_assert_contains "$(cat "${SUBJECT}")" 'install_python_app_packages "${PY}" "${app_wheel}" "${ort_wheel}" "${WORK_DIR}" "${EXTRAS[@]}"' "the real bundle invokes the helper"
+
+t_case "chain_genai installs the image's one GenAI wheel, and an app without the key gets none"
+mkdir "wheels here"
+: > "wheels here/onnxruntime-1.0-cp315-cp315-linux_x86_64.whl"
+_missing="$(select_genai_wheel true "wheels here")"
+t_assert_eq 1 "$?" "an image without the wheel is refused"
+t_assert_contains "${_missing}" "expected one chain onnxruntime_genai*.whl in wheels here, found 0" "the reason names the directory"
+: > "wheels here/onnxruntime_genai-1.0-cp315-cp315-linux_x86_64.whl"
+_genai="$(select_genai_wheel true "wheels here")"
+t_assert_eq "wheels here/onnxruntime_genai-1.0-cp315-cp315-linux_x86_64.whl" "${_genai}" "the wheel, not ORT's"
+t_assert_eq "" "$(select_genai_wheel false "wheels here")" "no key, no wheel"
+rm -f calls/*.txt
+install_genai_wheel "py" ""
+t_assert_eq 0 "$(find calls -name '*.txt' | wc -l | tr -d ' ')" "no wheel, no install"
+install_genai_wheel "runtime with spaces/python" "${_genai}"
+t_assert_contains "$(cat calls/0.txt)" $'--python\nruntime with spaces/python' "into the bundle's runtime"
+t_assert_contains "$(cat calls/0.txt)" $'--no-index\n--no-deps\n'"${_genai}" "from the image alone"
+: > "wheels here/onnxruntime_genai_cuda-1.0-cp315-cp315-linux_x86_64.whl"
+t_assert_contains "$(select_genai_wheel true "wheels here")" "found 2" "two flavours are no choice for the builder"
+t_assert_contains "$(cat "${SUBJECT}")" 'install_genai_wheel "${PY}" "${genai_wheel}"' "the real bundle installs it"
+
+t_case "a platform key is a boolean or a list of known platforms"
+export CONFIG=app.json  # platform_key reads it
+for _row in 'true|true' 'false|false' '["linux"]|true' '["windows-x64"]|false' '["linux","windows-x64"]|true'; do
+  printf '{"chain_genai": %s}\n' "${_row%|*}" > app.json
+  t_assert_eq "${_row#*|}" "$(platform_key chain_genai)" "chain_genai ${_row%|*}"
+done
+t_assert_eq false "$(platform_key flet_client)" "a key that is not there"
+for _bad in '[]' '"linux"' '["windows-arm64"]' 1 null; do
+  printf '{"chain_genai": %s}\n' "${_bad}" > app.json
+  t_assert_fails platform_key chain_genai
+done
+t_assert_contains "$(cat "${SUBJECT}")" 'app.json chain_genai must be true, false or a list of linux, windows-x64' "the builder names the key"
 
 t_case "an export failure never reaches the resolver"
 FAIL_AT="export"

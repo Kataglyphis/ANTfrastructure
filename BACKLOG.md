@@ -720,7 +720,7 @@ owner carries the breakage that costs.
       1. OrchestrANT: ANThology as a submodule, the key, its notice for client 1.2.0 with the libraries that are new in it
          (`libfile_saver_plugin.so`, `libfile_selector_linux_plugin.so`), and a README picture of the installed window. The
          packages change, so its GPU candidates need their hand runs.
-      2. The wrappers for the assistant (`ChatPanel`) and the owner's page, once OrchestrANT has something behind them.
+      2. OrchestrANT's pages for a photo, the assistant, the devices and the owner, with `chain_genai` in its `app.json`.
       The image's client gets the widgets with the next regular rebuild; nothing waits for it.
       Done when OrchestrANT's installed packages for Linux and Windows x64 open the new window.
 

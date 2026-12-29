@@ -190,5 +190,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-python-app-flet-client.sh",
   "why": "the build would make the app's client and still ship the image's, with the look of another ANThology"
+ },
+ {
+  "id": "python.app-bundle.genai-two-wheels",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "if [ \"${#found[@]}\" -ne 1 ]; then",
+  "replace": "if [ \"${#found[@]}\" -lt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh -k chain_genai",
+  "why": "with two GenAI flavours in the image the builder must not pick one silently"
+ },
+ {
+  "id": "python.app-bundle.genai-from-the-index",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "--compile-bytecode --no-index --no-deps \"$2\"",
+  "replace": "--compile-bytecode \"$2\"",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh -k chain_genai",
+  "why": "GenAI's dependencies would bring PyPI's ONNX Runtime beside the chain's"
  }
 ]
