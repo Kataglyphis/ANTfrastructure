@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — The license catalogue knows D3D12Core.dll
+
+- `shared/licenses/native-components.json` has an entry `d3d12core` with Microsoft's license text. GenAI's DirectML wheel
+  brings the file, and Microsoft's package lists it as distributable. An app takes the entry like any other row.
+
 ## 2026-12-29 — The web apps' start screen speaks French
 
 - `shared/web/javascript/`: `setMessage` takes a French text as its last argument, and the cookie notice and the loading
