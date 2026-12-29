@@ -115,10 +115,11 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
 
     It 'wires the validated workspace and generated icon into the actual bundle driver' {
         $commands = Get-TestScriptCommandMap -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' `
-            -Name @('Test-PythonAppFletClient', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers', 'Copy-PythonAppFletClient') `
-            -Order @('Test-PythonAppFletClient', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon') `
+            -Name @('Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers', 'Copy-PythonAppFletClient') `
+            -Order @('Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon') `
             -UnconditionalText @{ 'Test-PythonAppFletClient' = 'Test-PythonAppFletClient -App $app -Arch $arch' }
-        foreach ($call in 'Test-PythonAppFletClient', 'Assert-PythonAppFletSource', 'Copy-PythonAppFletClient') { Assert-True ($commands.ContainsKey($call)) "$call must be a call in the driver" }
+        foreach ($call in 'Test-PythonAppFletClient', 'Get-PythonAppFletSource', 'Assert-PythonAppFletSource', 'Copy-PythonAppFletClient') { Assert-True ($commands.ContainsKey($call)) "$call must be a call in the driver" }
+        foreach ($call in 'Assert-PythonAppFletSource', 'Copy-PythonAppFletClient') { Assert-Equal '$fletSource' (Get-TestCommandArguments -Command $commands[$call])['Source'] }
         $arguments = Get-TestCommandArguments -Command $commands['New-PythonAppBundleLaunchers']
         Assert-True ($arguments.ContainsKey('IconResource')) 'the generated resource must reach the launchers'
         Assert-Equal '$launcherIcon' $arguments['IconResource']
@@ -148,6 +149,17 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
         Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $true } -Arch arm64 } -MessagePattern 'no Flet client exists for Windows arm64'
         foreach ($bad in 'yes', 'linux', 1, $null, @(), @('linux', 'macos'), @('linux', 1)) {
             Assert-Throws { Test-PythonAppFletClient -App @{ flet_client = $bad } -Arch amd64 } -MessagePattern 'true, false or a list'
+        }
+    }
+
+    It 'takes the image''s client, or builds the app''s own from the checkout flet_anthology names' {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Get-PythonAppFletSource'))
+        Invoke-InTestDir {
+            param($dir)
+            $callers = $env:FLET_VIEW_PATH
+            $env:FLET_VIEW_PATH = 'C:\image\windows'
+            try { Assert-Equal 'C:\image\windows' (Get-PythonAppFletSource -App @{} -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py) } finally { $env:FLET_VIEW_PATH = $callers }
+            Assert-Throws { Get-PythonAppFletSource -App @{ flet_anthology = 'ANThology' } -RepoRoot $dir -WorkDir $dir -Arch amd64 -Python py } -MessagePattern 'names no ANThology checkout'
         }
     }
 

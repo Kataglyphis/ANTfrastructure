@@ -47,7 +47,18 @@ function Test-PythonAppFletClient {
     return $wanted
 }
 
-# Before the bundle is reset: the image's client, Flutter's notices, and the app's own copy of Flet's licence, which no Flet wheel carries.
+# app.json's optional flet_anthology: an ANThology checkout in the repo, whose widgets this build's own client gets instead of the image's client.
+function Get-PythonAppFletSource {
+    param($App, [string]$RepoRoot, [string]$WorkDir, [string]$Arch, [string]$Python)
+    if (-not $App['flet_anthology']) { return $env:FLET_VIEW_PATH }
+    $tree = Resolve-PythonAppPath $RepoRoot $App['flet_anthology']
+    if (-not (Test-Path -LiteralPath (Join-Path $tree 'packages/anthology_flet/pubspec.yaml') -PathType Leaf)) { throw "app.json flet_anthology names no ANThology checkout: $tree" }
+    $client = Join-Path $WorkDir 'flet-client'
+    & (Join-Path $PSScriptRoot '..\build\Install-FletClient.ps1') -Arch $Arch -Python $Python -Destination $client -AnthologyTree $tree | Out-Host
+    return Join-Path $client 'windows'
+}
+
+# Before the bundle is reset: the client, Flutter's notices, and the app's own copy of Flet's licence, which no Flet wheel carries.
 function Assert-PythonAppFletSource {
     param($App, [string]$Source)
     if (-not $Source) { throw "flet_client needs FLET_VIEW_PATH, the image's Flet client (Install-FletClient.ps1)" }
@@ -142,10 +153,11 @@ $cross = Test-WindowsCrossTarget -Arch $arch
 $packageArch = Get-WindowsPackageArch -Arch $arch
 $app = Get-PythonAppConfig -Path (Resolve-PythonAppPath $RepoRoot $Config)
 $fletClient = Test-PythonAppFletClient -App $app -Arch $arch
-if ($fletClient) { Assert-PythonAppFletSource -App $app -Source $env:FLET_VIEW_PATH }
 if (-not $OutDir) { $OutDir = "dist/windows-$packageArch/bundle" }
 $bundle = Resolve-PythonAppPath $RepoRoot $OutDir
 $WorkDir = New-PythonAppWorkDirectory -Path $WorkDir -DefaultName "python-app-$($app['id'])-$arch"
+$fletSource = if ($fletClient) { Get-PythonAppFletSource -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir -Arch $arch -Python (Join-Path $PythonBuild 'python.exe') }
+if ($fletClient) { Assert-PythonAppFletSource -App $app -Source $fletSource }
 Initialize-PythonAppBundleWorkspace -App $app -RepoRoot $RepoRoot -Bundle $bundle
 $launcherIcon = Initialize-PythonAppBundleIcon -App $app -RepoRoot $RepoRoot -WorkDir $WorkDir
 $hostPython = Join-Path $PythonBuild 'python.exe'
@@ -208,8 +220,8 @@ $vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $
 $copied = @(Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $vcSearch -Arch $arch)
 Write-Host "  copied: $(@($copied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
 if ($fletClient) {
-    Write-Host "== Flet client: the image's desktop client, under flet-client\windows"
-    $fletCopied = @(Copy-PythonAppFletClient -Source $env:FLET_VIEW_PATH -SearchDirectory $vcSearch -Bundle $bundle -Arch $arch)
+    Write-Host "== Flet client: $fletSource, under flet-client\windows"
+    $fletCopied = @(Copy-PythonAppFletClient -Source $fletSource -SearchDirectory $vcSearch -Bundle $bundle -Arch $arch)
     Write-Host "  copied beside it: $(@($fletCopied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
 }
 $null = Copy-MsvcRuntimeNotice -Root $bundle

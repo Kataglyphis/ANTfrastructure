@@ -39,7 +39,7 @@ _project() {
 # _build [VAR=value...]: the real builder on the fixture; it stops at the version gate, after every early stage.
 _build() {
   env -u FLET_VIEW_PATH -u ENABLE_NVIDIA -u ENABLE_AMD -u PYTHON_APP_REQUIRE_PROVIDER -u PYTHON_APP_HOST_GPU_RUNTIME \
-    "$@" bash "${SUBJECT}" --repo-root "${work}/project" --out-dir "${work}/bundle" --work-dir "${work}/work" \
+    "$@" bash "${BUILDER:-${SUBJECT}}" --repo-root "${work}/project" --out-dir "${work}/bundle" --work-dir "${work}/work" \
     --ort-wheel-dir "${work}/wheels" --python-version 0.0.0 2>&1
 }
 
@@ -76,6 +76,45 @@ _project ',"flet_client":["linux","windows-x64"]'
 _client
 _reaches_runtime "a list with linux" FLET_VIEW_PATH="${work}/view"
 t_assert_ok test -x "${work}/bundle/flet-client/linux/flet"
+
+# The builder beside an installer that only records its call and leaves the client _client laid out.
+mkdir -p "${work}/scripts/06-packaging"
+for dir in 01-core lib; do ln -s "$(cd "${TESTS_DIR}/../${dir}" && pwd)" "${work}/scripts/${dir}"; done
+for file in "${TESTS_DIR}"/../06-packaging/*; do
+  [ "${file##*/}" = install-flet-client.sh ] || ln -s "$(realpath "${file}")" "${work}/scripts/06-packaging/"
+done
+cat > "${work}/scripts/06-packaging/install-flet-client.sh" <<'EOF'
+printf '%s\n' "$*" >> "${INSTALLER_LOG}"
+[ -z "${INSTALLER_FAILS:-}" ] || exit 1
+mkdir -p "$2" && cp -a "${INSTALLER_CLIENT}" "$2/linux" && printf 'own engine\n' > "$2/linux/lib/libflutter_linux_gtk.so"
+EOF
+export INSTALLER_LOG="${work}/installer.log" INSTALLER_CLIENT="${work}/view"
+OWN="${work}/scripts/06-packaging/python-app-bundle.sh"
+_checkout() { mkdir -p "${work}/project/ANThology/packages/anthology_flet"; printf 'name: anthology_flet\n' > "${work}/project/ANThology/packages/anthology_flet/pubspec.yaml"; }
+
+t_case "flet_anthology builds the app's own client from that checkout, and the image's client stays out"
+_project ',"flet_client":true,"flet_anthology":"ANThology"'
+_client
+_checkout
+: > "${INSTALLER_LOG}"
+BUILDER="${OWN}" _reaches_runtime "own client" FLET_VIEW_PATH="${work}/none"
+t_assert_eq "app ${work}/work/flet-client ANThology" "$(cat "${INSTALLER_LOG}")" "one build, from the checkout app.json names"
+t_assert_eq "own engine" "$(cat "${work}/bundle/flet-client/linux/lib/libflutter_linux_gtk.so" 2>/dev/null)" "the bundle carries the client of this build"
+
+t_case "a client that does not build, or a checkout that is not there, is refused before the bundle is reset"
+_project ',"flet_client":true,"flet_anthology":"ANThology"'
+_client
+BUILDER="${OWN}" _refused "app.json flet_anthology names no ANThology checkout: ANThology" "no checkout" FLET_VIEW_PATH="${work}/view"
+_checkout
+BUILDER="${OWN}" _refused "could not build the Flet client with ANThology" "a failed build" FLET_VIEW_PATH="${work}/view" INSTALLER_FAILS=1
+_project ',"flet_client":true,"flet_anthology":["ANThology"]'
+BUILDER="${OWN}" _refused "app.json flet_anthology names no ANThology checkout: invalid" "not a path" FLET_VIEW_PATH="${work}/view"
+
+t_case "an app without a window builds no client, whatever flet_anthology says"
+_project ',"flet_client":["windows-x64"],"flet_anthology":"ANThology"'
+: > "${INSTALLER_LOG}"
+BUILDER="${OWN}" _reaches_runtime "no window"
+t_assert_eq "" "$(cat "${INSTALLER_LOG}")" "no build"
 
 t_case "flet_client without FLET_VIEW_PATH is refused before the bundle is reset"
 _project ',"flet_client":true'

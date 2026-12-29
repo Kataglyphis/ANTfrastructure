@@ -74,8 +74,8 @@
  {
   "id": "flet-build.client-relock-resolves-afresh",
   "target": "linux/scripts/06-packaging/install-flet-client.sh",
-  "find": "  fc_flutter \"${work}\" pub get\n",
-  "replace": "  fc_flutter \"${work}\" pub get --enforce-lockfile\n",
+  "find": "  fc_flutter \"${work}\" pub get\n  cp ",
+  "replace": "  fc_flutter \"${work}\" pub get --enforce-lockfile\n  cp ",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "with the lock enforced, relock returns the old one and a new Flutter's pins never arrive"
  },
@@ -94,5 +94,29 @@
   "replace": "    \"$(curl -fsSL \"https://github.com/Kataglyphis/ANThology/archive/${ANTHOLOGY_COMMIT}.tar.gz\" | sha256sum | cut -d' ' -f1)\" \"${work}/anthology.tar.gz\"",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "whatever the server sends would be built into the client"
+ },
+ {
+  "id": "flet-build.app-client-lock-unchecked",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  python3 -I \"${FC_HERE}/flet-client-trim.py\" --client \"${work}/client\" --lock \"${lock}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an app's build resolves without --enforce-lockfile, so a package nobody pinned would reach its client"
+ },
+ {
+  "id": "flet-build.app-client-keeps-the-pin",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    ANTHOLOGY_COMMIT=\"$(fc_tree_commit \"${FC_ANTHOLOGY_TREE}\")\"\n",
+  "replace": "    fc_tree_commit \"${FC_ANTHOLOGY_TREE}\" > /dev/null\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "the stamp would name the image's ANThology, not the one the package carries"
+ },
+ {
+  "id": "flet-build.app-client-copies-submodules",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": " --exclude=./.git --exclude=./third_party",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "each package build would copy git's data and a whole second hub into its scratch"
  }
 ]

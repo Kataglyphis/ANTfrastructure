@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — An app builds its own Flet client (CON109)
+
+- `flet_anthology` in `packaging/app.json` names an app's ANThology checkout. `python-app-bundle.sh` and
+  `New-PythonAppBundle.ps1` then build the desktop client from it instead of taking the image's. So a change in ANThology
+  needs a submodule pin and no image. Owner decision, because ANThology changes often.
+- `install-flet-client.sh app <out> <checkout>` and `Install-FletClient.ps1 -AnthologyTree` do it. ANThology's version may
+  differ from the committed lock; every package from pub.dev must still be in it with the same sha256.
+
 ## 2026-12-29 — The Flet client draws ANThology's widgets (CON109)
 
 - The image's Flet client, desktop and web, is built with ANThology's `packages/anthology_flet`. A Python program gets
