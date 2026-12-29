@@ -155,6 +155,26 @@ t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 2 versions of cxx
 t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 0 versions of cxx"
 }
 
+bv_case_wasm_bindgen() {
+t_case "WASM_BINDGEN_VERSION is the wasm-bindgen that OxidANT locks, and --write takes its three Linux archives with it (offline)"
+_out="$(_bv_offline <<'PY'
+row = '[[package]]\nname = "%s"\nversion = "%s"\n\n'
+bv.http_text = lambda url: row % ("wasm-bindgen", "0.2.131") + row % ("wasm-bindgen-backend", "0.2.99")
+bv._asset_pins = lambda repo, tag, assets: {key: f"{repo}@{tag}/{name}" for key, name in assets}
+print("report", bv.spec_wasm_bindgen("0.2.130"))
+bv.WRITE_MODE = True
+print("same", bv.spec_wasm_bindgen("0.2.131"))
+for key, value in bv.spec_wasm_bindgen("0.2.130")[1].items():
+    print(key, value)
+PY
+)"
+t_assert_contains "${_out}" "report ('0.2.131', {})" "a report run hashes nothing"
+t_assert_contains "${_out}" "same ('0.2.131', {})"
+t_assert_contains "${_out}" "WASM_BINDGEN_LINUX_X86_64_SHA256 wasm-bindgen/wasm-bindgen@0.2.131/wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
+t_assert_contains "${_out}" "WASM_BINDGEN_LINUX_AARCH64_SHA256 wasm-bindgen/wasm-bindgen@0.2.131/wasm-bindgen-0.2.131-aarch64-unknown-linux-musl.tar.gz"
+t_assert_contains "${_out}" "WASM_BINDGEN_LINUX_RISCV64_SHA256 wasm-bindgen/wasm-bindgen@0.2.131/wasm-bindgen-0.2.131-riscv64gc-unknown-linux-gnu.tar.gz"
+}
+
 bv_case_windows_ltsc() {
 t_case "WINDOWS_LTSC reports MCR's newest ltsc<year> tag and moves only with --approve, with WINDOWS_BASE_DIGEST (offline)"
 _out="$(_bv_offline <<'PY'

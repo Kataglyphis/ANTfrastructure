@@ -763,6 +763,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `Dockerfile.torch` now empties it after the last build step, and `TARGETARCH` stays. The android and esp add-ons inherit
       that, and the hub's scripts take `TARGETARCH` or `dpkg`'s answer when it is empty.
       Open: the next image rebuild, on the owner's go. Done when the contract row `make-cc` passes in every published image.
+- [ ] **CON380 — `:latest` ships `wasm-bindgen` and `gersemi`** [S, ★★]. Owner request 2026-12-29. In source, not built.
+      Tried in a container of the current `:latest` on amd64 only. Done when the next chain's contract smoke is green for
+      the rows `wasm-bindgen` and `lint-tools` on all three arches, and AccelerANTgine's demo job no longer compiles
+      `wasm-bindgen-cli`.
 - [ ] **CON381 — two gaps OrchestrANT's first Android app showed** [S, ★]. Found 2026-12-29. **In source since
       2026-12-29, not in an image yet.** `flet-build`'s warm cache now holds the packages of ANThology's controls, and
       `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the emulator.
