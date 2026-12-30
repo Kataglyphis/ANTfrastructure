@@ -62,5 +62,21 @@
   "replace": "\"${OPENCV_VERSION}\"",
   "test": "bash linux/scripts/tests/test-opencv-web.sh",
   "why": "a commit pin has to win over the tag, as in the native OpenCV build"
+ },
+ {
+  "id": "lib.opencv-web-notices",
+  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
+  "find": "--component licenses --prefix \"${work}/notices\" || return $?",
+  "replace": "--component licenses --prefix \"${work}/notices\" || true",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "OpenCV.js links Protobuf, zlib and HarfBuzz; shipped without their texts it breaks their licences"
+ },
+ {
+  "id": "lib.opencv-web-notices-fail",
+  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
+  "find": "  opencv_web_notices || err \"OpenCV's licence texts could not be installed\"\n",
+  "replace": "  opencv_web_notices || true\n",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "an empty licence folder must stop the image build, not an app's licence check weeks later"
  }
 ]

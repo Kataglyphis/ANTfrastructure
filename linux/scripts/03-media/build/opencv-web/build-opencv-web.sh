@@ -57,6 +57,15 @@ opencv_web_build() {
   node "${SCRIPT_DIR}/opencv-web-check.js" "${out}"
 }
 
+# The version, OpenCV's own licence and the text of every library it linked in, by its own list.
+opencv_web_notices() {
+  local work="${OPENCV_WEB_WORK_DIR}" out="${OPENCV_WEB_OUTPUT_DIR}"
+  printf '%s\n' "${OPENCV_VERSION}" > "${out}/VERSION" || return $?
+  install -m 644 "${work}/src/LICENSE" "${out}/LICENSE" || return $?
+  cmake --install "${work}/simd" --component licenses --prefix "${work}/notices" || return $?
+  install -D -m 644 -t "${out}/licenses" "${work}"/notices/share/licenses/opencv5/*
+}
+
 main() {
   # The final stage's COPY fails on a missing folder, so it exists even where nothing is built.
   mkdir -p "${OPENCV_WEB_OUTPUT_DIR}" "${OPENCV_WEB_WORK_DIR}"
@@ -69,7 +78,7 @@ main() {
   opencv_web_env || err "the Emscripten environment could not be set up"
   opencv_web_build simd || err "the SIMD build of OpenCV.js failed"
   opencv_web_build threads --threads || err "the threaded build of OpenCV.js failed"
-  install -m 644 "${OPENCV_WEB_WORK_DIR}/src/LICENSE" "${OPENCV_WEB_OUTPUT_DIR}/LICENSE"
+  opencv_web_notices || err "OpenCV's licence texts could not be installed"
   rm -rf "${OPENCV_WEB_WORK_DIR}"
   info "OpenCV.js ${OPENCV_VERSION} ready: ${OPENCV_WEB_OUTPUT_DIR}"
 }

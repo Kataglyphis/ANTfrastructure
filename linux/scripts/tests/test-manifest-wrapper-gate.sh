@@ -85,7 +85,7 @@ t_assert_eq "1" "$(printf '%s\n' "${_main_src}" | grep -c -e 'BUILD_IMAGES.*-eq 
 t_assert_contains "${_main_src}" "_manifest_build_and_smoke" "and it guards the extracted region"
 
 t_case "every build-only phase is INSIDE that region, not in main()"
-for _phase in ensure_foreign_binfmt run_parallel_arch_loop smoke-runtime-image.sh; do
+for _phase in ensure_foreign_binfmt run_parallel_arch_loop smoke-runtime-image.sh smoke-web-engines.sh; do
   t_assert_contains "${_build_src}" "${_phase}" "${_phase} belongs to the build-only half"
   t_assert_eq "0" "$(printf '%s\n' "${_main_src}" | grep -c -e "${_phase}" || true)" \
     "${_phase} in main() would run on --manifest-only, which exists NOT to build"

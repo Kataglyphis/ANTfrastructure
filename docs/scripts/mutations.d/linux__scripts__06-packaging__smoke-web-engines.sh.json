@@ -1,0 +1,18 @@
+[
+ {
+  "id": "image-acceptance.web-engine-run-verdict",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "\" = 0 ] || rc=1\n  for text",
+  "replace": "\" = 0 ] || :\n  for text",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "a browser run that exits 1 must fail the gate even when its report holds every expected line"
+ },
+ {
+  "id": "image-acceptance.web-engine-build",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "missing '${text}'\" >&2; rc=1; }",
+  "replace": "missing '${text}'\" >&2; }",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "an isolated page that falls back to the single-thread build computes too, so the build's name decides"
+ }
+]

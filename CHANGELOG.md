@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — One interface over the browser engines
+
+- `web-engines.mjs` lets a visitor pick what runs a model: ONNX Runtime Web, OpenCV.js or LiteRT.js, on the CPU, the GPU or
+  through WebNN ([docs](docs/web-ai-runtimes.md#choosing-an-engine-in-an-app)). `stage-web-engines.py` puts the image's
+  files into a site.
+- `web-engines-check.js` runs each engine in headless Chrome on a model with a known answer.
+- A new gate runs that check on every built amd64 image before its index is published
+  ([docs](docs/web-ai-runtimes.md#the-image-gate)).
+- `opencv-web` carries its version and the licence texts of the libraries inside OpenCV.js.
+
 ## 2026-12-30 — Emscripten in the image
 
 - `:latest` ships Emscripten on amd64, arm64 and riscv64, at the release ONNX Runtime Web is built with. `emcc` is on `PATH`

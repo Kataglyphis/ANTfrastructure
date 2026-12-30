@@ -41,11 +41,11 @@ out="$(node -e '
 ' "${w}/webnn-worker.json" "${w}/no-webnn-page.json" 2>&1)"
 t_assert_eq "webnn npu true WebNNExecutionProvider true webgpu false no-webnn" "${out}"
 
-# _app_step <name> <check args...>: the check on the app's worker, build cpu, into ${w}/<name>.json; it must succeed.
+# _app_step <name> <check args...>: the check on the app's worker into ${w}/<name>.json; it must succeed.
 _app_step() {
   local name="$1" out
   shift
-  out="$(node "${CHECK}" --site "${site}" --case no-adapter --worker app/worker.mjs --build cpu "$@" --out "${w}/${name}.json" 2>&1)"
+  out="$(node "${CHECK}" --site "${site}" --case no-adapter --worker app/worker.mjs "$@" --out "${w}/${name}.json" 2>&1)"
   t_assert_eq 0 "$?" "${out}"
 }
 # _report <name> <JS expression over r, the report>: that value of ${w}/<name>.json.
@@ -60,19 +60,20 @@ onmessage = (event) => {
   const f = carried.frame;
   const extra = m.op === 'detect' ? { bytes: carried.image.byteLength, threshold: m.threshold }
     : m.op === 'detectFrame' ? { frame: `${f.width}x${f.height}:${f instanceof ImageBitmap}`, threshold: m.threshold } : {};
-  postMessage(JSON.stringify({ id: m.id, ok: true, provenance: { build: m.build, reason: 'requested', op: m.op }, ...extra }));
+  postMessage(JSON.stringify({ id: m.id, ok: true, provenance: { build: m.build ?? m.backend, reason: 'requested', op: m.op }, ...extra }));
 };
 JS
 printf 'twelve bytes' > "${w}/image.jpg"
-_app_step app --image "${w}/image.jpg" --threshold 0.3
+_app_step app --build cpu --image "${w}/image.jpg" --threshold 0.3
 t_assert_eq "plan load detect cpu 12 0.3" "$(_report app "[r.steps.plan.provenance.op, r.steps.load.provenance.op, r.steps.detect.provenance.op, r.steps.detect.provenance.build, r.steps.detect.bytes, r.steps.detect.threshold].join(' ')")"
-
+_app_step choice --backend opencv
+t_assert_eq "opencv opencv" "$(_report choice "[r.steps.plan.provenance.build, r.steps.load.provenance.build].join(' ')")" "a visitor's choice goes with every step"
 
 t_case "in Chrome, --camera plays a file as the fake camera and the app's worker gets one frame as an ImageBitmap"
 # One 64x48 4:2:0 frame; Chrome loops the file as its only camera.
 python3 -c 'import sys; sys.stdout.buffer.write(b"YUV4MPEG2 W64 H48 F30:1 Ip A1:1 C420jpeg\nFRAME\n" + bytes(64 * 48) + bytes([128]) * (2 * 32 * 24))' \
   > "${w}/camera.y4m"
-_app_step camera --camera "${w}/camera.y4m" --threshold 0.3
+_app_step camera --build cpu --camera "${w}/camera.y4m" --threshold 0.3
 t_assert_eq "detectFrame 64x48:true 0.3 true" "$(_report camera "[r.steps.detect.provenance.op, r.steps.detect.frame, r.steps.detect.threshold, r.flags.some((f) => f.endsWith('camera.y4m'))].join(' ')")"
 
 t_summary

@@ -3,7 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-# test-deps: linux/scripts/*.js
+# test-deps: linux/scripts/*.js linux/scripts/tests/web-world.mjs
 LOADER="${TESTS_DIR}/../../../shared/web/javascript/ort-web-loader.mjs"
 CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
 t_private_tmpdir
@@ -13,7 +13,6 @@ t_skip_unless "node with WebCrypto (19 and later)" node -e 'process.exit(globalT
 
 cat > "${w}/loader.test.mjs" <<'EOF'
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -22,9 +21,8 @@ const [loaderPath, checkPath, dir, scenario] = process.argv.slice(2);
 const L = await import(pathToFileURL(loaderPath).href);
 const check = createRequire(import.meta.url)(checkPath);
 const { assertServes } = createRequire(checkPath)('./tests/serve-assert.js');
+const { ADAPTER, fetcher, scope, sha } = await import(new URL('./tests/web-world.mjs', pathToFileURL(checkPath)).href);
 const base = ['--site', dir, '--case', 'jspi', '--out', 'x.json'];
-const ADAPTER = { info: { vendor: 'google', architecture: 'swiftshader', device: '', description: 'SwiftShader' } };
-const sha = (text) => createHash('sha256').update(text).digest('hex');
 const STEMS = { jspi: ['ort-wasm-simd-threaded.jspi', 'ort.jspi'], asyncify: ['ort-wasm-simd-threaded.asyncify', 'ort.webgpu'], cpu: ['ort-wasm-simd-threaded', 'ort.wasm'] };
 
 // A staged site as stage-ort-web.py writes it: one directory per build, every file with its hash.
@@ -42,40 +40,6 @@ function site({ bundles = ['min.mjs', 'mjs', 'bundle.min.mjs'], builds = Object.
   const manifest = { schema_version: 1, ort: { version: '1.31.1', revision: 'a'.repeat(40) }, image_receipt: { sha256: 'b'.repeat(64) }, builds: entries };
   files['ort/manifest.json'] = JSON.stringify(manifest);
   return { files, manifest };
-}
-
-// answers: what each successive requestAdapter() call gets ('null', 'adapter', 'throws', 'hangs'); the last one repeats.
-function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', subtle = true, cores = 8, answers = null, ml = null } = {}) {
-  const calls = [];
-  const timers = [];
-  const requestAdapter = async () => {
-    const answer = answers ? answers[Math.min(calls.length, answers.length - 1)] : gpu;
-    calls.push('requestAdapter');
-    if (answer === 'throws') throw new Error('device lost');
-    if (answer === 'hangs') return new Promise(() => {});
-    return answer === 'adapter' ? ADAPTER : null;
-  };
-  const lines = [];
-  return { calls, timers, lines, isSecureContext: secure, crossOriginIsolated: isolated,
-    WebAssembly: jspi === true ? { Suspending: function () {}, promising: function () {} } : jspi === 'half' ? { Suspending: function () {} } : {},
-    navigator: { hardwareConcurrency: cores, gpu: gpu === 'none' ? undefined : { requestAdapter }, ...(ml ? { ml } : {}) },
-    setTimeout: (f, ms) => { timers.push(ms); return setTimeout(f, gpu === 'hangs' ? 0 : ms); }, clearTimeout,
-    crypto: subtle ? globalThis.crypto : {}, location: { href: 'https://example.test/app/index.html' },
-    console: { log: (...a) => lines.push(['log', ...a]), info() {}, warn() {}, error: (...a) => lines.push(['error', ...a]), debug() {} } };
-}
-
-// fetch over the fixture site, recording each URL; serve() changes what one path answers.
-function fetcher(files, serve = {}) {
-  const urls = [];
-  const fetch = async (url) => {
-    urls.push(url);
-    const rel = new URL(url).pathname.replace(/^\/app\//, '');
-    const body = rel in serve ? serve[rel] : files[rel];
-    if (body === undefined || body === 404) return { ok: false, status: 404 };
-    const bytes = new TextEncoder().encode(body);
-    return { ok: true, status: 200, arrayBuffer: async () => bytes.buffer, json: async () => JSON.parse(body) };
-  };
-  return { fetch, urls };
 }
 
 // A fake ORT bundle; like ORT's glue it binds console.error when it loads, after the loader's tap.
@@ -304,6 +268,9 @@ const checks = {
     assert.throws(() => check.parseArgs([...base, '--image', 'i.jpg']), /give --worker/);
     assert.throws(() => check.parseArgs([...base, '--build', 'cpu']), /give --worker/);
     assert.throws(() => check.parseArgs([...base, '--camera', 'c.y4m']), /give --worker/);
+    assert.throws(() => check.parseArgs([...base, '--backend', 'npu']), /give --worker/);
+    assert.equal(check.parseArgs([...base, '--worker', 'w.mjs', '--backend', 'npu']).backend, 'npu');
+    assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--backend', 'npu', '--build', 'cpu']), /--build or --backend, not both/);
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--image', 'i.jpg', '--camera', 'c.y4m']), /not both/);
     assert.equal(check.parseArgs([...base, '--worker', 'w.mjs', '--camera', 'c.y4m']).camera, 'c.y4m');
     assert.deepEqual(check.cameraFlags(''), [], 'no camera, no camera flags');
@@ -325,7 +292,7 @@ const checks = {
       const entry = L.buildEntry(manifest, build);
       for (const item of [entry.bundle, entry.loader, entry.wasm]) {
         const body = files[entry.path.slice('ort/'.length) + item.file];
-        assert.equal(createHash('sha256').update(body).digest('hex'), item.sha256, `${build} ${item.file}`);
+        assert.equal(sha(body), item.sha256, `${build} ${item.file}`);
       }
     }
     const placed = async (file, ep) => {

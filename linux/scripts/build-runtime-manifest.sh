@@ -398,7 +398,8 @@ _manifest_gates_parallel() {
 # <arch>: the gate worker's job, in the order of the two phases below.
 _manifest_gate_built_arch() {
   runtime_gates_run _manifest_gate_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" "$1" || return 1
-  runtime_gates_run _manifest_gate_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" "$1"
+  runtime_gates_run _manifest_gate_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" "$1" || return 1
+  runtime_gates_run _manifest_gate_arch "Web engine smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-web-engines.sh" "$1"
 }
 
 # Before the first build, so a bad switch or arch list stops the lane at its start too.
@@ -442,17 +443,19 @@ _manifest_build_and_smoke() {
     # The content gate goes first: a stale wrapper boots green too. docs/cross-build-verification.md#verify-the-shipped-bytes-never-the-push
     _manifest_each_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" || return 1
     _manifest_each_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" || return 1
+    _manifest_each_arch "Web engine smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-web-engines.sh" || return 1
   fi
   # The index lists every arch, so it waits for the last upload.
   runtime_step_phase push-wait runtime_push_queue_finish
 }
 
-# The gates alone, on the images already pushed; _manifest_build_and_smoke runs the same two gates after a build.
+# The gates alone, on the images already pushed; _manifest_build_and_smoke runs the same gates after a build.
 _manifest_gates_only() {
   ensure_foreign_binfmt "${TARGET_ARCHES}"
   _manifest_each_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" || return 1
   if [ "${RUNTIME_IMAGE_SMOKE}" = "1" ]; then
     _manifest_each_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" || return 1
+    _manifest_each_arch "Web engine smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-web-engines.sh" || return 1
   fi
 }
 

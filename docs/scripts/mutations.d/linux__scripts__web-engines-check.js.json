@@ -1,0 +1,26 @@
+[
+ {
+  "id": "docs-site.web-engine-check-required",
+  "target": "linux/scripts/web-engines-check.js",
+  "find": "result.error || (result.note && required.includes(name))",
+  "replace": "result.error",
+  "test": "bash linux/scripts/tests/test-web-engines-check.sh",
+  "why": "an engine the caller requires and the browser lacks must fail the check"
+ },
+ {
+  "id": "docs-site.web-engine-check-failure-fails",
+  "target": "linux/scripts/web-engines-check.js",
+  "find": "result.error || (result.note",
+  "replace": "(result.note",
+  "test": "bash linux/scripts/tests/test-web-engines-check.sh",
+  "why": "an engine that errors must fail the check"
+ },
+ {
+  "id": "docs-site.web-engine-check-plain",
+  "target": "linux/scripts/web-engines-check.js",
+  "find": "opts.plain ? {} : ISOLATION",
+  "replace": "ISOLATION",
+  "test": "bash linux/scripts/tests/test-web-engines-check.sh",
+  "why": "--plain must really leave out the isolation headers"
+ }
+]
