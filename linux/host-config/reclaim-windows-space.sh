@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Sourced by reclaim-build-space.sh: below the Windows drive's floor, frees what an unelevated user may, from WSL: docs/automatic-reclaim.md#the-windows-drive
+# Sourced by reclaim-build-space.sh: below the Windows drive's floor, frees what an unelevated user may, from WSL: docs/automatic-reclaim.md#on-windows
 
 WINDOWS=0
-WINDOWS_DRIVE=/mnt/c
+# The chain's disk guard reads the same two knobs, so both judge one drive by one floor.
+WINDOWS_DRIVE="${CROSS_HOST_DRIVE:-/mnt/c}"
 WINDOWS_PROFILE=""
-WINDOWS_MIN_FREE_GB=100
+WINDOWS_MIN_FREE_GB="${CROSS_HOST_MIN_FREE_GB:-100}"
 WINDOWS_BUILD_ROOTS=()
 WINDOWS_BUILD_LEAVES=()
 WINDOWS_SCRATCH_ROOTS=()
@@ -12,6 +13,7 @@ WINDOWS_LOG_DIR=""
 WINDOWS_LOG=""
 WINDOWS_SHORT=0
 WINDOWS_DOCKER=0
+WINDOWS_TASKS=""
 CLEAR_DISK_SPACE="${HERE}/../../windows/scripts/host/Clear-DiskSpace.ps1"
 
 # 0 when it took the argument; the caller checks the values afterwards.
@@ -82,12 +84,12 @@ windows_open_log() {
   return 0
 }
 
-# Prints why a Windows build may be running, or nothing; a check that cannot answer counts as a build.
+# Prints why a Windows build may be running, or nothing; a check that cannot answer counts as a build. buildkitd.exe is no sign of one: Stevedore runs it as a service.
 windows_build_running() {
-  local tasks clients running
+  local clients running
   command -v tasklist.exe >/dev/null 2>&1 || { printf 'tasklist.exe not found, so Windows processes cannot be checked'; return 0; }
-  tasks="$(win timeout 60 tasklist.exe /fo csv /nh)" || { printf 'tasklist.exe failed'; return 0; }
-  clients="$(grep -i -o -E '^"(docker|nerdctl|buildctl|buildkitd)\.exe"' <<< "${tasks}" | tr -d '"' | sort -u | paste -sd' ')" || true
+  [ -n "${WINDOWS_TASKS}" ] || { printf 'tasklist.exe failed'; return 0; }
+  clients="$(grep -i -o -E '^"(docker|nerdctl|buildctl)\.exe"' <<< "${WINDOWS_TASKS}" | tr -d '"' | sort -u | paste -sd' ')" || true
   if [ -n "${clients}" ]; then printf 'a container client runs on Windows: %s' "${clients}"; return 0; fi
   [ "${WINDOWS_DOCKER}" = 1 ] || return 0
   # A build container stays up between builds, so a running one is read as a build.
@@ -139,6 +141,7 @@ windows_clear_files() {
   [ -z "${roots}" ] || args+=(-BuildTreeRoot "${roots}")
   [ -z "${scratch}" ] || args+=(-ScratchRoot "${scratch}")
   [ "${#WINDOWS_BUILD_LEAVES[@]}" -eq 0 ] || args+=(-BuildTreeLeaf "$(IFS=';'; printf '%s' "${WINDOWS_BUILD_LEAVES[*]}")")
+  [ "${AGENT}" = 0 ] || args+=(-AgentWork)
   [ "${DRY}" = 1 ] || args+=(-Apply)
   wsay "Clear-DiskSpace.ps1 $([ "${DRY}" = 1 ] && printf 'report' || printf 'apply'): user temp${roots:+, build trees in ${roots}}${scratch:+, agent scratch in ${scratch}}"
   win --log timeout 2h "${pwsh}" "${args[@]}" || rc=$?
@@ -154,6 +157,10 @@ windows_prune() {
 
 # Cache first, since neither a dangling image nor build cache is anything's tag; then images no container uses.
 windows_prune_docker() {
+  if grep -q -i -e '^"buildkitd\.exe"' <<< "${WINDOWS_TASKS}"; then
+    wsay "Stevedore runs here: its images and cache are left to Invoke-StevedoreMaintenance.ps1"
+    return 0
+  fi
   if windows_floor_reached; then wsay "floor met; stopping before the Windows container cache"; return 0; fi
   windows_prune image prune -f
   windows_prune builder prune -f
@@ -172,7 +179,7 @@ reclaim_windows_space() {
   [ "${WINDOWS}" = 1 ] || return 0
   if [ ! -d "${WINDOWS_DRIVE}" ]; then say "no Windows drive at ${WINDOWS_DRIVE}: not a WSL host, skipped"; return 0; fi
   before="$(_disk_guard_free_gb "${WINDOWS_DRIVE}")"
-  if drive_has_floor "${WINDOWS_DRIVE}" "${WINDOWS_MIN_FREE_GB}"; then
+  if [ "${AGENT}" = 0 ] && drive_has_floor "${WINDOWS_DRIVE}" "${WINDOWS_MIN_FREE_GB}"; then
     say "${WINDOWS_DRIVE}: ${before}G free, floor ${WINDOWS_MIN_FREE_GB}G: nothing to do"
     return 0
   fi
@@ -180,6 +187,7 @@ reclaim_windows_space() {
   windows_open_log
   wsay "${WINDOWS_DRIVE}: ${before:-?}G free, floor ${WINDOWS_MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
   windows_docker_ready
+  WINDOWS_TASKS="$(win timeout 60 tasklist.exe /fo csv /nh 2>/dev/null)" || WINDOWS_TASKS=""
   busy="$(windows_build_running)"
   if [ -n "${busy}" ]; then
     wsay "SKIPPED the Windows step, nothing was touched: ${busy}"

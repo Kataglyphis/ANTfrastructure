@@ -431,10 +431,8 @@ function Assert-DiskHeadroom {
         [int]$MinFreeGb = 100,
         [switch]$Force
     )
-    $reclaim = 'Reclaim first (docs/windows-builds.md § Store GC): ' +
-        'buildctl prune --free-storage <MB ABOVE total disk size, it is a minimum-free TARGET>; ' +
-        'then admin `nerdctl --namespace buildkit rmi` for superseded bk-* stage tags. ' +
-        'For a VHDX-backed checkout the lever is a different one entirely: ' +
+    $reclaim = 'Free room first: pwsh -File windows\scripts\host\Free-BuildDiskSpace.ps1, then with -Apply ' +
+        '(docs/automatic-reclaim.md). For a VHDX-backed checkout: ' +
         'windows\scripts\host\Optimize-HostVhdx.ps1 / Update-HostVhdx.ps1.'
     # Accepts 'C', 'C:', 'C:\' and full paths alike.
     $letters = [System.Collections.Generic.List[string]]::new()

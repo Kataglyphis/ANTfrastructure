@@ -50,6 +50,7 @@ Describe 'Assert-DiskHeadroom (multi-drive)' {
         Assert-NotNull $threw 'must throw'
         Assert-Match 'C:' $threw 'store drive must be reported'
         Assert-Match "${repoDrive}:" $threw 'repo drive must be reported'
+        Assert-Match 'Free-BuildDiskSpace\.ps1' $threw 'the message must name the one reclaim command'
     }
 
     It '-Force downgrades the failure to a warning' {

@@ -38,5 +38,37 @@
   "replace": "if ! command -v iptables",
   "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
   "why": "a host without the rootless units, such as a CI runner, must not be failed for iptables"
+ },
+ {
+  "id": "host.verify-names-missing-reclaim",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "  if [ ! -f \"${unit}\" ]; then\n    note",
+  "replace": "  if false; then\n    note",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "a new host has to say that nothing reclaims its disk"
+ },
+ {
+  "id": "host.verify-names-failed-reclaim",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "case \"${result}\" in ''|success) ;;",
+  "replace": "case \"${result}\" in *) ;;",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "a daily run that fails every night went unseen"
+ },
+ {
+  "id": "host.verify-names-old-reclaim-command",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "    if [ -z \"${script}\" ] || ! grep -q -e ' --agent)' \"${script}\" 2>/dev/null; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "an installed unit keeps its old command until somebody notices"
+ },
+ {
+  "id": "host.verify-names-missing-permission",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "! grep -q -F -e 'reclaim-build-space.sh --agent' \"${settings}\"; then",
+  "replace": "false; then",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "without the permission a session asks the owner each time"
  }
 ]

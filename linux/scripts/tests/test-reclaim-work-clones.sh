@@ -2,17 +2,18 @@
 # Real git clones of a local origin, fakes for nerdctl, df and pgrep: pins every keep and delete rule of the work-clone step.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/reclaim-fixture.sh"
-work="$(reclaim_fixture_init "$@" | sed -n 1p)"
-reclaim_fixture_nerdctl "${work}/bin"
-reclaim_fixture_idle "${work}/bin"
+work="$(reclaim_fixture_quiet "$@")"
 home="${work}/home"
 wave="${home}/.cache/wave"
 vols="${work}/vols"
 
 printf '#!/usr/bin/env bash\nprintf "Avail\\n900G\\n"\n' > "${work}/bin/df"
+# FAKE_OTHER_DISK names a path that lies on a disk of its own, FAKE_MOUNTPOINT one that something is mounted on.
+printf '#!/usr/bin/env bash\ncase "$*" in "-c %%d "*"${FAKE_OTHER_DISK:-none}"*) echo 999 ;; *) exec /usr/bin/stat "$@" ;; esac\n' > "${work}/bin/stat"
+printf '#!/usr/bin/env bash\ncase "$*" in */mountinfo) printf "%%s\\\\n" / "${FAKE_MOUNTPOINT}" ;; *) exec /usr/bin/cut "$@" ;; esac\n' > "${work}/bin/cut"
 chmod +x "${work}/bin/"*
 
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+export FAKE_MOUNTPOINT=/proc GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 g() { HOME="${home}" git -c init.defaultBranch=main -c advice.detachedHead=false "$@" >/dev/null 2>&1; }
 
 # A bare origin on main, and a helper clone that plays the other developer.
@@ -64,9 +65,11 @@ run_reclaim() { rc=0; out="$(reclaim "$@" 2>&1)" || rc=$?; }
 
 t_case "a merged, clean, pushed and idle clone goes, with its own volumes"
 fixture
-clone Merged; merge "${wave}/Merged"; age "${wave}/Merged"
+clone Merged; merge "${wave}/Merged"
+g -C "${wave}/Merged" config core.fsmonitor "touch ${work}/watched; false"; age "${wave}/Merged"
 FAKE_VOLUMES="merged-sccache merged-build other-sccache" run_reclaim
 t_assert_eq 0 "${rc}" "exit status"
+t_assert_eq no "$(exists "${work}/watched")" "a repository's own program ran"
 t_assert_eq no "$(exists "${wave}/Merged")" "the clone goes"
 t_assert_contains "${out}" "removing work clone ("
 t_assert_contains "${out}" "merged into origin/main): ${wave}/Merged"
@@ -108,21 +111,85 @@ run_reclaim
 t_assert_eq yes "$(exists "${wave}/ahead")" "the clone stays"
 t_assert_contains "${out}" "keeping work clone ${wave}/ahead: 1 unpushed commit(s)"
 
-t_case "an unpushed commit in a submodule keeps a merged clone"
-fixture
-rm -rf "${work}/sub.git" "${work}/subpeer"
 g init --bare "${work}/sub.git"
 g clone "${work}/sub.git" "${work}/subpeer"
 printf 's\n' > "${work}/subpeer/s"; g -C "${work}/subpeer" add s; g -C "${work}/subpeer" commit -m s; g -C "${work}/subpeer" push origin main
-clone subbed
-g -C "${wave}/subbed" -c protocol.file.allow=always submodule add "${work}/sub.git" sub
-g -C "${wave}/subbed" commit -m sub
+
+# clone_with_sub <name>: a merged clone with a submodule in sub/.
+clone_with_sub() {
+  clone "$1"
+  g -C "${wave}/$1" -c protocol.file.allow=always submodule add "${work}/sub.git" sub
+  g -C "${wave}/$1" commit -m sub
+  g -C "${wave}/$1" push origin feat
+  merge "${wave}/$1"
+}
+
+t_case "a finished submodule goes with its clone; a stash, a branch or hidden changes in it keep the clone"
+fixture
+clone_with_sub 'done'; age "${wave}"
+run_reclaim
+t_assert_eq no "$(exists "${wave}/done")" "nothing in the submodule is left to do: ${out}"
+fixture
+clone_with_sub stash; printf 'x\n' >> "${wave}/stash/sub/s"; g -C "${wave}/stash/sub" stash; age "${wave}"
+run_reclaim
+t_assert_contains "${out}" "keeping work clone ${wave}/stash: a stash in ${wave}/stash/sub"
+fixture
+clone_with_sub branch; g -C "${wave}/branch/sub" checkout -b mine; g -C "${wave}/branch/sub" commit --allow-empty -m mine
+g -C "${wave}/branch/sub" checkout main; age "${wave}"
+run_reclaim
+t_assert_contains "${out}" "keeping work clone ${wave}/branch: 1 unpushed commit(s) in ${wave}/branch/sub"
+fixture
+clone_with_sub hidden; g -C "${wave}/hidden" config submodule.sub.ignore all; printf 'x\n' > "${wave}/hidden/sub/new"; age "${wave}"
+run_reclaim
+t_assert_contains "${out}" "keeping work clone ${wave}/hidden: uncommitted changes"
+
+t_case "an unpushed commit in a submodule keeps a merged clone"
+fixture
+clone_with_sub subbed
 printf 't\n' >> "${wave}/subbed/sub/s"; g -C "${wave}/subbed/sub" commit -am local
 g -C "${wave}/subbed" add sub; g -C "${wave}/subbed" commit -m bump; g -C "${wave}/subbed" push origin feat
 merge "${wave}/subbed"; age "${wave}/subbed"
 run_reclaim
 t_assert_eq yes "$(exists "${wave}/subbed")" "the clone stays"
-t_assert_contains "${out}" "keeping work clone ${wave}/subbed: 1 unpushed submodule commit(s)"
+t_assert_contains "${out}" "keeping work clone ${wave}/subbed: 1 unpushed commit(s) in ${wave}/subbed/sub"
+
+t_case "a worktree elsewhere keeps the clone that holds its repository"
+fixture
+clone main; merge "${wave}/main"; g -C "${wave}/main" worktree add --detach "${home}/elsewhere"; age "${wave}"
+run_reclaim
+t_assert_contains "${out}" "keeping work clone ${wave}/main: a worktree outside the folder: ${home}/elsewhere"
+t_assert_eq yes "$(exists "${wave}/main")" "the clone stays"
+
+t_case "a folder that arrived with old write times is as young as its arrival"
+fixture
+clone copied; merge "${wave}/copied"; age "${wave}"
+run_reclaim FAKE_CHANGED=1
+t_assert_contains "${out}" "keeping work clone ${wave}/copied: written within 3 days"
+
+t_case "nothing goes that holds a mount, or that lies on another disk"
+fixture
+clone "a b"; merge "${wave}/a b"; age "${wave}"
+run_reclaim FAKE_MOUNTPOINT="${wave}/a\\040b/share"
+t_assert_contains "${out}" "keeping ${wave}/a b: something is mounted in it"
+run_reclaim FAKE_OTHER_DISK="${wave}/a b"
+t_assert_contains "${out}" "never touching ${wave}/a b: it is a link or on another disk"
+run_reclaim FAKE_OTHER_DISK="${wave}"
+t_assert_contains "${out}" "never touching ${wave}: it is a link or on another disk"
+t_assert_eq yes "$(exists "${wave}/a b")" "the clone stays"
+run_reclaim
+t_assert_eq no "$(exists "${wave}/a b")" "a mount and a disk of its own were all that kept it: ${out}"
+
+t_case "a git call that hangs keeps the clone"
+fixture
+clone slow; merge "${wave}/slow"; age "${wave}"
+printf '#!/usr/bin/env bash\ncase "$*" in *" status "*) exec sleep 60 ;; esac\nexec %s "$@"\n' "$(command -v git)" > "${work}/bin/git"
+chmod +x "${work}/bin/git"
+cp "${work}/box/host-config/reclaim-work-clones.sh" "${work}/whole"
+sed -i 's/^LOCAL_GIT_SECONDS=.*/LOCAL_GIT_SECONDS=1/' "${work}/box/host-config/reclaim-work-clones.sh"
+run_reclaim
+mv "${work}/whole" "${work}/box/host-config/reclaim-work-clones.sh"
+mv "${work}/bin/git" "${work}/no-git"
+t_assert_contains "${out}" "keeping work clone ${wave}/slow: uncommitted changes"
 
 t_case "a clone written within the age limit stays; --clone-age-days moves the limit"
 fixture
@@ -136,13 +203,17 @@ t_assert_eq yes "$(exists "${wave}/fresh")" "five days is fresh under a ten-day 
 
 t_case "a process working in a clone or holding a file open keeps it"
 fixture
-clone cwd; merge "${wave}/cwd"; clone held; merge "${wave}/held"; age "${wave}"
+clone cwd; merge "${wave}/cwd"; clone held; merge "${wave}/held"; clone named; merge "${wave}/named"; age "${wave}"
 (cd "${wave}/cwd" && exec sleep 60) &
 cwd_pid=$!
 bash -c 'exec 3< "$1"; exec sleep 60' _ "${wave}/held/f" &
 held_pid=$!
+bash -c 'sleep 60; :' "${wave}/named/server.py" &
+named_pid=$!
+await_argument "${named_pid}" "${wave}/named/server.py"
 run_reclaim
-t_stop_children "${cwd_pid}" "${held_pid}"
+t_stop_children "${cwd_pid}" "${held_pid}" "${named_pid}"
+t_assert_contains "${out}" "keeping work clone ${wave}/named: a process works in it"
 t_assert_eq yes "$(exists "${wave}/cwd")" "the clone a process works in stays"
 t_assert_eq yes "$(exists "${wave}/held")" "the clone with an open file stays"
 t_assert_contains "${out}" "keeping work clone ${wave}/held: a process works in it"
@@ -166,7 +237,13 @@ ln -s "${home}/GitHub/proj" "${wave}/link"
 RECLAIM_ARGS="--clone-root=${home}/GitHub --clone-root=${wave}" run_reclaim
 t_assert_eq yes "$(exists "${home}/GitHub/proj/.git")" "the owner's checkout stays"
 t_assert_contains "${out}" "never touching ${home}/GitHub: it is ~/GitHub or inside it"
-t_assert_contains "${out}" "never touching ${home}/GitHub/proj: it resolves into ~/GitHub"
+t_assert_contains "${out}" "never touching ${wave}/link: it is a link or on another disk"
+fixture
+clone proj "${home}/projects"; merge "${home}/projects/proj"; age "${home}/projects"
+ln -s "${home}/projects" "${home}/.cache/work"
+run_reclaim
+t_assert_contains "${out}" "never touching ${home}/.cache/work: it is a link or on another disk"
+t_assert_eq yes "$(exists "${home}/projects/proj/.git")" "a folder behind a link is no work clone"
 
 t_case "an origin that does not answer keeps the clone"
 fixture

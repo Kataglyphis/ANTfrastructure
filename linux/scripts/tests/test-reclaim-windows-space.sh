@@ -134,6 +134,23 @@ run_reclaim FAKE_TASK=buildctl.exe
 t_assert_contains "${out}" "a container client runs on Windows: buildctl.exe"
 t_assert_eq 0 "$(wc -l < "${work}/calls")" "nothing ran"
 
+t_case "--agent clears agent work on the drive at any free space, and a dry run only reports it"
+fixture 900
+agent() { out="$(reclaim_fixture_run "${work}" CROSS_HOST_DRIVE="${drive}" CROSS_HOST_MIN_FREE_GB=90 FAKE_DRIVE="${drive}" FAKE_WIN_FREE_FILE="${work}/winfree" -- --agent "$@" 2>&1)"; }
+agent --dry-run
+t_assert_grep "${work}/calls" '^pwsh .* -AgentWork$'
+: > "${work}/calls"
+agent
+t_assert_grep "${work}/calls" '^pwsh .* -AgentWork -Apply$'
+t_assert_contains "${out}" "Windows drive (${drive}): 900G -> 900G free, floor 90G" "the chain's guard and this one share the drive and its floor"
+
+t_case "Stevedore's buildkitd service is no build: the files go, its images stay for its own maintenance"
+fixture 40 docker
+run_reclaim FAKE_TASK=buildkitd.exe
+t_assert_grep "${work}/calls" '^pwsh .* -Apply$'
+t_assert_no_grep "${work}/calls" 'prune'
+t_assert_contains "${out}" "its images and cache are left to Invoke-StevedoreMaintenance.ps1"
+
 t_case "a process check that cannot answer counts as a build"
 fixture 40 docker
 run_reclaim FAKE_TASKLIST_FAIL=1

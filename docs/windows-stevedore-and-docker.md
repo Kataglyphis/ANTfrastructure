@@ -181,18 +181,8 @@ disabled, checks their SYSTEM principal, action, ACL and zero triggers, and only
 The user gets read/execute rights on recurring tasks; files,
 tool hashes, runtime and task configuration stay protected. Setup starts no cleanup.
 
-A coding agent on the new host needs one more grant, in the owner's user settings
-(`~/.claude/settings.json`), not in this repository. Its auto mode denies every prune by default.
-Add one `autoMode.allow` entry that names this entry point and nothing else:
-
-```text
-Reclaiming local build storage through C:\GitHub\ANTfrastructure\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
-(preview, -Status and -Apply -RecurringOnly) is owner-authorized under the fixed recurring policy.
-One-shot Apply needs separate elevated Owner approval; nothing else is allowed.
-```
-
-Add `permissions.allow` rules for those shapes only, relative and absolute; no wildcard may permit
-`-OneShotApprovalSha256`. Adjust paths for your checkout.
+A coding agent needs [one more grant](automatic-reclaim.md#on-a-new-host), which covers this entry point. No
+permission rule may permit `-OneShotApprovalSha256`.
 
 ### Ordinary-user operation and logs
 
@@ -286,19 +276,18 @@ layer lock in the FIRST CHECK box at the top of that page.
 Before the CNI `nat` conf was installed (2026-08-03), `nerdctl build` lacked
 DNS resolution and `nerdctl run` failed outright on this host (`failed to
 create default network: needs CNI plugin "nat" to be installed in CNI_PATH` —
-the conf, not the binary, was missing), so `docker.exe` was the only working
+the conf, not the binary, was missing). `docker.exe` was the only working
 tool. Current state: with the CNI nat config installed in both forms
 (`0-containerd-nat.conflist`, which nerdctl reads, and the `.conf` buildkitd
 reads — [`windows-host-setup.md`](windows-host-setup.md) § A5) `nerdctl` works
-from **admin** shells; builds go through
-`Build-Buildkit.ps1`/buildctl on the preferred lane — Stevedore ships that
+from admin shells. Builds go through
+`Build-Buildkit.ps1`/buildctl on the preferred lane. Stevedore ships that
 `buildctl.exe` too. Stevedore's `docker.exe` needs no CNI plugin and survives as
 the **publish/inspect** tool, but it is not a build lane: fifteen of the
 seventeen `windows/Dockerfile.*` (2026-09-25) use BuildKit-only `RUN --mount`,
 so a `docker.exe build` of `Dockerfile.base` dies at its first `RUN` with
-*"the --mount option requires BuildKit"* (the classic driver itself was deleted on 2026-08-31 —
-[`windows-host-setup.md`](windows-host-setup.md) § R3. There is no classic lane to
-reach for).
+*"the --mount option requires BuildKit"*. There is no classic lane any more
+([`windows-host-setup.md`](windows-host-setup.md) § R3).
 
 ```pwsh
 & "$env:ProgramFiles\Stevedore\bin\docker.exe" load -i out\bk-winamd64.tar            # a -FinalTar export
@@ -343,7 +332,7 @@ $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${username}:$
 }
 ```
 
-The value is base64, **not** encryption — treat that file as a credential. Prefer
+The value is base64, not encryption — treat that file as a credential. Prefer
 a short-lived PAT, and see [Build secrets](build-secrets.md) for getting a token
 into a *build* without it landing in a layer.
 

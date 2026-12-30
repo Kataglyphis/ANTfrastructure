@@ -1,0 +1,130 @@
+[
+ {
+  "id": "host.reclaim-logs-keep-evidence",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "    if grep -q -F -x -e \"${name}\" <<< \"${named}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a backlog row proves itself with that folder"
+ },
+ {
+  "id": "host.reclaim-logs-keep-evidence-of-a-branch",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "  git_words \"${hub}\" -h -o -w -F \"${words[@]}\" \"${branches[@]}\"",
+  "replace": "  true \"${words[@]}\" \"${branches[@]}\"",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "an open pull request names its proof on its own branch"
+ },
+ {
+  "id": "host.reclaim-logs-keep-when-git-cannot-tell",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "  if ! named=\"$(named_in_docs \"${hub}\" \"${old[@]}\")\"; then",
+  "replace": "  named=\"$(named_in_docs \"${hub}\" \"${old[@]}\")\" || true\n  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "no answer about the documents is not the answer that nothing is named"
+ },
+ {
+  "id": "host.reclaim-logs-keep-young",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "  if [ -n \"$(written_since ",
+  "replace": "  if false && [ -n \"$(written_since ",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a folder written last week may still be read"
+ },
+ {
+  "id": "host.reclaim-logs-keep-links",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "  if [ -n \"$(find \"${dir}\" -type l ",
+  "replace": "  if false && [ -n \"$(find \"${dir}\" -type l ",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a link may lead to live data"
+ },
+ {
+  "id": "host.reclaim-logs-keep-in-use",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "  why=\"$(folder_user \"${dir}\")\"\n",
+  "replace": "  why=\"\"\n",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a running program or container works in that folder"
+ },
+ {
+  "id": "host.reclaim-logs-only-ignored",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": " || ! git -C \"${hub}\" check-ignore -q logs 2>/dev/null; then return 0; fi",
+  "replace": "; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a logs folder git tracks or reports is no scratch"
+ },
+ {
+  "id": "host.reclaim-logs-never-through-a-link",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "find \"${hub}/logs\" -mindepth 1",
+  "replace": "find \"${hub}/logs/\" -mindepth 1",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a linked logs folder lies somewhere else, on another disk perhaps"
+ },
+ {
+  "id": "host.reclaim-logs-folders-only",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "-mindepth 1 -maxdepth 1 -type d -printf",
+  "replace": "-mindepth 1 -maxdepth 1 -printf",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "loose files there are receipts, settings and backups"
+ },
+ {
+  "id": "host.reclaim-logs-hub-only",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "      *[/:]Kataglyphis/ANTfrastructure|*[/:]Kataglyphis/ANTfrastructure.git) realpath",
+  "replace": "      *) realpath",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "another project may keep data in its logs folder"
+ },
+ {
+  "id": "host.reclaim-logs-home-disk-only",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": " || ! on_home_disk \"${dir}\"; then continue; fi",
+  "replace": "; then continue; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "no other disk is ever touched"
+ },
+ {
+  "id": "host.reclaim-logs-keep-unread-files",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "[ \"${rc}\" -le 1 ] && [ -z \"${complaint}\" ]",
+  "replace": "[ \"${rc}\" -le 1 ]",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "git grep answers \"none\" with exit code 1 when it could not read a file"
+ },
+ {
+  "id": "host.reclaim-logs-keep-unread-branches",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "refs/heads refs/remotes 2>/dev/null)\" || return 1",
+  "replace": "refs/heads refs/remotes 2>/dev/null)\" || true",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "branches that cannot be listed are not zero branches"
+ },
+ {
+  "id": "host.reclaim-logs-age-before-documents",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "else old+=(\"${name}\"); fi",
+  "replace": "fi; old+=(\"${name}\")",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "the search reads every branch, so it runs only for folders that would go"
+ },
+ {
+  "id": "host.reclaim-logs-keep-saved-work",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "-name '*.bundle' -print -quit",
+  "replace": "-name '*.bundle' -false",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a bundle can hold the only copy of an agent's commits"
+ },
+ {
+  "id": "host.reclaim-logs-keep-saved-patches",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "\\( -name '*.patch' -o -name '*.diff' \\) -print -quit",
+  "replace": "-false",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a patch on top of a folder is work that nobody committed"
+ }
+]

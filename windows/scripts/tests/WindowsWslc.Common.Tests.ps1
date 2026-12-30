@@ -54,6 +54,44 @@ Describe 'WindowsWslc.Common' {
     Get-WslcVersion -Exe 'FakeWslcOk' | Should -Be ([version]'3.0.5.0')
   }
 
+  It 'reads the distros, and no name from the text of a WSL without any' {
+    # NUL after every letter, as wsl.exe writes UTF-16.
+    function global:FakeWslTwo { "U`0b`0", '', "x`0"; $global:LASTEXITCODE = 0 }
+    function global:FakeWslNone { 'Windows Subsystem for Linux has no installed distributions.'; $global:LASTEXITCODE = -1 }
+    try {
+      foreach ($case in @('FakeWslTwo', 'Ub x'), @('FakeWslNone', '')) {
+        Mock Get-Command -ModuleName WindowsWslc.Common { [pscustomobject]@{ Source = $case[0] } }.GetNewClosure()
+        @(Get-WslDistroName) -join ' ' | Should -BeExactly $case[1]
+      }
+    } finally { Remove-Item Function:\FakeWslTwo, Function:\FakeWslNone }
+  }
+
+  It 'keeps a Windows folder that a WSL program or a Linux container uses, and any when one of them cannot tell' -ForEach @(
+    @{ Use = 'cwd /mnt/c/Work/a/deep'; Why = 'Ub uses /mnt/c/Work/a/deep'; List = 'no wslc' }
+    @{ Use = 'cwd /mnt/c/work/A'; Why = 'Ub uses /mnt/c/work/A'; List = 'no wslc' }
+    @{ Use = 'mount /mnt/c/Work/a/b\040c'; Why = 'Ub uses /mnt/c/Work/a/b c'; List = 'no wslc' }
+    @{ Use = 'mount /mnt/c/Work/a'; Why = 'Ub uses /mnt/c/Work/a'; List = 'no wslc' }
+    @{ Use = 'mount /mnt/c/Work'; Why = 'Ub uses /mnt/c/Work'; List = 'no wslc' }
+    @{ Use = 'cwd /mnt/c/Work'; Why = ''; List = 'no wslc' }
+    @{ Use = 'mount /mnt/c/Work/ab'; Why = ''; List = 'no wslc' }
+    @{ Use = 'cwd /'; Why = ''; List = '' }
+    @{ Use = 'cwd /'; Why = 'a wslc container runs and may mount it'; List = 'c1' }
+    @{ Use = 'cwd /'; Why = 'wslc cannot say which containers run'; List = 'fail' }
+    @{ Use = 'fail'; Why = 'WSL cannot say what Ub uses'; List = 'no wslc' }
+  ) {
+    $env:FAKE_USE, $env:FAKE_LIST = $Use, $List
+    function global:FakeWslcList { if ($env:FAKE_LIST) { $env:FAKE_LIST }; $global:LASTEXITCODE = [int]($env:FAKE_LIST -eq 'fail') }
+    function global:wsl.exe { '/mnt/c/Work/a'; $env:FAKE_USE; $global:LASTEXITCODE = [int]($env:FAKE_USE -eq 'fail' -or $args[1] -ne 'Ub') }
+    try {
+      Mock Resolve-WslcExe -ModuleName WindowsWslc.Common { if ($env:FAKE_LIST -ne 'no wslc') { 'FakeWslcList' } }
+      Mock Get-WslDistroName -ModuleName WindowsWslc.Common { if ($PesterBoundParameters.Count) { 'Ub'; 'No distribution runs.' } else { 'Ub'; 'stopped' } }
+      Get-WslUseReason -Path 'C:\Work\a' | Should -BeExactly $Why
+    } finally {
+      Remove-Item Function:\FakeWslcList, Function:\wsl.exe
+      $env:FAKE_USE, $env:FAKE_LIST = $null, $null
+    }
+  }
+
   It 'names Rancher Desktop''s distros and data folder, and nothing of other distros' {
     $local = [IO.Directory]::CreateDirectory("$script:root\local").FullName
     @(Get-RancherDesktopLeftover -Distro @('Ubuntu-26.04') -LocalAppData $local).Count | Should -Be 0

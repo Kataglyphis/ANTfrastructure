@@ -37,6 +37,8 @@ function Join-GuardApart([string]$Head, [string]$Filler, [int]$Repeat, [string]$
     return $Head + ($Filler * $Repeat) + $Tail
 }
 
+Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
+
 Describe 'guard-destructive-deletes: the protected roots' {
 
     It 'the guard script exists where the hooks point at it' {
@@ -107,6 +109,12 @@ Describe 'guard-destructive-deletes: the reclaimable set still works' {
     It 'does not touch the daemon-level reclaim levers at all' {
         Assert-GuardDecision 'allow' 'PowerShell: buildctl prune --free-storage 900000', 'PowerShell: docker image prune -f',
             'Bash: bash linux/host-config/prune-safe.sh'
+    }
+
+    It 'allows the one reclaim command of each host' {
+        foreach ($tool in 'Bash', 'PowerShell') {
+            Assert-GuardDecision 'allow' "${tool}: pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1 -Apply", "${tool}: bash linux/host-config/reclaim-build-space.sh --agent"
+        }
     }
 
     It 'asks (does not deny) for a recursive delete inside the repo' {
@@ -317,7 +325,7 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
         try {
             $fresh = New-Item -ItemType Directory -Path (Join-Path $sandbox 'scratch-fresh') -Force
             $stale = New-Item -ItemType Directory -Path (Join-Path $sandbox 'scratch-stale') -Force
-            $stale.LastWriteTime = (Get-Date).AddDays(-30)
+            Set-TestItemAge -Item $stale -Days 30
 
             $plan = Get-ReclaimPlan -Rules @($scratchRule + @{ Root = $sandbox })
             $paths = @($plan | ForEach-Object { $_.Path })
@@ -326,6 +334,18 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
             Assert-False ($paths -contains $fresh.FullName) 'a FRESH entry was offered - work in flight would be deleted'
         } finally {
             Remove-TestDir -Path $sandbox
+        }
+    }
+
+    It 'takes a copy that kept its old write times as young as the copy' {
+        Invoke-InTestDir {
+            param($d)
+            $week = (Get-Date).AddDays(-7)
+            Set-Content -LiteralPath "$d/f" -Value 'x'
+            Set-TestTreeAge -Path $d -Days 30
+            foreach ($path in "$d/f", $d) { Assert-False (Get-ReclaimTreeFacts -Path $path -YoungerThan $week).Young }
+            (Get-Item -LiteralPath "$d/f").CreationTime = Get-Date
+            foreach ($path in "$d/f", $d) { Assert-True (Get-ReclaimTreeFacts -Path $path -YoungerThan $week).Young 'what came today looks old' }
         }
     }
 
@@ -339,7 +359,7 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
         try {
             # A junction into a protected root: the exact tunnel shape.
             $null = New-Item -ItemType Junction -Path $link -Target $env:USERPROFILE -ErrorAction Stop
-            (Get-Item -LiteralPath $husk -Force).LastWriteTime = (Get-Date).AddDays(-30)
+            Set-TestItemAge -Item (Get-Item -LiteralPath $husk -Force) -Days 30
 
             Assert-True (Test-HasReparsePoint $husk) 'the junction inside the candidate was not detected'
 

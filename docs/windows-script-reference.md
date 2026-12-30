@@ -358,26 +358,25 @@ REBUILDING it around its live data, the only reliable reclaim on ReFS guests, wh
 - Parameters: `-VhdxPath` mandatory, `-NewSizeGB`, `-NewVhdxPath`, `-Service`, `-BlockingProcess`,
   `-VerifyPath`, `-ExcludeDir`, `-LogPath`, `-ReportOnly`, `-CopyOnly`, `-SwapOnly`, `-RetireOld`,
   `-Force`. Put `-LogPath` off the volume for swap runs.
-- Tree inventory uses `Get-HostMaintenanceTreeStats` for both copy verification and reclaim sizing.
-  It returns bytes, file count and access-error count; the VHDX caller compares the copy while the
-  reclaim caller keeps its report-only zero-size fallback.
 
 #### `Free-BuildDiskSpace.ps1`
 
-Frees C: through `Clear-DiskSpace.ps1` and checks the chain's 100 GB preflight floor. Report by default; `-Apply` needs an elevated shell. It deletes nothing itself.
+The [one reclaim command](automatic-reclaim.md) of a Windows host, without elevation. It runs `Clear-DiskSpace.ps1`,
+the wslc pass, the Stevedore ladder and the reclaim in WSL. A part the host lacks is
+skipped, and a failed part does not stop the next.
 
-```powershell
-.\windows\scripts\host\Free-BuildDiskSpace.ps1          # report, exit 2 if C: is below the floor
-.\windows\scripts\host\Free-BuildDiskSpace.ps1 -Apply   # elevated shell: delete what the allowlist lists
-```
+- `-Apply` deletes. `-FilesOnly` runs the file part alone, `-FamilyFolder` names the folders that hold the
+  checkouts, and `-LogDir` keeps the output.
+- Exit codes: 2 when the system drive has less than `-MinFreeGb` (100) free, 1 when a part was not done, else 0.
 
-Not covered: a husk the reclaim script keeps (younger than 7 days, foreign owner, named volumes); its report says why. See [windows-host-setup.md § Make space for a chain](windows-host-setup.md#make-space-for-a-chain).
+#### `Install-DiskSpaceTask.ps1`
+
+Installs [the daily task](automatic-reclaim.md#on-a-new-host), which runs `Free-BuildDiskSpace.ps1 -Apply -FilesOnly`
+at `-At` (05:00) from a copy in your local app data. Run it again after a change to the scripts.
 
 #### `Clear-DiskSpace.ps1`
 
-HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (an improvised
-one once wiped installed programs
-and the user profile).
+HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command**.
 
 - **Cleans exactly the regenerable classes**: **unused container layers**
   (`buildctl prune --free-storage`, `docker image prune -f`; the daemon knows what is still
@@ -386,9 +385,7 @@ and the user profile).
 - Works from an ALLOWLIST, never a denylist; **reports by default, `-Apply` is required to delete**;
   every live-directory rule is **age-gated** (`-TempOlderThanDays`, default 7), so nothing in flight
   is touched.
-- Plan reporting and daemon advice/prune use separate helpers; the file delete
-  loop remains below the `-Apply` and live-build refusals, with protected-root
-  and reparse-point checks immediately before each delete.
+- Protected roots and links are checked again right before each delete.
 - `-StoreHusksOnly` selects only `C:\ProgramData\{containerd,buildkitd,Docker}.bak-*`
   directories and disables every daemon report/prune call, even with `-Apply`. It excludes TEMP,
   logs and checkout scratch. Report with this selector first; apply only after checking the list.
@@ -397,6 +394,8 @@ and the user profile).
   holds no named volumes. The report shows `KEEP` and the reason for every other husk.
   `-HuskPath` limits the run to reviewed husks, each still eligible. `-PlanJson` writes the plan as
   JSON for the delegated tasks.
+- `-UserScopeOnly -AgentWork` adds [finished agent work](automatic-reclaim.md#on-windows). It refuses a root on another
+  drive and one behind a link.
 - A husk is deleted node by node by `WindowsHostMaintenance.TreeDelete.psm1`: each junction or
   symbolic link is unlinked, never entered, and the verdict is retaken just before. A failed husk
   delete makes the run exit 1.

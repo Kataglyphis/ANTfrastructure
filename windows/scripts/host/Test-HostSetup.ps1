@@ -19,6 +19,7 @@ $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScrip
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildKit.Common.psm1') -Force
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsScripts.Shared.psm1') -Force
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsWslc.Common.psm1') -Force
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.DiskTask.psm1') -Force
 
 $script:Fail = 0
 $script:Warn = 0
@@ -221,7 +222,7 @@ foreach ($driveLetter in (@('C', $repoDrive) | Select-Object -Unique)) {
     } else {
         Write-Check FAIL "disk headroom ${driveLetter}: ${freeGb} GB is below ${MinFreeGb} GB (${role})" `
             'below ~25 GB hcsshim fails in ways that do not look like a disk problem' `
-            'buildctl prune --free-storage <MB ABOVE total disk size - it is a minimum-free TARGET>; for a VHDX-backed volume: windows\scripts\host\Optimize-HostVhdx.ps1'
+            'pwsh -File windows\scripts\host\Free-BuildDiskSpace.ps1, then with -Apply; for a VHDX-backed volume: windows\scripts\host\Optimize-HostVhdx.ps1'
     }
 }
 
@@ -263,6 +264,15 @@ function Test-HostLinuxContainers {
 }
 
 Test-HostLinuxContainers -State (Get-WslcHostState)
+
+# Only warnings: a build runs without them, but the disk fills up. See docs/automatic-reclaim.md § On a new host.
+function Test-HostReclaim {
+    param([AllowEmptyCollection()][object[]]$Gap = @())
+    if (-not $Gap.Count) { Write-Check PASS 'the daily disk reclaim is set up' }
+    foreach ($item in $Gap) { Write-Check WARN $item.Missing 'docs/automatic-reclaim.md' $item.Fix }
+}
+
+Test-HostReclaim -Gap @(Get-HostReclaimGap -State (Get-HostReclaimState -RepoRoot (Split-Path (Split-Path $scriptAssetRoot -Parent) -Parent)))
 
 Write-Host ''
 if ($script:Fail -gt 0) {

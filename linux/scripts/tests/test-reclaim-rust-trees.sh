@@ -2,10 +2,8 @@
 # A fake Windows drive and fake build volumes: pins which Rust build trees go early, and that nothing else does.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/reclaim-fixture.sh"
-work="$(reclaim_fixture_init "$@" | sed -n 1p)"
+work="$(reclaim_fixture_quiet "$@")"
 vols="${work}/vols" bb="${work}/vols/bb-build"
-reclaim_fixture_idle "${work}/bin"
-reclaim_fixture_nerdctl "${work}/bin"
 # The WSL disk has room; only the Windows drive is short.
 # shellcheck disable=SC2016 # the fake expands these when it runs
 printf '%s\n' '#!/bin/bash' 'free=900' 'if [[ $* = *"${FAKE_DRIVE}"* ]]; then free="${FAKE_WIN_FREE}"; fi' 'echo Avail; echo "${free}G"' > "${work}/bin/df"

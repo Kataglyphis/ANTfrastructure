@@ -7,6 +7,9 @@ $script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace
 # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
 . $script:reclaim
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
+# What runs in this host's own WSL must not decide a case.
+$script:wslUse = ''
+function Get-WslUseReason { param([string]$Path) if ($Path) { $script:wslUse } }
 
 # A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
 function Invoke-UserScopeRun {
@@ -21,7 +24,7 @@ function Invoke-UserScopeRun {
         Set-Content -LiteralPath $stub -Value "#!/bin/sh`necho $tool `"`$@`" >> '$calls'"
         & chmod +x $stub
     }
-    $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
+    $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); USERPROFILE = (Join-Path $Sandbox 'profile'); CLAUDE_CONFIG_DIR = ''; PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
     # The host's own live buildctl must not decide a case; the live-build refusal is not what this suite tests.
     $out = Invoke-WithEnv $vars { & pwsh -NoProfile -File $script:reclaim -UserScopeOnly -AllowDuringBuild @Switches 2>&1 | Out-String }
     [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out; Daemons = @(Get-Content -LiteralPath $calls -ErrorAction SilentlyContinue) }
@@ -39,7 +42,7 @@ function Invoke-CheckoutRun {
 function New-AgedDirs {
     param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
     foreach ($dir in $Dirs) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) }
-    foreach ($dir in $Aged) { (Get-Item -LiteralPath (Join-Path $Root $dir) -Force).LastWriteTime = (Get-Date).AddDays(-9) }
+    foreach ($dir in $Aged) { Set-TestItemAge -Item (Get-Item -LiteralPath (Join-Path $Root $dir) -Force) -Days 9 }
 }
 
 # <sandbox>/co is a checkout with an old build tree; temp holds one old and one fresh entry.
@@ -48,12 +51,11 @@ function New-UserScopeSandbox {
     New-AgedDirs $Sandbox @('co/.git', 'co/build-clangcl-old/obj', 'temp/stale', 'temp/fresh') @('co/build-clangcl-old/obj', 'co/build-clangcl-old', 'temp/stale')
 }
 
-# Shape is 'root|leaf|kind|age'; every rule here must age a tree by its newest file.
+# Shape is 'root|leaf|kind|age'.
 function Assert-AgedRule {
     param([object[]]$Rules, [string]$Shape)
     Assert-Equal 1 $Rules.Count
     Assert-Equal $Shape (($Rules[0].Root, $Rules[0].Leaf, $Rules[0].Kind, $Rules[0].MinAgeDays) -join '|')
-    Assert-True $Rules[0].AgeByNewest 'the rule must age by the newest file'
 }
 
 # A root guard's answer to a plain folder, then a checkout, then the hub checkout, a protected root; '' means accepted.
@@ -80,7 +82,7 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             @(Get-ReclaimRules -UserScopeOnly -BuildTreeRoot @('C:\co') -BuildTreeAgeDays 4)
         }
         $whats = @($rules | ForEach-Object { $_.What } | Sort-Object -Unique)
-        Assert-Equal 'archived build logs|diagnostic probe scratch|stale build tree|user temp' ($whats -join '|')
+        Assert-Equal 'archived build logs|diagnostic probe scratch|stale build tree|user temp|WSL crash dump' ($whats -join '|')
         foreach ($rule in $rules) {
             Assert-False ("$($rule.Root)" -match 'ProgramData|\\Windows\\') "an elevated root reached the user scope: $($rule.Root)"
         }
@@ -106,8 +108,10 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             New-AgedDirs $d @('build-clangcl-old/sub') @('build-clangcl-old/sub', 'build-clangcl-old', 'build-clangcl-deep/a/b', 'build-clangcl-deep/a', 'build-clangcl-deep')
             $rules = @(Get-ReclaimRules -UserScopeOnly -BuildTreeRoot @($d) | Where-Object { $_.What -eq 'stale build tree' })
             Assert-Equal 'build-clangcl-old' ((@(Get-ReclaimPlan -Rules $rules) | ForEach-Object { Split-Path -Leaf $_.Path }) -join '|')
-            function Get-NewestWriteTime { param($Path) return $null }
-            Assert-Equal 0 @(Get-ReclaimPlan -Rules $rules).Count
+            function Get-ReclaimTreeFacts { param($Path, $YoungerThan) $facts = [AntTreeFacts]::new(); $facts.Unreadable = 'denied'; $facts }
+            $unreadable = @(Get-ReclaimPlan -Rules $rules)
+            Assert-Equal 'False False' ($unreadable.Eligible -join ' ')
+            Assert-Match '^part of it cannot be read' $unreadable[0].Reason
         }
     }
 
@@ -156,16 +160,10 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
     }
 }
 
-# Dates every item under Path nine days back, so a tree aged by its newest file is old.
-function Set-TreeAged {
-    param([string]$Path)
-    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force) + @(Get-Item -LiteralPath $Path -Force)) { $item.LastWriteTime = (Get-Date).AddDays(-9) }
-}
-
-# A clone of a bare origin with one pushed commit, in Root/Name.
+# A clone of a bare origin with one pushed commit, in Root/Name; the origin beside it, or in OriginRoot.
 function New-PushedClone {
-    param([string]$Root, [string]$Name)
-    $origin = New-TestGitRepository -Path (Join-Path $Root "$Name-origin.git") -Bare
+    param([string]$Root, [string]$Name, [string]$OriginRoot = $Root)
+    $origin = New-TestGitRepository -Path (Join-Path $OriginRoot "$Name-origin.git") -Bare
     $clone = New-TestGitRepository -Path (Join-Path $Root $Name) -CloneFrom $origin
     Add-TestGitCommit -Path $clone -Files @{ f = 'x' }
     $null = Invoke-TestGitCommand -Path $clone -ArgumentList @('push', '-q', 'origin', 'HEAD')
@@ -176,7 +174,6 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
     It 'adds one guarded rule per scratch root, aged by the newest file' {
         $rules = @(Get-ReclaimRules -UserScopeOnly -ScratchRoot @('C:\scratch') -ScratchAgeDays 5 | Where-Object { $_.What -eq 'agent scratch' })
         Assert-AgedRule $rules 'C:\scratch|*|Directory|5'
-        Assert-True $rules[0].GitGuard 'scratch must pass the git guard'
     }
 
     It 'refuses a scratch root that is a checkout or a protected root' {
@@ -200,6 +197,9 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
             Assert-Match '^a worktree outside the folder' (Get-UnfinishedScratchReason -Path $clone)
             & git -C $clone worktree remove (Join-Path $d 'outside')
             Assert-Equal '' (Get-UnfinishedScratchReason -Path $clone)
+            $script:wslUse = 'a container mounts it'
+            Assert-Equal $script:wslUse (Get-UnfinishedScratchReason -Path $clone)
+            $script:wslUse = ''
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'broken')
             Set-Content -LiteralPath (Join-Path $d 'broken/.git') -Value 'gitdir: nowhere'
             Assert-Match '^git cannot read' (Get-UnfinishedScratchReason -Path (Join-Path $d 'broken'))
@@ -227,10 +227,10 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
             New-UserScopeSandbox $d
             $scratch = Join-Path $d 'scratch'
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'plain/sub'), (Join-Path $scratch 'fresh'), (Join-Path $scratch 'dirty'), (Join-Path $scratch 'done')
-            $null = New-PushedClone (Join-Path $scratch 'done') 'clone'
-            $dirty = New-PushedClone (Join-Path $scratch 'dirty') 'clone'
+            $null = New-PushedClone (Join-Path $scratch 'done') 'clone' (Join-Path $d 'origins/done')
+            $dirty = New-PushedClone (Join-Path $scratch 'dirty') 'clone' (Join-Path $d 'origins/dirty')
             Set-Content -LiteralPath (Join-Path $dirty 'work') -Value x
-            foreach ($name in 'plain', 'dirty', 'done') { Set-TreeAged (Join-Path $scratch $name) }
+            foreach ($name in 'plain', 'dirty', 'done') { Set-TestTreeAge -Path (Join-Path $scratch $name) -Days 9 }
             $run = Invoke-UserScopeRun $d @('-ScratchRoot', $scratch, '-Apply')
             Assert-Equal 0 $run.Exit $run.Out
             Assert-False (Test-Path -LiteralPath (Join-Path $scratch 'plain')) 'idle scratch without git stayed'

@@ -1,0 +1,194 @@
+[
+ {
+  "id": "host.agent-work-walk-stops-at-links",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "(entry.Attributes & FileAttributes.ReparsePoint) == 0\n",
+  "replace": "true\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "the walk would read, and judge a tree by, what lies behind a link"
+ },
+ {
+  "id": "host.agent-work-missing-tree-is-unreadable",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "{ facts.Unreadable = e.Message; }",
+  "replace": "{ }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a tree that cannot be read is not an empty one"
+ },
+ {
+  "id": "host.agent-work-system-drive-only",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "    if (($IsWindows -or $env:SystemDrive) -and [IO.Path]::GetPathRoot($full).TrimEnd('\\') -ine $env:SystemDrive)",
+  "replace": "    if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "no other disk or share is ever touched"
+ },
+ {
+  "id": "host.agent-work-no-link-on-the-way",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return \"$dir is a link\" }",
+  "replace": "        ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a linked folder lies somewhere else, on another disk perhaps"
+ },
+ {
+  "id": "host.agent-work-steps-out-of-agents",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " -replace '[\\\\/]_agents([\\\\/].*)?$', ''",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a session in an agent worktree would look for checkouts in its own folder only"
+ },
+ {
+  "id": "host.agent-work-hub-logs-only",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "-notmatch '[/:]Kataglyphis/ANTfrastructure(\\.git)?$') { continue }",
+  "replace": "-notmatch 'x{99}') { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "another project may keep data in its logs folder"
+ },
+ {
+  "id": "host.agent-work-ignored-logs-only",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "        if ($LASTEXITCODE -eq 0 -and -not (Get-ReclaimDiskRefusal -Path $logs)) { $logs }",
+  "replace": "        if (-not (Get-ReclaimDiskRefusal -Path $logs)) { $logs }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a logs folder git tracks or reports is no scratch"
+ },
+ {
+  "id": "host.agent-work-evidence-of-a-branch",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "-Arguments ($words + $branches)",
+  "replace": "-Arguments $words",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "an open pull request names its proof on its own branch"
+ },
+ {
+  "id": "host.agent-work-no-repository-no-answer",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { return $null }\n    try {",
+  "replace": "    try {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "no answer about the documents is not the answer that nothing is named"
+ },
+ {
+  "id": "host.agent-work-unlisted-sessions-keep",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "    } catch { return $null }\n    return $live",
+  "replace": "    } catch { }\n    return $live",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "without the list any scratch folder may belong to a running session"
+ },
+ {
+  "id": "host.agent-work-session-names-its-scratch",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "            foreach ($name in $scratch) { $null = $live.Names.Add($name) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "the short folder name appears only in the session's own records"
+ },
+ {
+  "id": "host.agent-work-nameless-session-keeps-newer",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "    if ((Get-Item -LiteralPath $Path -Force).CreationTime -ge $Live.UnnamedSince)",
+  "replace": "    if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a session that has not named its folder yet may own any newer one"
+ },
+ {
+  "id": "host.agent-work-session-layouts-only",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "Where-Object Name -CMatch '^(s|[0-9a-f]{16})$'",
+  "replace": "Where-Object Name -CMatch '.'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "other folders there hold tools and settings, not scratch"
+ },
+ {
+  "id": "host.agent-work-dumps-only",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "Leaf = 'wsl-crash-*.dmp'",
+  "replace": "Leaf = '*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "only crash dumps are known to be useless after a day"
+ },
+ {
+  "id": "host.agent-work-bare-repository-seen",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " || (name == \"HEAD\" && IsBare(folder))",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a bare repository can hold the only copy of a branch"
+ },
+ {
+  "id": "host.agent-work-unread-files-no-answer",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "$LASTEXITCODE -gt 1 -or $complaint.Count",
+  "replace": "$LASTEXITCODE -gt 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "git grep answers \"none\" with exit code 1 when it could not read a file"
+ },
+ {
+  "id": "host.agent-work-no-lazy-fetch",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "GIT_NO_LAZY_FETCH = '1'; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a report would fetch thousands of files into a partial clone"
+ },
+ {
+  "id": "host.agent-work-age-before-documents",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " | Where-Object LastWriteTime -LT (Get-Date).AddDays(-$AgeDays)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "the search reads every branch, so it runs only for folders that may go"
+ },
+ {
+  "id": "host.reclaim-reading-git-keeps-the-age",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "git --no-optional-locks ",
+  "replace": "git ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
+  "why": "git status rewrites the index, so a folder that is asked about every day never grows old"
+ },
+ {
+  "id": "host.agent-work-counts-the-birth",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "return written > born ? written : born;",
+  "replace": "return written;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Guard.DestructiveDeletes.Tests.ps1",
+  "why": "a folder copied today keeps its old write times"
+ },
+ {
+  "id": "host.agent-work-deep-patch-is-a-source",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "return end == \".bundle\" || Path",
+  "replace": "return end == \".bundle\" || root.Length > 0 || Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "nearly every source tree holds a patch somewhere, and would stay for ever"
+ },
+ {
+  "id": "host.agent-work-own-repository-in-the-environment",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "GIT_DIR = $null; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a git hook's GIT_DIR would answer for every folder"
+ },
+ {
+  "id": "host.agent-work-reads-git-as-utf8",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a folder name with an umlaut would not match the document that names it"
+ },
+ {
+  "id": "host.agent-work-starts-no-file-watcher",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " -c core.fsmonitor=false",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "git status runs the watcher that a repository names, which can hang or hold the folder"
+ }
+]

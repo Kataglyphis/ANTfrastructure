@@ -48,6 +48,8 @@ A consumer's `AGENTS.md` links here.
 - Reuse the hub before writing a helper. Search the repo and its submodules, extend the canonical
   implementation, and pass project values as parameters
   ([adoption](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality)).
+- Free disk space yourself, only with the hub's
+  [one command per host](docs/automatic-reclaim.md): first its report, then the run. Any other delete or prune is the owner's.
 - Search with `rg`, not `grep -r` or `findstr`. Add `-uu` for ignored trees and binaries. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
 - Run PowerShell in `pwsh` 7, never Windows PowerShell 5.1; run Bash scripts on Windows in Git Bash.
 - Upgrade dependencies through Renovate. The GitHub App opens the pull requests; a pin it proposed
@@ -256,9 +258,6 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   ([fixes](docs/windows-stevedore-and-docker.md)).
 - Build only on Windows 26300.10253 or later, with the stock runhcs shim and `TcpTimedWaitDelay` = 30 s
   ([C6](docs/windows-host-setup.md#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails)).
-- Reclaim storage only through the delegated maintenance tasks
-  ([rules](docs/windows-stevedore-and-docker.md#delegated-maintenance-invariants)) and
-  `Clear-DiskSpace.ps1` ([reclaim](docs/windows-host-setup.md#host-disk-reclaim)).
 - Never add an exception or raise a limit to silence a PowerShell lint, test or complexity finding
   ([complexity](docs/code-quality-tooling.md#windows-powershell-complexity)).
 
@@ -347,9 +346,6 @@ The commit hook, the push hook, `make preflight` and CI nightly on `develop` run
   ([ratchet](docs/code-quality-tooling.md#shellcheck-warning-ratchet-shellcheck-warnings)).
 - Reconcile Linux host drift through `linux/host-config/`, never by editing `~/.config` alone
   ([Phase B](docs/linux-host-setup.md#phase-b--container-runtime-host-config)).
-- Reclaim disk [yourself](docs/automatic-reclaim.md#an-agent-reclaims-the-space-itself) with
-  `reclaim-build-space.sh` or `prune-safe.sh`, never `nerdctl builder prune -f`
-  ([B7](docs/linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)).
 - Remove QA environments only with `cleanup-qa-venvs.py` and a reviewed list
   ([QA environments](docs/local-proof-workflows.md#unused-qa-environments)).
 - Install or upgrade the host toolchain only from the nerdctl-full bundle

@@ -1,149 +1,151 @@
-# Automatic reclaim: work clones and the Windows drive
+# Free disk space: one command per host
 
-Part of [Linux host setup § B7a](linux-host-setup.md#b7a-automatic-reclaim), which owns the
-reclaim script, its build check and the steps that free the WSL or Linux disk. This page owns
-its other steps: finished work clones, leftovers of test runs, and the Windows drive of a WSL
-host. They run inside the distro.
+Every session and every host frees disk space with the same command. It reports first, deletes only what is
+finished, and says what stayed and why.
 
-```bash
-bash linux/host-config/reclaim-build-space.sh --dry-run --work-clones --windows    # what it would remove
-bash linux/host-config/reclaim-build-space.sh --work-clones --windows --always --dry-run   # past every floor
-```
+| Host | Report | Free the space |
+|---|---|---|
+| Windows, with its WSL | `pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1` | the same with `-Apply` |
+| Linux, or inside WSL | `bash linux/host-config/reclaim-build-space.sh --agent --dry-run` | the same without `--dry-run` |
 
-`--dry-run` reads only. It deletes nothing, writes no transcript, and asks
-`Clear-DiskSpace.ps1` for its report instead of `-Apply`.
+Run it from a hub checkout; a consumer has one in `third_party/ANTfrastructure`. Neither needs elevation, and either
+one covers both sides of a Windows host.
+
+1. Run the report and read what would go.
+2. Run it again to free the space. Exit code 0 means every disk has its floor. `RESULT` names the free room
+   before and after, and the lines above it what went and what stayed.
+3. Still short? Ask the owner. Any other delete, prune, image or volume removal is the owner's too, and so is an
+   option that lowers an age. Never hand the owner delete commands to paste.
+
+A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a new host](#on-a-new-host)). On Windows,
+`NOT DONE` names a part that did not finish.
+
+## What goes, and what always stays
+
+| What | Goes when | Side |
+|---|---|---|
+| Work clones in `~/.cache` | merged and unwritten for 3 days ([rules](#work-clones)) | Linux |
+| Stopped containers | ended 24 hours ago ([rules](#stopped-containers)) | Linux |
+| Checkouts of an image acceptance | unwritten for 24 hours; the receipt stays | Linux |
+| Build trees in a `*-build` volume | unwritten for 3 days | Linux |
+| Agent folders in a hub checkout's ignored `logs` | unwritten for 14 days ([rules](#old-agent-logs)) | both |
+| Agent folders in `_agents` beside the checkouts | unwritten for 7 days, git work finished | Windows |
+| Scratch folders of ended Claude sessions in temp | unwritten for 7 days, git work finished | Windows |
+| WSL crash dumps in temp | one day old | Windows |
+| Other temp files | unwritten for 7 days | Windows |
+| Images, build layers and cache exports | only below a disk's floor, through the [existing ladder](linux-host-setup.md#b7a-automatic-reclaim) | Linux |
+| wslc and Stevedore storage | as their own [maintenance](linux-containers-on-windows.md) [tasks](windows-stevedore-and-docker.md) decide | Windows |
+
+Git work is finished when every checkout in the folder, submodules included, is clean, has no stash and no commit that
+is on no remote, and has no linked worktree outside the folder. A folder that was copied or unpacked counts as written
+on that day, whatever its files say.
+
+These always stay: compile caches and named volumes, whatever a running session, program or container uses,
+unfinished git work, a bare repository, a git bundle, a patch on top of an agent folder, a folder with a link in it, and
+anything the script cannot read. When git fails, the folder stays; on Linux a git call that hangs fails after 10
+minutes. Neither command touches a network drive, a share, or a second or removable disk, not even through a link or a
+mount. To keep one container, start it with `--label kataglyphis.keep=why`.
+
+## On a new host
+
+The checks name each missing part: `Test-HostSetup.ps1` on Windows, `verify-host-config.sh --reclaim` on Linux.
+
+1. The daily run. On Linux the first command writes the units, and the second starts their timers:
+
+   ```bash
+   bash linux/host-config/apply-host-config.sh --reclaim-only
+   systemctl --user daemon-reload && systemctl --user enable --now reclaim-build-space.timer reclaim-rust-trees.timer
+   ```
+
+   On Windows, `Install-Wslc.ps1` installs the task. A host without wslc runs
+   `pwsh -File windows/scripts/host/Install-DiskSpaceTask.ps1`, which needs no elevation. `-ReportOnly` shows what it
+   would do and `-Unregister` takes it off. The task handles only files, from a copy that the installer refreshes.
+
+2. The permission for agents. Claude Code's auto mode denies every prune by default, and an agent never writes this
+   setting itself. The owner adds one string to `autoMode.allow` in `~/.claude/settings.json`, after `"$defaults"`:
+
+   ```text
+   Freeing local disk space with the ANTfrastructure repository's two tracked commands is owner-authorized without asking each time: bash linux/host-config/reclaim-build-space.sh --agent on Linux or in WSL, and pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1 -Apply on Windows, which also starts the wslc pass, the recurring Stevedore ladder (Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly) and the Linux command. Both stop beside a running build and keep compile caches, named volumes, running containers, unfinished work and receipts. This allows no other option of these scripts and no other delete, prune, rmi, container or volume removal.
+   ```
+
+   Leave the deny rules and any delete hook as they are.
+
+## The disks it watches
+
+The Linux command measures the disk that holds the build cache, the image store in `~/.local/share/containerd` when
+[that is a disk of its own](wsl-image-disk.md), and the Windows drive. A disk below its floor gets the cache steps:
+
+| Disk | Floor | Option |
+|---|---|---|
+| Main disk | 300 GB, at most 30 % of its size | `--min-free-gb` |
+| Image store | 20 % of its size, at most 300 GB | `--image-store-min-free-gb` |
+| Windows drive | 100 GB | `--windows-min-free-gb` |
+
+With a store of its own, the image steps follow that disk and all others the main one. Exit code 3 means a disk is
+still short. `disk-hogs.sh` then shows what fills the distro, and [windows-disk-usage.md](windows-disk-usage.md) what
+fills the drive.
+
+## Beside running work
+
+A build, push or pull stops the whole Linux run. A running container, or the `nerdctl run` that belongs to one, stops
+only the floor-driven steps; whatever its arguments or mounts name is in use. A sign the check does not know counts as
+a build. A dry run reports even then, and says that a real run would touch nothing. A second run beside the first does
+nothing either, and still names a short disk.
+
+Without nerdctl, docker or podman names the mounts. Without any engine the folder steps run as long as no container
+process does, and the image, volume and container steps are skipped.
+
+On Windows a running `docker.exe`, `nerdctl.exe` or `buildctl.exe` stops the file part, and the report says so. A
+folder is renamed before it is deleted. Windows refuses that while a file inside is open, so a folder in use stays whole.
+Windows does not see a program in WSL that works in a folder, nor a Linux container that mounts it. So the script asks
+each running distribution first, and keeps agent folders and session scratch while any wslc container runs.
 
 ## Work clones
 
-`work_clones` runs with `--work-clones`, at any free space. A work clone is a git
-clone an agent made for one task, such as `~/.cache/<wave>/<clone>`. The
-candidates are the folders directly inside each `--clone-root=DIR` (repeatable).
-Without one, each folder in `~/.cache` is a root. A clone goes only when all of
+A work clone is a git clone an agent made for one task, such as `~/.cache/<wave>/<clone>`. The candidates are the
+folders directly inside each `--clone-root=DIR`, or inside each folder of `~/.cache`. A clone goes only when all of
 these hold:
 
 - its branch is merged into origin's default branch, or deleted on origin;
-- nothing is uncommitted, untracked, stashed or unpushed, in submodules too;
+- its git work is finished, and the clone is no link and on the disk of the home folder;
 - nothing in it was written for 3 days (`--clone-age-days`), by its newest file;
-- no process has its working directory or an open file inside it;
-- no running container mounts it, or a folder that holds it.
+- no process works in it, and no running container mounts it.
 
-Origin is asked with `git ls-remote`. When the default branch's tip is not in
-the clone, the fetch goes into a temporary object store, so the clone's refs,
-objects and `FETCH_HEAD` stay as they were. Both stop after
-`--clone-fetch-timeout` seconds (60), never prompt, and a failure keeps the
-clone. The volumes `<name>-sccache` and `<name>-build`, named as
-`run-in-ci-image.sh` names them from the clone's folder, go with it. Another
-checkout whose folder maps to the same name, or a running container that
-mounts one, keeps them. `~/GitHub` is never touched: not as a root, and not
-through a symlink. An origin that wants a password or an unlocked key cannot
-answer, so its clones stay. A linked worktree is left to `git worktree`. Each kept clone
-is logged with its reason, each removed one with its size and why.
+Origin is asked with `git ls-remote`, and a missing tip is fetched into a temporary object store, so the clone stays
+as it was. Both stop after `--clone-fetch-timeout` seconds (60), never prompt, and a failure keeps the clone. The
+volumes `<name>-sccache` and `<name>-build` of `run-in-ci-image.sh` go with it, unless another checkout or a running
+container uses them. `~/GitHub` is never touched, and a linked worktree is left to `git worktree`.
 
-## Leftovers
+## Stopped containers
 
-`leftovers` runs with `--leftovers`, at any free space. It removes what a test run leaves behind:
+- A container that ended, or never started, goes after 24 hours (`--leftover-age-hours`). All volumes stay.
+- After a WSL restart nerdctl no longer knows when a container ended. It then stays for 72 hours after the last thing
+  it wrote.
+- A compose service, a restart policy or the label `kataglyphis.keep` keeps it.
 
-- a container that ended, or was created and never started, more than 24 hours ago (`--leftover-age-hours`).
-  A compose service and a container with a restart policy stay, and so do all volumes.
-- the `consumers` checkouts of an image acceptance, once nothing in them was written for that time and
-  nothing uses them. The receipt and the logs stay. The runs are in this checkout's `logs/image-acceptance`,
-  or in each `--acceptance-root=DIR`.
+## Old agent logs
 
-The daily timer does not pass `--leftovers`, because a stopped container may still be wanted for reading.
+A session leaves clones, test packages and logs in the hub checkout's git-ignored `logs` folder. A folder there goes
+when nothing in it was written for 14 days, its git work is finished, it holds no link, bundle or patch, nothing works in
+it, and no Markdown file or page in `docs` names it, on any branch. So a backlog row keeps its proof by naming the folder.
+That does not hold for a folder in `_agents`. Loose files stay: they are receipts and settings. So does everything beside a checkout that git cannot search in full, such
+as a partial clone.
 
-## An agent reclaims the space itself
+## On Windows
 
-The owner does not want delete commands to copy and paste. An agent that needs space does this:
+`Clear-DiskSpace.ps1 -UserScopeOnly -AgentWork` does the file part. It finds the checkouts around its own one, in
+`GitHub` on the system drive and in the profile's `GitHub` folder; `-FamilyFolder` replaces that. A session counts as
+running while the process in its record under `~/.claude/sessions` lives. When that list cannot be read, all scratch
+stays.
 
-1. Preview, and read every line that says `would remove`:
-
-   ```bash
-   bash linux/host-config/reclaim-build-space.sh --leftovers --dry-run
-   ```
-
-2. Run the same command without `--dry-run`. Below the floor of 300 GB (`--min-free-gb=N`) the steps of
-   [§ B7a](linux-host-setup.md#b7a-automatic-reclaim) run too, and they remove images and build layers.
-3. Report what went and what is free now, on the Windows drive as well: `df -h / /mnt/c`.
-
-A shorter `--leftover-age-hours` needs the owner's word: it can reach the containers of another session.
-Any other prune, image, container or volume removal is a question to the owner first.
-
-From Windows, start it with `wsl.exe -d <distro> --cd <checkout> --exec bash ...`. A rootless nerdctl needs
-`~/.local/bin` on `PATH`.
-
-### Allow it on a new host
-
-Claude Code's auto mode denies every prune by default. The permission belongs in the owner's user settings
-(`~/.claude/settings.json`), not in this repository, so each host needs it once. Keep `$defaults` in
-`autoMode.allow` and add one entry that names this script and nothing else:
-
-```text
-Reclaiming local build storage through the ANTfrastructure repository's tracked script
-linux/host-config/reclaim-build-space.sh (all its options, --leftovers included) is owner-authorized without
-asking each time: it stops beside a running build and keeps compile caches, running containers, services and
-receipts. This allows no other prune, rmi, container or volume removal.
-```
-
-Write it as one JSON string. Leave the deny rules and any delete hook as they are. The stores of the Windows
-engines have [their own entry](windows-stevedore-and-docker.md#one-time-setup-on-each-host).
+From WSL, `--windows` runs the same script when the drive is below its floor, and `--agent` runs it at any free room.
+Below the floor it also removes, through `docker.exe`, unused Windows images and build cache. On a host with
+Stevedore it leaves those to the delegated tasks. `--windows-build-root=DIR` adds the build trees of a Windows
+checkout. The lines also go to `reclaim-windows-space-<time>.log` in the profile's `claude-logs`. The run never compacts
+the WSL disk and never stops WSL.
 
 ## Rust build trees on a short drive
 
-While the Windows drive is below its floor (`--windows-min-free-gb`, 100), a cargo target folder in a
-build volume goes once nothing in it was written for 6 hours (`--rust-tree-age-hours`), not 3 days.
-A picture or a log in its top two levels keeps it. So does a container that mounts the volume, and a
-running build skips the run: one long build can still fill the drive.
-
-The daily run does this with `--windows`. `reclaim-rust-trees.timer` does only this, each hour, with
-`--rust-trees-only`. Enable it like the daily timer.
-
-## The Windows drive
-
-The Windows step runs with `--windows`, after the WSL steps. It has its own floor,
-drive and build check, so a Linux container does not stop it:
-
-- It acts only when the drive (`--windows-drive`, default `/mnt/c`) has less
-  than `--windows-min-free-gb` free (100). No drive there means no WSL host, and
-  the step is skipped.
-- It never runs beside a Windows build. A `docker.exe`, `nerdctl.exe`,
-  `buildctl.exe` or `buildkitd.exe` process, or any running Windows container
-  such as the C++ consumers' persistent build container, skips it. So does a
-  `tasklist.exe` that cannot answer.
-- It never compacts the WSL disk and never stops WSL: `Compact-WslDisk.ps1` and
-  `wsl --shutdown` end every session in the distro.
-
-Then it works cheapest to rebuild first, and measures the drive again after each:
-
-1. `Clear-DiskSpace.ps1 -UserScopeOnly`, through `pwsh.exe`: user temp older than
-   7 days, and the build trees (`build-clangcl-*`, or each
-   `--windows-build-leaf=PATTERN`) of every `--windows-build-root=DIR`, a Windows
-   checkout given by its WSL path. A build tree goes when nothing in it was
-   written for `--build-tree-age-days`. Each `--windows-scratch-root=DIR` adds
-   finished agent scratch
-   ([windows-disk-usage.md § Procedure](windows-disk-usage.md#procedure), step 5).
-   It needs no elevation.
-2. When `docker.exe` is installed and its engine runs Windows containers:
-   dangling images and build cache (`docker.exe image prune -f`,
-   `docker.exe builder prune -f`).
-3. Then images that no container uses (`docker.exe image prune -a -f`). The
-   persistent build container keeps its image.
-
-A systemd unit's `PATH` holds no Windows folders, so the step looks for the tools
-where Windows installs them. Without `docker.exe` or a Windows engine it logs that
-and skips the images. Its log lines also go to a transcript,
-`reclaim-windows-space-<time>.log`, in `--windows-log-dir`. By default that is the
-`claude-logs` folder in the Windows profile, where the owner reads script output.
-
-## Exit codes and defaults
-
-Exit code 3 also means the Windows drive is still below its floor after every
-Windows step. `disk-hogs.sh` finds what is left in the distro, and
-[`windows-disk-usage.md`](windows-disk-usage.md) finds it on Windows.
-
-The timer passes `--work-clones --windows`. To change a default, edit `ExecStart`
-in `linux/host-config/reclaim-build-space.service` and install it again, as
-[§ B7a](linux-host-setup.md#b7a-automatic-reclaim) shows. A Windows checkout's
-build trees need its root, for example
-`--windows-build-root=/mnt/c/Users/<user>/GitHub/<checkout>`. On a new host, run
-the dry run above once before you enable the timer. The chain preflight passes
-neither flag.
+While the Windows drive is below its floor, a cargo target folder in a build volume goes once nothing in it was
+written for 6 hours (`--rust-tree-age-hours`). A picture or a log in its top two levels keeps it.
+`reclaim-rust-trees.timer` does only this, each hour, with `--rust-trees-only`.

@@ -8,6 +8,7 @@
 Describe 'WindowsWslc.Maintenance' {
   BeforeAll {
     Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsWslc.Maintenance.psm1') -Force
+    Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsHostMaintenance.DiskTask.psm1') -Force
     $script:root = New-TestDir -Prefix 'wslc-maint-'
     $script:now = [DateTimeOffset]::Parse('2026-12-14T12:00:00+01:00')
     $script:bin = [IO.Directory]::CreateDirectory((Join-Path $script:root 'bin')).FullName
@@ -176,11 +177,19 @@ exit 0
 
   It 'copies the payload in the repo layout the task''s arguments point at' {
     $payload = Join-Path $script:root 'payload'
-    $copied = @(Copy-WslcMaintenancePayload -RepoRoot (Get-RepoRoot) -PayloadRoot $payload)
-    $copied.Count | Should -Be 5
+    $copied = @(Copy-HostTaskPayload -PayloadRoot $payload -Payload (Get-WslcMaintenancePayload))
+    $copied.Count | Should -Be 6
     $entry = Join-Path $payload 'host' 'Invoke-WslcMaintenance.ps1'
     Test-Path -LiteralPath $entry -PathType Leaf | Should -BeTrue
     Get-WslcMaintenanceTaskArgument -PayloadRoot $payload | Should -BeLike "*-File `"$entry`" -Apply -LogDir*"
+  }
+
+  It 'loads from its copy alone, or the nightly task ends before it can write a log' {
+    $payload = Join-Path $script:root 'alone'
+    $null = Copy-HostTaskPayload -PayloadRoot $payload -Payload (Get-WslcMaintenancePayload)
+    $load = "`$ErrorActionPreference = 'Stop'; Import-Module '$(Join-Path $payload 'modules' 'WindowsWslc.Maintenance.psm1')'"
+    $said = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command $load 2>&1)
+    $LASTEXITCODE | Should -Be 0 -Because ($said -join ' ')
   }
 
   It 'marks a disk sparse only when no container runs, and stops the session first' {

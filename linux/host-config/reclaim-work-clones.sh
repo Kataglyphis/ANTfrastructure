@@ -8,6 +8,7 @@ WORK_CLONES=0
 CLONE_ROOTS=()
 CLONE_AGE_DAYS=3
 CLONE_FETCH_TIMEOUT=60
+LOCAL_GIT_SECONDS=600
 
 # 0 when it took the argument; the caller checks the values afterwards.
 clone_parse_arg() {
@@ -40,6 +41,12 @@ clone_roots() {
   return 0
 }
 
+# 0 when the folder itself, not a link to it, lies on the disk of the home folder: no share and no other disk is ever touched.
+on_home_disk() {
+  if [ -L "${1%/}" ]; then return 1; fi
+  if [ "$(stat -c %d "$1/.")" != "$(stat -c %d "${HOME}/.")" ]; then return 1; fi
+}
+
 # 0 when the path is ~/GitHub or inside it, symlinks resolved: the owner's own checkouts.
 clone_is_protected() {
   path_under_roots keep "$(realpath -m -- "$1")" "$(realpath -m -- "${HOME}/GitHub")"
@@ -54,9 +61,11 @@ clone_volume_slug() {
   printf '%s' "${slug:-repo}"
 }
 
-# Every cwd and open file of every process this user can read, one path per line; a process that ends mid-scan is no error.
+# Every cwd, open file, program and absolute path in the arguments of every process this user can read, one per line; a process that ends mid-scan is no error.
 open_paths() {
-  find /proc/[0-9]*/cwd /proc/[0-9]*/fd -maxdepth 1 -type l -printf '%l\n' 2>/dev/null || true
+  find /proc/[0-9]*/cwd /proc/[0-9]*/exe /proc/[0-9]*/fd -maxdepth 1 -type l -printf '%l\n' 2>/dev/null || true
+  # An interpreter closes the script it runs, so only its arguments still name it.
+  cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0=' '\n\n' | grep -a -e '^/' || true
 }
 
 # 0 when a listed path is the clone or lies inside it.
@@ -85,12 +94,38 @@ clone_local_work() {
   if [ -n "${changes}" ]; then printf 'uncommitted changes'; return 0; fi
   if git -C "$1" rev-parse -q --verify refs/stash >/dev/null 2>&1; then printf 'a stash'; return 0; fi
   ahead="$(git -C "$1" rev-list --count HEAD --branches --not --remotes 2>/dev/null)" || ahead="unknown"
-  if [ "${ahead}" != 0 ]; then printf '%s unpushed commit(s)' "${ahead}"; return 0; fi
-  # shellcheck disable=SC2016 # expanded by git submodule foreach, inside each submodule
-  ahead="$(git -C "$1" submodule --quiet foreach --recursive \
-    'git rev-list --count HEAD --not --remotes' 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')" || ahead="unknown"
-  if [ "${ahead}" != 0 ]; then printf '%s unpushed submodule commit(s)' "${ahead}"; fi
+  if [ "${ahead}" != 0 ]; then printf '%s unpushed commit(s)' "${ahead}"; fi
   return 0
+}
+
+# git_trees_in <folder>: every checkout in it, itself and submodules included, and every bare repository, whose branches may exist nowhere else.
+git_trees_in() {
+  local head
+  find "$1" -name .git -prune -printf '%h\n' 2>/dev/null
+  while IFS= read -r head; do
+    if [ -d "${head}/objects" ]; then printf '%s\n' "${head}"; fi
+  done < <(find "$1" -name .git -prune -o -type f -name HEAD -printf '%h\n' 2>/dev/null)
+}
+
+# Prints why one git tree inside the folder still holds work, or nothing: local work, or a worktree on either side of the folder's edge.
+nested_repo_reason() {
+  local repo="$1" folder="$2" work trees tree
+  work="$(clone_local_work "${repo}")"
+  if [ -n "${work}" ]; then printf '%s in %s' "${work}" "${repo}"; return 0; fi
+  trees="$(git -C "${repo}" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')" || trees=""
+  if [ -z "${trees}" ]; then printf 'git cannot read %s' "${repo}"; return 0; fi
+  while IFS= read -r tree; do
+    if ! path_under_roots keep "${tree}" "${folder}"; then printf 'a worktree outside the folder: %s' "${tree}"; return 0; fi
+  done <<< "${trees}"
+}
+
+# Prints the first reason a git tree in the folder gives to keep it, or nothing.
+git_work_in() {
+  local repo why
+  while IFS= read -r repo; do
+    why="$(nested_repo_reason "${repo}" "$1")"
+    if [ -n "${why}" ]; then printf '%s' "${why}"; return 0; fi
+  done < <(git_trees_in "$1")
 }
 
 # The origin branch this checkout's branch pushes to; empty when HEAD is detached.
@@ -101,9 +136,12 @@ clone_origin_branch() {
   case "${upstream}" in origin/?*) printf '%s' "${upstream#origin/}" ;; *) printf '%s' "${branch}" ;; esac
 }
 
+# Every local git call ends: one that hangs fails, and a failed answer keeps the folder. No repository may start its own file watcher.
+git() { timeout "${LOCAL_GIT_SECONDS}" "$(type -P git)" -c core.fsmonitor=false "$@"; }
+
 # Runs git against origin without a prompt or a hang: either counts as a failed fetch.
 origin_git() {
-  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes' timeout "${CLONE_FETCH_TIMEOUT}" git "$@"
+  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes' LOCAL_GIT_SECONDS="${CLONE_FETCH_TIMEOUT}" git "$@"
 }
 
 # 0 when HEAD is in <tip>, 2 when the fetch fails; a missing tip goes into a throwaway object store, so the clone's refs, packs and FETCH_HEAD stay as they were.
@@ -148,17 +186,30 @@ clone_done_on_origin() {
   return 1
 }
 
+# written_since <dir> <age>: prints a sign when something in it was written since, or a folder was put there since: cp -a and tar keep old write times. So does a part that cannot be read, since it may hide a fresh file.
+written_since() { find "$1" \( -newermt "$2 ago" -o -type d -newerct "$2 ago" \) -print -quit 2>/dev/null || printf 'unreadable'; }
+
+# Sets MOUNTS and OPEN_PATHS for folder_user; mounts that cannot be read keep <what>.
+load_users() {
+  load_mounts "$1" || return 1
+  OPEN_PATHS="$(open_paths)"
+}
+
+# Prints who uses the folder now, or nothing; the step has called load_users.
+folder_user() {
+  if clone_path_in_use "$1" "${OPEN_PATHS}"; then printf 'a process works in it'; return 0; fi
+  if clone_mounted "$1" "${MOUNTS}"; then printf 'a running container mounts it'; fi
+  return 0
+}
+
 # Prints why the clone stays, or nothing; the cheap local checks run before origin is asked.
 clone_keep_reason() {
-  local clone="$1" fresh work
+  local clone="$1" work
   # Age first: every later check reads only, so none of them can make the clone look fresh.
-  fresh="$(find "${clone}" -newermt "${CLONE_AGE_DAYS} days ago" -print -quit 2>/dev/null)" || fresh="unreadable"
-  if [ -n "${fresh}" ]; then printf 'written within %s days' "${CLONE_AGE_DAYS}"; return 0; fi
-  work="$(clone_local_work "${clone}")"
+  if [ -n "$(written_since "${clone}" "${CLONE_AGE_DAYS} days")" ]; then printf 'written within %s days' "${CLONE_AGE_DAYS}"; return 0; fi
+  work="$(git_work_in "${clone}")"
   if [ -n "${work}" ]; then printf '%s' "${work}"; return 0; fi
-  if clone_path_in_use "${clone}" "${OPEN_PATHS}"; then printf 'a process works in it'; return 0; fi
-  if clone_mounted "${clone}" "${MOUNTS}"; then printf 'a running container mounts it'; fi
-  return 0
+  folder_user "${clone}"
 }
 
 # Another folder whose name maps to the same volume prefix, so the volumes are not this clone's alone.
@@ -204,16 +255,16 @@ reclaim_one_clone() {
 reclaim_work_clones() {
   local root clone why
   [ "${WORK_CLONES}" = 1 ] || return 0
-  load_mounts "every work clone" || return 0
-  OPEN_PATHS="$(open_paths)"
+  load_users "every work clone" || return 0
   while IFS= read -r root; do
     [ -d "${root}" ] || continue
     if clone_is_protected "${root}"; then say "never touching ${root}: it is ~/GitHub or inside it"; continue; fi
+    if ! on_home_disk "${root}"; then say "never touching ${root}: it is a link or on another disk"; continue; fi
     for clone in "${root}"/*/; do
       # A linked worktree's .git is a file; its owner removes it with git worktree.
       [ -d "${clone}.git" ] && [ -O "${clone}" ] || continue
+      if ! on_home_disk "${clone}"; then say "never touching ${clone%/}: it is a link or on another disk"; continue; fi
       clone="$(realpath -- "${clone}")"
-      if clone_is_protected "${clone}"; then say "never touching ${clone}: it resolves into ~/GitHub"; continue; fi
       why="$(clone_keep_reason "${clone}")"
       [ -z "${why}" ] || { say "keeping work clone ${clone}: ${why}"; continue; }
       if why="$(clone_done_on_origin "${clone}")"; then reclaim_one_clone "${clone}" "${why}"

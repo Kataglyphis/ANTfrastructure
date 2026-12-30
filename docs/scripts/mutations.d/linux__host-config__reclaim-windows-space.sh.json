@@ -2,8 +2,8 @@
  {
   "id": "host.reclaim-windows-floor-met-touches-nothing",
   "target": "linux/host-config/reclaim-windows-space.sh",
-  "find": "  if drive_has_floor \"${WINDOWS_DRIVE}\" \"${WINDOWS_MIN_FREE_GB}\"; then\n    say",
-  "replace": "  if false; then\n    say",
+  "find": "  if [ \"${AGENT}\" = 0 ] && drive_has_floor \"${WINDOWS_DRIVE}\" \"${WINDOWS_MIN_FREE_GB}\"; then",
+  "replace": "  if false; then",
   "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
   "why": "above the floor every Windows step costs a cold cache for no reason"
  },
@@ -94,5 +94,29 @@
   "replace": "  if [ \"${WINDOWS_SHORT}\" = 1 ]; then printf 0;",
   "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
   "why": "a timer that cannot reach the Windows floor must show as failed"
+ },
+ {
+  "id": "host.reclaim-windows-agent-work-any-space",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "[ \"${AGENT}\" = 0 ] && drive_has_floor",
+  "replace": "drive_has_floor",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "finished agent work waits for no full disk"
+ },
+ {
+  "id": "host.reclaim-windows-agent-work-asked-for",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  [ \"${AGENT}\" = 0 ] || args+=(-AgentWork)",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "one call covers both sides of the host"
+ },
+ {
+  "id": "host.reclaim-windows-leaves-stevedore-alone",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if grep -q -i -e '^\"buildkitd\\.exe\"' <<< \"${WINDOWS_TASKS}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "the images and cache of Stevedore go only through its own ladder"
  }
 ]

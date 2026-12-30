@@ -54,5 +54,53 @@
   "replace": "Current    = [bool]($version)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
   "why": "a wslc below the floor lacks what the drivers are proven on"
+ },
+ {
+  "id": "host.wsl-help-text-is-no-distro",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "    if ($LASTEXITCODE) { return }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "on a host without WSL its wsl.exe explains the installation"
+ },
+ {
+  "id": "host.wsl-use-running-names-only",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "Get-WslDistroName -Running | Where-Object { $_ -in $known }",
+  "replace": "Get-WslDistroName -Running",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "wsl.exe says in a sentence that no distribution runs"
+ },
+ {
+  "id": "host.wsl-use-unknown-keeps",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "        if ($LASTEXITCODE -or -not $dir) { return \"WSL cannot say what $distro uses\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "an unknown user keeps the folder"
+ },
+ {
+  "id": "host.wsl-use-mount-around",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "            if ($inside -or $around) {",
+  "replace": "            if ($inside) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a container that mounts the parent folder uses this one too"
+ },
+ {
+  "id": "host.wsl-use-wslc-container",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "        if ($containers.Count) {",
+  "replace": "        if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a wslc container runs in a virtual machine that shows no mounts"
+ },
+ {
+  "id": "host.wsl-use-wslc-unknown-keeps",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "        if ($LASTEXITCODE) { return 'wslc cannot say which containers run' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "an unknown container keeps the folder"
  }
 ]

@@ -23,6 +23,32 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The nightly wslc task finds its modules again
+
+- `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The
+  task ended with code 1 before it could write a log. Run `Install-WslcMaintenance.ps1` once more on a host that has the task.
+- `Repair-WslDisk.ps1` shows WSL's words with `Write-Host`, so a transcript keeps them.
+
+## 2026-12-30 — One command per host frees disk space
+
+- `Free-BuildDiskSpace.ps1` on Windows and `reclaim-build-space.sh --agent` on Linux report first and need no elevation.
+  Each ends with the free room of every disk before and after ([docs](docs/automatic-reclaim.md)).
+- New in reach: old agent folders in a hub checkout's `logs`, scratch of ended Claude sessions, WSL crash dumps, finished
+  folders in `_agents`, and stopped containers in the daily Linux run. The image store has a floor of its own when it lies
+  on a disk of its own.
+- Both sides check the age before git and stop at the first young file. `Clear-DiskSpace.ps1` walks each tree once and
+  prints its progress. On a real host its report took 74 seconds instead of 17 minutes.
+- The search for documents that name a log folder fetches nothing into a partial clone. A file or branch that git cannot
+  read keeps every folder; before, git's answer read as "not named".
+- An attack on fixtures found deletes that must not happen, now each a test: a disk mounted in an old folder, a clone root
+  that links to another disk, stashes and branches in submodules, a clone whose worktree lies elsewhere, a folder copied
+  today, git bundles and patches of agents, and folders that only WSL or a Linux container uses.
+- It also found runs that did nothing: a host without nerdctl, and an `_agents` folder that is a link or a checkout. A
+  second run at the same time now names a short disk, and a folder that went only in part is a failure.
+- `Install-DiskSpaceTask.ps1` installs a daily task without elevation. `Test-HostSetup.ps1` and
+  `verify-host-config.sh --reclaim` name each part a host lacks.
+- Proven on fixtures only: no real host ran a delete, and no task was installed. Open points: CON383, CON384 and CON385.
+
 ## 2026-12-30 — A Python app's GPU packages build again
 
 - NVIDIA: the builder lists the vendor libraries that GenAI's CUDA library takes from the host, `libcurand` and `libcufft`

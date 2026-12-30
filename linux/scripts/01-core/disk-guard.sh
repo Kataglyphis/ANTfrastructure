@@ -36,7 +36,7 @@ _disk_guard_host_floor() {
     _disk_guard_warn "the Windows drive below WSL has ${free}G free, under the ${floor}G floor of $2; FORCE_LOW_DISK=1 goes on"
     return 0
   fi
-  _disk_guard_warn "$2 not started: the Windows drive below WSL has ${free}G free, under its ${floor}G floor. A full drive stops WSL and damages its disk. Free space there, or accept that with FORCE_LOW_DISK=1"
+  _disk_guard_warn "$2 not started: the Windows drive below WSL has ${free}G free, under its ${floor}G floor. A full drive stops WSL and damages its disk. Free space there (docs/automatic-reclaim.md), or accept that with FORCE_LOW_DISK=1"
   return 1
 }
 

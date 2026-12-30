@@ -8,7 +8,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 reclaim_fixture_box() {
   local name
   mkdir -p "$2/host-config" "$2/scripts/01-core"
-  for name in reclaim-build-space.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-windows-space.sh reclaim-rust-trees.sh; do
+  for name in reclaim-build-space.sh reclaim-busy.sh reclaim-disks.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-agent-logs.sh reclaim-windows-space.sh \
+    reclaim-rust-trees.sh prefix-common.sh; do
     cp "$1/linux/host-config/${name}" "$2/host-config/"
   done
   for name in disk-guard.sh chain-lifecycle.sh runtime-push.sh path-helpers.sh; do
@@ -36,7 +37,11 @@ reclaim_fixture_run() {
 reclaim_fixture_init() {
   local repo work
   { read -r repo; read -r work; } < <(t_suite_init "$@")
-  mkdir -p "${work}/bin"
+  mkdir -p "${work}/bin" "${work}/home"
+  # Nobody can set a folder's change time, so an aged fixture has its write time asked instead; FAKE_CHANGED=1 asks the real one.
+  # shellcheck disable=SC2016 # the fake expands this when it runs
+  printf '#!/usr/bin/env bash\n[ -n "${FAKE_CHANGED+x}" ] || set -- "${@/#-newerct/-newermt}"\nexec /usr/bin/find "$@"\n' > "${work}/bin/find"
+  chmod +x "${work}/bin/find"
   reclaim_fixture_box "${repo}" "${work}/box"
   printf '%s\n%s\n' "${work}" "${repo}"
 }
@@ -56,6 +61,21 @@ esac
 exit 0
 EOF
   chmod +x "$1/nerdctl"
+}
+
+# reclaim_fixture_quiet [repo]: prints a fresh work dir on an idle host whose engine answers with the shared fake.
+reclaim_fixture_quiet() {
+  local work
+  work="$(reclaim_fixture_init "$@" | sed -n 1p)"
+  reclaim_fixture_nerdctl "${work}/bin"
+  reclaim_fixture_idle "${work}/bin"
+  printf '%s\n' "${work}"
+}
+
+# await_argument <pid> <word>: waits until the process shows that argument; a forked child shows the suite's own until its exec lands.
+await_argument() {
+  local _i
+  for _i in $(seq 1 50); do grep -q -z -x -e "$2" "/proc/$1/cmdline" 2>/dev/null && break; sleep 0.1; done
 }
 
 # exists <path>: yes or no, for t_assert_eq.

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.reclaim-floor-fits-a-small-disk",
+  "target": "linux/host-config/reclaim-disks.sh",
+  "find": "MIN_FREE_GB=\"$(disk_share \"${CACHE_DIR}\" 30 300)\"",
+  "replace": "MIN_FREE_GB=300",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a disk smaller than the floor would lose every cache on every run"
+ },
+ {
+  "id": "host.reclaim-sees-a-store-of-its-own",
+  "target": "linux/host-config/reclaim-disks.sh",
+  "find": "  if [ -n \"${store}\" ] && [ -n \"${main}\" ] && [ \"${store}\" != \"${main}\" ]; then return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the image store ran to 99 percent while the main disk had room"
+ },
+ {
+  "id": "host.reclaim-image-steps-follow-the-store",
+  "target": "linux/host-config/reclaim-disks.sh",
+  "find": "reclaim_dangling|reclaim_published) if image_store_apart",
+  "replace": "__never__) if image_store_apart",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "removing images does nothing for a main disk they do not lie on"
+ },
+ {
+  "id": "host.reclaim-short-store-fails",
+  "target": "linux/host-config/reclaim-disks.sh",
+  "find": "  if image_store_apart; then image_floor_met || return 1; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a full image store must run its steps and fail the unit"
+ },
+ {
+  "id": "host.reclaim-unread-disk-is-short",
+  "target": "linux/host-config/reclaim-disks.sh",
+  "find": "  if [ -n \"${free}\" ] && [ \"${free}\" -ge \"$2\" ]; then return 0; fi",
+  "replace": "  if [ -z \"${free}\" ] || [ \"${free}\" -ge \"$2\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a broken df must not hide a full disk"
+ }
+]

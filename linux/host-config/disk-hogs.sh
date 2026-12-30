@@ -119,8 +119,9 @@ scan_roots() {
 }
 
 report() {
-  local kib path kind hint
-  echo "Free space on /: $(df -h / | awk 'NR == 2 { print $4 " free, " $5 " used" }')"
+  local kib path kind hint root
+  for root in / "${ROOTS[@]}"; do df -h --output=target,avail,pcent "${root}" 2>/dev/null | tail -n +2; done \
+    | awk '!seen[$1]++ { print "Free space on " $1 ": " $2 " free, " $3 " used" }'
   if build_running; then echo "Build running: yes"; else echo "Build running: no"; fi
   echo "Roots: ${ROOTS[*]}, depth ${DEPTH}"
   while IFS=$'\t' read -r kib path; do
@@ -135,5 +136,10 @@ if [ -n "${CLASSIFY}" ]; then
   classify_path "${CLASSIFY}"
   exit 0
 fi
-if [ "${#ROOTS[@]}" -eq 0 ]; then ROOTS=("${HOME}" /var /opt /usr); fi
+if [ "${#ROOTS[@]}" -eq 0 ]; then
+  ROOTS=("${HOME}" /var /opt /usr)
+  # du stays on one disk, so an image store with a disk of its own needs a root of its own.
+  store="${HOME}/.local/share/containerd"
+  if [ -d "${store}" ] && [ "$(stat -c %d "${store}")" != "$(stat -c %d "${HOME}")" ]; then ROOTS+=("${store}"); fi
+fi
 report

@@ -370,7 +370,7 @@ returns to Windows only while the file is sparse. Work through three steps.
    usual answer.
 2. Free it in the guest. `reclaim-build-space.sh` removes stale build trees and,
    below its floor, more. Its timer automates it
-   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)) and [frees C:](automatic-reclaim.md#the-windows-drive).
+   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)) and [frees C:](automatic-reclaim.md#on-windows).
 3. Return it to Windows. Check the file first, from an Administrator shell:
 
    ```powershell

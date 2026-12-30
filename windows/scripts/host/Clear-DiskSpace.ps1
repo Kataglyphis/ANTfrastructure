@@ -38,6 +38,11 @@ param(
     [ValidateRange(1, 3650)]
     [int]$ScratchOlderThanDays = 7,
 
+    # With -UserScopeOnly: also finished agent work, that is <family folder>\_agents and the hub checkouts' git-ignored logs.
+    [switch]$AgentWork,
+    # The folders that hold the checkouts; without it the one around this checkout and the usual GitHub folders.
+    [string[]]$FamilyFolder = @(),
+
     # With -StoreHusksOnly: delete only these reviewed husks; each must still be eligible.
     [string[]]$HuskPath = @(),
 
@@ -67,7 +72,8 @@ $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScrip
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.Common.psm1')
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.TreeDelete.psm1')
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
-
+# The elevated task's sealed copy runs only these two modes and has no such module.
+if (-not ($StoreHusksOnly -or $StevedoreOnly)) { foreach ($name in 'WindowsHostMaintenance.AgentWork', 'WindowsWslc.Common') { Import-Module (Join-Path $scriptAssetRoot "modules\$name.psm1") } }
 
 # A renamed store is kept a week for recovery and must be owned by SYSTEM or Administrators: users can create look-alikes in ProgramData.
 function Get-StoreHuskPolicy {
@@ -78,7 +84,7 @@ function Get-StoreHuskPolicy {
 function Get-ReclaimRules {
     param([int]$TempAgeDays = 7, [switch]$StoreHusksOnly, [switch]$UserScopeOnly,
         [string[]]$BuildTreeRoot = @(), [string[]]$BuildTreeLeaf = @('build-clangcl-*'), [int]$BuildTreeAgeDays = 3,
-        [string[]]$ScratchRoot = @(), [int]$ScratchAgeDays = 7)
+        [string[]]$ScratchRoot = @(), [int]$ScratchAgeDays = 7, [string[]]$LogsFamilyFolder = @())
 
     $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
     $huskDays = (Get-StoreHuskPolicy).RecoveryDays
@@ -92,34 +98,34 @@ function Get-ReclaimRules {
         @{ Root = 'C:\ProgramData'; Leaf = 'Docker.bak-*'; Kind = 'Directory'; MinAgeDays = $huskDays; Store = $true; What = 'docker store husk' }
         )
     }
+    # The daily task's copy lies in no checkout, so the out folder above it is somebody else's.
+    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'windows/scripts/host'))) { $repoRoot = '' }
+    $out = if ($repoRoot) { Join-Path $repoRoot 'out' }
+    $checkoutScratch = @(
+        @{ Root = $out; Leaf = 'build-logs-*'; Kind = 'Any'; MinAgeDays = 3; What = 'archived build logs' }
+        @{ Root = $out; Leaf = 'probe-*'; Kind = 'Directory'; MinAgeDays = 3; What = 'diagnostic probe scratch' }
+    )
+    # Session scratch and crash dumps have rules of their own, so the general temp rule leaves their folders alone.
+    $userTemp = @{ Root = $env:TEMP; Leaf = '*'; Kind = 'Any'; MinAgeDays = $TempAgeDays; What = 'user temp'; Except = @('claude', 'wslc-crashes', 'wsl-crashes') }
     if ($UserScopeOnly) {
-        $rules += @(
-        @{ Root = $env:TEMP; Leaf = '*'; Kind = 'Any'; MinAgeDays = $TempAgeDays; What = 'user temp' }
-        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'build-logs-*'; Kind = 'Any'; MinAgeDays = 3; What = 'archived build logs' }
-        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'probe-*'; Kind = 'Directory'; MinAgeDays = 3; What = 'diagnostic probe scratch' }
-        )
+        $rules += @($userTemp) + $checkoutScratch
     } elseif (-not $StoreHusksOnly) {
         $rules += @(
         @{ Root = 'C:\ProgramData\kataglyphis'; Leaf = 'logs-*'; Kind = 'Any'; MinAgeDays = 7; What = 'rotated host-tool logs' }
 
         # --- temp: regenerable by definition, but AGE-GATED ---
-        @{ Root = $env:TEMP; Leaf = '*'; Kind = 'Any'; MinAgeDays = $TempAgeDays; What = 'user temp' }
+        $userTemp
         @{ Root = 'C:\Windows\Temp'; Leaf = '*'; Kind = 'Any'; MinAgeDays = $TempAgeDays; What = 'Windows temp' }
-
-        # --- build scratch inside the checkout ---
-        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'build-logs-*'; Kind = 'Any'; MinAgeDays = 3; What = 'archived build logs' }
-        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'probe-*'; Kind = 'Directory'; MinAgeDays = 3; What = 'diagnostic probe scratch' }
-        )
+        ) + $checkoutScratch
     }
-    # A build tree is aged by its newest file, since a build rewrites files deep inside and not the top folder.
+    if (-not $StoreHusksOnly) { $rules += @(Get-SessionTempRule -Temp $env:TEMP -AgeDays $ScratchAgeDays) }
     foreach ($root in $BuildTreeRoot) {
-        foreach ($leaf in $BuildTreeLeaf) {
-            $rules += @{ Root = $root; Leaf = $leaf; Kind = 'Directory'; MinAgeDays = $BuildTreeAgeDays; AgeByNewest = $true; What = 'stale build tree' }
-        }
+        foreach ($leaf in $BuildTreeLeaf) { $rules += @{ Root = $root; Leaf = $leaf; Kind = 'Directory'; MinAgeDays = $BuildTreeAgeDays; What = 'stale build tree' } }
     }
     foreach ($root in $ScratchRoot) {
-        $rules += @{ Root = $root; Leaf = '*'; Kind = 'Directory'; MinAgeDays = $ScratchAgeDays; AgeByNewest = $true; GitGuard = $true; What = 'agent scratch' }
+        $rules += New-AgentFolderRule -Root $root -AgeDays $ScratchAgeDays -What 'agent scratch'
     }
+    if ($LogsFamilyFolder.Count) { $rules += @(Get-HubLogRule -FamilyFolder $LogsFamilyFolder) }
 
     # A rule without a root is dropped, never resolved against the current directory.
     return @($rules | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Root) })
@@ -168,30 +174,6 @@ function Test-HasReparsePoint {
     } catch { return $true }
 }
 
-function Get-EntrySizeGB {
-    param([Parameter(Mandatory)][string]$Path)
-    try {
-        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
-        if (-not $item.PSIsContainer) { return [math]::Round($item.Length / 1GB, 3) }
-        $bytes = (Get-HostMaintenanceTreeStats -Root $Path).Bytes
-        if (-not $bytes) { return 0.0 }
-        return [math]::Round($bytes / 1GB, 3)
-    } catch { return 0.0 }
-}
-
-function Get-NewestWriteTime {
-    # The newest write under a folder, the folder included; $null when any part cannot be read.
-    param([Parameter(Mandatory)][string]$Path)
-    try {
-        $self = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
-        $newest = $self.LastWriteTime
-        foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)) {
-            if ($item.LastWriteTime -gt $newest) { $newest = $item.LastWriteTime }
-        }
-        return $newest
-    } catch { return $null }
-}
-
 function Split-ReclaimList {
     # One value per entry, from repeated values and ';'-joined ones alike.
     param([AllowEmptyCollection()][string[]]$Values)
@@ -199,20 +181,28 @@ function Split-ReclaimList {
     return @(($Values -join ';').Split(';', $options))
 }
 
+function Assert-ReclaimRoot {
+    # A root on or above a protected folder, or off the system disk, would offer someone's data.
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$What)
+    if (Test-Protected $Root) { throw "$What root is or holds a protected root: $Root" }
+    $why = Get-ReclaimDiskRefusal -Path $Root
+    if ($why) { throw "No reclaim outside the system disk: $why ($Root)" }
+}
+
 function Assert-BuildTreeRoots {
-    # A build-tree root must be a checkout and below every protected root, or its build-* children are someone's data.
+    # A build-tree root must be a checkout, or its build-* children are someone's data.
     param([AllowEmptyCollection()][string[]]$Roots)
     foreach ($root in $Roots) {
-        if (Test-Protected $root) { throw "Build-tree root is or holds a protected root: $root" }
+        Assert-ReclaimRoot -Root $root -What 'Build-tree'
         if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) { throw "Build-tree root is not a git checkout: $root" }
     }
 }
 
 function Assert-ScratchRoots {
-    # A scratch root that is a checkout would offer its own source folders; one on a protected root would offer someone's data.
+    # A scratch root that is a checkout would offer its own source folders.
     param([AllowEmptyCollection()][string[]]$Roots)
     foreach ($root in $Roots) {
-        if (Test-Protected $root) { throw "Scratch root is or holds a protected root: $root" }
+        Assert-ReclaimRoot -Root $root -What 'Scratch'
         if (Test-Path -LiteralPath (Join-Path $root '.git')) { throw "Scratch root is itself a git checkout: $root" }
     }
 }
@@ -220,7 +210,7 @@ function Assert-ScratchRoots {
 function Get-GitLines {
     # stdout lines of one git call, or $null when git fails: a failed probe reads as unfinished, never as clean.
     param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string[]]$Arguments)
-    $lines = @(& git -C $Repo @Arguments 2>$null)
+    $lines = @(Invoke-ReclaimGit -Repo $Repo -Arguments $Arguments | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
     if ($LASTEXITCODE -ne 0) { return $null }
     return ,$lines
 }
@@ -235,8 +225,9 @@ function Test-PathInFolder {
 function Get-UnfinishedRepoReason {
     # Why one git tree still holds work: changes, a stash, commits on no remote, or a worktree outside the folder.
     param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string]$Folder)
+    if ((Get-GitLines -Repo $Repo -Arguments @('rev-parse', '--is-bare-repository')) -contains 'true') { return "a bare repository, whose branches may exist nowhere else: $Repo" }
     $checks = @(
-        @{ Args = @('status', '--porcelain', '--ignore-submodules=none'); Why = 'uncommitted or untracked changes' }
+        @{ Args = @('status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none'); Why = 'uncommitted or untracked changes' }
         @{ Args = @('stash', 'list'); Why = 'a stash' }
         @{ Args = @('rev-list', '-n', '1', '--branches', 'HEAD', '--not', '--remotes'); Why = 'commits on no remote' }
     )
@@ -256,15 +247,34 @@ function Get-UnfinishedRepoReason {
 
 function Get-UnfinishedScratchReason {
     # '' when the folder may go: no running program inside it and every git tree in it finished.
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$Path, [string[]]$GitTree = (Get-ReclaimTreeFacts -Path $Path).GitTrees)
     # One read per program: its path is empty once it has exited.
     $running = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Path } | Where-Object { $_ -and (Test-PathInFolder -Path $_ -Folder $Path) })
     if ($running.Count) { return "a running program: $($running[0])" }
-    try { $marks = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -Filter '.git' -ErrorAction Stop) } catch { return 'unreadable tree' }
-    foreach ($mark in $marks) {
-        $why = Get-UnfinishedRepoReason -Repo (Split-Path -Parent $mark.FullName) -Folder $Path
+    foreach ($tree in $GitTree) {
+        $why = Get-UnfinishedRepoReason -Repo $tree -Folder $Path
         if ($why) { return $why }
     }
+    if ($AllowDuringBuild) { return '' }
+    return Get-WslUseReason -Path $Path
+}
+
+function Get-ReclaimKeepReason {
+    # '' when an old entry may go; the cheap answers come first.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Rule, [Parameter(Mandatory)]$Facts)
+    if ($Facts.Unreadable) { return "part of it cannot be read: $($Facts.Unreadable)" }
+    if ($Facts.Linked) { return 'it holds a junction or symlink' }
+    if ($Rule.Contains('Named')) {
+        if ($null -eq $Rule.Named) { return 'git cannot tell which folders the documents name' }
+        # The search can take minutes, and a folder may cross the age limit meanwhile.
+        if ($Rule.Asked -notcontains (Split-Path -Leaf $Path)) { return 'the documents were not searched for it' }
+        if ($Rule.Named -contains (Split-Path -Leaf $Path)) { return 'a document names it' }
+    }
+    if ($Facts.SavedWork) { return 'it holds a git bundle or a patch' }
+    $why = if ($Rule.Contains('Live')) { Get-LiveSessionReason -Path $Path -Live $Rule.Live }
+    if ($why) { return $why }
+    # A git tree is somebody's work wherever it lies, in plain temp too.
+    if ($Facts.GitTrees.Count -or $Rule.What -like 'agent *' -or $Rule.What -eq 'session scratch') { return Get-UnfinishedScratchReason -Path $Path -GitTree $Facts.GitTrees }
     return ''
 }
 
@@ -334,15 +344,12 @@ function New-ReclaimPlanEntry {
         return [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = $verdict.AgeDays; SizeGB = Get-StoreHuskSizeGB $Item.FullName
             Linked = $false; Store = $true; Eligible = $verdict.Eligible; Reason = $verdict.Reason }
     }
-    $newest = if ($Rule['AgeByNewest']) { Get-NewestWriteTime -Path $Item.FullName } else { $Item.LastWriteTime }
-    # An unreadable tree may hide a fresh file, so it is no candidate.
-    if ($null -eq $newest) { return }
-    $ageDays = ($Now - $newest).TotalDays
-    if ($ageDays -lt $Rule.MinAgeDays) { return }
-    $linked = Test-HasReparsePoint $Item.FullName
-    $reason = if ($linked) { 'junction/symlink or unreadable tree' } elseif ($Rule['GitGuard']) { Get-UnfinishedScratchReason -Path $Item.FullName } else { '' }
-    [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = [math]::Round($ageDays, 1); SizeGB = Get-EntrySizeGB $Item.FullName
-        Linked = $linked; Store = $false; Eligible = -not $reason; Reason = $reason }
+    # Aged by the newest write anywhere inside: work goes on deep in a tree while its top folder keeps an old date.
+    $facts = Get-ReclaimTreeFacts -Path $Item.FullName -YoungerThan $Now.AddDays(-$Rule.MinAgeDays)
+    if ($facts.Young) { return }
+    $reason = Get-ReclaimKeepReason -Path $Item.FullName -Rule $Rule -Facts $facts
+    [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = [math]::Round(($Now.ToUniversalTime() - $facts.NewestUtc).TotalDays, 1)
+        SizeGB = [math]::Round($facts.Bytes / 1GB, 3); Linked = $facts.Linked; Store = $false; Eligible = -not $reason; Reason = $reason }
 }
 
 function Get-ReclaimPlan {
@@ -353,10 +360,13 @@ function Get-ReclaimPlan {
     $plan = @()
     foreach ($rule in $Rules) {
         if (-not (Test-Path -LiteralPath $rule.Root)) { continue }
+        $why = if (-not $rule['Store']) { Get-ReclaimDiskRefusal -Path $rule.Root }
+        if ($why) { Write-HostMaintenanceMessage ('KEEP - {0}: {1}' -f $why, $rule.Root) 'Yellow'; continue }
+        Write-HostMaintenanceMessage ('reading {0}: {1}' -f $rule.What, $rule.Root) 'DarkGray'
 
         $params = @{ LiteralPath = $rule.Root; Filter = $rule.Leaf; Force = $true; ErrorAction = 'SilentlyContinue' }
-        if ($rule.Kind -eq 'Directory') { $params['Directory'] = $true }
-        foreach ($h in @(Get-ChildItem @params)) { $plan += @(New-ReclaimPlanEntry -Item $h -Rule $rule -Now $now) }
+        if ($rule.Kind -in 'Directory', 'File') { $params[$rule.Kind] = $true }
+        foreach ($h in @(Get-ChildItem @params | Where-Object Name -NotIn @($rule['Except']))) { $plan += @(New-ReclaimPlanEntry -Item $h -Rule $rule -Now $now) }
     }
     return @($plan)
 }
@@ -501,6 +511,11 @@ function Assert-BuildkitIdle {
     }
 }
 
+function Get-ContainerClient {
+    # The programs that stop every delete while one runs.
+    @(Get-Process -Name docker, nerdctl, buildctl -ErrorAction SilentlyContinue)
+}
+
 function Assert-StevedoreIdle {
     param([string]$Buildctl, [string]$Address, $Store)
     if (@(Get-Process -Name docker,nerdctl,buildctl -ErrorAction SilentlyContinue).Count) {
@@ -642,24 +657,51 @@ function Test-ReclaimTargetRefused {
     return $true
 }
 
+function Move-ReclaimFolderAside {
+    # Returns the new path. Windows refuses the rename while anything inside is open, so a folder in use stays whole instead of half gone.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][datetime]$PlannedAt)
+    $name = Split-Path -Leaf $Path
+    $aside = "$Path.reclaim-$PID"
+    Rename-Item -LiteralPath $Path -NewName "$name.reclaim-$PID" -ErrorAction Stop
+    $facts = Get-ReclaimTreeFacts -Path $aside -YoungerThan $PlannedAt
+    if ($facts.Young -or $facts.Linked -or $facts.Unreadable) {
+        Rename-Item -LiteralPath $aside -NewName $name -ErrorAction Stop
+        throw 'it changed after the plan was made'
+    }
+    return $aside
+}
+
+function Get-FreshKeepReason {
+    # Asked again at delete time: work can land in agent folders, or their session can come back, between the plan and the delete.
+    param([Parameter(Mandatory)]$Entry)
+    if ($Entry.What -eq 'session scratch') {
+        $why = Get-LiveSessionReason -Path $Entry.Path -Live (Get-LiveSession)
+        if ($why) { return $why }
+    }
+    if ($Entry.What -in 'agent scratch', 'agent logs', 'session scratch') { return Get-UnfinishedScratchReason -Path $Entry.Path }
+    return ''
+}
+
 function Invoke-ReclaimDeletion {
-    param([AllowEmptyCollection()][object[]]$Plan)
+    param([AllowEmptyCollection()][object[]]$Plan, [datetime]$PlannedAt = (Get-Date))
     $result = [pscustomobject]@{ FreedGB = 0.0; Failed = 0 }
     foreach ($t in $Plan) {
         if (Test-ReclaimTargetRefused $t 'SKIP (protected): ') { continue }
         if ($t.Store) { Remove-ReclaimStoreHusk -Entry $t -Result $result; continue }
         if ($t.Linked -or (Test-HasReparsePoint $t.Path)) { Write-HostMaintenanceMessage ('SKIP (junction/symlink or unreadable tree): ' + $t.Path) 'Yellow'; continue }
         if (-not $t.Eligible) { continue }
-        # Asked again at delete time: work can land in agent scratch between the plan and the delete.
-        if ($t.What -eq 'agent scratch') {
-            $why = Get-UnfinishedScratchReason -Path $t.Path
-            if ($why) { Write-HostMaintenanceMessage ('SKIP ({0}): {1}' -f $why, $t.Path) 'Yellow'; continue }
-        }
+        $why = Get-FreshKeepReason -Entry $t
+        if ($why) { Write-HostMaintenanceMessage ('SKIP ({0}): {1}' -f $why, $t.Path) 'Yellow'; continue }
+        $aside = "$($t.Path).reclaim-$PID"
         try {
+            if (Test-Path -LiteralPath $t.Path -PathType Container) { $t.Path = Move-ReclaimFolderAside -Path $t.Path -PlannedAt $PlannedAt }
             Remove-Item -LiteralPath $t.Path -Recurse -Force -ErrorAction Stop
             $result.FreedGB += $t.SizeGB
         } catch {
-            Write-HostMaintenanceMessage ('locked or in use, left in place: {0}' -f $t.Path) 'DarkGray'
+            if (-not (Test-Path -LiteralPath $aside)) { Write-HostMaintenanceMessage ('left in place ({0}): {1}' -f $_.Exception.Message, $t.Path) 'DarkGray'; continue }
+            # Set aside and still there: only a part of it may be left.
+            $result.Failed++
+            Write-HostMaintenanceMessage ('FAILED ({0}); the rest is in {1}' -f $_.Exception.Message, $aside) 'Red'
         }
     }
     return $result
@@ -669,6 +711,7 @@ function Invoke-ReclaimDeletion {
 function Get-ReclaimArgumentRefusal {
     param([AllowEmptyCollection()][string[]]$BuildRoots, [AllowEmptyCollection()][string[]]$ScratchRoots)
     if ($HuskPath.Count -and -not $StoreHusksOnly) { throw 'HuskPath requires -StoreHusksOnly.' }
+    if (($AgentWork -or $FamilyFolder.Count) -and -not $UserScopeOnly) { throw 'AgentWork and FamilyFolder require -UserScopeOnly.' }
     if ($StoreHusksOnly -and $UserScopeOnly) {
         Write-HostMaintenanceMessage 'StoreHusksOnly and UserScopeOnly select different rules; pick one.' 'Red'
         return 2
@@ -684,14 +727,19 @@ function Invoke-FreeDiskSpace {
     Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
     if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
     $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
+    $families = @(if ($AgentWork) { Get-FamilyFolder -Given (Split-ReclaimList -Values $FamilyFolder) })
     $scratchRoots = @(Split-ReclaimList -Values $ScratchRoot)
     $refusal = Get-ReclaimArgumentRefusal -BuildRoots $buildRoots -ScratchRoots $scratchRoots
     if ($null -ne $refusal) { return $refusal }
+    # A found folder is no caller's mistake: a checkout is passed over here, a link by the plan, and the rest still runs.
+    $agentRoots = @($families | ForEach-Object { Join-Path $_ '_agents' } | Where-Object { (Test-Path -LiteralPath $_) -and -not (Test-Path -LiteralPath (Join-Path $_ '.git')) })
+    $scratchRoots = @($scratchRoots + $agentRoots | Sort-Object -Unique)
     Write-HostMaintenanceMessage '== resolving the allowlist ==' 'Cyan'
     $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
+    $plannedAt = Get-Date
     $resolved = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
         -UserScopeOnly:$UserScopeOnly -BuildTreeRoot $buildRoots -BuildTreeLeaf (Split-ReclaimList -Values $BuildTreeLeaf) `
-        -BuildTreeAgeDays $BuildTreeOlderThanDays -ScratchRoot $scratchRoots -ScratchAgeDays $ScratchOlderThanDays))
+        -BuildTreeAgeDays $BuildTreeOlderThanDays -ScratchRoot $scratchRoots -ScratchAgeDays $ScratchOlderThanDays -LogsFamilyFolder $families))
     $plan = @(Select-StoreHuskPlan -Plan $resolved -HuskPath $HuskPath)
 
     # Fail closed: one target on a protected root means the resolution is wrong, so nothing runs.
@@ -709,6 +757,8 @@ function Invoke-FreeDiskSpace {
     Write-DaemonPruneAdvice -DaemonPrune $daemonPrune -KeepGB $KeepGB
 
     # ------------------------------------------------------- the delete -----
+    $clients = @(if (-not $AllowDuringBuild) { Get-ContainerClient })
+    if ($clients.Count) { Write-HostMaintenanceMessage "a container client runs ($($clients.Name -join ', ')): while it does, -Apply deletes nothing." 'Red' }
     if (-not $Apply) {
         Write-Host ''
         Write-HostMaintenanceMessage 'REPORT ONLY. Re-run with -Apply to delete the entries listed above.' 'Green'
@@ -716,24 +766,18 @@ function Invoke-FreeDiskSpace {
         return 0
     }
 
-    $buildLive = $false
-    try { $buildLive = [bool](Get-Process -Name 'buildctl', 'docker' -ErrorAction SilentlyContinue) } catch { $buildLive = $false }
-    if ($buildLive -and -not $AllowDuringBuild) {
-        Write-HostMaintenanceMessage 'a build looks live (buildctl/docker running) - refusing the destructive half.' 'Red'
-        Write-HostMaintenanceMessage 'Re-run with -AllowDuringBuild once the chain is idle.' 'Red'
-        return 1
-    }
+    if ($clients.Count) { return 1 }
 
     Invoke-ReclaimDaemonPrune -DaemonPrune $daemonPrune -KeepGB $KeepGB
 
     Write-HostMaintenanceMessage '== deleting allow-listed entries ==' 'Cyan'
-    $deleted = Invoke-ReclaimDeletion -Plan $plan
+    $deleted = Invoke-ReclaimDeletion -Plan $plan -PlannedAt $plannedAt
 
     Write-Host ''
     Write-HostMaintenanceMessage ('done - {0} GB returned from allow-listed entries.' -f [math]::Round($deleted.FreedGB, 2)) 'Green'
     Get-PSDrive C, D -ErrorAction SilentlyContinue |
         ForEach-Object { Write-HostMaintenanceMessage ('{0}: {1} GB free' -f $_.Name, [int]($_.Free / 1GB)) }
-    if ($deleted.Failed) { Write-HostMaintenanceMessage ('{0} store husk deletion(s) failed; see above.' -f $deleted.Failed) 'Red'; return 1 }
+    if ($deleted.Failed) { Write-HostMaintenanceMessage ('{0} deletion(s) failed; see above.' -f $deleted.Failed) 'Red'; return 1 }
     return 0
 }
 

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "host.apply-reclaim-not-from-a-worktree",
+  "target": "linux/host-config/apply-host-config.sh",
+  "find": "  */worktrees/*) err",
+  "replace": "  __never__) err",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "the daily command would vanish with the worktree"
+ },
+ {
+  "id": "host.apply-reclaim-not-from-a-work-clone",
+  "target": "linux/host-config/apply-host-config.sh",
+  "find": "case \"${HERE}/\" in \"${HOME}/.cache/\"*)",
+  "replace": "case \"${HERE}/\" in __never__)",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "the reclaim itself removes work clones there"
+ },
+ {
+  "id": "host.apply-config-waits-for-an-idle-host",
+  "target": "linux/host-config/apply-host-config.sh",
+  "find": "if [ \"${#PAIRS[@]}\" -gt 4 ] && [ -n",
+  "replace": "if false && [ -n",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "the buildkitd restart after an install kills a running build"
+ },
+ {
+  "id": "host.apply-reclaim-only-leaves-buildkit",
+  "target": "linux/host-config/apply-host-config.sh",
+  "find": "  --reclaim-only) FORCE=1 PAIRS=() ;;",
+  "replace": "  --reclaim-only) FORCE=1 ;;",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "the units need no idle host, and buildkitd keeps its config"
+ }
+]

@@ -237,7 +237,7 @@ function Invoke-WslRoot {
     param([string]$Script, [string[]]$Argument = @())
     $path = "$(& wsl.exe --cd / -u root --exec wslpath -a $Script.Replace('\', '/'))".Trim()
     if ($LASTEXITCODE -ne 0) { throw "WSL does not start: $path" }
-    & wsl.exe --cd / -u root --exec bash $path @Argument | Out-Host
+    & wsl.exe --cd / -u root --exec bash $path @Argument | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
 

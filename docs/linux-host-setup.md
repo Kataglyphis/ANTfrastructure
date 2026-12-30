@@ -636,9 +636,9 @@ measurements live here.
 **`linux/host-config/prune-safe.sh`, never `nerdctl builder prune -f`.** The
 `-f` prune deletes `type==exec.cachemount` records — ccache, sccache, uv, cargo,
 the LLVM source tree — together with the cheap-to-regenerate layer cache.
-Measured on this host: **207 GB of cachemount against 4.9 GB of layer cache**,
-so the destructive half is 97% of what a `-f` prune takes, and one run paid
-about **1.5–2 h of cold LLVM rebuilds** for a few GB.
+Measured on this host: 207 GB of cachemount against 4.9 GB of layer cache. So
+the destructive half is 97% of what a `-f` prune takes, and one run paid
+about 1.5–2 h of cold LLVM rebuilds for a few GB.
 
 `prune-safe.sh` prunes `type==regular` only, through `buildctl --filter`
 (nerdctl has no such flag), takes `PRUNE_KEEP_GB` and `DRY_RUN`, and proves
@@ -720,22 +720,16 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 
 `linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
 authorized it to run unasked, from a daily timer and the chain
-preflight. Apart from stale build trees, it only reads the disk until free space
-is below its floor. Other steps, and an agent's permission:
-[`automatic-reclaim.md`](automatic-reclaim.md).
+preflight. The command to run, its floors, its behaviour beside running work and
+an agent's permission are in [`automatic-reclaim.md`](automatic-reclaim.md). This
+section owns the steps for build storage.
 
 ```bash
-bash linux/host-config/reclaim-build-space.sh --dry-run            # what it would remove
-bash linux/host-config/reclaim-build-space.sh --min-free-gb=300    # what the timer runs
 bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step, room or not
 ```
 
-It never runs beside a build: it skips, changing nothing, while a chain,
-`nerdctl build`, `buildctl build`, a push, pull, save, load or run is running.
-A running container skips all but the age-based steps, which
-check the containers' mounts. A check that cannot answer counts
-as busy. The processes
-it descends from do not count, so a chain's own preflight can call it.
+The processes it descends from do not count as a build, so a chain's own
+preflight can call it.
 
 A process counts by what it runs, not by text in its command line. Its program
 must be a build script, or `buildctl` or `nerdctl` with a build verb. A
@@ -748,9 +742,9 @@ single copied file.
 The first step is age-based and runs at any free space, beside unrelated
 containers:
 
-- `stale_build_trees`: a named volume whose name ends in `-build`, such as the
-  `/build` volume of the C++ consumers' containers, holds one build tree per
-  top-level folder. A tree that nothing under it was written to for 3 days
+- `stale_build_trees`: a named volume whose name ends in `-build` holds one build
+  tree per top-level folder. The `/build` volume of the C++ consumers' containers
+  is one. A tree that nothing under it was written to for 3 days
   (`--build-tree-age-days`) goes, and the log names its size. A finished one-off
   build leaves such a tree behind, and they fill the disk long before it is
   short. `--build-volume=NAME`, repeatable, names the volumes instead. A volume
@@ -776,37 +770,28 @@ and stops once the floor is met:
 6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
    14 days (`--export-age-days`).
 
-Exit code 0 means the floor is met, or the run was skipped or a dry run.
-3 means every step ran and the disk is still below the floor; the unit then
-shows as failed. What is left is the owner's call, and `disk-hogs.sh` finds it.
-2 means a bad argument.
+Exit code 0 means every floor is met, or a dry run. Without `--agent` a skipped
+run also ends with 0. 3 means a disk is still below its floor; the unit then
+shows as failed. 2 means a bad argument.
 
-The timer `reclaim-build-space.timer` starts the service daily at 04:00
-with `--min-free-gb=300 --work-clones --windows`.
-`apply-host-config.sh` installs both units from the checkout it runs in, and
-`verify-host-config.sh` reports a missing or disabled timer. Run them from the
-owner's checkout, then:
-
-```bash
-systemctl --user daemon-reload
-systemctl --user enable --now reclaim-build-space.timer
-journalctl --user -u reclaim-build-space.service     # what the last run removed
-```
+The timer `reclaim-build-space.timer` starts the service daily at 04:00 with
+`--agent`, from the owner's checkout ([install it](automatic-reclaim.md#on-a-new-host)).
+`journalctl --user -u reclaim-build-space.service` shows what the last run removed.
 
 The chain preflight calls the same script when free space is below what the
 run needs, the runtime lane included, and then measures again.
 `CROSS_PREFLIGHT_RECLAIM=0` turns that off. `FORCE_LOW_DISK=1` and a dry run skip it.
 
 It never touches the BuildKit cachemounts, compose volumes, images ghcr.io does
-not serve, or anything outside the stores above, such as `~/GitHub` and
+not serve, or anything outside the stores above, such as
 `~/.cache/kataglyphis`. Compile-cache volumes stay, except a finished work clone's own.
 
 ### B8. ghcr registry hygiene
 
 Also moved from `AGENTS.md` on 2026-09-15.
 
-Two tools over `ghcr-common.sh`: **`ghcr-prune-package.sh`** deletes UNTAGGED
-versions, **`ghcr-delete-tags.sh`** deletes NAMED tags from an explicit list and
+Two tools over `ghcr-common.sh`: `ghcr-prune-package.sh` deletes UNTAGGED
+versions, `ghcr-delete-tags.sh` deletes NAMED tags from an explicit list and
 never guesses what is legacy. Both dry-run by default
 (`GHCR_PRUNE_CONFIRM=1` / `GHCR_DELETE_TAGS_CONFIRM=1` perform), and both take
 the PAT from a docker login or `GHCR_TOKEN`.
@@ -819,7 +804,7 @@ registry operations.
 
 **The shared Accept header is a safety property, not tidiness.** Listing the
 index media types makes a multi-arch tag resolve to its INDEX, so its children
-are visible; omitting them collapses the tag to a single platform manifest, and
+are visible. Omitting them collapses the tag to a single platform manifest, and
 an incomplete keep-set is exactly how a prune tool deletes something it should
 not.
 
