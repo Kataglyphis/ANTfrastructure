@@ -81,7 +81,7 @@ Describe 'WindowsWslc.Common' {
   ) {
     $env:FAKE_USE, $env:FAKE_LIST = $Use, $List
     function global:FakeWslcList { if ($env:FAKE_LIST) { $env:FAKE_LIST }; $global:LASTEXITCODE = [int]($env:FAKE_LIST -eq 'fail') }
-    function global:wsl.exe { '/mnt/c/Work/a'; $env:FAKE_USE; $global:LASTEXITCODE = [int]($env:FAKE_USE -eq 'fail') }
+    function global:wsl.exe { '/mnt/c/Work/a'; $env:FAKE_USE; $global:LASTEXITCODE = [int]($env:FAKE_USE -eq 'fail' -or $args[1] -ne 'Ub') }
     try {
       Mock Resolve-WslcExe -ModuleName WindowsWslc.Common { if ($env:FAKE_LIST -ne 'no wslc') { 'FakeWslcList' } }
       Mock Get-WslDistroName -ModuleName WindowsWslc.Common { if ($PesterBoundParameters.Count) { 'Ub'; 'No distribution runs.' } else { 'Ub'; 'stopped' } }
