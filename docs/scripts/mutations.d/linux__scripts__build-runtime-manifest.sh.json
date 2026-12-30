@@ -352,6 +352,22 @@
   "why": "a promotion without the add-on left the consumers' Android lanes without an SDK"
  },
  {
+  "id": "image-acceptance.gates-needs-this-runs-slim",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  if _manifest_addon_image slim \"${CROSS_SLIM_IMAGE}\" --arches \"${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}\"; then",
+  "replace": "  if _manifest_addon_image slim \"${CROSS_SLIM_IMAGE}\" --arches \"${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}\" || true; then",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "gates would be published from the slim of an older :latest"
+ },
+ {
+  "id": "image-acceptance.addon-failure-holds-no-other-back",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_addon_image android \"${CROSS_ANDROID_IMAGE}\" || rc=\"${CHAIN_ADDONS_FAILED_RC}\"",
+  "replace": "  _manifest_addon_image android \"${CROSS_ANDROID_IMAGE}\" || return \"${CHAIN_ADDONS_FAILED_RC}\"",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "one broken add-on would leave every later one at the last image"
+ },
+ {
   "id": "image-acceptance.addons-failure-reaches-the-run",
   "target": "linux/scripts/build-runtime-manifest.sh",
   "find": "  return \"${addons}\"\n",

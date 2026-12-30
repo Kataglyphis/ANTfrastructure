@@ -2,6 +2,9 @@
 # Run id, pidfile and child reaping shared by the orchestrator and stop-cross-chain.sh; dependency-free on purpose.
 [ -n "${_CHAIN_LIFECYCLE_SH_LOADED:-}" ] && return 0
 _CHAIN_LIFECYCLE_SH_LOADED=1
+# build-runtime-manifest.sh: the image is promoted, but one of its add-ons was not built.
+# shellcheck disable=SC2034
+CHAIN_ADDONS_FAILED_RC=20
 
 cross_run_id_generate() {
   local rand=""

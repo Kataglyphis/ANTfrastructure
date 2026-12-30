@@ -22,6 +22,7 @@ FR_SIBLING_WAIT_MAX=21600
 FR_MODE=start FR_FROM=latest FR_PUSH=1 FR_DRY=0 FR_SPLIT=0 FR_VARIANT=""
 FR_STATE="${CHAIN_FAMILY_STATE:-}"
 FR_FAILED=""
+FR_ADDONS_FAILED=""
 FR_UP_VARIANTS=()
 FR_UP_PIDS=()
 declare -A FR_UP_SEEN=()
@@ -157,6 +158,7 @@ fr_print_plan() {
       echo "    upload: beside the next build, the wrapper ${image}-$(fr_arches "${v}"); the index waits for the last arch"
     fi
   done
+  echo "  addons: ${CHAIN_ADDON_ENV[*]:-the defaults} (docs/addon-images.md)"
   echo "  disk:   a build starts beside a pending upload only when build-cross-chain.sh --disk-check passes; else it waits"
   echo "  memory: the index step runs consumer builds, so it never runs beside a build"
   echo "  logs:   logs/family-run/<stamp>/{build,upload}-<variant>.log, history.log, verdict"
@@ -208,6 +210,10 @@ fr_collect_uploads() {
     rc="$(cat "${FR_STATE}/upload-${v}.rc")"
     if [ "${rc}" = 0 ]; then
       fr_note upload-green "${v}" "wrappers and index published"
+    elif [ "${rc}" = "${CHAIN_ADDONS_FAILED_RC}" ]; then
+      # No variant derives from an add-on, so the builds go on and only the verdict turns red.
+      FR_ADDONS_FAILED="an add-on of ${v} was not built (log ${FR_STATE}/upload-${v}.log)"
+      fr_note addons-red "${v}" "${FR_ADDONS_FAILED}"
     else
       fr_fail "upload ${v} rc=${rc} (log ${FR_STATE}/upload-${v}.log)"
     fi
@@ -271,6 +277,7 @@ fr_on_signal() {
 }
 
 fr_verdict() {
+  FR_FAILED="${FR_FAILED}${FR_FAILED:+${FR_ADDONS_FAILED:+; }}${FR_ADDONS_FAILED}"
   if [ -z "${FR_FAILED}" ]; then
     printf 'green\n' > "${FR_STATE}/verdict"
     fr_note green - "every build and upload of $(fr_selected | tr '\n' ' ')passed"
@@ -393,7 +400,7 @@ fr_cmd_start() {
   state="${tree}/logs/family-run/$(date +%Y%m%d-%H%M%S)"
   bash "${FR_SCRIPTS}/run-user-unit.sh" --unit "${CHAIN_FAMILY_UNIT}" --max "${CHAIN_FAMILY_RUNTIME_MAX}" --dir "${tree}" \
     --env "RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}" --env "RUNTIME_EARLY_GATES=${RUNTIME_EARLY_GATES}" \
-    --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" \
+    --env "CHAIN_FAMILY_STATE=${state}" --env "CROSS_NO_PUSH_FORCE=${CROSS_NO_PUSH_FORCE:-0}" "${CHAIN_ADDON_ENV[@]}" \
     -- bash linux/scripts/family-run.sh "${args[@]}"
   echo "family-run: started ${CHAIN_FAMILY_UNIT}; state ${state}"
 }

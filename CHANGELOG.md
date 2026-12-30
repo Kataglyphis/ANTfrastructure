@@ -28,6 +28,13 @@
 - `New-WslImageDisk.ps1 -Grow` enlarges the vhdx while WSL is stopped, and `image-disk.sh grow` fills the new room. The images
   stay ([docs](docs/wsl-image-disk.md#make-it-larger)). Before, a larger disk meant deleting it and loading every image again.
 
+## 2026-12-30 — The family run builds the add-ons you ask for
+
+- `CROSS_SLIM_IMAGE`, `CROSS_GATES_IMAGE`, `CROSS_ESP_IMAGE` and `CROSS_ANDROID_IMAGE` now reach the units that `family-run.sh` and
+  `chain-latest.sh` start. Before, they were dropped without a word. The plan names them.
+- A failed add-on no longer keeps the next one, nvidia or rocm from being built. The run still ends red
+  ([docs](docs/addon-images.md#how-it-is-built)).
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The

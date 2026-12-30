@@ -209,6 +209,15 @@ t_assert_eq "" "$(_at build-start\ rocm)" "rocm never starts"
 t_assert_grep "${STATE}/history.log" ' stop (nvidia|rocm) not started after a failure$'
 t_assert_contains "$(cat "${STATE}/verdict")" "upload latest rc=1"
 
+t_case "a failed add-on lets the variants build and publish, and the verdict is still red"
+flow addon-red INDEX_RC_latest=20 DISK_RC=3
+t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_ok before "index-end latest" "build-start nvidia"
+t_assert_grep "${STATE}/history.log" ' upload-green rocm '
+t_assert_eq "red: an add-on of latest was not built (log ${STATE}/upload-latest.log)" "$(cat "${STATE}/verdict")"
+flow addon-and-build-red INDEX_RC_latest=20 DISK_RC=3 BUILD_RC_nvidia=7
+t_assert_eq "red: build nvidia rc=7 (log ${STATE}/build-nvidia.log); an add-on of latest was not built (log ${STATE}/upload-latest.log)" "$(cat "${STATE}/verdict")"
+
 t_case "a disk the check cannot prove: the next build waits for the upload instead of overlapping it"
 flow no-room DISK_RC=3 'PUSH_AWAIT_latest=disk-check nvidia'
 t_assert_eq "0" "${RC}" "$(_tail)"
@@ -270,6 +279,14 @@ t_assert_grep "${CALLS}" "-E RUNTIME_GATE_JOBS=3 -E RUNTIME_EARLY_GATES=0 "
 t_assert_grep "${CALLS}" "CROSS_NO_PUSH_FORCE=1 bash linux/scripts/family-run.sh --run --from-variant nvidia --no-push$"
 DRIVER="${W}/bin/starter" flow start-split -- --from-variant nvidia --split-arches
 t_assert_grep "${CALLS}" "family-run.sh --run --from-variant nvidia --split-arches$"
+# Every name in the one list, so an add-on cannot be asked for and silently left out.
+_switches=()
+while read -r _addon; do _switches+=("CROSS_${_addon^^}_IMAGE=1"); done < <(grep -v '^#' "${TESTS_DIR}/../01-core/addon-images.txt")
+DRIVER="${W}/bin/starter" flow start-addons "${_switches[@]}" -- --split-arches
+for _addon in "${_switches[@]}"; do
+  t_assert_grep "${CALLS}" "^systemd-run .*-E ${_addon} .*family-run.sh --run "
+  t_assert_contains "${OUT}" "--env ${_addon}" "the plan names the switch"
+done
 DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
 t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"
 t_assert_no_grep "${CALLS}" '^systemd-run'
