@@ -21,7 +21,7 @@
   "find": "    for path in sorted(p for p in touched if not in_manifest(p, rel_manifest)):\n",
   "replace": "    for path in sorted(touched - {rel_manifest}):\n",
   "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
-  "why": "a recipe edit lands in a fragment under mutations.d; read as an unknown path it sends every recipe change to the twelve shards"
+  "why": "a recipe edit lands in a fragment under mutations.d; read as an unknown path it sends every recipe change to the shards"
  },
  {
   "id": "mutations.scope-failure-fails-open",
@@ -45,7 +45,7 @@
   "find": "INERT = (\"*.md\", ",
   "replace": "INERT = (",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
-  "why": "without the prose list every docs-only pull request would run all twelve shards"
+  "why": "without the prose list every docs-only pull request would run every shard"
  },
  {
   "id": "mutations.print-scope-full",
@@ -77,7 +77,7 @@
   "find": "        if category:\n            words =",
   "replace": "        if False:\n            words =",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
-  "why": "an unread workflow, fixture, Pester suite or compose file would send every such pull request to the twelve shards"
+  "why": "an unread workflow, fixture, Pester suite or compose file would send every such pull request to the shards"
  },
  {
   "id": "mutations.scope-read-member-unknown",

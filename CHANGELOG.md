@@ -35,6 +35,12 @@
   module it imports. The older `@mediapipe/tasks-genai` stays where it was ([docs](docs/web-ai-runtimes.md)).
 - The media smoke counts and compiles the four new modules. The three npm packages have rows in the licence list.
 
+## 2026-12-30 — The mutation gate runs in sixteen shards
+
+- The nightly run's `mutations` job is split into 16 parts, 12 before. The work had grown until the slowest part took 25 to
+  29 of its 30 minutes, and two of the last nine nights were red because a slow runner passed the limit. The work is spread
+  evenly over the test commands, so no single slow suite was left to fix ([docs](docs/mutation-gate.md#the-shard-plan)).
+
 ## 2026-12-30 — One command lets agents free disk space on a new host
 
 - The owner runs `Grant-ReclaimPermission.ps1` on Windows or `grant_reclaim_permission.py` on Linux once per host. It adds
