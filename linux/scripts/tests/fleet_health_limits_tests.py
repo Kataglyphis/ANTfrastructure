@@ -11,8 +11,8 @@ from typing import Any
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
-import develop_red  # noqa: E402
-import fleet_health_limits as limits  # noqa: E402
+import develop_red
+import fleet_health_limits as limits
 
 LANE = """on: push
 jobs:

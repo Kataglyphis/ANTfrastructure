@@ -15,7 +15,17 @@ from typing import Any
 
 import develop_red
 import verify_workflow_conventions as workflows
-from fleet_health_github import CODE, HUB, LOWER, OWNER, PAGE, Metrics, get, guarded, rec
+from fleet_health_github import (
+    CODE,
+    HUB,
+    LOWER,
+    OWNER,
+    PAGE,
+    Metrics,
+    get,
+    guarded,
+    rec,
+)
 
 METRIC = "ci.tight_jobs"
 TIGHT = 0.85
