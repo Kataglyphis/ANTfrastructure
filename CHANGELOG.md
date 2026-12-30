@@ -185,6 +185,12 @@
 - The addresses of Eigen in ONNX Runtime and of UniLib in GenAI, both under MPL-2.0, moved from the notice into `sources`,
   so they follow the version too. A test keeps every address with a commit out of the notices.
 
+## 2026-12-30 — A release can carry different sources for x64 and arm64
+
+- `collect-release-assets.sh` stopped when two uploads offered different FFmpeg sources under one name. The FFmpeg for arm64
+  has no x264 or x265, so OrchestrANT's 0.1.0 candidate failed in its last step. Different offers now ship as
+  `source-offer-x64.zip` and `source-offer-arm64.zip` ([docs](docs/branch-and-release-strategy.md#collecting-the-release-files)).
+
 ## 2026-12-29 — A script keeps our ONNX Runtime mirrors at the pins
 
 - `docs/scripts/sync_ort_mirrors.py` says whether the three mirrors hold what `source-pins.txt` pins, and `--write` adds a

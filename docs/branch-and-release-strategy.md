@@ -273,11 +273,10 @@ quoted one fails, since it would match nothing. `tests/test-collect-release-asse
 script over each consumer's uploads with that consumer's options, the `<repo>.options` blocks there.
 
 A Windows package step writes a copyleft binary's exact sources to `packages/source-offer/` (the
-[FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer)). Every lane uploads the same
-files, so a byte-identical copy there is collected once. A different one of the same name still fails.
-Each `<owner>-sources.json` collected from there must find every file it names in the release, with
-its recorded SHA-256 (`check-source-offer.py`); otherwise the release stops. Outside `source-offer/`
-the one-name rule is unchanged.
+[FFmpeg source offer](consumer-image-contract.md#the-ffmpeg-source-offer)). Equal offers ship once. FFmpeg for arm64
+has no x264 or x265, so its offer differs. Different offers ship apart, as `source-offer-<arch>.zip`; two for one
+arch fail. Each `<owner>-sources.json` must find every file it names, with its recorded SHA-256
+(`check-source-offer.py`), or the release stops. Outside `source-offer/` the one-name rule is unchanged.
 
 ## Supplementing a release
 
