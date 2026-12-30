@@ -23,6 +23,8 @@ for linker in "$@"; do case "${linker}" in --iree-llvmcpu-wasm-linker-path=*) sh
 while [ "$1" != -o ]; do shift; done
 printf 'module' > "$2"
 SH
+# Regular packages, or the image's own IREE comes first.
+touch "${w}"/modules/iree/{,compiler/,compiler/tools/,compiler/tools/import_onnx/}__init__.py
 cat > "${importer}/__main__.py" <<'PY'
 import os, pathlib, sys
 with open(os.environ["CALLS"], "a", encoding="utf-8") as calls:

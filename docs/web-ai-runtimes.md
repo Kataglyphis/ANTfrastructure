@@ -183,7 +183,7 @@ four. WebGPU has run on Chrome's software adapter only, so there is no speed to 
 
 `build-iree-web.sh` builds both runtimes with the Emscripten of ONNX Runtime Web. IREE's browser support is new and upstream
 has no CMake build of it, so ours adds a small C interface, and `patches/iree` carries
-[five fixes](upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser). The compile tool sets the flags a browser needs; do not
+[five fixes](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser). The compile tool sets the flags a browser needs; do not
 call `iree-compile` without them.
 
 ## Emscripten

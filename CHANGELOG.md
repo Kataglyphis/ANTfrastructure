@@ -30,7 +30,7 @@
 - `compile-iree-web.py` turns an ONNX model into the modules those need. The amd64 `iree-compile` now targets WebGPU.
 - `web-engines.mjs` offers IREE beside the other three, and the image gate compiles a small model and runs it on the CPU, with
   and without threads, and through WebGPU.
-- Five upstream fixes and one compiler flag are carried ([why](docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser)).
+- Five upstream fixes and one compiler flag are carried ([why](docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser)).
 
 ## 2026-12-30 — One interface over the browser engines
 

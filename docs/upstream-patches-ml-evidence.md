@@ -210,11 +210,11 @@ sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
   explanation is not current-pin proof. Keep the explicit free-threaded suffix while capturing
   configure, build and import evidence; then assign the owning project or drop the flag if green.
 
-<a id="172-to-177-iree-in-the-browser"></a>
-### 172 to 177. IREE in the browser
+<a id="172-to-178-iree-in-the-browser"></a>
+### 172 to 178. IREE in the browser
 
 `linux/scripts/patches/iree/apply-iree-patches.sh` puts the first four into the browser runtime and all five into the amd64
-compiler. The proof is the DEIM detector in Chrome against ONNX Runtime, on IREE 3.15.0.
+compiler. Its `dawn` mode puts 178 into the compiler's Dawn checkout. The proof is the DEIM detector in Chrome against ONNX Runtime, on IREE 3.15.0.
 
 - 172. IREE compiles a value known only at run time, such as an offset, to WGSL's `immediate` address space. Chrome refuses
   it: `use of variable address space 'immediate' requires the immediate_address_space language feature`.
@@ -232,6 +232,8 @@ compiler. The proof is the DEIM detector in Chrome against ONNX Runtime, on IREE
   the pass off with `--iree-global-opt-propagate-transposes=false`.
 - 177. The WebGPU queue takes a host-memory file for a file descriptor, so uploads and readbacks copy nothing and every
   result is zero, with no error. [iree#25194](https://github.com/iree-org/iree/pull/25194) copies the bytes.
+- 178. Tint, Dawn's shader compiler, builds with `-pedantic-errors`. In C++20 GCC 16 then refuses its generated tables:
+  `call to non-'constexpr' function 'bool tint::core::intrinsic::MatchVec(...)'`. The patch turns that one diagnostic off.
 
 [iree#25573](https://github.com/iree-org/iree/pull/25573) is left out on purpose: on 3.15.0 it breaks depthwise convolutions.
 [iree#25247](https://github.com/iree-org/iree/pull/25247) and [iree#25264](https://github.com/iree-org/iree/pull/25264) are

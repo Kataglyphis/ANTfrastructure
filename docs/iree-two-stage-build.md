@@ -94,10 +94,11 @@ amd64 needs no host stage: it builds both wheels in one. Its compiler also targe
 
 IREE's CMake would download four sources for that target as archives without a checksum: Dawn, Abseil, SPIRV-Headers and
 SPIRV-Tools. `_iree_webgpu_cmake_args` reads the commits out of IREE's own `WebGPUSPIRV/CMakeLists.txt`, fetches each with
-git and points CMake at the folders. A name that IREE changed stops the build.
+git and points CMake at the folders. A name that IREE changed stops the build. Upstream builds these sources with Clang;
+`apply-iree-patches.sh dawn` and `SPIRV_WERROR=OFF` make them build with GCC.
 
 `patches/iree/apply-iree-patches.sh compiler` runs first. The cross lanes take neither step, because their images get no
-compiler of ours ([what the patches fix](upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser)).
+compiler of ours ([what the patches fix](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser)).
 
 ## One host stage per chain
 

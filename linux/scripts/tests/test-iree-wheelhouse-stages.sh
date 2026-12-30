@@ -209,10 +209,10 @@ t_assert_contains "${_cmake_log}" "-DIREE_BUILD_COMPILER=ON" "native configure f
 t_assert_contains "${_cmake_log}" "-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF" "native abi3 flag"
 
 t_case "the native compiler carries the browser patches, each in its own tree"
-t_assert_eq "patch 001-webgpu-dispatch-constants iree,patch 002-webgpu-erf iree,patch 003-wasm32-threads iree,patch 004-webgpu-memory-files iree,patch 005-torch-mlir-gridsample-bounds iree/third_party/torch-mlir," "$(grep '^patch' "${STUB_FETCH_LOG}" | tr '\n' ',')"
+t_assert_eq "patch 001-webgpu-dispatch-constants iree,patch 002-webgpu-erf iree,patch 003-wasm32-threads iree,patch 004-webgpu-memory-files iree,patch 005-torch-mlir-gridsample-bounds iree/third_party/torch-mlir,patch 006-dawn-gcc-constexpr iree-webgpu/DAWN," "$(grep '^patch' "${STUB_FETCH_LOG}" | tr '\n' ',')"
 
 t_case "the native compiler targets WebGPU, from four sources at the commits IREE names"
-t_assert_contains "${_cmake_log}" "-DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON"
+t_assert_contains "${_cmake_log}" "-DSPIRV_WERROR=OFF -DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON"
 for _source in "DAWN ArthurSonzogni/dawn 4" "ABSEIL abseil/abseil-cpp 6" "SPIRV-HEADERS KhronosGroup/SPIRV-Headers 13" "SPIRV-TOOLS KhronosGroup/SPIRV-Tools 11"; do
   read -r _key _repo _pin <<< "${_source}"
   t_assert_contains "$(cat "${STUB_FETCH_LOG}")" "clone https://github.com/${_repo}.git $(printf '%040d' "${_pin}")"
@@ -356,7 +356,7 @@ _no_packaging_diag
 
 t_case "a patch that does not apply, a source that does not arrive and a pin IREE renamed each stop the native lane"
 STUB_CROSS=0 STUB_CMAKE_FAIL=""
-for _fault in "STUB_PATCH_FAIL=002-webgpu-erf" "STUB_PATCH_FAIL=005-torch-mlir-gridsample-bounds" "STUB_CLONE_FAIL=SPIRV-Headers" "STUB_PIN=SPIRV_OPT"; do
+for _fault in "STUB_PATCH_FAIL=002-webgpu-erf" "STUB_PATCH_FAIL=005-torch-mlir-gridsample-bounds" "STUB_PATCH_FAIL=006-dawn-gcc-constexpr" "STUB_CLONE_FAIL=SPIRV-Headers" "STUB_PIN=SPIRV_OPT"; do
   export "${_fault?}"; _run; _no_fault
   t_assert_eq "1 0" "${RC} $(_wheels)" "${_fault}"
 done

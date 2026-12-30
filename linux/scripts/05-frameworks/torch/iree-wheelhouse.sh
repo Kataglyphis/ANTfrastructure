@@ -91,7 +91,9 @@ ABSEIL abseil/abseil-cpp
 SPIRV-HEADERS KhronosGroup/SPIRV-Headers
 SPIRV-TOOLS KhronosGroup/SPIRV-Tools
 SOURCES
-    _iree_webgpu_args+=(-DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON)
+    bash "${IREE_PATCHES_DIR:-/opt/scripts/patches/iree}/apply-iree-patches.sh" dawn "${APP_WHEELHOUSE_BUILD_ROOT}/iree-webgpu/DAWN" || return 1
+    # GCC's array-bounds false positives in SPIRV-Tools; Dawn's own build turns the option off too.
+    _iree_webgpu_args+=(-DSPIRV_WERROR=OFF -DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON)
 }
 
 # <log> <cmake args>...: configures twice, because IREE links iree::base before the libbacktrace subdirectory caches its target.

@@ -192,6 +192,7 @@
 !linux/scripts/patches/iree/003-wasm32-threads.patch
 !linux/scripts/patches/iree/004-webgpu-memory-files.patch
 !linux/scripts/patches/iree/005-torch-mlir-gridsample-bounds.patch
+!linux/scripts/patches/iree/006-dawn-gcc-constexpr.patch
 !linux/scripts/patches/iree/apply-iree-patches.sh
 !linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch
 !linux/scripts/patches/litert/001-env-var-overrides.patch

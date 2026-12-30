@@ -819,7 +819,7 @@
   "retired_by": "IREE_VERSION at a release with #25285",
   "next": "follow #25285; drop when a release has it",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  },
  {
@@ -846,7 +846,7 @@
   "retired_by": "IREE_VERSION at the first release with #25211",
   "next": "drop at IREE 3.16.0 if it has #25211",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  },
  {
@@ -868,7 +868,7 @@
   "retired_by": "n/a: no upstream change yet",
   "next": "file the padding once it is split from the futex half; keep that half local",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  },
  {
@@ -899,7 +899,7 @@
   "retired_by": "IREE_VERSION at the first release with #25511",
   "next": "drop at IREE 3.16.0 if it has #25511",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  },
  {
@@ -921,7 +921,7 @@
   "retired_by": "n/a: no upstream change yet",
   "next": "reduce it to one softmax and a transpose, retry on main, then file it",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  },
  {
@@ -948,7 +948,29 @@
   "retired_by": "IREE_VERSION at a release with #25194",
   "next": "follow #25194; drop when a release has it",
   "evidence": [
-   "docs/upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser"
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "178",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google/dawn",
+  "change": "Tint's tables build with GCC 16",
+  "paths": [
+   "linux/scripts/patches/iree/006-dawn-gcc-constexpr.patch"
+  ],
+  "class": "required",
+  "importance": "the amd64 IREE compiler with WebGPU does not build",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "Dawn's main has the same line"
+  },
+  "retired_by": "n/a: no upstream change yet",
+  "next": "file it with Dawn",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  }
 ]
