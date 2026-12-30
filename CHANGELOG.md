@@ -40,6 +40,12 @@
 - A failed add-on no longer keeps the next one, nvidia or rocm from being built. The run still ends red
   ([docs](docs/addon-images.md#how-it-is-built)).
 
+## 2026-12-30 — The licence list names ShellCheck, hadolint and gitleaks
+
+- `:latest` has shipped the three lint tools without a row in `docs/deps/deps.json`. The licence pages and the curated SBOM
+  now name them; ShellCheck and hadolint are GPL-3.0, so both point to their source.
+- Two pages name OxidANT's plugin adapter and CUDA probe where they live now, in `crates/ort`. AccelerANTgine uses that crate.
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The

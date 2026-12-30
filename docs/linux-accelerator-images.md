@@ -448,9 +448,9 @@ ONNX Runtime's own CUDA code rather than a vendor library with its own kernels.
 
 | Consumer | Probe | On no kernel |
 | --- | --- | --- |
-| OxidANT | `crates/inference/src/person_detection/cuda_probe.rs` | `cuda` fails with `ProviderUnavailable`, `auto` moves on |
+| OxidANT | `crates/ort/src/cuda_probe.rs` | `cuda` fails with `ProviderUnavailable`, `auto` moves on |
 | OrchestrANT | `orchestrant/yolo/cuda_probe.py` | `--device cuda` fails, `auto` moves on |
-| AccelerANTgine | `Src/cuda_probe.hpp` | `initialize` returns `ProviderUnavailable`; it has no `auto` |
+| AccelerANTgine | `crates/ort/src/cuda_probe.rs` | `initialize` returns `ProviderUnavailable`; it has no `auto` |
 | OmniAccelerANT | through its OxidANT pin | as OxidANT |
 
 The failure names the card and its compute capability, read from the driver, and the way to the

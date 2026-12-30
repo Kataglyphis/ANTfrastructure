@@ -1004,6 +1004,37 @@
               }
             },
             {
+              "name": "ShellCheck",
+              "var": "SHELLCHECK_VERSION",
+              "url": "https://github.com/koalaman/shellcheck",
+              "license": "GPLv3+",
+              "spdx": "GPL-3.0-or-later",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/koalaman/shellcheck",
+                "ref_var": "SHELLCHECK_VERSION"
+              }
+            },
+            {
+              "name": "hadolint (amd64, arm64)",
+              "var": "HADOLINT_VERSION",
+              "url": "https://github.com/hadolint/hadolint",
+              "license": "GPLv3",
+              "spdx": "GPL-3.0-only",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/hadolint/hadolint",
+                "ref_var": "HADOLINT_VERSION"
+              }
+            },
+            {
+              "name": "gitleaks (amd64, arm64)",
+              "var": "GITLEAKS_VERSION",
+              "url": "https://github.com/gitleaks/gitleaks",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
               "name": "OrchestrANT",
               "var": "APP_REF",
               "url": "https://github.com/Kataglyphis/OrchestrANT",
