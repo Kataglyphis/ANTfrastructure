@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A release can carry different sources for x64 and arm64
+
+- `collect-release-assets.sh` stopped when two uploads offered different FFmpeg sources under one name. The FFmpeg for arm64
+  has no x264 or x265, so OrchestrANT's 0.1.0 candidate failed in its last step. Different offers now ship as
+  `source-offer-x64.zip` and `source-offer-arm64.zip` ([docs](docs/branch-and-release-strategy.md#collecting-the-release-files)).
+
 ## 2026-12-30 — The web loader can ask for WebNN, and through it for an NPU
 
 - `loadOrtWeb({ base, webnn: 'npu' })` runs ONNX models on WebNN where the browser offers it. Otherwise the loader makes its

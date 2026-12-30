@@ -246,5 +246,29 @@
   "replace": "    make_zip \"$folder\" \"\" \"${OUT}/${name}\"",
   "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
   "why": "a portable zip would spill its hundred files into the folder it is unpacked in"
+ },
+ {
+  "id": "packaging.release-offers-apart",
+  "target": "linux/scripts/06-packaging/collect-release-assets.sh",
+  "find": "    cmp -s \"$2\" \"${FIRST_OFFER[$3]}\" || OFFERS_DIFFER=1\n",
+  "replace": "    cmp -s \"$2\" \"${FIRST_OFFER[$3]}\" || true\n",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "FFmpeg for arm64 has other sources than for x64; the release would stop in its last step."
+ },
+ {
+  "id": "packaging.release-offer-one-per-arch",
+  "target": "linux/scripts/06-packaging/collect-release-assets.sh",
+  "find": "    [ ! -e \"${OUT}/source-offer-${label}.zip\" ] || die \"two different source offers for ${label}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "A second offer for an arch would be mixed into the first one's zip."
+ },
+ {
+  "id": "packaging.release-offer-apart-complete",
+  "target": "linux/scripts/06-packaging/collect-release-assets.sh",
+  "find": "        die \"the source offer for ${label} is not complete\"\n",
+  "replace": "        true\n",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "A zip that lacks a source its index names would be published."
  }
 ]

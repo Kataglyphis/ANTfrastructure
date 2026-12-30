@@ -543,7 +543,7 @@ offer_upload() {
     "${archive}" "${build}" > "$1/packages/source-offer/ffmpeg-sources.json"
 }
 
-t_case "a source offer every lane uploads ships once, and only complete and byte-identical"
+t_case "a source offer every lane uploads ships once and complete, and a different one apart"
 t_needs python3 command -v python3
 offer_upload "${work}/offer/app-windows-x64" 'source bytes'
 offer_upload "${work}/offer/app-windows-arm64" 'source bytes'
@@ -554,8 +554,31 @@ t_assert_eq 1 "$(count "${work}/offer-r1" 'ffmpeg-sources.json')"
 offer_upload "${work}/offer-diff/app-windows-x64" 'source bytes'
 offer_upload "${work}/offer-diff/app-windows-arm64" 'other bytes'
 mv "${work}/offer-diff/app-windows-arm64/packages/app.zip" "${work}/offer-diff/app-windows-arm64/packages/app-arm64.zip"
-t_assert_fails collect offer-2 --include '*/packages/*' "${work}/offer-diff" "${work}/offer-r2"
-t_assert_contains "$(log offer-2)" "two artifacts carry ffmpeg-n9.0.2.tar.gz"
+cp -R "${work}/offer-diff/app-windows-x64" "${work}/offer-diff/app-windows-x64-amd"
+mv "${work}/offer-diff/app-windows-x64-amd/packages/app.zip" "${work}/offer-diff/app-windows-x64-amd/packages/app-amd.zip"
+t_assert_ok collect offer-2 --include '*/packages/*' "${work}/offer-diff" "${work}/offer-r2"
+t_assert_eq "app-amd.zip app-arm64.zip app.zip source-offer-arm64.zip source-offer-x64.zip" "$(cd "${work}/offer-r2" && LC_ALL=C ls | paste -sd' ')" "each arch's sources ship as one zip"
+t_assert_eq "other bytes" "$(unzip -p "${work}/offer-r2/source-offer-arm64.zip" source-offer-arm64/ffmpeg-n9.0.2.tar.gz)"
+t_assert_eq "source bytes" "$(unzip -p "${work}/offer-r2/source-offer-x64.zip" source-offer-x64/ffmpeg-n9.0.2.tar.gz)"
+offer_upload "${work}/offer-diff/app-windows-x64-amd" 'third bytes'
+rm "${work}/offer-diff/app-windows-x64-amd/packages/app.zip"
+t_assert_fails collect offer-7 --include '*/packages/*' "${work}/offer-diff" "${work}/offer-r7"
+t_assert_contains "$(log offer-7)" "two different source offers for x64"
+rm -r "${work}/offer-diff/app-windows-x64-amd"
+offer_upload "${work}/offer-diff/app-windows-arm64" 'other bytes' 'what the index records'
+rm "${work}/offer-diff/app-windows-arm64/packages/app.zip"
+t_assert_fails collect offer-8 --include '*/packages/*' "${work}/offer-diff" "${work}/offer-r8"
+t_assert_contains "$(log offer-8)" "the source offer for arm64 is not complete"
+offer_upload "${work}/offer-noarch/app-one" 'source bytes'
+offer_upload "${work}/offer-noarch/app-two" 'other bytes'
+mv "${work}/offer-noarch/app-two/packages/app.zip" "${work}/offer-noarch/app-two/packages/app-two.zip"
+t_assert_fails collect offer-9 --include '*/packages/*' "${work}/offer-noarch" "${work}/offer-r9"
+t_assert_contains "$(log offer-9)" "no arch in the upload of a source offer"
+offer_upload "${work}/offer-inside/app-windows-x64" 'source bytes'
+mkdir -p "${work}/offer-inside/app-windows-x64/more/packages/source-offer"
+printf 'other script' > "${work}/offer-inside/app-windows-x64/more/packages/source-offer/Build-FfmpegFromSource.ps1"
+t_assert_fails collect offer-10 --include '*/packages/*' "${work}/offer-inside" "${work}/offer-r10"
+t_assert_contains "$(log offer-10)" "upload app-windows-x64 offers two files named Build-FfmpegFromSource.ps1"
 offer_upload "${work}/offer-bad/app-windows-x64" 'source bytes' 'what the index records'
 t_assert_fails collect offer-3 --include '*/packages/*' "${work}/offer-bad" "${work}/offer-r3"
 t_assert_contains "$(log offer-3)" "does not carry the source offer ffmpeg-sources.json"

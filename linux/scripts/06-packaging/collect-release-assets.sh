@@ -34,7 +34,8 @@ VERSION="" STRICT=0 GAVE=0 OUT="" SCRATCH="" LONE=""
 SKIP=('*-docs-site' 'docs-site-*')
 # Draft GPU outputs must not be collected by broad release file globs.
 DRAFT_SKIP=('*candidate*' '*unverified*' '*inventory-only*')
-INCLUDE=() EXCLUDE=() ONLY_FROM=() RENAME=() ZIP=() UNPACK=() EXPECT=() POSITIONAL=() OFFER_INDEXES=()
+INCLUDE=() EXCLUDE=() ONLY_FROM=() RENAME=() ZIP=() UNPACK=() EXPECT=() POSITIONAL=() OFFER_INDEXES=() OFFERS_DIFFER=0
+declare -A FIRST_OFFER=()
 
 add_to() {
   local -n _list="$1"
@@ -178,6 +179,51 @@ check_source_offers() {
   done
 }
 
+# offer <upload> <file> <name>: set one source-offer file aside, and note when another upload gave other bytes under its name.
+offer() {
+  local aside="${SCRATCH}/offers/$1/source-offer"
+  mkdir -p "$aside"
+  [ ! -e "${aside}/$3" ] || cmp -s "$2" "${aside}/$3" || die "upload $1 offers two files named $3"
+  cp "$2" "${aside}/$3"
+  if [ -n "${FIRST_OFFER[$3]:-}" ]; then
+    cmp -s "$2" "${FIRST_OFFER[$3]}" || OFFERS_DIFFER=1
+  else
+    FIRST_OFFER[$3]="${aside}/$3"
+  fi
+  GAVE=1
+}
+
+# zip_offers: each distinct source offer as source-offer-<arch>.zip, complete in itself.
+zip_offers() {
+  local aside digest label index
+  local -A folders=() arches=()
+  for aside in "${SCRATCH}"/offers/*/source-offer; do
+    digest="$(cd "$aside" && sha256sum -- * | sha256sum | cut -d' ' -f1)"
+    folders[$digest]="$aside"
+    arches[$digest]+="$(upload_arch "$(basename "$(dirname "$aside")")" || true)"$'\n'
+  done
+  for digest in "${!folders[@]}"; do
+    aside="${folders[$digest]}"
+    label="$(printf '%s' "${arches[$digest]}" | sed '/^$/d' | LC_ALL=C sort -u | paste -sd- -)"
+    [ -n "$label" ] || die "no arch in the upload of a source offer that differs from another's: ${aside#"${SCRATCH}/offers/"}"
+    for index in "$aside"/*-sources.json; do
+      python3 -I "$(dirname "${BASH_SOURCE[0]}")/check-source-offer.py" "$aside" "${index##*/}" ||
+        die "the source offer for ${label} is not complete"
+    done
+    [ ! -e "${OUT}/source-offer-${label}.zip" ] || die "two different source offers for ${label}"
+    make_zip "$aside" "source-offer-${label}" "${OUT}/source-offer-${label}.zip"
+  done
+}
+
+# collect_offers: the lanes' source offers once, or apart when the lanes built from different sources.
+collect_offers() {
+  local file
+  if [ "$OFFERS_DIFFER" = 1 ]; then zip_offers; return 0; fi
+  for file in "${SCRATCH}"/offers/*/source-offer/*; do
+    if [ -e "$file" ]; then put "$file" "${file##*/}"; fi
+  done
+}
+
 # make_zip <folder> <root> <zip>: the folder's files as one zip, under <root>/ unless that is empty.
 make_zip() {
   local folder="$1" root="$2" zip="$3" link
@@ -224,7 +270,8 @@ collect_upload() {
   zip_rules "$dir" "$upload"
   while IFS= read -r -d '' file; do
     name="$(release_name "${upload}/${file#"${dir}"/}" "$upload")" || exit 1
-    if [ -n "$name" ]; then put "$file" "$name"; fi
+    [ -n "$name" ] || continue
+    case "$file" in */source-offer/*) offer "$upload" "$file" "$name" ;; *) put "$file" "$name" ;; esac
   done < <(find "$dir" -type f -print0 | LC_ALL=C sort -z)
 }
 
@@ -269,6 +316,7 @@ main() {
       collect_one "${dir%/}" "$(basename "$dir")"
     done
   fi
+  collect_offers
   check_expected
   check_source_offers
   [ -n "$(ls -A "$OUT")" ] || die "no packages under ${artifacts}"
