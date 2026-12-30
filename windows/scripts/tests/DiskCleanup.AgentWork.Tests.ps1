@@ -16,7 +16,7 @@ function New-AgedFiles {
         Set-Content -LiteralPath $path -Value x
     }
     foreach ($file in $Files) {
-        for ($path = Join-Path $Root $file; $path.Length -gt $Root.Length; $path = Split-Path -Parent $path) { (Get-Item -LiteralPath $path -Force).LastWriteTime = (Get-Date).AddDays(-$Days) }
+        for ($path = Join-Path $Root $file; $path.Length -gt $Root.Length; $path = Split-Path -Parent $path) { Set-TestItemAge -Item (Get-Item -LiteralPath $path -Force) -Days $Days }
     }
 }
 
@@ -72,6 +72,14 @@ function New-HubCheckout {
     New-AgedFiles $Path @('logs/recent/f') -Days 10
 }
 
+# A finished clone in Folder/repo: clean, and its one commit is on its origin; all of it twenty days old.
+function New-OldFinishedRepo {
+    param([string]$Folder, [string]$Origin)
+    if (-not (Test-Path -LiteralPath $Origin)) { Add-TestGitCommit -Path (New-TestGitRepository -Path $Origin) -Files @{ f = 'x' } }
+    $null = New-TestGitRepository -Path "$Folder/repo" -CloneFrom $Origin
+    Set-TestTreeAge -Path $Folder -Days 20
+}
+
 Describe 'Get-ReclaimTreeFacts: one walk answers every question about a tree' {
     It 'finds the newest write, the git trees and the size, and stops at a young entry' {
         Invoke-InTestDir {
@@ -99,6 +107,7 @@ Describe 'Get-ReclaimTreeFacts: one walk answers every question about a tree' {
             [IO.Directory]::Delete("$d/t/link")
         }
     }
+
 }
 
 Describe 'Clear-DiskSpace.ps1: the disks and folders it may work on' {
@@ -170,6 +179,46 @@ Describe 'Clear-DiskSpace.ps1 -AgentWork: finished work goes, everything else is
         }
     }
 
+    It 'reads a name with umlauts as git writes it, whatever the console uses' {
+        Invoke-InTestDir {
+            param($d)
+            New-HubCheckout "$d/hub"
+            Add-TestGitCommit -Path "$d/hub" -Files @{ 'proof.md' = 'logs/Prüf größe/run.txt' }
+            $console = [Console]::OutputEncoding
+            try {
+                [Console]::OutputEncoding = [Text.Encoding]::Latin1
+                Assert-Equal 'Prüf größe' ((Get-NamedLogFolder -Hub "$d/hub" -Name @('Prüf größe')) -join '|')
+                Assert-Equal 'iso-8859-1' ([Console]::OutputEncoding.WebName) 'the console kept another encoding'
+            } finally { [Console]::OutputEncoding = $console }
+        }
+    }
+
+    It 'keeps a folder that grew old while the documents were searched' {
+        Invoke-InTestDir {
+            param($d)
+            New-HubCheckout "$d/family/hub"
+            $folder = Get-Item -LiteralPath "$d/family/hub/logs/evidence-1"
+            Set-TestItemAge -Item $folder -Days 13.9999
+            $rule = Get-HubLogRule -FamilyFolder @("$d/family")
+            Set-TestItemAge -Item $folder -Days 14.0001
+            $entry = @(Get-ReclaimPlan -Rules @($rule) | Where-Object Path -Like '*evidence-1')
+            Assert-Equal 'False' ($entry.Eligible -join ' ')
+            Assert-Match 'not searched' $entry[0].Reason
+        }
+    }
+
+    It 'never asks the repository that the caller''s environment names' {
+        Invoke-InTestDir {
+            param($d)
+            New-HubCheckout "$d/family/hub"
+            New-OldFinishedRepo "$d/finished" "$d/origin"
+            New-OldUnpushedRepo "$d/family/_agents/local"
+            $out = Invoke-AgentRun $d @('-Apply') -Env @{ GIT_DIR = "$d/finished/repo/.git"; GIT_WORK_TREE = "$d/finished/repo" }
+            Assert-Equal 'local' (Get-Left "$d/family/_agents") $out
+            Assert-Equal 'evidence-1 evidence-2 recent settings.json' (Get-Left "$d/family/hub/logs") $out
+        }
+    }
+
     It 'takes no answer from a partial clone that lacks files, and fetches none into it' {
         Invoke-InTestDir {
             param($d)
@@ -204,6 +253,36 @@ Describe 'Clear-DiskSpace.ps1 -AgentWork: finished work goes, everything else is
             foreach ($why in 'commits on no remote', 'it holds a junction or symlink') { Assert-Match $why $out }
             Assert-Equal 'linked local' (Get-Left "$d/family/_agents") $out
             [IO.Directory]::Delete("$d/family/_agents/linked/out")
+        }
+    }
+
+    It 'keeps a git bundle, a patch on top and untracked files that git was told to hide' {
+        Invoke-InTestDir {
+            param($d)
+            New-AgedFiles $d @('family/_agents/bundled/sub/fix.bundle', 'family/_agents/patched/fix.patch', 'family/_agents/sources/sub/fix.patch')
+            New-OldFinishedRepo "$d/family/_agents/finished" "$d/origin"
+            New-OldFinishedRepo "$d/family/_agents/hidden" "$d/origin"
+            & git -C "$d/family/_agents/hidden/repo" config status.showUntrackedFiles no
+            Set-Content -LiteralPath "$d/family/_agents/hidden/repo/new" -Value 'work'
+            Set-TestTreeAge -Path "$d/family/_agents/hidden" -Days 20
+            Assert-Match 'KEEP - it holds a git bundle or a patch' (Invoke-AgentRun $d @('-Apply'))
+            Assert-Equal 'bundled hidden patched' (Get-Left "$d/family/_agents")
+        }
+    }
+
+    It 'passes over an _agents folder that is a link or a checkout, and still does the rest' {
+        Invoke-InTestDir {
+            param($d)
+            New-AgedFiles $d @('temp/old/f', 'elsewhere/work/f', 'family/f')
+            New-FolderLink "$d/family/_agents" "$d/elsewhere"
+            $out = Invoke-AgentRun $d @('-Apply')
+            Assert-Match 'KEEP - .*_agents is a link' $out
+            Assert-Equal 'work' (Get-Left "$d/elsewhere") 'the reclaim went through the link'
+            Assert-Equal '' (Get-Left "$d/temp") 'the rest was not done'
+            [IO.Directory]::Delete("$d/family/_agents")
+            New-AgedFiles $d @('family/_agents/lib/f', 'family/_agents/.git/HEAD')
+            $null = Invoke-AgentRun $d @('-Apply')
+            Assert-Equal '.git lib' (Get-Left "$d/family/_agents") 'a checkout lost its own source folder'
         }
     }
 
@@ -314,6 +393,43 @@ Describe 'Clear-DiskSpace.ps1: the delete itself' {
             Invoke-WithEnv @{ CLAUDE_CONFIG_DIR = "$d/profile/.claude" } { $null = Invoke-ReclaimDeletion -Plan $entries -PlannedAt (Get-Date).AddMinutes(5) }
             Assert-True (Test-Path -LiteralPath "$d/id-a/f") 'the scratch of a session that came back went'
             Assert-True (Test-Path -LiteralPath "$d/logs/repo/f") 'work that landed after the plan went'
+        }
+    }
+
+    It 'names a folder that went only in part, and counts it as a failure' {
+        Invoke-InTestDir {
+            param($d)
+            New-AgedFiles $d @('part/a', 'busy/f')
+            function Move-ReclaimFolderAside {
+                param($Path, $PlannedAt)
+                if ($Path -like '*busy') { throw 'in use' }
+                Rename-Item -LiteralPath $Path -NewName "part.reclaim-$PID"
+                "$Path.reclaim-$PID.no-such-folder"
+            }
+            $entries = foreach ($name in 'part', 'busy') { New-GoingEntry -Path (Join-Path $d $name) -What 'user temp' }
+            $result = Invoke-ReclaimDeletion -Plan $entries
+            Assert-Equal 1 $result.Failed 'a folder in use is no failure, a half-done one is'
+            Assert-Equal 0.0 $result.FreedGB
+        }
+    }
+
+    It 'sees each container client, so nothing goes beside one' {
+        Set-Item -Path function:local:Get-Process -Value { param($Name, $ErrorAction) $Name | Where-Object { $_ -eq $script:live } }
+        foreach ($client in 'docker', 'nerdctl', 'buildctl') { $script:live = $client; Assert-Equal $client ((Get-ContainerClient) -join ' ') }
+        $script:live = 'none'
+        Assert-Equal 0 @(Get-ContainerClient).Count
+    }
+
+    It 'stops the delete beside a container client, and says so in the report too' {
+        function Get-ContainerClient { [pscustomobject]@{ Name = 'docker' } }
+        function Get-ReclaimPlan { param($Rules) if (-not $Rules) { throw 'no rule' } }
+        function Invoke-ReclaimDeletion { throw 'a delete beside a container client' }
+        function Write-HostMaintenanceMessage { param($Message, $Color) if ($Color -eq 'Red') { $script:said += $Message } }
+        foreach ($case in @($false, 0), @($true, 1)) {
+            $script:said = ''
+            $Apply, $UserScopeOnly = [switch]$case[0], [switch]$true
+            Assert-Equal $case[1] (Invoke-FreeDiskSpace) "-Apply:$Apply"
+            Assert-Equal 'a container client runs (docker): while it does, -Apply deletes nothing.' $script:said
         }
     }
 

@@ -26,7 +26,7 @@
  {
   "id": "host.reclaim-clones-keep-unpushed",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  if [ \"${ahead}\" != 0 ]; then printf '%s unpushed commit(s)' \"${ahead}\"; return 0; fi",
+  "find": "  if [ \"${ahead}\" != 0 ]; then printf '%s unpushed commit(s)' \"${ahead}\"; fi",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "an unpushed commit is lost with the clone"
@@ -34,10 +34,10 @@
  {
   "id": "host.reclaim-clones-keep-unpushed-submodule",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  if [ \"${ahead}\" != 0 ]; then printf '%s unpushed submodule commit(s)' \"${ahead}\"; fi",
-  "replace": "  :",
+  "find": "  work=\"$(git_work_in \"${clone}\")\"",
+  "replace": "  work=\"$(clone_local_work \"${clone}\")\"",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
-  "why": "a pushed gitlink can name a submodule commit that only this clone holds"
+  "why": "a stash or a branch in a submodule, and a worktree elsewhere, go with this clone"
  },
  {
   "id": "host.reclaim-clones-keep-in-use",
@@ -118,5 +118,93 @@
   "replace": "    if [ -z \"${dir}\" ]; then",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a running container writes into its mounted volume"
+ },
+ {
+  "id": "host.reclaim-logs-keep-local-work",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ -n \"${work}\" ]; then printf '%s in %s'",
+  "replace": "  if false; then printf '%s in %s'",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "uncommitted or unpushed work exists nowhere else"
+ },
+ {
+  "id": "host.reclaim-logs-keep-outside-worktree",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    if ! path_under_roots keep \"${tree}\" \"${folder}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "removing the main repository breaks a worktree elsewhere"
+ },
+ {
+  "id": "host.reclaim-logs-keep-bare-repositories",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    if [ -d \"${head}/objects\" ]; then printf",
+  "replace": "    if false; then printf",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a bare repository can hold the only copy of a branch"
+ },
+ {
+  "id": "host.reclaim-clones-see-hidden-submodule-changes",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": " --ignore-submodules=none",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a repository setting can hide the changes in a submodule from git status"
+ },
+ {
+  "id": "host.reclaim-never-through-a-link",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ -L \"${1%/}\" ]; then return 1; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a link leads to a folder that no rule names"
+ },
+ {
+  "id": "host.reclaim-never-on-another-disk",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ \"$(stat -c %d \"$1/.\")\" != \"$(stat -c %d \"${HOME}/.\")\" ]; then return 1; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a share or a second disk is never touched"
+ },
+ {
+  "id": "host.reclaim-clones-root-on-the-home-disk",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    if ! on_home_disk \"${root}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a clone root can itself be a link to another disk"
+ },
+ {
+  "id": "host.reclaim-clones-only-on-the-home-disk",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "      if ! on_home_disk \"${clone}\"; then",
+  "replace": "      if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a clone can be a link or a mounted disk"
+ },
+ {
+  "id": "host.reclaim-sees-a-script-in-use",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0=' '\\n\\n' | grep -a -e '^/' || true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "an interpreter closes its script, so only its arguments name the folder"
+ },
+ {
+  "id": "host.reclaim-local-git-ends",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "git() { timeout \"${LOCAL_GIT_SECONDS}\" \"$(type -P git)\" \"$@\"; }",
+  "replace": "git() { command git \"$@\"; }",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "one hanging git call would hold the daily run for ever"
+ },
+ {
+  "id": "host.reclaim-counts-the-day-of-arrival",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": " -o -type d -newerct \"$2 ago\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a folder copied today keeps its old write times"
  }
 ]

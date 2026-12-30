@@ -34,6 +34,11 @@
   prints its progress. On a real host its report took 74 seconds instead of 17 minutes.
 - The search for documents that name a log folder fetches nothing into a partial clone. A file or branch that git cannot
   read keeps every folder; before, git's answer read as "not named".
+- An attack on fixtures found deletes that must not happen, now each a test: a disk mounted in an old folder, a clone root
+  that links to another disk, stashes and branches in submodules, a clone whose worktree lies elsewhere, a folder copied
+  today, git bundles and patches of agents, and folders that only WSL or a Linux container uses.
+- It also found runs that did nothing: a host without nerdctl, and an `_agents` folder that is a link or a checkout. A
+  second run at the same time now names a short disk, and a folder that went only in part is a failure.
 - `Install-DiskSpaceTask.ps1` installs a daily task without elevation. `Test-HostSetup.ps1` and
   `verify-host-config.sh --reclaim` name each part a host lacks.
 - Proven on fixtures only: no real host ran a delete, and no task was installed. Open points: CON383, CON384 and CON385.

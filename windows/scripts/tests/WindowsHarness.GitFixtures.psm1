@@ -39,10 +39,18 @@ function Add-TestGitCommit {
     if ($PassThru) { Invoke-TestGitCommand -Path $Path -ArgumentList @('rev-parse', 'HEAD') }
 }
 
+function Set-TestItemAge {
+    # Dates one file or folder that many days back, its birth included: a file made today is young whatever its write time says.
+    param([Parameter(Mandatory)]$Item, [Parameter(Mandatory)][double]$Days)
+    $then = (Get-Date).AddDays(-$Days)
+    $Item.CreationTime = $then
+    $Item.LastWriteTime = $then
+}
+
 function Set-TestTreeAge {
     # Dates Path and every item in it that many days back, for rules that age a tree by its newest entry.
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][double]$Days)
-    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force) + @(Get-Item -LiteralPath $Path -Force)) { $item.LastWriteTime = (Get-Date).AddDays(-$Days) }
+    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force) + @(Get-Item -LiteralPath $Path -Force)) { Set-TestItemAge -Item $item -Days $Days }
 }
 
-Export-ModuleMember -Function Invoke-TestGitCommand, Set-TestGitIdentity, New-TestGitRepository, Add-TestGitCommit, Set-TestTreeAge
+Export-ModuleMember -Function Invoke-TestGitCommand, Set-TestGitIdentity, New-TestGitRepository, Add-TestGitCommit, Set-TestItemAge, Set-TestTreeAge

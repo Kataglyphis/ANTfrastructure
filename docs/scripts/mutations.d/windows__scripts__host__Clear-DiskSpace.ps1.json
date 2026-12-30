@@ -280,14 +280,6 @@
   "why": "a checkout given as scratch root would offer its own source folders"
  },
  {
-  "id": "host.reclaim-reading-git-keeps-the-age",
-  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
-  "find": "git --no-optional-locks -C $Repo",
-  "replace": "git -C $Repo",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
-  "why": "git status rewrites the index, so a folder that is asked about every day never grows old"
- },
- {
   "id": "host.reclaim-unreadable-tree-kept",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    if ($Facts.Unreadable) { return \"part of it",
@@ -382,5 +374,69 @@
   "replace": "    if ($false)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "an elevated run would silently drop the switch"
+ },
+ {
+  "id": "host.reclaim-task-copy-has-no-checkout",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'windows/scripts/host'))) { $repoRoot = '' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "above the daily task's copy lies the profile's own out folder"
+ },
+ {
+  "id": "host.reclaim-sees-hidden-untracked-files",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "'--untracked-files=normal', ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a repository setting can hide new files from git status"
+ },
+ {
+  "id": "host.reclaim-unasked-log-folder-kept",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if ($Rule.Asked -notcontains (Split-Path -Leaf $Path)) { return 'the documents were not searched for it' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a folder that turns old during the search was never looked up"
+ },
+ {
+  "id": "host.reclaim-saved-work-kept",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    if ($Facts.SavedWork) { return 'it holds a git bundle or a patch' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a bundle or a patch can hold the only copy of an agent's work"
+ },
+ {
+  "id": "host.reclaim-half-done-delete-fails",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "            if (-not (Test-Path -LiteralPath $aside)) {",
+  "replace": "            if ($aside) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a folder that went only in part must not look untouched"
+ },
+ {
+  "id": "host.reclaim-found-checkout-passed-over",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": " -and -not (Test-Path -LiteralPath (Join-Path $_ '.git')) })",
+  "replace": " })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "an _agents folder can be somebody's checkout"
+ },
+ {
+  "id": "host.reclaim-asks-wsl-for-users",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    return Get-WslUseReason -Path $Path\n",
+  "replace": "    return ''\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
+  "why": "Windows renames a folder that a WSL program or a Linux container uses"
+ },
+ {
+  "id": "host.reclaim-stops-beside-a-container-client",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    if ($clients.Count) { return 1 }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a build can read a folder that looks old"
  }
 ]

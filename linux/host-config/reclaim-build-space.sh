@@ -135,11 +135,13 @@ build_volumes() {
 
 # "name|source" per mount of every running container; a failed answer fails, so the caller keeps every tree.
 running_mounts() {
-  local ids
-  ids="$(nerdctl ps -q 2>/dev/null)" || return 1
+  local engine ids
+  engine="$(container_engine)"
+  if [ -z "${engine}" ]; then no_container_process; return; fi
+  ids="$("${engine}" ps -q 2>/dev/null)" || return 1
   [ -n "${ids}" ] || return 0
   # shellcheck disable=SC2086 # one container id per word
-  nerdctl inspect --format '{{range .Mounts}}{{.Name}}|{{.Source}}{{"\n"}}{{end}}' ${ids} 2>/dev/null
+  "${engine}" inspect --format '{{range .Mounts}}{{.Name}}|{{.Source}}{{"\n"}}{{end}}' ${ids} 2>/dev/null
 }
 
 # Sets MOUNTS for the age steps, which run beside containers; mounts that cannot be read keep <what>.
@@ -160,9 +162,19 @@ volume_in_use() {
   return 1
 }
 
+# 0 when another disk, a share or another folder is mounted in the folder: a delete would empty that instead.
+holds_mount() {
+  local at
+  while IFS= read -r at; do
+    if path_under_roots keep "$(printf '%b' "${at}")" "$1"; then return 0; fi
+  done < <(cut -d ' ' -f 5 /proc/self/mountinfo)
+  return 1
+}
+
 # remove_dir <what> <dir> <shown as> <why>: logs and deletes it; 1 when part of it stays, so the caller keeps what depends on it.
 remove_dir() {
   local size
+  if holds_mount "$2"; then say "keeping $3: something is mounted in it"; return 1; fi
   size="$(du -sh -- "$2" 2>/dev/null | cut -f1)"
   if [ "${DRY}" = 1 ]; then
     say "would remove $1 (${size:-?}, $4): $3"
@@ -313,7 +325,7 @@ run_floor_steps() {
   local step
   if [ -n "${BUSY}" ]; then
     if [ "${DRY}" = 0 ]; then
-      say "SKIPPED the floor-driven steps: a container is running:"
+      say "SKIPPED the floor-driven steps: a container is running, or the engine does not answer:"
       show_busy
       OUTCOME="done but for the floor-driven steps"
       return 0
@@ -359,12 +371,15 @@ finish() {
 main() {
   parse_args "$@"
   reclaim_extend_path
+  # A git hook names its own repository in the environment, and every check would read that one instead.
+  # shellcheck disable=SC2046 # one variable name per word
+  unset $(git rev-parse --local-env-vars)
   # A partial clone would fetch each file it lacks from its remote, for minutes, and grow by it.
   export GIT_NO_LAZY_FETCH=1
   exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kataglyphis-reclaim.lock"
-  if ! flock -n 9; then say "SKIPPED: another reclaim is running"; return 0; fi
-  BUSY="$(_disk_guard_busy_builds)"
   remember_free_space
+  if ! flock -n 9; then say "SKIPPED: another reclaim is running"; finish skipped; return; fi
+  BUSY="$(_disk_guard_busy_builds)"
   if blocked_by_build; then finish skipped; return; fi
   say "$(free_gb || true)G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
   if [ "${RUST_TREES_ONLY}" = 1 ]; then reclaim_rust_trees; return 0; fi

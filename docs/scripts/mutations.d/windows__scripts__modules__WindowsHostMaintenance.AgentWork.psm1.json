@@ -130,7 +130,7 @@
  {
   "id": "host.agent-work-no-lazy-fetch",
   "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
-  "find": "    $env:GIT_NO_LAZY_FETCH = '1'\n",
+  "find": "GIT_NO_LAZY_FETCH = '1'; ",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "a report would fetch thousands of files into a partial clone"
@@ -142,5 +142,45 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "the search reads every branch, so it runs only for folders that may go"
+ },
+ {
+  "id": "host.reclaim-reading-git-keeps-the-age",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "git --no-optional-locks -C $Repo",
+  "replace": "git -C $Repo",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
+  "why": "git status rewrites the index, so a folder that is asked about every day never grows old"
+ },
+ {
+  "id": "host.agent-work-counts-the-birth",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "return written > born ? written : born;",
+  "replace": "return written;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Guard.DestructiveDeletes.Tests.ps1",
+  "why": "a folder copied today keeps its old write times"
+ },
+ {
+  "id": "host.agent-work-deep-patch-is-a-source",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "return end == \".bundle\" || Path",
+  "replace": "return end == \".bundle\" || root.Length > 0 || Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "nearly every source tree holds a patch somewhere, and would stay for ever"
+ },
+ {
+  "id": "host.agent-work-own-repository-in-the-environment",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "GIT_DIR = $null; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a git hook's GIT_DIR would answer for every folder"
+ },
+ {
+  "id": "host.agent-work-reads-git-as-utf8",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a folder name with an umlaut would not match the document that names it"
  }
 ]

@@ -246,5 +246,37 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "a report would fetch thousands of files into a partial clone"
+ },
+ {
+  "id": "host.reclaim-never-empties-a-mount",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if holds_mount \"$2\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a delete would empty the disk or share that is mounted in the folder"
+ },
+ {
+  "id": "host.reclaim-host-without-nerdctl",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ -z \"${engine}\" ]; then no_container_process; return; fi",
+  "replace": "  [ -n \"${engine}\" ] || return 1",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a host without an engine has no mounts to read, and the age steps must still work"
+ },
+ {
+  "id": "host.reclaim-own-repository-in-the-environment",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  unset $(git rev-parse --local-env-vars)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a git hook's GIT_DIR would answer for every folder"
+ },
+ {
+  "id": "host.reclaim-second-run-names-a-short-disk",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "another reclaim is running\"; finish skipped; return; fi",
+  "replace": "another reclaim is running\"; return 0; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "exit code 0 would claim that every disk has its floor"
  }
 ]

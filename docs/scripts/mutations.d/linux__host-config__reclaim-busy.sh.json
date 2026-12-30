@@ -54,5 +54,21 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "wsl.exe starts without the engine on PATH, and no image or container would be seen"
+ },
+ {
+  "id": "host.reclaim-asks-docker-without-nerdctl",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "  for name in nerdctl docker podman; do",
+  "replace": "  for name in nerdctl; do",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a Docker host has containers whose mounts are in use"
+ },
+ {
+  "id": "host.reclaim-container-without-its-tool",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "  if [ \"${rc}\" != 1 ]; then return 1; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a container can run although no engine tool is on the PATH"
  }
 ]

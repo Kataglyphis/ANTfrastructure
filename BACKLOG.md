@@ -3565,5 +3565,7 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       exemption is right or gone, each with a test.
 - [ ] **CON385 — what the reclaim cannot judge yet** [M, ★★]. It keeps these, so they pile up: linked worktrees of finished
       work, scratch folders that hold a link, and loose files in `logs`. Evidence that only an open pull request of another
-      repository names is not found, so such a folder can go after 14 days. Done when a finished worktree goes through
-      `git worktree remove`, and links inside the same folder no longer keep it.
+      repository names is not found, so such a folder can go after 14 days, and a document keeps nothing in `_agents`. A
+      running wslc container keeps every agent folder on Windows, because its mounts are not read. Done when a finished
+      worktree goes through `git worktree remove`, links inside the same folder no longer keep it, and only the folders a
+      wslc container mounts stay.

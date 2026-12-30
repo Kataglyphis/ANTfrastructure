@@ -18,6 +18,21 @@ reclaim_extend_path() {
   fi
 }
 
+# The engine whose running containers are asked for their mounts; empty on a host with none.
+container_engine() {
+  local name
+  for name in nerdctl docker podman; do
+    if command -v "${name}" >/dev/null 2>&1; then printf '%s' "${name}"; return 0; fi
+  done
+}
+
+# 0 when no container's own process runs, whichever engine started it; a search that cannot answer fails.
+no_container_process() {
+  local rc=0
+  pgrep -f 'containerd-shim|conmon' >/dev/null 2>&1 || rc=$?
+  if [ "${rc}" != 1 ]; then return 1; fi
+}
+
 # 0 when the pid is the client of one container (`nerdctl run`), or has ended; the first engine verb decides, as in `nerdctl run image bash build`.
 pid_is_runner() {
   local -a argv=()

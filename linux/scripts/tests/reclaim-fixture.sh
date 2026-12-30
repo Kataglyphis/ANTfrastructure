@@ -37,7 +37,11 @@ reclaim_fixture_run() {
 reclaim_fixture_init() {
   local repo work
   { read -r repo; read -r work; } < <(t_suite_init "$@")
-  mkdir -p "${work}/bin"
+  mkdir -p "${work}/bin" "${work}/home"
+  # Nobody can set a folder's change time, so an aged fixture has its write time asked instead; FAKE_CHANGED=1 asks the real one.
+  # shellcheck disable=SC2016 # the fake expands this when it runs
+  printf '#!/usr/bin/env bash\n[ -n "${FAKE_CHANGED+x}" ] || set -- "${@/#-newerct/-newermt}"\nexec /usr/bin/find "$@"\n' > "${work}/bin/find"
+  chmod +x "${work}/bin/find"
   reclaim_fixture_box "${repo}" "${work}/box"
   printf '%s\n%s\n' "${work}" "${repo}"
 }

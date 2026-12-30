@@ -7,6 +7,9 @@ $script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace
 # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
 . $script:reclaim
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
+# What runs in this host's own WSL must not decide a case.
+$script:wslUse = ''
+function Get-WslUseReason { param([string]$Path) if ($Path) { $script:wslUse } }
 
 # A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
 function Invoke-UserScopeRun {
@@ -39,7 +42,7 @@ function Invoke-CheckoutRun {
 function New-AgedDirs {
     param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
     foreach ($dir in $Dirs) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) }
-    foreach ($dir in $Aged) { (Get-Item -LiteralPath (Join-Path $Root $dir) -Force).LastWriteTime = (Get-Date).AddDays(-9) }
+    foreach ($dir in $Aged) { Set-TestItemAge -Item (Get-Item -LiteralPath (Join-Path $Root $dir) -Force) -Days 9 }
 }
 
 # <sandbox>/co is a checkout with an old build tree; temp holds one old and one fresh entry.
@@ -194,6 +197,9 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
             Assert-Match '^a worktree outside the folder' (Get-UnfinishedScratchReason -Path $clone)
             & git -C $clone worktree remove (Join-Path $d 'outside')
             Assert-Equal '' (Get-UnfinishedScratchReason -Path $clone)
+            $script:wslUse = 'a container mounts it'
+            Assert-Equal $script:wslUse (Get-UnfinishedScratchReason -Path $clone)
+            $script:wslUse = ''
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'broken')
             Set-Content -LiteralPath (Join-Path $d 'broken/.git') -Value 'gitdir: nowhere'
             Assert-Match '^git cannot read' (Get-UnfinishedScratchReason -Path (Join-Path $d 'broken'))

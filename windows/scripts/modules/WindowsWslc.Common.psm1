@@ -54,14 +54,47 @@ function Get-WslcVersion {
 }
 
 function Get-WslDistroName {
-    <# .SYNOPSIS The registered WSL distros; nothing when WSL is absent. #>
+    <# .SYNOPSIS The registered WSL distros, or only the running ones; nothing when WSL is absent or has none. #>
+    param([switch]$Running)
     $wsl = Get-Command wsl.exe -CommandType Application -ErrorAction Ignore | Select-Object -First 1
     if ($null -eq $wsl) { return }
+    $only = @(if ($Running) { '--running' })
+    $lines = @(& $wsl.Source --list --quiet @only 2>$null)
+    # Windows brings a wsl.exe of its own, which explains on stdout how to install WSL and then fails.
+    if ($LASTEXITCODE) { return }
     # wsl.exe writes UTF-16, which pwsh reads with a NUL after every letter.
-    foreach ($line in @(& $wsl.Source --list --quiet 2>$null)) {
+    foreach ($line in $lines) {
         $name = ([string]$line).Replace([string][char]0, '').Trim()
         if ($name) { $name }
     }
+}
+
+# Prints folder $1 as WSL names it, every working folder, and each folder of drive $2 that is mounted alone, as a container's is; Ubuntu's readlink would stop at the first unreadable process.
+$script:WslUseScript = 'dir=$(wslpath -a "$1") && drive=$(wslpath -a "$2") || exit 1; echo "$dir"; find /proc/[0-9]*/cwd -maxdepth 0 -printf "cwd %l\n"; ' +
+    'cut -d" " -f4 /proc/[0-9]*/mountinfo | sort -u | sed -n "s|^/\(.\)|mount $drive\1|p"'
+
+function Get-WslUseReason {
+    <# .SYNOPSIS '' when no WSL program works in the Windows folder and no Linux container can have it mounted. Windows sees neither, and would rename the folder. #>
+    param([Parameter(Mandatory)][string]$Path)
+    $wslc = Resolve-WslcExe
+    if ($wslc) {
+        $containers = @(& $wslc list --quiet 2>$null)
+        if ($LASTEXITCODE) { return 'wslc cannot say which containers run' }
+        if ($containers.Count) { return 'a wslc container runs and may mount it' }
+    }
+    $known = @(Get-WslDistroName)
+    # With none running, wsl.exe may say so in a sentence, which is no distro's name.
+    foreach ($distro in @(Get-WslDistroName -Running | Where-Object { $_ -in $known })) {
+        $dir, $use = @(& wsl.exe -d $distro -u root --cd / --exec sh -c $script:WslUseScript sh $Path ([IO.Path]::GetPathRoot($Path)) 2>$null)
+        if ($LASTEXITCODE -or -not $dir) { return "WSL cannot say what $distro uses" }
+        foreach ($line in $use) {
+            $kind, $used = $line.Replace('\040', ' ') -split ' ', 2
+            $inside = "$used/".StartsWith("$dir/", [StringComparison]::OrdinalIgnoreCase)
+            $around = $kind -eq 'mount' -and "$dir/".StartsWith("$used/", [StringComparison]::OrdinalIgnoreCase)
+            if ($inside -or $around) { return "$distro uses $used" }
+        }
+    }
+    return ''
 }
 
 function Get-RancherDesktopLeftover {
@@ -107,4 +140,4 @@ function Get-WslcHostState {
 }
 
 Export-ModuleMember -Function Get-WslcMinVersion, ConvertFrom-WslcVersionText, Resolve-WslcExe, Get-WslcVersion,
-    Get-WslDistroName, Get-RancherDesktopLeftover, Get-WslcMaintenanceTaskName, Get-WslcMaintenanceTask, Get-WslcHostState
+    Get-WslDistroName, Get-WslUseReason, Get-RancherDesktopLeftover, Get-WslcMaintenanceTaskName, Get-WslcMaintenanceTask, Get-WslcHostState

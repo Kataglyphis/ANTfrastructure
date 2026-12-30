@@ -18,10 +18,9 @@ agent_log_args_valid() { _disk_guard_positive_integer "${AGENT_LOG_AGE_DAYS}"; }
 
 # This user's hub checkouts on the home disk, no other disk and no link: the one this script is in, then those in ~ and ~/GitHub.
 hub_checkouts() {
-  local dir disk
-  disk="$(stat -c %d "${HOME}")"
+  local dir
   for dir in "${HERE}/../../" "${HOME}"/*/ "${HOME}"/GitHub/*/; do
-    if [ ! -e "${dir}.git" ] || [ -L "${dir%/}" ] || [ "$(stat -c %d "${dir}")" != "${disk}" ]; then continue; fi
+    if [ ! -e "${dir}.git" ] || ! on_home_disk "${dir}"; then continue; fi
     case "$(git -C "${dir}" remote get-url origin 2>/dev/null)" in
       *[/:]Kataglyphis/ANTfrastructure|*[/:]Kataglyphis/ANTfrastructure.git) realpath -- "${dir}" ;;
     esac
@@ -50,37 +49,18 @@ named_in_docs() {
   git_words "${hub}" -h -o -w -F "${words[@]}" "${branches[@]}" -- '*.md' docs
 }
 
-# git_trees_in <folder>: every checkout and every bare repository in it, whose branches may exist nowhere else.
-git_trees_in() {
-  local head
-  find "$1" -name .git -prune -printf '%h\n' 2>/dev/null
-  while IFS= read -r head; do
-    if [ -d "${head}/objects" ]; then printf '%s\n' "${head}"; fi
-  done < <(find "$1" -name .git -prune -o -type f -name HEAD -printf '%h\n' 2>/dev/null)
-}
-
-# Prints why one git tree inside the folder still holds work, or nothing: local work, or a worktree on either side of the folder's edge.
-nested_repo_reason() {
-  local repo="$1" folder="$2" work trees tree
-  work="$(clone_local_work "${repo}")"
-  if [ -n "${work}" ]; then printf '%s in %s' "${work}" "${repo}"; return 0; fi
-  trees="$(git -C "${repo}" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')" || trees=""
-  if [ -z "${trees}" ]; then printf 'git cannot read %s' "${repo}"; return 0; fi
-  while IFS= read -r tree; do
-    if ! path_under_roots keep "${tree}" "${folder}"; then printf 'a worktree outside the folder: %s' "${tree}"; return 0; fi
-  done <<< "${trees}"
-}
-
 # Prints why the folder stays, or nothing; the cheap checks come first.
 agent_log_keep_reason() {
-  local dir="$1" repo why
-  local -a repos=()
+  local dir="$1" why
   if [ -n "$(written_since "${dir}" "${AGENT_LOG_AGE_DAYS} days")" ]; then printf 'written within %s days' "${AGENT_LOG_AGE_DAYS}"; return 0; fi
   if [ -n "$(find "${dir}" -type l -print -quit 2>/dev/null)" ]; then printf 'it holds a link'; return 0; fi
+  # Agents save work that no remote has as a bundle, or as a patch on top of their folder.
+  if [ -n "$(find "${dir}" -type f -name '*.bundle' -print -quit; find "${dir}" -maxdepth 1 -type f \( -name '*.patch' -o -name '*.diff' \) -print -quit)" ]; then
+    printf 'it holds a git bundle or a patch'
+    return 0
+  fi
   why="$(folder_user "${dir}")"
-  mapfile -t repos < <(git_trees_in "${dir}")
-  for repo in "${repos[@]}"; do [ -n "${why}" ] || why="$(nested_repo_reason "${repo}" "${dir}")"; done
-  printf '%s' "${why}"
+  printf '%s' "${why:-$(git_work_in "${dir}")}"
 }
 
 reclaim_logs_of() {

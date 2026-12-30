@@ -21,6 +21,7 @@ function Get-DiskSpaceTaskPayload {
         'windows\scripts\modules\WindowsHostMaintenance.TreeDelete.psm1'
         'windows\scripts\modules\WindowsHostMaintenance.AgentWork.psm1'
         'windows\scripts\modules\WindowsHostMaintenance.DiskTask.psm1'
+        'windows\scripts\modules\WindowsWslc.Common.psm1'
     )
 }
 

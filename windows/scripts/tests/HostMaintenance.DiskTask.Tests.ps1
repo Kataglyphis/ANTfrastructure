@@ -40,6 +40,8 @@ function Invoke-PartsRun {
     [pscustomobject]@{ Code = $code; Text = $text; Calls = @(Get-Content -LiteralPath "$Root/calls") }
 }
 
+Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
+
 Describe 'Free-BuildDiskSpace.ps1: one command for every part of a Windows host' {
     It 'only reports without -Apply, in every part' {
         Invoke-InTestDir {
@@ -103,13 +105,14 @@ Describe 'The daily disk-space task' {
     It 'runs from its own copy, which holds everything it imports, and logs' {
         Invoke-InTestDir {
             param($d)
-            $copied = @(Copy-HostTaskPayload -RepoRoot (Get-RepoRoot) -PayloadRoot "$d/copy" -Payload (Get-DiskSpaceTaskPayload))
+            $copied = @(Copy-HostTaskPayload -RepoRoot (Get-RepoRoot) -PayloadRoot "$d/local/hub/copy" -Payload (Get-DiskSpaceTaskPayload))
             Assert-Equal @(Get-DiskSpaceTaskPayload).Count $copied.Count
-            $null = New-Item -ItemType Directory -Force -Path "$d/temp/stale", "$d/family", "$d/profile"
-            (Get-Item -LiteralPath "$d/temp/stale").LastWriteTime = (Get-Date).AddDays(-9)
+            # Three folders above the copy lies no checkout, so an out folder there is somebody else's.
+            $null = New-Item -ItemType Directory -Force -Path "$d/temp/stale", "$d/local/out/probe-other", "$d/family", "$d/profile"
+            foreach ($path in "$d/temp/stale", "$d/local/out/probe-other") { Set-TestTreeAge -Path $path -Days 9 }
             $out = Invoke-WithEnv @{ TEMP = "$d/temp"; USERPROFILE = "$d/profile"; CLAUDE_CONFIG_DIR = '' } {
                 # Without -Apply: a live build on the test host must not decide the case.
-                & pwsh -NoProfile -File "$d/copy/host/Free-BuildDiskSpace.ps1" -FilesOnly -MinFreeGb 0 -FamilyFolder "$d/family" -LogDir "$d/logs" 2>&1 | Out-String -Width 400
+                & pwsh -NoProfile -File "$d/local/hub/copy/host/Free-BuildDiskSpace.ps1" -FilesOnly -MinFreeGb 0 -FamilyFolder "$d/family" -LogDir "$d/logs" 2>&1 | Out-String -Width 400
             }
             Assert-Equal 0 $LASTEXITCODE $out
             Assert-Match 'total allow-listed: .* across 1 entries' (Get-Content -Raw -LiteralPath "$d/logs/last-run.log")

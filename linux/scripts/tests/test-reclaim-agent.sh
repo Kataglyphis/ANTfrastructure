@@ -108,6 +108,27 @@ age_all "${hub}/logs/old"
 run -- --agent --no-windows
 t_assert_contains "${out}" "logs/old: uncommitted changes in ${hub}/logs/old/sub/mirror.git"
 
+t_case "a git bundle anywhere, or a patch on top, is work that no remote has"
+fixture
+log_folder "${hub}" bundled '20 days ago'
+log_folder "${hub}" patched '20 days ago'
+log_folder "${hub}" sources '20 days ago'
+mv "${hub}/logs/bundled/sub/f" "${hub}/logs/bundled/sub/fix.bundle"
+mv "${hub}/logs/patched/sub/f" "${hub}/logs/patched/fix.patch"
+mv "${hub}/logs/sources/sub/f" "${hub}/logs/sources/sub/fix.patch"
+for name in bundled patched sources; do age_all "${hub}/logs/${name}"; done
+run -- --agent --no-windows
+t_assert_contains "${out}" "logs/bundled: it holds a git bundle or a patch"
+t_assert_contains "${out}" "logs/patched: it holds a git bundle or a patch"
+t_assert_eq no "$(exists "${hub}/logs/sources")" "a patch among sources is part of them"
+
+t_case "a repository that the caller's environment names is never read instead"
+fixture
+finished="${work}/finished${homes}"
+git clone -q "${work}/origin.git" "${finished}" 2>/dev/null
+run GIT_DIR="${finished}/.git" GIT_WORK_TREE="${finished}" -- --agent --no-windows
+t_assert_eq "dirty evidence-1 evidence-2 linked recent settings.json" "$(left)" "what stays: ${out}"
+
 t_case "a process that works in a folder keeps it"
 fixture
 (cd "${hub}/logs/old" && exec sleep 20) &
@@ -197,6 +218,52 @@ fixture
 run FAKE_FREE=5 FAKE_PS_FAIL=1 -- --agent --no-windows
 t_assert_eq 3 "${rc}" "exit status"
 t_assert_contains "${out}" "RESULT: done but for the floor-driven steps"
+
+t_case "a run that meets another one says so, and fails while a disk is short"
+fixture
+(flock 9; exec sleep 20) 9> "${work}/kataglyphis-reclaim.lock" &
+other=$!
+until ! flock -n "${work}/kataglyphis-reclaim.lock" true; do sleep 0.1; done
+run FAKE_FREE=5 -- --agent --no-windows
+t_stop_children "${other}"
+t_assert_eq 3 "${rc}" "exit status: ${out}"
+t_assert_contains "${out}" "SKIPPED: another reclaim is running"
+t_assert_contains "${out}" "RESULT: skipped"
+t_assert_eq yes "$(exists "${hub}/logs/old")"
+
+# A PATH without any container engine, whatever this host has.
+mkdir "${work}/tools"
+ln -s /usr/bin/* "${work}/tools/"
+rm -f "${work}/tools/"{nerdctl,docker,podman}
+mkdir "${work}/engine-bin"
+run_without_nerdctl() {
+  mv "${work}/bin/nerdctl" "${work}/engine-bin/"
+  run PATH="${work}/bin:${work}/tools" NERDCTL_PREFIX="${work}/none" "$@"
+  mv "${work}/engine-bin/nerdctl" "${work}/bin/"
+}
+
+t_case "a host without a container engine has no mounts, so finished work goes there too"
+fixture
+run_without_nerdctl -- --agent --no-windows
+t_assert_eq no "$(exists "${hub}/logs/old")" "the old folder goes: ${out}"
+
+t_case "containers without a tool that lists them keep everything"
+fixture
+mv "${work}/bin/pgrep" "${work}/no-pgrep"
+printf '#!/usr/bin/env bash\ncase "$*" in *containerd-shim*) exit "${FAKE_SHIM}" ;; esac\nexit 1\n' > "${work}/bin/pgrep"
+chmod +x "${work}/bin/pgrep"
+for answer in 0 3; do
+  run_without_nerdctl FAKE_SHIM="${answer}" -- --agent --no-windows
+  t_assert_contains "${out}" "keeping every agent log: the running containers' mounts cannot be read"
+done
+mv "${work}/no-pgrep" "${work}/bin/pgrep"
+
+t_case "without nerdctl, Docker says what its containers mount"
+fixture
+cp "${work}/bin/nerdctl" "${work}/bin/docker"
+run_without_nerdctl FAKE_CONTAINERS=c1 FAKE_MOUNT_SOURCE="${hub}/logs/old/sub" -- --agent --no-windows
+mv "${work}/bin/docker" "${work}/no-docker"
+t_assert_contains "${out}" "logs/old: a running container mounts it"
 
 t_case "without the flag no log folder is looked at"
 fixture

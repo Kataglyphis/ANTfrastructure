@@ -48,22 +48,6 @@
   "why": "a running program or container works in that folder"
  },
  {
-  "id": "host.reclaim-logs-keep-local-work",
-  "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "  if [ -n \"${work}\" ]; then printf '%s in %s'",
-  "replace": "  if false; then printf '%s in %s'",
-  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
-  "why": "uncommitted or unpushed work exists nowhere else"
- },
- {
-  "id": "host.reclaim-logs-keep-outside-worktree",
-  "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "    if ! path_under_roots keep \"${tree}\" \"${folder}\"; then",
-  "replace": "    if false; then",
-  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
-  "why": "removing the main repository breaks a worktree elsewhere"
- },
- {
   "id": "host.reclaim-logs-only-ignored",
   "target": "linux/host-config/reclaim-agent-logs.sh",
   "find": " || ! git -C \"${hub}\" check-ignore -q logs 2>/dev/null; then return 0; fi",
@@ -98,18 +82,10 @@
  {
   "id": "host.reclaim-logs-home-disk-only",
   "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": " || [ \"$(stat -c %d \"${dir}\")\" != \"${disk}\" ]; then continue; fi",
+  "find": " || ! on_home_disk \"${dir}\"; then continue; fi",
   "replace": "; then continue; fi",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "no other disk is ever touched"
- },
- {
-  "id": "host.reclaim-logs-keep-bare-repositories",
-  "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "    if [ -d \"${head}/objects\" ]; then printf",
-  "replace": "    if false; then printf",
-  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
-  "why": "a bare repository can hold the only copy of a branch"
  },
  {
   "id": "host.reclaim-logs-keep-unread-files",
@@ -134,5 +110,21 @@
   "replace": "fi; old+=(\"${name}\")",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "the search reads every branch, so it runs only for folders that would go"
+ },
+ {
+  "id": "host.reclaim-logs-keep-saved-work",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "-name '*.bundle' -print -quit",
+  "replace": "-name '*.bundle' -false",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a bundle can hold the only copy of an agent's commits"
+ },
+ {
+  "id": "host.reclaim-logs-keep-saved-patches",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "\\( -name '*.patch' -o -name '*.diff' \\) -print -quit",
+  "replace": "-false",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a patch on top of a folder is work that nobody committed"
  }
 ]

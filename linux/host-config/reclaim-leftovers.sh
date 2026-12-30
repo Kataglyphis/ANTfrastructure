@@ -72,7 +72,7 @@ reclaim_acceptance_checkouts() {
   [ "${#ACCEPTANCE_ROOTS[@]}" -gt 0 ] || ACCEPTANCE_ROOTS=("${HERE}/../../logs/image-acceptance")
   for base in "${ACCEPTANCE_ROOTS[@]}"; do
     for dir in "${base}"/*/consumers; do
-      if [ ! -d "${dir}" ] || [ -L "${dir}" ]; then continue; fi
+      if [ ! -d "${dir}" ] || ! on_home_disk "${dir}"; then continue; fi
       dir="$(realpath -- "${dir}")"
       why="$(folder_user "${dir}")"
       if [ -n "$(written_since "${dir}" "${LEFTOVER_AGE_HOURS} hours")" ]; then why="written within ${LEFTOVER_AGE_HOURS} hours"; fi

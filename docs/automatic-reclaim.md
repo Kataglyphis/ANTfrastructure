@@ -12,8 +12,8 @@ Run it from a hub checkout; a consumer has one in `third_party/ANTfrastructure`.
 one covers both sides of a Windows host.
 
 1. Run the report and read what would go.
-2. Run it again to free the space. Exit code 0 means every disk has its floor. `RESULT` names what went, what stayed
-   and the free room of each disk before and after.
+2. Run it again to free the space. Exit code 0 means every disk has its floor. `RESULT` names the free room
+   before and after, and the lines above it what went and what stayed.
 3. Still short? Ask the owner. Any other delete, prune, image or volume removal is the owner's too, and so is an
    option that lowers an age. Never hand the owner delete commands to paste.
 
@@ -36,10 +36,14 @@ A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a 
 | Images, build layers and cache exports | only below a disk's floor, through the [existing ladder](linux-host-setup.md#b7a-automatic-reclaim) | Linux |
 | wslc and Stevedore storage | as their own [maintenance](linux-containers-on-windows.md) [tasks](windows-stevedore-and-docker.md) decide | Windows |
 
+Git work is finished when every checkout in the folder, submodules included, is clean, has no stash and no commit that
+is on no remote, and has no linked worktree outside the folder. A folder that was copied or unpacked counts as written
+on that day, whatever its files say.
+
 These always stay: compile caches and named volumes, whatever a running session, program or container uses,
-uncommitted, stashed or unpushed work, a bare repository, a folder with a link in it, and anything the script cannot
-read. Neither command
-touches a network drive, a share, or a second or removable disk. To keep one container, start it with
+unfinished git work, a bare repository, a git bundle, a patch on top of an agent folder, a folder with a link in it, and
+anything the script cannot read. A failed or hanging question to git keeps the folder. Neither command touches a network
+drive, a share, or a second or removable disk, not even through a link or a mount. To keep one container, start it with
 `--label kataglyphis.keep=why`.
 
 ## On a new host
@@ -85,10 +89,16 @@ fills the drive.
 
 A build, push or pull stops the whole Linux run. A running container, or the `nerdctl run` that belongs to one, stops
 only the floor-driven steps; whatever its arguments or mounts name is in use. A sign the check does not know counts as
-a build. A dry run reports even then, and says that a real run would touch nothing.
+a build. A dry run reports even then, and says that a real run would touch nothing. A second run beside the first does
+nothing either, and still names a short disk.
 
-On Windows a running `docker.exe`, `nerdctl.exe` or `buildctl.exe` stops the run. A folder is renamed before it is
-deleted. Windows refuses that while anything inside is open, so a folder in use stays whole.
+Without nerdctl, docker or podman names the mounts. Without any engine the folder steps run as long as no container
+process does, and the image, volume and container steps are skipped.
+
+On Windows a running `docker.exe`, `nerdctl.exe` or `buildctl.exe` stops the file part, and the report says so. A
+folder is renamed before it is deleted. Windows refuses that while a file inside is open, so a folder in use stays whole.
+Windows does not see a program in WSL that works in a folder, nor a Linux container that mounts it. So the script asks
+each running distribution first, and keeps agent folders and session scratch while any wslc container runs.
 
 ## Work clones
 
@@ -97,7 +107,7 @@ folders directly inside each `--clone-root=DIR`, or inside each folder of `~/.ca
 these hold:
 
 - its branch is merged into origin's default branch, or deleted on origin;
-- nothing is uncommitted, untracked, stashed or unpushed, in submodules too;
+- its git work is finished, and the clone is no link and on the disk of the home folder;
 - nothing in it was written for 3 days (`--clone-age-days`), by its newest file;
 - no process works in it, and no running container mounts it.
 
@@ -116,9 +126,9 @@ container uses them. `~/GitHub` is never touched, and a linked worktree is left 
 ## Old agent logs
 
 A session leaves clones, test packages and logs in the hub checkout's git-ignored `logs` folder. A folder there goes
-when nothing in it was written for 14 days, its git work is finished, nothing links out of it or works in it, and no
-Markdown file or page in `docs` names it, on any branch. So a backlog row keeps its proof by naming the folder. Loose
-files stay: they are receipts and settings. So does everything beside a checkout that git cannot search in full, such
+when nothing in it was written for 14 days, its git work is finished, it holds no link, bundle or patch, nothing works in
+it, and no Markdown file or page in `docs` names it, on any branch. So a backlog row keeps its proof by naming the folder.
+That does not hold for a folder in `_agents`. Loose files stay: they are receipts and settings. So does everything beside a checkout that git cannot search in full, such
 as a partial clone.
 
 ## On Windows
