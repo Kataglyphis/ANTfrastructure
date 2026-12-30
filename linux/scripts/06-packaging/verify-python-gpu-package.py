@@ -21,7 +21,7 @@ PLUGIN_MODULE = "libmigraphx-ep.so"
 PLUGIN_CORE = "libonnxruntime.so.1"
 REQUIRED = {"cuda": {"libonnxruntime_providers_shared.so", "libonnxruntime_providers_cuda.so"}, "migraphx": {PLUGIN_MODULE}}
 # Where stage_plugin_ep_notices put the plugin root's licence texts and provenance: docs/third-party-licenses.md#a-plugin-eps-own-texts
-PLUGIN_NOTICES = "licenses/onnxruntime-ep-amdgpu"
+PLUGIN_NOTICES = "licenses/onnxruntime-ep-amdgpu/image"
 
 
 def is_engine(name: str) -> bool:

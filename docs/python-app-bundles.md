@@ -212,7 +212,7 @@ closure and G6 take the same path (`elf-closure.sh --library-path`,
 `check-ort-provenance.sh --library-path`). The DEB dependency scan reads it from the interpreter's
 launcher. The finished-package check (`verify-python-gpu-package.py`) proves the copy against the
 chain core. It leaves the copy out of the wheel proof. The builder also copies the plugin root's licence
-texts and provenance to `licenses/onnxruntime-ep-amdgpu/`
+texts and provenance to `licenses/onnxruntime-ep-amdgpu/image/`
 ([`stage_plugin_ep_notices`](third-party-licenses.md#a-plugin-eps-own-texts)). The finished-package check
 proves them against the image's plugin root, file for file and byte for byte, with nothing extra.
 The package must carry each of them unchanged.

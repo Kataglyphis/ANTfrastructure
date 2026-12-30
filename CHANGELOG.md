@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A Python app's GPU packages build again
+
+- NVIDIA: the builder lists the vendor libraries that GenAI's CUDA library takes from the host, `libcurand` and `libcufft`
+  among them. It read only ONNX Runtime's provider, and the closure then refused the bundle.
+- AMD: the plugin's texts from the image go to `licenses/onnxruntime-ep-amdgpu/image/`. The license catalogue's texts of the
+  same component already lay in the folder above, and the stage refused to mix them.
+- Windows: `Assert-PackagePayload` and `Assert-PackageOrtFamily` (`-GenAiDirectory`) take the GenAI DLLs from one folder of
+  their own. They allowed a single folder for the whole family, and a Python environment has two.
+- All three stopped OrchestrANT's 0.1.0 candidate. No finished package has been built with the fix yet.
+
 ## 2026-12-29 — Ansible and ansible-lint join the gates image (CON382)
 
 - `:latest-gates` installs both from the new `linux/ansible/requirements.lock`, compiled with hashes from the two existing

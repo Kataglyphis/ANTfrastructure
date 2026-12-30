@@ -48,6 +48,24 @@ Describe 'Assert-PackagePayload' {
         Assert-Throws { Assert-PackagePayload -Path 'app.zip' -File @{ 'bin/onnxruntime.dll' = 'a'; 'DirectML.dll' = 'b' } } -MessagePattern $pattern
     }
 
+    It 'takes the GenAI DLLs from one folder of their own, and from nowhere else' {
+        $names = 'ort/onnxruntime.dll', 'genai/onnxruntime-genai.dll', 'genai/onnxruntime-genai-cuda.dll'
+        foreach ($stray in '', 'ort/onnxruntime-genai.dll', 'genai/onnxruntime.dll', 'genai/onnxruntime-genai-extra.dll') {
+            $content = @{}
+            foreach ($name in $names + $stray -ne '') { $content["app/$name"] = $name }
+            Invoke-InTestDir -Files $content { param($dir)
+                $files = @{}
+                foreach ($name in $names) { $files[$name] = Join-Path $dir "app/$name" }
+                $zip = New-TestPackageArchive -Root (Join-Path $dir 'app') -Path (Join-Path $dir 'demo.zip') -Prefix 'app-1.0/'
+                $check = { Assert-PackagePayload -Path $zip -File $files -Prefix 'app-1.0/' }
+                if ($stray) { Assert-Throws $check -MessagePattern 'unexpected'; return }
+                & $check
+                $files['ort/onnxruntime-genai-cuda.dll'] = $files['genai/onnxruntime-genai-cuda.dll']
+                Assert-Throws $check -MessagePattern 'must name the GenAI DLLs in one folder'
+            }
+        }
+    }
+
     It 'finds the files of an MSI below its root folder' {
         Invoke-InTestDir -Files $script:payloadFiles { param($dir)
             $files = Get-TestPayload $dir

@@ -16,7 +16,7 @@ CAPI = Path("runtime/lib/python3.15/site-packages/onnxruntime/capi")
 LIBS = ("libonnxruntime.so.1.31.0", "libonnxruntime_providers_shared.so", "libonnxruntime_providers_cuda.so")
 PLUGIN = "libmigraphx-ep.so"
 CORE = "libonnxruntime.so.1"
-NOTICES = Path("licenses/onnxruntime-ep-amdgpu")
+NOTICES = Path("licenses/onnxruntime-ep-amdgpu/image")
 
 
 class FinishedPackageProof(unittest.TestCase):
