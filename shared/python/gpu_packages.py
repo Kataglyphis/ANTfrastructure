@@ -187,9 +187,9 @@ def lacking(root: Path, hub: dict[str, list[str]]) -> Iterator[str]:
 
 
 def main() -> int:
-    """Print the matrix of the chosen packages and, inside a job, write it to GITHUB_OUTPUT."""
+    """Print the chosen packages: their variants' names, or their matrix, which a job also gets in GITHUB_OUTPUT."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("matrix",))
+    parser.add_argument("operation", choices=("matrix", "variants"))
     parser.add_argument("choice", help="all, shipped for the packages with a release name, a vendor, VENDOR-ARCH or a variant's name")
     parser.add_argument("--platform", choices=("linux", "windows"), default="")
     parser.add_argument("--root", type=Path, default=Path(), help="the repository's checkout")
@@ -197,6 +197,9 @@ def main() -> int:
     try:
         found = load(args.root)
         chosen = found.select(args.choice, args.platform)
+        if args.operation == "variants":
+            print(json.dumps([row.variant.name for row in chosen]))
+            return 0
         # Now, because a script that is missing would show only after the image is pulled and the build has begun.
         if gone := list(lacking(args.root, found.hub)):
             raise ValueError(f"the pinned hub, {PIN.as_posix()}, lacks {'; '.join(gone)}")

@@ -262,5 +262,13 @@
   "replace": "  nothing)\n",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a budget git cannot read as seconds must stop the push with its name, not fail inside the gate as a survivor"
+ },
+ {
+  "id": "mutations.only-the-runs-own-red-line-counts",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "\"${_log}\" | tail -n 1)\"",
+  "replace": "\"${_log}\")\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a failed suite whose log quotes an inner run put that run's suites, and a stray quote, into the image's command line"
  }
 ]

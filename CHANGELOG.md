@@ -23,6 +23,25 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A release can leave out one vendor's check on a card
+
+- `gpu-promote.yml` takes `untested-packages`, such as `nvidia`, beside `untested-version`. Only these packages of that version
+  ship without a hand receipt; the others still need theirs ([how](docs/gpu-hand-receipts.md#promote-the-packages)). Before, the
+  exception covered all packages. A name that fits no package stops the run.
+
+## 2026-12-30 — The push hook reads only its own list of failed suites
+
+- A failed suite can quote a test run of its own in its log. The hook took that run's suites for its own and stopped the push
+  on a stray quote. It now reads the last line, which is the run's own.
+
+## 2026-12-30 — The weekly fleet health names jobs close to their time limit
+
+- New metric `ci.tight_jobs`: the jobs that took 85 % of their `timeout-minutes` or more in one of the last three develop
+  runs ([how](docs/fleet-health.md#tight-jobs)). A new one is a regression and opens the issue.
+- A regressed set now says what is new in it, in the run and in the issue. Before, only the count changed.
+- First finds: OxidANT's Windows x64 build and its Linux build for arm64 reached their limits, and OmniAccelerANT's web build
+  took 55 of 60 minutes.
+
 ## 2026-12-30 — The daily disk-space task registers in a fresh process
 
 - `Install-DiskSpaceTask.ps1` copied its files and then failed, because `WindowsHostMaintenance.DiskTask.psm1` did not import the

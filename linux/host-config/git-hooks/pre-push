@@ -116,7 +116,8 @@ _src=0
 RUN_TESTS_BUDGET="${_budget}" RUN_TESTS_RANGE="${_suite_ranges[*]}" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >"${_log}" 2>&1 || _src=$?
 grep -e '^test-impact: ' "${_log}" || true
 _runner="$(git config --get kataglyphis.imageRunner || true)"
-_red="$(sed -n 's/^[0-9]* suite(s) failed: //p' "${_log}")"
+# The last such line is the run's own; a failed suite's log can hold one of a run inside it.
+_red="$(sed -n 's/^[0-9]* suite(s) failed: //p' "${_log}" | tail -n 1)"
 if [ "${_src}" -ne 0 ] && [ -n "${_runner}" ] && [ -n "${_red}" ]; then
   echo "pre-push: red on this host, so again in the image: ${_red}"
   _src=0
