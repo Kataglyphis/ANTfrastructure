@@ -46,9 +46,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (167 files)"
+  t_assert_contains "$1" "ty quality gate: clean (168 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (167 files)"
+  t_assert_contains "$1" "Linux Python report: clean (168 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -196,6 +196,7 @@ printf 'import tvm\nimport numpy\nimport cv2\ndef answer(value: int) -> int:\n  
 printf 'def main() -> None:\n    pass\n' > "${ROOT}/linux/scripts/03-media/build/gstreamer/common/gst-python-build-config.py"
 printf 'def cache_lock(cache: object) -> object:\n    return cache\n' > "${ROOT}/linux/scripts/lib/fetch-data-lock.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/stage-ort-web.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/stage-web-engines.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/shared/python/ort_web_parity.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/verify_dead_functions.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/image-acceptance.py"
@@ -249,9 +250,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (174 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (174 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (161 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (175 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (175 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (162 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -557,6 +558,7 @@ parameter_targets=(
   linux/scripts/lib/docs-family-menu.py linux/scripts/lib/graphviz-page.py \
   linux/scripts/lib/fetch-data-lock.py \
   linux/scripts/lib/stage-ort-web.py \
+  linux/scripts/lib/stage-web-engines.py \
   shared/python/ort_web_parity.py \
   linux/scripts/image-acceptance.py \
   linux/scripts/image_acceptance_local.py \

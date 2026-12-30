@@ -1,0 +1,202 @@
+[
+ {
+  "id": "docs-site.web-engine-unknown-engine",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "!Object.hasOwn(ENGINES, engine)",
+  "replace": "!(engine in ENGINES)",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an engine name such as constructor is found on the prototype and opens nothing sensible"
+ },
+ {
+  "id": "docs-site.web-engine-unknown-device",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (!ENGINES[engine].devices.includes(device)) {",
+  "replace": "if (false) {",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "OpenCV.js on a GPU does not exist and must not run on the CPU instead"
+ },
+ {
+  "id": "docs-site.web-engine-index-page-is-no-manifest",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "const manifest = await response.json().catch(() => null);",
+  "replace": "const manifest = await response.json();",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a single-page app answers a missing manifest with its index page, which must read as an unstaged engine and not as a syntax error"
+ },
+ {
+  "id": "docs-site.web-engine-manifest-schema",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "manifest.schema_version === SCHEMA_VERSION && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a manifest of another schema must not be read as this one"
+ },
+ {
+  "id": "docs-site.web-engine-path-stays-in-its-engine",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": " || !entry.path.startsWith(`${engine}/`)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a manifest must not send one engine into another engine's files"
+ },
+ {
+  "id": "docs-site.web-engine-files-are-listed",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": " || !Array.isArray(entry.files)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a build without a file list must be refused by name, not crash"
+ },
+ {
+  "id": "docs-site.web-engine-bytes-are-checked",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (actual !== item.sha256) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "changed engine bytes must not run"
+ },
+ {
+  "id": "docs-site.web-engine-unverifiable-refused",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "  if (!subtle) throw",
+  "replace": "  if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "without crypto.subtle the files cannot be checked, and that needs its own refusal"
+ },
+ {
+  "id": "docs-site.web-engine-unlisted-file-refused",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "    if (!item) throw",
+  "replace": "    if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a build that lacks a file must say so"
+ },
+ {
+  "id": "docs-site.web-engine-software-adapter-is-no-gpu",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "caps.adapter && !caps.adapter.is_fallback",
+  "replace": "caps.adapter",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "auto would take a software adapter, far slower than the CPU build"
+ },
+ {
+  "id": "docs-site.web-engine-gpu-asked-gpu-given",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (device === 'gpu' && provenance.provider !== 'webgpu') {",
+  "replace": "if (false) {",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a visitor who picks the GPU must not get the CPU unasked"
+ },
+ {
+  "id": "docs-site.web-engine-npu-asked-npu-given",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (device === 'npu' && provenance.provider !== 'webnn') {",
+  "replace": "if (false) {",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a visitor who picks the NPU must not get the GPU unasked"
+ },
+ {
+  "id": "docs-site.web-engine-webnn-without-optimizer",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "loaded.provenance.provider === 'webnn' ?",
+  "replace": "false ?",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "ORT 1.31.1 aborts on DEIM under WebNN with its graph optimizer on"
+ },
+ {
+  "id": "docs-site.web-engine-ort-named-output",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "outputs[output ?? session.outputNames[0]]",
+  "replace": "outputs[session.outputNames[0]]",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a named output must be the one answered"
+ },
+ {
+  "id": "docs-site.web-engine-opencv-threads-need-isolation",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "caps.cross_origin_isolated ? 'threads' : 'simd'",
+  "replace": "'threads'",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the threads build cannot start on a page that is not isolated"
+ },
+ {
+  "id": "docs-site.web-engine-opencv-refills-its-blob",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "blob.data32F.set(data);",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "every run must see its own input"
+ },
+ {
+  "id": "docs-site.web-engine-opencv-named-output",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "output === null ? net.forward() : net.forward(output)",
+  "replace": "net.forward()",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a named output must be the one answered"
+ },
+ {
+  "id": "docs-site.web-engine-litert-compat-build",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (!(await litert.supportsFeature('relaxedSimd'))) return 'litert_wasm_compat_internal';",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the other builds do not compile without relaxed SIMD"
+ },
+ {
+  "id": "docs-site.web-engine-litert-jspi-build",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (device !== 'cpu') return caps.jspi ?",
+  "replace": "if (device !== 'cpu') return true ?",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the JSPI build does not start in a browser without JSPI"
+ },
+ {
+  "id": "docs-site.web-engine-litert-threads-need-isolation",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "return caps.cross_origin_isolated ? 'litert_wasm_threaded_internal'",
+  "replace": "return true ? 'litert_wasm_threaded_internal'",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the threaded build cannot start on a page that is not isolated"
+ },
+ {
+  "id": "docs-site.web-engine-litert-restores-importscripts",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "    if (before) Object.defineProperty(scope, 'importScripts', before);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the worker's own importScripts must come back after the load"
+ },
+ {
+  "id": "docs-site.web-engine-litert-gpu-refused",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (device === 'gpu' && !caps.adapter) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "LiteRT.js on the GPU without an adapter must be refused before anything loads"
+ },
+ {
+  "id": "docs-site.web-engine-litert-npu-refused",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (npu && !npu.ready) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "LiteRT.js on the NPU without WebNN must be refused before anything loads"
+ },
+ {
+  "id": "docs-site.web-engine-litert-frees-its-outputs",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "      for (const tensor of tensors) tensor.delete();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "JavaScript frees no WebAssembly memory, so a video would fill it"
+ },
+ {
+  "id": "docs-site.web-engine-litert-named-output",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (index < 0) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an output the model lacks must be refused by name"
+ }
+]

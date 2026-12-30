@@ -19,6 +19,54 @@ from a CDN.
 The two LLM runtimes sit side by side because apps still use the older one. Start a new app on `@litert-lm/core`. Upstream
 calls it an early preview.
 
+## Choosing an engine in an app
+
+[`web-engines.mjs`](../shared/web/javascript/web-engines.mjs) puts ONNX Runtime Web, OpenCV.js and LiteRT.js behind one
+interface, so a visitor can pick what runs a model. Use it in a module worker:
+
+```js
+import { openEngine, probeEngines } from './web-engines.mjs';
+const choices = await probeEngines({ base });
+const model = await openEngine({ engine: 'opencv', device: 'cpu', base, model: bytes, dims: [1, 3, 640, 640] });
+const { dims, data } = await model.run(pixels);
+model.release();
+```
+
+| `engine` | `device` | Model file |
+|---|---|---|
+| `ort` | `auto`, `gpu`, `cpu`, `npu` | ONNX |
+| `opencv` | `cpu` | ONNX |
+| `litert` | `gpu`, `cpu`, `npu` | `.tflite` |
+
+- `probeEngines` returns every row above with `ready`, and a `note` when it is not: `not-staged`, `no-webgpu` or WebNN's
+  [own note](#webnn-and-the-npu). It fetches the manifests only.
+- `planEngine` takes the same `engine`, `device` and `base` and answers the provenance `openEngine` would have, before any
+  download.
+- `auto` takes the GPU when a real one answers, else the CPU build. Every other device runs or is refused; nothing falls
+  back in silence.
+- `model.provenance` names the build and version that ran.
+- A model has one float input. `run` answers its first output, or the one named by `output`.
+- LiteRT.js loads once per worker. Start a new worker to change its device.
+
+Stage the engines beside the app. Each file goes under a path named by its bytes, and the module compares its sha256 with
+the manifest before it runs:
+
+```bash
+python3 -I linux/scripts/lib/stage-ort-web.py --out <site>
+python3 -I linux/scripts/lib/stage-web-engines.py --out <site>
+```
+
+The second script adjusts two lines of LiteRT.js, which else runs in no module worker: a package import by name, and the
+script its threads start from. It refuses a release that moved either line.
+
+`node linux/scripts/web-engines-check.js --site <site>` runs every engine that is ready in headless Chrome, each on a small
+model with a known answer. `--browser webnn` or `webgpu` picks the browser, `--plain` leaves out the isolation headers, and
+`--require ort/cpu,opencv/cpu` fails when one of them cannot run.
+
+To run your own worker with a visitor's choice, give
+[`ort-web-loader-check.js --worker`](docs-sites.md#loading-ort-web-in-an-app) `--backend opencv`: each request then carries
+`"backend"`.
+
 ## Using `@litert-lm/core`
 
 Copy `litert-lm-web/core` and `litert-lm-web/utils`. The package imports `@litertjs/utils` by name, so a page without a

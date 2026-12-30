@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N | --generate DIR [--threads N] [--chat FILE]] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
+// ort-web-loader-check.js --site DIR --case NAME [--in page|worker | --worker REL [--build NAME | --backend NAME] [--image FILE | --camera FILE] [--threshold T]] [--fake-ort] [--loader FILE] [--model FILE --input-dims 1,3,640,640 --runs N | --generate DIR [--threads N] [--chat FILE]] --out FILE: the ORT Web loader in headless Chrome under one browser condition. See docs/docs-sites.md#loading-ort-web-in-an-app
 'use strict';
 
 const crypto = require('node:crypto');
@@ -27,7 +27,7 @@ const CASES = Object.freeze({
   'no-webnn': { flags: WEBGPU_FLAGS, isolated: true, hide: [], webnn: 'npu' },
 });
 const OPTIONS = { '--site': 'site', '--case': 'case', '--in': 'in', '--worker': 'worker', '--loader': 'loader', '--model': 'model',
-  '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--image': 'image', '--camera': 'camera',
+  '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--backend': 'backend', '--image': 'image', '--camera': 'camera',
   '--threshold': 'threshold', '--generate': 'generate', '--threads': 'threads', '--chat': 'chat' };
 const SWITCHES = { '--fake-ort': 'fakeOrt' };
 // build: its wasm and loader stem, its bundle and the provider its fake session places nodes on.
@@ -41,12 +41,13 @@ function fail(message, code = 2) {
 
 function parseArgs(argv) {
   const opts = readOptions(argv, { defaults: { in: 'page', worker: '', fakeOrt: false, loader: LOADER, model: '', inputDims: '1,3,640,640',
-    runs: 1, timeoutMs: 900000, build: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0, chat: '' }, options: OPTIONS, switches: SWITCHES,
+    runs: 1, timeoutMs: 900000, build: '', backend: '', image: '', camera: '', threshold: 0.25, generate: '', threads: 0, chat: '' }, options: OPTIONS, switches: SWITCHES,
     numbers: ['runs', 'timeoutMs', 'threshold', 'threads'], required: ['site', 'case', 'out'] });
   if (!CASES[opts.case]) throw new Error(`--case is one of ${Object.keys(CASES).join(', ')}, not ${opts.case}`);
   if (!['page', 'worker'].includes(opts.in)) throw new Error(`--in is page or worker, not ${opts.in}`);
   if (opts.worker && (opts.model || opts.in !== 'page')) throw new Error('--worker runs the app\'s own worker: no --model or --in with it');
-  if ((opts.build || opts.image || opts.camera) && !opts.worker) throw new Error('--build, --image and --camera speak to the app\'s worker: give --worker');
+  if ((opts.build || opts.backend || opts.image || opts.camera) && !opts.worker) throw new Error('--build, --backend, --image and --camera speak to the app\'s worker: give --worker');
+  if (opts.build && opts.backend) throw new Error('--build or --backend, not both: a visitor picks no build');
   if (opts.generate && (opts.model || opts.worker || opts.fakeOrt)) throw new Error('--generate runs the real ORT on its own model: no --model, --worker or --fake-ort with it');
   if (opts.chat && !opts.generate) throw new Error('--chat replays a --generate model directory: give --generate');
   if (!Number.isInteger(opts.threads) || opts.threads < 0) throw new Error('--threads takes a positive integer (0 leaves ORT\'s default)');
@@ -151,7 +152,7 @@ function appWorker(o) {
   return new Promise((resolve) => {
     const worker = new Worker(o.worker, { type: 'module' });
     const steps = {};
-    const request = (id, op) => JSON.stringify({ id, op, ...(o.build ? { build: o.build } : {}), ...(op.startsWith('detect') ? { threshold: o.threshold } : {}) });
+    const request = (id, op) => JSON.stringify({ id, op, ...(o.build ? { build: o.build } : {}), ...(o.backend ? { backend: o.backend } : {}), ...(op.startsWith('detect') ? { threshold: o.threshold } : {}) });
     const ask = (id, op) => worker.postMessage(request(id, op));
     const done = (reply) => resolve({ steps, provenance: reply.provenance || steps.plan.provenance, error: reply.ok ? null : reply.error, runs: [], scope: 'worker' });
     worker.onmessage = async (m) => {
@@ -257,7 +258,7 @@ async function main() {
   const logs = [];
   const onEvent = (m) => { if (m.method === 'Runtime.consoleAPICalled') logs.push(consoleLine(m.params)); };
   const args = { loader: `${origin}/ort-web-loader.mjs`, base: `${origin}/site/`, model: opts.model ? `${origin}/model.onnx` : '',
-    dims: opts.dims, runs: opts.runs, hide: spec.hide, webnn: spec.webnn || '', worker: '', build: opts.build, threshold: opts.threshold,
+    dims: opts.dims, runs: opts.runs, hide: spec.hide, webnn: spec.webnn || '', worker: '', build: opts.build, backend: opts.backend, threshold: opts.threshold,
     image: opts.image ? `${origin}/image` : '', camera: Boolean(opts.camera),
     generate: opts.generate ? `${origin}/genai/` : '', generator: `${origin}/ort-web-generate.mjs`, externalData: opts.generate ? externalData(opts.generate) : '', threads: opts.threads,
     chat: opts.chat ? `${origin}/chat.mjs` : '' };

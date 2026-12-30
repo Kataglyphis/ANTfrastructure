@@ -1,0 +1,50 @@
+[
+ {
+  "id": "docs-site.web-engine-stage-relative-import",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "\"core.js\": patched(root / \"core/dist/index.js\", LITERT_IMPORT)",
+  "replace": "\"core.js\": read(root / \"core/dist/index.js\")",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "a worker reads no import map, so the bare import fails at a visitor"
+ },
+ {
+  "id": "docs-site.web-engine-stage-thread-script",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "    files[\"litert_wasm_threaded_internal.js\"] = patched(root / \"core/wasm/litert_wasm_threaded_internal.js\", LITERT_THREADS)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "LiteRT.js would start its threads from the app's own worker"
+ },
+ {
+  "id": "docs-site.web-engine-stage-moved-text",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "if data.count(change[0]) != 1:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "a release that moved the text must fail here and not at a visitor"
+ },
+ {
+  "id": "docs-site.web-engine-stage-wasm-magic",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "if path.suffix == \".wasm\" and not data.startswith(WASM_MAGIC):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "an error page saved as .wasm must not be staged"
+ },
+ {
+  "id": "docs-site.web-engine-stage-second-run",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "    if target.exists():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "staging over an older manifest must be refused with that reason"
+ },
+ {
+  "id": "docs-site.web-engine-stage-path-per-build",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "[f\"{build}\\n\", *(",
+  "replace": "[\"\", *(",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "two builds with the same bytes would share one directory"
+ }
+]
