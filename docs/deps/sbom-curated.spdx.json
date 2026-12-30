@@ -261,6 +261,45 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-LiteRT.js-litertjs-0423d42e",
+      "name": "LiteRT.js (@litertjs/*)",
+      "versionInfo": "2.6.0",
+      "downloadLocation": "https://github.com/google-ai-edge/LiteRT",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-LiteRT-LM-web-litert-lm-core-87f9dd10",
+      "name": "LiteRT-LM web (@litert-lm/core)",
+      "versionInfo": "0.21.0",
+      "downloadLocation": "https://github.com/google-ai-edge/LiteRT-LM",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-MediaPipe-GenAI-mediapipe-tasks-genai-a1f64e06",
+      "name": "MediaPipe GenAI (@mediapipe/tasks-genai)",
+      "versionInfo": "0.10.30",
+      "downloadLocation": "https://github.com/google-ai-edge/mediapipe",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Media Layer (Dockerfile.media)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-Qualcomm-AI-Runtime-QAIRT-Community-SDK-arm64-t-fbe93356",
       "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
       "versionInfo": "2.53.0.261127",
@@ -3105,6 +3144,21 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-LiteRT-TensorFlow-Lite-2f6ea741"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-LiteRT.js-litertjs-0423d42e"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-LiteRT-LM-web-litert-lm-core-87f9dd10"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-MediaPipe-GenAI-mediapipe-tasks-genai-a1f64e06"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

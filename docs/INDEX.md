@@ -5,10 +5,9 @@ SPDX-License-Identifier: MIT
 
 # Documentation index — who owns which topic
 
-Each topic has one owning page, and this index names it. Link the owner; never restate it. A
-consumer's `AGENTS.md` and docs link here or to a page below, so a reorganised hub means fixing
-this page, not every consumer. Add a row when you add a page: the `doc-links` gate fails a page
-that no row names.
+Each topic has one owning page, and this index names it. Link the owner; never restate it.
+Consumers link here or to a page below, so a reorganised hub changes only this page. Add a
+row when you add a page: the `doc-links` gate fails a page that no row names.
 
 ## Where does a piece of knowledge belong?
 
@@ -88,6 +87,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
 | `:latest-gates` | [`gates-image.md`](gates-image.md) |
 | `wasm-bindgen` in `:latest` | [`image-wasm-bindgen.md`](image-wasm-bindgen.md) |
+| Browser AI runtimes in `:latest` | [`web-ai-runtimes.md`](web-ai-runtimes.md) |
 | `:latest-esp` and other add-ons | [`addon-images.md`](addon-images.md) |
 | Python on Android | [`android-python.md`](android-python.md) |
 | Android SDK, NDK and CMake in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |

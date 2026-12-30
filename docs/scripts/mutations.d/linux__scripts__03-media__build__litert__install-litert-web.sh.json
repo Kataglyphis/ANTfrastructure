@@ -48,6 +48,30 @@
   "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
  },
  {
+  "id": "lib.litert-web-lm-core-needs-utils",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "\"${LITERT_LM_WEB_OUTPUT_DIR}/utils\" || return 1",
+  "replace": "\"${LITERT_LM_WEB_OUTPUT_DIR}/utils\" || true",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "@litert-lm/core imports @litertjs/utils by name, so a page fails on its first import without it"
+ },
+ {
+  "id": "lib.litert-web-lm-core-own-folder",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "\"${LITERT_LM_WEB_VERSION}\" \"${LITERT_LM_WEB_OUTPUT_DIR}/core\" || return 1",
+  "replace": "\"${LITERT_LM_WEB_VERSION}\" \"${LITERT_LM_WEB_OUTPUT_DIR}\" || return 1",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "vendoring clears its folder first, so the shared one would lose the older runtime"
+ },
+ {
+  "id": "lib.litert-web-lm-core-attempted",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  vendor_litert_lm_core  || {",
+  "replace": "  true || {",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "the image would ship without LiteRT-LM's own web package, and nothing before the media smoke says so"
+ },
+ {
   "id": "lib.npm-python-arguments",
   "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
   "find": "  \"$1\" \"${@:2}\" 2>/dev/null",

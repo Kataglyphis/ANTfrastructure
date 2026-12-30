@@ -156,6 +156,27 @@
               "spdx": "Apache-2.0"
             },
             {
+              "name": "LiteRT.js (@litertjs/*)",
+              "var": "LITERTJS_VERSION",
+              "url": "https://github.com/google-ai-edge/LiteRT",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "LiteRT-LM web (@litert-lm/core)",
+              "var": "LITERT_LM_WEB_VERSION",
+              "url": "https://github.com/google-ai-edge/LiteRT-LM",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
+              "name": "MediaPipe GenAI (@mediapipe/tasks-genai)",
+              "var": "MEDIAPIPE_GENAI_VERSION",
+              "url": "https://github.com/google-ai-edge/mediapipe",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
               "name": "Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends)",
               "var": "QNN_SDK_VERSION",
               "url": "https://softwarecenter.qualcomm.com/",

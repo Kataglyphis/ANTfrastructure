@@ -40,7 +40,7 @@
         "meson", "ninja", "Cython", "pybind11", "setuptools", "wheel",
         "scikit-build-core", "setuptools-scm", "auditwheel", "patchelf",
         "cmake", "numpy", "packaging",
-        "@litertjs/core", "@mediapipe/tasks-genai",
+        "@litertjs/core", "@mediapipe/tasks-genai", "@litert-lm/core",
         "rust-lang/rust", "lu-zero/cargo-c", "Kataglyphis/OrchestrANT",
         "anchore/syft"
       ],

@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — LiteRT-LM's own web package is in the Linux image
+
+- `/usr/local/lib/litert-lm-web/core` holds `@litert-lm/core`, pinned as `LITERT_LM_WEB_VERSION`. `litert-lm-web/utils` holds the
+  module it imports. The older `@mediapipe/tasks-genai` stays where it was ([docs](docs/web-ai-runtimes.md)).
+- The media smoke counts and compiles the four new modules. The three npm packages have rows in the licence list.
+
 ## 2026-12-30 — One command lets agents free disk space on a new host
 
 - The owner runs `Grant-ReclaimPermission.ps1` on Windows or `grant_reclaim_permission.py` on Linux once per host. It adds

@@ -209,9 +209,10 @@ NODE_EOF
 _check_web_runtime "LiteRT.js"  /usr/local/lib/litert-web 4
 _web_wasm_node_compile "LiteRT.js" /usr/local/lib/litert-web
 _check_web_readable "LiteRT.js" /usr/local/lib/litert-web
-_check_web_runtime "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web 3
-_web_wasm_node_compile "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web
-_check_web_readable "LiteRT-LM (mediapipe-genai)" /usr/local/lib/litert-lm-web
+_check_web_runtime "LiteRT-LM (@litert-lm/core)" /usr/local/lib/litert-lm-web/core 4
+_check_web_runtime "LiteRT-LM (both web runtimes)" /usr/local/lib/litert-lm-web 7
+_web_wasm_node_compile "LiteRT-LM (both web runtimes)" /usr/local/lib/litert-lm-web
+_check_web_readable "LiteRT-LM (both web runtimes)" /usr/local/lib/litert-lm-web
 # onnxruntime-web comes from the amd64 media build, so it is absent until that has run.
 echo "--- onnxruntime web (WASM/JS) ---"
 _check_web_runtime "onnxruntime-web" /usr/local/lib/onnxruntime-web 3
