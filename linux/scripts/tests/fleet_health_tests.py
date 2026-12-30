@@ -34,6 +34,21 @@ LOCKS = {"OrchestrANT": ("resources/models/models.lock", "resources/models/llm.l
          "OxidANT": ("resources/models/models.lock", "resources/models/llm.lock"),
          "AccelerANTgine": ("models/models.lock", "resources/models/llm.lock")}
 ALL = ",".join(REPOS)
+LANE = "name: Lane\non: push\njobs:\n  lane:\n    uses: ./.github/workflows/reusable.yml\n    with:\n      minutes: 40\n"
+CALLED = """name: Called
+on:
+  workflow_call:
+    inputs:
+      minutes:
+        type: number
+        default: 20
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    timeout-minutes: ${{ inputs.minutes }}
+    runs-on: ubuntu-26.04
+"""
+JOBS = "/repos/Kataglyphis/OrchestrANT/actions/runs/906/jobs?filter=latest&per_page=100&page=1"
 
 
 def git(path: Path, *args: str) -> str:
@@ -80,6 +95,9 @@ class FleetHealthTests(unittest.TestCase):
         shutil.copy(FIXTURES / "quality-report.toml", co / "quality-report.toml")
         (co / ".gitignore").write_text("logs/\n")
         (co / "README.md").write_text("fixture\n")
+        (co / ".github/workflows").mkdir(parents=True)
+        (co / ".github/workflows/linux-x64.yml").write_text(LANE)
+        (co / ".github/workflows/reusable.yml").write_text(CALLED)
         models, llm = LOCKS[repo]
         for rel, body in ((models, "# sha256 file url\n" + DEIM), (llm, SMOL)):
             (co / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -180,6 +198,16 @@ class FleetHealthTests(unittest.TestCase):
         self.assertEqual(self.metric(record, "OrchestrANT", "hub_pin.lag_commits")["grade"], "moved")
         self.assertEqual(self.metric(record, "OrchestrANT", "agents_md_lines")["grade"], "moved")
         self.assertNotIn("REGRESSED", out)
+
+    def test_a_job_that_comes_close_to_its_limit_regresses_and_is_named(self) -> None:
+        def slow(answers: dict[str, Any]) -> None:
+            answers[JOBS]["jobs"][0]["completed_at"] = "2026-10-31T10:34:00Z"
+        rc, out, record = self.run_main("--repos", "OrchestrANT", "--compare", self.baseline1)
+        self.assertEqual((rc, self.metric(record, "OrchestrANT", "ci.tight_jobs")["grade"]), (0, "held"), out)
+        rc, out, record = self.run_main("--repos", "OrchestrANT", "--compare", self.baseline1, change=slow)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("REGRESSED OrchestrANT/ci.tight_jobs 0 -> 1\n  new: reusable.yml: Build (x64) (34 of 40 min)\n", out)
+        self.assertIn("  - new: `reusable.yml: Build (x64) (34 of 40 min)`", fleet.gh.issue_body(record, ""))
 
     def test_lane_debt_and_reruns_are_recorded_per_workflow(self) -> None:
         rc, out, record = self.run_main("--repos", "OrchestrANT")

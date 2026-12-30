@@ -18,6 +18,7 @@ from typing import Any
 
 import develop_red
 import fleet_health_github as gh
+import fleet_health_limits as time_limits
 import fleet_health_tree as tree
 from quality_report_compare import movement, shown
 from quality_report_model import Metric
@@ -109,6 +110,7 @@ def measure_repo(co: tree.Checkout, clients: dict[str, Any], work: str,
         lane, where = gh.measurements_artifact(general, co.repo, co.sha, os.path.join(work, "lane"))
         metrics = tree.overlay(metrics, names, lane, where)
     metrics.update(gh.ci_runs(general, co.repo, tree.image_tags(co), clients["images"]))
+    metrics.update(time_limits.tight_jobs(general, co.repo, co.path, HUB))
     metrics.update(gh.dependabot(alerts, co.repo, token))
     metrics.update(gh.code_scanning(alerts, co.repo, token, co.exists, now))
     metrics.update(gh.secret_scanning(alerts, co.repo, token))
@@ -139,6 +141,13 @@ def grade(now: dict[str, Any], before: dict[str, Any] | None) -> str:
     return "improved" if change < 0 else "held"
 
 
+def newcomers(now: dict[str, Any], before: dict[str, Any] | None) -> list[str]:
+    """The members a regressed set gained, each with its detail when the metric gives one."""
+    known, detail = {str(m) for m in (before or {}).get("members") or []}, now.get("detail")
+    notes = detail if isinstance(detail, dict) else {}
+    return [f"{m} ({notes[m]})" if m in notes else m for m in now.get("members") or [] if m not in known]
+
+
 def grade_all(repos: dict[str, Any], before: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """Grade every metric in place; returns the rows per grade."""
     rows: dict[str, list[dict[str, Any]]] = {}
@@ -152,7 +161,8 @@ def grade_all(repos: dict[str, Any], before: dict[str, Any]) -> dict[str, list[d
             rows.setdefault(row["grade"], []).append(
                 {"repo": repo, "metric": name, "before": shown(row.get("before", "-")),
                  "now": shown(row["value"]) if row["value"] is not None else row["status"],
-                 "reason": row.get("reason", "")})
+                 "reason": row.get("reason", ""),
+                 "new": newcomers(row, old) if row["grade"] == "regressed" else []})
     return rows
 
 
@@ -203,6 +213,8 @@ def report(record: dict[str, Any], line: str) -> None:
     print(f"compare: {record['baseline']}")
     for r in record["regressed"]:
         print(f"REGRESSED {r['repo']}/{r['metric']} {r['before']} -> {r['now']}")
+        for member in r["new"]:
+            print(f"  new: {member}")
     for r in record["not_collected"]:
         print(f"not-collected: {r['repo']}/{r['metric']} ({r['reason']})")
     for r in record["failed"]:
