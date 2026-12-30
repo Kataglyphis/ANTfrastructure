@@ -49,16 +49,26 @@ mount. To keep one container, start it with `--label kataglyphis.keep=why`.
 
 ## On a new host
 
-Three steps, once per host. Take them in a hub checkout that stays, as your own user and without elevation.
+Four steps, once per host, as your own user and without elevation.
 
-1. Start the daily run. On Windows:
+1. Get a hub checkout that stays, and run every command below in it. Linux needs Git and Python 3. Windows needs
+   [Git](windows-host-setup.md#b1-git-for-windows--clone), [PowerShell 7](windows-host-setup.md#b2-powershell-7-pwsh)
+   and [Python](windows-host-setup.md#b4-python-for-preflightsync--dodge-the-windows-store-stub).
+
+   ```bash
+   git clone https://github.com/Kataglyphis/ANTfrastructure.git
+   cd ANTfrastructure
+   ```
+
+2. Start the daily run. On Windows:
 
    ```pwsh
    pwsh -File windows/scripts/host/Install-Wslc.ps1
    ```
 
-   A host without wslc runs `Install-DiskSpaceTask.ps1` from the same folder instead: `-ReportOnly` shows what it would
-   do, and `-Unregister` takes the task off. The task handles only files, from a copy that the installer refreshes.
+   This also sets up [Linux containers](windows-host-setup.md#b8-linux-containers-wsl-containers-wslc). A host that needs
+   none runs `Install-DiskSpaceTask.ps1` from the same folder instead: `-ReportOnly` shows what it would do, and
+   `-Unregister` takes the task off. The task handles only files, from a copy that the installer refreshes.
 
    On Linux, and in the WSL of a Windows host, the first command writes the units, and the second starts their timers:
 
@@ -67,7 +77,7 @@ Three steps, once per host. Take them in a hub checkout that stays, as your own 
    systemctl --user daemon-reload && systemctl --user enable --now reclaim-build-space.timer reclaim-rust-trees.timer
    ```
 
-2. Let agents free space. Claude Code's auto mode denies every prune until the owner allows it. The owner runs this in
+3. Let agents free space. Claude Code's auto mode denies every prune until the owner allows it. The owner runs this in
    a terminal of their own; an agent never runs it for itself.
 
    | Host | Command | Only show the change |
@@ -79,7 +89,8 @@ Three steps, once per host. Take them in a hub checkout that stays, as your own 
    replaces an older version of it, and keeps a copy of the old file. Windows and WSL have settings of their own, so run
    it on each side where Claude Code runs. Leave the deny rules and any delete hook as they are.
 
-3. Check. Each check names what is missing, with the command that adds it.
+4. Check. Each check names what is missing, with the command that adds it. The other lines of the Windows check are about
+   image builds.
 
    | Host | Command | Complete when it prints |
    |---|---|---|

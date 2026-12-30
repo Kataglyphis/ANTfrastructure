@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import NamedTuple
@@ -117,16 +118,21 @@ def settings_file() -> Path:
     return (Path(folder) if folder else Path.home() / ".claude") / "settings.json"
 
 
-def save(path: Path, raw: bytes) -> str:
-    """Writes the settings in place, so a link and the file's rights stay; says where the old file is."""
+def save(path: Path, raw: bytes) -> None:
+    """Writes the settings in place, so a link and the file's rights stay, after a copy of the old file."""
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-        return "there was no such file before"
-    copy = path.with_name(f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.bak")
-    shutil.copy2(path, copy)
-    path.write_bytes(raw)
-    return f"the old file is {copy}"
+        return
+    # Opened before the copy is made, so settings that cannot be written leave no copy behind.
+    with path.open("r+b") as settings:
+        # A name nothing has yet, since a run in the same second would write over the earlier copy.
+        handle, copy = tempfile.mkstemp(".bak", f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.", path.parent)
+        os.close(handle)
+        shutil.copy2(path, copy)
+        print(f"the old file is {copy}")
+        settings.write(raw)
+        settings.truncate()
 
 
 def main() -> int:
@@ -141,10 +147,12 @@ def main() -> int:
     # Without its folder Claude Code never ran here, so nobody needs the permission.
     if arguments.check and not path.parent.is_dir():
         return 0
-    raw = path.read_bytes() if path.exists() else b"{}\n"
+    raw = path.read_bytes() if path.exists() else b""
     mark = codecs.BOM_UTF8 if raw.startswith(codecs.BOM_UTF8) else b""
     try:
         text = raw.removeprefix(mark).decode()
+        # An empty file holds no settings, like a missing one.
+        text = text if text.strip() else "{}\n"
         new = grant(text, contract["text"], contract["replaces"])
     except ValueError as error:
         print(f"{path} is not readable as Claude Code's settings, so it stays as it is: {error}")
@@ -161,9 +169,13 @@ def main() -> int:
     print(f"{'would ' if arguments.dry_run else ''}{'replace the older' if older else 'add the'} text in autoMode.allow of {path}:")
     print(f"\n{contract['text']}\n")
     if not arguments.dry_run:
-        print("done; " + save(path, mark + new.encode()))
+        save(path, mark + new.encode())
+        print("done")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except OSError as problem:
+        sys.exit(f"nothing is granted: {problem}")

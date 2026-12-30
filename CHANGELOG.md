@@ -26,8 +26,8 @@
 ## 2026-12-30 — One command lets agents free disk space on a new host
 
 - The owner runs `Grant-ReclaimPermission.ps1` on Windows or `grant_reclaim_permission.py` on Linux once per host. It adds
-  the permission to Claude Code's settings and keeps a copy of the old file. Before, a text had to be pasted
-  ([docs](docs/automatic-reclaim.md#on-a-new-host)).
+  the permission to Claude Code's settings and keeps a copy of the old file, under a new name each time. Before, a text
+  had to be pasted ([docs](docs/automatic-reclaim.md#on-a-new-host)).
 - The text is in `shared/contracts/reclaim-permission.json` and nowhere else. It now covers finished containers too, by exact
   name and without their volumes. The command replaces the two older texts.
 - `Test-HostSetup.ps1` and `verify-host-config.sh --reclaim` compare the whole text, name an older one, and print the command.

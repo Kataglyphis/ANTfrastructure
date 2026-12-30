@@ -27,7 +27,8 @@ function Get-HostPython {
 }
 
 $python = @(Get-HostPython)
-$arguments = @($python | Select-Object -Skip 1) + (Join-Path $PSScriptRoot '../../../shared/python/grant_reclaim_permission.py')
+# UTF-8, because redirected output in the code page of Windows cannot hold every user name.
+$arguments = @($python | Select-Object -Skip 1) + '-X', 'utf8', (Join-Path $PSScriptRoot '../../../shared/python/grant_reclaim_permission.py')
 if ($ReportOnly) { $arguments += '--dry-run' }
 & $python[0] @arguments
 exit $LASTEXITCODE

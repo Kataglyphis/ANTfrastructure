@@ -7,12 +7,15 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsHostMain
 
 function Get-PermissionContract { Get-RepoText 'shared/contracts/reclaim-permission.json' | ConvertFrom-Json }
 
-# Runs the owner's command on Root/claude, with a python on PATH that does not start; the home moves too, so no fault can reach the real settings.
+# A profile folder with a blank and with a letter outside the Windows code page.
+$folder = "a profile/Cla$([char]0x142)de"
+
+# Runs the owner's command on that folder in Root, with a python on PATH that does not start; the home moves too, so no fault can reach the real settings.
 function Invoke-GrantCommand {
     param([string]$Root, [string[]]$Options = @())
     $null = New-TestPwshTool -Directory "$Root/bin" -Name python -Body 'exit 49'
     $script = Join-Path (Get-RepoRoot) 'windows/scripts/host/Grant-ReclaimPermission.ps1'
-    $env = @{ CLAUDE_CONFIG_DIR = "$Root/claude"; HOME = $Root; USERPROFILE = $Root; PATH = "$Root/bin$([IO.Path]::PathSeparator)$env:PATH" }
+    $env = @{ CLAUDE_CONFIG_DIR = "$Root/$folder"; HOME = $Root; USERPROFILE = $Root; PYTHONUTF8 = ''; PYTHONIOENCODING = ''; PATH = "$Root/bin$([IO.Path]::PathSeparator)$env:PATH" }
     Invoke-WithEnv $env {
         $text = & (Get-Process -Id $PID).Path -NoProfile -File $script @Options 2>&1 | Out-String -Width 4000
         [pscustomobject]@{ Code = $LASTEXITCODE; Text = $text; State = Get-ReclaimPermissionState }
@@ -23,8 +26,8 @@ Describe 'Grant-ReclaimPermission.ps1' {
     It 'adds the text once, with a copy of the old file, and says what it is' {
         Invoke-InTestDir {
             param($d)
-            $settings = "$d/claude/settings.json"
-            $null = New-Item -ItemType Directory -Path "$d/claude"
+            $settings = "$d/$folder/settings.json"
+            $null = New-Item -ItemType Directory -Path "$d/$folder"
             $old = "{`n  `"env`": { `"A`":  1 },`n  `"autoMode`": {`n    `"allow`": [`n      `"`$defaults`"`n    ]`n  }`n}`n"
             [IO.File]::WriteAllText($settings, $old)
 
@@ -37,22 +40,22 @@ Describe 'Grant-ReclaimPermission.ps1' {
             Assert-Equal '0 granted' "$($run.Code) $($run.State)" $run.Text
             $text = (Get-PermissionContract).text
             Assert-Equal $old.Replace('"$defaults"', "`"`$defaults`",`n      `"$text`"") ([IO.File]::ReadAllText($settings))
-            Assert-Equal $old ([IO.File]::ReadAllText(@(Get-ChildItem -LiteralPath "$d/claude" -Filter 'settings.json.*.bak')[0].FullName))
+            Assert-Equal $old ([IO.File]::ReadAllText(@(Get-ChildItem -LiteralPath "$d/$folder" -Filter 'settings.json.*.bak')[0].FullName))
             Assert-Match ([regex]::Escape($text)) $run.Text
 
             Assert-Match 'nothing to do' (Invoke-GrantCommand $d).Text
-            Assert-Equal 2 @(Get-ChildItem -LiteralPath "$d/claude").Count 'a second run made another copy'
+            Assert-Equal 2 @(Get-ChildItem -LiteralPath "$d/$folder").Count 'a second run made another copy'
         }
     }
 
     It 'ends with 1 on settings it cannot read, and leaves them' {
         Invoke-InTestDir {
             param($d)
-            $null = New-Item -ItemType Directory -Path "$d/claude"
-            [IO.File]::WriteAllText("$d/claude/settings.json", '{ "a": 1, }')
+            $null = New-Item -ItemType Directory -Path "$d/$folder"
+            [IO.File]::WriteAllText("$d/$folder/settings.json", '{ "a": 1, }')
             $run = Invoke-GrantCommand $d
             Assert-Equal '1 missing' "$($run.Code) $($run.State)" $run.Text
-            Assert-Equal '{ "a": 1, }' ([IO.File]::ReadAllText("$d/claude/settings.json"))
+            Assert-Equal '{ "a": 1, }' ([IO.File]::ReadAllText("$d/$folder/settings.json"))
         }
     }
 }
@@ -75,6 +78,8 @@ Describe 'What a host is told about the permission' {
                     $cases[$state] | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$d/claude/settings.json"
                     Assert-Equal $state ((Get-ReclaimPermissionState) -join '|')
                 }
+                Set-Content -LiteralPath "$d/claude/settings.json" -Value ('{{"env":{{"Path":"a","PATH":"b"}},"autoMode":{{"allow":[{0}]}}}}' -f ($contract.text | ConvertTo-Json))
+                Assert-Equal 'granted' (Get-ReclaimPermissionState) 'names in env that differ only in case'
                 Set-Content -LiteralPath "$d/claude/settings.json" -Value '{}'
                 Assert-Equal 'missing' (Get-ReclaimPermissionState)
             }

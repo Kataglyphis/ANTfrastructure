@@ -85,7 +85,8 @@ function Get-ReclaimPermissionState {
     $folder = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }
     if (-not (Test-Path -LiteralPath $folder -PathType Container)) { return '' }
     $contract = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../../../shared/contracts/reclaim-permission.json') | ConvertFrom-Json
-    $allow = try { @((Get-Content -Raw -LiteralPath (Join-Path $folder 'settings.json') -ErrorAction Stop | ConvertFrom-Json).autoMode.allow) } catch { @() }
+    # A hashtable, because an object refuses names that differ only in case, such as Path and PATH in env.
+    $allow = try { @((Get-Content -Raw -LiteralPath (Join-Path $folder 'settings.json') -ErrorAction Stop | ConvertFrom-Json -AsHashtable).autoMode.allow) } catch { @() }
     if (@($allow | Where-Object { $_ -cin $contract.replaces }).Count) { return 'older' }
     if ($contract.text -cin $allow) { 'granted' } else { 'missing' }
 }

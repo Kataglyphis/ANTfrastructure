@@ -58,7 +58,7 @@
  {
   "id": "lib.reclaim-permission-keeps-the-old-file",
   "target": "shared/python/grant_reclaim_permission.py",
-  "find": "    shutil.copy2(path, copy)\n",
+  "find": "        shutil.copy2(path, copy)\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
   "why": "the owner needs the old settings back when something is wrong"
@@ -86,5 +86,37 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
   "why": "settings of another shape stay untouched"
+ },
+ {
+  "id": "lib.reclaim-permission-each-copy-has-its-own-name",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "tempfile.mkstemp(\".bak\", f\"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.\", path.parent)",
+  "replace": "os.open(path, os.O_RDONLY), path.with_name(f\"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.bak\")",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "two runs in one second left only the second copy, and the owner's own settings were gone"
+ },
+ {
+  "id": "lib.reclaim-permission-no-older-bytes-behind",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "        settings.truncate()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "shorter settings written in place would end with the rest of the old ones"
+ },
+ {
+  "id": "lib.reclaim-permission-empty-file-is-no-fault",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "text if text.strip() else",
+  "replace": "text if True else",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "an empty settings file stopped the owner of a new host with a parser message"
+ },
+ {
+  "id": "lib.reclaim-permission-system-refusal-is-a-sentence",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "    except OSError as problem:\n",
+  "replace": "    except KeyboardInterrupt as problem:\n",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a read-only file ended in a stack trace, which the host check repeated"
  }
 ]

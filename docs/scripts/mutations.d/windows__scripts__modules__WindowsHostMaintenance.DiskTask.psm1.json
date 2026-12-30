@@ -62,5 +62,13 @@
   "replace": "if (\"$allow\".Contains($contract.text))",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
   "why": "an entry that only holds the text says something else"
+ },
+ {
+  "id": "host.permission-names-that-differ-in-case",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "ConvertFrom-Json -AsHashtable",
+  "replace": "ConvertFrom-Json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "a host with Path and PATH in env was told for ever that the permission is missing"
  }
 ]

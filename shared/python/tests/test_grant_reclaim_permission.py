@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """grant_reclaim_permission.py on settings in a temporary home; the real ~/.claude is never read, and Claude Code itself is not run."""
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -8,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -168,8 +171,42 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(made.read_text(encoding="utf-8"), json.dumps({"autoMode": {"allow": ["$defaults", WANTED]}}, indent=2) + "\n")
         self.assertEqual([path.name for path in made.parent.iterdir()], ["settings.json"])
 
+    def test_an_empty_file_counts_as_no_settings(self) -> None:
+        for empty in (b"", b"\r\n", b"\xef\xbb\xbf"):
+            with self.subTest(empty):
+                self.give(empty)
+                self.assertEqual(self.run_command("--check").stdout, "agents have no permission to free disk space here\n")
+                run = self.run_command()
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                self.assertEqual(allowed(self.settings.read_text(encoding="utf-8-sig")), ["$defaults", WANTED])
+                self.assertIn(empty, [copy.read_bytes() for copy in self.copies()])
+
+    def test_every_run_keeps_a_copy_of_its_own(self) -> None:
+        self.give(b"")
+        kept = [b'{"run": 1, "longer": "than the next"}', b"{}", b'{"run": 3}']
+        with mock.patch.object(permission.time, "strftime", return_value="20260101-000000"), contextlib.redirect_stdout(io.StringIO()):
+            for old in kept:
+                self.settings.write_bytes(old)
+                permission.save(self.settings, b"new")
+                self.assertEqual(self.settings.read_bytes(), b"new")
+        self.assertCountEqual([copy.read_bytes() for copy in self.copies()], kept)
+
+    def test_settings_that_cannot_be_written_get_no_copy(self) -> None:
+        self.give("{}")
+        # No file rights here: they do not stop root, which runs this suite in the image.
+        with mock.patch.object(Path, "open", side_effect=PermissionError), self.assertRaises(PermissionError):
+            permission.save(self.settings, b"new")
+        self.assertEqual((self.settings.read_bytes(), self.copies()), (b"{}", []))
+
+    def test_a_refusal_of_the_system_is_one_sentence(self) -> None:
+        self.settings.mkdir(parents=True)
+        for options in ((), ("--check",)):
+            run = self.run_command(*options)
+            self.assertEqual((run.returncode, run.stdout), (1, ""))
+            self.assertRegex(run.stderr, r"\Anothing is granted: .*settings\.json'\n\Z")
+
     def test_unreadable_settings_stay_untouched(self) -> None:
-        for broken in ("", "{", '{"a": 1,}', '// note\n{"a": 1}', "[]", '{"autoMode": []}', '{"autoMode": {"allow": {"a": "b"}}}', b'{"a": "\xff"}'):
+        for broken in ("{", '{"a": 1,}', '// note\n{"a": 1}', "[]", '{"autoMode": []}', '{"autoMode": {"allow": {"a": "b"}}}', b'{"a": "\xff"}'):
             with self.subTest(broken):
                 self.give(broken)
                 before = self.settings.read_bytes()
