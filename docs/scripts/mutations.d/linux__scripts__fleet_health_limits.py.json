@@ -22,5 +22,13 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-fleet-health.sh",
   "why": "a run from before a limit was lowered would read as a job far past it"
+ },
+ {
+  "id": "fleet-health.a-job-without-a-runner-only-waited",
+  "target": "linux/scripts/fleet_health_limits.py",
+  "find": " and job.get(\"runner_id\") and",
+  "replace": " and",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a job cancelled in the queue shows its waiting time as its duration: three false finds on the first real run"
  }
 ]

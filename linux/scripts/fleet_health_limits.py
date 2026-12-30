@@ -124,7 +124,8 @@ def recent_jobs(client: develop_red.Client, repo: str, workflow_id: int) -> Iter
         for page in range(1, 11):
             answer = get(client, f"/repos/{OWNER}/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page={PAGE}&page={page}")
             for job in answer["jobs"]:
-                if job["conclusion"] != "skipped" and job.get("started_at") and job.get("completed_at"):
+                # Without a runner a job only waited, until somebody cancelled its run.
+                if job["conclusion"] != "skipped" and job.get("runner_id") and job.get("completed_at"):
                     start, end = (dt.datetime.fromisoformat(job[key]) for key in ("started_at", "completed_at"))
                     yield job["name"], (end - start).total_seconds() / 60
             if page * PAGE >= answer["total_count"]:

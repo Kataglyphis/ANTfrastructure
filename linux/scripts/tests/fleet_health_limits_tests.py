@@ -70,9 +70,9 @@ class LimitTests(unittest.TestCase):
     def found(self, name: str) -> tuple[str, list[float]] | None:
         return limits.job_limits(self.repo, self.hub, self.repo / ".github/workflows/lane.yml", name, {})
 
-    def tight(self, *jobs: tuple[str, int], conclusion: str = "success") -> dict[str, Any]:
+    def tight(self, *jobs: tuple[str, int], conclusion: str = "success", runner: int = 5) -> dict[str, Any]:
         base = "/repos/Kataglyphis/Fam/actions"
-        rows = [{"name": name, "conclusion": conclusion, "started_at": "2026-12-30T00:00:00Z",
+        rows = [{"name": name, "conclusion": conclusion, "runner_id": runner, "started_at": "2026-12-30T00:00:00Z",
                  "completed_at": f"2026-12-30T{used // 60:02}:{used % 60:02}:00Z"} for name, used in jobs]
         client = develop_red.Client("", True, {
             f"{base}/workflows?per_page=100": {"workflows": [
@@ -114,6 +114,9 @@ class LimitTests(unittest.TestCase):
     def test_a_job_that_its_limit_cancelled_counts(self) -> None:
         self.assertEqual(self.tight(("Own job", 30), conclusion="cancelled")["value"], 1)
         self.assertEqual(self.tight(("Own job", 30), conclusion="skipped")["value"], 0)
+
+    def test_a_job_that_was_cancelled_while_it_waited_never_ran(self) -> None:
+        self.assertEqual(self.tight(("Own job", 30), conclusion="cancelled", runner=0)["value"], 0)
 
     def test_minutes_far_past_the_limit_mean_that_the_file_has_changed(self) -> None:
         row = self.tight(("Own job", 90))

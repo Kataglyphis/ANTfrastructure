@@ -86,7 +86,7 @@ distinct SHA-256 digests minus one, and `detail` names each repo's digest and so
 
 A job that comes close to its `timeout-minutes` passes until it meets a slow runner. OxidANT's first 3.0.0 candidate had
 four such jobs, and one of them ran into its limit after almost six hours. `ci.tight_jobs` names them first. It takes every job of
-the last three develop runs of each workflow, cancelled ones included. The minutes come from GitHub, the limit from the
+the last three develop runs of each workflow, cancelled ones included if they had a runner. The minutes come from GitHub, the limit from the
 workflow files, through the repository's own reusable workflows and the hub's.
 
 - A new name on the list is a regression. The run and the issue give its minutes, such as `148 of 150 min`.

@@ -227,6 +227,9 @@ t_assert_contains "$(_red_suites "fake-runner --" 1)" "rc=1" "red in the image t
 t_assert_contains "$(_red_suites "" 0)" "rc=1" "no runner: the push stops"
 t_assert_contains "$(_red_suites "fake-runner --" 0 "")" "rc=1" "a run that names no suite stops the push"
 t_assert_fails test -e "${_ARGV}.runner"
+_out="$(_red_suites "fake-runner --" 0 $'1 suite(s) failed: test-inner.sh\'\n1 suite(s) failed: test-one.sh')"
+t_assert_contains "${_out}" "rc=0"
+t_assert_eq "-- bash linux/scripts/tests/rerun-host-red.sh test-one.sh" "$(cat "${_ARGV}.runner")" "a suite that prints a run of its own names nothing"
 
 t_case "the develop-red guard hears the push URL and every updated ref, and a refusal stops the push before any check"
 rm -f "${_ARGV}.guard"

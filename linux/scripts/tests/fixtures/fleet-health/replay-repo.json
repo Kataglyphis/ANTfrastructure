@@ -10,12 +10,12 @@
     {"id": 902, "workflow_id": 11, "event": "schedule", "conclusion": "success", "head_sha": "9020000000000000000000000000000000000000", "run_attempt": 2, "triggering_actor": {"login": "github-actions[bot]"}, "created_at": "2026-10-29T10:00:00Z", "run_started_at": "2026-10-29T10:00:00Z", "updated_at": "2026-10-29T10:40:00Z"},
     {"id": 901, "workflow_id": 11, "event": "workflow_dispatch", "conclusion": "success", "created_at": "2026-10-28T10:00:00Z", "run_started_at": "2026-10-28T10:00:00Z", "updated_at": "2026-10-28T10:28:00Z"}]},
   "/repos/Kataglyphis/@REPO@/actions/runs/906/jobs?filter=latest&per_page=100&page=1": {"total_count": 2, "jobs": [
-    {"name": "lane / Build (x64)", "conclusion": "success", "started_at": "2026-10-31T10:00:00Z", "completed_at": "2026-10-31T10:20:00Z"},
+    {"name": "lane / Build (x64)", "conclusion": "success", "runner_id": 5, "started_at": "2026-10-31T10:00:00Z", "completed_at": "2026-10-31T10:20:00Z"},
     {"name": "lane / Docs", "conclusion": "skipped", "started_at": "2026-10-31T10:00:00Z", "completed_at": "2026-10-31T10:00:00Z"}]},
   "/repos/Kataglyphis/@REPO@/actions/runs/904/jobs?filter=latest&per_page=100&page=1": {"total_count": 1, "jobs": [
-    {"name": "lane / Build (x64)", "conclusion": "cancelled", "started_at": "2026-10-31T08:00:00Z", "completed_at": "2026-10-31T08:05:00Z"}]},
+    {"name": "lane / Build (x64)", "conclusion": "cancelled", "runner_id": 5, "started_at": "2026-10-31T08:00:00Z", "completed_at": "2026-10-31T08:05:00Z"}]},
   "/repos/Kataglyphis/@REPO@/actions/runs/903/jobs?filter=latest&per_page=100&page=1": {"total_count": 1, "jobs": [
-    {"name": "lane / Build (x64)", "conclusion": "success", "started_at": "2026-10-30T10:00:00Z", "completed_at": "2026-10-30T10:30:00Z"}]},
+    {"name": "lane / Build (x64)", "conclusion": "success", "runner_id": 5, "started_at": "2026-10-30T10:00:00Z", "completed_at": "2026-10-30T10:30:00Z"}]},
   "/repos/Kataglyphis/@REPO@/dependabot/alerts?state=open&per_page=100": [
     {"number": 146, "state": "open", "security_advisory": {"ghsa_id": "GHSA-wf6j-7hvr-gr93", "severity": "high"}, "dependency": {"manifest_path": "uv.lock"}},
     {"number": 150, "state": "open", "security_advisory": {"ghsa_id": "GHSA-aaaa-bbbb-cccc", "severity": "medium"}, "dependency": {"manifest_path": "uv.lock"}}],
