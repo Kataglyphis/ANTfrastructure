@@ -359,6 +359,8 @@ finish() {
 main() {
   parse_args "$@"
   reclaim_extend_path
+  # A partial clone would fetch each file it lacks from its remote, for minutes, and grow by it.
+  export GIT_NO_LAZY_FETCH=1
   exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kataglyphis-reclaim.lock"
   if ! flock -n 9; then say "SKIPPED: another reclaim is running"; return 0; fi
   BUSY="$(_disk_guard_busy_builds)"

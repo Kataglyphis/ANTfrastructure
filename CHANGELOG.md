@@ -23,6 +23,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — One command per host frees disk space
+
+- `Free-BuildDiskSpace.ps1` on Windows and `reclaim-build-space.sh --agent` on Linux report first and need no elevation.
+  Each ends with the free room of every disk before and after ([docs](docs/automatic-reclaim.md)).
+- New in reach: old agent folders in a hub checkout's `logs`, scratch of ended Claude sessions, WSL crash dumps, finished
+  folders in `_agents`, and stopped containers in the daily Linux run. The image store has a floor of its own when it lies
+  on a disk of its own.
+- Both sides check the age before git and stop at the first young file. `Clear-DiskSpace.ps1` walks each tree once and
+  prints its progress. On a real host its report took 74 seconds instead of 17 minutes.
+- The search for documents that name a log folder fetches nothing into a partial clone. A file or branch that git cannot
+  read keeps every folder; before, git's answer read as "not named".
+- `Install-DiskSpaceTask.ps1` installs a daily task without elevation. `Test-HostSetup.ps1` and
+  `verify-host-config.sh --reclaim` name each part a host lacks.
+- Proven on fixtures only: no real host ran a delete, and no task was installed. Open points: CON383, CON384 and CON385.
+
 ## 2026-12-29 — Ansible and ansible-lint join the gates image (CON382)
 
 - `:latest-gates` installs both from the new `linux/ansible/requirements.lock`, compiled with hashes from the two existing

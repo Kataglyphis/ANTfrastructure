@@ -3549,3 +3549,21 @@ Owner 2026-12-09: optional, for a future time. Kept here so it is not forgotten.
       builds a model. Open: no candidate has been published from `main` yet, and BeschleunigerBallett's docs job still needs
       `publish-on-dispatch: true`.
       Done when a release of each publishes without a second build.
+
+## Disk space on the hosts
+
+- [ ] **CON383 — the wslc disk file gives no room back after a trim** [M, ★★]. Measured 2026-12-29 on one host: `storage.vhdx` is
+      132.27 GiB long and holds 40.66 GiB on disk, while the guest uses 6 MB. 38.30 GiB lie in 132,657 blocks the guest has
+      freed. The file is sparse, and `fstrim` in the session returns nothing more. `CompactVirtualDisk` with
+      flag 0x400 worked without elevation on 44 MB test files. Microsoft names that flag but does not describe it, so no
+      script uses it. Done when a documented, unelevated way is proven on a copy
+      of a real disk, or the owner approves one.
+- [ ] **CON384 — the delete guards still name old commands** [S, ★]. Both refusal texts name `prune-safe.sh` or
+      `Clear-DiskSpace.ps1` instead of the [one command](docs/automatic-reclaim.md), and `_chain_preflight_trim_verdict` in
+      `chain-storage.sh` prints delete commands to paste. In the Python guard the exemption `Clear-DiskSpace.ps1` never
+      matches, because the name it is compared with is in lower case. Done when the texts name the one command and the
+      exemption is right or gone, each with a test.
+- [ ] **CON385 — what the reclaim cannot judge yet** [M, ★★]. It keeps these, so they pile up: linked worktrees of finished
+      work, scratch folders that hold a link, and loose files in `logs`. Evidence that only an open pull request of another
+      repository names is not found, so such a folder can go after 14 days. Done when a finished worktree goes through
+      `git worktree remove`, and links inside the same folder no longer keep it.

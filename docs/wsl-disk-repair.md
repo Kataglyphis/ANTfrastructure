@@ -127,7 +127,7 @@ Afterwards run `sudo fstrim -v /` in the distro.
 **Cause.** The disk file grows with every build, but the distro shows its own free room only. When C: reaches
 zero, the distro's file system turns read-only, and the next start can fail with `ERROR_FILE_CORRUPT`.
 
-**Fix.** Free room on C: with `sudo fstrim -v /` and [windows-disk-usage.md](windows-disk-usage.md). The floors:
+**Fix.** Free room with [the one command](automatic-reclaim.md), then `sudo fstrim -v /`. The floors:
 
 | Start | Floor | Set by |
 |---|---|---|

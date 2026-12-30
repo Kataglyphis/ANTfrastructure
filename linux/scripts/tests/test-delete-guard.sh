@@ -59,7 +59,8 @@ t_case "legitimate cleanup still passes"
 # Blanking the reclaimable path must eat a trailing /*, or a bare `/*` trips the root rule.
 for _c in "rm -rf ~/.cache/kata-buildcache/*" "rm -f /tmp/foo.bak" \
           "nerdctl rmi ghcr.io/kataglyphis/x:tag" "git rm --cached file" \
-          "bash linux/host-config/prune-safe.sh"; do
+          "bash linux/host-config/prune-safe.sh" "bash linux/host-config/reclaim-build-space.sh --agent" \
+          "pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1 -Apply"; do
   t_assert_eq "allow" "$(_decide "${_c}")" "${_c}"
 done
 

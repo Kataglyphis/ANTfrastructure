@@ -238,5 +238,13 @@
   "replace": "    if false; then",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a short image store must not cost the main disk its handoffs and exports"
+ },
+ {
+  "id": "host.reclaim-no-lazy-fetch",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  export GIT_NO_LAZY_FETCH=1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a report would fetch thousands of files into a partial clone"
  }
 ]

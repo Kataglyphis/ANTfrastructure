@@ -109,6 +109,12 @@ Describe 'guard-destructive-deletes: the reclaimable set still works' {
             'Bash: bash linux/host-config/prune-safe.sh'
     }
 
+    It 'allows the one reclaim command of each host' {
+        foreach ($tool in 'Bash', 'PowerShell') {
+            Assert-GuardDecision 'allow' "${tool}: pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1 -Apply", "${tool}: bash linux/host-config/reclaim-build-space.sh --agent"
+        }
+    }
+
     It 'asks (does not deny) for a recursive delete inside the repo' {
         $c = 'Remove-Item d:\GitHub\ANTfrastructure\out\build-logs -Recurse -Force'
         Assert-Equal 'ask' (Get-GuardDecision -Tool 'PowerShell' -Command $c)

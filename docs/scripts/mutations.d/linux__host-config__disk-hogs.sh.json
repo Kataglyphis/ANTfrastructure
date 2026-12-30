@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.disk-hogs-lists-the-image-store",
+  "target": "linux/host-config/disk-hogs.sh",
+  "find": "; then ROOTS+=(\"${store}\"); fi",
+  "replace": "; then :; fi",
+  "test": "bash linux/scripts/tests/test-disk-hogs.sh",
+  "why": "du stays on one disk, so a full image store would not show up at all"
+ },
+ {
+  "id": "host.disk-hogs-names-each-disk-once",
+  "target": "linux/host-config/disk-hogs.sh",
+  "find": "!seen[$1]++ { print",
+  "replace": "{ print",
+  "test": "bash linux/scripts/tests/test-disk-hogs.sh",
+  "why": "four roots on one disk would read as four disks"
+ }
+]

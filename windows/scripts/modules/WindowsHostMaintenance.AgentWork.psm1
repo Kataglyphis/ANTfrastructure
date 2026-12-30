@@ -148,19 +148,30 @@ function Get-HubLogsFolder {
     }
 }
 
+function Find-GitWord {
+    <# .SYNOPSIS The words git grep finds in the hub's documents; throws on any complaint, since git passes over a file it cannot read and then answers "none". #>
+    param([Parameter(Mandatory)][string]$Hub, [Parameter(Mandatory)][string[]]$Arguments)
+    # A partial clone would fetch each file it lacks from its remote, for minutes, and grow by it.
+    $before = $env:GIT_NO_LAZY_FETCH
+    $env:GIT_NO_LAZY_FETCH = '1'
+    try { $answer = @(& git -C $Hub grep -h -o -i -w -F @Arguments -- '*.md' docs 2>&1) } finally { $env:GIT_NO_LAZY_FETCH = $before }
+    $complaint = @($answer | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+    if ($LASTEXITCODE -gt 1 -or $complaint.Count) { throw "git grep: $($complaint -join '; ')" }
+    $answer
+}
+
 function Get-NamedLogFolder {
     <# .SYNOPSIS The names a document of the hub holds as a whole word, on disk or on any branch; $null when git cannot tell. #>
     param([Parameter(Mandatory)][string]$Hub, [AllowEmptyCollection()][string[]]$Name = @())
     $branches = @(& git -C $Hub for-each-ref '--format=%(objectname)' refs/heads refs/remotes 2>$null | Sort-Object -Unique)
     if ($LASTEXITCODE -ne 0) { return $null }
-    $found = for ($i = 0; $i -lt $Name.Count; $i += 100) {
-        $words = @($Name[$i..([math]::Min($i + 99, $Name.Count - 1))] | ForEach-Object { '-e'; $_ })
-        & git -C $Hub grep --untracked -h -o -i -w -F @words -- '*.md' docs 2>$null
-        if ($LASTEXITCODE -gt 1) { return $null }
-        if (-not $branches.Count) { continue }
-        & git -C $Hub grep -h -o -i -w -F @words @branches -- '*.md' docs 2>$null
-        if ($LASTEXITCODE -gt 1) { return $null }
-    }
+    try {
+        $found = for ($i = 0; $i -lt $Name.Count; $i += 100) {
+            $words = @($Name[$i..([math]::Min($i + 99, $Name.Count - 1))] | ForEach-Object { '-e'; $_ })
+            Find-GitWord -Hub $Hub -Arguments (@('--untracked') + $words)
+            if ($branches.Count) { Find-GitWord -Hub $Hub -Arguments ($words + $branches) }
+        }
+    } catch { return $null }
     return , @($found | Sort-Object -Unique)
 }
 
@@ -219,7 +230,8 @@ function Get-HubLogRule {
     <# .SYNOPSIS One rule per hub logs folder in the family folders; Named holds the evidence folders, or $null when git could not tell. #>
     param([AllowEmptyCollection()][string[]]$FamilyFolder = @(), [int]$AgeDays = 14)
     foreach ($logs in @($FamilyFolder | ForEach-Object { Get-HubLogsFolder -FamilyFolder $_ })) {
-        $names = @(Get-ChildItem -LiteralPath $logs -Directory -Force | ForEach-Object Name)
+        # The search reads every branch, so it asks only for folders that are not young by their own date.
+        $names = @(Get-ChildItem -LiteralPath $logs -Directory -Force | Where-Object LastWriteTime -LT (Get-Date).AddDays(-$AgeDays) | ForEach-Object Name)
         New-AgentFolderRule -Root $logs -AgeDays $AgeDays -What 'agent logs' -More @{ Named = (Get-NamedLogFolder -Hub (Split-Path -Parent $logs) -Name $names) }
     }
 }

@@ -131,6 +131,35 @@ mv "${work}/bin/git" "${work}/no-git"
 t_assert_contains "${out}" "keeping ${hub}/logs: git cannot tell which folders its documents name"
 t_assert_eq yes "$(exists "${hub}/logs/old")"
 
+t_case "branches or files git cannot read keep every folder, and a partial clone fetches nothing"
+fixture
+printf 'broken\n' > "${hub}/.git/packed-refs"
+run -- --agent --no-windows
+t_assert_contains "${out}" "keeping ${hub}/logs: git cannot tell which folders its documents name"
+fixture
+git -C "${hub}" config uploadpack.allowFilter true
+git clone -q -o store --filter=blob:none "file://${hub}" "${home}/part"
+git -C "${home}/part" remote add origin https://github.com/Kataglyphis/ANTfrastructure.git
+log_folder "${home}/part" evidence-2 '20 days ago'
+packs="$(find "${home}/part/.git/objects" -type f | sort)"
+run -- --agent --no-windows
+t_assert_contains "${out}" "keeping ${home}/part/logs: git cannot tell which folders its documents name"
+t_assert_eq "${packs}" "$(find "${home}/part/.git/objects" -type f | sort)" "the clone grew"
+
+t_case "the documents are searched only for the folders that would go"
+fixture
+printf '#!/usr/bin/env bash\ncase "$*" in *" grep "*) printf "%%s\\n" "$*" >> "%s/greps" ;; esac\nexec /usr/bin/git "$@"\n' "${work}" > "${work}/bin/git"
+chmod +x "${work}/bin/git"
+: > "${work}/greps"
+run -- --agent --no-windows --dry-run
+t_assert_grep "${work}/greps" ' -e old '
+t_assert_no_grep "${work}/greps" 'recent|linked|dirty'
+find "${hub}/logs" -exec touch -h -d '10 days ago' {} +
+: > "${work}/greps"
+run -- --agent --no-windows
+mv "${work}/bin/git" "${work}/no-git"
+t_assert_eq 0 "$(wc -l < "${work}/greps")" "nothing old, so no search"
+
 t_case "a logs folder that git does not ignore, or that is a link, is somebody's data"
 fixture
 printf '\n' > "${hub}/.gitignore"

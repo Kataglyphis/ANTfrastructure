@@ -170,6 +170,29 @@ Describe 'Clear-DiskSpace.ps1 -AgentWork: finished work goes, everything else is
         }
     }
 
+    It 'takes no answer from a partial clone that lacks files, and fetches none into it' {
+        Invoke-InTestDir {
+            param($d)
+            New-HubCheckout "$d/hub"
+            & git -C "$d/hub" config uploadpack.allowFilter true
+            & git clone -q --filter=blob:none "file://$("$d/hub".Replace('\', '/').Insert(0, $(if ($IsWindows) { '/' } else { '' })))" "$d/part" 2>$null
+            $before = @(Get-ChildItem -LiteralPath "$d/part/.git/objects" -Recurse -File -Force).Count
+            Assert-True ($null -eq (Get-NamedLogFolder -Hub "$d/part" -Name @('evidence-2'))) 'a file git could not read counted as one without the name'
+            Assert-Equal $before @(Get-ChildItem -LiteralPath "$d/part/.git/objects" -Recurse -File -Force).Count 'the clone grew'
+            Assert-Equal "$env:GIT_NO_LAZY_FETCH" "$([Environment]::GetEnvironmentVariable('GIT_NO_LAZY_FETCH', 'User'))" 'the setting leaked into the session'
+        }
+    }
+
+    It 'searches the documents only for folders that are old by their own date' {
+        Invoke-InTestDir {
+            param($d)
+            New-HubCheckout "$d/family/hub"
+            (Get-Item -LiteralPath "$d/family/hub/logs/evidence-1").LastWriteTime = Get-Date
+            $rule = Get-HubLogRule -FamilyFolder @("$d/family")
+            Assert-Equal 'Evidence-2' ($rule.Named -join ' ')
+        }
+    }
+
     It 'takes finished _agents folders and keeps unfinished ones and links' {
         Invoke-InTestDir {
             param($d)

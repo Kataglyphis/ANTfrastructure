@@ -17,7 +17,8 @@ one covers both sides of a Windows host.
 3. Still short? Ask the owner. Any other delete, prune, image or volume removal is the owner's too, and so is an
    option that lowers an age. Never hand the owner delete commands to paste.
 
-A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a new host](#on-a-new-host)).
+A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a new host](#on-a-new-host)). On Windows,
+`NOT DONE` names a part that did not finish.
 
 ## What goes, and what always stays
 
@@ -117,7 +118,8 @@ container uses them. `~/GitHub` is never touched, and a linked worktree is left 
 A session leaves clones, test packages and logs in the hub checkout's git-ignored `logs` folder. A folder there goes
 when nothing in it was written for 14 days, its git work is finished, nothing links out of it or works in it, and no
 Markdown file or page in `docs` names it, on any branch. So a backlog row keeps its proof by naming the folder. Loose
-files stay: they are receipts and settings.
+files stay: they are receipts and settings. So does everything beside a checkout that git cannot search in full, such
+as a partial clone.
 
 ## On Windows
 

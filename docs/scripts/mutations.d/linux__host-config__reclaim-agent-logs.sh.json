@@ -2,7 +2,7 @@
  {
   "id": "host.reclaim-logs-keep-evidence",
   "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "    if grep -q -F -x -e \"${dir}\" <<< \"${named}\"; then",
+  "find": "    if grep -q -F -x -e \"${name}\" <<< \"${named}\"; then",
   "replace": "    if false; then",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "a backlog row proves itself with that folder"
@@ -10,7 +10,7 @@
  {
   "id": "host.reclaim-logs-keep-evidence-of-a-branch",
   "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "  git -C \"${hub}\" grep -h -o -w -F \"${words[@]}\" \"${branches[@]}\"",
+  "find": "  git_words \"${hub}\" -h -o -w -F \"${words[@]}\" \"${branches[@]}\"",
   "replace": "  true \"${words[@]}\" \"${branches[@]}\"",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "an open pull request names its proof on its own branch"
@@ -18,8 +18,8 @@
  {
   "id": "host.reclaim-logs-keep-when-git-cannot-tell",
   "target": "linux/host-config/reclaim-agent-logs.sh",
-  "find": "  if ! named=\"$(named_in_docs \"${hub}\" \"${names[@]}\")\"; then",
-  "replace": "  named=\"$(named_in_docs \"${hub}\" \"${names[@]}\")\" || true\n  if false; then",
+  "find": "  if ! named=\"$(named_in_docs \"${hub}\" \"${old[@]}\")\"; then",
+  "replace": "  named=\"$(named_in_docs \"${hub}\" \"${old[@]}\")\" || true\n  if false; then",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "no answer about the documents is not the answer that nothing is named"
  },
@@ -110,5 +110,29 @@
   "replace": "    if false; then printf",
   "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
   "why": "a bare repository can hold the only copy of a branch"
+ },
+ {
+  "id": "host.reclaim-logs-keep-unread-files",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "[ \"${rc}\" -le 1 ] && [ -z \"${complaint}\" ]",
+  "replace": "[ \"${rc}\" -le 1 ]",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "git grep answers \"none\" with exit code 1 when it could not read a file"
+ },
+ {
+  "id": "host.reclaim-logs-keep-unread-branches",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "refs/heads refs/remotes 2>/dev/null)\" || return 1",
+  "replace": "refs/heads refs/remotes 2>/dev/null)\" || true",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "branches that cannot be listed are not zero branches"
+ },
+ {
+  "id": "host.reclaim-logs-age-before-documents",
+  "target": "linux/host-config/reclaim-agent-logs.sh",
+  "find": "else old+=(\"${name}\"); fi",
+  "replace": "fi; old+=(\"${name}\")",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "the search reads every branch, so it runs only for folders that would go"
  }
 ]

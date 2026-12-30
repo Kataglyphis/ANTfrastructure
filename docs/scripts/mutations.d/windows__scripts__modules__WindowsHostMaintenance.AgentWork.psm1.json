@@ -58,16 +58,16 @@
  {
   "id": "host.agent-work-evidence-of-a-branch",
   "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
-  "find": "        & git -C $Hub grep -h -o -i -w -F @words @branches",
-  "replace": "        & git -C $Hub grep -h -o -i -w -F @words",
+  "find": "-Arguments ($words + $branches)",
+  "replace": "-Arguments $words",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "an open pull request names its proof on its own branch"
  },
  {
   "id": "host.agent-work-no-repository-no-answer",
   "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
-  "find": "    if ($LASTEXITCODE -ne 0) { return $null }\n    $found",
-  "replace": "    $found",
+  "find": "    if ($LASTEXITCODE -ne 0) { return $null }\n    try {",
+  "replace": "    try {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "no answer about the documents is not the answer that nothing is named"
  },
@@ -118,5 +118,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "a bare repository can hold the only copy of a branch"
+ },
+ {
+  "id": "host.agent-work-unread-files-no-answer",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "$LASTEXITCODE -gt 1 -or $complaint.Count",
+  "replace": "$LASTEXITCODE -gt 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "git grep answers \"none\" with exit code 1 when it could not read a file"
+ },
+ {
+  "id": "host.agent-work-no-lazy-fetch",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": "    $env:GIT_NO_LAZY_FETCH = '1'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "a report would fetch thousands of files into a partial clone"
+ },
+ {
+  "id": "host.agent-work-age-before-documents",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " | Where-Object LastWriteTime -LT (Get-Date).AddDays(-$AgeDays)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "the search reads every branch, so it runs only for folders that may go"
  }
 ]
