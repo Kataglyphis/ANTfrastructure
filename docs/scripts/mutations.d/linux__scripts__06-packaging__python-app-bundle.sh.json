@@ -114,7 +114,7 @@
  {
   "id": "packaging.python-bundle-plugin-notices",
   "target": "linux/scripts/06-packaging/python-app-bundle.sh",
-  "find": "  stage_plugin_ep_notices \"$(ort_amdgpu_ep_root)\" \"${BUNDLE}/licenses/onnxruntime-ep-amdgpu\" || err \"could not stage the plugin MIGraphX EP's licence texts and provenance\"\n",
+  "find": "  stage_plugin_ep_notices \"$(ort_amdgpu_ep_root)\" \"${BUNDLE}/licenses/onnxruntime-ep-amdgpu/image\" || err \"could not stage the plugin MIGraphX EP's licence texts and provenance\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
   "why": "a ROCm Python bundle ships the plugin module, so it ships the module's licence texts and provenance"
@@ -214,5 +214,21 @@
   "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-python-app-packages.sh",
   "why": "the GenAI library names only the image's ONNX Runtime, and the bundle's own check refuses it after the long build"
+ },
+ {
+  "id": "packaging.python-bundle-plugin-notices-own-folder",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "\"${BUNDLE}/licenses/onnxruntime-ep-amdgpu/image\"",
+  "replace": "\"${BUNDLE}/licenses/onnxruntime-ep-amdgpu\"",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "the license catalogue's texts of the same component already fill that folder, and the stage refuses to mix them"
+ },
+ {
+  "id": "packaging.python-bundle-genai-host-libraries",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": " \"${genai_libraries[@]}\")\" ||",
+  "replace": ")\" ||",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh",
+  "why": "GenAI's CUDA library needs libcurand and libcufft, which the provider does not name"
  }
 ]

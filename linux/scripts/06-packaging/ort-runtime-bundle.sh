@@ -218,15 +218,32 @@ _ort_emit_python_host_lines() {
   done <<< "${ort_lines}"
 }
 
-# Prove the Python GPU EP (the CUDA plugin against one wheel, the MIGraphX plugin against the image's module) and emit its required host SONAMEs.
+# <kind> <library>...: the vendor SONAMEs that these libraries take from the host; the ELF closure proves their other imports.
+_ort_vendor_imports() {
+  local ort_kind="$1" ort_here ort_library ort_needed ort_soname
+  shift
+  ort_here="$(_ort_packaging_dir)" || return 1
+  # shellcheck source=linux/scripts/06-packaging/elf-needed.sh
+  source "${ort_here}/elf-needed.sh" || return 1
+  for ort_library in "$@"; do
+    ort_needed="$(elf_dynamic_needed "${ort_library}")" || return 1
+    while IFS= read -r ort_soname; do
+      if ort_vendor_library "${ort_kind}" "${ort_soname}"; then printf '%s\n' "${ort_soname}"; fi
+    done <<< "${ort_needed}"
+  done
+}
+
+# Prove the Python GPU EP (the CUDA plugin against one wheel, the MIGraphX plugin against the image's module) and emit the host SONAMEs that it and the libraries after the fourth argument require.
 ort_python_host_runtime_needed() {
   local ort_site="${1:?ORT capi directory required}" ort_kind="${2:?provider kind required}"
-  local ort_wheels="${3:?wheel directory required}" ort_proof="${4:?proof directory required}" ort_selected ort_required
+  local ort_wheels="${3:?wheel directory required}" ort_proof="${4:?proof directory required}" ort_selected ort_required ort_more
+  shift 4
   ort_selected="$(ort_python_provider_file "${ort_site}" "${ort_kind}")" || return 2
   _ort_validate_python_provider_wheel "${ort_site}" "${ort_kind}" "${ort_wheels}" "${ort_proof}" || return 1
   [ "${ort_kind}" != migraphx ] || _ort_validate_python_plugin_module "${ort_site}" || return 1
   ort_required="$(ort_host_runtime_needed "${ort_selected}" "${ort_kind}")" || return 1
-  _ort_emit_python_host_lines required "${ort_required}"
+  ort_more="$(_ort_vendor_imports "${ort_kind}" "$@")" || return 1
+  _ort_emit_python_host_lines required "$(printf '%s\n' "${ort_required}" "${ort_more}" | awk '!seen[$0]++')"
 }
 
 # <kind> <file>: 0 when the entry is a host SDK library the bundle must not carry; the plugin MIGraphX EP matches the MIGraphX glob by name but is the bundle's own EP.

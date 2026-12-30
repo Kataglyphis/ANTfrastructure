@@ -2284,7 +2284,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       link and nothing extra ([third-party-licenses.md](docs/third-party-licenses.md#a-plugin-eps-own-texts)). It is
       the one layout of every package. `ort_package_verify_gpu_tree` adds the module and containment checks; the
       older pair for native packages had no caller and is gone (2026-12-22). `python-app-bundle.sh` stages the AMD texts to
-      `licenses/onnxruntime-ep-amdgpu/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
+      `licenses/onnxruntime-ep-amdgpu/image/`, which `verify-python-gpu-package.py` proves against the image's root since 2026-12-07. The Linux module
       has its row in `docs/third-party-licenses.md`. Proved on a fixture root and on the real QNN root of the local
       `:latest` (`abb3030d…`); not run in a rocm image.
       (d) **What the card run records.** The two card records of CON231 name no placement check, and a tensor

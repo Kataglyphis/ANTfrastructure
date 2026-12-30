@@ -119,6 +119,16 @@ needed_lines() {
 }
 write_wheel "${wheels}/onnxruntime_gpu-1.31.0-py3-none-any.whl" "${site}"
 needed_lines "${site}" cuda "${work}/proof" libcudart.so.13 libcublas.so.13
+
+t_case 'a further library of the bundle adds the vendor libraries that only it takes from the host'
+cp "${work}/provider.so" "${work}/genai.so"
+cp "${work}/provider.so" "${work}/genai-cuda.so"
+patchelf --add-needed libcudart.so.13 --add-needed libcurand.so.10 --add-needed libcufft.so.12 --add-needed libbundled.so.1 "${work}/genai-cuda.so"
+more="$(ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" "${work}/genai.so" "${work}/genai-cuda.so")"; rc=$?
+t_assert_eq 0 "${rc}"
+t_assert_eq "$(printf 'required\t%s\n' libcublas.so.13 libcudart.so.13 libcufft.so.12 libcurand.so.10)" "$(LC_ALL=C sort <<< "${more}")" \
+  'each vendor library once, and the bundled one is the closure'"'"'s to prove'
+t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" "${work}/invalid.so" 'an unreadable library fails'
 patchelf --add-needed libunknown-sdk.so.1 "${site}/libonnxruntime_providers_cuda.so"
 t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" 'an unreviewed import fails even though the wheel matches'
 write_wheel "${wheels}/onnxruntime_gpu-1.31.0-py3-none-any.whl" "${site}"
