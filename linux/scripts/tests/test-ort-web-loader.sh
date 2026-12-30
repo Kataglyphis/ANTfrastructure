@@ -45,7 +45,7 @@ function site({ bundles = ['min.mjs', 'mjs', 'bundle.min.mjs'], builds = Object.
 }
 
 // answers: what each successive requestAdapter() call gets ('null', 'adapter', 'throws', 'hangs'); the last one repeats.
-function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', subtle = true, cores = 8, answers = null } = {}) {
+function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', subtle = true, cores = 8, answers = null, ml = null } = {}) {
   const calls = [];
   const timers = [];
   const requestAdapter = async () => {
@@ -58,7 +58,7 @@ function scope({ secure = true, isolated = true, jspi = true, gpu = 'adapter', s
   const lines = [];
   return { calls, timers, lines, isSecureContext: secure, crossOriginIsolated: isolated,
     WebAssembly: jspi === true ? { Suspending: function () {}, promising: function () {} } : jspi === 'half' ? { Suspending: function () {} } : {},
-    navigator: { hardwareConcurrency: cores, gpu: gpu === 'none' ? undefined : { requestAdapter } },
+    navigator: { hardwareConcurrency: cores, gpu: gpu === 'none' ? undefined : { requestAdapter }, ...(ml ? { ml } : {}) },
     setTimeout: (f, ms) => { timers.push(ms); return setTimeout(f, gpu === 'hangs' ? 0 : ms); }, clearTimeout,
     crypto: subtle ? globalThis.crypto : {}, location: { href: 'https://example.test/app/index.html' },
     console: { log: (...a) => lines.push(['log', ...a]), info() {}, warn() {}, error: (...a) => lines.push(['error', ...a]), debug() {} } };
@@ -147,6 +147,43 @@ const checks = {
     assert.deepEqual([recovered.adapter !== null, recovered.adapter_tries, late.timers], [true, 2, [10, 10]]);
     const thrown = scope({ answers: ['throws', 'adapter'] });
     assert.deepEqual([(await L.probeCapabilities({ scope: thrown, adapterTimeoutMs: 10 })).adapter_tries, thrown.calls.length], [2, 2]);
+  },
+  async webnn() {
+    const asked = [];
+    let destroyed = 0;
+    const ml = (answer) => ({ createContext: async (options) => {
+      asked.push(options);
+      if (answer === 'throws') throw new Error('no such device');
+      return answer === 'hangs' ? new Promise(() => {}) : { ...answer, destroy: () => { destroyed += 1; } };
+    } });
+    const probe = (o, device = 'npu') => L.probeWebnn(device, { scope: scope(o), timeoutMs: 10 });
+    const no = { device: 'npu', ready: false, error: null, accelerated: null };
+    assert.deepEqual(await probe({ ml: ml({ accelerated: true }) }), { device: 'npu', ready: true, note: null, error: null, accelerated: true });
+    assert.deepEqual([asked, destroyed], [[{ deviceType: 'npu' }], 1], 'the device reaches the browser and the probe frees its context');
+    assert.equal((await probe({ ml: ml({}) }, 'gpu')).accelerated, null, 'a browser that does not tell is not guessed for');
+    assert.deepEqual(await probe({}), { ...no, note: 'no-webnn' });
+    assert.deepEqual(await probe({ secure: false, ml: ml({}) }), { ...no, note: 'no-webnn' });
+    assert.deepEqual(await probe({ ml: ml('throws') }), { ...no, note: 'webnn-error', error: 'no such device' });
+    assert.deepEqual(await probe({ ml: ml('hangs') }), { ...no, note: 'webnn-timeout' });
+    await assert.rejects(probe({ ml: ml({}) }, 'tpu'), (e) => e.code === 'unknown-device');
+
+    const { files } = site();
+    const placements = [['Node(s) placed on [WebNNExecutionProvider]. Number of nodes: 3']];
+    const load = (o, options, sc = scope(o)) => L.loadOrtWeb({ scope: sc, fetch: fetcher(files).fetch, importModule: importer(sc, { placements }).importModule, ...options });
+    const picked = ({ provenance: p, executionProviders }) => [p.build, p.provider, p.reason, p.webnn ? p.webnn.note : 'not asked', executionProviders];
+    const npu = [{ name: 'webnn', deviceType: 'npu' }];
+    const page = scope({ ml: ml({}) });
+    const on = await load({}, { webnn: 'npu' }, page);
+    assert.deepEqual(picked(on), ['jspi', 'webnn', 'webnn', null, npu]);
+    await L.createSession(on, new Uint8Array(1), { scope: page });
+    assert.deepEqual([on.provenance.session.on_provider, on.provenance.session.proven, on.ort.created[0].options.executionProviders], [3, true, npu]);
+    assert.deepEqual(picked(await load({ ml: ml({}), gpu: 'none', jspi: false }, { webnn: 'npu' })), ['asyncify', 'webnn', 'webnn', null, npu], 'WebNN needs no WebGPU adapter');
+    assert.deepEqual(picked(await load({ ml: ml({}) }, { webnn: 'npu', build: 'asyncify' })), ['asyncify', 'webnn', 'webnn', null, npu]);
+    assert.deepEqual(picked(await load({ ml: ml({}) }, {})), ['jspi', 'webgpu', 'jspi-webgpu', 'not asked', ['webgpu']], 'WebNN is never chosen unasked');
+    assert.deepEqual(picked(await load({}, { webnn: 'npu' })), ['jspi', 'webgpu', 'jspi-webgpu', 'no-webnn', ['webgpu']], 'the usual choice, and why');
+    assert.deepEqual(picked(await load({}, { webnn: 'npu', build: 'asyncify' })), ['asyncify', 'webgpu', 'requested', 'no-webnn', ['webgpu']]);
+    await assert.rejects(load({ ml: ml({}) }, { webnn: 'npu', build: 'cpu' }), (e) => e.code === 'webnn-build');
+    assert.equal(typeof L.REASONS.webnn, 'string');
   },
   async threads() {
     const caps = (o) => ({ cross_origin_isolated: true, hardware_concurrency: 8, ...o });
@@ -257,7 +294,7 @@ const checks = {
     const opts = check.parseArgs([...base, '--fake-ort']);
     assert.deepEqual([opts.in, opts.fakeOrt, opts.runs, opts.dims], ['page', true, 1, [1, 3, 640, 640]]);
     assert.equal(check.parseArgs([...base, '--worker', 'w.mjs']).worker, 'w.mjs');
-    assert.throws(() => check.parseArgs([...base.slice(0, 2), '--case', 'webnn', ...base.slice(4)]), /--case is one of/);
+    assert.throws(() => check.parseArgs([...base.slice(0, 2), '--case', 'tpu', ...base.slice(4)]), /--case is one of/);
     assert.throws(() => check.parseArgs([...base, '--in', 'iframe']), /--in is page or worker/);
     assert.throws(() => check.parseArgs([...base, '--worker', 'w.mjs', '--model', 'm.onnx']), /no --model or --in with it/);
     assert.throws(() => check.parseArgs([...base, '--input-dims', '1,0,3']), /--input-dims takes positive integers/);
@@ -277,7 +314,9 @@ const checks = {
     for (const extra of [['--model', 'm.onnx'], ['--worker', 'w.mjs'], ['--fake-ort']]) {
       assert.throws(() => check.parseArgs([...base, '--generate', 'g', ...extra]), /--generate runs the real ORT/, extra.join(' '));
     }
-    assert.deepEqual(Object.keys(check.CASES), ['jspi', 'asyncify', 'no-adapter', 'no-webgpu', 'insecure', 'not-isolated']);
+    assert.deepEqual(Object.keys(check.CASES), ['jspi', 'asyncify', 'no-adapter', 'no-webgpu', 'insecure', 'not-isolated', 'webnn', 'no-webnn']);
+    const features = check.CASES.webnn.flags.filter((f) => f.startsWith('--enable-features='));
+    assert.deepEqual(features, ['--enable-features=Vulkan,WebMachineLearningNeuralNetwork'], 'Chrome reads the last --enable-features only');
   },
   async fake() {
     const files = check.fakeOrt();
@@ -289,8 +328,18 @@ const checks = {
         assert.equal(createHash('sha256').update(body).digest('hex'), item.sha256, `${build} ${item.file}`);
       }
     }
-    assert.match(files[`1.31.1-${'1'.repeat(16)}/ort.jspi.min.mjs`], /placed on \[WebGpuExecutionProvider\]/);
-    assert.match(files[`1.31.1-${'3'.repeat(16)}/ort.wasm.min.mjs`], /placed on \[CPUExecutionProvider\]/);
+    const placed = async (file, ep) => {
+      const module = await import(`data:text/javascript,${encodeURIComponent(files[file])}`);
+      const said = [];
+      const own = console.error;
+      console.error = (line) => said.push(line);
+      try { await module.InferenceSession.create(null, { executionProviders: [ep] }); } finally { console.error = own; }
+      return L.countPlacements(said);
+    };
+    const jspi = `1.31.1-${'1'.repeat(16)}/ort.jspi.min.mjs`;
+    assert.deepEqual(await placed(jspi, 'webgpu'), { WebGpuExecutionProvider: 1 });
+    assert.deepEqual(await placed(jspi, { name: 'webnn', deviceType: 'npu' }), { WebNNExecutionProvider: 1 });
+    assert.deepEqual(await placed(`1.31.1-${'3'.repeat(16)}/ort.wasm.min.mjs`, 'wasm'), { CPUExecutionProvider: 1 });
   },
   async serve() {
     mkdirSync(`${dir}/site/inference`, { recursive: true });
@@ -321,7 +370,7 @@ await checks[scenario]();
 process.stdout.write(`ok ${scenario}\n`);
 EOF
 
-for scenario in choose probe threads manifest plan load refusals session args fake serve; do
+for scenario in choose probe webnn threads manifest plan load refusals session args fake serve; do
   t_case "the loader and its Chrome check in node: ${scenario}"
   out="$(node "${w}/loader.test.mjs" "${LOADER}" "${CHECK}" "$(t_mktemp -d)" "${scenario}" 2>&1)"
   t_assert_eq 0 "$?" "${out}"

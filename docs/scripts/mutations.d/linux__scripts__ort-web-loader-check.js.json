@@ -110,5 +110,13 @@
   "replace": "    if (!chat && JSON.stringify(c.messages) === oracle) {",
   "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
   "why": "only the oracle prompt's cases have known ids; skipping them proves nothing"
+ },
+ {
+  "id": "docs-site.ort-web-loader-check-webnn-one-features-flag",
+  "target": "linux/scripts/ort-web-loader-check.js",
+  "find": "`${f},WebMachineLearningNeuralNetwork`",
+  "replace": "'--enable-features=WebMachineLearningNeuralNetwork'",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "Chrome would lose the feature its software WebGPU needs, so the case would prove another browser"
  }
 ]
