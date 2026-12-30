@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prebuilt, arch-independent npm assets; LiteRT-LM's web runtime is @mediapipe/tasks-genai, as no litert-lm npm exists.
+# Prebuilt, arch-independent npm assets: LiteRT.js, and LiteRT-LM's two web runtimes; see docs/web-ai-runtimes.md § How the files get there
 set -euo pipefail
 
 # Defined unconditionally: `command -v info` would find texinfo's info binary in the build image.
@@ -8,6 +8,7 @@ warn() { echo "[WARN] $*" >&2; }
 
 LITERTJS_VERSION="${LITERTJS_VERSION:?install-litert-web.sh: LITERTJS_VERSION unset}"
 MEDIAPIPE_GENAI_VERSION="${MEDIAPIPE_GENAI_VERSION:?install-litert-web.sh: MEDIAPIPE_GENAI_VERSION unset}"
+LITERT_LM_WEB_VERSION="${LITERT_LM_WEB_VERSION:?install-litert-web.sh: LITERT_LM_WEB_VERSION unset}"
 LITERT_WEB_OUTPUT_DIR="${LITERT_WEB_OUTPUT_DIR:-/usr/local/lib/litert-web}"
 LITERT_LM_WEB_OUTPUT_DIR="${LITERT_LM_WEB_OUTPUT_DIR:-/usr/local/lib/litert-lm-web}"
 REGISTRY="${NPM_REGISTRY:-https://registry.npmjs.org}"
@@ -94,6 +95,15 @@ vendor_litert_lm_web() {
   _require_vendored_wasm "${LITERT_LM_WEB_OUTPUT_DIR}" ' (genai wasm expected)'
 }
 
+# Runs after vendor_litert_lm_web, which clears the folder both share.
+vendor_litert_lm_core() {
+  info "Vendoring LiteRT-LM's own web package (@litert-lm/core ${LITERT_LM_WEB_VERSION})"
+  _vendor_primary_npm_runtime "@litert-lm/core" "${LITERT_LM_WEB_VERSION}" "${LITERT_LM_WEB_OUTPUT_DIR}/core" || return 1
+  # Its modules import @litertjs/utils by name, so the package is unusable without it.
+  _fetch_npm_package "@litertjs/utils" "${LITERTJS_VERSION}" "${LITERT_LM_WEB_OUTPUT_DIR}/utils" || return 1
+  _require_vendored_wasm "${LITERT_LM_WEB_OUTPUT_DIR}/core" ' (litertlm wasm expected)'
+}
+
 main() {
   # Always create them: the final-stage COPYs fail on a missing dir even when vendoring is skipped.
   mkdir -p "${LITERT_WEB_OUTPUT_DIR}" "${LITERT_LM_WEB_OUTPUT_DIR}"
@@ -101,6 +111,7 @@ main() {
   local rc=0
   vendor_litertjs        || { warn "LiteRT.js web vendoring failed (non-fatal)"; rc=1; }
   vendor_litert_lm_web   || { warn "LiteRT-LM web (mediapipe-genai) vendoring failed (non-fatal)"; rc=1; }
+  vendor_litert_lm_core  || { warn "LiteRT-LM web (@litert-lm/core) vendoring failed (non-fatal)"; rc=1; }
   if [ "${rc}" -eq 0 ]; then
     info "LiteRT web assets ready: ${LITERT_WEB_OUTPUT_DIR}, ${LITERT_LM_WEB_OUTPUT_DIR}"
   fi

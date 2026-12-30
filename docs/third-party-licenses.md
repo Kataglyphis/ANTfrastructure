@@ -1,7 +1,6 @@
 # Third-Party Software & Licenses
 
-The major open-source and proprietary components of the published images, with
-their versions and licenses.
+The major open-source and proprietary components of the published images.
 
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
@@ -11,7 +10,7 @@ component keeps its own terms.
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
 binds the Python package version and configured CMake origin before
-checking the original notice hash.
+checking the notice hash.
 
 ## GCC runtime original texts
 
@@ -36,7 +35,7 @@ The Linux GStreamer setup retains selected original texts under
 monorepo checkout. `monorepo/` has the release's root `LICENSE`, six
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
 
-`rust-monorepo/` records the wrapped cross-build source, while `rust-standalone/`
+`rust-monorepo/` records the wrapped cross-build source. `rust-standalone/`
 records the native standalone source. Each has the three root Rust license
 files, GTK4's MPL text and both Cargo manifests. The GTK4 package's version
 comes from its workspace manifest, not from the GStreamer tag.
@@ -67,14 +66,13 @@ python3 linux/scripts/06-packaging/stage-image-source-originals.py \
   --destination /bundle/licenses/image-source-originals
 ```
 
-Supply each selected prefix together with its version. GCC uses the reviewed
+Supply each prefix with its version. GCC uses the reviewed
 `gcc-runtime-originals.json` policy for both original notices, the official archive
 SHA512 and canonical source URL. GStreamer reuses its producer's canonical policy,
-requiring the monorepo and exactly one Rust tree. Original hashes, record identity,
+requiring the monorepo and one Rust tree. Original hashes, record identity,
 working manifests, GTK4 package identity and tracked patch hashes must agree.
-Missing, unexpected, linked, empty or oversized inputs refuse;
-a patch may be empty and remains bounded at 8 MiB. Existing destinations refuse.
-Validation comes before the output directory.
+Missing, unexpected, linked, empty or oversized inputs refuse.
+A patch may be empty, up to 8 MiB. Existing destinations refuse.
 
 The output retains exact input bytes under component directories and writes
 `source-originals.json` with their hashes and sizes. Copy the entry, GCC policy,
@@ -86,9 +84,9 @@ complete corresponding sources or collect all native and Cargo dependencies. The
 consumer selects components for its payload and checks each original in its
 finished artifact. Use the exact-byte
 verifier for raw originals; the text licence verifier normalizes.
-`verify-image-source-originals.py` validates that staged record, every selected
-file's hash/size and the exact staged tree, then compares the selected raw bytes
-and the record itself with the finished artifact. Supply `--originals DIR` and
+`verify-image-source-originals.py` validates that record, each selected
+file's hash and size, and the staged tree. It then compares the raw bytes
+and the record with the finished artifact. Supply `--originals DIR` and
 `--prefix INSTALLED/ORIGINALS/PATH`; `--appimage-arch ARCH` uses the shared native
 extractor without 7-Zip. The generic byte reader handles directory, TAR, DEB,
 ZIP/MSIX/wheel, MSI and Flatpak inputs. Flatpak shares the licence reader's private
@@ -99,10 +97,10 @@ The generic byte reader rejects empty source files by default.
 unselected allowances refuse. The native binary AppImage wrapper accepts the
 prefix option `--allow-empty-source` for its one selected member. The source-original
 checker emits these permissions only for recorded empty GStreamer `source.patch`
-files; other selected originals must remain nonempty.
+files.
 
 Keep the checker beside its stager, both Python package verifiers and their shared
-native AppImage/platform companions. A passed receipt never certifies complete binary, licence or source closure.
+native AppImage/platform companions. A passed receipt never certifies complete closure.
 
 ## Maintaining this list
 
@@ -111,7 +109,7 @@ The text between the `generated:deps-table` markers is generated. Sources:
 | File | Holds |
 |---|---|
 | [`deps/deps.json`](deps/deps.json) | every component: name, licence, URL, and which image it is in |
-| [`../linux/scripts/01-core/versions.env`](../linux/scripts/01-core/versions.env) | the version, so the list can never disagree with the build |
+| [`../linux/scripts/01-core/versions.env`](../linux/scripts/01-core/versions.env) | the version the build uses |
 | [`../linux/scripts/01-core/tool-pins.env`](../linux/scripts/01-core/tool-pins.env) | separately resolved documentation and host-tool versions |
 
 Regenerate after any change:
@@ -511,6 +509,9 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | llguidance (static in GenAI) | ONNX Runtime GenAI deps.txt 94fa3912 | [github.com/microsoft/llguidance](https://github.com/microsoft/llguidance) | MIT |
 | ONNX Runtime GenAI | v0.20.0 | [github.com/microsoft/onnxruntime-genai](https://github.com/microsoft/onnxruntime-genai) | MIT; parts MPL-2.0, IJG, libpng |
 | LiteRT (TensorFlow Lite) | v2.5.0 | [www.tensorflow.org/lite](https://www.tensorflow.org/lite) | Apache 2.0 |
+| LiteRT.js (@litertjs/*) | 2.6.0 | [github.com/google-ai-edge/LiteRT](https://github.com/google-ai-edge/LiteRT) | Apache 2.0 |
+| LiteRT-LM web (@litert-lm/core) | 0.21.0 | [github.com/google-ai-edge/LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) | Apache 2.0 |
+| MediaPipe GenAI (@mediapipe/tasks-genai) | 0.10.30 | [github.com/google-ai-edge/mediapipe](https://github.com/google-ai-edge/mediapipe) | Apache 2.0 |
 | Qualcomm AI Runtime (QAIRT) Community SDK (arm64: the plugin QNN EP's backends) | 2.53.0.261127 | [softwarecenter.qualcomm.com](https://softwarecenter.qualcomm.com/) | Qualcomm AI Runtime Community License (object-code distribution as part of a product only) |
 | ONNX Runtime plugin EP for Qualcomm QNN (libonnxruntime_providers_qnn.so, /usr/local/lib/onnxruntime-ep-qnn; arm64) | 2.9.0 | [github.com/onnxruntime/onnxruntime-qnn](https://github.com/onnxruntime/onnxruntime-qnn) | MIT; its ThirdPartyNotices.txt ships in /usr/local/lib/onnxruntime-ep-qnn/licenses |
 | ONNX Runtime plugin EP for NVIDIA TensorRT (libonnxruntime_ep_tensorrt.so, /usr/local/lib/onnxruntime-ep-tensorrt; the only TensorRT EP, nvidia lanes) | 8b41c41d6d40fbfff475048c787aa98820237f2a | [github.com/onnxruntime/onnxruntime-ep-tensorrt](https://github.com/onnxruntime/onnxruntime-ep-tensorrt) | MIT; the texts of everything linked into it ship in /usr/local/lib/onnxruntime-ep-tensorrt/licenses |

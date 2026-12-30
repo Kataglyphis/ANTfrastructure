@@ -33,6 +33,7 @@ EXCUSED = {
     "PY_SCIKIT_BUILD_CORE_VERSION": "build executor pin of the Hailo RUN, not a runtime version",
     "FLUTTER_VERSION": "flutter lane, not the cross runtime image",
     "LITERTJS_VERSION": "a JS package, not importable from the venv",
+    "LITERT_LM_WEB_VERSION": "a JS package, not importable from the venv",
     "MEDIAPIPE_GENAI_VERSION": "android/mediapipe lane, not the cross runtime image",
     "ANDROID_CMAKE_VERSION": "android lane image, not the cross runtime image",
     "ANDROID_NDK_VERSION": "android lane image, not the cross runtime image",
