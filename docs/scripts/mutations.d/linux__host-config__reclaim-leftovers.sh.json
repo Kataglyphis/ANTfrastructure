@@ -26,7 +26,7 @@
  {
   "id": "host.reclaim-leftovers-never-started-by-birth",
   "target": "linux/host-config/reclaim-leftovers.sh",
-  "find": "  case \"${finished}\" in ''|0001-*) finished=\"${created}\" ;; esac",
+  "find": "  case \"${finished}\" in 0001-*) finished=\"${created}\" ;; esac",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
   "why": "a container that never started has no end time"
@@ -34,16 +34,16 @@
  {
   "id": "host.reclaim-leftovers-keep-fresh-checkout",
   "target": "linux/host-config/reclaim-leftovers.sh",
-  "find": "if [ -n \"${fresh}\" ]; then say",
-  "replace": "if [ 0 = 1 ]; then say",
+  "find": "      if [ -n \"$(written_since",
+  "replace": "      if [ 0 = 1 ] && [ -n \"$(written_since",
   "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
   "why": "an acceptance in flight writes its checkouts"
  },
  {
   "id": "host.reclaim-leftovers-keep-mounted",
   "target": "linux/host-config/reclaim-leftovers.sh",
-  "find": " || clone_mounted \"${dir}\" \"${MOUNTS}\"",
-  "replace": "",
+  "find": "      why=\"$(folder_user \"${dir}\")\"\n",
+  "replace": "      why=\"\"\n",
   "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
   "why": "a running container works in the mounted checkout"
  },
@@ -54,5 +54,29 @@
   "replace": "\"${base}\"/*",
   "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
   "why": "the receipt and the logs prove the run"
+ },
+ {
+  "id": "host.reclaim-leftovers-keep-label",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "    *kataglyphis.keep*) printf",
+  "replace": "    *no-such-label*) printf",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a session labels the container it still wants to read"
+ },
+ {
+  "id": "host.reclaim-leftovers-cut-off-container-waits",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "then hours=\"${LEFTOVER_UNKNOWN_END_HOURS}\"; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "nobody knows when a container that a restart cut off ended, so it stays longer"
+ },
+ {
+  "id": "host.reclaim-leftovers-cut-off-by-last-write",
+  "target": "linux/host-config/reclaim-leftovers.sh",
+  "find": "    status=created finished=\"$(container_last_sign \"${log%/*}\")\"",
+  "replace": "    status=created finished=\"${created}\"",
+  "test": "bash linux/scripts/tests/test-reclaim-leftovers.sh",
+  "why": "a container made last week may have run until this morning"
  }
 ]

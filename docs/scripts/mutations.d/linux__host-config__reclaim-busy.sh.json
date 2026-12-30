@@ -1,0 +1,58 @@
+[
+ {
+  "id": "host.reclaim-build-trees-beside-unrelated-containers",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "\"container \"*|\"containers: \"*) in_arguments=0 ;;",
+  "replace": "__never__) in_arguments=0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a long-running service container would block the step for good, and the trees fill the disk"
+ },
+ {
+  "id": "host.reclaim-build-process-stops-every-step",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "        pid_is_runner \"${pid%% *}\" || return 1",
+  "replace": "        pid_is_runner \"${pid%% *}\" || true",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a running build may be writing the very tree the age check calls stale"
+ },
+ {
+  "id": "host.reclaim-engine-verb-decides",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "      build|pull|push|save|load|compose|convert) return 1 ;;",
+  "replace": "      __never__) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a pull whose image is named run is no container client"
+ },
+ {
+  "id": "host.reclaim-unknown-busy-sign-is-a-build",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "      *) [ \"${in_arguments}\" = 1 ] || return 1 ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a busy sign nobody knows must keep everything"
+ },
+ {
+  "id": "host.reclaim-client-arguments-are-mounts",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "  done < <(_disk_guard_build_procs)",
+  "replace": "  done < /dev/null",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the container of a client that just started is not listed yet, and its volume would lose trees"
+ },
+ {
+  "id": "host.reclaim-dry-run-only-reports-beside-a-build",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then\n    say \"a build is running",
+  "replace": "  if true; then\n    say \"a build is running",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "only a dry run may go on beside a build"
+ },
+ {
+  "id": "host.reclaim-finds-the-engine-in-a-bare-shell",
+  "target": "linux/host-config/reclaim-busy.sh",
+  "find": "  PATH=\"${PATH}:${HOME}/.local/bin:${prefix}/bin\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "wsl.exe starts without the engine on PATH, and no image or container would be seen"
+ }
+]

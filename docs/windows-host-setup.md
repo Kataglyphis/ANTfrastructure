@@ -567,12 +567,12 @@ pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the C
 ```
 
 The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
-asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
-Desktop left behind and removes nothing; see
-[Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
+asks for elevation itself, and fails if the update did not reach the floor. It names what
+[Rancher Desktop left behind](linux-containers-on-windows.md#moving-off-rancher-desktop) and removes nothing.
 
-It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
-then gives space back without you ([Freeing wslc storage](linux-containers-on-windows.md#freeing-wslc-storage)).
+It also installs two daily tasks. One frees the
+[session disk](linux-containers-on-windows.md#freeing-wslc-storage), the other removes
+[old temp files and finished agent work](automatic-reclaim.md#on-a-new-host).
 
 Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
 `[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
@@ -1208,7 +1208,7 @@ The chain's host preflight needs 40 GB free on C:. When it refuses, run these in
 
 1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
 2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly -WaitSeconds 1800`. It removes leftovers, husks and unused cache, then media branches below 150 GiB; held mount records restart buildkitd first. An installed [one-shot plan](windows-delegated-one-shot.md) refuses this mode.
-3. On a host without the delegated tasks: `.\windows\scripts\host\Free-BuildDiskSpace.ps1` reports, and `-Apply` from an elevated shell reclaims.
+3. Everything else on C:, and WSL: `.\windows\scripts\host\Free-BuildDiskSpace.ps1`, then with `-Apply` ([what it covers](automatic-reclaim.md)). On a host without the delegated tasks, the owner runs `Clear-DiskSpace.ps1 -Apply` from an elevated shell for the engines' storage.
 4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
 
 Lowering `-MinFreeGb` is a gate change and not a way to make space.
@@ -1219,10 +1219,9 @@ Measure first, then reclaim: the procedure and the read-only report are in
 [windows-disk-usage.md](windows-disk-usage.md).
 
 HOST DISK RECLAIM IS ALLOW-LISTED AND DEFAULT-DRY —
-`windows/scripts/host/Clear-DiskSpace.ps1`, and NOTHING ad hoc (2026-08-21, the worst
-incident this repo has produced: a "let's free some space" command composed on the spot walked
-into the installed programs and the user profile and took the host with it). The rules, all
-permanent:
+`windows/scripts/host/Clear-DiskSpace.ps1`, and NOTHING ad hoc. A command once
+composed on the spot walked into the installed programs and the user profile and took the host
+with it. Permanent rules:
 - The reclaim script is the only sanctioned path. It resolves candidates from an ALLOWLIST,
   reports by default, needs `-Apply`, age-gates every live-directory rule, and aborts the WHOLE
   run if any candidate lands on a protected root: such a candidate means the resolution logic is
@@ -1251,7 +1250,7 @@ permanent:
   `C:\Program Files (x86)`, `C:\Windows`, `C:\ProgramData` outside the container stores, any
   user profile under `C:\Users`, `AppData`, per-user tool directories (`.vscode`, `.ssh`,
   `scoop`, `.claude`), drive roots, and every installed-package or driver store. Space that only comes back by reaching in
-  there is a reinstall, not a cleanup, and it is the user's call, run by the user.
+  there is a reinstall, not a cleanup, and it is the user's call.
 - Uninstalling the user's software is never the agent's move. No package manager, MSI or
   appx removals. Suggest, never do.
 - The gate is mechanical, not advisory. `.claude/hooks/guard-destructive-deletes.ps1` runs

@@ -7,18 +7,25 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../scripts/01-core/disk-guard.sh"
 # shellcheck source=../scripts/01-core/runtime-push.sh
 source "${HERE}/../scripts/01-core/runtime-push.sh"
+# shellcheck source=reclaim-disks.sh
+source "${HERE}/reclaim-disks.sh"
+# shellcheck source=reclaim-busy.sh
+source "${HERE}/reclaim-busy.sh"
 # shellcheck source=reclaim-work-clones.sh
 source "${HERE}/reclaim-work-clones.sh"
 # shellcheck source=reclaim-leftovers.sh
 source "${HERE}/reclaim-leftovers.sh"
+# shellcheck source=reclaim-agent-logs.sh
+source "${HERE}/reclaim-agent-logs.sh"
 # shellcheck source=reclaim-windows-space.sh
 source "${HERE}/reclaim-windows-space.sh"
 # shellcheck source=reclaim-rust-trees.sh
 source "${HERE}/reclaim-rust-trees.sh"
 
-MIN_FREE_GB=300
 ALWAYS=0
 DRY=0
+AGENT=0
+OUTCOME="done"
 RUST_TREES_ONLY=0
 EXPORT_AGE_DAYS=14
 BUILD_TREE_AGE_DAYS=3
@@ -34,40 +41,74 @@ STEPS=(reclaim_handoffs reclaim_dangling reclaim_volumes reclaim_layers reclaim_
 AGE_STEPS=(reclaim_stale_build_trees)
 
 usage() {
-  printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
+  printf 'usage: reclaim-build-space.sh --agent [--dry-run] [--no-windows]\n' >&2
+  printf '   or: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
+  printf '         [--image-store=DIR] [--image-store-min-free-gb=N]\n' >&2
   printf '         [--work-clones] [--clone-root=DIR]... [--clone-age-days=N] [--clone-fetch-timeout=SECONDS]\n' >&2
-  printf '         [--leftovers] [--leftover-age-hours=N] [--acceptance-root=DIR]...\n' >&2
+  printf '         [--leftovers] [--leftover-age-hours=N] [--acceptance-root=DIR]... [--agent-logs] [--agent-log-age-days=N]\n' >&2
   printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-scratch-root=DIR]... [--windows-log-dir=DIR]\n' >&2
   printf '         [--rust-trees-only] [--rust-tree-age-hours=N]\n' >&2
   exit 2
 }
 
-say() { printf '[reclaim] %s\n' "$*"; }
+# Every line goes through here, so the counts for the result are taken here too.
+say() {
+  case "$*" in
+    "keeping "*|"never touching "*) KEPT=$((KEPT + 1)) ;;
+    "removing "*|"would remove "*|"published, can be pulled again"*|"handoff left by"*|"cache export unwritten"*) WENT=$((WENT + 1)) ;;
+    "could not remove "*) WENT=$((WENT - 1)); KEPT=$((KEPT + 1)) ;;
+  esac
+  printf '[reclaim] %s\n' "$*"
+}
+
+# The one command of an agent and of the timer: every step with its default age and floor, so no other option is taken.
+parse_agent_args() {
+  local arg
+  AGENT=1 WORK_CLONES=1 AGENT_LOGS=1 WINDOWS=1
+  leftover_parse_arg --leftovers
+  for arg in "$@"; do
+    case "${arg}" in
+      --agent) ;;
+      --dry-run) DRY=1 ;;
+      --no-windows) WINDOWS=0 ;;
+      *) usage ;;
+    esac
+  done
+  set_default_floors
+}
 
 parse_args() {
   local arg
+  case " $* " in *" --agent "*) parse_agent_args "$@"; return 0 ;; esac
   for arg in "$@"; do
     case "${arg}" in
-      --min-free-gb=*) MIN_FREE_GB="${arg#*=}" ;;
       --export-age-days=*) EXPORT_AGE_DAYS="${arg#*=}" ;;
       --build-tree-age-days=*) BUILD_TREE_AGE_DAYS="${arg#*=}" ;;
       --build-volume=?*) BUILD_VOLUMES+=("${arg#*=}") ;;
       --always) ALWAYS=1 ;;
       --dry-run) DRY=1 ;;
       --rust-trees-only) RUST_TREES_ONLY=1 ;;
-      *) clone_parse_arg "${arg}" || leftover_parse_arg "${arg}" || windows_parse_arg "${arg}" || rust_tree_parse_arg "${arg}" || usage ;;
+      *) parse_step_arg "${arg}" || usage ;;
     esac
   done
+  set_default_floors
   args_valid || usage
+}
+
+# 0 when one of the sourced steps took the argument.
+parse_step_arg() {
+  disk_parse_arg "$1" || clone_parse_arg "$1" || leftover_parse_arg "$1" || agent_log_parse_arg "$1" || windows_parse_arg "$1" || rust_tree_parse_arg "$1"
 }
 
 args_valid() {
   local value
-  for value in "${MIN_FREE_GB}" "${EXPORT_AGE_DAYS}" "${BUILD_TREE_AGE_DAYS}"; do
+  for value in "${EXPORT_AGE_DAYS}" "${BUILD_TREE_AGE_DAYS}"; do
     _disk_guard_positive_integer "${value}" || return 1
   done
+  disk_args_valid || return 1
   clone_args_valid || return 1
   leftover_args_valid || return 1
+  agent_log_args_valid || return 1
   rust_tree_args_valid || return 1
   windows_args_valid
 }
@@ -82,17 +123,6 @@ act() {
 }
 
 free_gb() { _disk_guard_free_gb "${CACHE_DIR}"; }
-
-# 0 when <path>'s drive has <floor> GB free; unknown free space counts as short, so a broken df never hides a full disk.
-drive_has_floor() {
-  local free
-  [ "${ALWAYS}" = 0 ] || return 1
-  free="$(_disk_guard_free_gb "$1")"
-  if [ -n "${free}" ] && [ "${free}" -ge "$2" ]; then return 0; fi
-  return 1
-}
-
-floor_met() { drive_has_floor "${CACHE_DIR}" "${MIN_FREE_GB}"; }
 
 # Named volumes that hold one build tree per top-level entry: the *-build ones, or exactly those given.
 build_volumes() {
@@ -114,7 +144,7 @@ running_mounts() {
 
 # Sets MOUNTS for the age steps, which run beside containers; mounts that cannot be read keep <what>.
 load_mounts() {
-  if MOUNTS="$(running_mounts)"; then return 0; fi
+  if MOUNTS="$(running_mounts)"; then MOUNTS+=$'\n'"$(runner_mounts)"; return 0; fi
   say "keeping $1: the running containers' mounts cannot be read"
   return 1
 }
@@ -260,21 +290,10 @@ reclaim_exports() {
   done
 }
 
-# 0 when only containers keep the run busy; a build process or a failed process check stops every step.
-only_containers_busy() {
-  local line
-  while IFS= read -r line; do
-    case "${line}" in
-      "container "*|"containers: "*) ;;
-      *) return 1 ;;
-    esac
-  done <<< "$1"
-  return 0
-}
-
 run_age_steps() {
   local step
   [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
+  [ "${AGENT_LOGS}" = 0 ] || AGE_STEPS+=(reclaim_agent_logs)
   mapfile -t -O "${#AGE_STEPS[@]}" AGE_STEPS < <(leftover_steps)
   for step in "${AGE_STEPS[@]}"; do
     say "step ${step#reclaim_} (age-based: runs at any free space)"
@@ -282,44 +301,75 @@ run_age_steps() {
   done
 }
 
-main() {
-  local busy before after step
-  parse_args "$@"
-  exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kataglyphis-reclaim.lock"
-  if ! flock -n 9; then say "SKIPPED: another reclaim is running"; return 0; fi
-  busy="$(_disk_guard_busy_builds)"
-  if [ -n "${busy}" ] && ! only_containers_busy "${busy}"; then
-    say "SKIPPED: a build or container is running, nothing was touched:"
-    printf '%s\n' "${busy}" | sed 's/^/  /'
-    return 0
-  fi
-  before="$(free_gb)"
-  say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
-  if [ "${RUST_TREES_ONLY}" = 1 ]; then reclaim_rust_trees; return 0; fi
-  run_age_steps
-  if [ "${WINDOWS}" = 1 ]; then
-    reclaim_rust_trees
-    # Its own drive, floor and build check: a Linux container does not touch Windows' stores.
-    say "step windows_space (its own floor: ${WINDOWS_MIN_FREE_GB}G on ${WINDOWS_DRIVE})"
-    reclaim_windows_space
-  fi
-  if [ -n "${busy}" ]; then
-    say "SKIPPED the floor-driven steps: a container is running:"
-    printf '%s\n' "${busy}" | sed 's/^/  /'
-    return "$(windows_rc 0)"
+run_windows_steps() {
+  if [ "${WINDOWS}" = 1 ] || [ "${AGENT}" = 1 ]; then reclaim_rust_trees; fi
+  [ "${WINDOWS}" = 1 ] || return 0
+  # Its own drive, floor and build check: a Linux container does not touch Windows' stores.
+  say "step windows_space (its own floor: ${WINDOWS_MIN_FREE_GB}G on ${WINDOWS_DRIVE})"
+  reclaim_windows_space
+}
+
+run_floor_steps() {
+  local step
+  if [ -n "${BUSY}" ]; then
+    if [ "${DRY}" = 0 ]; then
+      say "SKIPPED the floor-driven steps: a container is running:"
+      show_busy
+      OUTCOME="done but for the floor-driven steps"
+      return 0
+    fi
+    say "a container is running: now a real run would skip the floor-driven steps"
   fi
   for step in "${STEPS[@]}"; do
-    if floor_met; then say "floor met; stopping before ${step#reclaim_}"; break; fi
+    if all_floors_met; then say "floor met; stopping before ${step#reclaim_}"; return 0; fi
+    if step_floor_met "${step}"; then say "floor met on its disk; skipping ${step#reclaim_}"; continue; fi
     say "step ${step#reclaim_}"
     "${step}"
   done
-  after="$(free_gb)"
-  say "done: ${before:-?}G -> ${after:-?}G free"
-  if [ "${ALWAYS}" = 0 ] && [ "${DRY}" = 0 ] && ! floor_met; then
-    say "STILL BELOW the ${MIN_FREE_GB}G floor after every step; the rest is the owner's call (bash linux/host-config/disk-hogs.sh)"
-    return 3
+}
+
+# The exit code: 3 when a disk is still short after every step, and for --agent also after a skip, so nobody reads 0 as "there is room now".
+exit_code() {
+  if [ "${DRY}" = 1 ]; then printf 0; return 0; fi
+  if [ "$1" = "done" ] && [ "${ALWAYS}" = 0 ] && ! all_floors_met; then printf 3; return 0; fi
+  if [ "${AGENT}" = 1 ] && [ -n "${SHORT_DISKS}" ]; then printf 3; return 0; fi
+  windows_rc 0
+}
+
+# What only the owner can set up on this host, named at the end of the one command.
+print_setup_gaps() {
+  if [ "${AGENT}" = 0 ] || [ ! -f "${HERE}/verify-host-config.sh" ]; then return 0; fi
+  bash "${HERE}/verify-host-config.sh" --reclaim || true
+}
+
+finish() {
+  local rc
+  if [ "$1" = "done" ] && [ "${DRY}" = 0 ] && [ "${ALWAYS}" = 0 ]; then
+    if ! floor_met; then say "STILL BELOW the ${MIN_FREE_GB}G floor after every step; the rest is the owner's call (bash linux/host-config/disk-hogs.sh)"; fi
+    if image_store_apart && ! image_floor_met; then
+      say "STILL BELOW the ${IMAGE_STORE_MIN_FREE_GB}G floor on the image store after every step; the rest is the owner's call (docs/wsl-image-disk.md)"
+    fi
   fi
-  return "$(windows_rc 0)"
+  print_result "$1"
+  rc="$(exit_code "$1")"
+  print_setup_gaps
+  return "${rc}"
+}
+
+main() {
+  parse_args "$@"
+  reclaim_extend_path
+  exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kataglyphis-reclaim.lock"
+  if ! flock -n 9; then say "SKIPPED: another reclaim is running"; return 0; fi
+  BUSY="$(_disk_guard_busy_builds)"
+  remember_free_space
+  if blocked_by_build; then finish skipped; return; fi
+  say "$(free_gb || true)G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
+  if [ "${RUST_TREES_ONLY}" = 1 ]; then reclaim_rust_trees; return 0; fi
+  run_age_steps
+  run_windows_steps
+  run_floor_steps
+  finish "${OUTCOME}"
 }
 
 main "$@"

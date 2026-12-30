@@ -148,17 +148,30 @@ clone_done_on_origin() {
   return 1
 }
 
+# written_since <dir> <age>: prints a sign when something in it was written since; so does a part that cannot be read, since it may hide a fresh file.
+written_since() { find "$1" -newermt "$2 ago" -print -quit 2>/dev/null || printf 'unreadable'; }
+
+# Sets MOUNTS and OPEN_PATHS for folder_user; mounts that cannot be read keep <what>.
+load_users() {
+  load_mounts "$1" || return 1
+  OPEN_PATHS="$(open_paths)"
+}
+
+# Prints who uses the folder now, or nothing; the step has called load_users.
+folder_user() {
+  if clone_path_in_use "$1" "${OPEN_PATHS}"; then printf 'a process works in it'; return 0; fi
+  if clone_mounted "$1" "${MOUNTS}"; then printf 'a running container mounts it'; fi
+  return 0
+}
+
 # Prints why the clone stays, or nothing; the cheap local checks run before origin is asked.
 clone_keep_reason() {
-  local clone="$1" fresh work
+  local clone="$1" work
   # Age first: every later check reads only, so none of them can make the clone look fresh.
-  fresh="$(find "${clone}" -newermt "${CLONE_AGE_DAYS} days ago" -print -quit 2>/dev/null)" || fresh="unreadable"
-  if [ -n "${fresh}" ]; then printf 'written within %s days' "${CLONE_AGE_DAYS}"; return 0; fi
+  if [ -n "$(written_since "${clone}" "${CLONE_AGE_DAYS} days")" ]; then printf 'written within %s days' "${CLONE_AGE_DAYS}"; return 0; fi
   work="$(clone_local_work "${clone}")"
   if [ -n "${work}" ]; then printf '%s' "${work}"; return 0; fi
-  if clone_path_in_use "${clone}" "${OPEN_PATHS}"; then printf 'a process works in it'; return 0; fi
-  if clone_mounted "${clone}" "${MOUNTS}"; then printf 'a running container mounts it'; fi
-  return 0
+  folder_user "${clone}"
 }
 
 # Another folder whose name maps to the same volume prefix, so the volumes are not this clone's alone.
@@ -204,8 +217,7 @@ reclaim_one_clone() {
 reclaim_work_clones() {
   local root clone why
   [ "${WORK_CLONES}" = 1 ] || return 0
-  load_mounts "every work clone" || return 0
-  OPEN_PATHS="$(open_paths)"
+  load_users "every work clone" || return 0
   while IFS= read -r root; do
     [ -d "${root}" ] || continue
     if clone_is_protected "${root}"; then say "never touching ${root}: it is ~/GitHub or inside it"; continue; fi

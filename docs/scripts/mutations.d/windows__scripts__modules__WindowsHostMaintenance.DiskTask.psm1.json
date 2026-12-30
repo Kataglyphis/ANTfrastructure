@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.disk-task-copy-is-complete",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "        'windows\\scripts\\modules\\WindowsHostMaintenance.AgentWork.psm1'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "the task runs from its copy, where a missing module ends every run"
+ },
+ {
+  "id": "host.disk-task-old-copy-noticed",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": ".Hash) { return $false }",
+  "replace": ".Hash) { return $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "a fix in the checkout never reaches the task unless somebody is told"
+ },
+ {
+  "id": "host.disk-task-gets-its-folders",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "    $family = if ($FamilyFolder.Count) {",
+  "replace": "    $family = if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "the copy lies in no checkout and cannot find the family folder"
+ },
+ {
+  "id": "host.disk-task-failed-run-named",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "    if ($State.Task -and $State.LastResult -notin 0, 0x41301, 0x41303) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "a daily run that fails every night went unseen"
+ },
+ {
+  "id": "host.disk-task-missing-permission-named",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "    if ($State.Permission -eq $false) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "without the permission a session asks the owner each time"
+ }
+]

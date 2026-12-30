@@ -8,6 +8,7 @@
 Describe 'WindowsWslc.Maintenance' {
   BeforeAll {
     Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsWslc.Maintenance.psm1') -Force
+    Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsHostMaintenance.DiskTask.psm1') -Force
     $script:root = New-TestDir -Prefix 'wslc-maint-'
     $script:now = [DateTimeOffset]::Parse('2026-12-14T12:00:00+01:00')
     $script:bin = [IO.Directory]::CreateDirectory((Join-Path $script:root 'bin')).FullName
@@ -176,7 +177,7 @@ exit 0
 
   It 'copies the payload in the repo layout the task''s arguments point at' {
     $payload = Join-Path $script:root 'payload'
-    $copied = @(Copy-WslcMaintenancePayload -RepoRoot (Get-RepoRoot) -PayloadRoot $payload)
+    $copied = @(Copy-HostTaskPayload -PayloadRoot $payload -Payload (Get-WslcMaintenancePayload))
     $copied.Count | Should -Be 5
     $entry = Join-Path $payload 'host' 'Invoke-WslcMaintenance.ps1'
     Test-Path -LiteralPath $entry -PathType Leaf | Should -BeTrue

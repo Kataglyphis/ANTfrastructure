@@ -42,4 +42,5 @@ waits for the mount and fails without it, because it would otherwise fill the ma
 - **The file never shrinks by itself.** The mount has no `discard`, since each freed hole would add pieces. To give the
   room back, stop the engine and WSL, delete the file and set it up again; the images come from the registry.
 - **Keep the drive's room in mind.** The file may grow to its full size, whatever the drive has left.
+- **It has a floor of its own.** The [reclaim](automatic-reclaim.md#the-disks-it-watches) measures this disk and reports it.
 - **After a change to the script, run `install` again.** The unit runs a copy in `/usr/local/sbin`.

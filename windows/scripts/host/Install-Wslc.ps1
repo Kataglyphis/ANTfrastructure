@@ -80,5 +80,6 @@ $state = Update-Wsl -State (Get-WslcHostState)
 Test-WslcRun -State $state
 Invoke-ImagePull -State $state
 Install-StorageTask -State $state
+& (Join-Path $PSScriptRoot 'Install-DiskSpaceTask.ps1') -ReportOnly:$ReportOnly
 Write-LeftoverReport -State $state
 Write-Step 'DONE. Verify with:  pwsh -File windows\scripts\host\Test-HostSetup.ps1' 'Cyan'

@@ -174,7 +174,7 @@ function Invoke-WslcReclaimStep {
 function Get-WslcDiskWarning {
     <# .SYNOPSIS What keeps freed space from reaching Windows, and sessions this user task cannot reach. #>
     param([Parameter(Mandatory)]$Own, [AllowEmptyCollection()][object[]]$Other)
-    if (-not $Own.sparse) { "$($Own.path) is not sparse: freed space stays inside it. Run Install-WslcMaintenance.ps1 -Apply." }
+    if (-not $Own.sparse) { "$($Own.path) is not sparse: freed space stays inside it. Run Install-WslcMaintenance.ps1." }
     foreach ($o in @($Other)) {
         "Session $($o.session) holds $([math]::Round($o.allocated_bytes / 1GB, 1)) GiB this task cannot reach; see the docs."
     }
@@ -243,17 +243,6 @@ function Get-WslcMaintenanceTaskArgument {
     "-NoProfile -NonInteractive -WindowStyle Hidden -File `"$script`" -Apply -LogDir `"$logs`""
 }
 
-function Copy-WslcMaintenancePayload {
-    <# .SYNOPSIS Copies the payload under PayloadRoot so a branch switch in the checkout cannot break the task. #>
-    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$PayloadRoot)
-    foreach ($rel in Get-WslcMaintenancePayload) {
-        $dest = Join-Path $PayloadRoot ($rel -replace '^windows\\scripts\\', '')
-        $null = [IO.Directory]::CreateDirectory((Split-Path $dest -Parent))
-        Copy-Item -LiteralPath (Join-Path $RepoRoot $rel) -Destination $dest -Force
-        $dest
-    }
-}
-
 function Enable-WslcSparseDisk {
     <# .SYNOPSIS Marks the session disk sparse, so trimmed space returns to Windows; only while no container runs. #>
     param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)]$Disk)
@@ -277,4 +266,4 @@ Export-ModuleMember -Function Invoke-WslcCommand, Get-WslcStderr, Get-WslcJson, 
     Get-WslcContainerRetirement, Get-WslcImageRetirement, Get-WslcVolumeRetirement, Get-WslcReclaimPlan,
     Get-FileAllocatedBytes, Get-WslcSessionDisk, Invoke-WslcReclaimStep, Get-WslcDiskWarning, Invoke-WslcMaintenancePass,
     Write-WslcMaintenanceLog, Get-WslcMaintenanceSummary, Get-WslcMaintenancePayload, Get-WslcMaintenanceTaskArgument,
-    Copy-WslcMaintenancePayload, Enable-WslcSparseDisk
+    Enable-WslcSparseDisk

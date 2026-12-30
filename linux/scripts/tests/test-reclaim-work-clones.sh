@@ -2,9 +2,7 @@
 # Real git clones of a local origin, fakes for nerdctl, df and pgrep: pins every keep and delete rule of the work-clone step.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/reclaim-fixture.sh"
-work="$(reclaim_fixture_init "$@" | sed -n 1p)"
-reclaim_fixture_nerdctl "${work}/bin"
-reclaim_fixture_idle "${work}/bin"
+work="$(reclaim_fixture_quiet "$@")"
 home="${work}/home"
 wave="${home}/.cache/wave"
 vols="${work}/vols"

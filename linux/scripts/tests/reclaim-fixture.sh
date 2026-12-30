@@ -8,7 +8,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 reclaim_fixture_box() {
   local name
   mkdir -p "$2/host-config" "$2/scripts/01-core"
-  for name in reclaim-build-space.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-windows-space.sh reclaim-rust-trees.sh; do
+  for name in reclaim-build-space.sh reclaim-busy.sh reclaim-disks.sh reclaim-work-clones.sh reclaim-leftovers.sh reclaim-agent-logs.sh reclaim-windows-space.sh \
+    reclaim-rust-trees.sh prefix-common.sh; do
     cp "$1/linux/host-config/${name}" "$2/host-config/"
   done
   for name in disk-guard.sh chain-lifecycle.sh runtime-push.sh path-helpers.sh; do
@@ -56,6 +57,21 @@ esac
 exit 0
 EOF
   chmod +x "$1/nerdctl"
+}
+
+# reclaim_fixture_quiet [repo]: prints a fresh work dir on an idle host whose engine answers with the shared fake.
+reclaim_fixture_quiet() {
+  local work
+  work="$(reclaim_fixture_init "$@" | sed -n 1p)"
+  reclaim_fixture_nerdctl "${work}/bin"
+  reclaim_fixture_idle "${work}/bin"
+  printf '%s\n' "${work}"
+}
+
+# await_argument <pid> <word>: waits until the process shows that argument; a forked child shows the suite's own until its exec lands.
+await_argument() {
+  local _i
+  for _i in $(seq 1 50); do grep -q -z -x -e "$2" "/proc/$1/cmdline" 2>/dev/null && break; sleep 0.1; done
 }
 
 # exists <path>: yes or no, for t_assert_eq.

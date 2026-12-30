@@ -56,4 +56,4 @@ errors but continuing`; neither is a fault. The variable does the same for a `ne
 - A reader that leaves early still leaves a container behind. With `| head`, nerdctl dies when it writes a warning to the closed
   pipe, before the removal. Pipe into `tail` or a file.
 
-[`reclaim-build-space.sh --leftovers`](automatic-reclaim.md#leftovers) removes containers left behind, never their volumes.
+[`reclaim-build-space.sh --agent`](automatic-reclaim.md#stopped-containers) removes containers left behind, never their volumes.

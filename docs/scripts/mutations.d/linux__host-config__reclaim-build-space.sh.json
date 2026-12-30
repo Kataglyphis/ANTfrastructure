@@ -2,15 +2,15 @@
  {
   "id": "host.reclaim-skips-while-a-build-runs",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "busy=\"$(_disk_guard_busy_builds)\"",
-  "replace": "busy=\"\"",
+  "find": "  if blocked_by_build; then finish skipped; return; fi",
+  "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a reclaim under a running build deletes layers and images the build is using"
  },
  {
   "id": "host.reclaim-stops-at-the-floor",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "    if floor_met; then say \"floor met; stopping before ${step#reclaim_}\"; break; fi",
+  "find": "    if all_floors_met; then say \"floor met; stopping before ${step#reclaim_}\"; return 0; fi",
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "past the floor every later step costs a cold cache for no reason"
@@ -18,8 +18,8 @@
  {
   "id": "host.reclaim-still-below-fails-loudly",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "    return 3",
-  "replace": "    return 0",
+  "find": "  if [ \"$1\" = \"done\" ] && [ \"${ALWAYS}\" = 0 ] && ! all_floors_met; then printf 3; return 0; fi",
+  "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a timer that cannot reach the floor must show as failed, not green"
  },
@@ -146,8 +146,8 @@
  {
   "id": "host.reclaim-build-trees-unreadable-mounts-keep",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "  if MOUNTS=\"$(running_mounts)\"; then return 0; fi",
-  "replace": "  MOUNTS=\"$(running_mounts || true)\"; return 0",
+  "find": "  if MOUNTS=\"$(running_mounts)\"; then MOUNTS+=",
+  "replace": "  if MOUNTS=\"$(running_mounts || true)\"; then MOUNTS+=",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "mounts that cannot be read may hide a container using the volume"
  },
@@ -184,26 +184,10 @@
   "why": "an age of zero reclaims a tree a build is writing right now"
  },
  {
-  "id": "host.reclaim-build-trees-beside-unrelated-containers",
-  "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "      \"container \"*|\"containers: \"*) ;;",
-  "replace": "      __never__) ;;",
-  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
-  "why": "a long-running service container would block the step for good, and the trees fill the disk"
- },
- {
-  "id": "host.reclaim-build-process-stops-every-step",
-  "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "      *) return 1 ;;\n    esac\n  done <<< \"$1\"",
-  "replace": "      *) ;;\n    esac\n  done <<< \"$1\"",
-  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
-  "why": "a running build may be writing the very tree the age check calls stale"
- },
- {
   "id": "host.reclaim-container-skips-floor-steps",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "  if [ -n \"${busy}\" ]; then\n    say \"SKIPPED the floor-driven steps",
-  "replace": "  if false; then\n    say \"SKIPPED the floor-driven steps",
+  "find": "  if [ -n \"${BUSY}\" ]; then\n    if [ \"${DRY}\" = 0 ]; then",
+  "replace": "  if false; then\n    if [ \"${DRY}\" = 0 ]; then",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "the floor-driven steps delete layers and images a running container may use"
  },
@@ -230,5 +214,29 @@
   "replace": "  if ! unused=\"$(nerdctl volume ls -q --filter dangling=true 2>/dev/null || true)\"; then\n",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "nerdctl refuses the filter, and the step passed that off as nothing to reclaim"
+ },
+ {
+  "id": "host.reclaim-agent-takes-no-option",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      --no-windows) WINDOWS=0 ;;\n      *) usage ;;",
+  "replace": "      --no-windows) WINDOWS=0 ;;\n      *) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "the permission names one command, so an option that lowers an age or widens a path must not ride on it"
+ },
+ {
+  "id": "host.reclaim-agent-short-disk-fails",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${AGENT}\" = 1 ] && [ -n \"${SHORT_DISKS}\" ]; then printf 3; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-agent.sh",
+  "why": "a skipped run on a full disk must not read as room made"
+ },
+ {
+  "id": "host.reclaim-skips-the-step-of-a-disk-with-room",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if step_floor_met \"${step}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a short image store must not cost the main disk its handoffs and exports"
  }
 ]

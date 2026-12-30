@@ -4,10 +4,7 @@ Part of [Windows host setup](windows-host-setup.md). Read this when a Windows bu
 drive runs low, before anything is deleted. The procedure is the same on every PC; the numbers in
 the last section are one machine's snapshot and only illustrate the pattern.
 
-On a WSL host, the distro's daily reclaim watches C: and runs the unelevated part of
-`Clear-DiskSpace.ps1` below 100 GB free
-([automatic-reclaim.md § The Windows drive](automatic-reclaim.md#the-windows-drive)). The procedure below
-is for what it leaves.
+Run the [one reclaim command](automatic-reclaim.md) first. The procedure below is for what it leaves.
 
 ## Procedure
 
@@ -69,19 +66,6 @@ is for what it leaves.
    ([§ Getting disk space back from WSL](linux-containers-on-windows.md#getting-disk-space-back-from-wsl)).
    Deleting files inside a running distro does not give the bytes back to C:.
 
-## When the agent reclaims on its own
-
-The owner lets an agent free periodic build output without asking. Before a long build, or when
-C: runs low, the agent runs these two in order and measures C: after each:
-
-```powershell
-pwsh -NoProfile -File .\windows\scripts\host\Clear-DiskSpace.ps1 -UserScopeOnly -ScratchRoot C:\GitHub\_agents -Apply
-pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply
-```
-
-The first takes old temp files and finished agent scratch. The second takes unused BuildKit cache
-through the delegated tasks. Both refuse while a build runs. Anything else still needs the owner.
-
 ## Not reclaimable by the agent
 
 These are protected, and the reason is the same each time: the space only returns by reaching
@@ -141,6 +125,5 @@ deciding anything. The delegated preview now reads that item without elevation.
 
 - [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim): the rules
   for the sanctioned reclaim script and the protected roots.
-- [automatic-reclaim.md](automatic-reclaim.md): the automatic reclaim from WSL, its Windows step
-  and its dry run.
+- [automatic-reclaim.md](automatic-reclaim.md): the one command, its daily run and its permission.
 - [windows-script-reference.md](windows-script-reference.md): the per-script reference.

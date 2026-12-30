@@ -1,0 +1,58 @@
+[
+ {
+  "id": "host.free-space-reports-by-default",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "AgentWork = $true; Apply = $Apply }",
+  "replace": "AgentWork = $true; Apply = $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "a report that deletes is the one outcome it must rule out"
+ },
+ {
+  "id": "host.free-space-linux-dry-run",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "@(if (-not $Apply) { '--dry-run' })",
+  "replace": "@()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "a report must not delete on the WSL side"
+ },
+ {
+  "id": "host.free-space-recurring-ladder-only",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": " -RecurringOnly:$Apply | Out-String",
+  "replace": " | Out-String",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "an unattended run may start only the recurring part of the delegated ladder"
+ },
+ {
+  "id": "host.free-space-failure-costs-one-part",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "    try { & $Run | ForEach-Object { Write-Host $_ } } catch {\n        Write",
+  "replace": "    try { & $Run | ForEach-Object { Write-Host $_ } } catch {\n        throw\n        Write",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "one broken engine must not leave the other disks full"
+ },
+ {
+  "id": "host.free-space-names-what-did-not-run",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "    return [int]($open.Count -gt 0)",
+  "replace": "    return 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "a part that did not run must not read as success"
+ },
+ {
+  "id": "host.free-space-below-floor-fails",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "    if ($after -lt $MinFreeGb) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "the chain's preflight reads exit code 2 as no room"
+ },
+ {
+  "id": "host.free-space-files-only",
+  "target": "windows/scripts/host/Free-BuildDiskSpace.ps1",
+  "find": "    $code = Invoke-HostReclaim -Part $(if (-not $FilesOnly) { Get-HostReclaimPart })",
+  "replace": "    $code = Invoke-HostReclaim -Part (Get-HostReclaimPart)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "the daily task would start the engines' own maintenance a second time"
+ }
+]

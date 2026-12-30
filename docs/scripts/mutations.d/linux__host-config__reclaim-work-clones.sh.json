@@ -2,7 +2,7 @@
  {
   "id": "host.reclaim-clones-keep-fresh",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  if [ -n \"${fresh}\" ]; then printf 'written within %s days' \"${CLONE_AGE_DAYS}\"; return 0; fi",
+  "find": "  if [ -n \"$(written_since \"${clone}\" \"${CLONE_AGE_DAYS} days\")\" ]; then printf 'written within %s days' \"${CLONE_AGE_DAYS}\"; return 0; fi",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a clone written within days can be an agent's work in progress"
@@ -42,7 +42,7 @@
  {
   "id": "host.reclaim-clones-keep-in-use",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  if clone_path_in_use \"${clone}\" \"${OPEN_PATHS}\"; then printf 'a process works in it'; return 0; fi",
+  "find": "  if clone_path_in_use \"$1\" \"${OPEN_PATHS}\"; then printf 'a process works in it'; return 0; fi",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a process working in the clone would lose its files under it"
@@ -50,7 +50,7 @@
  {
   "id": "host.reclaim-clones-keep-mounted",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  if clone_mounted \"${clone}\" \"${MOUNTS}\"; then printf 'a running container mounts it'; fi",
+  "find": "  if clone_mounted \"$1\" \"${MOUNTS}\"; then printf 'a running container mounts it'; fi",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a running container works on the clone through its mount"
@@ -58,8 +58,8 @@
  {
   "id": "host.reclaim-clones-unreadable-mounts-keep-all",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "  load_mounts \"every work clone\" || return 0",
-  "replace": "  load_mounts \"every work clone\" || true",
+  "find": "  load_mounts \"$1\" || return 1",
+  "replace": "  load_mounts \"$1\" || true",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "mounts that cannot be read would let a mounted clone look idle"
  },

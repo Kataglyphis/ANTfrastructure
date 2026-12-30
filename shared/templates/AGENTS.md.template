@@ -40,6 +40,7 @@ Topic to page: [`docs/INDEX.md`](third_party/ANTfrastructure/docs/INDEX.md).
 | Branches, CI rounds, releases | [`branch-and-release-strategy.md`](third_party/ANTfrastructure/docs/branch-and-release-strategy.md) |
 | Hub workflows at `@develop`: push the hub change first | [`consumer-workflow-refs.md`](third_party/ANTfrastructure/docs/consumer-workflow-refs.md) |
 | What the CI image holds; running checks in it | [`consumer-image-contract.md`](third_party/ANTfrastructure/docs/consumer-image-contract.md) |
+| Freeing disk space yourself | [`automatic-reclaim.md`](third_party/ANTfrastructure/docs/automatic-reclaim.md) |
 | The gates and their exceptions | [`code-quality-tooling.md`](third_party/ANTfrastructure/docs/code-quality-tooling.md) |
 | Writing docs and this file | [`writing-docs.md`](third_party/ANTfrastructure/docs/writing-docs.md) |
 
