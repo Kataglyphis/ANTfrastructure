@@ -118,5 +118,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
   "why": "The original ROCm SQLite soname must be discovered for the real backend dependency; filesystem controls do not prove native ABI or GPU inference."
+ },
+ {
+  "id": "packaging.opencv-web-payload",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "/usr/local/lib/opencv-web|copy\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "a folder missing from this list is built and then never reaches the published image"
  }
 ]

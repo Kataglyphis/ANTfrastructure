@@ -21,6 +21,7 @@ media_optional_payloads() {
 /usr/local/lib/litert-web|copy
 /usr/local/lib/litert-lm-web|copy
 /usr/local/lib/onnxruntime-web|copy
+/usr/local/lib/opencv-web|copy
 PAYLOADS
 }
 

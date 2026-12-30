@@ -116,6 +116,8 @@
 !linux/scripts/03-media/build/onnxruntime/build/spacemit-ep-deps.txt
 !linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh
 !linux/scripts/03-media/build/onnxruntime/runtime/31-generate-pkgconfig-native.sh
+!linux/scripts/03-media/build/opencv-web/build-opencv-web.sh
+!linux/scripts/03-media/build/opencv-web/opencv-web-check.js
 !linux/scripts/03-media/build/opencv/build-opencv.sh
 !linux/scripts/03-media/build/opencv/install-deps.sh
 !linux/scripts/03-media/build/opencv/opencv-cpu-baseline.sh

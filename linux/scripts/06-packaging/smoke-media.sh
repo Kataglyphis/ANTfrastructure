@@ -218,6 +218,9 @@ echo "--- onnxruntime web (WASM/JS) ---"
 _check_web_runtime "onnxruntime-web" /usr/local/lib/onnxruntime-web 3
 _web_wasm_node_compile "onnxruntime-web" /usr/local/lib/onnxruntime-web
 _check_web_readable "onnxruntime-web" /usr/local/lib/onnxruntime-web
+_check_web_runtime "OpenCV.js" /usr/local/lib/opencv-web 2
+_web_wasm_node_compile "OpenCV.js" /usr/local/lib/opencv-web
+_check_web_readable "OpenCV.js" /usr/local/lib/opencv-web
 
 # OpenCV: import and functional test
 echo "--- OpenCV ---"
