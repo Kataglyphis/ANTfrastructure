@@ -23,13 +23,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The daily disk-space task registers in a fresh process
+
+- `Install-DiskSpaceTask.ps1` copied its files and then failed, because `WindowsHostMaintenance.DiskTask.psm1` did not import the
+  module that registers a task. The tests had loaded it already; one now starts a process of its own.
+
 ## 2026-12-30 — A Python file's wrong executable flag fails on every host
 
 - The lint gates compare a tracked Python file's `#!` line with its executable flag in git's index
   ([docs](docs/gate-operations.md#proving-a-gate-can-go-red)). Ruff's EXE001 and EXE002 pass under WSL and on Windows, so
   only the strict lane on GitHub had named such a file.
-- Five files in three consumers fail the new check: DocumANTation with its next lint run, AssetANT and jotrockenmitlocken with
-  their next hub pin (CON386).
+- The five files it named in DocumANTation, AssetANT and jotrockenmitlocken are repaired; CON386 has the rest, in the hub.
 
 ## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
 

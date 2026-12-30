@@ -119,6 +119,12 @@ Describe 'The daily disk-space task' {
         }
     }
 
+    It 'finds the function that registers a task in a fresh process, as its installer needs it' {
+        $module = Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1'
+        $found = & (Get-Process -Id $PID).Path -NoProfile -Command "& (Import-Module '$module' -PassThru) { [bool](Get-Command Register-HostUserTask -ErrorAction Ignore) }"
+        Assert-Equal 'True' "$found" 'Install-DiskSpaceTask.ps1 imports nothing else that brings it'
+    }
+
     It 'gets its folders as arguments, since the copy lies in no checkout' {
         $argument = Get-DiskSpaceTaskArgument -PayloadRoot 'C:\p' -FamilyFolder @('C:\one two', 'C:\three')
         Assert-Match '-Apply -FilesOnly -FamilyFolder "C:\\one two;C:\\three" -LogDir ' $argument

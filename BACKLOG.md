@@ -2744,11 +2744,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 ## Open — hub tooling and the dev host
 
 - [ ] **CON386 — the last Python files with a wrong executable flag** [S, ★★]. Found 2026-12-30 with
-      `verify_python_exec_flag.py`; each has a `#!` line and mode 100644. In consumers: `style/generate_style.py` (DocumANTation,
-      whose lint lane runs the hub's `develop`, so it is red at once), `scripts/check.py` and
-      `scripts/lanterns/lantern_market.py` (AssetANT), `scripts/capture_console_errors.py` and `scripts/check-live-site.py`
-      (jotrockenmitlocken). In the hub: 50 files outside the directories of `python-lint`, most of them in `shared/python`.
-      Done when `verify_python_exec_flag.py` without a scope passes in all four and the hub's sweep passes `*.py`.
+      `verify_python_exec_flag.py`; each has a `#!` line and mode 100644. The consumers are repaired. In the hub 50 files are left, outside the
+      directories of `python-lint` and most of them in `shared/python`. Done when the hub's sweep passes `*.py`.
 
 - [ ] **CON359 — the duplicate scanner reads `CmakeProductBuild.Tests.ps1` as one unit** [S, ★]. Found 2026-12-21:
       `ps_units` in `verify_code_dupes.py` misreads the nested quotes of `ConvertTo-CmakeProductPsd1`

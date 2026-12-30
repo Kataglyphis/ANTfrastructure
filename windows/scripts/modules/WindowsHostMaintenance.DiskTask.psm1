@@ -3,6 +3,7 @@
 # The daily, unelevated reclaim task and what a host still lacks for it; see docs/automatic-reclaim.md § On a new host.
 Set-StrictMode -Version Latest
 
+Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1')
 Import-Module (Join-Path $PSScriptRoot 'WindowsHostMaintenance.Common.psm1')
 
 function Get-DiskSpaceTaskName {
