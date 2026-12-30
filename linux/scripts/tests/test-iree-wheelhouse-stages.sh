@@ -86,6 +86,10 @@ if [ "${1:-}" = "clone" ]; then
     printf '_is_abi3_build = sys.version_info >= (3, 12) and not Py_GIL_DISABLED\n' \
       > "${dest}/${p}/setup.py"
   done
+  mkdir -p "${dest}/compiler/plugins/target/WebGPUSPIRV"
+  for p in DAWN ABSEIL SPIRV_HEADERS "${STUB_PIN}"; do
+    printf 'set(IREE_%s_TAG   "%040d")\n' "${p}" "${#p}"
+  done > "${dest}/compiler/plugins/target/WebGPUSPIRV/CMakeLists.txt"
 fi
 exit 0
 EOS
@@ -118,6 +122,17 @@ STUB_LAUNCHER="/opt/scripts/core/sccache-launcher.sh"
 STUB_QNN=""
 STUB_RETAG_LOG=""
 log()  { printf 'INFO:%s\n' "$*" >&2; }
+retry() { shift 3; "$@"; }
+clone_or_update_repo() {
+  printf 'clone %s %s\n' "$1" "$3" >> "${STUB_FETCH_LOG}"
+  if [[ "$1" = *"${STUB_CLONE_FAIL}"* ]]; then return 1; fi
+}
+# What the fault cases below replace, one at a time.
+_no_fault() { export STUB_PIN=SPIRV_TOOLS STUB_CLONE_FAIL=none STUB_PATCH_FAIL=none; }
+_no_fault
+export STUB_FETCH_LOG="${TMP}/fetch.log" APPLY_PATCH="${TMP}/bin/apply-patch" IREE_PATCHES_DIR="${TESTS_DIR}/../patches/iree"
+printf '#!/usr/bin/env bash\necho "patch $(basename "$1" .patch) ${2#"${TMP_ROOT}"}" >> "${STUB_FETCH_LOG}"; [ "$(basename "$1" .patch)" != "${STUB_PATCH_FAIL}" ]\n' > "${APPLY_PATCH}"
+chmod +x "${APPLY_PATCH}"; export TMP_ROOT="${TMP}/work/"
 warn() { printf 'WARN:%s\n' "$*" >&2; }
 wheel_platform_tag() { printf '%s' "${STUB_WHEEL_PLATFORM}"; if [ -n "${STUB_WHEEL_PLATFORM}" ]; then return 0; fi; return 1; }
 cross_target_triplet() { printf '%s' "riscv64-linux-gnu"; }
@@ -165,6 +180,7 @@ _run() {
   IREE_HOST_CACHE_DIR="${TMP}/host-cache"; rm -rf "${IREE_HOST_CACHE_DIR}"
   STUB_CMAKE_LOG="${TMP}/cmake.log"; : > "${STUB_CMAKE_LOG}"
   STUB_PY_LOG="${TMP}/py.log"; : > "${STUB_PY_LOG}"
+  : > "${STUB_FETCH_LOG}"
   STUB_HOST_INSTALL="${APP_WHEELHOUSE_BUILD_ROOT}/iree-build-host/install"
   STUB_RETAG_LOG=""
   export STUB_CMAKE_LOG STUB_HOST_INSTALL STUB_CMAKE_FAIL STUB_CMAKE_FAIL_AGAIN STUB_PY_LOG
@@ -191,6 +207,17 @@ t_assert_eq "2" "$(_wheels)" "wheels copied into APP_WHEELHOUSE_DIR"
 _cmake_log="$(cat "${TMP}/cmake.log")"
 t_assert_contains "${_cmake_log}" "-DIREE_BUILD_COMPILER=ON" "native configure flag"
 t_assert_contains "${_cmake_log}" "-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF" "native abi3 flag"
+
+t_case "the native compiler carries the browser patches, each in its own tree"
+t_assert_eq "patch 001-webgpu-dispatch-constants iree,patch 002-webgpu-erf iree,patch 003-wasm32-threads iree,patch 004-webgpu-memory-files iree,patch 005-torch-mlir-gridsample-bounds iree/third_party/torch-mlir," "$(grep '^patch' "${STUB_FETCH_LOG}" | tr '\n' ',')"
+
+t_case "the native compiler targets WebGPU, from four sources at the commits IREE names"
+t_assert_contains "${_cmake_log}" "-DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON"
+for _source in "DAWN ArthurSonzogni/dawn 4" "ABSEIL abseil/abseil-cpp 6" "SPIRV-HEADERS KhronosGroup/SPIRV-Headers 13" "SPIRV-TOOLS KhronosGroup/SPIRV-Tools 11"; do
+  read -r _key _repo _pin <<< "${_source}"
+  t_assert_contains "$(cat "${STUB_FETCH_LOG}")" "clone https://github.com/${_repo}.git $(printf '%040d' "${_pin}")"
+  t_assert_contains "${_cmake_log}" "-DFETCHCONTENT_SOURCE_DIR_${_key}=${TMP}/work/iree-webgpu/${_key}"
+done
 
 t_case "compiler-cache setup reaches the native build step (dynamic scope)"
 t_assert_contains "${_cmake_log}" "-DCMAKE_C_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh" "ccache_cmake_args lost"
@@ -246,6 +273,10 @@ esac
 t_assert_contains "${_cmake_log}" "-DIREE_HOST_BIN_DIR=${TMP}/work/iree-build-host/install/bin" "target uses host tools"
 t_assert_contains "${_cmake_log}" "-DCMAKE_TOOLCHAIN_FILE=${TMP}/toolchain.cmake" "toolchain file"
 t_assert_contains "${_cmake_log}" "-DLLVM_HOST_TRIPLE=riscv64-linux-gnu" "target triple pin"
+
+t_case "a cross lane builds no compiler for its image, so it takes neither the patches nor the WebGPU sources"
+t_assert_eq "" "$(cat "${STUB_FETCH_LOG}")"
+t_assert_fails grep -q "WEBGPU" "${TMP}/cmake.log"
 
 t_case "the cross target tree is settled the same way; the host stage, which ships nothing, configures once"
 t_assert_eq "configure configure build " "$(_tree_calls iree-build-target)" "cross target tree calls"
@@ -322,6 +353,14 @@ t_assert_eq "1" "${RC}" "_iree_build_target_cross failure must return 1"
 t_assert_eq "0" "$(_wheels)" "no wheels when the cross target build fails"
 t_assert_eq "0" "$(_pkg_calls)" "packaging must not run after _iree_build_target_cross fails"
 _no_packaging_diag
+
+t_case "a patch that does not apply, a source that does not arrive and a pin IREE renamed each stop the native lane"
+STUB_CROSS=0 STUB_CMAKE_FAIL=""
+for _fault in "STUB_PATCH_FAIL=002-webgpu-erf" "STUB_PATCH_FAIL=005-torch-mlir-gridsample-bounds" "STUB_CLONE_FAIL=SPIRV-Headers" "STUB_PIN=SPIRV_OPT"; do
+  export "${_fault?}"; _run; _no_fault
+  t_assert_eq "1 0" "${RC} $(_wheels)" "${_fault}"
+done
+t_assert_contains "$(cat "${TMP}/err.log")" "names no commit for SPIRV-TOOLS"
 
 t_case "native target configure failure returns 1 from build_iree_wheels"
 STUB_CROSS=0

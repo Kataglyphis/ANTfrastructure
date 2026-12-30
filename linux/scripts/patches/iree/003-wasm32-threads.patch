@@ -1,0 +1,106 @@
+runtime: the threaded CPU driver on wasm32
+
+The command layout asserts 8-byte pointers, and the futex blocks a worker in a way that keeps
+Emscripten from loading new kernels into it. Padded pointers and Emscripten's own futex fix both.
+
+diff --git a/runtime/src/iree/base/threading/futex.h b/runtime/src/iree/base/threading/futex.h
+index 79dba94..1262243 100644
+--- a/runtime/src/iree/base/threading/futex.h
++++ b/runtime/src/iree/base/threading/futex.h
+@@ -62,6 +62,11 @@
+ 
+ #if defined(IREE_PLATFORM_WASM)
+ // Wasm atomic wait/notify are compiler builtins — no headers needed.
++#if defined(__EMSCRIPTEN_PTHREADS__)
++#include <emscripten/threading.h>
++#include <errno.h>
++#include <math.h>
++#endif  // __EMSCRIPTEN_PTHREADS__
+ #elif defined(IREE_PLATFORM_WINDOWS)
+ // Windows headers included via iree/base/target_platform.h
+ #elif defined(IREE_PLATFORM_ANDROID) || defined(IREE_PLATFORM_LINUX)
+@@ -176,6 +181,19 @@ static inline iree_status_code_t iree_futex_wait(void* address,
+     iree_time_t now_ns = iree_time_now();
+     timeout_ns = deadline_ns > now_ns ? (int64_t)(deadline_ns - now_ns) : 0;
+   }
++#if defined(__EMSCRIPTEN_PTHREADS__)
++  // Emscripten's wait also loads side modules that another thread opened, and
++  // may run on the main browser thread.
++  switch (emscripten_futex_wait(address, expected_value,
++                                timeout_ns < 0 ? INFINITY : timeout_ns / 1e6)) {
++    case -EWOULDBLOCK:
++      return IREE_STATUS_UNAVAILABLE;
++    case -ETIMEDOUT:
++      return IREE_STATUS_DEADLINE_EXCEEDED;
++    default:
++      return IREE_STATUS_OK;
++  }
++#else
+   // Returns: 0 = "ok" (woken), 1 = "not-equal", 2 = "timed-out".
+   int rc = __builtin_wasm_memory_atomic_wait32(
+       (int32_t*)address, (int32_t)expected_value, timeout_ns);
+@@ -189,10 +207,15 @@ static inline iree_status_code_t iree_futex_wait(void* address,
+     default:
+       return IREE_STATUS_OK;
+   }
++#endif  // __EMSCRIPTEN_PTHREADS__
+ }
+ 
+ static inline void iree_futex_wake(void* address, int32_t count) {
++#if defined(__EMSCRIPTEN_PTHREADS__)
++  emscripten_futex_wake(address, count);
++#else
+   __builtin_wasm_memory_atomic_notify((int32_t*)address, (uint32_t)count);
++#endif  // __EMSCRIPTEN_PTHREADS__
+ }
+ 
+ // Wasm has no cross-process shared memory — alias to private variants.
+diff --git a/runtime/src/iree/hal/drivers/local_task/block_isa.h b/runtime/src/iree/hal/drivers/local_task/block_isa.h
+index b304a35..9ff841e 100644
+--- a/runtime/src/iree/hal/drivers/local_task/block_isa.h
++++ b/runtime/src/iree/hal/drivers/local_task/block_isa.h
+@@ -191,6 +191,13 @@ enum iree_hal_cmd_fixup_flag_bits_e {
+ //
+ //   flags & SPAN (span): binding resolved via span dereference. Used for
+ //     async-backed buffers (registered I/O regions). Rare.
++// Pads a pointer to a qword, so 32-bit targets such as wasm32 share the layout.
++#if defined(IREE_PTR_SIZE_32)
++#define IREE_HAL_CMD_POINTER_PADDING(name) uint32_t name;
++#else
++#define IREE_HAL_CMD_POINTER_PADDING(name)
++#endif  // IREE_PTR_SIZE_32
++
+ typedef struct iree_hal_cmd_fixup_t {
+   union {
+     // Direct inline: resolved host pointer (flags == 0).
+@@ -266,6 +273,7 @@ static_assert(sizeof(iree_hal_cmd_fixup_t) == 32, "fixup entries are 4 qwords");
+ typedef struct iree_hal_cmd_block_header_t {
+   // Linked list pointer for the builder's block chain.
+   struct iree_hal_cmd_block_header_t* next_block;
++  IREE_HAL_CMD_POINTER_PADDING(next_block_padding)
+   // Bytes of command stream data (starting at sizeof(header)).
+   uint16_t used_bytes;
+   // Number of barrier-delimited regions in this block.
+@@ -372,12 +380,14 @@ typedef struct iree_hal_cmd_dispatch_t {
+   // the VM fallback path (function == NULL) for vtable dispatch, and by
+   // profiling/diagnostics for per-export statistics tracking.
+   iree_hal_local_executable_t* executable;
++  IREE_HAL_CMD_POINTER_PADDING(executable_padding)
+ 
+   // Kernel entry point resolved at recording time. NULL for VM-based
+   // backends (VMVX) that dispatch through executable->vtable->issue_call.
+   // When non-NULL, the processor calls:
+   //   function(&executable->environment, &dispatch_state, &workgroup_state)
+   iree_hal_executable_dispatch_v0_t function;
++  IREE_HAL_CMD_POINTER_PADDING(function_padding)
+ 
+   // Export ordinal within the executable.
+   uint16_t export_ordinal;
+@@ -546,6 +556,7 @@ typedef struct iree_hal_cmd_branch_t {
+   iree_hal_cmd_header_t header;  // opcode=BRANCH
+   uint32_t reserved;
+   struct iree_hal_cmd_block_header_t* target;
++  IREE_HAL_CMD_POINTER_PADDING(target_padding)
+ } iree_hal_cmd_branch_t;
+ 
+ static_assert(sizeof(iree_hal_cmd_branch_t) == 16,

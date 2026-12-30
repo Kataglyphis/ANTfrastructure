@@ -9,7 +9,7 @@ component keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
 notice under `share/licenses/migraphx-source-build/pybind11/LICENSE`. Staging
-binds the Python package version and configured CMake origin before
+binds the Python package version and CMake origin before
 checking the notice hash.
 
 ## GCC runtime original texts
@@ -17,16 +17,14 @@ checking the notice hash.
 Every native, cross and Canadian-cross run of `build-gcc.sh` keeps
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
-The sources must be nonempty regular files matching the source
-archive. A missing, rewritten or linked input, an invalid output path or a failed step
-aborts before cleanup. Notice files may be refreshed; linked destinations and
-output files refuse.
+A missing, empty, linked or rewritten input, an invalid or linked output path
+or a failed step aborts before cleanup. Notice files may be refreshed.
 
 `source.sha512` names the tarball and its SHA512. `source.url` is its
-release URL. They replace neither the builder's checksum nor its optional signature
-check. The source archive does not ship; keep sources separately.
+release URL. They replace neither the builder's checksum nor its signature
+check. The source archive does not ship.
 
-Consumers carry the two texts into their packages and verify the finished payloads.
+Consumers carry both texts into their packages and verify the payloads.
 
 ## GStreamer original source texts
 
@@ -538,6 +536,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | nv-codec-headers | n13.1.15.0 | [git.videolan.org/git/ffmpeg/nv-codec-headers.git](https://git.videolan.org/git/ffmpeg/nv-codec-headers.git) | MIT |
 | GObject-Introspection | 1.86.0 | [gitlab.gnome.org/GNOME/gobject-introspection](https://gitlab.gnome.org/GNOME/gobject-introspection) | LGPLv2+ |
 | IREE | v3.15.0 | [iree.dev](https://iree.dev/) | Apache 2.0 with LLVM Exception |
+| Dawn, Abseil, SPIRV-Tools, SPIRV-Headers (in IREE) | IREE's pins | [dawn.googlesource.com/dawn](https://dawn.googlesource.com/dawn) | BSD 3-Clause / Apache 2.0 / MIT |
 | PyAV | 19.1.0 | [github.com/PyAV-Org/PyAV](https://github.com/PyAV-Org/PyAV) | BSD 3-Clause |
 
 ### Android Layer (`Dockerfile.android`)

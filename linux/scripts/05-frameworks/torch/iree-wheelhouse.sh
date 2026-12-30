@@ -75,6 +75,25 @@ _iree_patch_setup_py_abi3() {
     done
 }
 
+# <args array>: the WebGPU target. IREE fetches its four sources as unchecked archives, so git brings the commits IREE names.
+_iree_webgpu_cmake_args() {
+    local -n _iree_webgpu_args="$1"
+    local plugin="${src_dir}/compiler/plugins/target/WebGPUSPIRV/CMakeLists.txt" key repo commit dir
+    while read -r key repo; do
+        commit="$(sed -nE "s/^set\(IREE_${key//-/_}_TAG +\"([0-9a-f]{40})\"\)$/\1/p" "${plugin}")"
+        [ -n "${commit}" ] || { warn "IREE's WebGPU target names no commit for ${key}"; return 1; }
+        dir="${APP_WHEELHOUSE_BUILD_ROOT}/iree-webgpu/${key}"
+        retry 3 10 "${key} git fetch" clone_or_update_repo "https://github.com/${repo}.git" "${dir}" "${commit}" || return 1
+        _iree_webgpu_args+=("-DFETCHCONTENT_SOURCE_DIR_${key}=${dir}")
+    done <<'SOURCES'
+DAWN ArthurSonzogni/dawn
+ABSEIL abseil/abseil-cpp
+SPIRV-HEADERS KhronosGroup/SPIRV-Headers
+SPIRV-TOOLS KhronosGroup/SPIRV-Tools
+SOURCES
+    _iree_webgpu_args+=(-DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON)
+}
+
 # <log> <cmake args>...: configures twice, because IREE links iree::base before the libbacktrace subdirectory caches its target.
 _iree_configure_settled() {
     local log="$1"
@@ -314,6 +333,7 @@ _iree_build_target_native() {
     native_cxx="$(_iree_system_compiler cxx)"
     local -a native_args=()
     _iree_host_cmake_args native_args "${native_cc}" "${native_cxx}"
+    _iree_webgpu_cmake_args native_args || { warn "IREE's WebGPU sources could not be fetched"; return 1; }
     rm -rf "${target_build}"
     _iree_target_configure "IREE native" "IREE native configure failed" -G Ninja -S "${src_dir}" -B "${target_build}" \
             "${native_args[@]}" \
@@ -431,6 +451,7 @@ build_iree_wheels() {
         _iree_build_target_cross || return 1
     else
         # ===== amd64 NATIVE: single-stage build =====
+        bash "${IREE_PATCHES_DIR:-/opt/scripts/patches/iree}/apply-iree-patches.sh" compiler "${src_dir}" || return 1
         _iree_build_target_native || return 1
     fi
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// web-engines-check.js --site DIR [--browser cpu|webgpu|webnn] [--plain] [--require ENGINE/DEVICE,...]: runs each engine that web-engines.mjs finds ready in headless Chrome. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app
+// web-engines-check.js --site DIR [--browser cpu|webgpu|webnn] [--plain] [--iree-models DIR] [--require ENGINE/DEVICE,...]: runs each engine that web-engines.mjs finds ready in headless Chrome. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app
 'use strict';
 
 const fs = require('node:fs');
@@ -22,13 +22,16 @@ const MODELS = Object.freeze({
 
 // Runs in a module worker: the probe for an empty choice, else that engine over three inputs.
 async function answer({ choice, base, models }) {
-  const { openEngine, probeEngines } = await import(new URL('/web-engines.mjs', base).href);
+  const { openEngine, planEngine, probeEngines } = await import(new URL('/web-engines.mjs', base).href);
   if (!choice) return { engines: await probeEngines({ base }) };
-  const model = Uint8Array.from(atob(models[choice.format]), (c) => c.charCodeAt(0));
+  // A .vmfb is compiled for one target, and only the browser knows which it needs.
+  const source = choice.format === 'vmfb' ? models.vmfb[(await planEngine({ engine: choice.engine, device: choice.device, base })).target] : models[choice.format];
+  if (!source) return { note: 'no-model' };
+  const model = Uint8Array.from(atob(source), (c) => c.charCodeAt(0));
   const opened = await openEngine({ engine: choice.engine, device: choice.device, base, model, dims: [1, 3, 4, 4] });
   for (let round = 0; round < 3; round++) {
     const x = Float32Array.from({ length: 48 }, (_, i) => i + round);
-    const want = choice.format === 'onnx' ? Array.from({ length: 16 }, (_, i) => x[i] + 2 * x[16 + i] + 3 * x[32 + i]) : Array.from(x, (v) => 2 * v);
+    const want = choice.format !== 'tflite' ? Array.from({ length: 16 }, (_, i) => x[i] + 2 * x[16 + i] + 3 * x[32 + i]) : Array.from(x, (v) => 2 * v);
     const got = Array.from((await opened.run(x)).data);
     if (got.length !== want.length || got.some((v, i) => Math.abs(v - want[i]) > 1e-3)) throw new Error(`input ${round}: ${got.slice(0, 4)}, not ${want.slice(0, 4)}`);
   }
@@ -57,20 +60,26 @@ function route(site, pathname) {
   return file ? { file } : null;
 }
 
-async function ask(browser, origin, choice) {
-  const args = JSON.stringify({ choice, base: `${origin}/site/`, models: MODELS });
+// <folder>'s <target>.vmfb files, as compile-iree-web.py writes them from lib/iree-web-probe.mlir.
+function compiledModels(folder) {
+  const files = folder ? fs.readdirSync(folder).filter((name) => name.endsWith('.vmfb')) : [];
+  return Object.fromEntries(files.map((name) => [path.basename(name, '.vmfb'), fs.readFileSync(path.join(folder, name), 'base64')]));
+}
+
+async function ask(browser, { origin, models }, choice) {
+  const args = JSON.stringify({ choice, base: `${origin}/site/`, models });
   const reply = await browser.send('Runtime.evaluate', { expression: `(${inWorker})(${args})`, awaitPromise: true, returnByValue: true }, 180000);
   return (reply.result && reply.result.result && reply.result.result.value) || { error: JSON.stringify(reply.result || reply.error) };
 }
 
 /** One line per engine and device, and the names of those that failed or that `required` names and this browser lacks. */
-async function check(browser, origin, required) {
-  const probe = await ask(browser, origin, null);
+async function check(browser, page, required) {
+  const probe = await ask(browser, page, null);
   if (probe.error) throw new Error(probe.error);
   const failed = [];
   for (const choice of probe.engines) {
     const name = `${choice.engine}/${choice.device}`;
-    const result = choice.ready ? await ask(browser, origin, choice) : { note: choice.note };
+    const result = choice.ready ? await ask(browser, page, choice) : { note: choice.note };
     if (result.error || (result.note && required.includes(name))) failed.push(name);
     process.stdout.write(`web-engines-check: ${name}: ${result.error ? `FAIL ${result.error}` : result.note ?? `computes (${result.provider}, ${result.build})`}\n`);
   }
@@ -78,8 +87,8 @@ async function check(browser, origin, required) {
 }
 
 async function main() {
-  const opts = readOptions(process.argv.slice(2), { defaults: { browser: 'cpu', plain: false, require: '' }, required: ['site'], switches: { '--plain': 'plain' },
-    options: { '--site': 'site', '--browser': 'browser', '--require': 'require' } });
+  const opts = readOptions(process.argv.slice(2), { defaults: { browser: 'cpu', plain: false, require: '', ireeModels: '' }, required: ['site'], switches: { '--plain': 'plain' },
+    options: { '--site': 'site', '--browser': 'browser', '--require': 'require', '--iree-models': 'ireeModels' } });
   if (!Object.hasOwn(BROWSERS, opts.browser)) throw new Error(`--browser is one of ${Object.keys(BROWSERS).join(', ')}, not ${opts.browser}`);
   if (!fs.existsSync(opts.site)) throw new Error(`${opts.site} does not exist`);
   const chrome = findChrome();
@@ -91,7 +100,7 @@ async function main() {
     browser = await launch(chrome, BROWSERS[opts.browser], () => {});
     await browser.send('Page.navigate', { url: `${origin}/` });
     for (let i = 0; i < 300 && !browser.loaded.length; i++) await sleep(100);
-    const failed = await check(browser, origin, opts.require.split(',').filter(Boolean));
+    const failed = await check(browser, { origin, models: { ...MODELS, vmfb: compiledModels(opts.ireeModels) } }, opts.require.split(',').filter(Boolean));
     if (failed.length) throw new Error(`${failed.join(', ')} did not compute`);
   } finally {
     try { if (browser) await browser.close(); } finally { server.close(); }

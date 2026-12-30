@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.iree-web-imports-found",
+  "target": "linux/scripts/03-media/build/iree-web/js-library.py",
+  "find": "        if not found:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a header whose form changed would leave its calls out, and the page fails at the first one"
+ }
+]

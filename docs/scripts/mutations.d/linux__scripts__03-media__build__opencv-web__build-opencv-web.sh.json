@@ -1,21 +1,5 @@
 [
  {
-  "id": "lib.opencv-web-native-env-cleared",
-  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
-  "find": "  opencv_web_clear_native_env\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-opencv-web.sh",
-  "why": "the image exports lld flags always and a foreign CC and sysroot on the arm64 and riscv64 lanes; CMake hands them to em++"
- },
- {
-  "id": "lib.opencv-web-cache-wrapper",
-  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
-  "find": "export EM_COMPILER_WRAPPER CMAKE_GENERATOR=Ninja",
-  "replace": "export CMAKE_GENERATOR=Ninja",
-  "test": "bash linux/scripts/tests/test-opencv-web.sh",
-  "why": "without the wrapper the clang calls emcc makes itself run uncached"
- },
- {
   "id": "lib.opencv-web-no-own-ccache",
   "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
   "find": " --cmake_option=-DENABLE_CCACHE=OFF",
@@ -32,14 +16,6 @@
   "why": "a wasm file that compiles can still compute nonsense; only running it shows that"
  },
  {
-  "id": "lib.opencv-web-build-failure",
-  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
-  "find": "--parallel \"$(media_jobs)\" || return $?",
-  "replace": "--parallel \"$(media_jobs)\" || true",
-  "test": "bash linux/scripts/tests/test-opencv-web.sh",
-  "why": "a failed build must not go on to install and ship an older or empty file"
- },
- {
   "id": "lib.opencv-web-threads-flag",
   "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
   "find": "opencv_web_build threads --threads",
@@ -50,8 +26,8 @@
  {
   "id": "lib.opencv-web-foreign-host-folder",
   "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
-  "find": "if [ \"$(uname -m)\" != x86_64 ]; then",
-  "replace": "if false; then",
+  "find": "\"${OPENCV_WEB_WORK_DIR}\" || return 0",
+  "replace": "\"${OPENCV_WEB_WORK_DIR}\" || true",
   "test": "bash linux/scripts/tests/test-opencv-web.sh",
   "why": "the pinned Emscripten is for x86_64 only, and any other build host must still leave the folder the COPY needs"
  },
@@ -78,5 +54,13 @@
   "replace": "  opencv_web_notices || true\n",
   "test": "bash linux/scripts/tests/test-opencv-web.sh",
   "why": "an empty licence folder must stop the image build, not an app's licence check weeks later"
+ },
+ {
+  "id": "lib.opencv-web-build-failure",
+  "target": "linux/scripts/03-media/build/opencv-web/build-opencv-web.sh",
+  "find": "bin/opencv_js.wasm || return $?",
+  "replace": "bin/opencv_js.wasm || true",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "a failed build must stop there and not reach the check with the files of an earlier one"
  }
 ]

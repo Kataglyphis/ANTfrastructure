@@ -88,6 +88,17 @@ tools missing   -> escalate (this is the case ON actually covers)
 
 Returns 1 when neither COMPILER mode produced usable host tools.
 
+## The native amd64 compiler and WebGPU
+
+amd64 needs no host stage: it builds both wheels in one. Its compiler also targets WebGPU, which PyPI's wheel does not.
+
+IREE's CMake would download four sources for that target as archives without a checksum: Dawn, Abseil, SPIRV-Headers and
+SPIRV-Tools. `_iree_webgpu_cmake_args` reads the commits out of IREE's own `WebGPUSPIRV/CMakeLists.txt`, fetches each with
+git and points CMake at the folders. A name that IREE changed stops the build.
+
+`patches/iree/apply-iree-patches.sh compiler` runs first. The cross lanes take neither step, because their images get no
+compiler of ours ([what the patches fix](upstream-patches-ml-evidence.md#172-to-177-iree-in-the-browser)).
+
 ## One host stage per chain
 
 The host tools run on the build platform, so arm64 and riscv64 need the same ones, and building them

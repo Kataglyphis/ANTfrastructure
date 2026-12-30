@@ -1,0 +1,282 @@
+webgpu: hand dispatch constants over in a uniform buffer
+
+Upstream compiles dispatch constants to WGSL's "immediate" address space, which browsers refuse,
+so a model with any value known only at run time does not compile. This is iree-org/iree#25285
+(open) without its tests.
+
+diff --git a/compiler/plugins/target/WebGPUSPIRV/SPIRVToWGSL.cpp b/compiler/plugins/target/WebGPUSPIRV/SPIRVToWGSL.cpp
+index a25ad5a..2d90e63 100644
+--- a/compiler/plugins/target/WebGPUSPIRV/SPIRVToWGSL.cpp
++++ b/compiler/plugins/target/WebGPUSPIRV/SPIRVToWGSL.cpp
+@@ -15,6 +15,7 @@
+ #include "llvm/Support/raw_ostream.h"
+ 
+ #include "src/tint/lang/core/ir/disassembler.h"
++#include "src/tint/lang/core/ir/transform/change_immediate_to_uniform.h"
+ #include "src/tint/lang/spirv/reader/reader.h"
+ #include "src/tint/lang/wgsl/program/program.h"
+ #include "src/tint/lang/wgsl/writer/writer.h"
+@@ -80,7 +81,18 @@ compileSPIRVToWGSL(llvm::ArrayRef<uint32_t> spvBinary) {
+   }
+ 
+   tint::core::ir::Module irModule = irResult.Move();
++  tint::core::ir::transform::ChangeImmediateToUniformConfig uniformConfig;
++  uniformConfig.immediate_binding_point = tint::BindingPoint{1, 0};
++  auto uniformResult = tint::core::ir::transform::ChangeImmediateToUniform(
++      irModule, uniformConfig);
++  if (uniformResult != tint::Success) {
++    printTintFailure("lower push constants to a uniform buffer",
++                     uniformResult.Failure().reason);
++    return std::nullopt;
++  }
+   tint::wgsl::writer::Options writerOptions;
++  writerOptions.allowed_features.features.insert(
++      tint::wgsl::LanguageFeature::kUniformBufferStandardLayout);
+   auto programResult =
+       tint::wgsl::writer::ProgramFromIR(irModule, writerOptions);
+   if (programResult != tint::Success) {
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.c b/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.c
+index 6a81191..91ae789 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.c
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.c
+@@ -414,26 +414,38 @@ iree_status_t iree_hal_webgpu_builder_dispatch(
+     iree_hal_webgpu_builder_t* builder,
+     iree_hal_webgpu_handle_t pipeline_handle,
+     iree_hal_webgpu_handle_t bind_group_layout_handle,
+-    const uint32_t workgroup_count[3], iree_hal_buffer_ref_list_t bindings) {
++    const uint32_t workgroup_count[3], iree_const_byte_span_t constants,
++    iree_hal_buffer_ref_list_t bindings) {
++  if (constants.data_length % sizeof(uint32_t)) {
++    return iree_make_status(IREE_STATUS_INVALID_ARGUMENT,
++                            "dispatch constants must be 32-bit aligned");
++  }
++  uint32_t binding_count = (uint32_t)bindings.count;
++  uint32_t constant_count = constants.data_length / sizeof(uint32_t);
++  uint32_t header_size = constant_count ? 7 : 6;
++  uint64_t size_words =
++      header_size + (uint64_t)binding_count * 3 + constant_count;
++  if (size_words > builder->block_word_capacity || size_words > UINT16_MAX) {
++    return iree_make_status(IREE_STATUS_RESOURCE_EXHAUSTED,
++                            "dispatch instruction exceeds block capacity");
++  }
+   // DISPATCH is an encoder command.
+   IREE_RETURN_IF_ERROR(iree_hal_webgpu_builder_ensure_encoder_open(builder));
+ 
+-  uint32_t binding_count = (uint32_t)bindings.count;
+-  uint32_t size_words = 6 + binding_count * 3;
+-
+-  // Reserve the header. Bindings are resolved individually below and may grow
+-  // the slot map, so we can't reserve the full instruction upfront (the slot
+-  // map growth path allocates, and we need reserve to have completed first).
++  // Each dispatch must remain contiguous within one instruction block.
+   uint32_t* header_words;
+-  IREE_RETURN_IF_ERROR(
+-      iree_hal_webgpu_builder_reserve(builder, 6, &header_words));
++  IREE_RETURN_IF_ERROR(iree_hal_webgpu_builder_reserve(
++      builder, (uint32_t)size_words, &header_words));
+   header_words[0] = iree_hal_webgpu_isa_header_encode(
+-      IREE_HAL_WEBGPU_ISA_OP_DISPATCH, /*flags=*/0, size_words);
++      IREE_HAL_WEBGPU_ISA_OP_DISPATCH,
++      constant_count ? IREE_HAL_WEBGPU_ISA_DISPATCH_FLAG_CONSTANTS : 0,
++      (uint32_t)size_words);
+   header_words[1] = pipeline_handle;
+   header_words[2] = bind_group_layout_handle;
+   header_words[3] = workgroup_count[0];
+   header_words[4] = workgroup_count[1];
+   header_words[5] = workgroup_count[2];
++  if (constant_count) header_words[6] = binding_count;
+ 
+   // Emit per-binding entries.
+   for (uint32_t i = 0; i < binding_count; ++i) {
+@@ -455,13 +467,15 @@ iree_status_t iree_hal_webgpu_builder_dispatch(
+       slot = binding.buffer_slot;
+       offset = (uint32_t)binding.offset;
+     }
+-    uint32_t* binding_words;
+-    IREE_RETURN_IF_ERROR(
+-        iree_hal_webgpu_builder_reserve(builder, 3, &binding_words));
++    uint32_t* binding_words = header_words + header_size + i * 3;
+     binding_words[0] = slot;
+     binding_words[1] = offset;
+     binding_words[2] = (uint32_t)binding.length;
+   }
++  if (constant_count) {
++    memcpy(header_words + header_size + binding_count * 3, constants.data,
++           constants.data_length);
++  }
+ 
+   return iree_ok_status();
+ }
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.h b/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.h
+index 2234a7f..390229e 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.h
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_builder.h
+@@ -179,11 +179,13 @@ iree_status_t iree_hal_webgpu_builder_copy_buffer(
+ // |pipeline_handle| and |bind_group_layout_handle| are baked from the
+ // executable at recording time. |config| provides the workgroup count.
+ // |bindings| lists all buffer bindings for the dispatch.
++// |constants| is copied into the instruction stream for its uniform binding.
+ iree_status_t iree_hal_webgpu_builder_dispatch(
+     iree_hal_webgpu_builder_t* builder,
+     iree_hal_webgpu_handle_t pipeline_handle,
+     iree_hal_webgpu_handle_t bind_group_layout_handle,
+-    const uint32_t workgroup_count[3], iree_hal_buffer_ref_list_t bindings);
++    const uint32_t workgroup_count[3], iree_const_byte_span_t constants,
++    iree_hal_buffer_ref_list_t bindings);
+ 
+ // Emits a BARRIER instruction (no-op, reserved for future use).
+ iree_status_t iree_hal_webgpu_builder_execution_barrier(
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_command_buffer.c b/runtime/src/iree/hal/drivers/webgpu/webgpu_command_buffer.c
+index 50aa7bf..62b7228 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_command_buffer.c
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_command_buffer.c
+@@ -373,7 +373,7 @@ static iree_status_t iree_hal_webgpu_command_buffer_dispatch(
+ 
+   return iree_hal_webgpu_builder_dispatch(
+       &command_buffer->builder, pipeline_handle, bind_group_layout_handle,
+-      config.workgroup_count, bindings);
++      config.workgroup_count, constants, bindings);
+ }
+ 
+ static const iree_hal_command_buffer_vtable_t
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs b/runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs
+index 0e94286..a9da3cc 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs
+@@ -172,6 +172,7 @@ export function createImports(context) {
+     while (cursor < text.length) {
+       const header = text[cursor];
+       const opcode = header & 0xFF;
++      const flags = (header >>> 8) & 0xFF;
+       const sizeWords = header >>> 16;
+ 
+       switch (opcode) {
+@@ -371,11 +372,13 @@ export function createImports(context) {
+ 
+           const pipeline = handles.get(pipelineHandle);
+           const bgl = handles.get(bglHandle);
+-          const bindingCount = (sizeWords - 6) / 3;
++          const hasConstants = (flags & 1) !== 0;
++          const bindingCount = hasConstants ? text[cursor + 6] : (sizeWords - 6) / 3;
++          const headerSize = hasConstants ? 7 : 6;
+ 
+           const entries = [];
+           for (let i = 0; i < bindingCount; i++) {
+-            const base = cursor + 6 + i * 3;
++            const base = cursor + headerSize + i * 3;
+             const slot = text[base];
+             const offset = text[base + 1];
+             const size = text[base + 2];
+@@ -391,6 +394,23 @@ export function createImports(context) {
+           const pass = encoder.beginComputePass();
+           pass.setPipeline(pipeline);
+           pass.setBindGroup(0, bindGroup);
++          if (hasConstants) {
++            const start = cursor + headerSize + bindingCount * 3;
++            const data = text.subarray(start, cursor + sizeWords);
++            const constantBuffer = device.createBuffer({
++              usage: 0x0040,  // UNIFORM
++              size: data.byteLength,
++              mappedAtCreation: true,
++            });
++            temporaryBuffers.push(constantBuffer);
++            new Uint32Array(constantBuffer.getMappedRange()).set(data);
++            constantBuffer.unmap();
++            const constantsGroup = device.createBindGroup({
++              layout: pipeline.getBindGroupLayout(1),
++              entries: [{binding: 0, resource: {buffer: constantBuffer}}],
++            });
++            pass.setBindGroup(1, constantsGroup);
++          }
+           pass.dispatchWorkgroups(workgroupX, workgroupY, workgroupZ);
+           pass.end();
+           break;
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_isa.h b/runtime/src/iree/hal/drivers/webgpu/webgpu_isa.h
+index db1aeb8..ab9773c 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_isa.h
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_isa.h
+@@ -121,6 +121,9 @@ static inline uint32_t iree_hal_webgpu_isa_header_size_words(uint32_t header) {
+ // and copy compute shader are required.
+ #define IREE_HAL_WEBGPU_ISA_UPDATE_FLAG_ALIGNED 0x01
+ 
++// DISPATCH flag: explicit binding count followed by inline uint32 constants.
++#define IREE_HAL_WEBGPU_ISA_DISPATCH_FLAG_CONSTANTS 0x01
++
+ //===----------------------------------------------------------------------===//
+ // Instruction layouts
+ //===----------------------------------------------------------------------===//
+@@ -228,6 +231,8 @@ typedef struct iree_hal_webgpu_isa_fill_buffer_t {
+ //   [6 + i*3 + 2] length
+ //
+ // binding_count = (size_words - 6) / 3
++// With DISPATCH_FLAG_CONSTANTS, word [6] contains binding_count, bindings
++// start at [7], and remaining words contain constants for group 1, binding 0.
+ //
+ // Pipeline and bind group layout handles are baked at recording time from the
+ // executable. The processor creates a bind group from the layout and resolved
+diff --git a/runtime/src/iree/hal/drivers/webgpu/webgpu_queue.c b/runtime/src/iree/hal/drivers/webgpu/webgpu_queue.c
+index 7db5d63..535e7b0 100644
+--- a/runtime/src/iree/hal/drivers/webgpu/webgpu_queue.c
++++ b/runtime/src/iree/hal/drivers/webgpu/webgpu_queue.c
+@@ -426,6 +426,7 @@ typedef struct iree_hal_webgpu_queue_state_t {
+       iree_hal_webgpu_handle_t pipeline_handle;
+       iree_hal_webgpu_handle_t bind_group_layout_handle;
+       uint32_t workgroup_count[3];
++      iree_const_byte_span_t constants;   // Points into trailing slab.
+       iree_hal_executable_t* executable;  // Retained.
+       iree_hal_buffer_ref_t* bindings;    // Points into trailing slab.
+       uint32_t binding_count;
+@@ -758,7 +759,8 @@ static void iree_hal_webgpu_queue_op_wait_completion(
+         work_status = iree_hal_webgpu_builder_dispatch(
+             &queue->scratch_builder, state->dispatch.pipeline_handle,
+             state->dispatch.bind_group_layout_handle,
+-            state->dispatch.workgroup_count, binding_list);
++            state->dispatch.workgroup_count, state->dispatch.constants,
++            binding_list);
+       }
+       if (iree_hal_webgpu_queue_op_finalize_and_submit(state, work_status))
+         return;
+@@ -1991,7 +1993,7 @@ iree_status_t iree_hal_webgpu_queue_dispatch(
+     if (iree_status_is_ok(status)) {
+       status = iree_hal_webgpu_builder_dispatch(
+           &queue->scratch_builder, pipeline_handle, bind_group_layout_handle,
+-          config.workgroup_count, bindings);
++          config.workgroup_count, constants, bindings);
+     }
+     return iree_hal_webgpu_queue_submit_scratch_and_signal(
+         queue, signal_semaphore_list, status);
+@@ -1999,17 +2001,32 @@ iree_status_t iree_hal_webgpu_queue_dispatch(
+ 
+   // Async path: capture params, retain executable + per-binding buffers,
+   // snapshot bindings into trailing slab.
++  iree_host_size_t binding_bytes = 0;
++  iree_host_size_t captured_bytes = 0;
++  if (!iree_host_size_checked_mul(bindings.count, sizeof(iree_hal_buffer_ref_t),
++                                  &binding_bytes) ||
++      !iree_host_size_checked_add(binding_bytes, constants.data_length,
++                                  &captured_bytes)) {
++    return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
++                            "dispatch capture size overflow");
++  }
+   iree_host_size_t bindings_offset = 0;
+   iree_hal_webgpu_queue_state_t* state = NULL;
+   IREE_RETURN_IF_ERROR(iree_hal_webgpu_queue_state_allocate(
+       queue, IREE_HAL_WEBGPU_QUEUE_OP_DISPATCH, wait_semaphore_list,
+-      signal_semaphore_list, bindings.count, sizeof(iree_hal_buffer_ref_t),
+-      &bindings_offset, &state));
++      signal_semaphore_list, captured_bytes, 1, &bindings_offset, &state));
+ 
+   state->dispatch.pipeline_handle = pipeline_handle;
+   state->dispatch.bind_group_layout_handle = bind_group_layout_handle;
+   memcpy(state->dispatch.workgroup_count, config.workgroup_count,
+          sizeof(state->dispatch.workgroup_count));
++  if (constants.data_length) {
++    uint8_t* captured_constants =
++        (uint8_t*)state + bindings_offset + binding_bytes;
++    memcpy(captured_constants, constants.data, constants.data_length);
++    state->dispatch.constants =
++        iree_make_const_byte_span(captured_constants, constants.data_length);
++  }
+ 
+   iree_hal_executable_retain(executable);
+   state->dispatch.executable = executable;

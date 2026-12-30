@@ -221,6 +221,9 @@ _check_web_readable "onnxruntime-web" /usr/local/lib/onnxruntime-web
 _check_web_runtime "OpenCV.js" /usr/local/lib/opencv-web 2
 _web_wasm_node_compile "OpenCV.js" /usr/local/lib/opencv-web
 _check_web_readable "OpenCV.js" /usr/local/lib/opencv-web
+_check_web_runtime "IREE for the browser" /usr/local/lib/iree-web 2
+_web_wasm_node_compile "IREE for the browser" /usr/local/lib/iree-web
+_check_web_readable "IREE for the browser" /usr/local/lib/iree-web
 
 # OpenCV: import and functional test
 echo "--- OpenCV ---"

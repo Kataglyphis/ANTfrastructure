@@ -1,0 +1,42 @@
+[
+ {
+  "id": "docs-site.iree-web-async",
+  "target": "linux/scripts/lib/compile-iree-web.py",
+  "find": "\"--iree-execution-model=async-external\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compile-iree-web.sh",
+  "why": "a module that waits inside a call blocks the page forever"
+ },
+ {
+  "id": "docs-site.iree-web-transposes",
+  "target": "linux/scripts/lib/compile-iree-web.py",
+  "find": ", \"--iree-global-opt-propagate-transposes=false\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compile-iree-web.sh",
+  "why": "IREE merges a softmax with the transpose after it and miscomputes it on a GPU"
+ },
+ {
+  "id": "docs-site.iree-web-atomics",
+  "target": "linux/scripts/lib/compile-iree-web.py",
+  "find": "(\",+atomics\" if target == \"threads\" else \"\")",
+  "replace": "\"\"",
+  "test": "bash linux/scripts/tests/test-compile-iree-web.sh",
+  "why": "a threaded kernel without atomics does not link against shared memory"
+ },
+ {
+  "id": "docs-site.iree-web-shared-memory",
+  "target": "linux/scripts/lib/compile-iree-web.py",
+  "find": "--shared-memory' if target == \"threads\" else \"\"",
+  "replace": "--shared-memory'",
+  "test": "bash linux/scripts/tests/test-compile-iree-web.sh",
+  "why": "a single-thread page has no shared memory, so its module does not load there"
+ },
+ {
+  "id": "docs-site.iree-web-compile-failure",
+  "target": "linux/scripts/lib/compile-iree-web.py",
+  "find": "    if done.returncode:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-compile-iree-web.sh",
+  "why": "a refused model must be named instead of leaving a missing or empty module"
+ }
+]

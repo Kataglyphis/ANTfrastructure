@@ -70,6 +70,16 @@
 !linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh
 !linux/scripts/03-media/build/gstreamer/common/stage-original-notices.py
 !linux/scripts/03-media/build/gstreamer/install-deps.sh
+!linux/scripts/03-media/build/iree-web/CMakeLists.txt
+!linux/scripts/03-media/build/iree-web/bridge.c
+!linux/scripts/03-media/build/iree-web/build-iree-web.sh
+!linux/scripts/03-media/build/iree-web/exports.txt
+!linux/scripts/03-media/build/iree-web/iree-web-check.mjs
+!linux/scripts/03-media/build/iree-web/iree-web.mjs
+!linux/scripts/03-media/build/iree-web/js-library.py
+!linux/scripts/03-media/build/iree-web/kernel-tls.c
+!linux/scripts/03-media/build/iree-web/plain-imports.h
+!linux/scripts/03-media/build/iree-web/threads.c
 !linux/scripts/03-media/build/libcamera/build-libcamera.sh
 !linux/scripts/03-media/build/libcamera/install-deps.sh
 !linux/scripts/03-media/build/litert/android/litert-eigen-fetch.sh
@@ -127,6 +137,7 @@
 !linux/scripts/03-media/build/openvino/install-deps.sh
 !linux/scripts/03-media/build/openvino/openvino-common.sh
 !linux/scripts/03-media/build/pyav/build-pyav.sh
+!linux/scripts/03-media/build/web/emscripten-env.sh
 !linux/scripts/03-media/core/arch-flags-*.env
 !linux/scripts/03-media/core/common.sh
 !linux/scripts/03-media/free-threaded-twins.txt
@@ -176,6 +187,12 @@
 !linux/scripts/patches/gstreamer/008-v4l2-register-combined-codec-devices.patch
 !linux/scripts/patches/gstreamer/009-v4l2-offer-constrained-baseline.patch
 !linux/scripts/patches/gstreamer/010-v4l2-tag-the-candidate-caps.patch
+!linux/scripts/patches/iree/001-webgpu-dispatch-constants.patch
+!linux/scripts/patches/iree/002-webgpu-erf.patch
+!linux/scripts/patches/iree/003-wasm32-threads.patch
+!linux/scripts/patches/iree/004-webgpu-memory-files.patch
+!linux/scripts/patches/iree/005-torch-mlir-gridsample-bounds.patch
+!linux/scripts/patches/iree/apply-iree-patches.sh
 !linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch
 !linux/scripts/patches/litert/001-env-var-overrides.patch
 !linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch

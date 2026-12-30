@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the image's OpenCV.js and LiteRT.js under <engine>/<hash>/ with a manifest. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app"""
+"""Stage the image's OpenCV.js, LiteRT.js and IREE runtime under <engine>/<hash>/ with a manifest. See docs/web-ai-runtimes.md#choosing-an-engine-in-an-app"""
 
 from __future__ import annotations
 
@@ -45,15 +45,21 @@ def patched(path: Path, change: tuple[bytes, bytes]) -> bytes:
     return data.replace(*change)
 
 
+def notices(root: Path) -> Files:
+    """The licence texts of what is linked into the engine; none at all means the image's build lost them."""
+    texts = {path.name: read(path) for path in sorted((root / "licenses").iterdir())}
+    if not texts:
+        raise StageError(f"{root}/licenses holds no text")
+    return texts
+
+
 def opencv(source: Path) -> tuple[str | None, dict[str, Files]]:
     """Both builds, each with the licence texts of what is linked in."""
     root = source / "opencv-web"
-    notices = {path.name: read(path) for path in sorted((root / "licenses").iterdir())}
-    if not notices:
-        raise StageError(f"{root}/licenses holds no text")
+    texts = notices(root)
     return read(root / "VERSION").decode().strip(), {
         build: {"opencv.js": read(root / build / "opencv.js"), "opencv_js.wasm": read(root / build / "opencv_js.wasm"),
-                "LICENSE": read(root / "LICENSE"), **notices}
+                "LICENSE": read(root / "LICENSE"), **texts}
         for build in ("simd", "threads")}
 
 
@@ -67,12 +73,21 @@ def litert(source: Path) -> tuple[str | None, dict[str, Files]]:
     return json.loads(read(root / "core/package.json"))["version"], {"core": files}
 
 
-ENGINES = {"opencv": opencv, "litert": litert}
+def iree(source: Path) -> tuple[str | None, dict[str, Files]]:
+    """Each build with the shared interface beside it, so a build's folder is all a page loads."""
+    root = source / "iree-web"
+    shared = {name: read(root / name) for name in ("iree-web.mjs", "webgpu_imports.mjs", "LICENSE")} | notices(root)
+    return read(root / "VERSION").decode().strip(), {
+        build: {**shared, "iree-web.js": read(root / build / "iree-web.js"), "iree-web.wasm": read(root / build / "iree-web.wasm")}
+        for build in ("simd", "threads")}
+
+
+ENGINES = {"opencv": opencv, "litert": litert, "iree": iree}
 
 
 def describe(engine: str, build: str, files: Files) -> dict[str, Any]:
     # The role is how an app's licence inventory finds the texts, as in stage-ort-web.py's manifest.
-    entries = [{"file": name, "role": "runtime" if name.endswith((".js", ".wasm")) else "license", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for name, data in sorted(files.items())]
+    entries = [{"file": name, "role": "runtime" if name.endswith((".js", ".mjs", ".wasm")) else "license", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for name, data in sorted(files.items())]
     listing = "".join([f"{build}\n", *(f"{e['sha256']}  {e['file']}\n" for e in entries)])
     digest = hashlib.sha256(listing.encode()).hexdigest()[:HASH_LENGTH]
     return {"build": build, "path": f"{engine}/{digest}/", "files": entries}
