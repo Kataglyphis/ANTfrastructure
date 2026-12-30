@@ -3,6 +3,7 @@
 set -euo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/../01-core/chain-lifecycle.sh"
 SUBJECT="${TESTS_DIR}/../build-runtime-manifest.sh"
 subject="$(t_fn_src "${SUBJECT}" create_manifest)"$'\n'"$(t_fn_src "${SUBJECT}" _manifest_index_refs)"
 
@@ -68,7 +69,7 @@ acceptance_route() (
   }
   bash() {
     case "$1" in
-      */build-addon-image.sh) shift; printf 'ADDON %s\n' "$*"; return "${FAIL_ADDON:-0}" ;;
+      */build-addon-image.sh) shift; printf 'ADDON %s\n' "$*"; if [[ ",${FAIL_ADDON:-}," = *",$2,"* ]]; then return 5; fi; return 0 ;;
     esac
     printf 'DISPATCH %s\n' "$*"
     return "${FAIL_DISPATCH:-0}"
@@ -106,12 +107,19 @@ t_case "the knobs add the other add-ons, gates after slim, and turn Android off"
 t_assert_eq $'ADDON --addon slim --arches amd64,arm64,riscv64 --push\nADDON --addon gates --push\nADDON --addon esp --push\nDISPATCH' \
   "$(_steps "$(CROSS_SLIM_IMAGE=1 CROSS_GATES_IMAGE=1 CROSS_ESP_IMAGE=1 CROSS_ANDROID_IMAGE=0 acceptance_route)")"
 
+t_case "a failed add-on holds no other back, but gates never derives from a slim that failed"
+_built() { grep -oE '^(ADDON --addon [a-z]+|WARN the add-on.*)' <<< "$1" | sed 's/^ADDON --addon //'; }
+out="$(CROSS_SLIM_IMAGE=1 CROSS_GATES_IMAGE=1 CROSS_ESP_IMAGE=1 FAIL_ADDON=android,gates acceptance_route)" || true
+t_assert_eq $'android\nWARN the add-on android was not built (rc 5)\nslim\ngates\nWARN the add-on gates was not built (rc 5)\nesp' "$(_built "${out}")"
+out="$(CROSS_SLIM_IMAGE=1 CROSS_GATES_IMAGE=1 CROSS_ESP_IMAGE=1 FAIL_ADDON=slim acceptance_route)" || true
+t_assert_eq $'android\nslim\nWARN the add-on slim was not built (rc 5)\nesp' "$(_built "${out}")"
+
 t_case "a variant's tag builds no add-on, since add-ons derive from :latest"
 t_assert_eq DISPATCH "$(_steps "$(TAG=latest-nvidia acceptance_route)")"
 
 t_case "a failed add-on still tells the consumers, then fails the run and says what stands"
-FAIL_ADDON=5 t_capture_command out status acceptance_route
-t_assert_eq 5 "${status}"
-t_assert_eq $'ADDON --addon android --push\nDISPATCH\nWARN' "$(_steps "${out}")"
-t_assert_contains "${out}" 'example:latest is promoted, but an add-on image was not built (rc 5)'
+FAIL_ADDON=android t_capture_command out status acceptance_route
+t_assert_eq 20 "${status}" "family-run.sh tells this code from a failed promotion"
+t_assert_eq $'ADDON --addon android --push\nWARN\nDISPATCH\nWARN' "$(_steps "${out}")"
+t_assert_contains "${out}" 'example:latest is promoted, but an add-on image was not built (rc 20)'
 t_summary

@@ -30,5 +30,21 @@
   "replace": "return 0",
   "test": "bash linux/scripts/tests/test-image-disk.sh",
   "why": "containerd would fill the main disk unseen"
+ },
+ {
+  "id": "host.image-disk-grow-own-disk",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "err \"${dev:-no disk} at ${STORE} is not the image disk; nothing was changed\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "grow must resize no disk but the one it set up"
+ },
+ {
+  "id": "host.image-disk-grow-loud",
+  "target": "linux/host-config/image-disk.sh",
+  "find": "err \"resize2fs failed on ${dev}; its images are still there\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-image-disk.sh",
+  "why": "a build would start on a disk that is as small as before"
  }
 ]

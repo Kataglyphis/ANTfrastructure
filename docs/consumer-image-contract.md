@@ -1467,7 +1467,7 @@ environment and never replace a successfully registered name with another canoni
 `append_provider_reusing_external` attaches a device another library of the process already
 registered, as the native helper's `reuse_existing` does. It never records that registration as
 its own and keeps an enumeration failure an error; ordinary `append_provider` always registers.
-OxidANT's adapter is `crates/inference/src/ort_plugin.rs`.
+OxidANT's adapter is `crates/ort/src/ort_plugin.rs`.
 
 `shared/rust/loaded_module.rs` resolves a symbol's owning loaded file on Linux and Windows. Linux preserves filename bytes and spaces, prefers the kernel mapping link and refuses ambiguous escaped newlines in its text fallback. This locates a path; it neither authenticates mapped bytes nor retains a module lifetime. The Dart fixture loads the library relatively, changes cwd, and independently rejects an expected path naming a different existing module.
 

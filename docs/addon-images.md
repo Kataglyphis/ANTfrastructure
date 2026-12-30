@@ -17,7 +17,8 @@ Every promotion of `:latest` builds the add-ons, because an add-on is as old as 
 
 - Android is on; `CROSS_ANDROID_IMAGE=0` turns it off.
 - The others are off until their first published run: `CROSS_SLIM_IMAGE=1`, `CROSS_GATES_IMAGE=1` (after slim) and `CROSS_ESP_IMAGE=1`.
-- A failed add-on leaves `:latest` promoted and the lanes dispatched, and fails the run.
+- `chain-latest.sh` and `family-run.sh` hand the switches you set to their unit, and their plan names them.
+- A failed add-on leaves `:latest` promoted and the lanes dispatched, and fails the run. It holds back no other add-on but gates, which derives from slim, and no variant of a family run.
 
 ## A CI lane in an add-on
 

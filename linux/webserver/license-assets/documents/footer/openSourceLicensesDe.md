@@ -178,6 +178,9 @@ vorgelagerte Komponente gelten die jeweiligen Lizenzbedingungen.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
+| ShellCheck | v0.12.0 | [github.com/koalaman/shellcheck](https://github.com/koalaman/shellcheck) | GPLv3+ |
+| hadolint (amd64, arm64) | v2.17.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
+| gitleaks (amd64, arm64) | 8.30.1 | [github.com/gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | MIT |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
@@ -581,6 +584,18 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Licence:** MPL-2.0
 - **Source:** <https://github.com/BlankSpruce/gersemi>
 - **Revision:** locked in quality/gersemi/uv.lock
+
+### ShellCheck — Linux Images
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/koalaman/shellcheck>
+- **Revision:** v0.12.0
+
+### hadolint (amd64, arm64) — Linux Images
+
+- **Licence:** GPL-3.0-only
+- **Source:** <https://github.com/hadolint/hadolint>
+- **Revision:** v2.17.0
 
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 

@@ -22,7 +22,10 @@ _fake mountpoint <<< 'is mounted'
 _fake systemctl <<< 'echo "systemctl $*" >> "${FAKE_STATE}/calls"; [ "$1" != is-enabled ] || ! is disabled'
 _fake mount <<< 'echo "mount $*" >> "${FAKE_STATE}/calls"; echo yes > "${FAKE_STATE}/mounted"'
 _fake mkfs.ext4 <<< 'echo "mkfs $*" >> "${FAKE_STATE}/calls"; echo yes > "${FAKE_STATE}/label"'
-_fake blkid <<< 'case "$1" in -L) is label && echo /dev/sdx ;; -p) cat "${FAKE_STATE}/signature" 2>/dev/null ;; esac'
+_fake blkid <<< 'case "$1" in -L) is label && echo /dev/sdx ;; -p) cat "${FAKE_STATE}/signature" 2>/dev/null ;; -s) cat "${FAKE_STATE}/store-label" 2>/dev/null ;; esac'
+_fake findmnt <<< 'echo /dev/sdx'
+_fake df <<< 'echo "344G 180G 164G"'
+_fake resize2fs <<< 'echo "resize2fs $*" >> "${FAKE_STATE}/calls"; ! is resize-fails'
 _fake lsblk <<'FAKE'
 case "$*" in
   *MOUNTPOINTS*) cat "${FAKE_STATE}/in-use" 2>/dev/null; exit 0 ;;
@@ -116,5 +119,23 @@ t_assert_eq 1 "${rc}"
 t_assert_contains "${out}" "not mounted"
 _set disabled yes
 t_assert_ok _run wait
+
+t_case "grow fills the enlarged disk in place, and only the mounted image disk"
+_new; out="$(_install)"; _set store-label ant-images
+out="$(_run grow)"; rc=$?
+t_assert_eq 0 "${rc}" "${out}"
+t_assert_eq 1 "$(_count '^resize2fs /dev/sdx$')"
+t_assert_eq 1 "$(_count '^mkfs')"
+t_assert_contains "${out}" "344G"
+t_assert_contains "$(FAKE_UID=1000 _run grow)" "run grow as root"
+_set store-label other
+t_assert_contains "$(_run grow)" "/dev/sdx at ${FAKE_STATE}/home/.local/share/containerd is not the image disk"
+_set store-label ant-images; _set mounted no
+t_assert_contains "$(_run grow)" "not mounted"
+t_assert_eq 1 "$(_count '^resize2fs')"
+_set mounted yes; _set resize-fails yes
+out="$(_run grow)"; rc=$?
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "resize2fs failed on /dev/sdx"
 
 t_summary

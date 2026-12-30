@@ -45,8 +45,8 @@ CPU, GRAPHICS, CARD = (
     ("gfx1201", "AMD Radeon RX 9070 XT", "GPU", "30032(0x7550)", 768, "", "gfx1201"),
 )
 TOKENS = {"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret"}
-# A child in the background that shows for half a minute that it lives.
-BEAT = 'for beat in {{1..150}}; do echo "$beat" > "{}"; sleep 0.2; done & wait\n'
+# A child in the background that shows for half a minute that it lives; mv, since a stop between open and write leaves an empty file.
+BEAT = 'for beat in {{1..150}}; do echo "$beat" > "{0}.new"; mv "{0}.new" "{0}"; sleep 0.2; done & wait\n'
 
 
 def rocminfo(*agents: tuple[object, ...]) -> str:

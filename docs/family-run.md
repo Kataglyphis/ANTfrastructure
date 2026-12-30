@@ -25,6 +25,7 @@ bash linux/scripts/family-run.sh --from-variant nvidia --split-arches    # one a
   `build-cross-chain.sh --disk-check` passes; otherwise it waits.
 - The index step runs consumer builds, so it shares a lock with the builds.
 - A red build stops the family, and running uploads finish. The verdict waits for every upload.
+- A failed [add-on](addon-images.md#how-it-is-built) turns the verdict red, but the variants still build.
 - State lives in `logs/family-run/<stamp>/`. Retry an upload with
   `CROSS_VARIANT=<v> family-run.sh --upload <v> --state <dir>`.
 
