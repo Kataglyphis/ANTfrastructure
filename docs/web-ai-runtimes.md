@@ -14,6 +14,7 @@ from a CDN.
 | `litert-web` | `@litertjs/core` with `tfjs-interop` and `wasm-utils` | LiteRT (`.tflite`) models |
 | `litert-lm-web/core` | `@litert-lm/core`, LiteRT-LM's own web package | Language models (`.litertlm`) |
 | `litert-lm-web` | `@mediapipe/tasks-genai`, the older LLM runtime | Language models (`.task`, `.litertlm`) |
+| `opencv-web/simd`, `opencv-web/threads` | OpenCV.js, built by the chain | Image processing and ONNX models through `cv.dnn` |
 
 The two LLM runtimes sit side by side because apps still use the older one. Start a new app on `@litert-lm/core`. Upstream
 calls it an early preview.
@@ -59,6 +60,35 @@ const session = await createSession(loaded, model, { options: { graphOptimizatio
   the page must load ORT again.
 
 `ort-web-loader-check.js --case webnn` turns the flag on; `--case no-webnn` asks for the NPU without it.
+
+## OpenCV.js
+
+`opencv-web` is OpenCV at the image's own version, built for the browser with the `dnn` module in it. Pick a build by page:
+
+| Folder | Needs | Use it when |
+|---|---|---|
+| `simd` | WebAssembly SIMD | the page is not cross-origin isolated, or you are not sure |
+| `threads` | SIMD and a [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated) page | the page sends the COOP and COEP headers |
+
+With threads the DEIM detector took 79 ms instead of 226 ms on four cores in Chrome 158, and blur and resize ran about 3.5
+times as fast. `medianBlur` gains nothing.
+
+Copy one folder and keep `opencv.js` beside `opencv_js.wasm`. The script sets `cv` once it is loaded:
+
+```js
+const cv = await window.cv;
+cv.FS_createDataFile('/', 'model.onnx', bytes, true, false, false);
+const net = cv.readNetFromONNX('/model.onnx');
+net.setInput(cv.blobFromImage(image, 1 / 255, new cv.Size(640, 640), new cv.Scalar(0, 0, 0), true, false));
+const output = net.forward();
+```
+
+- `dnn` runs on the CPU only. For the GPU or an NPU use ONNX Runtime Web or LiteRT.js.
+- OpenCV's own `--webnn` switch stays off: the pinned Emscripten ships no WebNN.
+- Call `delete()` on every `Mat` and net you made. JavaScript does not free WebAssembly memory.
+
+`build-opencv-web.sh` builds both with the Emscripten that ONNX Runtime Web is pinned to. It then runs each build in Node: a
+colour conversion and a small ONNX model with a known answer. A wrong answer fails the image build.
 
 ## How the files get there
 

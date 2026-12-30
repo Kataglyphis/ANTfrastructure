@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.opencv-web-check-image",
+  "target": "linux/scripts/03-media/build/opencv-web/opencv-web-check.js",
+  "find": "  checkImage(cv);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "a wrong colour conversion has to fail the build"
+ },
+ {
+  "id": "lib.opencv-web-check-dnn",
+  "target": "linux/scripts/03-media/build/opencv-web/opencv-web-check.js",
+  "find": "  checkDnn(cv);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "a build whose dnn module answers wrongly has to fail"
+ },
+ {
+  "id": "lib.opencv-web-check-exit",
+  "target": "linux/scripts/03-media/build/opencv-web/opencv-web-check.js",
+  "find": "  process.exit(1);\n",
+  "replace": "  process.exit(0);\n",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "the check gates the image build only through its exit code"
+ }
+]

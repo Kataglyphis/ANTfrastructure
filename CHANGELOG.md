@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — OpenCV for the browser, with its neural network module
+
+- `:latest` ships OpenCV.js under `/usr/local/lib/opencv-web`: `simd` for every page, `threads` for a cross-origin isolated
+  one. Both can run ONNX models through `cv.dnn` ([docs](docs/web-ai-runtimes.md#opencvjs)).
+- Its own `opencv-web` stage builds them beside the other media stages. It runs each build in Node and fails on a wrong answer.
+
 ## 2026-12-30 — The web loader can ask for WebNN, and through it for an NPU
 
 - `loadOrtWeb({ base, webnn: 'npu' })` runs ONNX models on WebNN where the browser offers it. Otherwise the loader makes its

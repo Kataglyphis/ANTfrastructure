@@ -350,5 +350,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
   "why": "a plugin not merged into the media image never ships"
+ },
+ {
+  "id": "lib.opencv-web-merge-copy-present",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=opencv-web /usr/local/lib/opencv-web /usr/local/lib/opencv-web\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "BuildKit skips a stage nobody copies from, so without this line OpenCV.js is never built"
+ },
+ {
+  "id": "lib.opencv-web-stage-off-base",
+  "target": "linux/Dockerfile.media",
+  "find": "FROM base AS opencv-web\n",
+  "replace": "FROM opencv AS opencv-web\n",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "hanging off opencv would make the stage wait for the long native build"
  }
 ]
