@@ -232,6 +232,17 @@ Describe 'Clear-DiskSpace.ps1 -AgentWork: finished work goes, everything else is
         }
     }
 
+    It 'takes no answer from a search that complains, whatever its exit code' {
+        # git 2.56 ends with 128 on a file it cannot read, older ones with 1, so the complaint is given here.
+        function global:git {
+            $global:LASTEXITCODE = [int]($args -contains 'grep')
+            if ($args -contains 'grep') { [Management.Automation.ErrorRecord]::new([Exception]::new('unable to read a file'), 'git', 'NotSpecified', $null) }
+        }
+        try {
+            Assert-True ($null -eq (Get-NamedLogFolder -Hub 'hub' -Name @('evidence-2'))) 'a file git could not read counted as one without the name'
+        } finally { Remove-Item -LiteralPath Function:\git }
+    }
+
     It 'searches the documents only for folders that are old by their own date' {
         Invoke-InTestDir {
             param($d)

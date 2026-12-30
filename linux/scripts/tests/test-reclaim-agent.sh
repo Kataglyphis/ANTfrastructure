@@ -143,14 +143,17 @@ run FAKE_OTHER_DISK="${hub}" -- --agent --no-windows
 t_assert_eq yes "$(exists "${hub}/logs/old")"
 
 t_case "no answer from git about the documents keeps every folder"
-fixture
-# shellcheck disable=SC2016 # the fake expands this when it runs
-printf '#!/usr/bin/env bash\ncase "$*" in *" grep "*) exit 128 ;; esac\nexec /usr/bin/git "$@"\n' > "${work}/bin/git"
-chmod +x "${work}/bin/git"
-run -- --agent --no-windows
-mv "${work}/bin/git" "${work}/no-git"
-t_assert_contains "${out}" "keeping ${hub}/logs: git cannot tell which folders its documents name"
-t_assert_eq yes "$(exists "${hub}/logs/old")"
+# On a file it cannot read, git 2.56 ends with 128; older ones complain and end with 1.
+for reply in 'exit 128' 'echo "error: unable to read a file" >&2; exit 1'; do
+  fixture
+  # shellcheck disable=SC2016 # the fake expands this when it runs
+  printf '#!/usr/bin/env bash\ncase "$*" in *" grep "*) %s ;; esac\nexec /usr/bin/git "$@"\n' "${reply}" > "${work}/bin/git"
+  chmod +x "${work}/bin/git"
+  run -- --agent --no-windows
+  mv "${work}/bin/git" "${work}/no-git"
+  t_assert_contains "${out}" "keeping ${hub}/logs: git cannot tell which folders its documents name"
+  t_assert_eq yes "$(exists "${hub}/logs/old")" "after: ${reply}"
+done
 
 t_case "branches or files git cannot read keep every folder, and a partial clone fetches nothing"
 fixture
