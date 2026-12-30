@@ -4,6 +4,7 @@
 """A tracked Python file holds git's executable flag exactly when it starts with #!. See docs/gate-operations.md#proving-a-gate-can-go-red"""
 # Ruff's EXE001 and EXE002 ask the file system, so on Windows and under WSL they pass whatever git holds.
 import argparse
+import io
 import os
 import shlex
 import sys
@@ -15,13 +16,15 @@ EXECUTABLE = "100755"
 
 
 def mismatches(root: str, scope: list[str]) -> tuple[int, list[tuple[str, str]]]:
-    """(files graded, [(path, the --chmod value that repairs it)]), read from the index alone."""
+    """(files graded, [(path, the --chmod value that repairs it)]), read from git's index."""
+    # git add -N holds an empty blob until the real add, so whether a #! line comes is still open.
+    pending = git(root, "diff-files", "--relative", "--diff-filter=A", "--name-only", "-z", "--", *scope).split(b"\0")
     rows = set()
     for entry in filter(None, git(root, "ls-files", "-s", "-z", "--", *scope).split(b"\0")):
         meta, path = entry.split(b"\t", 1)
         mode, blob, _stage = meta.decode().split()
         # A symlink holds a path, not a program.
-        if mode in (PLAIN, EXECUTABLE):
+        if mode in (PLAIN, EXECUTABLE) and path not in pending:
             rows.add((path.decode("utf-8", "surrogateescape"), mode, blob))
     data = blobs(root, sorted({blob for _path, _mode, blob in rows}))
     found = []
@@ -39,10 +42,14 @@ def main() -> int:
     parser.add_argument("--root", default=".", help="the checkout to grade")
     parser.add_argument("scope", nargs="*", default=["*.py"], help="git pathspecs (default: *.py)")
     args = parser.parse_args()
+    # Python before 3.15 writes cp1252 on Windows and fails on a file name outside it.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
+    root = os.path.abspath(args.root)
     try:
-        graded, found = mismatches(os.path.abspath(args.root), args.scope)
-    except GateError as exc:
-        print(f"verify_python_exec_flag.py: {exc}", file=sys.stderr)
+        graded, found = mismatches(root, args.scope)
+    except (GateError, OSError) as exc:
+        print(f"verify_python_exec_flag.py: git cannot read {root}: {exc}", file=sys.stderr)
         return 2
     if not found:
         print(f"executable flag and #! line agree in git's index: {graded} Python file(s) graded")

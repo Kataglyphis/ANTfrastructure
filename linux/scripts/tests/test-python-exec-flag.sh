@@ -7,6 +7,7 @@ source "${TESTS_DIR}/test-workspace-fixture.sh"
 declare WORK
 t_fixture_workspace_init WORK REPO_ROOT || exit 1
 SCRIPTS="${REPO_ROOT}/linux/scripts"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES="${WORK}"
 PLAIN=100644 EXECUTABLE=100755
 SHEBANG='#!/usr/bin/env python3'
@@ -43,6 +44,14 @@ t_assert_eq "git update-index --chmod=+x 'run me.py'" "${_fix}"
 (cd "${REPO}" && eval "${_fix}")
 _grade
 t_assert_eq "0" "${rc}" "${OUT}"
+
+t_case "a name outside the output's code page is printed as git holds it"
+_repo code-page
+_name="$(printf '\346\227\245.py')"
+_track "${PLAIN}" "${_name}" "${SHEBANG}"
+PYTHONIOENCODING=cp1252 _grade
+t_assert_eq "1" "${rc}" "${OUT}"
+t_assert_contains "${OUT}" "git update-index --chmod=+x '${_name}'"
 
 t_case "the flag without a #! line fails too"
 _repo reverse
@@ -82,8 +91,29 @@ t_assert_ok test -f "${REPO}/gone.py"
 _grade
 t_assert_eq "0" "${rc}" "${OUT}"
 
-t_case "a root that is no git checkout exits 2, never green"
+t_case "git add -N holds no content to judge, and the real add is graded"
+_repo pending
+# git apply -N takes the mode from the patch, so Windows holds the flag here too.
+printf '%s\n' 'diff --git a/tools/new.py b/tools/new.py' 'new file mode 100755' '--- /dev/null' '+++ b/tools/new.py' \
+  '@@ -0,0 +1 @@' '+import os' | git -C "${REPO}" apply -N
+t_assert_eq "${EXECUTABLE}" "$(git -C "${REPO}" ls-files -s | cut -d' ' -f1)" "the fixture's entry holds the flag"
+_grade
+t_assert_eq "0" "${rc}" "${OUT}"
+t_assert_contains "${OUT}" "0 Python file(s) graded"
+REPO="${REPO}/tools"
+_grade
+t_assert_eq "0" "${rc}" "a root below the checkout's top: ${OUT}"
+git -C "${REPO}" add new.py
+git -C "${REPO}" update-index --chmod=+x new.py
+_grade
+t_assert_eq "1" "${rc}" "${OUT}"
+t_assert_contains "${OUT}" "new.py has the executable flag but no #! line"
+
+t_case "a root that is no git checkout exits 2, never green, and so does one that is missing"
 REPO="${WORK}/plain"; mkdir -p "${REPO}"
+_grade
+t_assert_eq "2" "${rc}" "${OUT}"
+REPO="${WORK}/missing-root"
 _grade
 t_assert_eq "2" "${rc}" "${OUT}"
 
