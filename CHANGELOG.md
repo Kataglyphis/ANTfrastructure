@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The container image disk can grow
+
+- `New-WslImageDisk.ps1 -Grow` enlarges the vhdx while WSL is stopped, and `image-disk.sh grow` fills the new room. The images
+  stay ([docs](docs/wsl-image-disk.md#make-it-larger)). Before, a larger disk meant deleting it and loading every image again.
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The
