@@ -23,6 +23,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — One command lets agents free disk space on a new host
+
+- The owner runs `Grant-ReclaimPermission.ps1` on Windows or `grant_reclaim_permission.py` on Linux once per host. It adds
+  the permission to Claude Code's settings and keeps a copy of the old file, under a new name each time. Before, a text
+  had to be pasted ([docs](docs/automatic-reclaim.md#on-a-new-host)).
+- The text is in `shared/contracts/reclaim-permission.json` and nowhere else. It now covers finished containers too, by exact
+  name and without their volumes. The command replaces the two older texts.
+- `Test-HostSetup.ps1` and `verify-host-config.sh --reclaim` compare the whole text, name an older one, and print the command.
+  They used to say nothing on a host whose Claude Code had no settings file yet.
+- `Install-Wslc.ps1` installs the daily disk-space task before it touches WSL. A failed WSL update or a container that did
+  not start had ended the script without the task.
+- `AGENTS.md` lets agents remove finished containers themselves. On a host that has the daily task, run
+  `Install-DiskSpaceTask.ps1` once more: a module in its copy changed.
+
 ## 2026-12-30 — A release can leave out one vendor's check on a card
 
 - `gpu-promote.yml` takes `untested-packages`, such as `nvidia`, beside `untested-version`. Only these packages of that version

@@ -80,11 +80,15 @@ function Unregister-HostDailyTask {
     "unregistered $Name; its copy stays"
 }
 
-function Test-ReclaimPermission {
-    <# .SYNOPSIS Whether Claude Code's user settings name the reclaim command; $null on a host without them. The settings are never printed. #>
-    $settings = Join-Path $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }) 'settings.json'
-    if (-not (Test-Path -LiteralPath $settings -PathType Leaf)) { return $null }
-    return (Get-Content -Raw -LiteralPath $settings).Contains('Free-BuildDiskSpace.ps1 -Apply')
+function Get-ReclaimPermissionState {
+    <# .SYNOPSIS 'granted', 'older' or 'missing' in Claude Code's user settings, '' on a host without Claude Code. The settings are never printed. #>
+    $folder = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }
+    if (-not (Test-Path -LiteralPath $folder -PathType Container)) { return '' }
+    $contract = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../../../shared/contracts/reclaim-permission.json') | ConvertFrom-Json
+    # A hashtable, because an object refuses names that differ only in case, such as Path and PATH in env.
+    $allow = try { @((Get-Content -Raw -LiteralPath (Join-Path $folder 'settings.json') -ErrorAction Stop | ConvertFrom-Json -AsHashtable).autoMode.allow) } catch { @() }
+    if (@($allow | Where-Object { $_ -cin $contract.replaces }).Count) { return 'older' }
+    if ($contract.text -cin $allow) { 'granted' } else { 'missing' }
 }
 
 function Get-HostReclaimState {
@@ -100,7 +104,7 @@ function Get-HostReclaimState {
         Current    = Test-HostTaskPayload -RepoRoot $RepoRoot -PayloadRoot (Get-DiskSpaceTaskRoot) -Payload (Get-DiskSpaceTaskPayload)
         Stevedore  = Test-Path -LiteralPath $delegated.Tools
         Delegated  = Test-Path -LiteralPath $delegated.Root
-        Permission = Test-ReclaimPermission
+        Permission = Get-ReclaimPermissionState
     }
 }
 
@@ -117,10 +121,11 @@ function Get-HostReclaimGap {
     if ($State.Stevedore -and -not $State.Delegated) {
         [pscustomobject]@{ Missing = 'no delegated Stevedore tasks: container images and cache only grow'; Fix = 'pwsh -File windows\scripts\host\Install-StevedoreMaintenance.ps1  (admin)' }
     }
-    if ($State.Permission -eq $false) {
-        [pscustomobject]@{ Missing = 'agents have no permission to reclaim here'; Fix = 'the owner pastes it from docs/automatic-reclaim.md § On a new host' }
+    if ($State.Permission -in 'missing', 'older') {
+        $held = if ($State.Permission -eq 'older') { 'an older' } else { 'no' }
+        [pscustomobject]@{ Missing = "agents have $held permission to free disk space here"; Fix = 'the owner runs  pwsh -File windows\scripts\host\Grant-ReclaimPermission.ps1' }
     }
 }
 
 Export-ModuleMember -Function Get-DiskSpaceTaskName, Get-DiskSpaceTaskPayload, Get-DiskSpaceTaskRoot, Get-DiskSpaceTaskArgument, Copy-HostTaskPayload,
-    Test-HostTaskPayload, Register-HostDailyTask, Unregister-HostDailyTask, Test-ReclaimPermission, Get-HostReclaimState, Get-HostReclaimGap
+    Test-HostTaskPayload, Register-HostDailyTask, Unregister-HostDailyTask, Get-ReclaimPermissionState, Get-HostReclaimState, Get-HostReclaimGap

@@ -76,7 +76,6 @@ Phases:
 > ```pwsh
 > pwsh -File windows\scripts\host\Install-NewHost.ps1 -ReportOnly   # plan first (safe, non-admin)
 > pwsh -File windows\scripts\host\Install-NewHost.ps1               # admin - bring the host to green
-> pwsh -File windows\scripts\host\Install-NewHost.ps1 -ShimPath C:\src\hcsshim\containerd-shim-runhcs-v1.exe
 > ```
 >
 > It is idempotent and refuses to run while a build is live (unless `-Force`).
@@ -570,9 +569,9 @@ The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `ws
 asks for elevation itself, and fails if the update did not reach the floor. It names what
 [Rancher Desktop left behind](linux-containers-on-windows.md#moving-off-rancher-desktop) and removes nothing.
 
-It also installs two daily tasks. One frees the
-[session disk](linux-containers-on-windows.md#freeing-wslc-storage), the other removes
-[old temp files and finished agent work](automatic-reclaim.md#on-a-new-host).
+It also installs two daily tasks, for the
+[session disk](linux-containers-on-windows.md#freeing-wslc-storage) and for old temp files and finished agent work.
+The owner then [lets agents free disk space](automatic-reclaim.md#on-a-new-host).
 
 Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
 `[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover

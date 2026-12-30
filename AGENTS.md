@@ -42,14 +42,16 @@ A consumer's `AGENTS.md` links here.
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
 - Run every check locally first, in the family image or on the host, then on a runner
-  ([run it locally first](docs/consumer-image-contract.md#run-it-locally-first)).
+  ([how](docs/consumer-image-contract.md#run-it-locally-first)).
 - Read each job's conclusion: `gh run view` ticks a skipped job like a passed one
   ([monitoring](docs/github-cli-pipeline-monitoring.md)).
 - Reuse the hub before writing a helper. Search the repo and its submodules, extend the canonical
   implementation, and pass project values as parameters
   ([adoption](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality)).
-- Free disk space yourself, only with the hub's
-  [one command per host](docs/automatic-reclaim.md): first its report, then the run. Any other delete or prune is the owner's.
+- Free disk space yourself with the hub's [one command per host](docs/automatic-reclaim.md): its
+  report, then the run. Never hand the owner a delete command.
+- Remove [finished containers](docs/automatic-reclaim.md#stopped-containers) yourself, your own or ones their
+  session no longer needs: by exact name, stopped, without force; volumes and any other delete or prune are the owner's.
 - Search with `rg`, not `grep -r` or `findstr`. Add `-uu` for ignored trees and binaries. A script that may run without `rg` keeps `grep` or checks `command -v rg`.
 - Run PowerShell in `pwsh` 7, never Windows PowerShell 5.1; run Bash scripts on Windows in Git Bash.
 - Upgrade dependencies through Renovate. The GitHub App opens the pull requests; a pin it proposed
@@ -93,14 +95,13 @@ Optimize for all of them at once.
 3. Many tests: every fix ships a regression test where testable, as a suite under
    `linux/scripts/tests/`, a lint gate or a smoke assertion. Mutation-test every new gate: break what
    it guards, watch it go red, and say in its docs what it does not cover.
-4. Docs follow the change, in the same work unit (§ Rules for every family repository).
+4. Docs follow the change, in the same work unit.
 5. Our build wins over the distro copy. Where an `/opt` tree and a distro package ship the same
    soname, write `000-<name>.conf` into `/etc/ld.so.conf.d` (read in sort order); never rely on a
    purge. The same holds for `PATH`, `PKG_CONFIG_PATH` and `PYTHONPATH`. The soname-precedence gate
    checks the shipped bytes.
 
-The one-line invariants under each priority are on the page that owns their topic:
-[INDEX.md § Invariants by topic](docs/INDEX.md#invariants-by-topic).
+The invariants under each priority: [INDEX.md § Invariants by topic](docs/INDEX.md#invariants-by-topic).
 
 ## Images and tags
 
@@ -112,7 +113,7 @@ digest. Stages, outputs and the repo map: [`overview.md`](docs/overview.md#repo-
 
 - One published tag is one manifest with every architecture its variant supports. Linux owns the
   bare `:latest`; Windows keeps its lane qualifier (`:winamd64`)
-  ([tag naming](docs/overview.md#tag-naming)).
+  ([rule](docs/overview.md#tag-naming)).
 - Tags are `<version>[-<variant>][-<arch>]`, parsed by position. A variant names a feature, never an
   architecture. A profile (`slim`) is a subset of `:latest`.
 - A feature tag is for a stack most lanes skip. An add-on builds from the published `:latest`, pinned
@@ -165,7 +166,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   Never name a cache tool at a call site. Keep the sccache mount on every RUN that compiles.
 - A host with the S3 file fails its build when that level is unreachable;
   `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out
-  ([caching discipline](docs/build-cache-tiers.md#caching-discipline)).
+  ([why](docs/build-cache-tiers.md#caching-discipline)).
 - Never export the cache-prefixed compiler strings into package assembly
   ([python-ci.md](docs/python-ci.md)).
 - Pin a stage's parent by digest, never by tag: a moved tag once shipped a stale parent green.
@@ -173,14 +174,14 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   `CROSS_VERIFY_ANCESTRY=0` is a deliberate override only
   ([why](docs/linux-cross-builds.md#why-the-handoff-must-be-pinned-by-digest)).
 - `CROSS_ARCH_PIPELINE=1` is opt-in. Its disk guard removes only named tags of finished arches;
-  never prune with a lane in flight ([one pipeline per arch](docs/linux-cross-builds.md#one-pipeline-per-arch)).
+  never prune with a lane in flight ([how](docs/linux-cross-builds.md#one-pipeline-per-arch)).
 - Keep the five critical fixes; `verify-critical-fixes.sh` checks them
   ([`linux-cross-builds.md`](docs/linux-cross-builds.md)).
 
 ## Linux Build Rules
 
 - Build with `nerdctl`, and keep both the QEMU multi-platform lane and the cross-build lane working
-  ([rules for the Linux lane](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
+  ([rules](docs/linux-cross-builds.md#rules-for-the-linux-lane)).
 - Never remove LLVM or Clang features to pass a foreign-arch build, and never swap the source-built
   clang or GCC for the distro copy.
 - Keep libsanitizer in `build-gcc.sh`'s target list

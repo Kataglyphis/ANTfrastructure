@@ -34,7 +34,7 @@
  {
   "id": "host.disk-task-missing-permission-named",
   "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
-  "find": "    if ($State.Permission -eq $false) {",
+  "find": "    if ($State.Permission -in 'missing', 'older') {",
   "replace": "    if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
   "why": "without the permission a session asks the owner each time"
@@ -46,5 +46,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
   "why": "the installer copied the files and then failed to register the task"
+ },
+ {
+  "id": "host.permission-older-text-is-a-gap",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "$_ -cin $contract.replaces",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "an older text forbids what the new one allows"
+ },
+ {
+  "id": "host.permission-only-the-whole-text-counts",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "if ($contract.text -cin $allow)",
+  "replace": "if (\"$allow\".Contains($contract.text))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "an entry that only holds the text says something else"
+ },
+ {
+  "id": "host.permission-names-that-differ-in-case",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "ConvertFrom-Json -AsHashtable",
+  "replace": "ConvertFrom-Json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "a host with Path and PATH in env was told for ever that the permission is missing"
  }
 ]

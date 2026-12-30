@@ -344,3 +344,4 @@ Write-HostMaintenanceMessage ('DONE ({0}). Verify with:  pwsh -File windows\scri
     $(if ($ReportOnly) { 'nothing changed' } else { 'applied' }), $lan, $SccachePort) 'Cyan'
 # wslc and the disk-space task are per user, so this elevated run cannot set them up for the build user.
 Write-HostMaintenanceMessage 'Linux containers and the daily disk reclaim: from a NON-admin shell run  pwsh -File windows\scripts\host\Install-Wslc.ps1' 'Cyan'
+Write-HostMaintenanceMessage 'Permission for agents to free disk space: the owner then runs, there too,  pwsh -File windows\scripts\host\Grant-ReclaimPermission.ps1' 'Cyan'

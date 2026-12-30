@@ -1,0 +1,122 @@
+[
+ {
+  "id": "lib.reclaim-permission-new-mode-keeps-defaults",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "{\"allow\": [DEFAULTS, wanted]}",
+  "replace": "{\"allow\": [wanted]}",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a new list without $defaults drops Claude Code's own rules"
+ },
+ {
+  "id": "lib.reclaim-permission-new-list-keeps-defaults",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "[DEFAULTS, wanted], \"allow\")",
+  "replace": "[wanted], \"allow\")",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a new list without $defaults drops Claude Code's own rules"
+ },
+ {
+  "id": "lib.reclaim-permission-behind-the-defaults",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "if entry.value == DEFAULTS)",
+  "replace": "if False)",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "the text belongs behind $defaults, where the owner's own entries follow"
+ },
+ {
+  "id": "lib.reclaim-permission-older-text-replaced",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "if entry.value in older]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "an older text that forbids what the new one allows would stay beside it"
+ },
+ {
+  "id": "lib.reclaim-permission-granted-once",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "return text if wanted in allow.value else insert(",
+  "replace": "return insert(",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a second run must change nothing"
+ },
+ {
+  "id": "lib.reclaim-permission-keeps-line-ends",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "\"\\r\\n\" if \"\\r\\n\" in text else \"\\n\"",
+  "replace": "\"\\n\"",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "nothing else of the file changes, its line ends included"
+ },
+ {
+  "id": "lib.reclaim-permission-last-key-counts",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "reversed(entries(text, at))",
+  "replace": "entries(text, at)",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a reader takes the last of a repeated key, so a text in the first one grants nothing"
+ },
+ {
+  "id": "lib.reclaim-permission-keeps-the-old-file",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "        shutil.copy2(path, copy)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "the owner needs the old settings back when something is wrong"
+ },
+ {
+  "id": "lib.reclaim-permission-dry-run-writes-nothing",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "    if not arguments.dry_run:\n",
+  "replace": "    if True:\n",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a report must not grant anything"
+ },
+ {
+  "id": "lib.reclaim-permission-fresh-claude-is-a-gap",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "not path.parent.is_dir()",
+  "replace": "not path.exists()",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a new host has no settings file yet, and its check said nothing"
+ },
+ {
+  "id": "lib.reclaim-permission-refuses-another-shape",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "    if not isinstance(allow.value, list):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "settings of another shape stay untouched"
+ },
+ {
+  "id": "lib.reclaim-permission-each-copy-has-its-own-name",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "tempfile.mkstemp(\".bak\", f\"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.\", path.parent)",
+  "replace": "os.open(path, os.O_RDONLY), path.with_name(f\"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.bak\")",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "two runs in one second left only the second copy, and the owner's own settings were gone"
+ },
+ {
+  "id": "lib.reclaim-permission-no-older-bytes-behind",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "        settings.truncate()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "shorter settings written in place would end with the rest of the old ones"
+ },
+ {
+  "id": "lib.reclaim-permission-empty-file-is-no-fault",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "text if text.strip() else",
+  "replace": "text if True else",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "an empty settings file stopped the owner of a new host with a parser message"
+ },
+ {
+  "id": "lib.reclaim-permission-system-refusal-is-a-sentence",
+  "target": "shared/python/grant_reclaim_permission.py",
+  "find": "    except OSError as problem:\n",
+  "replace": "    except KeyboardInterrupt as problem:\n",
+  "test": "bash linux/scripts/tests/test-reclaim-permission.sh",
+  "why": "a read-only file ended in a stack trace, which the host check repeated"
+ }
+]

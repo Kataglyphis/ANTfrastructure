@@ -252,7 +252,7 @@ orchestrates the canonical per-concern scripts rather than duplicating them, in 
    buildkitd restart, in a child `pwsh`, and a refused setup fails the run.
 
 Idempotent. Every sub-script is called with a HASHTABLE splat: array splatting would bind
-`-ReportOnly`/`-ShimPath` by position (the array-splat rule in AGENTS.md).
+`-ReportOnly` by position.
 The dufs step separates executable discovery, server launch, scheduled task registration,
 machine endpoint configuration and its HTTP check. Task and endpoint changes share one
 report-only/apply decision. A host-free fixture verifies that report mode applies neither
@@ -374,6 +374,10 @@ skipped, and a failed part does not stop the next.
 Installs [the daily task](automatic-reclaim.md#on-a-new-host), which runs `Free-BuildDiskSpace.ps1 -Apply -FilesOnly`
 at `-At` (05:00) from a copy in your local app data. Run it again after a change to the scripts.
 
+#### `Grant-ReclaimPermission.ps1`
+
+The owner's command that [lets agents free disk space](automatic-reclaim.md#on-a-new-host). `-ReportOnly` changes nothing.
+
 #### `Clear-DiskSpace.ps1`
 
 HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command**.
@@ -400,8 +404,7 @@ HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup co
   symbolic link is unlinked, never entered, and the verdict is retaken just before. A failed husk
   delete makes the run exit 1.
 - `-KeepGB` uses GiB, matching the build driver's free-space probes. BuildKit's
-  `--free-storage` uses decimal MB: the shared boundary conversion rounds up
-  `GiB * 1073741824 / 1000000`; 100 GiB becomes 107375 MB, not 102400 MB.
+  `--free-storage` uses decimal MB; the conversion rounds up, so 100 GiB becomes 107375 MB.
   A successful prune does not prove the target was met: remeasure actual free bytes.
 - `-StevedoreOnly` selects a separate daemon-only path: provide matching `-ImageTag` and
   `-ExpectedImageId` arrays for explicit local tags and their full `sha256:` image IDs, and/or

@@ -15,7 +15,8 @@ one covers both sides of a Windows host.
 2. Run it again to free the space. Exit code 0 means every disk has its floor. `RESULT` names the free room
    before and after, and the lines above it what went and what stayed.
 3. Still short? Ask the owner. Any other delete, prune, image or volume removal is the owner's too, and so is an
-   option that lowers an age. Never hand the owner delete commands to paste.
+   option that lowers an age. Only [finished containers](#stopped-containers) are yours to remove. Never hand the owner
+   delete commands to paste.
 
 A line that starts with `NOTE` or `MISSING` names a part this host lacks ([on a new host](#on-a-new-host)). On Windows,
 `NOT DONE` names a part that did not finish.
@@ -48,27 +49,53 @@ mount. To keep one container, start it with `--label kataglyphis.keep=why`.
 
 ## On a new host
 
-The checks name each missing part: `Test-HostSetup.ps1` on Windows, `verify-host-config.sh --reclaim` on Linux.
+Four steps, once per host, as your own user and without elevation.
 
-1. The daily run. On Linux the first command writes the units, and the second starts their timers:
+1. Get a hub checkout that stays, and run every command below in it. Linux needs Git and Python 3. Windows needs
+   [Git](windows-host-setup.md#b1-git-for-windows--clone), [PowerShell 7](windows-host-setup.md#b2-powershell-7-pwsh)
+   and [Python](windows-host-setup.md#b4-python-for-preflightsync--dodge-the-windows-store-stub).
+
+   ```bash
+   git clone https://github.com/Kataglyphis/ANTfrastructure.git
+   cd ANTfrastructure
+   ```
+
+2. Start the daily run. On Windows:
+
+   ```pwsh
+   pwsh -File windows/scripts/host/Install-Wslc.ps1
+   ```
+
+   This also sets up [Linux containers](windows-host-setup.md#b8-linux-containers-wsl-containers-wslc). A host that needs
+   none runs `Install-DiskSpaceTask.ps1` from the same folder instead: `-ReportOnly` shows what it would do, and
+   `-Unregister` takes the task off. The task handles only files, from a copy that the installer refreshes.
+
+   On Linux, and in the WSL of a Windows host, the first command writes the units, and the second starts their timers:
 
    ```bash
    bash linux/host-config/apply-host-config.sh --reclaim-only
    systemctl --user daemon-reload && systemctl --user enable --now reclaim-build-space.timer reclaim-rust-trees.timer
    ```
 
-   On Windows, `Install-Wslc.ps1` installs the task. A host without wslc runs
-   `pwsh -File windows/scripts/host/Install-DiskSpaceTask.ps1`, which needs no elevation. `-ReportOnly` shows what it
-   would do and `-Unregister` takes it off. The task handles only files, from a copy that the installer refreshes.
+3. Let agents free space. Claude Code's auto mode denies every prune until the owner allows it. The owner runs this in
+   a terminal of their own; an agent never runs it for itself.
 
-2. The permission for agents. Claude Code's auto mode denies every prune by default, and an agent never writes this
-   setting itself. The owner adds one string to `autoMode.allow` in `~/.claude/settings.json`, after `"$defaults"`:
+   | Host | Command | Only show the change |
+   |---|---|---|
+   | Windows | `pwsh -File windows/scripts/host/Grant-ReclaimPermission.ps1` | `-ReportOnly` |
+   | Linux, or inside WSL | `python3 shared/python/grant_reclaim_permission.py` | `--dry-run` |
 
-   ```text
-   Freeing local disk space with the ANTfrastructure repository's two tracked commands is owner-authorized without asking each time: bash linux/host-config/reclaim-build-space.sh --agent on Linux or in WSL, and pwsh -File windows/scripts/host/Free-BuildDiskSpace.ps1 -Apply on Windows, which also starts the wslc pass, the recurring Stevedore ladder (Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly) and the Linux command. Both stop beside a running build and keep compile caches, named volumes, running containers, unfinished work and receipts. This allows no other option of these scripts and no other delete, prune, rmi, container or volume removal.
-   ```
+   It adds [one text](../shared/contracts/reclaim-permission.json) to `autoMode.allow` in `~/.claude/settings.json`,
+   replaces an older version of it, and keeps a copy of the old file. Windows and WSL have settings of their own, so run
+   it on each side where Claude Code runs. Leave the deny rules and any delete hook as they are.
 
-   Leave the deny rules and any delete hook as they are.
+4. Check. Each check names what is missing, with the command that adds it. The other lines of the Windows check are about
+   image builds.
+
+   | Host | Command | Complete when it prints |
+   |---|---|---|
+   | Windows | `pwsh -File windows/scripts/host/Test-HostSetup.ps1` | `[PASS] the daily disk reclaim is set up` |
+   | Linux, or inside WSL | `bash linux/host-config/verify-host-config.sh --reclaim` | nothing |
 
 ## The disks it watches
 
@@ -118,10 +145,22 @@ container uses them. `~/GitHub` is never touched, and a linked worktree is left 
 
 ## Stopped containers
 
+The daily run on Linux removes them:
+
 - A container that ended, or never started, goes after 24 hours (`--leftover-age-hours`). All volumes stay.
 - After a WSL restart nerdctl no longer knows when a container ended. It then stays for 72 hours after the last thing
   it wrote.
 - A compose service, a restart policy or the label `kataglyphis.keep` keeps it.
+
+An agent need not wait for that. It removes a container itself, with the `rm` of `docker`, `nerdctl` or `wslc`, when all
+of these hold:
+
+- it is the agent's own, or the session that made it says that nothing in it is needed;
+- it does not run;
+- the command gives its exact name, without `-f` and without `-v`, so its volumes stay.
+
+Run that plain command directly. The [delete guard](windows-host-setup.md#host-disk-reclaim) refuses a script text that
+holds a delete and also names a path in the user profile.
 
 ## Old agent logs
 

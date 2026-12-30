@@ -75,5 +75,7 @@ if [ "${_reclaim_changed}" = "1" ]; then
 Reclaim timers installed. To activate (no build is affected; the unit skips while one runs):
   systemctl --user daemon-reload
   systemctl --user enable --now reclaim-build-space.timer reclaim-rust-trees.timer
+Then the owner lets Claude Code's agents free disk space here, once per host:
+  python3 shared/python/grant_reclaim_permission.py
 UNITS
 fi
