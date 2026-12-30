@@ -30,5 +30,13 @@
   "replace": "  --reclaim-only) FORCE=1 ;;",
   "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
   "why": "the units need no idle host, and buildkitd keeps its config"
+ },
+ {
+  "id": "host.apply-reclaim-names-the-permission",
+  "target": "linux/host-config/apply-host-config.sh",
+  "find": "  python3 shared/python/grant_reclaim_permission.py\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
+  "why": "the owner of a new host has to hear of the step only they can take"
  }
 ]

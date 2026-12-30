@@ -214,7 +214,8 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
 Linux host config is code. `linux/host-config/` carries the canonical rootless-BuildKit
 `buildkitd.toml` and the systemd drop-in. `apply-host-config.sh` installs and
 `verify-host-config.sh` warn-diffs live vs repo. Reconcile drift through the repo, never by editing
-`~/.config` alone: a live-only toml edit silently regressed once.
+`~/.config` alone: a live-only toml edit silently regressed once. A new host also needs its own
+[daily reclaim](automatic-reclaim.md#on-a-new-host).
 
 ### B1. Docker without sudo
 
@@ -718,9 +719,8 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 
 ### B7a. Automatic reclaim
 
-`linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
-authorized it to run unasked, from a daily timer and the chain
-preflight. The command to run, its floors, its behaviour beside running work and
+`linux/host-config/reclaim-build-space.sh` frees build space unasked, from a daily
+timer and the chain preflight. The command to run, its floors, its behaviour beside running work and
 an agent's permission are in [`automatic-reclaim.md`](automatic-reclaim.md). This
 section owns the steps for build storage.
 

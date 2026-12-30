@@ -66,8 +66,8 @@
  {
   "id": "host.verify-names-missing-permission",
   "target": "linux/host-config/verify-host-config.sh",
-  "find": "! grep -q -F -e 'reclaim-build-space.sh --agent' \"${settings}\"; then",
-  "replace": "false; then",
+  "find": "  [ -z \"${gap}\" ] || note",
+  "replace": "  true || note",
   "test": "bash linux/scripts/tests/test-host-reclaim-setup.sh",
   "why": "without the permission a session asks the owner each time"
  }

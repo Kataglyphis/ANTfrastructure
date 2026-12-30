@@ -16,7 +16,7 @@ note() { echo "NOTE: $*"; DRIFT=1; }
 
 # Names each part of the daily reclaim this host lacks: docs/automatic-reclaim.md#on-a-new-host
 check_reclaim() {
-  local unit="${UNITS}/reclaim-build-space.service" timer script result linger settings="${HOME}/.claude/settings.json"
+  local unit="${UNITS}/reclaim-build-space.service" timer script result linger gap grant="${HERE%/*/*}/shared/python/grant_reclaim_permission.py"
   if [ ! -f "${unit}" ]; then
     note "no daily disk reclaim on this host — bash ${HERE}/apply-host-config.sh --reclaim-only"
   else
@@ -37,9 +37,8 @@ check_reclaim() {
     no*[Mm]icrosoft*) ;;
     no*) note "the timers stop when you sign out — sudo loginctl enable-linger $(id -un)" ;;
   esac
-  if [ -f "${settings}" ] && ! grep -q -F -e 'reclaim-build-space.sh --agent' "${settings}"; then
-    note "agents have no permission for the reclaim here; the owner pastes it from docs/automatic-reclaim.md#on-a-new-host"
-  fi
+  gap="$(python3 "${grant}" --check 2>&1)"
+  [ -z "${gap}" ] || note "${gap} — the owner runs: python3 ${grant}"
 }
 if [ "${1:-}" = --reclaim ]; then check_reclaim; exit 0; fi
 

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.grant-permission-python-has-to-start",
+  "target": "windows/scripts/host/Grant-ReclaimPermission.ps1",
+  "find": "if ($LASTEXITCODE -eq 0) { return $candidate }",
+  "replace": "return $candidate",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "the Microsoft Store's stand-in for Python is first on PATH on a fresh host"
+ },
+ {
+  "id": "host.grant-permission-report-only",
+  "target": "windows/scripts/host/Grant-ReclaimPermission.ps1",
+  "find": "if ($ReportOnly) { $arguments += '--dry-run' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "a report must not grant anything"
+ },
+ {
+  "id": "host.grant-permission-passes-the-refusal-on",
+  "target": "windows/scripts/host/Grant-ReclaimPermission.ps1",
+  "find": "exit $LASTEXITCODE",
+  "replace": "exit 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "settings that were not changed must not look granted"
+ }
+]

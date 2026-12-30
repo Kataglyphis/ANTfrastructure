@@ -146,14 +146,15 @@ Describe 'The daily disk-space task' {
 
 Describe 'What a host is told it lacks for the reclaim' {
     It 'names each missing part once, and nothing on a complete host' {
-        $complete = @{ Task = $true; LastResult = 0; Current = $true; Stevedore = $true; Delegated = $true; Permission = $true }
+        $complete = @{ Task = $true; LastResult = 0; Current = $true; Stevedore = $true; Delegated = $true; Permission = 'granted' }
         Assert-Equal 0 @(Get-HostReclaimGap -State ([pscustomobject]$complete)).Count
         $cases = @(
             @{ Change = @{ Task = $false; Current = $false }; Pattern = '^no daily disk-space task' }
             @{ Change = @{ Current = $false }; Pattern = 'older copy' }
             @{ Change = @{ LastResult = 1 }; Pattern = 'ended with 1$' }
             @{ Change = @{ Delegated = $false }; Pattern = '^no delegated Stevedore tasks' }
-            @{ Change = @{ Permission = $false }; Pattern = '^agents have no permission' }
+            @{ Change = @{ Permission = 'missing' }; Pattern = '^agents have no permission' }
+            @{ Change = @{ Permission = 'older' }; Pattern = '^agents have an older permission' }
         )
         foreach ($case in $cases) {
             $state = $complete.Clone()
@@ -162,23 +163,11 @@ Describe 'What a host is told it lacks for the reclaim' {
             Assert-Equal 1 $gaps.Count $case.Pattern
             Assert-Match $case.Pattern $gaps[0].Missing
         }
-        foreach ($change in @{ Permission = $null }, @{ LastResult = 0x41303 }, @{ Stevedore = $false; Delegated = $false }) {
+        Assert-Equal 'the owner runs  pwsh -File windows\scripts\host\Grant-ReclaimPermission.ps1' $gaps[0].Fix
+        foreach ($change in @{ Permission = '' }, @{ LastResult = 0x41303 }, @{ Stevedore = $false; Delegated = $false }) {
             $state = $complete.Clone()
             foreach ($key in $change.Keys) { $state[$key] = $change[$key] }
             Assert-Equal 0 @(Get-HostReclaimGap -State ([pscustomobject]$state)).Count "$($change.Keys) is no gap"
-        }
-    }
-
-    It 'reads whether the permission is there without printing the settings' {
-        Invoke-InTestDir {
-            param($d)
-            Invoke-WithEnv @{ CLAUDE_CONFIG_DIR = $d } {
-                Assert-True ($null -eq (Test-ReclaimPermission)) 'a host without Claude settings needs none'
-                Set-Content -LiteralPath "$d/settings.json" -Value '{"autoMode":{"allow":["something else"]}}'
-                Assert-Equal 'False' ((Test-ReclaimPermission) -join '|')
-                Set-Content -LiteralPath "$d/settings.json" -Value '{"autoMode":{"allow":["Free-BuildDiskSpace.ps1 -Apply and nothing more"]}}'
-                Assert-Equal 'True' ((Test-ReclaimPermission) -join '|')
-            }
         }
     }
 

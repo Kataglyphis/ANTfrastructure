@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.new-host-names-the-permission",
+  "target": "windows/scripts/host/Install-NewHost.ps1",
+  "find": "runs, there too,  pwsh -File windows\\scripts\\host\\Grant-ReclaimPermission.ps1",
+  "replace": "decides about it",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.ReclaimPermission.Tests.ps1",
+  "why": "the owner of a new host has to hear of the step only they can take"
+ }
+]
