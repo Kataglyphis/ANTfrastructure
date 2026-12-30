@@ -254,5 +254,61 @@
   "replace": "  const staged = await readManifest(fetchFn, manifestUrl);\n",
   "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
   "why": "a given manifest is not fetched again"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-device-known",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "if (!WEBNN_DEVICES.includes(device)) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a misspelt device would reach the browser and come back as whatever it runs by default"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-device-asked",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "ml.createContext({ deviceType: device })",
+  "replace": "ml.createContext()",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "the browser would never hear that the app wants the NPU"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-context-freed",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "    if (typeof context.destroy === 'function') context.destroy();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "each plan would keep a context on the device alive"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-needs-context",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "if (webnn && webnn.ready) return choice(",
+  "replace": "if (webnn) return choice(",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a browser without WebNN would get it chosen and fail when the session is created"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-not-on-cpu-build",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "if (webnn && build === 'cpu') throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "the cpu build has no WebNN, so the session fails after the download"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-device-to-ort",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": "{ name: 'webnn', deviceType: provenance.webnn.device }",
+  "replace": "'webnn'",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "ORT would create its own context without the device the app asked for"
+ },
+ {
+  "id": "docs-site.ort-web-loader-webnn-placement-name",
+  "target": "shared/web/javascript/ort-web-loader.mjs",
+  "find": ", webnn: 'WebNNExecutionProvider' });",
+  "replace": " });",
+  "test": "bash linux/scripts/tests/test-ort-web-loader.sh",
+  "why": "a session on WebNN would count no node on its provider and say it is not proven"
  }
 ]

@@ -13,6 +13,8 @@ const { within, consoleLine, readOptions, serveRoutes, TYPES, ISOLATION } = requ
 const LOADER = path.join(__dirname, '..', '..', 'shared', 'web', 'javascript', 'ort-web-loader.mjs');
 const GENERATOR = path.join(__dirname, '..', '..', 'shared', 'web', 'javascript', 'ort-web-generate.mjs');
 const INSECURE_HOST = 'insecure.test';
+// Chrome reads the last --enable-features only, so WebNN's joins the one WebGPU needs.
+const WEBNN_FLAGS = Object.freeze(WEBGPU_FLAGS.map((f) => (f.startsWith('--enable-features=') ? `${f},WebMachineLearningNeuralNetwork` : f)));
 // No Chrome 156+ flag turns JSPI off or removes navigator.gpu, so those two cases hide them where the loader runs.
 const CASES = Object.freeze({
   jspi: { flags: WEBGPU_FLAGS, isolated: true, hide: [] },
@@ -21,6 +23,8 @@ const CASES = Object.freeze({
   'no-webgpu': { flags: WEBGPU_FLAGS, isolated: true, hide: ['webgpu'] },
   insecure: { flags: [...WEBGPU_FLAGS, `--host-resolver-rules=MAP ${INSECURE_HOST} 127.0.0.1`], isolated: true, host: INSECURE_HOST, hide: [] },
   'not-isolated': { flags: WEBGPU_FLAGS, isolated: false, hide: [] },
+  webnn: { flags: WEBNN_FLAGS, isolated: true, hide: [], webnn: 'npu' },
+  'no-webnn': { flags: WEBGPU_FLAGS, isolated: true, hide: [], webnn: 'npu' },
 });
 const OPTIONS = { '--site': 'site', '--case': 'case', '--in': 'in', '--worker': 'worker', '--loader': 'loader', '--model': 'model',
   '--input-dims': 'inputDims', '--runs': 'runs', '--out': 'out', '--timeout-ms': 'timeoutMs', '--build': 'build', '--image': 'image', '--camera': 'camera',
@@ -64,7 +68,7 @@ async function runLoader(o) {
       else if (what === 'webgpu') delete Object.getPrototypeOf(navigator).gpu;
     }
     const loader = await import(o.loader);
-    const loaded = await loader.loadOrtWeb({ base: o.base, ...(o.threads ? { threads: o.threads } : {}) });
+    const loaded = await loader.loadOrtWeb({ base: o.base, ...(o.threads ? { threads: o.threads } : {}), ...(o.webnn ? { webnn: o.webnn } : {}) });
     out.provenance = loaded.provenance;
     if (o.model) {
       const response = await fetch(o.model);
@@ -130,7 +134,8 @@ function fakeOrt(version = '1.31.1') {
     const dir = `${version}-${String(i + 1).repeat(16)}`;
     const bundle = `export const env = { wasm: {}, versions: { web: '${version}' } };
 export class Tensor { constructor(type, data, dims) { Object.assign(this, { type, data, dims }); } }
-export const InferenceSession = { async create() { console.error('Node(s) placed on [${placed}]. Number of nodes: 1');
+export const InferenceSession = { async create(model, { executionProviders: [ep] }) {
+  console.error(\`Node(s) placed on [\${ep.name === 'webnn' ? 'WebNNExecutionProvider' : '${placed}'}]. Number of nodes: 1\`);
   return { inputNames: ['input'], outputNames: ['output'], async run() { return { output: {} }; }, async release() {} }; } };\n`;
     const list = [[`${stem}.wasm`, 'wasm', `fake ${build} wasm`], [`${stem}.mjs`, 'loader', `// fake ${build} loader\n`], [`${prefix}.min.mjs`, 'bundle', bundle]];
     for (const [file, , body] of list) files[`${dir}/${file}`] = body;
@@ -252,7 +257,7 @@ async function main() {
   const logs = [];
   const onEvent = (m) => { if (m.method === 'Runtime.consoleAPICalled') logs.push(consoleLine(m.params)); };
   const args = { loader: `${origin}/ort-web-loader.mjs`, base: `${origin}/site/`, model: opts.model ? `${origin}/model.onnx` : '',
-    dims: opts.dims, runs: opts.runs, hide: spec.hide, worker: '', build: opts.build, threshold: opts.threshold,
+    dims: opts.dims, runs: opts.runs, hide: spec.hide, webnn: spec.webnn || '', worker: '', build: opts.build, threshold: opts.threshold,
     image: opts.image ? `${origin}/image` : '', camera: Boolean(opts.camera),
     generate: opts.generate ? `${origin}/genai/` : '', generator: `${origin}/ort-web-generate.mjs`, externalData: opts.generate ? externalData(opts.generate) : '', threads: opts.threads,
     chat: opts.chat ? `${origin}/chat.mjs` : '' };

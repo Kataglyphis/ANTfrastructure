@@ -15,7 +15,8 @@ site="$(t_mktemp -d)"
 printf 'a fake session reads no model' > "${w}/model.onnx"
 # case: what the loader must choose and answer there; the insecure page cannot check the files.
 for spec in "jspi:jspi (jspi-webgpu)" "asyncify:asyncify (no-jspi)" "no-adapter:cpu (no-adapter)" "no-webgpu:cpu (no-webgpu)" \
-  "insecure:cpu (no-secure-context), refused: unverifiable" "not-isolated:jspi (jspi-webgpu)"; do
+  "insecure:cpu (no-secure-context), refused: unverifiable" "not-isolated:jspi (jspi-webgpu)" \
+  "webnn:jspi (webnn)" "no-webnn:jspi (jspi-webgpu)"; do
   case_name="${spec%%:*}"
   for where in page worker; do
     t_case "in Chrome, ${case_name} in the ${where}"
@@ -33,6 +34,12 @@ out="$(node -e '
     jspi.provenance.session.on_provider, jspi.provenance.session.proven, jspi.provenance.verified, cpu.provenance.session.placements.CPUExecutionProvider);
 ' "${w}/not-isolated-worker.json" "${w}/jspi-worker.json" "${w}/no-webgpu-page.json" 2>&1)"
 t_assert_eq "1 not-isolated false 1 true true 1" "${out}"
+t_case "in Chrome, WebNN answers behind its flag alone, and the report says which provider ran and why not"
+out="$(node -e '
+  const [on, off] = process.argv.slice(1).map((f) => JSON.parse(require("fs").readFileSync(f, "utf8")).provenance);
+  console.log(on.provider, on.webnn.device, on.webnn.ready, Object.keys(on.session.placements).join(), on.session.proven, off.provider, off.webnn.ready, off.webnn.note);
+' "${w}/webnn-worker.json" "${w}/no-webnn-page.json" 2>&1)"
+t_assert_eq "webnn npu true WebNNExecutionProvider true webgpu false no-webnn" "${out}"
 
 # _app_step <name> <check args...>: the check on the app's worker, build cpu, into ${w}/<name>.json; it must succeed.
 _app_step() {

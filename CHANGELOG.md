@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The web loader can ask for WebNN, and through it for an NPU
+
+- `loadOrtWeb({ base, webnn: 'npu' })` runs ONNX models on WebNN where the browser offers it. Otherwise the loader makes its
+  usual choice and records why. It never picks WebNN unasked ([docs](docs/web-ai-runtimes.md#webnn-and-the-npu)).
+- `ort-web-loader-check.js` has the cases `webnn` and `no-webnn`. A consumer copies the loader again with its next hub pin.
+
 ## 2026-12-30 — LiteRT-LM's own web package is in the Linux image
 
 - `/usr/local/lib/litert-lm-web/core` holds `@litert-lm/core`, pinned as `LITERT_LM_WEB_VERSION`. `litert-lm-web/utils` holds the
