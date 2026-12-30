@@ -318,5 +318,13 @@
   "replace": "  diff -qr -- \"${ort_root}/licenses\" \"${ort_notices}/licenses\" >&2 && return 0\n",
   "test": "bash linux/scripts/tests/test-ort-runtime-bundle.sh",
   "why": "a packaged text that links to an identical file passes a following diff but is not in the package"
+ },
+ {
+  "id": "packaging.host-runtime-further-libraries",
+  "target": "linux/scripts/06-packaging/ort-runtime-bundle.sh",
+  "find": "  ort_more=\"$(_ort_vendor_imports \"${ort_kind}\" \"$@\")\" || return 1\n",
+  "replace": "  ort_more=\n",
+  "test": "bash linux/scripts/tests/test-ort-host-runtime.sh",
+  "why": "a library beside the provider may take more of the vendor's SDK from the host, and the closure refuses what is not listed"
  }
 ]

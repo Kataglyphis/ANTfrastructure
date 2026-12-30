@@ -389,8 +389,8 @@ if [ "${image_provider}" = MIGraphX ]; then
   [ -f "${plugin_module}" ] || err "the rocm image carries no plugin MIGraphX EP at ${plugin_module}"
   cp -L "${plugin_module}" "$(ort_python_provider_file "${site_packages}/onnxruntime/capi" migraphx)"
   ort_stage_plugin_core "${site_packages}/onnxruntime/capi" || err "could not stage the chain ORT core the plugin MIGraphX EP links"
-  # No wheel carries the plugin, so its licence texts and provenance come from the image's root.
-  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu" || err "could not stage the plugin MIGraphX EP's licence texts and provenance"
+  # No wheel carries the plugin, so its texts come from the image's root, beside those that an app takes from the license catalogue.
+  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu/image" || err "could not stage the plugin MIGraphX EP's licence texts and provenance"
   # The module is never patched, so its core resolves through the launchers' library path, which the closure and G6 take too.
   ort_library_path="${site_packages#"${BUNDLE}"/}/onnxruntime/capi"
   closure_args+=(--library-path "${ort_library_path}")
@@ -403,7 +403,10 @@ if [ "${host_gpu_runtime}" = true ]; then
   [ -d "${host_sdk_root}" ] || err "host GPU runtime build requires ${host_sdk_root} in the image"
   host_provider="$(ort_python_provider_file "${site_packages}/onnxruntime/capi" "${host_kind}")"
   [ -f "${host_provider}" ] || err "host GPU runtime requires ${host_provider}"
-  host_imports="$(ort_python_host_runtime_needed "${site_packages}/onnxruntime/capi" "${host_kind}" "${ORT_WHEEL_DIR}" "${WORK_DIR}/ort-wheel-proof")" ||
+  # GenAI's own CUDA library takes more of CUDA from the host than the provider does.
+  genai_libraries=()
+  [ -z "${genai_wheel}" ] || genai_libraries=("${site_packages}"/onnxruntime_genai/libonnxruntime-genai*.so)
+  host_imports="$(ort_python_host_runtime_needed "${site_packages}/onnxruntime/capi" "${host_kind}" "${ORT_WHEEL_DIR}" "${WORK_DIR}/ort-wheel-proof" "${genai_libraries[@]}")" ||
     err "cannot verify ${host_kind} provider wheel and host runtime dependencies"
   while IFS=$'\t' read -r scope soname; do
     [ -n "${soname}" ] || continue

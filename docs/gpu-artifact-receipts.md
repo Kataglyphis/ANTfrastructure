@@ -124,12 +124,12 @@ Assert-PackagePayload -Path app-1.0.zip -Prefix 'app-1.0/' -File @{ 'bin/onnxrun
 ```
 
 `-File` maps each path in the program's folder to its proven source. Every file must be in the ZIP,
-MSIX or MSI unchanged. The package must hold no other ONNX Runtime or DirectML DLL in any folder.
+MSIX or MSI unchanged. The package must hold no other ONNX Runtime or DirectML DLL.
+GenAI's DLLs may lie in one folder of their own.
 An MSI needs `-MsiRoot`, the Directory row of the program's folder. `-MsiRootName` also checks that
 folder's name. `Assert-PackageLicenses` checks the notices.
 
 `Assert-PackageOrtFamily` is the DLL half alone. It also reads a bundle folder and an NSIS setup.
-Unexpected, duplicate, nested or linked files fail.
 
 ## Stage checked bytes for a release
 

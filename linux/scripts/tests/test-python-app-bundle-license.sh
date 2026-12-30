@@ -44,13 +44,25 @@ t_assert_contains "$(cat "$SCRIPT")" 'cp -L "${plugin_module}" "$(ort_python_pro
   'the image module is copied into capi, where the self-test and the package proof read it'
 t_assert_contains "$(cat "$SCRIPT")" 'err "the rocm image carries no plugin MIGraphX EP at ${plugin_module}"' 'a rocm image without the module fails the bundle'
 t_assert_contains "$(cat "$SCRIPT")" '  ort_stage_plugin_core "${site_packages}/onnxruntime/capi" || err ' 'the chain core the module links travels beside it'
-t_assert_contains "$(cat "$SCRIPT")" '  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu" || err ' \
+t_assert_contains "$(cat "$SCRIPT")" '  stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/licenses/onnxruntime-ep-amdgpu/image" || err ' \
   "the image root's licence texts and provenance travel with the module"
 t_assert_contains "$(cat "$SCRIPT")" '  closure_args+=(--library-path "${ort_library_path}")' 'the closure takes capi as the launchers state it'
 t_assert_contains "$(cat "$SCRIPT")" 'if [ -n "${ort_library_path}" ]; then loader_args+=(--library-path "${ort_library_path}"); fi' \
   'every launcher hands the loader capi'
 t_assert_contains "$(cat "$SCRIPT")" 'if [ -n "${ort_library_path}" ]; then census_args+=(--library-path "${ort_library_path}"); fi' \
   'G6 takes the same library path'
+
+t_case "the plugin's texts fit beside those that the app takes from the license catalogue"
+_PACKAGING="${TESTS_DIR}/../06-packaging"
+_notices="$(sed -n 's|^ *stage_plugin_ep_notices "$(ort_amdgpu_ep_root)" "${BUNDLE}/\([^"]*\)".*|\1|p' "$SCRIPT")"
+printf '[[component]]\nid = "onnxruntime-ep-amdgpu"\nplatforms = ["linux"]\nfiles = ["lib/plugin.so"]\n' > "$work/native.toml"
+t_assert_ok python3 -I "${_PACKAGING}/third_party_notices_catalogue.py" "$work/native.toml" "$work/both/licenses" --platform linux
+t_assert_ok test -f "$work/both/licenses/onnxruntime-ep-amdgpu/LICENSE"
+mkdir -p "$work/plugin/licenses"
+printf 'plugin terms\n' > "$work/plugin/licenses/LICENSE"
+printf 'commit abc\n' > "$work/plugin/provenance.txt"
+t_assert_ok bash -c 'source "$1"; stage_plugin_ep_notices "$2" "$3"' _ "${_PACKAGING}/ort-runtime-bundle.sh" "$work/plugin" "$work/both/${_notices}"
+t_assert_contains "$(cat "${_PACKAGING}/verify-python-gpu-package.py")" "PLUGIN_NOTICES = \"${_notices}\"" 'the check of the finished package reads the same folder'
 
 t_case 'missing or empty license fails before an existing bundle is reset'
 printf 'keep existing bundle\n' > "$work/bundle/sentinel"

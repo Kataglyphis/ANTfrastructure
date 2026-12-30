@@ -10,7 +10,7 @@
  {
   "id": "windows-lane.package-payload-family",
   "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
-  "find": "    Assert-PackageOrtFamily -Path $Path -Directory \"$Prefix$($folder[0])\".TrimEnd('/') -Name @($family -replace '^.*/', '') @root\n",
+  "find": "    Assert-PackageOrtFamily -Path $Path -Name @($family -replace '^.*/', '') @directory @root\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
   "why": "A finished GPU package must hold no ONNX Runtime DLL beyond the proven ones."
@@ -66,7 +66,7 @@
  {
   "id": "windows-lane.package-family-safe-folder",
   "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
-  "find": "    $resolved = Resolve-SafePackagePath -Path $Path -Directory $Directory\n",
+  "find": "    $resolved = Resolve-SafePackagePath -Path $Path -Directory $Directory, $GenAiDirectory\n",
   "replace": "    $resolved = $Path\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Common.Tests.ps1",
   "why": "A folder like '../bin' would be compared with paths no package can hold, and the error would name a file."
@@ -78,5 +78,21 @@
   "replace": " -or ($allowed.Add($_) -and $false) })",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Common.Tests.ps1",
   "why": "A name listed twice means the caller's list is wrong, so it must not pass as one name."
+ },
+ {
+  "id": "windows-lane.package-payload-genai-folder",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "((Test-PackageGenAiName $Leaf) ? $Directory.GenAi : $Directory.Ort)",
+  "replace": "$Directory.Ort",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "GenAI is a package of its own: its DLLs beside ONNX Runtime's are a second copy, and in their own folder they are right."
+ },
+ {
+  "id": "windows-lane.package-payload-genai-one-folder",
+  "target": "windows/scripts/modules/WindowsPackageBinary.Common.psm1",
+  "find": "if ($genAiFolder.Count -gt 1) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PackageBinary.Payload.Tests.ps1",
+  "why": "GenAI DLLs listed in two folders would leave one of the folders unchecked."
  }
 ]

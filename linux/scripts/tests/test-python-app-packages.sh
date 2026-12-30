@@ -130,6 +130,8 @@ t_assert_eq '--set-rpath $ORIGIN/../onnxruntime/capi site/onnxruntime_genai/libo
 PATCHELF_RC=1 t_assert_fails genai_run_path site
 unset -f patchelf
 t_assert_contains "$(cat "${SUBJECT}")" '[ -z "${genai_wheel}" ] || genai_run_path "${site_packages}" || err' "the real bundle does it before its closure"
+t_assert_contains "$(cat "${SUBJECT}")" 'genai_libraries=("${site_packages}"/onnxruntime_genai/libonnxruntime-genai*.so)' "its CUDA library's vendor imports count"
+t_assert_contains "$(cat "${SUBJECT}")" '"${WORK_DIR}/ort-wheel-proof" "${genai_libraries[@]}")" ||' "for the host's list"
 
 t_case "a platform key is a boolean or a list of known platforms"
 export CONFIG=app.json  # platform_key reads it
