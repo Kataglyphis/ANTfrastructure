@@ -158,5 +158,13 @@
   "replace": "        if False and not names_version(",
   "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
   "why": "a package would ship with the address of the project or of another version"
+ },
+ {
+  "id": "packaging.licenses-shipped-source-of-another",
+  "target": "linux/scripts/06-packaging/third_party_notices_catalogue.py",
+  "find": "    if not names_version(address, [{\"version\": version}]):\n",
+  "replace": "    if not address:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "a row could give the recipe's address for the older version that ships"
  }
 ]

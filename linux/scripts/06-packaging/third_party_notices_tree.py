@@ -28,6 +28,7 @@ from third_party_notices_catalogue import (
     Catalogue,
     is_catalogue_row,
     packaged_name,
+    shipped_source,
 )
 from third_party_notices_core import (
     SOURCE_LICENSE,
@@ -181,8 +182,8 @@ class Stager:
             )
             named = entry.get("source_version", component.version)
             if named != component.version:
-                raise NoticeError(
-                    f"{ident}: the license catalogue has the source of {named}, but the package has {component.version}"
+                component.source = shipped_source(
+                    entry, component.version, named, self.platform
                 )
             texts = platform_texts(entry, self.platform)
             if not texts and not component.notice:

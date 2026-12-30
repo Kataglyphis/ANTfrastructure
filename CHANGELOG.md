@@ -23,6 +23,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A licence list can name the version an older image holds
+
+- A row in a repository's `components.json` may give `shipped_sources`, the address of each version that today's images
+  hold and the catalogue no longer does. The reader refused such a package, or listed the recipe's version without a word
+  where the repository read `versions.env`. OxidANT listed ONNX Runtime 1.32.0 and shipped 1.31.1.
+- The addresses of Eigen in ONNX Runtime and of UniLib in GenAI, both under MPL-2.0, moved from the notice into `sources`,
+  so they follow the version too. A test keeps every address with a commit out of the notices.
+
+## 2026-12-29 — A script keeps our ONNX Runtime mirrors at the pins
+
+- `docs/scripts/sync_ort_mirrors.py` says whether the three mirrors hold what `source-pins.txt` pins, and `--write` adds a
+  missing tag or moves `main` forward, never by force (CON280). They had missed `v1.32.0` and GenAI `v0.20.0`.
+
 ## 2026-12-29 — The fleet update's test sees a directory with '..' without Ansible too
 
 - `test-fleet-update.sh` proved the normalized working directory only where `ansible-playbook` is installed, so the

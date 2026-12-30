@@ -416,7 +416,32 @@ class Synthetic(unittest.TestCase):
         self.assertIn("  Source: https://example.org/zlib-1.3.tar.gz\n", (notices / "THIRD-PARTY-NOTICES.txt").read_text())
         self.assertEqual(Catalogue(self.file).source("zlib", "linux"), "https://example.org/zlib")
         self.assertEqual(self.stage({**zlib, "version": "9"}, *others)[:2], (
-            1, "FAIL: third-party notices: zlib: the license catalogue has the source of 1.3, but the package has 9\n"))
+            1, ("FAIL: third-party notices: zlib: the license catalogue has the source of 1.3, but the package has 9, "
+                "and the row's shipped_sources has no address of it for windows\n")))
+
+    def test_a_row_names_the_source_of_the_version_that_an_older_image_holds(self) -> None:
+        self.data["components"][0]["sources"] = {"windows": "https://example.org/zlib-1.3.tar.gz"}
+        self.write_catalogue(self.data)
+        zlib, *others = self.ROWS
+        old = {"1.2.9": {"windows": "https://example.org/zlib-1.2.9.tar.gz"}}
+        for version, address in (("1.2.9", "zlib-1.2.9.tar.gz"), ("1.3", "zlib-1.3.tar.gz")):
+            with self.subTest(version):
+                code, messages, notices = self.stage({**zlib, "version": version, "shipped_sources": old}, *others)
+                self.assertEqual(code, 0, messages)
+                listed = (notices / "THIRD-PARTY-NOTICES.txt").read_text()
+                self.assertIn(f"  Version: {version}\n", listed)
+                self.assertIn(f"  Source: https://example.org/{address}\n", listed)
+        for wrong in ({"1.2.9": {"linux": "https://example.org/zlib-1.2.9.tar.gz"}}, {"1.2.9": {"windows": "https://example.org/zlib-1.3.tar.gz"}}):
+            with self.subTest(wrong):
+                code, messages, _ = self.stage({**zlib, "version": "1.2.9", "shipped_sources": wrong}, *others)
+                self.assertEqual(code, 1)
+                self.assertIn("has no address of it for windows", messages)
+
+    def test_an_address_that_moves_with_the_version_stands_in_sources_alone(self) -> None:
+        """shipped_sources replaces that field for an older image, and a notice would keep the recipe's address."""
+        for ident, known in Catalogue().components.items():
+            with self.subTest(ident):
+                self.assertNotRegex(known.get("notice", ""), r"/(?:tree|blob|commit)/[0-9a-f]{40}")
 
     def test_a_gnu_component_without_the_exact_source_stops_the_package(self) -> None:
         zlib = self.data["components"][0]

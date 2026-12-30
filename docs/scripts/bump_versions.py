@@ -701,6 +701,7 @@ def _write_phase(updates: dict[str, str], lookup_failures: int) -> int | None:
     print("  python docs/scripts/sync_versions.py --write")
     print("  bash linux/scripts/01-core/verify-arg-consistency.sh")
     print("  bash linux/scripts/preflight.sh")
+    print("  python docs/scripts/sync_ort_mirrors.py --write   # after a move of ONNX Runtime or GenAI")
     return None
 
 
