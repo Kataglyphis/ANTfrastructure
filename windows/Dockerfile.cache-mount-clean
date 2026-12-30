@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # One-shot sccache mount cleanup, ships nothing; run via Invoke-DiagnosticProbe.ps1 -Dockerfile Dockerfile.cache-mount-clean.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe

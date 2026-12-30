@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # AMD ROCm (TheRock) in the sdk slot, amd64 only; see docs/windows-rocm.md § The ROCm layer (`Dockerfile.rocm`).
 
 ARG BASE_IMAGE=local/kataglyphis:windows-base

@@ -53,23 +53,24 @@
   "group": "linux-toolchain",
   "lane": "linux",
   "repo": "llvm/llvm-project",
-  "change": "LLDB SymbolFileCTF still needs an upstream ZLIB::ZLIB link",
+  "change": "`ZLIB::ZLIB` named in LLDB's SymbolFileCTF",
   "paths": [
    "linux/scripts/02-toolchain/llvm-cross.sh::ZLIB::ZLIB"
   ],
   "class": "required",
   "importance": "with `LLVM_LINK_LLVM_DYLIB=ON` the plugin's compile gets no zlib include path",
   "status": {
-   "state": "filed",
+   "state": "fixed-upstream",
    "refs": [
     {
      "ref": "llvm/llvm-project#257028",
-     "upstream": "open"
+     "upstream": "merged"
     }
-   ]
+   ],
+   "note": "merged on main after 23.1.8; not on release/23.x"
   },
-  "retired_by": "LLVM_RELEASE at the first release with the LINK_LIBS fix",
-  "next": "wait for the review of #257028",
+  "retired_by": "LLVM_RELEASE at the first release with #257028, likely 24.x",
+  "next": "at a release with #257028, drop the edit only after a clean cross build of LLDB without it",
   "evidence": [
    "docs/upstream-patches-toolchain.md#163"
   ]

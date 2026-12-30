@@ -54,6 +54,20 @@
   only the strict lane on GitHub had named such a file.
 - The five files it named in DocumANTation, AssetANT and jotrockenmitlocken are repaired; CON386 has the rest, in the hub.
 
+## 2026-12-30 — hadolint, 7-Zip and llama.cpp move, and LLVM takes a patch
+
+- `HADOLINT_VERSION` v2.17.0 -> v2.19.0. It reports every ShellCheck finding of a `RUN`, so it misread the Windows files.
+  Each now has `# hadolint shell=pwsh`, and the list of 17 rules waived for them is gone. The gate takes a hadolint on
+  `PATH` only at the pin, as it does ShellCheck: the images' 2.15.1 ignores that line
+  ([docs](docs/shell-and-container-gates.md#dockerfile-lint-hadolint-rule-selection-dockerfile-lint)).
+- `SEVENZIP_WINDOWS_VERSION` 26.06 -> 26.07. `LLAMA_CPP_HIP_BUILD` 13722 -> 13815 for the Windows rocm image; not built yet.
+- `PY_CMAKE_VERSION` and `CMAKE_VERSION_RISCV64` 4.5.1 -> 4.5.2, `CARGO_EXPAND_VERSION` 1.0.131 -> 1.0.132.
+- `WEBDAVCLIENT_REF` moves to the head of its `develop`; only docs and packaging differ.
+- `bump_versions.py` no longer offers libvpl v2023.4.0, which is older than the pinned 2.18.0.
+- LLVM merged #257028, so patch 163 waits only for a release.
+- Kept: `SQLITE3_WASM_VERSION`, which the apps lock; `PYTORCH_CUDA_INDEX` and `FLET_VERSION`, which move with OrchestrANT;
+  and NumPy 2.5.5, since 2.6.0 is a new minor release that no image has built against.
+
 ## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
 
 - `test_gpu_hand_run.py` read a file that its child had opened and not yet written: 11 of 448 runs failed. The child now

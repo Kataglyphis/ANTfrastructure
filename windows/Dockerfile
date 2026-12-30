@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # Final dev image: only cheap trimmings on top of the torch stage (media -> torch -> final).
 
 ARG BASE_IMAGE=local/kataglyphis:windows-torch

@@ -7,8 +7,9 @@ source "${TESTS_DIR}/test-harness.sh"
 LINTER="$(cd "${TESTS_DIR}/.." && pwd)/lint-dockerfiles.sh"
 _work="$(t_mktemp -d)"
 mkdir -p "${_work}/bin"
-# A hadolint on PATH wins the bootstrap; this one logs the file it grades (its last argument) and exits HADOLINT_TEST_RC.
-printf '%s\n' '#!/bin/sh' 'case "$1" in --version) echo stub ;; *) for f; do :; done; echo "$f" >> "$HADOLINT_TEST_LOG"; exit "${HADOLINT_TEST_RC:-0}" ;; esac' \
+# A hadolint on PATH at the pin wins the bootstrap; this one logs the file it grades (its last argument) and exits HADOLINT_TEST_RC.
+_pin="$(sed -n 's/^HADOLINT_VERSION=v//p' "${TESTS_DIR}/../01-core/tool-pins.env" | tr -d '\r')"
+printf '%s\n' '#!/bin/sh' "case \"\$1\" in --version) echo 'Haskell Dockerfile Linter ${_pin}' ;;" '*) for f; do :; done; echo "$f" >> "$HADOLINT_TEST_LOG"; exit "${HADOLINT_TEST_RC:-0}" ;; esac' \
   > "${_work}/bin/hadolint"
 chmod +x "${_work}/bin/hadolint"
 _LOG="${_work}/hadolint.txt"
@@ -63,5 +64,11 @@ _section_verdict() {
   t_assert_eq 1 "$(t_rc bash "${LINTER}" --staged "${_work}/missing.txt")" "a list that cannot be read is no empty commit"
 }
 
-t_sections _section_select _section_inputs _section_verdict -- "$@"
+_section_shell() {
+  t_case "every Windows Dockerfile names PowerShell, since hadolint would read its RUN lines as sh"
+  t_assert_eq "" "$(cd "${TESTS_DIR}/../../.." && grep -LxE '# hadolint shell=pwsh'$'\r''?' windows/Dockerfile windows/Dockerfile.*)" \
+    "see docs/shell-and-container-gates.md"
+}
+
+t_sections _section_select _section_inputs _section_verdict _section_shell -- "$@"
 t_summary

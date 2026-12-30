@@ -439,7 +439,8 @@ def spec_x265(cur: str) -> SpecResult:
 
 def spec_libvpl(cur: str) -> SpecResult:
     """The newest intel/libvpl release; Build-FfmpegCodecs.ps1 fetches its tag archive, whose SHA moves with it."""
-    v = bv.gh_latest("intel/libvpl").lstrip("v")
+    # The tags named after a year, v2021.1 to v2023.4.0, are older than v2.10.
+    v = bv.gh_latest("intel/libvpl", pattern=r"^v\d\.\d+\.\d+$").lstrip("v")
     return v, ({"LIBVPL_SHA256": bv.gh_archive_sha256("intel/libvpl", f"v{v}")} if v != cur and bv.WRITE_MODE else {})
 
 

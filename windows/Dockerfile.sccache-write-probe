@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # Diagnostic only: the media builder's sccache env around one compile; mount ids must match the real build byte for byte.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe

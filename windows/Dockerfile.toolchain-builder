@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # Cheap CPython checkout here, the compile in the `built` stage; the split is a useful resume boundary.
 
 ARG BASE_IMAGE=local/kataglyphis:windows-sdk
