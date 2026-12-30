@@ -6,5 +6,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
   "why": "the probe's ORT clone could not reach the mirror fallback"
+ },
+ {
+  "id": "windows-lane.dockerfile-names-its-shell",
+  "target": "windows/Dockerfile.probe",
+  "find": "# hadolint shell=pwsh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k shell",
+  "why": "ShellCheck reads the PowerShell as sh, and the gate goes red on a false finding"
  }
 ]

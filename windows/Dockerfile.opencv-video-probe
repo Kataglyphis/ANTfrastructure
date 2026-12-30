@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # Diagnostic only: asks a built media image which video backends OpenCV really has.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-media-core-ffmpeg
 FROM ${BASE_IMAGE} AS probe

@@ -42,22 +42,26 @@ _lint_tool_load_pin() {
   load_versions_env "${CORE_DIR}/tool-pins.env"
 }
 
+# _lint_tool_reported <binary>: the bare version that ShellCheck or hadolint prints for --version.
+_lint_tool_reported() { "$1" --version 2>/dev/null | tr -d '\r' | sed -nE 's/^(version:|Haskell Dockerfile Linter) //p'; }
+
 lint_tool_ensure() {
-  local tool="$1" output="$2" path_bin version pin_name asset expected_sha
+  local tool="$1" output="$2" path_bin version pin_name asset expected_sha at_pin=1
   pin_name="${tool^^}_VERSION"
-  # ShellCheck's PATH copy must match its pin; the other gates retain their PATH preference.
-  if [ "${tool}" = shellcheck ]; then
+  # A PATH copy must match its pin, since the findings move with the version; actionlint retains its PATH preference.
+  [ "${tool}" != actionlint ] || at_pin=0
+  if [ "${at_pin}" = 1 ]; then
     _lint_tool_load_pin || return $?
     [ -n "${!pin_name:-}" ] || err "${pin_name} is not set (tool-pins.env not found?)."
   fi
   path_bin="$(command -v "${tool}" || true)"
   if [ -n "${path_bin}" ]; then
-    if [ "${tool}" != shellcheck ] || [ "$("${path_bin}" --version 2>/dev/null | sed -n 's/^version: //p')" = "${!pin_name#v}" ]; then
+    if [ "${at_pin}" = 0 ] || [ "$(_lint_tool_reported "${path_bin}")" = "${!pin_name#v}" ]; then
       printf -v "${output}" '%s' "${path_bin}"
       return 0
     fi
   fi
-  if [ "${tool}" != shellcheck ]; then _lint_tool_load_pin || return $?; fi
+  if [ "${at_pin}" = 0 ]; then _lint_tool_load_pin || return $?; fi
   version="${!pin_name:-}"
   [ -n "${version}" ] || err "${pin_name} is not set (tool-pins.env not found?)."
   read -r asset expected_sha < <(lint_tool_release_asset "${tool}" "${version}") \

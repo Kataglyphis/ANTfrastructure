@@ -2,10 +2,18 @@
  {
   "id": "lint-tools.bootstrap-path-pin",
   "target": "linux/scripts/01-core/lint-tool-release.sh",
-  "find": "[ \"$(\"${path_bin}\" --version 2>/dev/null | sed -n 's/^version: //p')\" = \"${!pin_name#v}\" ]",
+  "find": "[ \"$(_lint_tool_reported \"${path_bin}\")\" = \"${!pin_name#v}\" ]",
   "replace": "[ -n \"${path_bin}\" ]",
   "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
   "why": "a PATH shellcheck at any other version counts different warnings than the frozen baseline (CI's apt 0.9.0)"
+ },
+ {
+  "id": "lint-tools.bootstrap-hadolint-at-pin",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "  [ \"${tool}\" != actionlint ] || at_pin=0",
+  "replace": "  [ \"${tool}\" = shellcheck ] || at_pin=0",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "an image's older hadolint reads the PowerShell of the Windows Dockerfiles as sh, whatever shell they name"
  },
  {
   "id": "lint-tools.bootstrap-version-required",

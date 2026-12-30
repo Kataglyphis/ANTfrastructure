@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # The one probe Dockerfile (Invoke-DiagnosticProbe.ps1 -ProbeScript); whole-dir mounts are fine only because PROBE_NONCE busts the layer.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe

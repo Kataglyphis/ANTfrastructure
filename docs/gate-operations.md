@@ -626,8 +626,8 @@ is the only one with no budget to seed.
 cache paths and verified installation for ShellCheck, actionlint and hadolint.
 The cache is `${XDG_CACHE_HOME:-~/.cache}/kataglyphis/lint-tools`, never TMPDIR, where a fetch would count as a
 test suite's leftover (`<TOOL>_CACHE_DIR` overrides it).
-ShellCheck accepts a PATH binary only at its pin. The other two keep their existing
-PATH preference. Archive members and release tag prefixes remain tool-specific.
+ShellCheck and hadolint accept a PATH binary only at their pins, because their findings move with the
+version, and an image can lag behind its pin. actionlint takes any copy on PATH. Archive members and release tag prefixes remain tool-specific.
 `test-lint-tool-release.sh` exercises the platform table, cache reuse, PATH policies,
 missing checksum refusal and failed downloads with stubs. It does not download or
 validate upstream artifacts. The workflow and lint-tool suites still exercise the

@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # Media fan-in: the three branch trees, the env layout, then GStreamer and the bundle gates in `built`.
 
 ARG BASE_IMAGE=local/kataglyphis:windows-toolchain

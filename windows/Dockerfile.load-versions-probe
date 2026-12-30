@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # Proves Import-Versions.ps1 bakes a process-env override to Machine; run via Invoke-DiagnosticProbe.ps1 -Dockerfile.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe

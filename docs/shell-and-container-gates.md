@@ -9,26 +9,19 @@ Part of [Code quality tooling](code-quality-tooling.md). The sections below move
 
 ## Dockerfile lint: hadolint rule selection (`dockerfile-lint`)
 
-Windows Dockerfiles are PowerShell (`# escape=`` + SHELL ["pwsh",...]), but
-hadolint's embedded shellcheck still parses RUN bodies as sh wherever it
-cannot see the inherited SHELL. That happens, for example, in stages whose base
-is an ARG image (`FROM ${MEDIA_CORE_FFMPEG_IMAGE} AS ...`), where the SHELL set
-back in `common` is invisible to a static linter. PowerShell that happens to
-parse as sh slips through. PowerShell that does not (`...; & 'C:\x.ps1'` in
-`windows/Dockerfile.media-builder`) raises a shellcheck PARSE error. That error
-has error severity, so it fails the gate on a pure false positive.
+hadolint checks each `RUN` with ShellCheck unless it knows that the shell is no Bourne shell. A Windows
+Dockerfile runs PowerShell, but most inherit that `SHELL` from an ARG base image, which a static
+linter cannot see. ShellCheck then fails to parse the PowerShell, and the gate goes red on a false finding.
 
-Suppress the "shellcheck could not parse this at all" family, and only for
-windows/*: those diagnostics can never be true for a PowerShell RUN. The Linux
-Dockerfiles keep the full rule set — a real sh parse error there must still
-fail. Style/semantic shellcheck rules stay on everywhere.
+So every `windows/Dockerfile*` names its shell in the header:
 
-The list is the whole parse-error family on purpose, not the codes observed so
-far. The first version of this fix listed only the ones that had actually
-fired (SC1070 on Dockerfile.media-builder). The very next Windows Dockerfile
-added to the repo tripped SC1088 instead and broke main again. Which parse
-error PowerShell happens to provoke is arbitrary — enumerating them one
-outage at a time is not a policy.
+```dockerfile
+# hadolint shell=pwsh
+```
+
+No rule is waived for Windows files, and the Linux Dockerfiles keep the full rule set. A new Windows
+Dockerfile without the line fails `test-lint-dockerfiles-staged.sh`. The gate does not check the
+PowerShell itself; [the PowerShell gates](code-quality-tooling.md#windows-powershell-complexity) read only scripts.
 
 ### ENV instruction ordering (`dockerfile-lint`)
 
