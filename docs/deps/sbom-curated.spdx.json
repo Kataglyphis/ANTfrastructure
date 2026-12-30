@@ -1457,6 +1457,45 @@
       "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes | Corresponding source required. Upstream: https://github.com/BlankSpruce/gersemi at locked in quality/gersemi/uv.lock"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-ShellCheck-37aa9304",
+      "name": "ShellCheck",
+      "versionInfo": "v0.12.0",
+      "downloadLocation": "https://github.com/koalaman/shellcheck",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-or-later",
+      "licenseConcluded": "GPL-3.0-or-later",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/koalaman/shellcheck at v0.12.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-hadolint-amd64-arm64-09921d37",
+      "name": "hadolint (amd64, arm64)",
+      "versionInfo": "v2.17.0",
+      "downloadLocation": "https://github.com/hadolint/hadolint",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "GPL-3.0-only",
+      "licenseConcluded": "GPL-3.0-only",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/hadolint/hadolint at v2.17.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-gitleaks-amd64-arm64-b4bd5dc3",
+      "name": "gitleaks (amd64, arm64)",
+      "versionInfo": "8.30.1",
+      "downloadLocation": "https://github.com/gitleaks/gitleaks",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
+      "licenseComments": "Obligations: keep-notice, include-text"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-OrchestrANT-945e3a1a",
       "name": "OrchestrANT",
       "versionInfo": "develop",
@@ -3526,6 +3565,21 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-gersemi-925f353b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-ShellCheck-37aa9304"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-hadolint-amd64-arm64-09921d37"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-gitleaks-amd64-arm64-b4bd5dc3"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

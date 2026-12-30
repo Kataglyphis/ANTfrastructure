@@ -1,7 +1,7 @@
 # Third-Party Software & Licenses
 
-The published images bundle open-source and proprietary components. This page
-lists the major ones with their versions and licenses.
+The major open-source and proprietary components of the published images, with
+their versions and licenses.
 
 The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
 `SPDX-License-Identifier: MIT` header on every source file and the
@@ -15,20 +15,19 @@ checking the original notice hash.
 
 ## GCC runtime original texts
 
-Every native, cross and Canadian-cross invocation of `build-gcc.sh` preserves
+Every native, cross and Canadian-cross run of `build-gcc.sh` keeps
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
-The selected sources must be nonempty regular files matching the same
-members of its source archive. A missing, rewritten or linked input,
-an invalid output path or a failed step aborts before cleanup can report success. Existing ordinary notice files may be
-refreshed; linked destinations and linked output files refuse.
+The sources must be nonempty regular files matching their members of the source
+archive. A missing, rewritten or linked input, an invalid output path or a failed step
+aborts before cleanup. Ordinary notice files may be refreshed; linked destinations and
+output files refuse.
 
 `source.sha512` names the original tarball and its measured SHA512. `source.url` is its
 release URL. They replace neither the builder's checksum nor its optional signature
 check. The source archive does not ship; keep corresponding sources separately.
 
-This stages two texts only. Consumers
-carry the texts into their packages and verify the finished payloads.
+Consumers carry the two texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
@@ -82,10 +81,10 @@ The output retains exact input bytes under component directories and writes
 GStreamer producer and policy, and shared `01-core/source_originals.py` in their
 hub layout.
 
-This does not authenticate producer records, associate selected binaries
-with source, preserve complete corresponding sources or collect all native and
-Cargo dependencies. The consumer selects components for its actual payload and
-checks every selected original in its finished artifact. Use the exact-byte
+This does not authenticate producer records, tie binaries to source, preserve
+complete corresponding sources or collect all native and Cargo dependencies. The
+consumer selects components for its payload and checks each original in its
+finished artifact. Use the exact-byte
 verifier for raw originals; the text licence verifier normalizes.
 `verify-image-source-originals.py` validates that staged record, every selected
 file's hash/size and the exact staged tree, then compares the selected raw bytes
@@ -144,8 +143,7 @@ requires, or the gate fails.
 
 ### If it is copyleft, it also needs a source pointer
 
-GPL, LGPL, MPL and AGPL require the corresponding source to accompany the
-binary:
+GPL, LGPL, MPL and AGPL require the corresponding source beside the binary:
 
 ```json5
 "source": {
@@ -177,8 +175,7 @@ stating that a redistributed component was changed:
 ### What the gate checks
 
 `preflight.sh` slugs `version-snapshot` and `sbom` run in CI (`linux-x64.yml`;
-`sbom.yml` re-checks the curated SBOM weekly) and in `make preflight`. The
-pre-commit hook runs neither. Together they fail when:
+`sbom.yml` weekly) and in `make preflight`, not in the pre-commit hook. They fail when:
 
 - an entry has no `spdx`;
 - an `spdx` id has no obligation mapping;
@@ -187,7 +184,7 @@ pre-commit hook runs neither. Together they fail when:
 - the webserver Dockerfile stops overlaying the generated page onto the path the
   site actually requests.
 
-Run them yourself before committing:
+Run them before committing:
 
 ```bash
 PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
@@ -226,16 +223,16 @@ may repeat. A missing, ambiguous or unsafe path fails, and so does an external c
 
 Both hand the texts to `linux/scripts/verify_package_license.py`.
 It accepts directories, tar archives, ZIP/MSIX/APK and wheel files,
-and Debian packages (`dpkg-deb`); MSI and AppImage require `7z`. Flatpak packages
+and Debian packages (`dpkg-deb`). MSI and AppImage require `7z`. Flatpak packages
 are read using `flatpak` and `ostree` in a disposable local repository, without
 installation. An NSIS setup (`.exe`) is read with `7z -tNsis`. Its paths are
 relative to `$INSTDIR`. `$PLUGINSDIR` and other `$` entries never match. A path held twice, in any
 case, fails. Only the selected files are extracted, and exactly those must come back.
-MSI paths are cabinet file identifiers, not installed paths;
-for multiple embedded cabinets the Python verifier requires `cabinet.cab::file-id`.
+MSI paths are cabinet file identifiers, not installed paths.
+For multiple embedded cabinets the Python verifier requires `cabinet.cab::file-id`.
 Repeated rules extract all selected files in each cabinet together into temporary
 storage. Selected members must be unique, safe MSI file identifiers no larger
-than 16 MiB; ambiguous or aliased entries fail.
+than 16 MiB. Ambiguous or aliased entries fail.
 Gzip-compressed notice members such
 as Flutter `NOTICES.Z` are checked after decompression.
 This checks only the rules supplied:
@@ -291,7 +288,7 @@ to match exactly one wheel's DLL before copying its original `LICENSE` and
 `WindowsPythonWheel.Common.psm1` and their companions. Missing or ambiguous
 matches and missing, empty or duplicate texts fail. Optional `-ProviderDll` and
 `-DirectMlDll` arguments also match the selected provider and DirectML bytes
-against that same wheel; other shipped dependencies need separate proof.
+against that same wheel. Other shipped dependencies need separate proof.
 The shared Windows Python app packager applies the same check when its runtime
 contains ONNX Runtime. It compares the installed texts to the matched wheel and
 checks their real runtime paths in ZIP, MSI and MSIX. Apps without that runtime
@@ -313,15 +310,14 @@ root and target and includes normal and build edges; pass the build's own
 feature flags. Every selected name and version must resolve to
 one metadata source. The manifest records both the selected IDs and the
 conservative metadata graph, feature flags, Cargo version, compiler host,
-package sources and file hashes. Resolve the graph on each relevant build host;
-cross-target selection on another host does not establish the native host graph.
+package sources and file hashes. Resolve the graph on each relevant build host.
+Cross-target selection on another host does not establish the native host graph.
 The optional `--metadata` input is for test fixtures or analysis and cannot be
 used with tree selection or feature flags. Neither the Cargo graph
 nor this collector proves what was actually linked, covers native dependencies,
 or resolves corresponding-source obligations.
 
-Two optional graph gates fail before anything is staged; without them the stager
-behaves as before. `--forbid-package PATTERN`, repeatable, is a case-sensitive glob
+Two optional graph gates fail before anything is staged. `--forbid-package PATTERN`, repeatable, is a case-sensitive glob
 (`wgpu*`) over the selected graph's package names, and each match fails with its
 shortest path from the root over the scope's edges
 (`app@1.0.0 -> crate@1.2.0 -> wgpu@0.20.0`). `--max-runtime-packages N` counts what
@@ -647,6 +643,9 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
+| ShellCheck | v0.12.0 | [github.com/koalaman/shellcheck](https://github.com/koalaman/shellcheck) | GPLv3+ |
+| hadolint (amd64, arm64) | v2.17.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
+| gitleaks (amd64, arm64) | 8.30.1 | [github.com/gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | MIT |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
 | auditwheel (`/opt/venv`) | 6.8.2 | [github.com/pypa/auditwheel](https://github.com/pypa/auditwheel) | MIT |
@@ -1051,6 +1050,18 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://github.com/BlankSpruce/gersemi>
 - **Revision:** locked in quality/gersemi/uv.lock
 
+### ShellCheck — Linux Images
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/koalaman/shellcheck>
+- **Revision:** v0.12.0
+
+### hadolint (amd64, arm64) — Linux Images
+
+- **Licence:** GPL-3.0-only
+- **Source:** <https://github.com/hadolint/hadolint>
+- **Revision:** v2.17.0
+
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 
 - **Licence:** GPL-3.0-or-later
@@ -1260,12 +1271,12 @@ instead of shipping it avoids that question.
 - **The gate** (`Assert-PackageMsvcRuntimeNotice`, `WindowsMsvcRuntimeNotice.Common.psm1`) fails a
   finished package that carries the runtime without a `Redist.txt` byte-equal to the staged one. It
   reads the package's members, so it needs no staging step.
-  `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate does not judge the terms. It does
-  not check a setup's licence page either.
+  `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate judges neither the terms
+  nor a setup's licence page.
 
 ### GPL parts beside the MSVC runtime (inventory)
 
-What the consumers' latest Windows releases ship next to the MSVC runtime. Every `.dll`, `.exe` and
+What these Windows releases ship next to the MSVC runtime. Every `.dll`, `.exe` and
 `.pyd` of each release ZIP was read. This is an inventory, not a legal judgement.
 
 | Release | GPL binaries beside the MSVC runtime | GPL texts and sources it carries |
@@ -1287,7 +1298,7 @@ An NSIS setup carries the decompressor stub of the compressor it was built with.
 CPL-1.0 code, and shipping it needs a source-availability notice that no package carries yet. So
 `kataglyphis_cpack_common` sets `CPACK_NSIS_COMPRESSOR` to `zlib`, whose stub is zlib-licensed.
 CPack's own default is `lzma`. The setups AccelerANTgine v0.0.3 and BeschleunigerBallett v1.6.0
-shipped with it: 7-Zip lists them as `Method = LZMA:23`. Their next releases replace them.
+shipped with it: 7-Zip lists them as `Method = LZMA:23`.
 `test-cmake-package-license.sh` checks the configured compressor; it does not open a built setup.
 
 ## Notes
@@ -1308,8 +1319,6 @@ shipped with it: 7-Zip lists them as `Method = LZMA:23`. Their next releases rep
   (`:winamd64` is CPU; the 2026-10-17 `:winamd64-nvidia` was built without a zip and carries none).
 - "git master" versions are built from the latest development branch at the
   time the image was built.  For exact commit SHAs, inspect the build logs.
-- Version numbers marked with <!-- generated:... --> are automatically kept
-  in sync with `linux/scripts/01-core/versions.env` by `sync_versions.py`.
 
 ## Source-original notice invariants
 
