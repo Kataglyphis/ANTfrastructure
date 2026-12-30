@@ -32,8 +32,8 @@ function Invoke-PartsRun {
     param([string]$Root, [hashtable]$Options = @{}, [int]$WslCode = 0, [double]$FreeGb = 100, $Part = $null)
     . "$Root/windows/scripts/host/Free-BuildDiskSpace.ps1" @Options
     function Get-SystemFreeGb { $FreeGb }
-    function wsl-standin { Add-Content -LiteralPath "$Root/calls" -Value "wsl $($args[2..($args.Count - 1)] -join ' ')"; 'linux done'; & (Get-Process -Id $PID).Path -NoProfile -Command "exit $WslCode" }
-    if (-not $Part) { $Part = [pscustomobject]@{ Wslc = $true; Stevedore = $true; Wsl = 'wsl-standin'; Gaps = @([pscustomobject]@{ Missing = 'a part'; Fix = 'a command' }) } }
+    function Invoke-WslStandIn { Add-Content -LiteralPath "$Root/calls" -Value "wsl $($args[2..($args.Count - 1)] -join ' ')"; 'linux done'; & (Get-Process -Id $PID).Path -NoProfile -Command "exit $WslCode" }
+    if (-not $Part) { $Part = [pscustomobject]@{ Wslc = $true; Stevedore = $true; Wsl = 'Invoke-WslStandIn'; Gaps = @([pscustomobject]@{ Missing = 'a part'; Fix = 'a command' }) } }
     $code = -1
     $text = & { $script:partsCode = Invoke-HostReclaim -Part $(if (-not $FilesOnly) { $Part }) } 6>&1 | Out-String -Width 400
     $code = $script:partsCode

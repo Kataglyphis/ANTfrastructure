@@ -142,7 +142,8 @@ function Get-HubLogsFolder {
     foreach ($repo in Get-ChildItem -LiteralPath $FamilyFolder -Directory -Force) {
         $logs = Join-Path $repo.FullName 'logs'
         if (-not (Test-Path -LiteralPath (Join-Path $repo.FullName '.git')) -or -not (Test-Path -LiteralPath $logs -PathType Container)) { continue }
-        if ("$(& git -C $repo.FullName remote get-url origin 2>$null)" -notmatch '[/:]Kataglyphis/ANTfrastructure(\.git)?$') { continue }
+        $origin = "$(& git -C $repo.FullName remote get-url origin 2>$null)"
+        if ($origin -notmatch '[/:]Kataglyphis/ANTfrastructure(\.git)?$') { continue }
         & git -C $repo.FullName check-ignore -q logs 2>$null
         if ($LASTEXITCODE -eq 0 -and -not (Get-ReclaimDiskRefusal -Path $logs)) { $logs }
     }
