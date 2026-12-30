@@ -7,7 +7,7 @@
   },
   "overrides": {
     "renovate": {
-      "minimatch": "11.0.19"
+      "minimatch": "11.0.25"
     },
     "cacache": {
       "glob": "14.0.9"
