@@ -166,7 +166,7 @@ its own license terms.
 | Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) | 1.100.0.0 | [github.com/esp-rs/rust-build](https://github.com/esp-rs/rust-build) | Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception |
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
-| cargo-expand | 1.0.131 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| cargo-expand | 1.0.132 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
 | wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
@@ -179,7 +179,7 @@ its own license terms.
 | --- | --- | --- | --- |
 | gersemi | locked in quality/gersemi/uv.lock | [github.com/BlankSpruce/gersemi](https://github.com/BlankSpruce/gersemi) | MPL 2.0 |
 | ShellCheck | v0.12.0 | [github.com/koalaman/shellcheck](https://github.com/koalaman/shellcheck) | GPLv3+ |
-| hadolint (amd64, arm64) | v2.17.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
+| hadolint (amd64, arm64) | v2.19.0 | [github.com/hadolint/hadolint](https://github.com/hadolint/hadolint) | GPLv3 |
 | gitleaks (amd64, arm64) | 8.30.1 | [github.com/gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | MIT |
 | OrchestrANT | develop | [github.com/Kataglyphis/OrchestrANT](https://github.com/Kataglyphis/OrchestrANT) | MIT |
 | NumPy | 2.5.5 | [numpy.org](https://numpy.org/) | BSD 3-Clause |
@@ -289,8 +289,8 @@ its own license terms.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13722 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
-| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13722 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
+| llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip) | 13815 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so LICENSE is fetched at the pinned tag (sha256-pinned) and ships in C:\runtime\opt\llama.cpp-hip\licenses\llama.cpp |
+| llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools) | 13815 | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT; the zip carries no llama.cpp licence text, so the same tag's LICENSE (sha256-pinned) ships in C:\runtime\opt\llama.cpp-vulkan\licenses\llama.cpp |
 | LLVM OpenMP runtime (libomp.dll, bundled in both llama.cpp zips: CPU and Vulkan) | as bundled in the pinned llama.cpp zips (sha256-pinned; the two copies are byte-identical) | [github.com/llvm/llvm-project/tree/main/openmp](https://github.com/llvm/llvm-project/tree/main/openmp) | Apache 2.0 with LLVM Exceptions (older code also under the legacy NCSA/MIT terms); LICENSE-LLVM-OpenMP ships beside each copy, in C:\runtime\opt\llama.cpp-hip and C:\runtime\opt\llama.cpp-vulkan |
 
 ### MIGraphX + ORT plugin EP (rocm variant only)
@@ -595,7 +595,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** GPL-3.0-only
 - **Source:** <https://github.com/hadolint/hadolint>
-- **Revision:** v2.17.0
+- **Revision:** v2.19.0
 
 ### patchelf (`/opt/venv`, auditwheel's dependency) — Linux Images
 

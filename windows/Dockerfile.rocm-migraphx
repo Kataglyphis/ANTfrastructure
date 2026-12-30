@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # rocm lane only; see docs/windows-rocm.md § MIGraphX and the ORT plugin EP (rocm lane, spike).
 
 ARG BASE_IMAGE=docker.io/local/kataglyphis:bk-windows-media-rocm

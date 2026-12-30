@@ -80,6 +80,9 @@ def text(template: str, known: dict[str, str]) -> str:
     return re.sub(r"\$\{\{ (.*?) \}\}", lambda match: evaluate(match[1], known), template)
 
 
+UNTESTED = "fromJSON(needs.select.outputs.untested)"
+
+
 class ReleaseWorkflowTest(unittest.TestCase):
     """One run builds two candidates; every file must name them alike."""
 
@@ -100,7 +103,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         """What GitHub knows when a promotion job starts."""
         row = packages.load(self.repository.root).packages[variant].row()
         known = {f"matrix.{key}": value for key, value in row.items()}
-        known |= {"github.run_attempt": "2", "github.run_id": RUN_ID, "needs.select.outputs.suffix": "", "needs.select.outputs.untested": "false", "runner.temp": "/temp"}
+        known |= {"github.run_attempt": "2", "github.run_id": RUN_ID, "needs.select.outputs.suffix": "", f"contains({UNTESTED}, matrix.variant)": "false", "runner.temp": "/temp"}
         return known | {"env.CANDIDATE": text(self.promote.job["env"]["CANDIDATE"], known)}
 
     def shell(self, script: str, env: dict[str, str]) -> tuple[int, dict[str, str], str]:
@@ -243,16 +246,22 @@ class ReleaseWorkflowTest(unittest.TestCase):
         tools = self.repository.root / "antfrastructure-tools/linux/scripts"
         shutil.copytree(ROOT / "linux/scripts/02-toolchain/rust", tools / "02-toolchain/rust")
         shutil.copytree(ROOT / "linux/scripts/01-core", tools / "01-core")
-        for named, untested in (("", "false"), ("2.5.0", "false"), ("2.5", "false"), ("2.5.1", "true")):
-            code, written, said = self.shell(script, {"UNTESTED_VERSION": named, "VERSION_FILE": "pubspec.yaml"})
-            self.assertEqual((code, written), (0, {"untested": untested}), f"{named}: {said}")
-            self.assertEqual("::warning::" in said, untested == "true", named)
-        self.assertEqual(self.shell(script, {"UNTESTED_VERSION": "2.5.1", "VERSION_FILE": "gone.yaml"})[1], {})
+        given = {"UNTESTED_PACKAGES": "shipped", "VERSION_FILE": "pubspec.yaml"}
+        shipped = [row.variant.name for row in packages.load(self.repository.root).select("shipped")]
+        for named, untested in (("", []), ("2.5.0", []), ("2.5", []), ("2.5.1", shipped)):
+            code, written, said = self.shell(script, {**given, "UNTESTED_VERSION": named})
+            self.assertEqual((code, json.loads(written["untested"])), (0, untested), f"{named}: {said}")
+            self.assertEqual("::warning::" in said, bool(untested), named)
+        self.assertEqual(self.shell(script, {**given, "UNTESTED_VERSION": "2.5.1", "VERSION_FILE": "gone.yaml"})[1], {})
+        given["UNTESTED_VERSION"] = "2.5.1"
+        _, written, _ = self.shell(script, {**given, "UNTESTED_PACKAGES": LINUX})
+        self.assertEqual(json.loads(written["untested"]), [LINUX], "the others still need their receipts")
+        self.assertEqual(self.shell(script, {**given, "UNTESTED_PACKAGES": "nvidea"})[:2], (1, {}), "a typing error excuses nothing")
         skipped = [name for name, step in self.promote.steps.items() if "if" in step]
         self.assertEqual(
             skipped, ["List the filed hand receipts", "Pick the newest receipt that the repository's owner filed", "Download the hand receipt"]
         )
-        self.assertEqual({self.promote.steps[name]["if"] for name in skipped}, {"needs.select.outputs.untested != 'true'"})
+        self.assertEqual({self.promote.steps[name]["if"] for name in skipped}, {f"${{{{ !contains({UNTESTED}, matrix.variant) }}}}"})
 
     def test_the_promotion_opens_one_raw_archive_only(self) -> None:
         script = self.promote.script("Name the raw archive")

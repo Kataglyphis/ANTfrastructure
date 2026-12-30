@@ -1,4 +1,5 @@
 # escape=`
+# hadolint shell=pwsh
 # Cache-mount twin of Dockerfile.probe: the IREE build tree's mount, for the probes of writes there (PROBE_SCRIPT).
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe

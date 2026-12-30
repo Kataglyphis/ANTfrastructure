@@ -160,23 +160,9 @@ hadolint_ensure() {
 hadolint_ensure
 printf '== hadolint (%s) on %d Dockerfile(s) ==\n' "$("${HADOLINT_BIN}" --version)" "${#DOCKERFILES[@]}"
 
-# Which hadolint rules are waived and why:
-# docs/code-quality-tooling.md
-HADOLINT_WINDOWS_IGNORES=(
-  SC1009 SC1035 SC1046 SC1047 SC1056 SC1064 SC1066
-  SC1070 SC1071 SC1072 SC1073 SC1078 SC1079 SC1083
-  SC1088 SC1089 SC1099
-)
-
+# Which hadolint rules are waived and why: docs/shell-and-container-gates.md
 for df in "${DOCKERFILES[@]}"; do
-  hl_args=(--config "${HADOLINT_CONFIG}")
-  # Under a root the paths are absolute, so the prefix arm alone would stop
-  # matching and every Windows Dockerfile would be graded by Linux SC rules.
-  case "${df}" in
-    windows/*|*/windows/*)
-      for rule in "${HADOLINT_WINDOWS_IGNORES[@]}"; do hl_args+=(--ignore "${rule}"); done ;;
-  esac
-  if "${HADOLINT_BIN}" "${hl_args[@]}" "${df}"; then
+  if "${HADOLINT_BIN}" --config "${HADOLINT_CONFIG}" "${df}"; then
     printf '  ok: %s\n' "${df}"
   else
     printf '  FAIL: %s\n' "${df}" >&2

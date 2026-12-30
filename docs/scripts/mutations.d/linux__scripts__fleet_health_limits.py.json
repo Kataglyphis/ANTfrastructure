@@ -1,0 +1,34 @@
+[
+ {
+  "id": "fleet-health.a-cancelled-job-counts",
+  "target": "linux/scripts/fleet_health_limits.py",
+  "find": "                if job[\"conclusion\"] != \"skipped\" and",
+  "replace": "                if job[\"conclusion\"] == \"success\" and",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "GitHub ends a job at its limit as cancelled, so a list of green jobs would miss the very job that hit it"
+ },
+ {
+  "id": "fleet-health.a-matrix-limit-is-not-guessed",
+  "target": "linux/scripts/fleet_health_limits.py",
+  "find": "    if \"matrix.\" in text:\n        return []\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the fallback of `matrix.timeout || 60` is not the limit of a job whose matrix names 300"
+ },
+ {
+  "id": "fleet-health.a-changed-limit-is-not-graded",
+  "target": "linux/scripts/fleet_health_limits.py",
+  "find": " or used > found[1][-1] + GRACE:",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a run from before a limit was lowered would read as a job far past it"
+ },
+ {
+  "id": "fleet-health.a-job-without-a-runner-only-waited",
+  "target": "linux/scripts/fleet_health_limits.py",
+  "find": " and job.get(\"runner_id\") and",
+  "replace": " and",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a job cancelled in the queue shows its waiting time as its duration: three false finds on the first real run"
+ }
+]

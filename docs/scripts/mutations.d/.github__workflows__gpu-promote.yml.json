@@ -8,6 +8,14 @@
   "why": "an exception for one version would let every later release ship unchecked"
  },
  {
+  "id": "packaging.gpu-promote-untested-packages",
+  "target": ".github/workflows/gpu-promote.yml",
+  "find": "gpu_packages.py variants \"${UNTESTED_PACKAGES}\"",
+  "replace": "gpu_packages.py variants shipped",
+  "test": "python3 shared/python/tests/test_gpu_release_workflows.py ReleaseWorkflowTest.test_only_the_named_version_ships_without_a_check_on_a_card",
+  "why": "an exception for the NVIDIA packages would let the AMD ones ship unchecked too"
+ },
+ {
   "id": "packaging.gpu-promote-attempt",
   "target": ".github/workflows/gpu-promote.yml",
   "find": "${{ matrix.candidate }}-attempt-${{ github.run_attempt }}",

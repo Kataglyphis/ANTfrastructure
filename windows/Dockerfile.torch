@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # The app env as its own stage (media -> torch -> final), so an APP_REF bump never rebuilds the compile chain.
 
 ARG BASE_IMAGE=local/kataglyphis:windows-media

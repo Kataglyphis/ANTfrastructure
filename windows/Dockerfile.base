@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # Cached toolchain base: non-AI build tooling only, so CUDA/ONNX/OpenCV live in derived layers.
 
 ARG WINDOWS_LTSC=2025
@@ -56,8 +57,8 @@ ARG WIX_VERSION=7.0.1
 ARG WIX_UI_EXT_VERSION=7.0.1
 ARG FLUTTER_VERSION=3.50.4
 # The tools scoop-pins.json names, each with the SHA256 of every file scoop downloads for it.
-ARG SEVENZIP_WINDOWS_VERSION=26.06
-ARG SEVENZIP_WINDOWS_MSI_SHA256=6dc822569e777d9a3ecd5ffcbc22b55600af87e6c5d9810a64e8566cf5a4af9f
+ARG SEVENZIP_WINDOWS_VERSION=26.07
+ARG SEVENZIP_WINDOWS_MSI_SHA256=0b3eed0aafd44d1a22052d84f487ab563fc05ba46260c3181436f2b9f4c3b82b
 ARG INNOUNP_WINDOWS_VERSION=2.72.0
 ARG INNOUNP_WINDOWS_ZIP_SHA256=d987918fa192bd05c775492be3f49b73cba526d74102c6bf7d81839c6ca445fa
 ARG NANO_WINDOWS_VERSION=7.2-22.1

@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # The three media branches; RUNs bind-mount their script closure per file, so never COPY a build script here.
 
 ARG BASE_IMAGE=local/kataglyphis:windows-toolchain

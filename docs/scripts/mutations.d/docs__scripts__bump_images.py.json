@@ -158,5 +158,13 @@
   "replace": "f\"wasm-bindgen-{v}-riscv64gc-unknown-linux-musl.tar.gz\"",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "upstream publishes the riscv64 archive for glibc only, so the bump would find no asset and keep the old hash"
+ },
+ {
+  "id": "lib.bump-libvpl-year-tags",
+  "target": "docs/scripts/bump_images.py",
+  "find": ", pattern=r\"^v\\d\\.\\d+\\.\\d+$\").lstrip(\"v\")",
+  "replace": ").lstrip(\"v\")",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "v2023.4.0 is older than v2.18.0, so the sweep would move libvpl back by three years."
  }
 ]

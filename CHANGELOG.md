@@ -37,6 +37,25 @@
 - `AGENTS.md` lets agents remove finished containers themselves. On a host that has the daily task, run
   `Install-DiskSpaceTask.ps1` once more: a module in its copy changed.
 
+## 2026-12-30 — A release can leave out one vendor's check on a card
+
+- `gpu-promote.yml` takes `untested-packages`, such as `nvidia`, beside `untested-version`. Only these packages of that version
+  ship without a hand receipt; the others still need theirs ([how](docs/gpu-hand-receipts.md#promote-the-packages)). Before, the
+  exception covered all packages. A name that fits no package stops the run.
+
+## 2026-12-30 — The push hook reads only its own list of failed suites
+
+- A failed suite can quote a test run of its own in its log. The hook took that run's suites for its own and stopped the push
+  on a stray quote. It now reads the last line, which is the run's own.
+
+## 2026-12-30 — The weekly fleet health names jobs close to their time limit
+
+- New metric `ci.tight_jobs`: the jobs that took 85 % of their `timeout-minutes` or more in one of the last three develop
+  runs ([how](docs/fleet-health.md#tight-jobs)). A new one is a regression and opens the issue.
+- A regressed set now says what is new in it, in the run and in the issue. Before, only the count changed.
+- First finds: OxidANT's Windows x64 build and its Linux build for arm64 reached their limits, and OmniAccelerANT's web build
+  took 55 of 60 minutes.
+
 ## 2026-12-30 — The daily disk-space task registers in a fresh process
 
 - `Install-DiskSpaceTask.ps1` copied its files and then failed, because `WindowsHostMaintenance.DiskTask.psm1` did not import the
@@ -48,6 +67,20 @@
   ([docs](docs/gate-operations.md#proving-a-gate-can-go-red)). Ruff's EXE001 and EXE002 pass under WSL and on Windows, so
   only the strict lane on GitHub had named such a file.
 - The five files it named in DocumANTation, AssetANT and jotrockenmitlocken are repaired; CON386 has the rest, in the hub.
+
+## 2026-12-30 — hadolint, 7-Zip and llama.cpp move, and LLVM takes a patch
+
+- `HADOLINT_VERSION` v2.17.0 -> v2.19.0. It reports every ShellCheck finding of a `RUN`, so it misread the Windows files.
+  Each now has `# hadolint shell=pwsh`, and the list of 17 rules waived for them is gone. The gate takes a hadolint on
+  `PATH` only at the pin, as it does ShellCheck: the images' 2.15.1 ignores that line
+  ([docs](docs/shell-and-container-gates.md#dockerfile-lint-hadolint-rule-selection-dockerfile-lint)).
+- `SEVENZIP_WINDOWS_VERSION` 26.06 -> 26.07. `LLAMA_CPP_HIP_BUILD` 13722 -> 13815 for the Windows rocm image; not built yet.
+- `PY_CMAKE_VERSION` and `CMAKE_VERSION_RISCV64` 4.5.1 -> 4.5.2, `CARGO_EXPAND_VERSION` 1.0.131 -> 1.0.132.
+- `WEBDAVCLIENT_REF` moves to the head of its `develop`; only docs and packaging differ.
+- `bump_versions.py` no longer offers libvpl v2023.4.0, which is older than the pinned 2.18.0.
+- LLVM merged #257028, so patch 163 waits only for a release.
+- Kept: `SQLITE3_WASM_VERSION`, which the apps lock; `PYTORCH_CUDA_INDEX` and `FLET_VERSION`, which move with OrchestrANT;
+  and NumPy 2.5.5, since 2.6.0 is a new minor release that no image has built against.
 
 ## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
 

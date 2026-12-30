@@ -683,6 +683,9 @@ t_assert_contains "${_out}" "older ('$(printf 'a%.0s' {1..40})', {'LIBVPX_MESON_
   "a wrap naming an older port than the pin keeps the commit"
 t_assert_contains "${_out}" "raised GStreamer 1.30.0's vpx.wrap moved libvpx to https://gitlab.example/libvpx.git" "a wrap naming another repository refuses"
 
+t_case "libvpl's year-numbered tags never pass for the newest release (offline)"
+t_assert_eq "('2.18.0', {})" "$(_bv_tags_offline '["v2023.4.0", "v2021.1-Gold", "v2.9.9", "v2.18.0"]' <<<'print(bv.spec_libvpl("2.18.0"))')" "the newest release, not the largest number"
+
 t_case "the ORT source commits follow ONNXRUNTIME_VERSION and GENAI_VERSION, and the Dawn tag follows deps.txt, in the same call (offline, CON305)"
 _out="$(_bv_offline <<'PY'
 pins = {"ONNXRUNTIME_VERSION": "v1.31.2", "ONNXRUNTIME_GENAI_VERSION": "v0.19.1"}

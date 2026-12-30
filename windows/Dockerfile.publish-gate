@@ -1,6 +1,7 @@
 # escape=`
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
+# hadolint shell=pwsh
 # See docs/windows-build-resources.md § What the published image carries.
 
 ARG BASE_IMAGE=local/kataglyphis:winamd64

@@ -1368,7 +1368,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-cargo-expand-4c0de437",
       "name": "cargo-expand",
-      "versionInfo": "1.0.131",
+      "versionInfo": "1.0.132",
       "downloadLocation": "https://github.com/dtolnay/cargo-expand",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1472,7 +1472,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-hadolint-amd64-arm64-09921d37",
       "name": "hadolint (amd64, arm64)",
-      "versionInfo": "v2.17.0",
+      "versionInfo": "v2.19.0",
       "downloadLocation": "https://github.com/hadolint/hadolint",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1480,7 +1480,7 @@
       "licenseConcluded": "GPL-3.0-only",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Runtime (Dockerfile.torch)",
-      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/hadolint/hadolint at v2.17.0"
+      "licenseComments": "Obligations: keep-notice, include-text, offer-source, state-changes, same-licence | Corresponding source required. Upstream: https://github.com/hadolint/hadolint at v2.19.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-gitleaks-amd64-arm64-b4bd5dc3",
@@ -2304,7 +2304,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-HIP-ggml-hip.dll-built-from-the-pinn-eeb95eb7",
       "name": "llama.cpp HIP (ggml-hip.dll built from the pinned tag's source against TheRock, linking the image's HIP runtime; llama-server.exe and the other tools from the same tag's official Windows CPU zip)",
-      "versionInfo": "13722",
+      "versionInfo": "13815",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -2317,7 +2317,7 @@
     {
       "SPDXID": "SPDXRef-Package-Windows-Image-llama.cpp-official-prebuilt-Windows-Vulkan-rel-968cbee2",
       "name": "llama.cpp (official prebuilt Windows Vulkan release of the same build: ggml-vulkan.dll, llama-server.exe and the other tools)",
-      "versionInfo": "13722",
+      "versionInfo": "13815",
       "downloadLocation": "https://github.com/ggml-org/llama.cpp",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

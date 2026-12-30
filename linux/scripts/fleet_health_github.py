@@ -458,7 +458,9 @@ def previous_record(client: develop_red.Client, dest: str) -> tuple[str | None, 
 def issue_body(record: dict[str, Any], run_url: str) -> str:
     """The fleet-health issue text: every regressed metric of one record."""
     lines = [f"The weekly fleet health ({record['date']}) regressed against {record['baseline']}:", ""]
-    lines += [f"- `{r['repo']}/{r['metric']}`: {r['before']} -> {r['now']}" for r in record["regressed"]]
+    for r in record["regressed"]:
+        lines.append(f"- `{r['repo']}/{r['metric']}`: {r['before']} -> {r['now']}")
+        lines += [f"  - new: `{member}`" for member in r.get("new", [])]
     lines += ["", f"Run: {run_url}" if run_url else "Run: local",
               "", "Closes itself after the next run without a regression; see docs/fleet-health.md."]
     return "\n".join(lines)
