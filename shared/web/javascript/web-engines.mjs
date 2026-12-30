@@ -7,9 +7,10 @@ export const ENGINES = Object.freeze({
   ort: Object.freeze({ format: 'onnx', devices: Object.freeze(['auto', 'gpu', 'cpu', 'npu']) }),
   opencv: Object.freeze({ format: 'onnx', devices: Object.freeze(['cpu']) }),
   litert: Object.freeze({ format: 'tflite', devices: Object.freeze(['gpu', 'cpu', 'npu']) }),
+  iree: Object.freeze({ format: 'vmfb', devices: Object.freeze(['gpu', 'cpu']) }),
 });
 const LITERT_ACCELERATORS = Object.freeze({ gpu: 'webgpu', cpu: 'wasm', npu: 'webnn' });
-const BUILD_PATH = /^(opencv|litert)\/[0-9a-f]{16}\/$/;
+const BUILD_PATH = /^(opencv|litert|iree)\/[0-9a-f]{16}\/$/;
 
 /** A refusal: `code` names it, `provenance` holds what was chosen before it. */
 export class WebEngineError extends Error {
@@ -189,9 +190,13 @@ async function loadLitert(litert, glue, wasm, base, scope) {
   }
 }
 
+function assertAdapter(device, caps) {
+  if (device === 'gpu' && !caps.adapter) throw new WebEngineError('no-webgpu', 'WebGPU is unavailable here');
+}
+
 async function planLitert(device, at) {
   const caps = await probeCapabilities({ scope: at.scope });
-  if (device === 'gpu' && !caps.adapter) throw new WebEngineError('no-webgpu', 'WebGPU is unavailable here');
+  assertAdapter(device, caps);
   const npu = device === 'npu' ? await probeWebnn('npu', { scope: at.scope }) : null;
   if (npu && !npu.ready) throw new WebEngineError('no-webnn', `WebNN is unavailable here: ${npu.note}`);
   const plan = planned('litert', LITERT_ACCELERATORS[device], await stagedManifest('litert', at), 'core', caps);
@@ -224,8 +229,39 @@ async function openLitert(device, model, dims, output, at) {
   };
 }
 
-const PLAN = { ort: planOrt, opencv: planOpencv, litert: planLitert };
-const OPEN = { ort: openOrt, opencv: openOpencv, litert: openLitert };
+// A module is compiled for one target, so provenance.target names the one this browser needs before any download.
+async function planIree(device, at) {
+  const caps = await probeCapabilities({ scope: at.scope });
+  assertAdapter(device, caps);
+  const build = device === 'cpu' && caps.cross_origin_isolated ? 'threads' : 'simd';
+  const plan = planned('iree', device === 'gpu' ? 'webgpu' : 'cpu', await stagedManifest('iree', at), build, caps);
+  plan.provenance.target = device === 'gpu' ? 'webgpu' : build;
+  return plan;
+}
+
+async function openIree(device, model, dims, output, at) {
+  const { entry, provenance } = await planIree(device, at);
+  if (output !== null && !Number.isInteger(output)) throw new WebEngineError('no-output', `a compiled module keeps no output names: ${output} is not its position`);
+  const [runtime, glue, wasm] = await checkedFiles(entry, ['iree-web.mjs', 'iree-web.js', 'iree-web.wasm', 'webgpu_imports.mjs'], at);
+  const iree = await at.importModule(runtime.url);
+  const cores = (at.scope.navigator && at.scope.navigator.hardwareConcurrency) || 2;
+  const threads = provenance.build === 'threads' ? Math.min(8, Math.max(1, Math.ceil(cores / 2))) : 0;
+  const opened = await iree.openIree({ device, threads, module: model, glue: glue.url, options: { wasmBinary: wasm.bytes } });
+  Object.assign(provenance, { verified: true, threads });
+  return {
+    provenance,
+    async run(data) {
+      const results = await opened.run(data, dims);
+      const result = results[output ?? 0];
+      if (!result) throw new WebEngineError('no-output', `the module has ${results.length} outputs, none at ${output}`);
+      return { dims: result.dims, data: result.data };
+    },
+    release: () => opened.close(),
+  };
+}
+
+const PLAN = { ort: planOrt, opencv: planOpencv, litert: planLitert, iree: planIree };
+const OPEN = { ort: openOrt, opencv: openOpencv, litert: openLitert, iree: openIree };
 
 /** What openEngine would run here, as its provenance; nothing but a manifest is fetched, and a device that cannot run is refused. */
 export async function planEngine({ engine = 'ort', device = ENGINES[engine]?.devices[0], ...options }) {

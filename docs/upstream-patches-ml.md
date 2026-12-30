@@ -41,12 +41,19 @@ exists, with the text to send where one is ready. Camera, codec, DeepStream, Mes
 | [160](upstream-patches-ml-evidence.md#160) | google-ai-edge/LiteRT | C API library manually copied and checked after install | `linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_install_and_verify`, `linux/scripts/03-media/build/litert/build-litert.sh::find . -name "libtensorflowlite_c*.so*"` | policy | some LiteRT revisions omit the C API install rule and consumers need the shared library | wont-file; local packaging; the copy runs unconditionally and a missing library only warns, with no current without-copy A/B | n/a: local packaging policy | keep local; make a missing library fatal and run clean install/consumer A/B before narrowing or assigning upstream |
 | [167](upstream-patches-ml-evidence.md#167) | google-ai-edge/LiteRT | LiteRT libraries stripped before installation verification | `linux/scripts/03-media/build/litert/build-litert.sh::strip_media_libs "${LITERT_PREFIX}/lib"` | policy | local packaging limits shipped symbols, but the current call hides strip failure behind \|\| true | wont-file; local packaging/compliance policy; no stripped-library verification A/B exists | n/a: local packaging policy | owner makes strip failure fatal and verifies the stripped libraries before narrowing; keep local meanwhile |
 | [170](upstream-patches-ml-evidence.md#170) | pytorch/cpuinfo | LiteRT's CMake module patches the cpuinfo it fetches: the L2 count takes the size from sysfs, as the fill does | `linux/scripts/patches/litert/003-cpuinfo-l2-count.patch`, `linux/scripts/03-media/build/litert/build-litert.sh::003-cpuinfo-l2-count.patch`, `linux/scripts/03-media/build/litert/android/build-android.sh::003-cpuinfo-l2-count.patch` | required | an arm64 app that opens a LiteRT CPU interpreter can write past cpuinfo's L2 list, or through a null pointer on the x86_64 Android emulator | filed; [pytorch/cpuinfo#457](https://github.com/pytorch/cpuinfo/issues/457) open; the same source change as 141; the step in LiteRT's module is ours | LITERT_VERSION at a release whose cpuinfo contains pytorch/cpuinfo#457 | follow #457, then LiteRT's cpuinfo pin; drop it together with 141 or after it |
-| [86](#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated for GIL and free-threaded wheels | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the rewrite runs unconditionally; the free-threaded wheel is tagged abi3 and will not load, and GIL packaging is also changed | fixed-upstream; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) merged; merged after v3.15.0 and 3.16.0rc20261228; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B | wait for a release with it; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it |
-| [87](#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | fixed-upstream; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) merged; another author's PR; merged, in no release yet | IREE_VERSION at the first release with #25526 | at a release with #25526, drop the second configure |
-| [89](#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | not-filed; current CMake 4.5.2/4.5.1 and IREE 3.15.0 A/B is not run; the old CMake 4.4.5 explanation is not current-pin proof | n/a: no current-pin failure captured | capture clean free-threaded cross configure, build and import with and without SKBUILD_SOABI at current pins; keep it meanwhile, then assign the owner or drop it |
+| [86](upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake) | iree-org/iree | setup.py's forced abi3 defeated for GIL and free-threaded wheels | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3` | workaround | the rewrite runs unconditionally; the free-threaded wheel is tagged abi3 and will not load, and GIL packaging is also changed | fixed-upstream; [iree-org/iree#25544](https://github.com/iree-org/iree/issues/25544) merged; merged after v3.15.0 and 3.16.0rc20261228; the local rewrite covers GIL as well as free-threaded packaging and has no paired A/B | IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B | wait for a release with it; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it |
+| [87](upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake) | iree-org/iree | configured twice for libbacktrace | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace` | workaround | the first configure links an empty libbacktrace target | fixed-upstream; [iree-org/iree#25526](https://github.com/iree-org/iree/issues/25526) merged; another author's PR; merged, in no release yet | IREE_VERSION at the first release with #25526 | at a release with #25526, drop the second configure |
+| [89](upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake) | Kitware/CMake | SKBUILD_SOABI passed to the cross IREE build | `linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI` | workaround | nanobind keeps the GIL suffix for the free-threaded build | not-filed; current CMake 4.5.2/4.5.1 and IREE 3.15.0 A/B is not run; the old CMake 4.4.5 explanation is not current-pin proof | n/a: no current-pin failure captured | capture clean free-threaded cross configure, build and import with and without SKBUILD_SOABI at current pins; keep it meanwhile, then assign the owner or drop it |
 | [142](#142-pytorch-amds-header-blanks-__noinline__) | ROCm/rocm-systems | the ROCm torch builds without HIP's blank `__noinline__` | `linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh::rocm_header_keeps_noinline` | workaround | GCC 16's `<format>` fails in 42 files of torch | filed; [ROCm/rocm-systems#9897](https://github.com/ROCm/rocm-systems/issues/9897) open, [ROCm/rocm-systems#12596](https://github.com/ROCm/rocm-systems/issues/12596) open; by other authors | ROCM_VERSION at the first release with #12596 | follow #12596 |
 | [143](#143-llamacpp-on-spacemits-ai-cores) | ggml-org/llama.cpp | faster attention with longer texts on the A100 cores | `linux/scripts/patches/llama-cpp/001-spacemit-attention-longer-texts.patch` | workaround | reading a question after 2048 tokens is about 30 % slower with Qwen3 4B | filed; [ggml-org/llama.cpp#32194](https://github.com/ggml-org/llama.cpp/issues/32194) open; by another author | LLAMA_CPP_SPACEMIT_COMMIT at a commit with #32194 | wait for the merge; the patch is #32194 at 00d583c4 |
 | [149](linux-amd-wsl.md#the-rebuilt-librocdxg) | ROCm/rocm-systems | librocdxg maps system memory on every GPU, not the first adapter only | `linux/scripts/patches/rocdxg/001-map-system-memory-on-every-gpu.patch` | required | under WSL a card beside processor graphics hangs at its first copy | fixed-upstream; [ROCm/rocm-systems#13442](https://github.com/ROCm/rocm-systems/issues/13442) merged; not in ROCm 10.2 | ROCM_VERSION 10.3 or later | at ROCm 10.3+, verify the fix then drop the step/pins only after clean WSL multi-adapter copy/runtime A/B |
+| [172](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | iree-org/iree | dispatch constants reach a WebGPU shader through a uniform buffer | `linux/scripts/patches/iree/001-webgpu-dispatch-constants.patch`, `linux/scripts/patches/iree/apply-iree-patches.sh` | required | a model with a value known only at run time does not compile in Chrome | filed; [iree-org/iree#25285](https://github.com/iree-org/iree/issues/25285) open; another author's PR, carried without its tests | IREE_VERSION at a release with #25285 | follow #25285; drop when a release has it |
+| [173](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | iree-org/iree | math.erf expanded for WebGPU | `linux/scripts/patches/iree/002-webgpu-erf.patch` | required | a model with GELU does not compile for WebGPU | fixed-upstream; [iree-org/iree#25211](https://github.com/iree-org/iree/issues/25211) merged; merged after v3.15.0 | IREE_VERSION at the first release with #25211 | drop at IREE 3.16.0 if it has #25211 |
+| [174](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | iree-org/iree | the threaded CPU driver on wasm32 with Emscripten | `linux/scripts/patches/iree/003-wasm32-threads.patch` | required | the threaded browser runtime does not compile, and a worker cannot load a new kernel | not-filed; the pointer padding is general for 32-bit targets; the futex half is Emscripten only | n/a: no upstream change yet | file the padding once it is split from the futex half; keep that half local |
+| [175](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | llvm/torch-mlir | GridSample stays inside its input | `linux/scripts/patches/iree/005-torch-mlir-gridsample-bounds.patch` | required | a deformable detector answers differently on every run | fixed-upstream; [llvm/torch-mlir#4944](https://github.com/llvm/torch-mlir/issues/4944) merged, [iree-org/iree#25511](https://github.com/iree-org/iree/issues/25511) merged; in no IREE release yet | IREE_VERSION at the first release with #25511 | drop at IREE 3.16.0 if it has #25511 |
+| [176](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | iree-org/iree | transpose propagation off for WebGPU modules | `linux/scripts/lib/compile-iree-web.py::--iree-global-opt-propagate-transposes=false` | workaround | a softmax before a transpose computes wrong values on WebGPU | not-filed; found with the DEIM detector on 3.15.0; not retried on main | n/a: no upstream change yet | reduce it to one softmax and a transpose, retry on main, then file it |
+| [177](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | iree-org/iree | WebGPU transfers copy a host-memory file by its bytes | `linux/scripts/patches/iree/004-webgpu-memory-files.patch` | required | every WebGPU result in a browser is zero, with no error | filed; [iree-org/iree#25194](https://github.com/iree-org/iree/issues/25194) open; another author's PR, carried without its Bazel change | IREE_VERSION at a release with #25194 | follow #25194; drop when a release has it |
+| [178](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser) | google/dawn | Tint's tables build with GCC 16 | `linux/scripts/patches/iree/006-dawn-gcc-constexpr.patch` | required | the amd64 IREE compiler with WebGPU does not build | not-filed; Dawn's main has the same line | n/a: no upstream change yet | file it with Dawn |
 
 <!-- generated:patch-register.linux-ml:end -->
 
@@ -77,13 +84,11 @@ switch for an outside torch. The request is narrow to cross builds, so keep the 
 
 ## 65 to 71. OpenCV
 
-The OpenCV evidence, including the local static-link and Android-stub limits, is on
-[the ML evidence page](upstream-patches-ml-evidence.md#65-to-71-opencv).
+See the [evidence page](upstream-patches-ml-evidence.md#65-to-71-opencv).
 
 ## 72 to 74. HailoRT and TAPPAS
 
-The HailoRT/TAPPAS evidence and the split pybind11, Meson, plugin-layout and backend-pin records are on
-[the Hailo evidence page](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas).
+See the [evidence page](upstream-patches-ml-evidence.md#72-to-74-hailort-and-tappas).
 
 ## 75 and 76. Arm NN and Compute Library
 
@@ -101,29 +106,9 @@ libstdc++'s `std_function.h`, which its `-Werror` turns into errors.
 The LiteRT build/package evidence and the independent C API copy and stripping records are on
 [the LiteRT evidence page](upstream-patches-ml-evidence.md#77-to-82-litert).
 
-## 86 to 89. IREE and CMake
+## 86 to 89 and 172 to 178. IREE and CMake
 
-IREE requires a DCO sign-off on every commit. PyTorch entries 84 and 85 are retired: PyTorch 2.15.0
-sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
-
-- 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later. `main`
-  now exempts free-threaded builds there. On Windows `cpXYt-win_amd64` never matches
-  `^cpython-[0-9]+t` either, which [iree#25537](https://github.com/iree-org/iree/pull/25537) fixes
-  ([`CMakeLists.txt:808`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L808-L817)).
-  [iree#25544](https://github.com/iree-org/iree/pull/25544) makes `setup.py` honour the switch. It is merged, but in no
-  release or pre-release yet. Our rewrite is
-  called unconditionally, so it changes GIL as well as free-threaded packaging. No paired A/B has run;
-  retirement needs clean configure, build and import proofs for both.
-- 87. IREE is configured twice, because the top-level `CMakeLists.txt` adds `runtime` before
-  `libbacktrace`, so the target is empty on the first configure. Another author's
-  [iree#25526](https://github.com/iree-org/iree/pull/25526) is merged, but in no release yet
-  ([`CMakeLists.txt:1230`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L1230)).
-- 88. IREE's bytecode genrules call a bare `python3`. Nothing changes on Linux, where `PATH` has the
-  right one; the Windows register carries the edit.
-- 89. Earlier notes blamed CMake 4.4.5's cross FindPython for an empty `Python_SOABI`. Current CMake
-  4.5.2/4.5.1 and IREE 3.15.0 have no clean with/without `SKBUILD_SOABI` A/B, so that categorical
-  explanation is not current-pin proof. Keep the explicit free-threaded suffix while capturing
-  configure, build and import evidence; then assign the owning project or drop the flag if green.
+See the [evidence page](upstream-patches-ml-evidence.md#iree).
 
 ## 142. PyTorch: AMD's header blanks `__noinline__`
 

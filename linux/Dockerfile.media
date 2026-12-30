@@ -425,12 +425,17 @@ ARG OPENCV_VERSION
 ARG OPENCV_COMMIT=""
 LABEL kataglyphis.step=opencv-web
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/build/opencv-web,target=/opt/scripts/03-media/build/opencv-web,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
-    set -euo pipefail; \
-    OPENCV_COMMIT="${OPENCV_COMMIT}" bash /opt/scripts/03-media/build/opencv-web/build-opencv-web.sh; \
-    bash /opt/scripts/core/sccache-s3-level.sh drain
+    --mount=type=bind,source=linux/scripts/03-media/build/opencv-web,target=/opt/scripts/03-media/build/opencv-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; OPENCV_COMMIT="${OPENCV_COMMIT}" bash /opt/scripts/03-media/build/opencv-web/build-opencv-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
+
+FROM base AS iree-web
+ARG IREE_VERSION=v3.15.0
+LABEL kataglyphis.step=iree-web
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly --mount=type=bind,source=linux/scripts/patches/iree,target=/opt/scripts/patches/iree,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/iree-web,target=/opt/scripts/03-media/build/iree-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; IREE_VERSION="${IREE_VERSION}" bash /opt/scripts/03-media/build/iree-web/build-iree-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # App wheelhouse stage (riscv64: torch+vision+IREE cross; amd64/arm64: IREE only)
 FROM base AS app-wheelhouse
@@ -446,18 +451,12 @@ ARG FT_TORCH_TWIN=1
 # No cargo mount: build-app-wheelhouse.sh never runs cargo, and an inert mount reads as coverage.
 LABEL kataglyphis.step=app-wheelhouse
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/iree-host,id=iree-host --mount=type=bind,source=linux/scripts/05-frameworks/torch,target=/opt/scripts/frameworks/torch,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
-    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
-    --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
-    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
-    --mount=type=bind,source=linux/scripts/patches/torchvision,target=/opt/scripts/patches/torchvision,readonly \
-    --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \
+    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/patches/torchvision,target=/opt/scripts/patches/torchvision,readonly --mount=type=bind,source=linux/scripts/patches/iree,target=/opt/scripts/patches/iree,readonly --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-wheelhouse --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-wheelhouse \
-    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
-    export PYTORCH_VERSION="${PYTORCH_VERSION}" TORCHVISION_VERSION="${TORCHVISION_VERSION}" IREE_VERSION="${IREE_VERSION}" FT_TORCH_TWIN="${FT_TORCH_TWIN}"; \
-    bash /opt/scripts/frameworks/torch/build-app-wheelhouse.sh; \
+    export PYTORCH_VERSION="${PYTORCH_VERSION}" TORCHVISION_VERSION="${TORCHVISION_VERSION}" IREE_VERSION="${IREE_VERSION}" FT_TORCH_TWIN="${FT_TORCH_TWIN}"; bash /opt/scripts/frameworks/torch/build-app-wheelhouse.sh; \
     bash /opt/scripts/core/sccache-s3-level.sh drain
 
 LABEL kataglyphis.step=app-wheelhouse-verify
@@ -865,6 +864,7 @@ COPY --link --from=litert /usr/local/lib/litert-web /usr/local/lib/litert-web
 COPY --link --from=litert /usr/local/lib/litert-lm-web /usr/local/lib/litert-lm-web
 COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-web /usr/local/lib/onnxruntime-web
 COPY --link --from=opencv-web /usr/local/lib/opencv-web /usr/local/lib/opencv-web
+COPY --link --from=iree-web /usr/local/lib/iree-web /usr/local/lib/iree-web
 COPY --link --from=app-wheelhouse /opt/app-wheels /opt/app-wheels
 # The free-threaded twins travel beside the GIL wheels into a store of their own: docs/consumer-image-contract.md#the-free-threaded-wheels
 COPY --link --from=app-wheelhouse /opt/app-wheels-free-threaded /opt/app-wheels-free-threaded

@@ -182,5 +182,53 @@
   "replace": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=ccache\n",
   "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
   "why": "IREE's LLVM build fell back to ccache by name when sccache was unusable"
+ },
+ {
+  "id": "lib.iree-webgpu-target",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": " -DIREE_TARGET_BACKEND_WEBGPU_SPIRV=ON)\n",
+  "replace": ")\n",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "iree-compile without the target compiles no model for a browser GPU"
+ },
+ {
+  "id": "lib.iree-webgpu-pinned",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "        [ -n \"${commit}\" ] || {",
+  "replace": "        true || {",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "an empty commit would clone whatever the default branch holds today"
+ },
+ {
+  "id": "lib.iree-webgpu-source-dirs",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "        _iree_webgpu_args+=(\"-DFETCHCONTENT_SOURCE_DIR_${key}=${dir}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "CMake would download the source itself, as an archive without a checksum"
+ },
+ {
+  "id": "lib.iree-native-patched",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "apply-iree-patches.sh\" compiler \"${src_dir}\" || return 1",
+  "replace": "apply-iree-patches.sh\" compiler \"${src_dir}\" || true",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "a compiler that lost a patch ships and miscomputes"
+ },
+ {
+  "id": "lib.iree-webgpu-dawn-patch",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "find": "dawn \"${APP_WHEELHOUSE_BUILD_ROOT}/iree-webgpu/DAWN\" || return 1",
+  "replace": "dawn \"${APP_WHEELHOUSE_BUILD_ROOT}/iree-webgpu/DAWN\" || true",
+  "why": "an unpatched Dawn does not compile with the image's GCC, hours into the build"
+ },
+ {
+  "id": "lib.iree-webgpu-spirv-werror",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "find": "-DSPIRV_WERROR=OFF ",
+  "replace": "",
+  "why": "GCC warns about SPIRV-Tools' own code, and its default turns that into an error"
  }
 ]

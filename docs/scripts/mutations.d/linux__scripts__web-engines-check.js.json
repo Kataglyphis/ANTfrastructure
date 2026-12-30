@@ -22,5 +22,21 @@
   "replace": "ISOLATION",
   "test": "bash linux/scripts/tests/test-web-engines-check.sh",
   "why": "--plain must really leave out the isolation headers"
+ },
+ {
+  "id": "docs-site.web-engine-check-iree-target",
+  "target": "linux/scripts/web-engines-check.js",
+  "find": ".target] : models[choice.format]",
+  "replace": ".engine] : models[choice.format]",
+  "test": "bash linux/scripts/tests/test-web-engines-check.sh",
+  "why": "the module must be the one compiled for the target that this browser runs"
+ },
+ {
+  "id": "docs-site.web-engine-check-no-model",
+  "target": "linux/scripts/web-engines-check.js",
+  "find": "if (!source) return { note: 'no-model' };",
+  "replace": "if (!source) return { provider: 'none', build: 'none' };",
+  "test": "bash linux/scripts/tests/test-web-engines-check.sh",
+  "why": "a required engine that got no model must not pass as computed"
  }
 ]

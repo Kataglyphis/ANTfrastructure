@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.iree-patches-torch-mlir",
+  "target": "linux/scripts/patches/iree/apply-iree-patches.sh",
+  "find": "if [ \"${what}\" = compiler ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "without it a deformable detector reads past its image and answers differently on every run"
+ },
+ {
+  "id": "lib.iree-patches-stop",
+  "target": "linux/scripts/patches/iree/apply-iree-patches.sh",
+  "find": "set -euo pipefail",
+  "replace": "set -u",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "a patch that no longer applies must stop the build, not ship a compiler that miscomputes"
+ },
+ {
+  "id": "lib.iree-patches-memory-files",
+  "target": "linux/scripts/patches/iree/apply-iree-patches.sh",
+  "find": "bash \"${apply}\" \"${here}/004-webgpu-memory-files.patch\" \"${src}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-wheelhouse-stages.sh",
+  "why": "without it every WebGPU result in a browser is zero, with no error"
+ }
+]

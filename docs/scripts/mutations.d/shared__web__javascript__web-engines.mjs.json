@@ -114,8 +114,8 @@
  {
   "id": "docs-site.web-engine-opencv-threads-need-isolation",
   "target": "shared/web/javascript/web-engines.mjs",
-  "find": "caps.cross_origin_isolated ? 'threads' : 'simd'",
-  "replace": "'threads'",
+  "find": "stagedManifest('opencv', at), caps.cross_origin_isolated ? 'threads' : 'simd'",
+  "replace": "stagedManifest('opencv', at), 'threads'",
   "test": "bash linux/scripts/tests/test-web-engines.sh",
   "why": "the threads build cannot start on a page that is not isolated"
  },
@@ -198,5 +198,37 @@
   "replace": "if (false) throw",
   "test": "bash linux/scripts/tests/test-web-engines.sh",
   "why": "an output the model lacks must be refused by name"
+ },
+ {
+  "id": "docs-site.web-engine-iree-threads-need-isolation",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "device === 'cpu' && caps.cross_origin_isolated ? 'threads'",
+  "replace": "device === 'cpu' ? 'threads'",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the threads build cannot start on a page that is not isolated"
+ },
+ {
+  "id": "docs-site.web-engine-iree-target",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "plan.provenance.target = device === 'gpu' ? 'webgpu' : build;",
+  "replace": "plan.provenance.target = build;",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an app downloads the compiled module that target names, and a CPU module does not run on the GPU"
+ },
+ {
+  "id": "docs-site.web-engine-iree-output-position",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "if (output !== null && !Number.isInteger(output)) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a compiled module keeps no output names, so a name would silently answer nothing"
+ },
+ {
+  "id": "docs-site.web-engine-iree-missing-output",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "      if (!result) throw",
+  "replace": "      if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an output that the module does not have is named instead of a TypeError"
  }
 ]

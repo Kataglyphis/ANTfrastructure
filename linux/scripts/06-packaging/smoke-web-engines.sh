@@ -7,7 +7,7 @@ _SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # <name> <args...>: one browser run, its report in ${work}/<name>, so the runs can go side by side.
 web_smoke_run() {
   local rc=0
-  node "${_SCRIPTS}/web-engines-check.js" --site "${work}/site" "${@:2}" > "${work}/$1" 2>&1 || rc=$?
+  node "${_SCRIPTS}/web-engines-check.js" --site "${work}/site" --iree-models "${work}/iree" "${@:2}" > "${work}/$1" 2>&1 || rc=$?
   printf '%s' "${rc}" > "${work}/$1.rc"
 }
 
@@ -28,14 +28,18 @@ web_smoke_inside() {
   work="$(mktemp -d)"
   python3 -I "${_SCRIPTS}/lib/stage-ort-web.py" --out "${work}/site" >/dev/null
   python3 -I "${_SCRIPTS}/lib/stage-web-engines.py" --out "${work}/site" >/dev/null
-  web_smoke_run isolated --require ort/auto,ort/cpu,opencv/cpu,litert/cpu &
-  web_smoke_run plain --plain --require ort/cpu,opencv/cpu,litert/cpu &
+  python3 -I "${_SCRIPTS}/lib/compile-iree-web.py" "${_SCRIPTS}/lib/iree-web-probe.mlir" --out "${work}/iree"
+  web_smoke_run isolated --require ort/auto,ort/cpu,opencv/cpu,litert/cpu,iree/cpu &
+  web_smoke_run plain --plain --require ort/cpu,opencv/cpu,litert/cpu,iree/cpu &
   web_smoke_run webnn --browser webnn --require ort/npu,litert/npu &
+  # Chrome's software adapter: it proves the shaders and the calls, not a real GPU.
+  web_smoke_run webgpu --browser webgpu --require iree/gpu &
   wait
   web_smoke_said isolated "opencv/cpu: computes (cpu, threads)" "litert/cpu: computes (wasm, litert_wasm_threaded_internal)" \
-    "ort/auto: computes (wasm, cpu)" "litert/npu: no-webnn" || failed=1
-  web_smoke_said plain "opencv/cpu: computes (cpu, simd)" "litert/cpu: computes (wasm, litert_wasm_internal)" || failed=1
+    "ort/auto: computes (wasm, cpu)" "iree/cpu: computes (cpu, threads)" "litert/npu: no-webnn" || failed=1
+  web_smoke_said plain "opencv/cpu: computes (cpu, simd)" "litert/cpu: computes (wasm, litert_wasm_internal)" "iree/cpu: computes (cpu, simd)" || failed=1
   web_smoke_said webnn "ort/npu: computes (webnn, " "litert/npu: computes (webnn, " || failed=1
+  web_smoke_said webgpu "iree/gpu: computes (webgpu, simd)" || failed=1
   return "${failed}"
 }
 

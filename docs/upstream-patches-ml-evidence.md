@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Linux upstream patch evidence: ML libraries
 
-This page holds detailed evidence for OpenCV, LiteRT and Hailo rows whose generated register table stays
+This page holds detailed evidence for OpenCV, LiteRT, Hailo and IREE rows whose generated register table stays
 on [the ML libraries page](upstream-patches-ml.md). Independent mechanisms have separate records. None
 of these records is removal proof without the clean A/B named in its next action.
 
@@ -182,3 +182,59 @@ before filing or removal.
 TAPPAS Meson hardcodes the system multiarch libdir. The build copies the plugin from that directory into
 the image's `GST_PLUGIN_PATH` location. This is local packaging policy, not the Meson argument defect in
 record 158. Keep it local and verify the registry scan and plugin load after any layout change.
+
+## IREE
+
+<a id="86-to-89-iree-and-cmake"></a>
+### 86 to 89. IREE and CMake
+
+IREE requires a DCO sign-off on every commit. PyTorch entries 84 and 85 are retired: PyTorch 2.15.0
+sets `Python_SOABI` in a cross build and reads `CMAKE_ARGS` itself.
+
+- 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later. `main`
+  now exempts free-threaded builds there. On Windows `cpXYt-win_amd64` never matches
+  `^cpython-[0-9]+t` either, which [iree#25537](https://github.com/iree-org/iree/pull/25537) fixes
+  ([`CMakeLists.txt:808`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L808-L817)).
+  [iree#25544](https://github.com/iree-org/iree/pull/25544) makes `setup.py` honour the switch. It is merged, but in no
+  release or pre-release yet. Our rewrite is
+  called unconditionally, so it changes GIL as well as free-threaded packaging. No paired A/B has run;
+  retirement needs clean configure, build and import proofs for both.
+- 87. IREE is configured twice, because the top-level `CMakeLists.txt` adds `runtime` before
+  `libbacktrace`, so the target is empty on the first configure. Another author's
+  [iree#25526](https://github.com/iree-org/iree/pull/25526) is merged, but in no release yet
+  ([`CMakeLists.txt:1230`](https://github.com/iree-org/iree/blob/fa45ae416ca5d7d333ea965b14a063324845db89/CMakeLists.txt#L1230)).
+- 88. IREE's bytecode genrules call a bare `python3`. Nothing changes on Linux, where `PATH` has the
+  right one; the Windows register carries the edit.
+- 89. Earlier notes blamed CMake 4.4.5's cross FindPython for an empty `Python_SOABI`. Current CMake
+  4.5.2/4.5.1 and IREE 3.15.0 have no clean with/without `SKBUILD_SOABI` A/B, so that categorical
+  explanation is not current-pin proof. Keep the explicit free-threaded suffix while capturing
+  configure, build and import evidence; then assign the owning project or drop the flag if green.
+
+<a id="172-to-178-iree-in-the-browser"></a>
+### 172 to 178. IREE in the browser
+
+`linux/scripts/patches/iree/apply-iree-patches.sh` puts the first four into the browser runtime and all five into the amd64
+compiler. Its `dawn` mode puts 178 into the compiler's Dawn checkout. The proof is the DEIM detector in Chrome against ONNX Runtime, on IREE 3.15.0.
+
+- 172. IREE compiles a value known only at run time, such as an offset, to WGSL's `immediate` address space. Chrome refuses
+  it: `use of variable address space 'immediate' requires the immediate_address_space language feature`.
+  [iree#25285](https://github.com/iree-org/iree/pull/25285) uses a uniform buffer instead. Without it 42 of the detector's
+  shaders do not compile.
+- 173. WGSL has no `erf`, so a GELU does not compile (`failed to legalize operation 'math.erf'`).
+  [iree#25211](https://github.com/iree-org/iree/pull/25211) expands it.
+- 174. The threaded CPU driver asserts 8-byte pointers in its command layout, so it does not compile for wasm32. IREE's futex
+  also blocks a worker in a way that keeps Emscripten from loading a new kernel into it. The patch pads the pointers and
+  calls Emscripten's futex.
+- 175. torch-mlir's GridSample reads past the image for a sample at the border, so the detector answered differently on every
+  run. [torch-mlir#4944](https://github.com/llvm/torch-mlir/pull/4944) fixes it, and
+  [iree#25511](https://github.com/iree-org/iree/pull/25511) takes that into IREE.
+- 176. On `webgpu-spirv`, IREE merges a softmax with the transpose after it and computes wrong values. The compile tool turns
+  the pass off with `--iree-global-opt-propagate-transposes=false`.
+- 177. The WebGPU queue takes a host-memory file for a file descriptor, so uploads and readbacks copy nothing and every
+  result is zero, with no error. [iree#25194](https://github.com/iree-org/iree/pull/25194) copies the bytes.
+- 178. Tint, Dawn's shader compiler, builds with `-pedantic-errors`. In C++20 GCC 16 then refuses its generated tables:
+  `call to non-'constexpr' function 'bool tint::core::intrinsic::MatchVec(...)'`. The patch turns that one diagnostic off.
+
+[iree#25573](https://github.com/iree-org/iree/pull/25573) is left out on purpose: on 3.15.0 it breaks depthwise convolutions.
+[iree#25247](https://github.com/iree-org/iree/pull/25247) and [iree#25264](https://github.com/iree-org/iree/pull/25264) are
+compiler changes that make no difference to the detector.

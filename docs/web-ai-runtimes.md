@@ -15,14 +15,15 @@ from a CDN. To compile your own C++ for the browser, use the [Emscripten](#emscr
 | `litert-lm-web/core` | `@litert-lm/core`, LiteRT-LM's own web package | Language models (`.litertlm`) |
 | `litert-lm-web` | `@mediapipe/tasks-genai`, the older LLM runtime | Language models (`.task`, `.litertlm`) |
 | `opencv-web/simd`, `opencv-web/threads` | OpenCV.js, built by the chain | Image processing and ONNX models through `cv.dnn` |
+| `iree-web/simd`, `iree-web/threads` | IREE's runtime, built by the chain | Models [compiled beforehand](#iree) (`.vmfb`) |
 
 The two LLM runtimes sit side by side because apps still use the older one. Start a new app on `@litert-lm/core`. Upstream
 calls it an early preview.
 
 ## Choosing an engine in an app
 
-[`web-engines.mjs`](../shared/web/javascript/web-engines.mjs) puts ONNX Runtime Web, OpenCV.js and LiteRT.js behind one
-interface, so a visitor can pick what runs a model. Use it in a module worker:
+[`web-engines.mjs`](../shared/web/javascript/web-engines.mjs) puts ONNX Runtime Web, OpenCV.js, LiteRT.js and IREE
+behind one interface, so a visitor can pick what runs a model. Use it in a module worker:
 
 ```js
 import { openEngine, probeEngines } from './web-engines.mjs';
@@ -37,6 +38,7 @@ model.release();
 | `ort` | `auto`, `gpu`, `cpu`, `npu` | ONNX |
 | `opencv` | `cpu` | ONNX |
 | `litert` | `gpu`, `cpu`, `npu` | `.tflite` |
+| `iree` | `gpu`, `cpu` | `.vmfb`, one per target |
 
 - `probeEngines` returns every row above with `ready`, and a `note` when it is not: `not-staged`, `no-webgpu` or WebNN's
   [own note](#webnn-and-the-npu). It fetches the manifests only.
@@ -45,7 +47,9 @@ model.release();
 - `auto` takes the GPU when a real one answers, else the CPU build. Every other device runs or is refused; nothing falls
   back in silence.
 - `model.provenance` names the build and version that ran.
-- A model has one float input. `run` answers its first output, or the one named by `output`.
+- A model has one float input. `run` answers its first output, or the one named by `output`. A `.vmfb` keeps no names, so
+  give IREE the output's position.
+- For IREE, ask `planEngine` first: its `target` names the `.vmfb` this browser needs.
 - LiteRT.js loads once per worker. Start a new worker to change its device.
 
 Stage the engines beside the app. Each file goes under a path named by its bytes, and the module compares its sha256 with
@@ -61,7 +65,8 @@ script its threads start from. It refuses a release that moved either line.
 
 `node linux/scripts/web-engines-check.js --site <site>` runs every engine that is ready in headless Chrome, each on a small
 model with a known answer. `--browser webnn` or `webgpu` picks the browser, `--plain` leaves out the isolation headers, and
-`--require ort/cpu,opencv/cpu` fails when one of them cannot run.
+`--require ort/cpu,opencv/cpu` fails when one of them cannot run. IREE's rows need `--iree-models`, a folder with
+`lib/iree-web-probe.mlir` [compiled](#iree) for each target.
 
 To run your own worker with a visitor's choice, give
 [`ort-web-loader-check.js --worker`](docs-sites.md#loading-ort-web-in-an-app) `--backend opencv`: each request then carries
@@ -70,9 +75,10 @@ To run your own worker with a visitor's choice, give
 ### The image gate
 
 `smoke-web-engines.sh <image> <arch>` stages the engines out of a built image and runs each one in that image's Chrome: on
-an isolated page with threads, on a plain page, and through WebNN. `build-runtime-manifest.sh` runs it on every wrapper
+an isolated page with threads, on a plain page, through WebNN, and IREE through WebGPU. The image's own `iree-compile` makes
+IREE's model first, so the gate covers the compiler too. `build-runtime-manifest.sh` runs it on every wrapper
 after the runtime smoke, and a red run publishes nothing. It covers amd64 only, as no other image has Chrome for Testing,
-and it runs no engine on a GPU.
+and its GPU is Chrome's software adapter, never a real one.
 
 ## Using `@litert-lm/core`
 
@@ -147,6 +153,38 @@ colour conversion and a small ONNX model with a known answer. A wrong answer fai
 
 `opencv-web/licenses` holds the texts of the libraries linked in, by OpenCV's own list, and `opencv-web/VERSION` the version.
 The staging script puts every text beside each build.
+
+## IREE
+
+IREE compiles a model before the page loads it. `iree-web` is the runtime for such a module at the image's own IREE version:
+0.5 MB of WebAssembly, on the CPU or through WebGPU. It has no way to an NPU.
+
+A module fits one target, so compile one for each kind of page you serve:
+
+```bash
+python3 linux/scripts/lib/compile-iree-web.py detector.onnx --out <site>/models
+```
+
+| Module | Runs on |
+|---|---|
+| `simd.vmfb` | the CPU, on any page |
+| `threads.vmfb` | the CPU with up to eight threads, on a [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated) page |
+| `webgpu.vmfb` | the GPU, on any page with WebGPU |
+
+- An ONNX model needs fixed dimensions, and a Python with `onnx` on top of the image's own packages, such as ModelANT's build
+  environment. An `.mlir` file needs neither.
+- `--target` compiles one module only. `webgpu` needs the amd64 image: its `iree-compile` is the only one built with that
+  target.
+- Without `web-engines.mjs`, import `openIree` from `iree-web/iree-web.mjs`. Pass `gpuDevice` to share a WebGPU device.
+- A GPU has no 64-bit integers, so WebGPU modules compute them in 32 bits.
+
+The DEIM detector gives the same boxes as ONNX Runtime on both. In Chrome it took about 500 ms on one thread and 150 ms on
+four. WebGPU has run on Chrome's software adapter only, so there is no speed to quote for a real GPU.
+
+`build-iree-web.sh` builds both runtimes with the Emscripten of ONNX Runtime Web. IREE's browser support is new and upstream
+has no CMake build of it, so ours adds a small C interface, and `patches/iree` carries
+[five fixes](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser). The compile tool sets the flags a browser needs; do not
+call `iree-compile` without them.
 
 ## Emscripten
 

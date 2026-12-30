@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
+
+- `:latest` ships IREE's runtime for the browser under `/usr/local/lib/iree-web`: `simd` for every page and WebGPU, `threads` for
+  a cross-origin isolated one ([docs](docs/web-ai-runtimes.md#iree)). Its own `iree-web` stage builds both.
+- `compile-iree-web.py` turns an ONNX model into the modules those need. The amd64 `iree-compile` now targets WebGPU.
+- `web-engines.mjs` offers IREE beside the other three, and the image gate compiles a small model and runs it on the CPU, with
+  and without threads, and through WebGPU.
+- Five upstream fixes and one compiler flag are carried ([why](docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser)).
+
 ## 2026-12-30 — One interface over the browser engines
 
 - `web-engines.mjs` lets a visitor pick what runs a model: ONNX Runtime Web, OpenCV.js or LiteRT.js, on the CPU, the GPU or

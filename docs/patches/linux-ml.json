@@ -657,7 +657,7 @@
   "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI; drop only after paired GIL/free-threaded A/B",
   "next": "wait for a release with it; run clean GIL/free-threaded configure, build and import A/B before narrowing or dropping it",
   "evidence": [
-   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+   "docs/upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake"
   ]
  },
  {
@@ -684,7 +684,7 @@
   "retired_by": "IREE_VERSION at the first release with #25526",
   "next": "at a release with #25526, drop the second configure",
   "evidence": [
-   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+   "docs/upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake"
   ]
  },
  {
@@ -706,7 +706,7 @@
   "retired_by": "n/a: no current-pin failure captured",
   "next": "capture clean free-threaded cross configure, build and import with and without SKBUILD_SOABI at current pins; keep it meanwhile, then assign the owner or drop it",
   "evidence": [
-   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+   "docs/upstream-patches-ml-evidence.md#86-to-89-iree-and-cmake"
   ]
  },
  {
@@ -792,6 +792,185 @@
   "next": "at ROCm 10.3+, verify the fix then drop the step/pins only after clean WSL multi-adapter copy/runtime A/B",
   "evidence": [
    "docs/linux-amd-wsl.md#the-rebuilt-librocdxg"
+  ]
+ },
+ {
+  "id": "172",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "dispatch constants reach a WebGPU shader through a uniform buffer",
+  "paths": [
+   "linux/scripts/patches/iree/001-webgpu-dispatch-constants.patch",
+   "linux/scripts/patches/iree/apply-iree-patches.sh"
+  ],
+  "class": "required",
+  "importance": "a model with a value known only at run time does not compile in Chrome",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25285",
+     "upstream": "open"
+    }
+   ],
+   "note": "another author's PR, carried without its tests"
+  },
+  "retired_by": "IREE_VERSION at a release with #25285",
+  "next": "follow #25285; drop when a release has it",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "173",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "math.erf expanded for WebGPU",
+  "paths": [
+   "linux/scripts/patches/iree/002-webgpu-erf.patch"
+  ],
+  "class": "required",
+  "importance": "a model with GELU does not compile for WebGPU",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25211",
+     "upstream": "merged"
+    }
+   ],
+   "note": "merged after v3.15.0"
+  },
+  "retired_by": "IREE_VERSION at the first release with #25211",
+  "next": "drop at IREE 3.16.0 if it has #25211",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "174",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "the threaded CPU driver on wasm32 with Emscripten",
+  "paths": [
+   "linux/scripts/patches/iree/003-wasm32-threads.patch"
+  ],
+  "class": "required",
+  "importance": "the threaded browser runtime does not compile, and a worker cannot load a new kernel",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "the pointer padding is general for 32-bit targets; the futex half is Emscripten only"
+  },
+  "retired_by": "n/a: no upstream change yet",
+  "next": "file the padding once it is split from the futex half; keep that half local",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "175",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "llvm/torch-mlir",
+  "change": "GridSample stays inside its input",
+  "paths": [
+   "linux/scripts/patches/iree/005-torch-mlir-gridsample-bounds.patch"
+  ],
+  "class": "required",
+  "importance": "a deformable detector answers differently on every run",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "llvm/torch-mlir#4944",
+     "upstream": "merged"
+    },
+    {
+     "ref": "iree-org/iree#25511",
+     "upstream": "merged"
+    }
+   ],
+   "note": "in no IREE release yet"
+  },
+  "retired_by": "IREE_VERSION at the first release with #25511",
+  "next": "drop at IREE 3.16.0 if it has #25511",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "176",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "transpose propagation off for WebGPU modules",
+  "paths": [
+   "linux/scripts/lib/compile-iree-web.py::--iree-global-opt-propagate-transposes=false"
+  ],
+  "class": "workaround",
+  "importance": "a softmax before a transpose computes wrong values on WebGPU",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "found with the DEIM detector on 3.15.0; not retried on main"
+  },
+  "retired_by": "n/a: no upstream change yet",
+  "next": "reduce it to one softmax and a transpose, retry on main, then file it",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "177",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "WebGPU transfers copy a host-memory file by its bytes",
+  "paths": [
+   "linux/scripts/patches/iree/004-webgpu-memory-files.patch"
+  ],
+  "class": "required",
+  "importance": "every WebGPU result in a browser is zero, with no error",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25194",
+     "upstream": "open"
+    }
+   ],
+   "note": "another author's PR, carried without its Bazel change"
+  },
+  "retired_by": "IREE_VERSION at a release with #25194",
+  "next": "follow #25194; drop when a release has it",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
+  ]
+ },
+ {
+  "id": "178",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google/dawn",
+  "change": "Tint's tables build with GCC 16",
+  "paths": [
+   "linux/scripts/patches/iree/006-dawn-gcc-constexpr.patch"
+  ],
+  "class": "required",
+  "importance": "the amd64 IREE compiler with WebGPU does not build",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "Dawn's main has the same line"
+  },
+  "retired_by": "n/a: no upstream change yet",
+  "next": "file it with Dawn",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
  }
 ]

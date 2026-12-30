@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.iree-web-check-refusal",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web-check.mjs",
+  "find": "if (!/INVALID_ARGUMENT|flatbuffer/.test(refusal)) throw",
+  "replace": "if (false) throw",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a runtime that takes zero bytes or cannot start must stop the image build"
+ }
+]

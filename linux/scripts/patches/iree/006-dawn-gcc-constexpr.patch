@@ -1,0 +1,17 @@
+dawn: build Tint's generated tables with GCC 16
+
+Tint turns on -pedantic-errors, and in C++20 GCC then refuses a constexpr table whose matchers
+call plain functions. Clang and C++23 accept it. Dawn's main branch has the same line.
+
+diff --git a/src/tint/CMakeLists.txt b/src/tint/CMakeLists.txt
+index 1eade42ec..a774dd455 100644
+--- a/src/tint/CMakeLists.txt
++++ b/src/tint/CMakeLists.txt
+@@ -131,6 +131,7 @@ function(tint_default_compile_options TARGET)
+   if(COMPILER_IS_LIKE_GNU)
+     target_compile_options(${TARGET} PRIVATE
+       -pedantic-errors
++      -Wno-invalid-constexpr
+       ${COMMON_GNU_OPTIONS}
+     )
+ 

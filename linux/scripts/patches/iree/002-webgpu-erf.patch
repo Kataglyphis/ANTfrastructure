@@ -1,0 +1,20 @@
+codegen: expand math.erf for WebGPU too
+
+WGSL has no erf, so GELU does not compile. This is iree-org/iree#25211, merged after v3.15.0,
+without its test.
+
+diff --git a/compiler/src/iree/compiler/Codegen/Common/MathTransform.cpp b/compiler/src/iree/compiler/Codegen/Common/MathTransform.cpp
+index 9b585b0..3ce90b1 100644
+--- a/compiler/src/iree/compiler/Codegen/Common/MathTransform.cpp
++++ b/compiler/src/iree/compiler/Codegen/Common/MathTransform.cpp
+@@ -145,8 +145,8 @@ static bool predicateApprox(StringRef name,
+ // Returns true if the given function should be handled by a fast math pattern.
+ static bool predicateDeviceLibImpl(StringRef name,
+                                    IREE::HAL::ExecutableTargetAttr target) {
+-  // Compute hasFastExp from target attribute.
+-  bool hasFastExp = isROCMBackend(target);
++  // ROCm and WebGPU both have a fast native exp.
++  bool hasFastExp = isROCMBackend(target) || isWebGPUBackend(target);
+ 
+   // If fast exp is not available, don't use device-lib implementations.
+   if (!hasFastExp) {

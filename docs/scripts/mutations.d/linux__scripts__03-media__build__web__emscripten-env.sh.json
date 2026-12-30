@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.opencv-web-native-env-cleared",
+  "target": "linux/scripts/03-media/build/web/emscripten-env.sh",
+  "find": "  web_clear_native_env\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "the image exports lld flags always and a foreign CC and sysroot on the arm64 and riscv64 lanes; CMake hands them to em++"
+ },
+ {
+  "id": "lib.opencv-web-cache-wrapper",
+  "target": "linux/scripts/03-media/build/web/emscripten-env.sh",
+  "find": "export EM_COMPILER_WRAPPER CMAKE_GENERATOR=Ninja",
+  "replace": "export CMAKE_GENERATOR=Ninja",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "without the wrapper the clang calls emcc makes itself run uncached"
+ },
+ {
+  "id": "lib.web-build-failure",
+  "target": "linux/scripts/03-media/build/web/emscripten-env.sh",
+  "find": "  cmake --build \"${build}\" --target \"$2\" --parallel \"$(media_jobs)\" || return $?\n",
+  "replace": "  cmake --build \"${build}\" --target \"$2\" --parallel \"$(media_jobs)\" || true\n",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a failed build must not go on to install and ship an older or empty file"
+ },
+ {
+  "id": "lib.web-foreign-host",
+  "target": "linux/scripts/03-media/build/web/emscripten-env.sh",
+  "find": "[ \"$(uname -m)\" != x86_64 ] || return 0",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-opencv-web.sh",
+  "why": "the pinned Emscripten is for x86_64 only, and any other build host must still leave the folder the COPY needs"
+ }
+]

@@ -398,8 +398,16 @@
               "source": {
                 "kind": "git",
                 "url": "https://github.com/iree-org/iree",
-                "note": "amd64/arm64 install the cp312-abi3 wheels; riscv64 is built from source RUNTIME-ONLY (compiler OFF), so the shipped riscv64 bytes are ours and an image scanner cannot see them."
+                "note": "The runtime wheel is built from source on every arch, and on amd64 the compiler wheel too; arm64 installs PyPI's compiler and riscv64 has none. /usr/local/lib/iree-web is the same source built for the browser. An image scanner cannot see these bytes."
               }
+            },
+            {
+              "name": "Dawn, Abseil, SPIRV-Tools, SPIRV-Headers (in IREE)",
+              "var": null,
+              "version_fixed": "IREE's pins",
+              "url": "https://dawn.googlesource.com/dawn",
+              "license": "BSD 3-Clause / Apache 2.0 / MIT",
+              "spdx": "BSD-3-Clause AND Apache-2.0 AND MIT"
             },
             {
               "name": "PyAV",

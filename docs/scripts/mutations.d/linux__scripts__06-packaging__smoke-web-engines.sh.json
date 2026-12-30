@@ -14,5 +14,13 @@
   "replace": "missing '${text}'\" >&2; }",
   "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
   "why": "an isolated page that falls back to the single-thread build computes too, so the build's name decides"
+ },
+ {
+  "id": "image-acceptance.web-engine-iree-gpu",
+  "target": "linux/scripts/06-packaging/smoke-web-engines.sh",
+  "find": "  web_smoke_said webgpu \"iree/gpu: computes (webgpu, simd)\" || failed=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-smoke-web-engines.sh",
+  "why": "without this line a compiler that lost its WebGPU target ships green"
  }
 ]

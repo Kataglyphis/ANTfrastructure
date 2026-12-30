@@ -50,7 +50,7 @@
  {
   "id": "docs-site.web-engine-stage-notices",
   "target": "linux/scripts/lib/stage-web-engines.py",
-  "find": ", **notices}",
+  "find": ", **texts}",
   "replace": "}",
   "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
   "why": "an app serves the staged files, so the texts of the linked libraries must be among them"
@@ -58,7 +58,7 @@
  {
   "id": "docs-site.web-engine-stage-no-notice",
   "target": "linux/scripts/lib/stage-web-engines.py",
-  "find": "    if not notices:\n",
+  "find": "    if not texts:\n",
   "replace": "    if notices is None:\n",
   "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
   "why": "an image without the texts would stage an engine no app may serve"
@@ -66,9 +66,17 @@
  {
   "id": "docs-site.web-engine-stage-role",
   "target": "linux/scripts/lib/stage-web-engines.py",
-  "find": "\"runtime\" if name.endswith((\".js\", \".wasm\")) else \"license\"",
+  "find": "\"runtime\" if name.endswith((\".js\", \".mjs\", \".wasm\")) else \"license\"",
   "replace": "\"runtime\"",
   "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
   "why": "an app's licence inventory finds the texts by their role alone"
+ },
+ {
+  "id": "docs-site.web-engine-stage-iree-notices",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "\"LICENSE\")} | notices(root)",
+  "replace": "\"LICENSE\")}",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "IREE's builds link flatcc, musl and Emscripten, so their texts ship with each"
  }
 ]

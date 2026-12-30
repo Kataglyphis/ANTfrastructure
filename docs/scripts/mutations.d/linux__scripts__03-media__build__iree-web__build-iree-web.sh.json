@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.iree-web-patches",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "  bash \"${IREE_PATCHES_DIR}/apply-iree-patches.sh\" runtime \"${src}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "unpatched, WebGPU refuses every model with a value known only at run time and the threaded CPU driver does not compile"
+ },
+ {
+  "id": "lib.iree-web-runtime-submodules",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": " --init --depth 1 -- \"${modules[@]}\"",
+  "replace": " --init --depth 1",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "without the list git fetches LLVM too, gigabytes that the runtime does not use"
+ },
+ {
+  "id": "lib.iree-web-host-tools-native",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "    web_clear_native_env\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a cross setting in the environment would build the two generators for an arch the build host cannot run"
+ },
+ {
+  "id": "lib.iree-web-build-failure",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "iree-web.js iree-web.wasm || return $?",
+  "replace": "iree-web.js iree-web.wasm || true",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a failed build must not go on to install and ship an older or empty file"
+ },
+ {
+  "id": "lib.iree-web-check-runs",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "  node \"${SCRIPT_DIR}/iree-web-check.mjs\" \"${IREE_WEB_OUTPUT_DIR}\" \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a wasm file that compiles can still fail to start its threads; only opening it shows that"
+ },
+ {
+  "id": "lib.iree-web-threads-flag",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "iree_web_build threads ON",
+  "replace": "iree_web_build threads OFF",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "without the switch the threads folder is a second copy of the single-thread build"
+ },
+ {
+  "id": "lib.iree-web-kernel-object-readable",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "  install -m 644 \"${IREE_WEB_WORK_DIR}/kernel-tls.o\" \"${out}/kernel-tls.o\" || return $?\n",
+  "replace": "  cp -p \"${IREE_WEB_WORK_DIR}/kernel-tls.o\" \"${out}/kernel-tls.o\" || return $?\n",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "the compiler cache writes objects with mode 640, and the image's user is not root"
+ },
+ {
+  "id": "lib.iree-web-foreign-host-folder",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "\"${IREE_WEB_WORK_DIR}\" || return 0",
+  "replace": "\"${IREE_WEB_WORK_DIR}\" || true",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "the pinned Emscripten is for x86_64 only, and any other build host must still leave the folder the COPY needs"
+ },
+ {
+  "id": "lib.iree-web-notices",
+  "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
+  "find": "  install -D -m 644 \"${src}/third_party/flatcc/LICENSE\" \"${out}/licenses/flatcc-LICENSE\" || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "flatcc is linked in; shipped without its text it breaks its licence"
+ }
+]

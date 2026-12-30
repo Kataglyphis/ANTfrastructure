@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.iree-web-module-aligned",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "const aligned = (data + 63) & ~63;",
+  "replace": "const aligned = data;",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "IREE refuses a module that is not on a 64-byte boundary, which malloc gives only by chance"
+ },
+ {
+  "id": "lib.iree-web-run-frees-input",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "        wasm._free(x);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a camera loop would fill the memory with old frames"
+ },
+ {
+  "id": "lib.iree-web-failure-rejects",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "if (state > 0) resolve(); else reject(",
+  "replace": "if (state) resolve(); else reject(",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a failed run must not answer the results of the one before"
+ },
+ {
+  "id": "lib.iree-web-ring-keeps-rest",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "done.splice(0, 2 * capacity)",
+  "replace": "done.splice(0)",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "completions past the ring would be lost and their work never ends"
+ },
+ {
+  "id": "lib.iree-web-gpu-limits",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "return adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize, maxBufferSize, maxStorageBuffersPerShaderStage } });",
+  "replace": "return adapter.requestDevice();",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "the default device stops at 128 MiB a buffer, less than many models need"
+ },
+ {
+  "id": "lib.iree-web-own-device-only",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "      own?.destroy();\n",
+  "replace": "      (own ?? gpuDevice)?.destroy();\n",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a page shares its device with its renderer, which must survive the model"
+ }
+]
