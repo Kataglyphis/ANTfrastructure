@@ -155,14 +155,24 @@ _lint_gates_shell() {
   bash "${_LINT_GATES_DIR}/lint-shell.sh" "${_LINT_GATES_SCOPE[@]}"
 }
 
+# Ruff's EXE rules pass on Windows and under WSL; git's index knows the flag on every host.
+_lint_gates_python_exec_flag() {
+  local scope=('*.py') skip
+  for skip in "${_LINT_GATES_EXCLUDE[@]}"; do scope+=(":(exclude,literal)${skip}/"); done
+  _lint_gates_hub linux/scripts/verify_python_exec_flag.py || return 1
+  _lint_gates_interpreter || return 1
+  _lint_gates_hub_python --root "${_LINT_GATES_ROOT}" "${scope[@]}"
+}
+
 # Absolute paths: lint-python.sh cds to the hub root before resolving its arguments.
 _lint_gates_python() {
-  local rc=0
+  local rc=0 verdict=0
   local abs=() f
   _lint_gates_scope ruff '*.py' allow-empty || rc=$?
   [ "${rc}" -eq 0 ] || [ "${rc}" -eq 2 ] || return "${rc}"
   if [ "${rc}" -eq 0 ]; then
     for f in "${_LINT_GATES_SCOPE[@]}"; do abs+=("${_LINT_GATES_ROOT}/${f}"); done
+    _lint_gates_python_exec_flag || verdict=1
   fi
   rc=0
   _lint_gates_scope embedded-python '*.sh' allow-empty || rc=$?
@@ -171,7 +181,8 @@ _lint_gates_python() {
     for f in "${_LINT_GATES_SCOPE[@]}"; do abs+=("${_LINT_GATES_ROOT}/${f}"); done
   fi
   [ "${#abs[@]}" -gt 0 ] || return 0
-  bash "${_LINT_GATES_DIR}/lint-python.sh" "${abs[@]}"
+  bash "${_LINT_GATES_DIR}/lint-python.sh" "${abs[@]}" || verdict=1
+  return "${verdict}"
 }
 
 _lint_gates_workflows() {

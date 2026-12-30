@@ -446,5 +446,29 @@
   "replace": "\"${entry#*=}\"",
   "test": "bash linux/scripts/tests/test-lint-gates-table.sh",
   "why": "A value set from outside is how one run disarms or arms the conventions."
+ },
+ {
+  "id": "lint-gates.python-exec-flag-grades",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "    _lint_gates_python_exec_flag || verdict=1",
+  "replace": "    _lint_gates_python_exec_flag || true",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a consumer's wrong executable flag must fail its ruff gate on every host"
+ },
+ {
+  "id": "lint-gates.python-exec-flag-excludes",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "do scope+=(\":(exclude,literal)${skip}/\"); done",
+  "replace": "do :; done",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a vendored tree is graded by its own repository, as for Ruff"
+ },
+ {
+  "id": "lint-gates.python-lint-verdict-kept",
+  "target": "linux/scripts/run-lint-gates.sh",
+  "find": "  bash \"${_LINT_GATES_DIR}/lint-python.sh\" \"${abs[@]}\" || verdict=1",
+  "replace": "  bash \"${_LINT_GATES_DIR}/lint-python.sh\" \"${abs[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "right flags must not clear a Ruff finding of the same gate"
  }
 ]

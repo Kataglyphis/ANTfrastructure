@@ -1,0 +1,90 @@
+[
+ {
+  "id": "python-lint.exec-flag-shebang-without-flag",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        if shebang and mode == PLAIN:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "Ruff's EXE001 passes under WSL and on Windows, so without this arm only GitHub names the file"
+ },
+ {
+  "id": "python-lint.exec-flag-flag-without-shebang",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        elif not shebang and mode == EXECUTABLE:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "Ruff's EXE002 fails the strict lane for the reverse case and is as blind on the same hosts"
+ },
+ {
+  "id": "python-lint.exec-flag-mode-from-the-index",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        if shebang and mode == PLAIN:",
+  "replace": "        if shebang and not os.access(os.path.join(root, path), os.X_OK):",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "the file system is what hides the flag on Windows and WSL; the index holds what a checkout gets"
+ },
+ {
+  "id": "python-lint.exec-flag-shebang-from-the-index",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        shebang = data[blob].startswith(b\"#!\")",
+  "replace": "        with open(os.path.join(root, path), \"rb\") as fh:\n            shebang = fh.read(2) == b\"#!\"",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a tracked file missing from the working tree must be graded, not crash the gate"
+ },
+ {
+  "id": "python-lint.exec-flag-regular-files-only",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        if mode in (PLAIN, EXECUTABLE) and path not in pending:",
+  "replace": "        if path not in pending:",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a symlink holds a path and a gitlink holds a commit, which cat-file cannot read as a blob"
+ },
+ {
+  "id": "python-lint.exec-flag-repair-command-quoted",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "{shlex.quote(path)}",
+  "replace": "{path}",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "the printed command must repair a file whose name holds a space"
+ },
+ {
+  "id": "python-lint.exec-flag-failed-git-is-no-pass",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "        return 2",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a root git cannot read must not count as a tree without findings"
+ },
+ {
+  "id": "python-lint.exec-flag-intent-to-add",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": " and path not in pending:",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a file under git add -N has an empty blob, so its right flag would be named wrong with a command that drops it"
+ },
+ {
+  "id": "python-lint.exec-flag-intent-to-add-below-the-top",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "\"--relative\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "ls-files names paths from the graded root, and diff-files names them from the checkout's top without it"
+ },
+ {
+  "id": "python-lint.exec-flag-name-outside-the-code-page",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"surrogateescape\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a Windows Python before 3.15 dies on such a name and the report names no file"
+ },
+ {
+  "id": "python-lint.exec-flag-missing-git-or-root-is-named",
+  "target": "linux/scripts/verify_python_exec_flag.py",
+  "find": "    except (GateError, OSError) as exc:",
+  "replace": "    except GateError as exc:",
+  "test": "bash linux/scripts/tests/test-python-exec-flag.sh",
+  "why": "a missing git or root must end with one line and exit 2, not with a traceback that reads as a finding"
+ }
+]

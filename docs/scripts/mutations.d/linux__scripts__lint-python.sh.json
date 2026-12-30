@@ -214,5 +214,29 @@
   "replace": "  ${_LINT_PY} - \"${_EMB_MAP:-/dev/null}\" \"$1\" <<'EMBPY'",
   "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
   "why": "Windows Python can inherit cp1252 and fail to print non-ASCII Ruff source lines unless the relabeler explicitly uses UTF-8."
+ },
+ {
+  "id": "python-lint.exec-flag-fatal",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "    || err \"python executable-flag gate failed\"",
+  "replace": "    || true",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the hub's own sweep must fail on a wrong flag where Ruff's EXE rules pass"
+ },
+ {
+  "id": "python-lint.exec-flag-hub-scope",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "  _EXEC_SCOPE=(\"${_HUB_PY_DIRS[@]/%//*.py}\")",
+  "replace": "  _EXEC_SCOPE=()",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the hub sweep names no files, so an empty scope would skip its flags in silence"
+ },
+ {
+  "id": "python-lint.exec-flag-named-root",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "if [ \"${#_EXEC_SCOPE[@]}\" -gt 0 ]; then",
+  "replace": "if [ \"${LINT_ROOT_GIVEN}\" -eq 0 ] && [ \"$#\" -eq 0 ]; then",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a consumer that calls the gate with --root gets the same check"
  }
 ]
