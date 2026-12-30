@@ -38,5 +38,13 @@
   "replace": "    if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
   "why": "without the permission a session asks the owner each time"
+ },
+ {
+  "id": "host.disk-task-loads-what-registers-it",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.DiskTask.psm1",
+  "find": "Import-Module (Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1')",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only HostMaintenance.DiskTask.Tests.ps1",
+  "why": "the installer copied the files and then failed to register the task"
  }
 ]

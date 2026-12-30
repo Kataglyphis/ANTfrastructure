@@ -26,6 +26,7 @@ export HOOK_TEST_ARGV="${_work}/calls.log" HOOK_TEST_GATE_RC=0 HOOK_TEST_STALE_R
 _REAL=(shared/linux/templates/git-hooks/pre-commit shared/linux/templates/git-hooks/pre-push
   linux/scripts/run-lint-gates.sh linux/scripts/01-core/gates.sh linux/scripts/01-core/python-probe.sh
   linux/scripts/gate_scope.py linux/scripts/quality_allow.py linux/scripts/verify_large_files.py
+  linux/scripts/verify_python_exec_flag.py linux/scripts/verify_blob_eol.py
   linux/scripts/lint_gates_table.py linux/scripts/quality_report_model.py
   docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py docs/scripts/mutation_shards.py
   docs/scripts/mutation_push.py docs/scripts/mutation_scope.py docs/scripts/mutation_workspace.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh

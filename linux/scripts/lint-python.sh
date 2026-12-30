@@ -36,6 +36,8 @@ _LINT_PY="${PREFLIGHT_PYTHON}"
 . "${_core}/lint-scope-init.sh" || exit 1
 
 _EMB_SH=()
+# Git pathspecs of the swept tree; empty for named files, whose caller grades their flags itself.
+_EXEC_SCOPE=()
 if [ "$#" -gt 0 ]; then
   PY_FILES=()
   for f in "$@"; do
@@ -47,16 +49,18 @@ if [ "$#" -gt 0 ]; then
   done
 elif [ "${LINT_ROOT_GIVEN}" -eq 1 ]; then
   # The same three exclusions the hub sweep carries, as git pathspecs.
+  _EXEC_SCOPE=('*.py' ':!:*/node_modules/*' ':!:*/__pycache__/*' ':!:*/.venv/*')
   PY_FILES=()
   while IFS= read -r -d '' f; do
     PY_FILES+=("${SCAN_ROOT}/${f}")
-  done < <(lint_root_tracked "${SCAN_ROOT}" '*.py' \
-             ':!:*/node_modules/*' ':!:*/__pycache__/*' ':!:*/.venv/*')
+  done < <(lint_root_tracked "${SCAN_ROOT}" "${_EXEC_SCOPE[@]}")
 else
+  _HUB_PY_DIRS=(docs/scripts linux/scripts linux/llm-stack linux/webserver)
+  _EXEC_SCOPE=("${_HUB_PY_DIRS[@]/%//*.py}")
   PY_FILES=()
   while IFS= read -r f; do
     PY_FILES+=("${f}")
-  done < <(find docs/scripts linux/scripts linux/llm-stack linux/webserver \
+  done < <(find "${_HUB_PY_DIRS[@]}" \
              -name '*.py' -type f \
              -not -path '*/node_modules/*' -not -path '*/__pycache__/*' \
              -not -path '*/.venv/*' 2>/dev/null | sort)
@@ -165,6 +169,13 @@ _lint_python_check() {
 }
 
 _lint_python_check "${GATE_SELECT}" "python gate pass failed" "gate pass"
+
+# Ruff's EXE rules pass on Windows and under WSL, so git's index decides before CI does.
+if [ "${#_EXEC_SCOPE[@]}" -gt 0 ]; then
+  # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
+  ${_LINT_PY} linux/scripts/verify_python_exec_flag.py --root "${SCAN_ROOT}" "${_EXEC_SCOPE[@]}" \
+    || err "python executable-flag gate failed"
+fi
 
 # Consumer roots keep the older tier until their unused bindings are reviewed.
 if [ "${LINT_ROOT_GIVEN}" -eq 0 ] && [ "$#" -eq 0 ]; then

@@ -42,6 +42,18 @@
 - First finds: OxidANT's Windows x64 build and its Linux build for arm64 reached their limits, and OmniAccelerANT's web build
   took 55 of 60 minutes.
 
+## 2026-12-30 — The daily disk-space task registers in a fresh process
+
+- `Install-DiskSpaceTask.ps1` copied its files and then failed, because `WindowsHostMaintenance.DiskTask.psm1` did not import the
+  module that registers a task. The tests had loaded it already; one now starts a process of its own.
+
+## 2026-12-30 — A Python file's wrong executable flag fails on every host
+
+- The lint gates compare a tracked Python file's `#!` line with its executable flag in git's index
+  ([docs](docs/gate-operations.md#proving-a-gate-can-go-red)). Ruff's EXE001 and EXE002 pass under WSL and on Windows, so
+  only the strict lane on GitHub had named such a file.
+- The five files it named in DocumANTation, AssetANT and jotrockenmitlocken are repaired; CON386 has the rest, in the hub.
+
 ## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
 
 - `test_gpu_hand_run.py` read a file that its child had opened and not yet written: 11 of 448 runs failed. The child now

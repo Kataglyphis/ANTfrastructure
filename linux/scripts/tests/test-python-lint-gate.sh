@@ -18,7 +18,10 @@ _mkroot() {
   d="$(mktemp -d)"
   mkdir -p "${d}/linux/scripts/01-core" "${d}/docs/scripts" \
            "${d}/linux/host-config/git-hooks"
-  cp "${S}/lint-python.sh" "${S}/extract_embedded_python.py" "${d}/linux/scripts/"
+  cp "${S}/lint-python.sh" "${S}/extract_embedded_python.py" "${S}/verify_python_exec_flag.py" \
+     "${S}/verify_blob_eol.py" "${d}/linux/scripts/"
+  # The executable-flag check reads git's index, so the fixture is a checkout.
+  git -C "${d}" init -q
   # The gate sources these 01-core files; without them every case fails on a missing source.
   cp "${S}/01-core/load-versions-env.sh" "${S}/01-core/lint-root.sh" "${S}/01-core/lint-scope-init.sh" \
      "${S}/01-core/python-probe.sh" \
@@ -343,6 +346,16 @@ _out="$(_targets $'class Sample:\n    value = 1\nname = "value"\nprint(Sample.va
 t_assert_contains "${_out}" "hub literal-attribute gate (B009): clean"
 t_assert_contains "${_out}" "rc=0"
 
+t_case "a #! line without git's executable flag fails the hub sweep, also where Ruff cannot see it"
+_d="$(_mkroot)"
+printf '#!/usr/bin/env python3\nprint("ok")\n' > "${_d}/docs/scripts/subject.py"
+chmod +x "${_d}/docs/scripts/subject.py"
+git -C "${_d}" add docs/scripts/subject.py && git -C "${_d}" update-index --chmod=-x docs/scripts/subject.py
+_out="$(_run "${_d}")"
+t_assert_contains "${_out}" "docs/scripts/subject.py has a #! line but no executable flag"
+t_assert_contains "${_out}" "python executable-flag gate failed"
+t_assert_contains "${_out}" "rc=1"
+
 t_case "a clean tree of every target shape passes"
 _out="$(_targets 'print("ok")' 'print("ok")')"
 t_assert_contains "${_out}" "gate pass (E9,F63,F7,F82,B012,B023): clean" \
@@ -434,6 +447,14 @@ t_assert_eq "0" "$(t_rc bash "${S}/lint-python.sh" --root "${_c_vendored}")" \
 t_assert_eq "1" "$(t_rc bash "${S}/lint-python.sh" \
   "${_c_vendored}/${T_VENDORED}/vendored.py")" \
   "and the vendored file really is broken, so the green above is about scope, not a clean file"
+
+t_case "--root grades the executable flags of the consumer's own files"
+_c_flag="$(_consumer clean)"
+printf '#!/usr/bin/env python3\nprint("ok")\n' > "${_c_flag}/app.py"
+chmod +x "${_c_flag}/app.py"
+git -C "${_c_flag}" add app.py && git -C "${_c_flag}" update-index --chmod=-x app.py
+t_assert_contains "$(_at_root "${_c_flag}")" "app.py has a #! line but no executable flag"
+t_assert_eq "1" "$(t_rc bash "${S}/lint-python.sh" --root "${_c_flag}")"
 
 t_case "heredoc Python in the CONSUMER's shell reaches ruff too"
 # Heredoc Python in a consumer must reach ruff too; skipping extraction under --root would be a half-gate.
