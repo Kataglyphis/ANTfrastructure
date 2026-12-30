@@ -74,7 +74,8 @@ def imported(model: Path, work: Path) -> Path:
     if model.suffix != ".onnx":
         raise CompileError(f"{model} is neither .onnx nor .mlir")
     out = work / "model.mlir"
-    run(tool("iree-import-onnx"), str(folded(model, work)), "--opset-version", "17", "-o", str(out))
+    # The iree-import-onnx script names the image's own Python, which lacks the caller's onnx.
+    run(sys.executable, "-m", "iree.compiler.tools.import_onnx", str(folded(model, work)), "--opset-version", "17", "-o", str(out))
     return out
 
 

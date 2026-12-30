@@ -171,7 +171,8 @@ python3 linux/scripts/lib/compile-iree-web.py detector.onnx --out <site>/models
 | `threads.vmfb` | the CPU with up to eight threads, on a [cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated) page |
 | `webgpu.vmfb` | the GPU, on any page with WebGPU |
 
-- An ONNX model needs fixed dimensions, and an environment with `onnx` and `onnxruntime`. An `.mlir` file needs neither.
+- An ONNX model needs fixed dimensions, and a Python with `onnx` on top of the image's own packages, such as ModelANT's build
+  environment. An `.mlir` file needs neither.
 - `--target` compiles one module only. `webgpu` needs the amd64 image: its `iree-compile` is the only one built with that
   target.
 - Without `web-engines.mjs`, import `openIree` from `iree-web/iree-web.mjs`. Pass `gpuDevice` to share a WebGPU device.

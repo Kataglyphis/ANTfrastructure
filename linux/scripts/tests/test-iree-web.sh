@@ -51,6 +51,10 @@ t_assert_eq "simd OFF,threads ON," "$(sed -n 's|^configure .* -B [^ ]*/\([a-z]*\
 t_assert_eq "simd threads" "$(sed -n 's/^check //p' "${CALLS}" | xargs)" "each build is opened before it ships"
 t_assert_eq "3.15.0" "$(cat "${OUT}/VERSION")"
 
+t_case "every shipped file is readable for every user, though the compiler cache writes objects that are not"
+t_needs "POSIX modes" t_posix_modes
+t_assert_eq "" "$(find "${OUT}/kernel-tls.o" "${OUT}" -type f ! -perm -004 2>&1)"
+
 t_case "IREE comes at its pin with only the runtime's submodules, patched before anything is configured"
 t_assert_eq "clone iree v3.15.0,git submodule update --init --depth 1 -- third_party/flatcc third_party/benchmark,patches runtime src,clone em emsdk-pin,emsdk emsdk," "$(head -5 "${CALLS}" | tr '\n' ',')"
 
@@ -104,10 +108,5 @@ t_case "the check passes a runtime that refuses 64 zero bytes, and one that take
 t_assert_contains "$(_fake_runtime 'throw new Error(`INVALID_ARGUMENT ${threads} ${module.length}`);')" "iree-web-check: threads opens the CPU"
 t_assert_contains "$(_fake_runtime 'return {};')" "threads: 64 zero bytes as a module gave: none"
 t_assert_fails _fake_runtime 'throw new Error("IREE: no thread to work on");'
-
-t_case "every shipped file is readable for every user, though the compiler cache writes objects that are not"
-t_needs "POSIX modes" t_posix_modes
-_run > /dev/null
-t_assert_eq "" "$(find "${OUT}" -type f ! -perm -004)"
 
 t_summary

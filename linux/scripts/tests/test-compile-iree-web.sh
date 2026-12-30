@@ -13,7 +13,8 @@ export CALLS="${w}/calls"
 t_skip_unless "scripts that a Python process can start" "${PY}" -c 'import os, sys; sys.exit(os.name != "posix")'
 
 # A tool that records its call, writes what -o names, and refuses what BROKEN names.
-mkdir -p "${w}/bin" "${w}/sdk/emscripten" "${w}/sdk/bin" "${w}/modules/onnxruntime"
+importer="${w}/modules/iree/compiler/tools/import_onnx"
+mkdir -p "${w}/bin" "${w}/sdk/emscripten" "${w}/sdk/bin" "${w}/modules/onnxruntime" "${importer}"
 cat > "${w}/bin/iree-compile" <<'SH'
 #!/bin/sh
 printf '%s %s\n' "${0##*/}" "$*" >> "${CALLS}"
@@ -22,7 +23,12 @@ for linker in "$@"; do case "${linker}" in --iree-llvmcpu-wasm-linker-path=*) sh
 while [ "$1" != -o ]; do shift; done
 printf 'module' > "$2"
 SH
-cp "${w}/bin/iree-compile" "${w}/bin/iree-import-onnx"
+cat > "${importer}/__main__.py" <<'PY'
+import os, pathlib, sys
+with open(os.environ["CALLS"], "a", encoding="utf-8") as calls:
+    print("import_onnx", *sys.argv[1:], file=calls)
+pathlib.Path(sys.argv[sys.argv.index("-o") + 1]).write_text("module")
+PY
 printf '#!/bin/sh\n' > "${w}/sdk/emscripten/emcc"
 printf '#!/bin/sh\nprintf "wasm-ld %%s\\n" "$*" >> "${CALLS}"\n' > "${w}/sdk/bin/wasm-ld"
 chmod +x "${w}"/bin/* "${w}"/sdk/*/*
@@ -57,11 +63,11 @@ t_case "a GPU module leaves the softmax alone that IREE merges with its transpos
 t_assert_contains "$(flags webgpu)" "--iree-global-opt-propagate-transposes=false"
 t_assert_contains "$(flags webgpu)" "--iree-input-demote-i64-to-i32"
 
-t_case "an ONNX model is folded by ONNX Runtime, then imported once"
+t_case "an ONNX model is folded by ONNX Runtime, then imported once, both in the Python that runs the tool"
 printf 'graph' > "${w}/model.onnx"
 compile "${w}/model.onnx" --out "${w}/onnx" --target simd --target webgpu
 t_assert_eq "0" "$?" "$(cat "${w}/log")"
-t_assert_eq 1 "$(grep -c -e '^iree-import-onnx .*/folded.onnx --opset-version 17 ' "${CALLS}")"
+t_assert_eq 1 "$(grep -c -e '^import_onnx .*/folded.onnx --opset-version 17 ' "${CALLS}")"
 t_assert_eq 2 "$(grep -c -e '^iree-compile .*/model.mlir ' "${CALLS}")"
 
 # <text> <args>...: exits 1, says the text.
@@ -69,11 +75,13 @@ refuses() { compile "${@:2}"; t_assert_eq 1 "$?" "$(cat "${w}/log")"; t_assert_c
 t_case "another kind of file, a model the compiler refuses and a missing tool are each named"
 refuses "neither .onnx nor .mlir" model.tflite --out "${w}/no"
 BROKEN=webgpu refuses $'iree-compile exited 1: model.mlir:1: error: cannot' model.mlir --out "${w}/no"
-mv "${w}/bin/iree-import-onnx" "${w}/elsewhere"
-PATH=/usr/bin:/bin refuses "iree-import-onnx is not on PATH" "${w}/model.onnx" --out "${w}/no"
+mv "${w}/bin/iree-compile" "${w}/elsewhere"
+PATH=/usr/bin:/bin refuses "iree-compile is not on PATH" model.mlir --out "${w}/no"
+mv "${w}/elsewhere" "${w}/bin/iree-compile"
+mv "${importer}" "${w}/elsewhere"
+refuses "No module named iree.compiler.tools.import_onnx" "${w}/model.onnx" --out "${w}/no"
 mv "${w}/modules/onnxruntime/__init__.py" "${w}/gone"
 printf 'raise ImportError("no such module")\n' > "${w}/modules/onnxruntime/__init__.py"
-mv "${w}/elsewhere" "${w}/bin/iree-import-onnx"
 refuses "onnxruntime is not importable" "${w}/model.onnx" --out "${w}/no"
 
 t_summary
