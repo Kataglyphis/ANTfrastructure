@@ -1,5 +1,13 @@
 [
  {
+  "id": "lib.chain-latest-passes-addon-switches",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": " \"${CHAIN_ADDON_ENV[@]}\" -- bash",
+  "replace": " -- bash",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "a unit inherits nothing, so an add-on that was asked for would be missing from a green run"
+ },
+ {
   "id": "lib.chain-latest-opts-in-push",
   "target": "linux/scripts/chain-latest.sh",
   "find": "--from-stage \"${CHAIN_FROM_STAGE}\" \"${CHAIN_PUSH}\" \\",
