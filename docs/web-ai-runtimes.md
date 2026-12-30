@@ -55,8 +55,8 @@ const session = await createSession(loaded, model, { options: { graphOptimizatio
   nothing. Chrome on Linux runs every WebNN device on the CPU.
 - `provenance.session` counts the nodes WebNN ran. The CPU runs the rest.
 - `unknown-device` refuses any other device. `webnn-build` refuses `build: 'cpu'`, which has no WebNN.
-- Try a large model with graph optimization off first. With it on, ORT 1.32 aborts while it creates the DEIM session, and the
-  page must load ORT again.
+- Try a large model with graph optimization off first. With it on, ORT 1.31.1 aborts while it creates the DEIM session, and
+  the page must load ORT again.
 
 `ort-web-loader-check.js --case webnn` turns the flag on; `--case no-webnn` asks for the NPU without it.
 
