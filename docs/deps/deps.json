@@ -2075,6 +2075,32 @@
               "spdx": "MIT"
             },
             {
+              "name": "Ansible",
+              "var": null,
+              "version_fixed": "pinned in linux/ansible/requirements.txt",
+              "url": "https://github.com/ansible-community/ansible-build-data",
+              "license": "GPL-3.0-or-later",
+              "spdx": "GPL-3.0-or-later",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/ansible-community/ansible-build-data",
+                "ref": "pinned in linux/ansible/requirements.txt"
+              }
+            },
+            {
+              "name": "ansible-lint",
+              "var": null,
+              "version_fixed": "pinned in linux/ansible/requirements-lint.txt",
+              "url": "https://github.com/ansible/ansible-lint",
+              "license": "GPL-3.0-or-later",
+              "spdx": "GPL-3.0-or-later",
+              "source": {
+                "kind": "upstream-tag",
+                "url": "https://github.com/ansible/ansible-lint",
+                "ref": "pinned in linux/ansible/requirements-lint.txt"
+              }
+            },
+            {
               "name": "markdown-it-py (quality analysis)",
               "var": null,
               "version_fixed": "locked in quality/uv.lock",

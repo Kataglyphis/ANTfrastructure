@@ -771,6 +771,11 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       2026-12-29, not in an image yet.** `flet-build`'s warm cache now holds the packages of ANThology's controls, and
       `/opt/android/onnxruntime/x86_64` is ONNX Runtime with GenAI for the emulator.
       Open: the next image rebuild, on the owner's go. Done when `:latest-android` passes its smoke with both.
+- [ ] **CON382 — `ansible.yml` runs in `:latest-gates`** [S, ★★]. Owner decision 2026-12-29: Ansible and ansible-lint go
+      into the gates image only. **In source since 2026-12-29, built locally for amd64, not published.** The lane and the image
+      run the same `linux/ansible/scripts/check-playbooks.sh`. Open: the first publish of `:latest-slim` and `:latest-gates`
+      (CON223), then the three steps in [gates-image.md](docs/gates-image.md#not-yet). Done when that job is green in the
+      image, without an `installing requirements.lock` line in its log and without a skipped suite.
 - [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
       Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
       The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,

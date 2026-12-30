@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 import yaml
+from ansible_prerequisite import PLAYBOOK, RUN_LIMIT, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 UPDATE = ROOT / "linux/ansible/playbooks/update.yml"
-PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 RECREATE = "Recreate the services that run this update, after it has ended"
 REBOOT = "Schedule a delayed reboot (control node; inline would kill the run)"
 # systemd-run's own check, which failed the run of 2026-12-20.
@@ -58,7 +57,7 @@ class RebootOrderTests(unittest.TestCase):
         self.assertRegex(argv, r"'--working-directory=' \+ \([^()]*\) \| normpath,")
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+@needs_ansible
 class RecreateTimerTests(unittest.TestCase):
     def test_systemd_accepts_the_timer(self) -> None:
         with tempfile.TemporaryDirectory(prefix="fleet-update-") as temporary:
@@ -83,7 +82,7 @@ class RecreateTimerTests(unittest.TestCase):
             config = work / "ansible.cfg"
             config.touch()
             run = subprocess.run(
-                [str(PLAYBOOK), "-i", "localhost,", str(play)], text=True, capture_output=True, check=False, timeout=60, cwd=work,
+                [str(PLAYBOOK), "-i", "localhost,", str(play)], text=True, capture_output=True, check=False, timeout=RUN_LIMIT, cwd=work,
                 env=os.environ | {"PATH": f"{fake.parent}:{os.environ['PATH']}", "FAKE_LOG": str(log), "ANSIBLE_CONFIG": str(config)},
             )
             self.assertEqual(0, run.returncode, run.stdout + run.stderr)

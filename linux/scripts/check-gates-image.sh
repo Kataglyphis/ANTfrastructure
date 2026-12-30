@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [--platform P] [--repo DIR] <image>: the T1 gates inside a gates image, offline, over a clean copy of HEAD; see docs/gates-image.md#the-in-image-gate-run
+# [--platform P] [--repo DIR] <image>: the T1 gates and the Ansible checks inside a gates image, offline, over a clean copy of HEAD; see docs/gates-image.md#the-in-image-gate-run
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -40,3 +40,5 @@ args=(run --rm --network none --user 0:0 -e HOME=/tmp -e PREFLIGHT_SKIP="${T1_SK
 [ -z "${platform}" ] || args+=(--platform "${platform}")
 # Root inside a rootless container is the host user, the only uid that can write the bind-mounted copy.
 "${NERDCTL_BIN}" "${args[@]}" "${image}" bash linux/scripts/preflight.sh
+# Preflight reads the playbooks as text; this runs them, and offline a pin the image lacks cannot be installed.
+"${NERDCTL_BIN}" "${args[@]}" "${image}" bash linux/ansible/scripts/check-playbooks.sh

@@ -1,4 +1,4 @@
-# The fleet's Ansible and its monitoring: syntax, ansible-lint, the alert rules' unit tests. See linux/ansible/README.md#checks
+# The fleet's Ansible and its monitoring: syntax, ansible-lint, the suites over real playbooks, the alert rules' unit tests. See linux/ansible/README.md#checks
 name: Ansible and monitoring
 
 on:
@@ -7,12 +7,20 @@ on:
     paths:
       - 'linux/ansible/**'
       - 'linux/monitoring/**'
+      - 'linux/scripts/tests/ansible_prerequisite.py'
+      - 'linux/scripts/tests/fleet_update_tests.py'
+      - 'linux/scripts/tests/pc_update_tests.py'
+      - 'linux/scripts/tests/rustdesk_reboot_tests.py'
       - '.github/workflows/ansible.yml'
   push:
     branches: [develop]
     paths:
       - 'linux/ansible/**'
       - 'linux/monitoring/**'
+      - 'linux/scripts/tests/ansible_prerequisite.py'
+      - 'linux/scripts/tests/fleet_update_tests.py'
+      - 'linux/scripts/tests/pc_update_tests.py'
+      - 'linux/scripts/tests/rustdesk_reboot_tests.py'
       - '.github/workflows/ansible.yml'
   workflow_dispatch:
 
@@ -42,22 +50,9 @@ jobs:
       - name: Install pinned Python
         uses: ./.github/actions/setup-pinned-python
 
-      - name: Install Ansible and ansible-lint
-        # The pin Update the fleet installs on pi-1, so a Renovate bump is linted before the host takes it.
-        run: python3 -m pip install -r linux/ansible/requirements.txt -r linux/ansible/requirements-lint.txt
-
-      # The gitignored host_vars are absent here; every playbook parses without them.
-      - name: Syntax of every playbook
-        working-directory: linux/ansible
-        run: |
-          set -euo pipefail
-          for playbook in playbooks/*.yml; do
-            ansible-playbook --syntax-check "${playbook}"
-          done
-
-      - name: ansible-lint
-        working-directory: linux/ansible
-        run: ansible-lint playbooks tasks
+      # It installs the locked pins first, so a Renovate bump is checked before Update the fleet installs it on pi-1.
+      - name: Syntax, ansible-lint and the suites over real playbooks
+        run: bash linux/ansible/scripts/check-playbooks.sh
 
       - name: The alert rules and their unit tests
         run: |

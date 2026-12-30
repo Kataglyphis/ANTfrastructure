@@ -5,7 +5,7 @@ ARG SOURCE_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest-slim
 FROM ${SOURCE_IMAGE} AS gates
 USER root
 
-# Each tool comes through the bootstrap its gate runs, at the tool-pins.env pin and sha256 (or uv.lock hash); jq from the distro.
+# Each tool comes through the bootstrap its gate runs, at the tool-pins.env pin and sha256 (or its lock's hash); jq from the distro.
 LABEL kataglyphis.step=gates-tools
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-gates-tools.sh,target=/tmp/gates-src/install-gates-tools.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/lint-tool-release.sh,target=/tmp/gates-src/linux/scripts/01-core/lint-tool-release.sh,ro \
@@ -20,17 +20,21 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=quality/uv.lock,target=/tmp/gates-src/quality/uv.lock,ro \
     --mount=type=bind,source=quality/gersemi/pyproject.toml,target=/tmp/gates-src/quality/gersemi/pyproject.toml,ro \
     --mount=type=bind,source=quality/gersemi/uv.lock,target=/tmp/gates-src/quality/gersemi/uv.lock,ro \
+    --mount=type=bind,source=linux/ansible/requirements.txt,target=/tmp/gates-src/linux/ansible/requirements.txt,ro \
+    --mount=type=bind,source=linux/ansible/requirements-lint.txt,target=/tmp/gates-src/linux/ansible/requirements-lint.txt,ro \
+    --mount=type=bind,source=linux/ansible/requirements.lock,target=/tmp/gates-src/linux/ansible/requirements.lock,ro \
     set -eu; \
     bash /tmp/gates-src/install-gates-tools.sh /tmp/gates-src /opt/gates /usr/local/bin; \
     chown -R kataglyphis:kataglyphis /opt/gates
 
-# The quality venv's python3 carries pytest, PyYAML and markdown-it-py; the seeded cache lets a locked uv sync run offline.
+# The quality venv's python3 carries pytest, PyYAML and markdown-it-py; the seeded cache lets a locked uv sync run offline; ANSIBLE_PLAYBOOK forbids the suites a skip.
 ENV PATH=/opt/gates/venv/bin:${PATH} \
-    UV_CACHE_DIR=/opt/gates/uv-cache
+    UV_CACHE_DIR=/opt/gates/uv-cache \
+    ANSIBLE_PLAYBOOK=/usr/local/bin/ansible-playbook
 USER kataglyphis
 
 LABEL org.opencontainers.image.title="kataglyphis_beschleuniger gates" \
-      org.opencontainers.image.description="The T0/T1 gate tools on :latest-slim: shellcheck, actionlint, hadolint, gitleaks, ruff, ty and gersemi" \
+      org.opencontainers.image.description="The T0/T1 gate tools on :latest-slim: shellcheck, actionlint, hadolint, gitleaks, ruff, ty, gersemi, Ansible and ansible-lint" \
       org.opencontainers.image.url="https://github.com/Kataglyphis/ANTfrastructure" \
       org.opencontainers.image.source="https://github.com/Kataglyphis/ANTfrastructure" \
       org.opencontainers.image.licenses="MIT"

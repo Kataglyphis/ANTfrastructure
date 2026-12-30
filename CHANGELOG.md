@@ -23,6 +23,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-29 — Ansible and ansible-lint join the gates image (CON382)
+
+- `:latest-gates` installs both from the new `linux/ansible/requirements.lock`, compiled with hashes from the two existing
+  pin files. The control node still installs `requirements.txt`. The smoke has four new rows
+  ([docs](docs/gates-image.md)). Not published; built locally for amd64 only.
+- `linux/ansible/scripts/check-playbooks.sh` is the one check of the playbooks: syntax, ansible-lint, and now also the suites
+  that run them, which CI had always skipped. `ansible.yml` and `check-gates-image.sh` run it.
+- Those suites fail where `ANSIBLE_PLAYBOOK` is set and does not run, and name each skipped class on a host without Ansible.
+  One playbook may take five minutes, not one: the arm64 image is checked under QEMU, and at an eighth of a CPU one timed out.
+- Renovate's `pip-compile` manager moves pin and lock together, still three days after a release. The local driver refreshes
+  such a lock with the `uv pip compile` command in its header.
+
 ## 2026-12-30 — A licence list can name the version an older image holds
 
 - A row in a repository's `components.json` may give `shipped_sources`, the address of each version that today's images

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "fleet-update.check-playbooks-pins",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "if ! at_pins; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A pull request that moves a pin must be checked with the new release, not the image's older one."
+ },
+ {
+  "id": "fleet-update.check-playbooks-stale-lock",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "  at_pins || { echo",
+  "replace": "  true || { echo",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A lock behind the pins would check another release than the control node installs."
+ },
+ {
+  "id": "fleet-update.check-playbooks-hashes",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "--require-hashes --only-binary :all: -r",
+  "replace": "--only-binary :all: -r",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Every downloaded package is checked against the lock's hash."
+ },
+ {
+  "id": "fleet-update.check-playbooks-syntax",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "  ansible-playbook --syntax-check \"${playbook}\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Every playbook's syntax is checked."
+ },
+ {
+  "id": "fleet-update.check-playbooks-lint",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "ansible-lint playbooks tasks\n",
+  "replace": "true\n",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "ansible-lint grades the playbooks and the tasks."
+ },
+ {
+  "id": "fleet-update.check-playbooks-suites",
+  "target": "linux/ansible/scripts/check-playbooks.sh",
+  "find": "test-fleet-update.sh test-pc-updates.sh test-rustdesk-reboot.sh",
+  "replace": "test-fleet-update.sh test-rustdesk-reboot.sh",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A suite that skips without Ansible must be in the run that has it."
+ }
+]

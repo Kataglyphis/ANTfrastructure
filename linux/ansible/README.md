@@ -434,10 +434,11 @@ with a mirror push.
 ## Checks
 
 [`.github/workflows/ansible.yml`](../../.github/workflows/ansible.yml) runs when a pull request into
-`develop` or `main`, or a push to `develop`, changes this directory or `../monitoring`. It runs `--syntax-check` of
-every playbook, ansible-lint with [`.ansible-lint`](.ansible-lint) and [`.yamllint`](.yamllint), and the alert rules'
-tests. The gitignored host_vars are absent there; the playbooks parse
-without them. By hand on pi-1, ansible-lint runs in a throwaway container, so nothing is installed on the host:
+`develop` or `main`, or a push to `develop`, changes this directory, `../monitoring` or a suite that runs a playbook. It
+runs the alert rules' tests and [`scripts/check-playbooks.sh`](scripts/check-playbooks.sh) with
+[the locked Ansible](../../docs/gates-image.md#the-ansible-lock). The script checks every playbook's syntax, runs
+ansible-lint with [`.ansible-lint`](.ansible-lint) and [`.yamllint`](.yamllint), and runs those suites. The playbooks
+parse without the gitignored host_vars. On pi-1, run ansible-lint in a throwaway container:
 
 ```bash
 pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-slim \
@@ -446,10 +447,10 @@ pi-heavy nerdctl run --rm -v "$PWD:/w:ro" -w /w docker.io/library/python:3.13-sl
 
 **Drift.** [`scripts/drift_check.py`](scripts/drift_check.py) runs the two monitoring playbooks with `--check` and
 Ansible's JSON callback. It fails when a task would change something. Semaphore runs it as *Check for drift*. A host
-changed by hand, or a run that did not finish, then reaches the phone like any failed task. `update.yml` is left out:
+changed by hand, or an unfinished run, then reaches the phone like any failed task. `update.yml` is left out:
 its dry run always has packages to install.
 
-The config skips two rules of house style (task names that lead with a template, and lower-case ones). It only warns on
+The config skips two house-style rules (task names that lead with a template, and lower-case ones). It only warns on
 the `curl` calls to the Tasmota plugs and the bitShake reader, the venv's `state: latest`, and one Jinja spacing.
 
 ## Layout

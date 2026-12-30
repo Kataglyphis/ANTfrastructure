@@ -27,6 +27,24 @@ _gitleaks() { _pin gitleaks "${GITLEAKS_VERSION}" '1s/^[^0-9]*\([0-9][0-9.]*\).*
 _ruff() { _pin ruff "${RUFF_VERSION}" 's/^ruff \([0-9][0-9.]*\).*/\1/p'; }
 _ty() { _pin ty "${TY_VERSION}" 's/^ty \([0-9][0-9.]*\).*/\1/p'; }
 _gersemi() { _pin gersemi "$(sed -n 's/^dependencies = \["gersemi==\([0-9.]*\)"\].*/\1/p' "${GATES_ROOT}/quality/gersemi/pyproject.toml")" 's/^gersemi \([0-9][0-9.]*\).*/\1/p'; }
+# <package> <requirements file>: the version linux/ansible pins, from the copy the installer left.
+_ansible_pin() { sed -n "s/^$1==//p" "${GATES_ROOT}/ansible/$2"; }
+_ansible() { _pin ansible-community "$(_ansible_pin ansible requirements.txt)" 's/^Ansible community version \([0-9][0-9.]*\).*/\1/p'; }
+_ansible_lint() { _pin ansible-lint "$(_ansible_pin ansible-lint requirements-lint.txt)" 's/^ansible-lint \([0-9][0-9.]*\).*/\1/p'; }
+# The path the suites over real playbooks take from the image's environment.
+_ansible_playbook() {
+  smoke_is "$(command -v ansible-playbook)" "${ANSIBLE_PLAYBOOK:-the ANSIBLE_PLAYBOOK the image sets}" || return 1
+  ansible-playbook --version >/dev/null
+}
+# What the fleet's playbooks use beside ansible.builtin; test-gates-image.sh holds the list to them.
+_ansible_collections() {
+  local found name missing=0
+  found="$(ansible-galaxy collection list 2>/dev/null)" || true
+  for name in ansible.posix ansible.windows community.general community.windows; do
+    grep -q "^${name} " <<< "${found}" || { printf '  collection %s is not found\n' "${name}" >&2; missing=1; }
+  done
+  return "${missing}"
+}
 _python_modules() { python3 -I -c 'import markdown_it, pytest, yaml'; }
 _jq() { smoke_is "$(printf '{"a":1}' | jq -r .a)" 1; }
 _git() { git --version >/dev/null; }
@@ -55,6 +73,10 @@ smoke_row gitleaks-pin _gitleaks
 smoke_row ruff-pin _ruff
 smoke_row ty-pin _ty
 smoke_row gersemi-pin _gersemi
+smoke_row ansible-pin _ansible
+smoke_row ansible-lint-pin _ansible_lint
+smoke_row ansible-playbook _ansible_playbook
+smoke_row ansible-collections _ansible_collections
 smoke_row python-modules _python_modules
 smoke_row jq _jq
 smoke_row git _git

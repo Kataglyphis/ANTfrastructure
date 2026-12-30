@@ -24,6 +24,7 @@ exists beside the manifest is the one that does.
 | Manager | Lockfile, whichever is there | Refreshed with |
 |---|---|---|
 | `pep621` | `uv.lock` / `poetry.lock` / `pdm.lock` | `uv lock` / `poetry lock` / `pdm lock` |
+| `pip-compile` | `requirements.lock` | the `uv pip compile` command in the lock's own header |
 | `cargo` | `Cargo.lock` | `cargo update -p <dep>@<declared range>` |
 | `pub` | `pubspec.lock` | `dart pub get`, or `flutter pub get` when the pubspec declares `flutter` |
 | `npm` | `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` | `npm install --package-lock-only --ignore-scripts` / `yarn install --mode update-lockfile` / `pnpm install --lockfile-only` |
@@ -37,9 +38,7 @@ else. Moving every other entry to its newest in-range release is a separate job,
 
 ### A workspace member's lock is at the root
 
-The same bug class, on the other axis: there the *name* was resolved from a
-table, here the *directory* was. `lock_target` looked only in
-`dirname(<manifest>)`, and a workspace **member** has no lockfile of its own —
+`lock_target` looked only in `dirname(<manifest>)`, and a workspace **member** has no lockfile of its own —
 cargo, npm, pub and uv all keep one at the workspace root. Measured on a cargo workspace: `crates/foo/Cargo.toml` rewritten `=1.0.100 -> =1.0.200`, the
 root `Cargo.lock` byte-identical, rc **0** — and with no `cargo` on `PATH` at
 all, which is the worse half. A manifest with no lock job is a manifest with no
