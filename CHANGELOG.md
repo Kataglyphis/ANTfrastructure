@@ -31,6 +31,14 @@
 - `web-engines-check.js` runs each engine in headless Chrome on a model with a known answer.
 - `opencv-web` carries its version and the licence texts of the libraries inside OpenCV.js.
 
+## 2026-12-30 — Emscripten in the image
+
+- `:latest` ships Emscripten on amd64, arm64 and riscv64, at the release ONNX Runtime Web is built with. `emcc` is on `PATH`
+  ([docs](docs/web-ai-runtimes.md#emscripten)).
+- Upstream has no riscv64 archive, so the android stage cross-builds that release's Clang and Binaryen from source.
+- The image check gains an `emscripten` row: a small program with SIMD and exceptions must compile and run in Node.
+- `spec_ort_emsdk` moves the arm64 archive's SHA256 and the two source commits with the release.
+
 ## 2026-12-30 — OpenCV for the browser, with its neural network module
 
 - `:latest` ships OpenCV.js under `/usr/local/lib/opencv-web`: `simd` for every page, `threads` for a cross-origin isolated

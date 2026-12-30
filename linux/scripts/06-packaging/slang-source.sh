@@ -21,7 +21,7 @@ SLS_CMAKE_OPTS=(
 )
 SLS_REPO=https://github.com/shader-slang/slang.git
 
-sls_err() { printf 'slang-source: ERROR: %s\n' "$*" >&2; }
+sls_err() { printf '%s: ERROR: %s\n' "$(basename "$0" .sh)" "$*" >&2; }
 
 # <dpkg arch>: Slang's machine name, as its release asset names spell it.
 sls_machine() {
@@ -76,6 +76,14 @@ sls_configure() {
   cmake_assert_compiler_cache_pin "${build}" "${launcher}"
 }
 
+# <src> <build> <launcher> [cmake args]: configured and built with the target's compiler.
+sls_compile() {
+  local src="$1" build="$2" launcher="$3"
+  shift 3
+  sls_configure "${src}" "${build}" "${CC:-gcc}" "${CXX:-g++}" "${launcher}" "$@" || return 1
+  cmake --build "${build}" --parallel "${SLS_JOBS:-1}"
+}
+
 # <src> <work> <launcher>: the build host's generators, which a cross build cannot run from its own output.
 sls_build_generators() {
   local cc cxx
@@ -98,31 +106,51 @@ sls_cross_args() {
   )
 }
 
-# <out> <arch>: the installed slangc is an ELF for <arch>; it cannot run on a cross host.
+# <target arch> <work> <out array>: the cross toolchain's environment and cmake args; nothing on a native build host.
+sls_cross_setup() {
+  local triplet
+  [ "$1" != "$(build_arch_oci)" ] || return 0
+  triplet="$(arch_deb_multiarch_triplet_for "$1")" || return 1
+  export BUILD_MODE=cross TARGET_ARCH="$1"
+  setup_linux_cross_env || { sls_err "no cross toolchain for $1"; return 1; }
+  sls_cross_args "$1" "${triplet}" "$2" "$3"
+}
+
+# <file> <arch>: an installed program is an ELF for <arch>; it cannot run on a cross host.
 sls_assert_target() {
   local want got
   want="$(sls_elf_machine "$2")" || { sls_err "no ELF machine known for $2"; return 1; }
-  [ -x "$1/bin/slangc" ] || { sls_err "the install left no $1/bin/slangc"; return 1; }
-  got="$(readelf -h "$1/bin/slangc" 2>/dev/null | sed -n 's/^ *Machine: *//p')"
-  [ "${got}" = "${want}" ] || { sls_err "$1/bin/slangc is a '${got}' ELF, not ${want}"; return 1; }
+  [ -x "$1" ] || { sls_err "the install left no $1"; return 1; }
+  got="$(readelf -h "$1" 2>/dev/null | sed -n 's/^ *Machine: *//p')"
+  [ "${got}" = "${want}" ] || { sls_err "$1 is a '${got}' ELF, not ${want}"; return 1; }
 }
 
 # <out> <arch> <launcher> <work> <src>: builds and installs into <out>; cross when <arch> is not the build host's.
 sls_build() {
-  local out="$1" arch="$2" launcher="$3" work="$4" src="$5" triplet
+  local out="$1" arch="$2" launcher="$3" work="$4" src="$5"
   local -a extra=()
   if [ "${arch}" != "$(build_arch_oci)" ]; then
     sls_build_generators "${src}" "${work}" "${launcher}" || return 1
-    triplet="$(arch_deb_multiarch_triplet_for "${arch}")" || return 1
-    export BUILD_MODE=cross TARGET_ARCH="${arch}"
-    setup_linux_cross_env || { sls_err "no cross toolchain for ${arch}"; return 1; }
-    sls_cross_args "${arch}" "${triplet}" "${work}" extra
   fi
-  sls_configure "${src}" "${work}/build" "${CC:-gcc}" "${CXX:-g++}" "${launcher}" ${extra[@]+"${extra[@]}"} || return 1
-  cmake --build "${work}/build" --parallel "${SLS_JOBS:-1}" || return 1
+  sls_cross_setup "${arch}" "${work}" extra || return 1
+  sls_compile "${src}" "${work}/build" "${launcher}" ${extra[@]+"${extra[@]}"} || return 1
   cmake --install "${work}/build" --prefix "${out}" || return 1
   rm -f "${out}/lib/libslang-llvm.so"
-  sls_assert_target "${out}" "${arch}"
+  sls_assert_target "${out}/bin/slangc" "${arch}"
+}
+
+# <launcher var> <work var>: the compile cache's launcher and an empty work directory.
+sls_workspace() {
+  local -n _sw_launcher="$1" _sw_work="$2"
+  compiler_cache_launcher_env || return $?
+  _sw_launcher="$(compiler_cache_launcher)" || return $?
+  _sw_work="$(mktemp -d "${TMPDIR:-/tmp}/$(basename "$0" .sh).XXXXXX")"
+}
+
+# <marker file> <reason>: the package stage installs upstream's release instead.
+sls_skip() {
+  printf 'reason=%s\n' "$2" > "$1"
+  echo "NOTE: $2, so nothing is built here"
 }
 
 # <out>: /opt/slang-source for this image's arch, or a marker where Slang's release serves it.
@@ -131,14 +159,11 @@ sls_produce() {
   arch="$(arch_oci)"
   mkdir -p "${out}"
   if sls_has_release "${arch}"; then
-    printf 'reason=Slang publishes a %s Linux build\n' "${arch}" > "${out}/.slang-release"
-    echo "NOTE: slang-source: ${arch} installs Slang's release in the package stage"
+    sls_skip "${out}/.slang-release" "Slang publishes a ${arch} Linux build"
     return 0
   fi
   [ -n "${version}" ] && [ -n "${commit}" ] || { sls_err "SLANG_VERSION and SLANG_SOURCE_COMMIT must both be pinned"; return 1; }
-  compiler_cache_launcher_env || return $?
-  launcher="$(compiler_cache_launcher)" || return $?
-  work="$(mktemp -d "${TMPDIR:-/tmp}/slang-source.XXXXXX")" || return 1
+  sls_workspace launcher work || return $?
   sls_fetch "${version}" "${commit}" "${work}/src" || return 1
   sls_build "${out}" "${arch}" "${launcher}" "${work}" "${work}/src" || return 1
   printf 'version=%s\ncommit=%s\narch=%s\nbuilt_by=%s\n' "${version}" "${commit}" "${arch}" "$(build_arch_oci)" > "${out}/.slang-source"
@@ -162,12 +187,13 @@ sls_load_core() {
   SLS_JOBS="$(compute_jobs "${JOBS:-}")"
 }
 
-# Entry point: slang-source.sh <out-dir>, run by Dockerfile.android's slang-source stage.
+# <producer> <out-dir>: the entry point of Dockerfile.android's slang-source and emscripten-source stages.
 sls_main() {
-  [ "$#" -eq 1 ] || { sls_err "usage: slang-source.sh <out-dir>"; return 2; }
+  [ "$#" -eq 2 ] || { sls_err "usage: $(basename "$0") <out-dir>"; return 2; }
   unset BUILDARCH BUILDPLATFORM
-  sls_load_core /opt/scripts/core || return 1
-  sls_produce "$1"
+  SLS_CORE_DIR=/opt/scripts/core
+  sls_load_core "${SLS_CORE_DIR}" || return 1
+  "$1" "$2"
 }
 
-[ "${BASH_SOURCE[0]}" != "$0" ] || { set -euo pipefail; sls_main "$@"; }
+[ "${BASH_SOURCE[0]}" != "$0" ] || { set -euo pipefail; sls_main sls_produce "$@"; }

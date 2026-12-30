@@ -69,7 +69,8 @@ download_file() { printf "fetch %s\n" "$1" >> "${FAKE_LOG}"; cp "${SRC}/${1##*/}
 t_case "versions.env pins emsdk by full commit and each archive by sha256"
 for _pin in 'ORT_EMSDK_VERSION ^[0-9]+\.[0-9]+\.[0-9]+$' 'ORT_EMSDK_COMMIT ^[0-9a-f]{40}$' 'ORT_EMSDK_RELEASE ^[0-9a-f]{40}$' \
   'ORT_EMSDK_NODE_VERSION ^[0-9]+\.[0-9]+\.[0-9]+$' 'ORT_EMSDK_NODE_LINUX_X64_SHA256 ^[0-9a-f]{64}$' \
-  'ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256 ^[0-9a-f]{64}$'; do
+  'ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256 ^[0-9a-f]{64}$' 'ORT_EMSDK_WASM_BINARIES_LINUX_ARM64_SHA256 ^[0-9a-f]{64}$' \
+  'ORT_EMSDK_LLVM_COMMIT ^[0-9a-f]{40}$' 'ORT_EMSDK_BINARYEN_COMMIT ^[0-9a-f]{40}$'; do
   t_assert_grep "${PINS}" "^${_pin%% *}=${_pin#* ^}"
 done
 
@@ -137,7 +138,7 @@ _run ort_emsdk_ready
 t_assert_eq 1 "${RC}" "${OUT}"
 t_assert_contains "${OUT}" "upstream holds nothing, not releases-${REL}-64bit"
 
-t_case "ORT_EMSDK_VERSION is build.py's --emsdk_version at the release tag; the submodule commit, release, node and both cross-checked SHA256s follow it"
+t_case "ORT_EMSDK_VERSION is build.py's --emsdk_version at the release tag; the submodule commit, release, node, cross-checked SHA256s and source commits follow it"
 _out="$(python3 - "${TESTS_DIR}/../../../docs/scripts" <<'PY'
 import base64
 import importlib
@@ -148,11 +149,14 @@ bv = importlib.import_module("bump_versions")
 bv.read_env = lambda: {"ONNXRUNTIME_VERSION": "v1.32.0"}
 args = 'parser.add_argument("--emsdk_version", default="4.0.24", help="x")'
 sha_c = "c" * 40
+deps = "vars = {\n  'binaryen_revision': '" + "b" * 40 + "',\n  'emscripten_revision': '" + "e" * 40 + "',\n  'llvm_project_revision': '" + "a" * 40 + "',\n}\n"
 fetched, hashed = [], []
 def http_text(url):
     fetched.append(url)
     if url.endswith("SHASUMS256.txt"):
         return "9" * 64 + "  node-v22.17.0-linux-x64.tar.xz\n"
+    if "/emscripten-releases/+/" + "r" * 40 + "/DEPS" in url:
+        return base64.b64encode(deps.encode()).decode()
     return args
 def http_json(url):
     fetched.append(url)
@@ -173,6 +177,11 @@ print("emsdk same", bv.spec_ort_emsdk("4.0.24"))
 print("emsdk bump", bv.spec_ort_emsdk("4.0.23"))
 print("hashed", hashed)
 print("fetched", fetched[0])
+deps = deps.replace("binaryen_revision", "binaryen_url")
+try:
+    bv.spec_ort_emsdk("4.0.23")
+except RuntimeError as e:
+    print("raised", e)
 bv.ls_remote_tag_commit = lambda repo, tag: "d" * 40
 try:
     bv.spec_ort_emsdk("4.0.23")
@@ -188,10 +197,12 @@ PY
 _6_64="$(printf '6%.0s' {1..64})"; _c40="$(printf 'c%.0s' {1..40})"; _r40="$(printf 'r%.0s' {1..40})"
 t_assert_contains "${_out}" "emsdk report ('4.0.24', {})" "a report run names the version and hashes nothing"
 t_assert_contains "${_out}" "emsdk same ('4.0.24', {})" "an unmoved version drags no pin"
-t_assert_contains "${_out}" "emsdk bump ('4.0.24', {'ORT_EMSDK_COMMIT': '${_c40}', 'ORT_EMSDK_RELEASE': '${_r40}', 'ORT_EMSDK_NODE_VERSION': '22.17.0', 'ORT_EMSDK_NODE_LINUX_X64_SHA256': '${_6_64}', 'ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256': '${_6_64}'})" \
-  "--write moves the commit, release, node and both SHA256s together"
+t_assert_contains "${_out}" "emsdk bump ('4.0.24', {'ORT_EMSDK_COMMIT': '${_c40}', 'ORT_EMSDK_RELEASE': '${_r40}', 'ORT_EMSDK_NODE_VERSION': '22.17.0', 'ORT_EMSDK_NODE_LINUX_X64_SHA256': '${_6_64}', 'ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256': '${_6_64}', 'ORT_EMSDK_WASM_BINARIES_LINUX_ARM64_SHA256': '${_6_64}', 'ORT_EMSDK_LLVM_COMMIT': '$(printf 'a%.0s' {1..40})', 'ORT_EMSDK_BINARYEN_COMMIT': '$(printf 'b%.0s' {1..40})'})" \
+  "--write moves the commit, release, node, every SHA256 and both source commits together"
 t_assert_contains "${_out}" "('https://storage.googleapis.com/webassembly/emscripten-releases-builds/deps/node-v22.17.0-linux-x64.tar.xz', 'sha256', '$(printf '9%.0s' {1..64})')" "node is checked against nodejs.org's SHASUMS256"
 t_assert_contains "${_out}" "('https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/${_r40}/wasm-binaries.tar.xz', 'md5', '$(printf 'ab%.0s' {1..16})')" "the release binaries are checked against the md5 GCS publishes"
+t_assert_contains "${_out}" "linux/${_r40}/wasm-binaries-arm64.tar.xz', 'md5'" "arm64's archive too"
+t_assert_contains "${_out}" "raised emscripten-releases ${_r40}'s DEPS names no llvm_project and binaryen revision" "a release without its source commits refuses"
 t_assert_contains "${_out}" "fetched https://raw.githubusercontent.com/microsoft/onnxruntime/v1.32.0/tools/ci_build/build_args.py" "the version is read from ORT's build_args.py at the release tag"
 t_assert_contains "${_out}" "raised ORT v1.32.0's emsdk submodule ${_c40} is not emsdk's tag 4.0.24" "a submodule that is not the tag's commit refuses"
 t_assert_contains "${_out}" "raised ORT's tools/ci_build/build_args.py names no --emsdk_version default" "a build_args.py without the default refuses"

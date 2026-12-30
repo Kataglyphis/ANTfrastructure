@@ -2,9 +2,9 @@
 
 The major open-source and proprietary components of the published images.
 
-The project's own code is MIT: see the [`LICENSE`](../LICENSE) file, the
+The project's own code is MIT: see [`LICENSE`](../LICENSE), the
 `SPDX-License-Identifier: MIT` header on every source file and the
-`org.opencontainers.image.licenses="MIT"` label on the published images. Each
+`org.opencontainers.image.licenses="MIT"` image label. Each
 component keeps its own terms.
 
 The Linux source MIGraphX backend also stages pybind11's original distribution
@@ -17,20 +17,20 @@ checking the notice hash.
 Every native, cross and Canadian-cross run of `build-gcc.sh` keeps
 `COPYING3` and `COPYING.RUNTIME` at
 `${PREFIX}/share/licenses/gcc-runtime/` before deleting its build directory.
-The sources must be nonempty regular files matching their members of the source
+The sources must be nonempty regular files matching the source
 archive. A missing, rewritten or linked input, an invalid output path or a failed step
-aborts before cleanup. Ordinary notice files may be refreshed; linked destinations and
+aborts before cleanup. Notice files may be refreshed; linked destinations and
 output files refuse.
 
-`source.sha512` names the original tarball and its measured SHA512. `source.url` is its
+`source.sha512` names the tarball and its SHA512. `source.url` is its
 release URL. They replace neither the builder's checksum nor its optional signature
-check. The source archive does not ship; keep corresponding sources separately.
+check. The source archive does not ship; keep sources separately.
 
 Consumers carry the two texts into their packages and verify the finished payloads.
 
 ## GStreamer original source texts
 
-The Linux GStreamer setup retains selected original texts under
+The Linux GStreamer setup keeps original texts under
 `${GSTREAMER_PREFIX}/share/licenses/gstreamer-source-build/` before deleting its
 monorepo checkout. `monorepo/` has the release's root `LICENSE`, six
 subprojects' `COPYING` files, its Rust wrap and static-linking guidance.
@@ -633,6 +633,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.132 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| Emscripten and Clang (`/opt/emscripten`) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA; Clang Apache 2.0 with LLVM exception |
+| Binaryen | f4138bbbeb9ab350ae0ca93f7a63f59c444576c6 | [github.com/WebAssembly/binaryen](https://github.com/WebAssembly/binaryen) | Apache 2.0 |
 | wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
@@ -667,7 +669,6 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | dartdoc (on-demand API documentation tool) | 10.0.0 | [github.com/dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | BSD 3-Clause |
-| Emscripten / emsdk (ONNX Runtime, OpenCV WASM) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA |
 | ccache | Ubuntu apt | [ccache.dev](https://ccache.dev/) | GPLv3+ |
 | sccache | Ubuntu apt | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | Meson | latest (PyPI) | [mesonbuild.com](https://mesonbuild.com/) | Apache 2.0 |

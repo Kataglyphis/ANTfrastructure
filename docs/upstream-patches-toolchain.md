@@ -39,6 +39,7 @@ The rows come from `docs/patches/linux-toolchain.json`; [the schema](patch-regis
 | [49](#47-to-51-small-host-tools) | flutter/flutter | engine `compiler_prefix = "ccache "` replaced | `linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh::compiler_prefix` | workaround | the riscv64 engine compiles through ccache, not our launcher | filed; [flutter/flutter#199150](https://github.com/flutter/flutter/issues/199150) open | FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument | PR once the issue is answered |
 | [50](#47-to-51-small-host-tools) | flutter/flutter | GCC's `libgcc_s` ahead of the engine's `_Unwind_*` exports | `linux/scripts/06-packaging/bundle-loader.sh::gcc-unwinder` | workaround | Flutter apps cannot catch another library's C++ exceptions | fixed-upstream; [flutter/flutter#196451](https://github.com/flutter/flutter/issues/196451) merged; in the 3.52 beta, not in stable 3.50.4; cherry-pick requested | FLUTTER_VERSION at the first stable with #196451 | at the first stable fix, drop only after a clean Flutter engine build and exception/runtime A/B |
 | [51](#47-to-51-small-host-tools) | trifectatechfoundation/sudo-rs | `sudo` wrapper strips `--preserve-env*` | `linux/Dockerfile.toolchain::preserve-env` | workaround | sudo-rs ignores a bare `--preserve-env` with a warning; the list form works | filed; [trifectatechfoundation/sudo-rs#1299](https://github.com/trifectatechfoundation/sudo-rs/issues/1299) open | n/a: sudo-rs comes from Ubuntu, not a pin of ours | keep local; follow #1299 and retest current Ubuntu 26.04 sudo-rs with and without the wrapper before removal |
+| [171](web-ai-runtimes.md#emscripten) | WebAssembly/binaryen | a stub for `directory_iterator_destruct` in the bundled LLVM | `linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch` | required | riscv64's Binaryen does not link with GCC 16 | fixed-upstream; [WebAssembly/binaryen#8559](https://github.com/WebAssembly/binaryen/issues/8559) merged; merged after the pinned Emscripten release | ORT_EMSDK_VERSION at a release whose Binaryen has #8559 | drop at that release |
 
 <!-- generated:patch-register.linux-toolchain:end -->
 
@@ -74,21 +75,20 @@ aarch64 and a riscv64 Canadian cross.
 Rebase onto GCC trunk first and confirm `src/c++23/Makefile.am` still lacks the flag. Change
 `Makefile.am` and regenerate `Makefile.in`; do not send our `sed` on the generated file. The same
 patch is already on `gcc-patches@` with no replies: reply there with our numbers, not a second patch.
-Checked upstream: trunk and 16.2 still lack the flag at `Makefile.am:137`
+Trunk and 16.2 still lack the flag at `Makefile.am:137`
 ([the post](https://inbox.sourceware.org/gcc-patches/20260619094949.412620-1-erik@riscstar.com/)).
 
 ## 21. slang: riscv64 pointer size and byte order (fixed upstream)
 
-Retired with the Vulkan SDK whose slang carries upstream PR #12305. `slang.h` derived
-`SLANG_PTR_IS_64` and the byte order from a processor list without riscv64. Our patch backported the
-fix and left with that bump. The recheck on each SDK bump:
+Retired with the Vulkan SDK whose slang carries upstream PR #12305: `slang.h` derived
+`SLANG_PTR_IS_64` and the byte order from a processor list without riscv64. Recheck on each SDK bump:
 [foreign-arch SDK](vulkan-foreign-arch-sdk.md#upstream-patches-recheck-on-every-sdk-bump).
 
 ## 28. LLVM: lldb's `SymbolFileCTF` uses zlib without linking it
 
 Record 28 is only our local cross-sysroot staging. `llvm_cross_stage_zlib_headers` copies `zlib.h` and
 `zconf.h` into a private include directory and adds it with `-isystem`; staging all of `/usr/include`
-could shadow target headers. Keep those two headers local pending an include-path A/B.
+could shadow target headers.
 
 <a id="163"></a>
 Record 163 is the upstream defect. `SymbolFileCTF.cpp` includes `<zlib.h>` under `LLVM_ENABLE_ZLIB`, but
@@ -100,8 +100,7 @@ its `CMakeLists.txt` does not name `ZLIB::ZLIB`. Static LLVM libraries hide that
 ## 29. LLVM: AArch64 instruction selection aborts on 256-bit vectors
 
 llvmpipe at `LP_NATIVE_VECTOR_WIDTH=256` (entry 95) sometimes aborts on arm64 with
-`LLVM ERROR: Cannot select: v4f32 = bitcast … extract_subvector`. We change nothing for it; consumers
-see it as an intermittent red. No llvm-project or Mesa issue matches
+`LLVM ERROR: Cannot select: v4f32 = bitcast … extract_subvector`. We change nothing for it. No llvm-project or Mesa issue matches
 ([search](https://github.com/llvm/llvm-project/issues?q=%22Do+not+know+how+to+split+this+operator%27s+operand%22+aarch64)).
 Capture the llvmpipe IR with `GALLIVM_DEBUG=dumpbc` at width 256 and reproduce with `llc` on `main`.
 
@@ -126,8 +125,7 @@ Entries 30 and 31 retired with v0.23.0, which has both fixes (mozilla/sccache#31
   exit 0 and JSON output is unchanged. It neither rejects a stale socket nor guarantees the S3 start, so
   the fail-closed behaviour remains unfiled and the local probe stays pending a current-pin reproduction.
 - <a id="153"></a>153. One level that fails its start-up check can still stop the whole server, so the
-  script falls back to disk alone. #3142 is stats-only and does not cover this dead-level behaviour. It
-  remains unfiled pending a current-pin startup-failure reproduction.
+  script falls back to disk alone. #3142 is stats-only and does not cover this dead level.
 - 34. `01-core/sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for a wrapped emcc. Otherwise the
   em++ compiles hold every job token while emcc's inner calls wait for one. The nested sccache is our
   configuration; sccache#3309 proposed the same in sccache and is closed: it stays ours.

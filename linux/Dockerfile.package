@@ -82,6 +82,22 @@ FROM artifact-source AS slang-source-src
 LABEL kataglyphis.step=slang-source-dir
 RUN mkdir -p /opt/slang-source
 
+# Emscripten for the target arch, unpacked on the build host. docs/web-ai-runtimes.md#emscripten
+FROM artifact-source AS emscripten-src
+ARG TARGET_ARCH
+ARG TARGETARCH
+LABEL kataglyphis.step=emscripten
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-emscripten.sh,target=/tmp/emi/06-packaging/install-emscripten.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/emscripten-source.sh,target=/tmp/emi/06-packaging/emscripten-source.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/slang-source.sh,target=/tmp/emi/06-packaging/slang-source.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/emi/01-core/downloads.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/emi/01-core/load-versions-env.sh,ro \
+    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/emi/01-core/versions.env,ro \
+    --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
+    set -euo pipefail; \
+    EMI_ARCH="${TARGET_ARCH:-${TARGETARCH}}" TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
+      bash /tmp/emi/06-packaging/install-emscripten.sh
+
 # The artifact's SDK beside an empty engine store: Google hosts what the other arches need.
 FROM artifact-source AS flutter-engine-none
 LABEL kataglyphis.step=flutter-engine-none-dir
@@ -444,6 +460,12 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
       bash /tmp/pdt/install-pinned-dev-tools.sh
 ENV SLANGC=/opt/slang/bin/slangc
 ENV GOOGLETEST_SOURCE_DIR=/opt/googletest/src
+
+# Runtime-user owned: emcc writes the library variants it builds on demand into its own cache. docs/web-ai-runtimes.md#emscripten
+COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=emscripten-src /opt/emscripten /opt/emscripten
+ENV EMSCRIPTEN_ROOT=/opt/emscripten/emscripten
+# Last on PATH: the directory also holds scripts with plain names.
+ENV PATH="${PATH}:/opt/emscripten/emscripten"
 
 # Last: a Chrome bump re-runs one small layer. docs/consumer-image-contract.md#browser-tests-run-in-chrome-for-testing
 LABEL kataglyphis.step=chrome-for-testing
