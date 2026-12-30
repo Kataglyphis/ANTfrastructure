@@ -128,9 +128,11 @@ more="$(ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof
 t_assert_eq 0 "${rc}"
 t_assert_eq "$(printf 'required\t%s\n' libcublas.so.13 libcudart.so.13 libcufft.so.12 libcurand.so.10)" "$(LC_ALL=C sort <<< "${more}")" \
   'each vendor library once, and the bundled one is the closure'"'"'s to prove'
-t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" "${work}/invalid.so" 'an unreadable library fails'
+# An unreadable library fails.
+t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" "${work}/invalid.so"
 patchelf --add-needed libunknown-sdk.so.1 "${site}/libonnxruntime_providers_cuda.so"
-t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof" 'an unreviewed import fails even though the wheel matches'
+# An unreviewed import fails even though the wheel matches.
+t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof"
 write_wheel "${wheels}/onnxruntime_gpu-1.31.0-py3-none-any.whl" "${site}"
 t_assert_fails ort_python_host_runtime_needed "${site}" cuda "${wheels}" "${work}/proof"
 
@@ -147,12 +149,14 @@ mkdir -p "${work}/chain/lib"
 { cat "${work}/provider.so"; printf 'stripped'; } > "${work}/chain/lib/libonnxruntime.so.1"
 export ONNXRUNTIME_OUTPUT_DIR="${work}/chain"
 t_assert_ok ort_stage_plugin_core "${amdsite}"
-t_assert_fails ort_python_host_runtime_needed "${amdsite}" migraphx "${wheels}" "${work}/proof-amd" 'no image copy under the default root'
+# No image copy under the default root.
+t_assert_fails ort_python_host_runtime_needed "${amdsite}" migraphx "${wheels}" "${work}/proof-amd"
 cp "${amdsite}/libmigraphx-ep.so" "${work}/ep root/lib/libmigraphx-ep.so"
 export ORT_AMDGPU_EP_ROOT="${work}/ep root"
 needed_lines "${amdsite}" migraphx "${work}/proof-amd" libmigraphx_c.so.3 libamdhip64.so.7
 printf 'x' >> "${amdsite}/libonnxruntime.so.1"
-t_assert_fails ort_python_host_runtime_needed "${amdsite}" migraphx "${wheels}" "${work}/proof-amd" 'a plugin core that is not the chain core fails'
+# A plugin core that is not the chain core fails.
+t_assert_fails ort_python_host_runtime_needed "${amdsite}" migraphx "${wheels}" "${work}/proof-amd"
 cp "${work}/chain/lib/libonnxruntime.so.1" "${amdsite}/libonnxruntime.so.1"
 unset ORT_AMDGPU_EP_ROOT
 printf 'sdk\n' > "${work}/bundle/lib/libmigraphx-ep.so"
