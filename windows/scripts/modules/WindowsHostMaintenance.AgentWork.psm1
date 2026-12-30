@@ -153,14 +153,14 @@ function Get-FamilyFolder {
 }
 
 function Invoke-ReclaimGit {
-    <# .SYNOPSIS One git call about Repo; stderr comes back as error records. It ignores a repository that the caller's environment names, fetches nothing into a partial clone, and reads UTF-8, as git writes it. #>
+    <# .SYNOPSIS One git call about Repo; stderr comes back as error records. It ignores a repository that the caller's environment names, starts no file watcher, fetches nothing into a partial clone, and reads UTF-8, as git writes it. #>
     param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string[]]$Arguments)
     $console = [Console]::OutputEncoding
     $before = Set-ProcessEnvironmentValue -Values @{ GIT_NO_LAZY_FETCH = '1'; GIT_DIR = $null; GIT_WORK_TREE = $null; GIT_INDEX_FILE = $null; GIT_COMMON_DIR = $null; GIT_OBJECT_DIRECTORY = $null }
     try {
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
         # Without the optional locks, or "git status" rewrites the index and the folder never looks old again.
-        & git --no-optional-locks -C $Repo @Arguments 2>&1
+        & git --no-optional-locks -c core.fsmonitor=false -C $Repo @Arguments 2>&1
     } finally {
         [Console]::OutputEncoding = $console
         $null = Set-ProcessEnvironmentValue -Values $before
@@ -193,7 +193,7 @@ function Find-GitWord {
 function Get-NamedLogFolder {
     <# .SYNOPSIS The names a document of the hub holds as a whole word, on disk or on any branch; $null when git cannot tell. #>
     param([Parameter(Mandatory)][string]$Hub, [AllowEmptyCollection()][string[]]$Name = @())
-    $branches = @(Invoke-ReclaimGit -Repo $Hub -Arguments @('for-each-ref', '--format=%(objectname)', 'refs/heads', 'refs/remotes') | Sort-Object -Unique)
+    $branches = @(Invoke-ReclaimGit -Repo $Hub -Arguments @('for-each-ref', '--format=%(objectname)', 'refs/heads', 'refs/remotes') | Where-Object { $_ -is [string] } | Sort-Object -Unique)
     if ($LASTEXITCODE -ne 0) { return $null }
     try {
         $found = for ($i = 0; $i -lt $Name.Count; $i += 100) {

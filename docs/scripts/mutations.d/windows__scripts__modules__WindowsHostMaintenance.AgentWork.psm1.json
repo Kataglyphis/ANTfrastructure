@@ -146,8 +146,8 @@
  {
   "id": "host.reclaim-reading-git-keeps-the-age",
   "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
-  "find": "git --no-optional-locks -C $Repo",
-  "replace": "git -C $Repo",
+  "find": "git --no-optional-locks ",
+  "replace": "git ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.UserScope.Tests.ps1",
   "why": "git status rewrites the index, so a folder that is asked about every day never grows old"
  },
@@ -182,5 +182,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
   "why": "a folder name with an umlaut would not match the document that names it"
+ },
+ {
+  "id": "host.agent-work-starts-no-file-watcher",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.AgentWork.psm1",
+  "find": " -c core.fsmonitor=false",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only DiskCleanup.AgentWork.Tests.ps1",
+  "why": "git status runs the watcher that a repository names, which can hang or hold the folder"
  }
 ]

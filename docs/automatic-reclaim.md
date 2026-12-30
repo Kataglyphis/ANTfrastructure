@@ -42,9 +42,9 @@ on that day, whatever its files say.
 
 These always stay: compile caches and named volumes, whatever a running session, program or container uses,
 unfinished git work, a bare repository, a git bundle, a patch on top of an agent folder, a folder with a link in it, and
-anything the script cannot read. A failed or hanging question to git keeps the folder. Neither command touches a network
-drive, a share, or a second or removable disk, not even through a link or a mount. To keep one container, start it with
-`--label kataglyphis.keep=why`.
+anything the script cannot read. When git fails, the folder stays; on Linux a git call that hangs fails after 10
+minutes. Neither command touches a network drive, a share, or a second or removable disk, not even through a link or a
+mount. To keep one container, start it with `--label kataglyphis.keep=why`.
 
 ## On a new host
 

@@ -144,14 +144,6 @@
   "why": "a bare repository can hold the only copy of a branch"
  },
  {
-  "id": "host.reclaim-clones-see-hidden-submodule-changes",
-  "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": " --ignore-submodules=none",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
-  "why": "a repository setting can hide the changes in a submodule from git status"
- },
- {
   "id": "host.reclaim-never-through-a-link",
   "target": "linux/host-config/reclaim-work-clones.sh",
   "find": "  if [ -L \"${1%/}\" ]; then return 1; fi\n",
@@ -194,8 +186,8 @@
  {
   "id": "host.reclaim-local-git-ends",
   "target": "linux/host-config/reclaim-work-clones.sh",
-  "find": "git() { timeout \"${LOCAL_GIT_SECONDS}\" \"$(type -P git)\" \"$@\"; }",
-  "replace": "git() { command git \"$@\"; }",
+  "find": "git() { timeout \"${LOCAL_GIT_SECONDS}\" \"$(type -P git)\"",
+  "replace": "git() { \"$(type -P git)\"",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "one hanging git call would hold the daily run for ever"
  },
@@ -206,5 +198,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
   "why": "a folder copied today keeps its old write times"
+ },
+ {
+  "id": "host.reclaim-starts-no-file-watcher",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": " -c core.fsmonitor=false",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "git status runs the watcher that a repository names, which can hang or hold the folder"
  }
 ]

@@ -65,9 +65,11 @@ run_reclaim() { rc=0; out="$(reclaim "$@" 2>&1)" || rc=$?; }
 
 t_case "a merged, clean, pushed and idle clone goes, with its own volumes"
 fixture
-clone Merged; merge "${wave}/Merged"; age "${wave}/Merged"
+clone Merged; merge "${wave}/Merged"
+g -C "${wave}/Merged" config core.fsmonitor "touch ${work}/watched; false"; age "${wave}/Merged"
 FAKE_VOLUMES="merged-sccache merged-build other-sccache" run_reclaim
 t_assert_eq 0 "${rc}" "exit status"
+t_assert_eq no "$(exists "${work}/watched")" "a repository's own program ran"
 t_assert_eq no "$(exists "${wave}/Merged")" "the clone goes"
 t_assert_contains "${out}" "removing work clone ("
 t_assert_contains "${out}" "merged into origin/main): ${wave}/Merged"

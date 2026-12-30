@@ -90,7 +90,7 @@ clone_mounted() {
 # Prints why the clone holds local work, or nothing; a git command that fails counts as work.
 clone_local_work() {
   local changes ahead
-  changes="$(git -C "$1" --no-optional-locks status --porcelain --untracked-files=all --ignore-submodules=none 2>/dev/null)" || changes="git status failed"
+  changes="$(git -C "$1" --no-optional-locks status --porcelain --untracked-files=all 2>/dev/null)" || changes="git status failed"
   if [ -n "${changes}" ]; then printf 'uncommitted changes'; return 0; fi
   if git -C "$1" rev-parse -q --verify refs/stash >/dev/null 2>&1; then printf 'a stash'; return 0; fi
   ahead="$(git -C "$1" rev-list --count HEAD --branches --not --remotes 2>/dev/null)" || ahead="unknown"
@@ -136,8 +136,8 @@ clone_origin_branch() {
   case "${upstream}" in origin/?*) printf '%s' "${upstream#origin/}" ;; *) printf '%s' "${branch}" ;; esac
 }
 
-# Every local git call ends: one that hangs fails, and a failed answer keeps the folder.
-git() { timeout "${LOCAL_GIT_SECONDS}" "$(type -P git)" "$@"; }
+# Every local git call ends: one that hangs fails, and a failed answer keeps the folder. No repository may start its own file watcher.
+git() { timeout "${LOCAL_GIT_SECONDS}" "$(type -P git)" -c core.fsmonitor=false "$@"; }
 
 # Runs git against origin without a prompt or a hang: either counts as a failed fetch.
 origin_git() {

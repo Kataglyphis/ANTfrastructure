@@ -261,12 +261,15 @@ Describe 'Clear-DiskSpace.ps1 -AgentWork: finished work goes, everything else is
             param($d)
             New-AgedFiles $d @('family/_agents/bundled/sub/fix.bundle', 'family/_agents/patched/fix.patch', 'family/_agents/sources/sub/fix.patch')
             New-OldFinishedRepo "$d/family/_agents/finished" "$d/origin"
+            & git -C "$d/family/_agents/finished/repo" config core.fsmonitor "touch '$($d.Replace('\', '/'))/watched'; false"
+            Set-TestTreeAge -Path "$d/family/_agents/finished" -Days 20
             New-OldFinishedRepo "$d/family/_agents/hidden" "$d/origin"
             & git -C "$d/family/_agents/hidden/repo" config status.showUntrackedFiles no
             Set-Content -LiteralPath "$d/family/_agents/hidden/repo/new" -Value 'work'
             Set-TestTreeAge -Path "$d/family/_agents/hidden" -Days 20
             Assert-Match 'KEEP - it holds a git bundle or a patch' (Invoke-AgentRun $d @('-Apply'))
             Assert-Equal 'bundled hidden patched' (Get-Left "$d/family/_agents")
+            Assert-False (Test-Path -LiteralPath "$d/watched") 'a repository''s own program ran'
         }
     }
 
