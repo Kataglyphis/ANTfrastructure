@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The weekly fleet health names jobs close to their time limit
+
+- New metric `ci.tight_jobs`: the jobs that took 85 % of their `timeout-minutes` or more in one of the last three develop
+  runs ([how](docs/fleet-health.md#tight-jobs)). A new one is a regression and opens the issue.
+- A regressed set now says what is new in it, in the run and in the issue. Before, only the count changed.
+- First finds: AccelerANTgine's `Benchmark history (x64)` ran into its 15 minutes, and OmniAccelerANT's web build took 55
+  of 60.
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The

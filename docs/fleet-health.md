@@ -52,6 +52,7 @@ Per repo, under `repos.<repo>.metrics`:
 | Artifact metrics (`tests_passed.*`, `line_coverage.*`, `mutations_caught.*`, …) | `code` | the `code-quality-measurements` artifact of a run at the same SHA; else not collected |
 | `ci.<workflow>.success_rate`, `ci.<workflow>.median_minutes` | external | the last 20 completed develop runs of each active workflow from push, dispatch or schedule, conclusion success or failure |
 | `ci.<workflow>.rerun_rate` | external | the share of those runs with a second attempt; a rerun `github-actions[bot]` started (`retry-disk-refusal.yml`, on purpose) is left out |
+| `ci.tight_jobs` | `code` | the jobs that took 85 % of their time limit or more ([below](#tight-jobs)) |
 | `image_lag.lanes_without_run` | external | the lanes whose newest develop run is older than the newest version of the family image tag they pull (one `kataglyphis_beschleuniger:<tag>` the workflow names, else `:winamd64` for a Windows file name, else `:latest`); `members` names them. The package versions need `packages: read`, which `fleet-health.yml` grants; without it, not collected |
 | `sibling_pin.<repo>.lag_commits` | external | for each `third_party/OxidANT` or `third_party/AccelerANTgine` gitlink a checkout records ([who has one](repository-family.md#who-uses-whom)), the commits on that repo's develop the gitlink lacks, as `hub_pin.lag_commits` does for the hub |
 | `lane.<workflow>.commits_since_green` | external | develop commits after the head of the newest green run among them (`compare/<head>...develop`): the debt that lane has not run on, portable code included; not collected without a green run. A lane a repo runs through `on-request.yml` (`workflow_call`) records those runs under `on-request.yml`, not its own file, so its own row counts from its last direct run: OmniAccelerANT's seven on-request lanes read 1442 on 2026-11-19 |
@@ -80,6 +81,17 @@ collected and the reason names what exists.
 ModelANT's two contracts, as each of the three repos sees them: a tracked lock row naming the file,
 else a tracked copy, else the blob at the `third_party/ModelANT` gitlink. The value is the number of
 distinct SHA-256 digests minus one, and `detail` names each repo's digest and source.
+
+### Tight jobs
+
+A job that comes close to its `timeout-minutes` passes until it meets a slow runner. OxidANT's first 3.0.0 candidate had
+four such jobs, and one of them ran into its limit after almost six hours. `ci.tight_jobs` names them first. It takes every job of
+the last three develop runs of each workflow, cancelled ones included. The minutes come from GitHub, the limit from the
+workflow files, through the repository's own reusable workflows and the hub's.
+
+- A new name on the list is a regression. The run and the issue give its minutes, such as `148 of 150 min`.
+- Some limits stand in no file, such as one from a job matrix. The row's `source` counts those jobs, and nothing grades them.
+- With two possible limits (`a && 180 || 120`), the smallest one the job did not pass counts.
 
 ## Grades and verdict
 
