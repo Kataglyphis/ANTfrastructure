@@ -49,6 +49,7 @@ _consumer_contract_symptom() {
     [woff2]='fontTools stops at "No module named brotli" when it writes WOFF2, so a Flutter web build ships the emoji font'"'"'s chunks whole, about 740 KB on a page with a few emoji'
     [rust-codegen]='flutter_rust_bridge_codegen generate cargo-installs cargo-expand from crates.io, and a cxx build compiles cxxbridge-cmd through Corrosion, or fails offline'
     [wasm-bindgen]='every browser lane compiles wasm-bindgen-cli from crates.io first, 83 s per run in AccelerANTgine, or fails offline'
+    [emscripten]='a WebAssembly build of C++ code downloads emsdk first, 356 MB and unpinned, or stops at "emcc: not found" offline'
     [vulkan-dev]='a Vulkan consumer build stops at "fatal error: vulkan/vulkan.h: No such file or directory" or "Package vulkan was not found", and uid 1001 cannot apt-get libvulkan-dev'
     [slangc]='the Vulkan SDK'"'"'s slangc emits Texture2D t[64] as array<texture_2d<f32>, 64>, which WGSL forbids, and refuses NonUniformResourceIndex'
     [googletest]='a gtest configure fetches googletest-1.18.0.tar.gz from GitHub'"'"'s release assets, and three Windows jobs failed on it with HTTP 618'
@@ -590,6 +591,10 @@ else
 fi
 printf 'int probe(void) { return 0; }\n' > "${_it}/make-cc.c"
 printf 'FACT make-cc compile=%s TARGET_ARCH=%s\n' "$(_yn make -C "${_it}" make-cc.o)" "${TARGET_ARCH:-empty}"
+printf '%s\n' '#include <cstdio>' '#include <stdexcept>' '#include <wasm_simd128.h>' 'int main() { try { throw std::runtime_error("x"); }' \
+  'catch (const std::exception&) { std::printf("em-%d\n", wasm_i32x4_extract_lane(wasm_i32x4_splat(42), 2)); } }' > "${_it}/em.cpp"
+printf 'FACT emscripten %s run=%s\n' "$(emcc --version 2>/dev/null | sed -n '1s/.*) \([0-9][0-9.]*\)[- ].*/\1/p')" \
+  "$(_yn sh -c 'cd "$1" && timeout 1200 em++ -O2 -msimd128 -fwasm-exceptions em.cpp -o em.js && [ "$(node em.js)" = em-42 ]' _ "${_it}")"
 printf 'FACT libsecret %s\n' "$(_yn python3 -c 'import ctypes; ctypes.CDLL("libsecret-1.so.0")')"
 # CON342: flet-build and its Android prerequisites live in :latest-android; smoke-android-image.sh checks them there.
 if command -v flet-build >/dev/null 2>&1; then
@@ -647,6 +652,7 @@ _consumer_image_tool_want() {
     wasm-bindgen) _v="$(_rt_tool_pin WASM_BINDGEN_VERSION)"; _v="${_v:-unpinned}"
                   printf 'cli=%s test-runner=%s recorded=%s' "${_v}" "${_v}" "${_v}" ;;
     slangc)       printf '%s wgsl=yes' "$(_rt_versions_env_pin SLANG_VERSION)" ;;
+    emscripten)   printf '%s run=yes' "$(_rt_versions_env_pin ORT_EMSDK_VERSION)" ;;
     vulkan-dev)   _v="$(_rt_versions_env_pin VULKAN_VERSION)"; printf '%s pc=ours compile=yes' "${_v%.*}" ;;
     googletest)   printf '%s configure=yes' "$(_rt_tool_pin GOOGLETEST_VERSION)" ;;
     playwright)   printf '%s chromium=pw-42 firefox=pw-42' "$(_rt_tool_pin PY_PLAYWRIGHT_VERSION)" ;;
@@ -705,7 +711,7 @@ _consumer_contract_row_verdict() {
         flutter-owner) line="$(_consumer_owner_verdict "${row}" "${probe}")" ;;
         ort-crate-env) line="$(_consumer_ort_env_verdict "${row}" "${probe}")" ;;
         gnu-time)      line="$(_consumer_gnu_time_verdict "${row}" "${probe}")" ;;
-        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|make-cc|flet-build|flet-client|esp32)
+        auditwheel|woff2|rust-codegen|wasm-bindgen|emscripten|slangc|vulkan-dev|googletest|playwright|appimage-inspect|libsecret|mingw|make-cc|flet-build|flet-client|esp32)
                        line="$(_consumer_image_tool_verdict "${row}" "${probe}" "${arch}")" ;;
         chrome|android-emulator|cargo-qa-tools|free-threaded-python|lint-tools|uv-cache-seed|gtk4-dev)
           line="$(_consumer_versioned_verdict "${row}" "${probe}" "${arch}")" ;;

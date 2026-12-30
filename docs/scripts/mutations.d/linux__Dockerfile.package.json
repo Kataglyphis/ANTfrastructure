@@ -398,5 +398,13 @@
   "replace": "ENV ORT_SPACEMIT_EP_ROOT=",
   "test": "bash linux/scripts/tests/test-spacemit-plugin-ep.sh",
   "why": "consumers register the plugin through this variable"
+ },
+ {
+  "id": "packaging.emscripten-owned-by-the-image-user",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=emscripten-src",
+  "replace": "COPY --link --from=emscripten-src",
+  "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+  "why": "emcc writes the library variants it builds into its own cache"
  }
 ]

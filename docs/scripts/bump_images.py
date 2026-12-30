@@ -187,6 +187,7 @@ def spec_ort_dnnl(cur: str) -> SpecResult:
 
 EMSDK_ARCHIVES = "https://storage.googleapis.com/webassembly/emscripten-releases-builds/"
 EMSDK_GCS_OBJECT = "https://storage.googleapis.com/storage/v1/b/webassembly/o/emscripten-releases-builds%2F"
+EMSCRIPTEN_RELEASES_DEPS = "https://chromium.googlesource.com/emscripten-releases/+/{release}/DEPS?format=TEXT"
 
 
 def ort_emsdk_node(manifest: dict[str, Any]) -> str:
@@ -200,7 +201,7 @@ def ort_emsdk_node(manifest: dict[str, Any]) -> str:
 
 
 def spec_ort_emsdk(cur: str) -> SpecResult:
-    """The --emsdk_version ORT's build.py installs at ONNXRUNTIME_VERSION; the emsdk commit, release, node and both archive SHA256s move with it."""
+    """The --emsdk_version ORT's build.py installs at ONNXRUNTIME_VERSION; the emsdk commit, release, node, archive SHA256s and source commits move with it."""
     ort = bv.read_env()["ONNXRUNTIME_VERSION"]
     args = bv.http_text(ORT_RAW.format(tag=ort) + "tools/ci_build/build_args.py")
     m = re.search(r'"--emsdk_version",\s*default="([0-9]+\.[0-9]+\.[0-9]+)"', args)
@@ -218,13 +219,20 @@ def spec_ort_emsdk(cur: str) -> SpecResult:
     node_tar = f"node-v{node}-linux-x64.tar.xz"
     node_sums = bv.http_text(f"https://nodejs.org/dist/v{node}/SHASUMS256.txt")
     node_sha = next((ln.split()[0] for ln in node_sums.splitlines() if ln.endswith(f"  {node_tar}")), "")
-    wasm_md5 = base64.b64decode(bv.http_json(f"{EMSDK_GCS_OBJECT}linux%2F{release}%2Fwasm-binaries.tar.xz")["md5Hash"]).hex()
+    deps = base64.b64decode(bv.http_text(EMSCRIPTEN_RELEASES_DEPS.format(release=release))).decode()
+    sources = dict(re.findall(r"'(llvm_project|binaryen)_revision':\s*'([0-9a-f]{40})'", deps))
+    if len(sources) != 2:
+        raise RuntimeError(f"emscripten-releases {release}'s DEPS names no llvm_project and binaryen revision")
     extras["ORT_EMSDK_COMMIT"] = commit
     extras["ORT_EMSDK_RELEASE"] = release
     extras["ORT_EMSDK_NODE_VERSION"] = node
     extras["ORT_EMSDK_NODE_LINUX_X64_SHA256"] = bv.sha256_of_url_checked(f"{EMSDK_ARCHIVES}deps/{node_tar}", "sha256", node_sha)
-    extras["ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256"] = bv.sha256_of_url_checked(
-        f"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz", "md5", wasm_md5)
+    for key, name in (("ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256", "wasm-binaries"), ("ORT_EMSDK_WASM_BINARIES_LINUX_ARM64_SHA256", "wasm-binaries-arm64")):
+        md5 = base64.b64decode(bv.http_json(f"{EMSDK_GCS_OBJECT}linux%2F{release}%2F{name}.tar.xz")["md5Hash"]).hex()
+        extras[key] = bv.sha256_of_url_checked(
+            f"{EMSDK_ARCHIVES}linux/{release}/{name}.tar.xz", "md5", md5)
+    extras["ORT_EMSDK_LLVM_COMMIT"] = sources["llvm_project"]
+    extras["ORT_EMSDK_BINARYEN_COMMIT"] = sources["binaryen"]
     return version, extras
 
 

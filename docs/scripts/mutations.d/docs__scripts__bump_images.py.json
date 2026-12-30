@@ -122,8 +122,8 @@
  {
   "id": "lib.bump-ort-emsdk-wasm-md5",
   "target": "docs/scripts/bump_images.py",
-  "find": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", wasm_md5)",
-  "replace": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", \"\")",
+  "find": "f\"{EMSDK_ARCHIVES}linux/{release}/{name}.tar.xz\", \"md5\", md5)",
+  "replace": "f\"{EMSDK_ARCHIVES}linux/{release}/{name}.tar.xz\", \"md5\", \"\")",
   "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
   "why": "the release binaries' sha256 is taken only when GCS's published md5 matches"
  },
@@ -166,5 +166,13 @@
   "replace": ").lstrip(\"v\")",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "v2023.4.0 is older than v2.18.0, so the sweep would move libvpl back by three years."
+ },
+ {
+  "id": "lib.bump-emsdk-source-commits-required",
+  "target": "docs/scripts/bump_images.py",
+  "find": "    if len(sources) != 2:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a release whose DEPS changed shape would keep the old commits"
  }
 ]

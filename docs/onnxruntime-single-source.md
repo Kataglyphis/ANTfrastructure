@@ -744,13 +744,13 @@ commit: the pin comes from upstream or Software Heritage.
 ### The emsdk pin
 
 ORT Web builds with the emsdk in ORT's `cmake/external/emsdk` submodule. Its `ORT_EMSDK_*` pins
-in `versions.env` hold the full commit, the version, its release and node, and a SHA256 per
-x86_64 archive.
+in `versions.env` hold its commit, version, release and node, and a SHA256 per
+x86_64 archive. The other pins serve [the image's own Emscripten](web-ai-runtimes.md#emscripten).
 
 `20-fetch.sh` calls `lib/emsdk-pin.sh`. It checks the commit and both mappings, fetches each
-archive with `download_verified_file`, then has emsdk install offline from them.
-`40-build-wasm.sh` refuses to start without that SDK, so `build.py`'s own `emsdk install` fetches
-nothing. `bump_versions.py`'s `spec_ort_emsdk` moves the held pins with ORT.
+archive with `download_verified_file` and installs offline from them.
+`40-build-wasm.sh` refuses to start without it, so `build.py`'s own `emsdk install` fetches
+nothing. `bump_versions.py`'s `spec_ort_emsdk` moves them with ORT.
 
 ## Failure messages
 

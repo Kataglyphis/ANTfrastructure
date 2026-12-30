@@ -38,12 +38,14 @@
 !linux/scripts/03-media/build/onnxruntime/build/lib/source-fetch.sh
 !linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt
 !linux/scripts/06-packaging/cargo_license_tree.py
+!linux/scripts/06-packaging/emscripten-source.sh
 !linux/scripts/06-packaging/slang-source.sh
 !linux/scripts/06-packaging/smoke-android.sh
 !linux/scripts/06-packaging/smoke-common.sh
 !linux/scripts/06-packaging/stage-cargo-licenses.py
 !linux/scripts/06-packaging/swap-native-gcc.sh
 !linux/scripts/06-packaging/web-lane-tools.sh
+!linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch
 !linux/scripts/patches/generate-patches.sh
 !shared/upstream/llguidance
 **/__pycache__

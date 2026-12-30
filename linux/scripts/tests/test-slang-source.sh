@@ -12,15 +12,7 @@ trap 'rm -rf "${_work}"' EXIT
 _run() {
   bash -c 'source "$1"
     CALLS="$2/calls"; : > "${CALLS}"
-    _ARCH="$3"; arch_oci() { printf "%s" "${_ARCH}"; }
-    build_arch_oci() { printf amd64; }
-    arch_deb_multiarch_triplet_for() { printf "%s-linux-gnu" "$1"; }
-    resolve_host_compiler_for_lang() { [ "$1" = c ] && printf /usr/bin/gcc || printf /usr/bin/g++; }
-    setup_linux_cross_env() { export CC=riscv64-linux-gnu-gcc CXX=riscv64-linux-gnu-g++; }
-    compiler_cache_launcher_env() { :; }
-    compiler_cache_launcher() { printf /l/sccache-launcher.sh; }
-    append_cmake_compiler_cache_pin() { local -n _a=$1; _a+=("-DCMAKE_CXX_COMPILER_LAUNCHER=$2"); }
-    cmake_assert_compiler_cache_pin() { printf "PIN %s %s\n" "$1" "$2" >> "${CALLS}"; }
+    _ARCH="$3"; source "${1%/*}/../tests/source-build-stubs.sh"
     cmake() {
       printf "CMAKE %s\n" "$*" >> "${CALLS}"
       if [ "$1" = --install ]; then mkdir -p "$4/bin" "$4/lib"; : > "$4/bin/slangc"; chmod +x "$4/bin/slangc"; : > "$4/lib/libslang-llvm.so"; fi
@@ -32,7 +24,6 @@ _run() {
         -C) printf "%s\n" "${FAKE_HEAD:-2cce5d213fa58ffe76336bd99a29a209e4ad1843}" ;;
       esac
     }
-    readelf() { printf "  Machine:                           %s\n" "${FAKE_MACHINE:-RISC-V}"; }
     SLANG_VERSION=2026.23.1 SLANG_SOURCE_COMMIT=2cce5d213fa58ffe76336bd99a29a209e4ad1843
     SLANG_LINUX_X86_64_SHA256=x SLANG_LINUX_AARCH64_SHA256=y SLS_JOBS=4 TMPDIR="$2"
     eval "$4"' _ "${SUBJECT}" "${_work}" "$1" "$2" 2>&1

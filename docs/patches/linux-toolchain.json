@@ -584,5 +584,32 @@
   "evidence": [
    "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
   ]
+ },
+ {
+  "id": "171",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "WebAssembly/binaryen",
+  "change": "a stub for `directory_iterator_destruct` in the bundled LLVM",
+  "paths": [
+   "linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch"
+  ],
+  "class": "required",
+  "importance": "riscv64's Binaryen does not link with GCC 16",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "WebAssembly/binaryen#8559",
+     "upstream": "merged"
+    }
+   ],
+   "note": "merged after the pinned Emscripten release"
+  },
+  "retired_by": "ORT_EMSDK_VERSION at a release whose Binaryen has #8559",
+  "next": "drop at that release",
+  "evidence": [
+   "docs/web-ai-runtimes.md#emscripten"
+  ]
  }
 ]

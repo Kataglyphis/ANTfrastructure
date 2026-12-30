@@ -170,6 +170,8 @@ its own license terms.
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.132 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
+| Emscripten and Clang (`/opt/emscripten`) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA; Clang Apache 2.0 with LLVM exception |
+| Binaryen | f4138bbbeb9ab350ae0ca93f7a63f59c444576c6 | [github.com/WebAssembly/binaryen](https://github.com/WebAssembly/binaryen) | Apache 2.0 |
 | wasm-bindgen | 0.2.131 | [github.com/wasm-bindgen/wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen) | MIT or Apache 2.0 |
 | cxxbridge (crate cxxbridge-cmd) | 1.0.206 | [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx) | MIT or Apache 2.0 |
 | squashfs-tools (`unsquashfs`, `appimage-inspect`) | Ubuntu apt | [github.com/plougher/squashfs-tools](https://github.com/plougher/squashfs-tools) | GPLv2+ |
@@ -204,7 +206,6 @@ its own license terms.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | dartdoc (on-demand API documentation tool) | 10.0.0 | [github.com/dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | BSD 3-Clause |
-| Emscripten / emsdk (ONNX Runtime, OpenCV WASM) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA |
 | ccache | Ubuntu apt | [ccache.dev](https://ccache.dev/) | GPLv3+ |
 | sccache | Ubuntu apt | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | Meson | latest (PyPI) | [mesonbuild.com](https://mesonbuild.com/) | Apache 2.0 |

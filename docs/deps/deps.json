@@ -953,6 +953,20 @@
               "spdx": "MIT OR Apache-2.0"
             },
             {
+              "name": "Emscripten and Clang (`/opt/emscripten`)",
+              "var": "ORT_EMSDK_VERSION",
+              "url": "https://emscripten.org/",
+              "license": "MIT / NCSA; Clang Apache 2.0 with LLVM exception",
+              "spdx": "MIT AND NCSA AND Apache-2.0 WITH LLVM-exception"
+            },
+            {
+              "name": "Binaryen",
+              "var": "ORT_EMSDK_BINARYEN_COMMIT",
+              "url": "https://github.com/WebAssembly/binaryen",
+              "license": "Apache 2.0",
+              "spdx": "Apache-2.0"
+            },
+            {
               "name": "wasm-bindgen",
               "var": "WASM_BINDGEN_VERSION",
               "url": "https://github.com/wasm-bindgen/wasm-bindgen",
@@ -1148,13 +1162,6 @@
               "url": "https://github.com/dart-lang/dartdoc",
               "license": "BSD 3-Clause",
               "spdx": "BSD-3-Clause"
-            },
-            {
-              "name": "Emscripten / emsdk (ONNX Runtime, OpenCV WASM)",
-              "var": "ORT_EMSDK_VERSION",
-              "url": "https://emscripten.org/",
-              "license": "MIT / NCSA",
-              "spdx": "MIT AND NCSA"
             },
             {
               "name": "ccache",

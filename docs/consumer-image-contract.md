@@ -721,6 +721,7 @@ with the pins (`_consumer_image_tool_verdict`). A missing or off-pin tool is `BA
 | `woff2` | `brotli`, so fontTools writes WOFF2 | `PY_BROTLI_VERSION` | all |
 | `rust-codegen` | `cargo expand` and `cxxbridge`, each run on real input (CON197, CON145) | `CARGO_EXPAND_VERSION`, `CXXBRIDGE_CMD_VERSION` | all |
 | `wasm-bindgen` | `wasm-bindgen` and its test runner, recorded for cargo ([page](image-wasm-bindgen.md)) | `WASM_BINDGEN_VERSION` | all |
+| `emscripten` | `emcc`, compiling and running C++ ([page](web-ai-runtimes.md#emscripten)) | `ORT_EMSDK_VERSION` | all |
 | `slangc` | `$SLANGC`, compiling a compute shader to WGSL (CON287) | `SLANG_VERSION`, `SLANG_SOURCE_COMMIT` | all |
 | `vulkan-dev` | `pkg-config vulkan` from `/opt/vulkan`'s SDK, not Ubuntu's, and a `vulkan.h` program linked with its flags (CON176) | `VULKAN_VERSION` | all |
 | `googletest` | `$GOOGLETEST_SOURCE_DIR`, configured offline through `FetchContent` (CON335) | `GOOGLETEST_VERSION` | all |
@@ -918,8 +919,7 @@ ships no hadolint.
   source for the app lock's `test` extra. A `--find-links` store does not work here:
   `uv sync --locked` installs what the lock names, by URL and hash, and a local wheel is
   neither. uv looks a built sdist up in its cache by that same source, so a cache entry
-  is what a locked sync can use. `uv sync --no-build` cannot use one either: it refuses
-  every sdist, cached or not (measured 2026-10-09).
+  is what a locked sync can use.
 - **Consumers copy it, they do not point at it.** uv writes its cache, and the seed is
   root-owned. `ci_tests.sh` and `ci-wheel-smoke.sh` call `uv_cache_seed_restore`
   (`02-toolchain/python/ci-common.sh`), which copies the seed into `uv cache dir` when

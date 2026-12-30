@@ -1418,6 +1418,32 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Emscripten-and-Clang-opt-emscripten-1c8c0e0c",
+      "name": "Emscripten and Clang (`/opt/emscripten`)",
+      "versionInfo": "4.0.23",
+      "downloadLocation": "https://emscripten.org/",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "MIT AND NCSA AND Apache-2.0 WITH LLVM-exception",
+      "licenseConcluded": "MIT AND NCSA AND Apache-2.0 WITH LLVM-exception",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Linux-Images-Binaryen-52e02aa5",
+      "name": "Binaryen",
+      "versionInfo": "f4138bbbeb9ab350ae0ca93f7a63f59c444576c6",
+      "downloadLocation": "https://github.com/WebAssembly/binaryen",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040",
       "name": "wasm-bindgen",
       "versionInfo": "0.2.131",
@@ -1660,19 +1686,6 @@
       "supplier": "NOASSERTION",
       "licenseDeclared": "BSD-3-Clause",
       "licenseConcluded": "BSD-3-Clause",
-      "copyrightText": "NOASSERTION",
-      "comment": "Image section: Linux Images / Build Tooling (build-time only, not in runtime images)",
-      "licenseComments": "Obligations: keep-notice, include-text"
-    },
-    {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-OpenCV-WASM-b327baa1",
-      "name": "Emscripten / emsdk (ONNX Runtime, OpenCV WASM)",
-      "versionInfo": "4.0.23",
-      "downloadLocation": "https://emscripten.org/",
-      "filesAnalyzed": false,
-      "supplier": "NOASSERTION",
-      "licenseDeclared": "MIT AND NCSA",
-      "licenseConcluded": "MIT AND NCSA",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Build Tooling (build-time only, not in runtime images)",
       "licenseComments": "Obligations: keep-notice, include-text"
@@ -3593,6 +3606,16 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Emscripten-and-Clang-opt-emscripten-1c8c0e0c"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Binaryen-52e02aa5"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-wasm-bindgen-82a2a040"
     },
     {
@@ -3684,11 +3707,6 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Linux-Images-dartdoc-on-demand-API-documentation-tool-453237c0"
-    },
-    {
-      "spdxElementId": "SPDXRef-DOCUMENT",
-      "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-OpenCV-WASM-b327baa1"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

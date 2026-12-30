@@ -364,7 +364,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("ONNXRUNTIME_GENAI_LLGUIDANCE_COMMIT", spec_genai_llguidance_commit, "linux and android GenAI source builds (with ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT)"),
     ("ORT_WEBGPU_WINDOWS_DAWN_VERSION", spec_ort_webgpu_dawn, "windows rocm WebGPU EP spike (with ONNXRUNTIME_VERSION; its SHA256 rides along)"),
     ("ORT_DNNL_WINDOWS_VERSION", spec_ort_dnnl, "windows ORT DNNL EP (with ONNXRUNTIME_VERSION; its commit rides along)"),
-    ("ORT_EMSDK_VERSION", spec_ort_emsdk, "linux media ORT Web emsdk (with ONNXRUNTIME_VERSION; its commit, release, node and both SHA256s ride along)"),
+    ("ORT_EMSDK_VERSION", spec_ort_emsdk, "linux media ORT Web emsdk (with ONNXRUNTIME_VERSION; its commit, release, node, SHA256s and source commits ride along)"),
     ("FLET_PYTHON_BUILD_DATE", spec_flet_python_build, "flet build's python-build release: its manifest, packing scripts and dart bridge move with it (with FLET_BUILD_VERSION)"),
     ("PLAYWRIGHT_FIREFOX_REVISION", spec_playwright_firefox, "Playwright's Firefox for the installer's Linux zips (with PY_PLAYWRIGHT_VERSION; both zip SHA256s ride along)"),
     ("OPENVINO_COMMIT", spec_openvino_commit, "linux media amd64 OpenVINO source build (with OPENVINO_VERSION)"),
