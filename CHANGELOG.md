@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A release can leave out one vendor's check on a card
+
+- `gpu-promote.yml` takes `untested-packages`, such as `nvidia`, beside `untested-version`. Only these packages of that version
+  ship without a hand receipt; the others still need theirs ([how](docs/gpu-hand-receipts.md#promote-the-packages)). Before, the
+  exception covered all packages. A name that fits no package stops the run.
+
 ## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
 
 - `test_gpu_hand_run.py` read a file that its child had opened and not yet written: 11 of 448 runs failed. The child now
