@@ -5,7 +5,8 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 # test-deps: linux/scripts/lib/iree-web-probe.mlir
 SUBJECT="${TESTS_DIR}/../lib/compile-iree-web.py"
-PY="${PREFLIGHT_PYTHON:-python3}"
+# By its path, since one case takes everything but the system folders off PATH.
+PY="$(command -v "${PREFLIGHT_PYTHON:-python3}")"
 t_private_tmpdir
 w="$(t_mktemp -d)"
 export CALLS="${w}/calls"
