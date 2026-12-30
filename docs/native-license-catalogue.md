@@ -18,12 +18,14 @@ Write the component's `id` and your files, and leave the rest out. The tree read
 {"id": "zlib", "binaries": ["zlib1.dll", "libz.so.*"]}
 ```
 
-A row may still give three things of its own:
+A row may still give four things of its own:
 
 - `version` or `version_var`, where the package knows its version better than the catalogue.
 - `texts`, where the package carries the texts of the exact build, as ONNX Runtime's wheel does. They replace all of the
   catalogue's. Add `{"root": "catalogue", "path": "onnxruntime/LICENSE"}` for each text that the package lacks.
 - `notice`, which is added to the catalogue's.
+- `shipped_sources`, where today's images hold an older version than the recipe:
+  `{"v1.31.1": {"linux": "https://…/v1.31.1"}}`. It answers for exactly that version, so it does nothing after the next image.
 
 Every reader holds a row to the same rule and refuses the rest instead of guessing:
 

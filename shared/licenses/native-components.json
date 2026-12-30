@@ -1979,9 +1979,9 @@
       "spdx": "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MPL-2.0 AND BSL-1.0 AND LicenseRef-Giesen-float16 AND Apache-2.0 WITH LLVM-exception",
       "url": "https://github.com/microsoft/onnxruntime",
       "sources": {
-        "linux": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime",
-        "windows": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/windows/scripts/patches/onnxruntime",
-        "android": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime"
+        "linux": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, which holds Eigen's changed thread pool, with Eigen from https://github.com/eigen-mirror/eigen/tree/bc3b39870ecb690a623a3f49149a358b95c5781d, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime",
+        "windows": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, which holds Eigen's changed thread pool, with Eigen from https://github.com/eigen-mirror/eigen/tree/bc3b39870ecb690a623a3f49149a358b95c5781d, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/windows/scripts/patches/onnxruntime",
+        "android": "https://github.com/microsoft/onnxruntime/tree/v1.32.0, which holds Eigen's changed thread pool, with Eigen from https://github.com/eigen-mirror/eigen/tree/bc3b39870ecb690a623a3f49149a358b95c5781d, with the patches in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime"
       },
       "copyright": [
         "Microsoft Corporation",
@@ -2003,7 +2003,6 @@
         {"what": "the conversion of 16-bit floating point numbers", "spdx": "LicenseRef-Giesen-float16", "texts": ["onnxruntime/onnxruntime_float16.h.txt"]},
         {"what": "the size of an inlined vector, from LLVM", "spdx": "Apache-2.0 WITH LLVM-exception", "texts": ["onnxruntime/inlined_containers_fwd.h.txt"]}
       ],
-      "notice": "Eigen's source is https://github.com/eigen-mirror/eigen/tree/bc3b39870ecb690a623a3f49149a358b95c5781d, and that of its changed thread pool https://github.com/microsoft/onnxruntime/tree/v1.32.0.",
       "evidence": [
         {"platforms": ["linux", "windows", "android"], "version": "v1.32.0", "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.32.0/LICENSE", "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c", "texts": ["onnxruntime/LICENSE"]},
         {"platforms": ["linux", "windows", "android"], "version": "v1.32.0", "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.32.0/ThirdPartyNotices.txt", "sha256": "d8696258afcf9df7827a5e01d6b6d55ee9b461b4e82020f5f48242deb9cc2270", "texts": ["onnxruntime/ThirdPartyNotices.txt"]},
@@ -2058,9 +2057,9 @@
       "spdx": "MIT AND MPL-2.0 AND BSL-1.0 AND IJG AND libpng-2.0 AND Zlib AND HPND AND (Unlicense OR MIT-0)",
       "url": "https://github.com/microsoft/onnxruntime-genai",
       "sources": {
-        "linux": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6, with the riscv64 patch in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime-genai",
-        "windows": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6",
-        "android": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6"
+        "linux": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6, with UniLib from https://github.com/microsoft/onnxruntime-extensions/tree/ff54fe1746ae8ce29f5f1ff3fe94cce9d452d88e/operators/tokenizer, with the riscv64 patch in https://github.com/Kataglyphis/ANTfrastructure/tree/develop/linux/scripts/patches/onnxruntime-genai",
+        "windows": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6, with UniLib from https://github.com/microsoft/onnxruntime-extensions/tree/ff54fe1746ae8ce29f5f1ff3fe94cce9d452d88e/operators/tokenizer",
+        "android": "https://github.com/microsoft/onnxruntime-genai/tree/68745efd083d0cb03b94e7c3f175a918abf428f6, with UniLib from https://github.com/microsoft/onnxruntime-extensions/tree/ff54fe1746ae8ce29f5f1ff3fe94cce9d452d88e/operators/tokenizer"
       },
       "copyright": [
         "Microsoft Corporation",
@@ -2079,7 +2078,7 @@
         {"what": "the resampling of pictures, from Pillow", "spdx": "HPND", "texts": ["onnxruntime-genai/image_resample.c.txt", "onnxruntime-genai/ThirdPartyNotices.txt"]},
         {"what": "dr_libs", "spdx": "Unlicense OR MIT-0", "texts": ["onnxruntime-genai/onnxruntime-extensions/ThirdPartyNotices.txt"]}
       ],
-      "notice": "This software is based in part on the work of the Independent JPEG Group. UniLib's source is https://github.com/microsoft/onnxruntime-extensions/tree/ff54fe1746ae8ce29f5f1ff3fe94cce9d452d88e/operators/tokenizer.",
+      "notice": "This software is based in part on the work of the Independent JPEG Group.",
       "evidence": [
         {"platforms": ["linux", "windows", "android"], "version": "v0.20.0", "url": "https://raw.githubusercontent.com/microsoft/onnxruntime-genai/68745efd083d0cb03b94e7c3f175a918abf428f6/LICENSE", "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383", "texts": ["onnxruntime-genai/LICENSE"]},
         {"platforms": ["linux", "windows", "android"], "version": "v0.20.0", "url": "https://raw.githubusercontent.com/microsoft/onnxruntime-genai/68745efd083d0cb03b94e7c3f175a918abf428f6/ThirdPartyNotices.txt", "sha256": "1a9f2942f14951194c1d643ad2df25ed9ed72f97d41d23cc4726cfba7c01eaec", "texts": ["onnxruntime-genai/ThirdPartyNotices.txt"]},

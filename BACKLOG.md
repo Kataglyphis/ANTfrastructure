@@ -2972,9 +2972,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       and verified each commit. Two gaps: the ORT mirror now has tag `v1.29.0` (pushed 2026-12-09; the QNN `ort_core` commit
       `2e2543fb` that ROCm and intel serve is in it); and the Windows probe
       `windows/scripts/diagnostics/Test-OnnxTuReplay.ps1` still clones upstream by tag, with no commit check and no
-      fallback. Left: (a) done 2026-12-09 on the owner's decision: the mirror has `v1.29.0`, and a weekly sync job that pushes
-      missing upstream tags is in PR #10 of `Kataglyphis/onnxruntime` (not merged yet; the token and the source while
-      upstream is down are not yet proven; [§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (b) a Windows host: port the probe
+      fallback. Left: (a) done 2026-12-29: the mirrors hold `v1.32.0`, `v0.20.0` and `ff54fe17`, and `sync_ort_mirrors.py` adds the
+      next pins at a bump, as the owner decided ([§ Our mirrors](docs/onnxruntime-single-source.md#our-mirrors)); (b) a Windows host: port the probe
       to `Invoke-OrtSourceClone` and run it in the probe image; (c) a chain and a `patch-drift` run that log
       `verified from https://github.com/Kataglyphis/…`.
 
