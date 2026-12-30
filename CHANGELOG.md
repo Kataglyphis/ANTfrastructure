@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — The nightly wslc task finds its modules again
+
+- `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The
+  task ended with code 1 before it could write a log. Run `Install-WslcMaintenance.ps1` once more on a host that has the task.
+- `Repair-WslDisk.ps1` shows WSL's words with `Write-Host`, so a transcript keeps them.
+
 ## 2026-12-30 — One command per host frees disk space
 
 - `Free-BuildDiskSpace.ps1` on Windows and `reclaim-build-space.sh --agent` on Linux report first and need no elevation.

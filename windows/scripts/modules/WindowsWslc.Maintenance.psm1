@@ -230,6 +230,7 @@ function Get-WslcMaintenancePayload {
         'windows\scripts\host\Invoke-WslcMaintenance.ps1'
         'windows\scripts\modules\WindowsScripts.Shared.psm1'
         'windows\scripts\modules\WindowsContainerBuild.Reuse.psm1'
+        'windows\scripts\modules\WindowsHostElevation.Common.psm1'
         'windows\scripts\modules\WindowsWslc.Common.psm1'
         'windows\scripts\modules\WindowsWslc.Maintenance.psm1'
     )
