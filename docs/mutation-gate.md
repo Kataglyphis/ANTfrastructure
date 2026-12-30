@@ -289,9 +289,9 @@ needs green, proves every entry.
 | job | runs | timeout |
 | --- | --- | --- |
 | `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 12 (shards `0`–`11`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/12 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/12 --shard-costs …` to `verify_mutations.py` | 30 min each |
+| `mutations` × 16 (shards `0`–`15`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/16 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/16 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
-The twelve jobs prove shard K of one deterministic plan, so they prove every entry exactly
+The jobs prove shard K of one deterministic plan, so they prove every entry exactly
 once. Suites pin that the plan partitions the manifest and that the matrix lists `0..N-1`
 for the `N` its jobs pass. Every `mutations` job repeats the preflight job's setup (uv,
 pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Each job
@@ -383,8 +383,8 @@ speedup of `test-runtime-image-gates.sh` (25.6 s to 14.9 s per run) planned the 
 `validate_consumer_mutations.py` do. `test-mutation-shards.sh` proves the partition, the
 grouping, the split, the balance and the interleaving.
 
-Keep each job under about 24 minutes. When one gets close, cheapen the costliest commands
-first. Give a suite `-k` sections and prove each recipe on the cheapest section
+Keep each job under about 24 minutes. Near that, cheapen the costliest commands
+or add shards. Give a suite `-k` sections and prove each recipe on the cheapest section
 that bites it. Two commands once overran shard 5: `test-bump-coverage.sh` built a regex
 per key and spec, and each `test-python-deb-depends.sh` recipe ran all three suites.
 

@@ -10,10 +10,10 @@
  {
   "id": "mutations.ci-shards-cover-the-manifest",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
-  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
-  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
+  "why": "a matrix that stops short of N-1 leaves a part of the manifest proven by nobody, green"
  },
  {
   "id": "mutations.ci-same-setup",

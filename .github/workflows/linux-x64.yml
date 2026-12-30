@@ -5,7 +5,7 @@ name: Linux x64 · preflight + mutation gate
 permissions:
   contents: read
 
-# A pull request runs preflight and its own mutants; the twelve shards run in nightly.yml: docs/branch-and-release-strategy.md#nightly
+# A pull request runs preflight and its own mutants; the shards run in nightly.yml: docs/branch-and-release-strategy.md#nightly
 on:
   pull_request:
     branches: [main, develop]
@@ -100,7 +100,7 @@ jobs:
             logs/code-quality/ruff-parameters-returns-gate.txt
           if-no-files-found: error
 
-  # The mutations slug (docs/scripts/verify_mutations.py) in twelve shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
+  # The mutations slug (docs/scripts/verify_mutations.py) in shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
   mutations:
     # On a pull request only when its scope fails open: docs/mutation-gate.md#the-pull-request-check
     needs: [pr-mutations]
@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
@@ -140,7 +140,7 @@ jobs:
       - name: Install markdown-it-py (dartdoc-guides' parser)
         run: bash linux/scripts/01-core/uv-lock-export.sh quality/dartdoc "${RUNNER_TEMP}/dartdoc-guides.txt" && pip install --quiet --require-hashes -r "${RUNNER_TEMP}/dartdoc-guides.txt"
       - name: Mutation gate, shard ${{ matrix.shard }} of 12
-        run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/12" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
+        run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/16" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
 
   # The suites that need a real Chrome or container engine; no pull request waits on them. See docs/test-tiers.md#where-each-tier-runs
   integration:

@@ -89,7 +89,7 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | Workflow | Shown as | Trigger | What it runs |
 |---|---|---|---|
 | `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite, the `integration` suites, and the mutation gate as twelve sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs preflight, `submodule-cycles` and `pr-mutations` (the mutation gate over its changed files) instead of the shards, and the `PR verdict` job over all three. A safe PR's preflight runs only the suites it can break ([tiers](test-tiers.md#where-each-tier-runs)) |
+| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite, the `integration` suites, and the mutation gate as sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs preflight, `submodule-cycles` and `pr-mutations` (the mutation gate over its changed files) instead of the shards, and the `PR verdict` job over all three. A safe PR's preflight runs only the suites it can break ([tiers](test-tiers.md#where-each-tier-runs)) |
 | `docs.yml` | Docs · build + publish | `nightly.yml`, `release.yml`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
 | `release.yml` | Release · docs, then v<version> | a push to `main`, and dispatch (a dry run elsewhere) | the version check, the site, then the tag and its notes ([the hub's own release](branch-and-release-strategy.md#the-hubs-own-release)) |
 | `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, targeted Pester coverage reports, and the `msi-frame` job, which installs, upgrades and removes an MSI of each kind ([`msi-packages.md`](msi-packages.md#what-the-lane-proves)) |
@@ -127,7 +127,7 @@ into `develop` runs:
 
 A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for preflight and `pr-mutations`.
 Only the owner's pull request reads one.
-The twelve mutation shards and the site build skip there by a job-level `if:`.
+The mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 
 ### Risky pull requests

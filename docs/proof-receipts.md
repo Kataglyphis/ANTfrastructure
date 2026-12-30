@@ -58,7 +58,7 @@ A receipt is a full local run of what the job runs, never a sample. The rule tha
 mutation gate therefore still holds: `pr-mutations` accepts only a full mutation run or the same
 selection CI would make. Nothing else reads a receipt. These always run in full:
 
-- the nightly run on `develop` (T2), with its twelve mutation shards;
+- the nightly run on `develop` (T2), with its mutation shards;
 - a pull request into `main`, the promotion (T3);
 - a push, a dispatch, a fork's or a bot's pull request, and any pull request that changes `.github/`;
 - every other workflow, `submodule-cycles` and `PR verdict` included.

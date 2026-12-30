@@ -59,12 +59,12 @@ _scoped() {
   printf '{"preflight":{"result":"success","outputs":{}},"pr-mutations":{"result":"success","outputs":{"scope":"%s"}},"mutations":{"result":"%s","outputs":{}},"submodule-cycles":{"result":"success","outputs":{}}}' "$1" "$2"
 }
 
-t_case "a selected scope skips the twelve shards and passes"
+t_case "a selected scope skips the shards and passes"
 _verdict "$(_scoped selected skipped)"
 t_assert_eq 0 "${rc}" "${out}"
 t_assert_contains "${out}" "every needed job succeeded: pr-mutations, preflight, submodule-cycles"
 
-t_case "a receipt that proved the tree skips the twelve shards and passes"
+t_case "a receipt that proved the tree skips the shards and passes"
 _verdict "$(_scoped receipt skipped)"
 t_assert_eq 0 "${rc}" "${out}"
 _verdict "$(_scoped receipt success)"
