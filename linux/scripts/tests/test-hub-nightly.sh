@@ -65,7 +65,7 @@ t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('preflight', 'if')")" \
   "preflight grades the pull request before it merges, and the nightly run too"
 t_assert_eq "\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-mutations.outputs.scope == 'full') }}" \
   "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
-  "the twelve shards belong to the nightly run, and to a pull request only when its scope fails open"
+  "the shards belong to the nightly run, and to a pull request only when its scope fails open"
 t_assert_eq "['pr-mutations']" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'needs')")" "the shards read the scope pr-mutations decided"
 t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('integration', 'if')")" \
   "a real browser or engine suite runs nightly, never on a pull request"
