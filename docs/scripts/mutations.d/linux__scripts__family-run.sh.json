@@ -1,5 +1,29 @@
 [
  {
+  "id": "lib.family-run-passes-addon-switches",
+  "target": "linux/scripts/family-run.sh",
+  "find": " \"${CHAIN_ADDON_ENV[@]}\" \\",
+  "replace": " \\",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a unit inherits nothing, so an add-on that was asked for would be missing from a green run"
+ },
+ {
+  "id": "lib.family-run-addon-failure-builds-on",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    elif [ \"${rc}\" = \"${CHAIN_ADDONS_FAILED_RC}\" ]; then",
+  "replace": "    elif false; then",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "no variant derives from an add-on, so one that fails must not stop nvidia and rocm"
+ },
+ {
+  "id": "lib.family-run-addon-failure-red",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  FR_FAILED=\"${FR_FAILED}${FR_FAILED:+${FR_ADDONS_FAILED:+; }}${FR_ADDONS_FAILED}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a run that skipped an add-on must not end green"
+ },
+ {
   "id": "lib.family-run-build-holds-lock",
   "target": "linux/scripts/family-run.sh",
   "find": "CHAIN_LOG=\"${FR_STATE}/build-${v}.log\" flock \"${FR_STATE}/heavy.lock\" bash",

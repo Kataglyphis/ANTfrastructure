@@ -10,9 +10,41 @@
  {
   "id": "host.wsl-image-disk-report-first",
   "target": "windows/scripts/host/New-WslImageDisk.ps1",
-  "find": "if (-not $Apply) {",
-  "replace": "if ($false) {",
+  "find": "if (-not $Apply) { Write-Host \"Would create",
+  "replace": "if ($false) { Write-Host \"Would create",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDisk.Tests.ps1 -ResultFile logs/wsl-image-disk-mutation.json",
   "why": "without -Apply the script only reports"
+ },
+ {
+  "id": "host.wsl-image-disk-grow-report-first",
+  "target": "windows/scripts/host/New-WslImageDisk.ps1",
+  "find": "if (-not $Apply) { Write-Host \"Would enlarge",
+  "replace": "if ($false) { Write-Host \"Would enlarge",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDisk.Tests.ps1 -ResultFile logs/wsl-image-disk-mutation.json",
+  "why": "without -Apply the script only reports"
+ },
+ {
+  "id": "host.wsl-image-disk-grow-needs-stop",
+  "target": "windows/scripts/host/New-WslImageDisk.ps1",
+  "find": "if ($now -eq 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDisk.Tests.ps1 -ResultFile logs/wsl-image-disk-mutation.json",
+  "why": "a disk WSL holds must not be enlarged under running containers"
+ },
+ {
+  "id": "host.wsl-image-disk-grow-only-up",
+  "target": "windows/scripts/host/New-WslImageDisk.ps1",
+  "find": "if ($now -ge $SizeGB * 1GB) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDisk.Tests.ps1 -ResultFile logs/wsl-image-disk-mutation.json",
+  "why": "a size that is no growth is a typing error"
+ },
+ {
+  "id": "host.wsl-image-disk-grow-real-file",
+  "target": "windows/scripts/host/New-WslImageDisk.ps1",
+  "find": "Check(ExpandVirtualDisk(handle, 0, ref v1, IntPtr.Zero));",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslImageDiskFile.Tests.ps1 -ResultFile logs/wsl-image-disk-file-mutation.json",
+  "why": "the script would report a growth that never happened"
  }
 ]

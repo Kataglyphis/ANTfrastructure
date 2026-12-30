@@ -5,6 +5,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # shellcheck source=linux/scripts/lib-orchestrator.sh
 source "${REPO_ROOT}/linux/scripts/lib-orchestrator.sh"
+# shellcheck source=linux/scripts/01-core/chain-lifecycle.sh
+source "${REPO_ROOT}/linux/scripts/01-core/chain-lifecycle.sh"
 runtime_flow_preamble
 
 IMAGE_NAME="${IMAGE_NAME:-}"
@@ -221,17 +223,23 @@ _manifest_addon_image() {
   local addon="$1" wanted="$2"
   shift 2
   [ "${wanted}" = 1 ] || return 0
-  bash "${REPO_ROOT}/linux/scripts/build-addon-image.sh" --addon "${addon}" "$@" --push
+  bash "${REPO_ROOT}/linux/scripts/build-addon-image.sh" --addon "${addon}" "$@" --push || { warn "the add-on ${addon} was not built (rc $?)"; return 1; }
 }
 
 # An add-on is as old as the :latest it derives from, so each promotion rebuilds them: docs/addon-images.md#how-it-is-built
 _manifest_addon_images() {
+  local rc=0
   [ "${IMAGE_NAME}" = "${IMAGE_REGISTRY_PREFIX}:latest" ] || return 0
-  _manifest_addon_image slim "${CROSS_SLIM_IMAGE}" --arches "${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}" || return
-  # After slim, which it derives from.
-  _manifest_addon_image gates "${CROSS_GATES_IMAGE}" || return
-  _manifest_addon_image esp "${CROSS_ESP_IMAGE}" || return
-  _manifest_addon_image android "${CROSS_ANDROID_IMAGE}"
+  # First, since the consumers' Android lanes run in it; a failed add-on holds no other back.
+  _manifest_addon_image android "${CROSS_ANDROID_IMAGE}" || rc="${CHAIN_ADDONS_FAILED_RC}"
+  if _manifest_addon_image slim "${CROSS_SLIM_IMAGE}" --arches "${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}"; then
+    # Only then: it derives from slim.
+    _manifest_addon_image gates "${CROSS_GATES_IMAGE}" || rc="${CHAIN_ADDONS_FAILED_RC}"
+  else
+    rc="${CHAIN_ADDONS_FAILED_RC}"
+  fi
+  _manifest_addon_image esp "${CROSS_ESP_IMAGE}" || rc="${CHAIN_ADDONS_FAILED_RC}"
+  return "${rc}"
 }
 
 # Test a frozen candidate before changing the consumer-facing tag.
