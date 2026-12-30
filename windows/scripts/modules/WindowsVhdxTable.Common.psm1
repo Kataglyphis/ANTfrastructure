@@ -64,13 +64,19 @@ function Get-VhdxLayout {
     return [pscustomobject]@{ BatOffset = $bat.Offset; BatLength = $bat.Length; MetadataEnd = [long]$end }
 }
 
+function ConvertTo-VhdxEntry {
+    param([byte[]]$Table)
+    $entries = [uint64[]]::new([int]($Table.Length / 8))
+    [Buffer]::BlockCopy($Table, 0, $entries, 0, $Table.Length)
+    return , $entries
+}
+
 function Get-VhdxStaleEntry {
     # Entries without data (any state but 6 and 7) whose file offset another entry names too.
     param([byte[]]$Table)
     $first = [Collections.Generic.Dictionary[long, int]]::new()
     $groups = @{}
-    $entries = [uint64[]]::new([int]($Table.Length / 8))
-    [Buffer]::BlockCopy($Table, 0, $entries, 0, $Table.Length)
+    $entries = ConvertTo-VhdxEntry $Table
     for ($i = 0; $i -lt $entries.Length; $i++) {
         $offset = [long]($entries[$i] -shr 20)
         # Offset 0 names no block at all.
@@ -85,6 +91,33 @@ function Get-VhdxStaleEntry {
             [pscustomobject]@{ Index = $_; State = [int]($entries[$_] -band 7); FileOffset = $offset * $script:Megabyte }
         }
     }
+}
+
+function Get-VhdxFreedRange {
+    # File ranges of blocks the guest freed, joined; a range that a block with data names too is never among them.
+    param([string]$Path)
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try {
+        $layout = Get-VhdxLayout $stream
+        $entries = ConvertTo-VhdxEntry (Read-VhdxByte $stream $layout.BatOffset $layout.BatLength)
+    } finally { $stream.Dispose() }
+    $live = [Collections.Generic.HashSet[long]]::new()
+    $freed = [Collections.Generic.SortedSet[long]]::new()
+    foreach ($entry in $entries) {
+        $offset = [long]($entry -shr 20)
+        if ($offset * $script:Megabyte -lt $layout.MetadataEnd) { continue }
+        if (($entry -band 7) -ge 6) { $null = $live.Add($offset) } else { $null = $freed.Add($offset) }
+    }
+    $freed.ExceptWith($live)
+    $ranges = [Collections.Generic.List[object]]::new()
+    $range = $null
+    foreach ($offset in $freed) {
+        $at = $offset * $script:Megabyte
+        if ($range -and $range.Offset + $range.Length -eq $at) { $range.Length += $script:Megabyte; continue }
+        $range = [pscustomobject]@{ Offset = $at; Length = $script:Megabyte }
+        $ranges.Add($range)
+    }
+    return $ranges
 }
 
 function Read-VhdxState {
@@ -116,4 +149,4 @@ function Get-VhdxBlockTableFault {
     return (Read-VhdxState -Path $Path -Share ReadWrite).Stale
 }
 
-Export-ModuleMember -Function Get-VhdxLayout, Get-VhdxStaleEntry, Repair-VhdxBlockTable, Get-VhdxBlockTableFault
+Export-ModuleMember -Function Get-VhdxLayout, Get-VhdxStaleEntry, Get-VhdxFreedRange, Repair-VhdxBlockTable, Get-VhdxBlockTableFault

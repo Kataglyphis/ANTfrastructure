@@ -23,10 +23,71 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A licence list can name the version an older image holds
+
+- A row in a repository's `components.json` may give `shipped_sources`, the address of each version that today's images
+  hold and the catalogue no longer does. The reader refused such a package, or listed the recipe's version without a word
+  where the repository read `versions.env`. OxidANT listed ONNX Runtime 1.32.0 and shipped 1.31.1.
+- The addresses of Eigen in ONNX Runtime and of UniLib in GenAI, both under MPL-2.0, moved from the notice into `sources`,
+  so they follow the version too. A test keeps every address with a commit out of the notices.
+
 ## 2026-12-29 — A script keeps our ONNX Runtime mirrors at the pins
 
 - `docs/scripts/sync_ort_mirrors.py` says whether the three mirrors hold what `source-pins.txt` pins, and `--write` adds a
   missing tag or moves `main` forward, never by force (CON280). They had missed `v1.32.0` and GenAI `v0.20.0`.
+
+## 2026-12-29 — The fleet update's test sees a directory with '..' without Ansible too
+
+- `test-fleet-update.sh` proved the normalized working directory only where `ansible-playbook` is installed, so the
+  recorded mutation survived on every other host and in the CI image. A check of the expression itself now runs everywhere.
+
+## 2026-12-29 — The nightly wslc pass removes an image pulled by digest
+
+- Such an image has a repository and no tag. The pass asked for `repository:<none>`, wslc answered `invalid reference
+  format`, and the pass failed on each night with too little free space. It now removes the image by its ID, and keeps
+  one that a container names by digest. A host takes the fix when `Install-WslcMaintenance.ps1` runs again.
+
+## 2026-12-29 — A run in the CI image no longer waits 3 s for rootless nerdctl
+
+- `run-in-ci-image.sh` hides the session bus from rootless nerdctl. At every removal nerdctl waited 3 s for health check
+  timers it had never made, and a run stopped in that time left its container in state `Created`
+  ([docs](docs/rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl)). Measured on nerdctl 2.4.4: 6.0 s became
+  2.6 s for a container that does nothing. nerdctl still logs two warnings, with other words.
+
+## 2026-12-29 — A run in the CI image brings back neither build caches nor an older git index
+
+- `run-in-ci-image.sh` leaves a directory with a valid `CACHEDIR.TAG` out of its copy, in both directions, and names it on
+  stderr ([docs](docs/rootless-container-runs.md#what-the-copy-leaves-out)). A cargo target directory of 18 GB had come
+  back and nearly filled a drive. A virtual environment and a directory with tracked files still travel. `--volume` keeps
+  a cache between runs.
+- A file under `.git` that the host changed during the run stays the host's, and lock files stay where they are. Until now
+  the run's older index undid a commit made meanwhile.
+
+## 2026-12-29 — An edit to one script no longer rebuilds every image after the toolchain
+
+- `linux/scripts/context_closure.py` writes one ignore file per chain Dockerfile. A mounted or copied folder under `linux/scripts` now holds only the files its RUNs name.
+  Measured on the 681 merges and commits of the last 30 days: 88 of them re-keyed the toolchain image without a version bump, now 37. For nvidia it is 77 to 12, for amd 76 to 9.
+  A version bump still re-keys everything, because every stage reads `versions.env`.
+- The toolchain image bakes only the scripts that later images run. BuildKit's own context matched each generated list exactly.
+- The flutter and web-lane-tools RUNs mount `01-core` once. Their three rows in `code-dupes.allow` are gone.
+- `docs/build-cache-tiers.md` § 1.4 decides each remaining directory mount and says why it stays whole. New gate: `context-closure`.
+
+## 2026-12-29 — VP8 on Windows is done (CON241)
+
+- The packet-loss lab ran on the patched Windows image: 277 to 289 of 300 frames at 2 % loss and 260 to 264 at 10 %, in 12 runs without an error. The C depayloader reaches the same range.
+  The published chain's smoke log passes the VP8 loopback and holds no `ERROR:` line. The failure page now names the cause.
+
+## 2026-12-27 — A full C: no longer damages the WSL disk unnoticed
+
+- Linux and Windows chains start only with 100 GB free on C:, and `run-in-ci-image.sh` only with 50 GB. A build had filled the
+  drive, which turned the distro read-only and stopped WSL from starting. `FORCE_LOW_DISK=1` or `-MinFreeGb` overrides it.
+- `build-cross-chain.sh` starts `Repair-WslDisk.ps1 -Watch` on Windows by itself; `CROSS_HOST_DISK_WATCH=0` turns it off.
+- `Repair-WslDisk.ps1 -Rewrite` holds the scattered free room back, tries a refused write-back again, and stops at 74 % instead
+  of 50 %. The module `WindowsFreeRoom.Common.psm1` does the holding.
+- `Repair-WslDisk.ps1 -Maintain` does everything that is due in one go: block table, `e2fsck -p` on a file system that recorded
+  errors, the room of freed blocks that `fstrim` leaves in the disk file, and the piece list.
+
+
 
 ## 2026-12-29 — Android apps with ANThology's widgets build offline, and the emulator gets ONNX Runtime
 
@@ -91,9 +152,40 @@
   path in it, so an agent can remove a stale `target`. A single checkout is no longer covered by them.
   `test-claude-deny-rules.sh` checks both sides.
 
+## 2026-12-29 — A consumer chooses the GPU ONNX Runtime by name (CON196)
+
+- Every image now ships `/opt/scripts/packaging/ort-select.sh cpu|cuda|migraphx`. It points the build and the loader at
+  that provider's ONNX Runtime, and stops with the missing file's name if the image lacks it.
+- The wrapper smoke links a program for each provider in every image. It must load the chosen ONNX Runtime alone.
+
+## 2026-12-29 — An Android app can link LiteRT from the image
+
+- `/opt/android/litert` held four command-line tools and nothing to link (CON366). It now also has `lib/libLiteRt.so` and
+  the C API's headers. The add-on's smoke test compiles and links a program against them.
+- `:latest-android` no longer carries the GStreamer, LiteRT, ONNX Runtime and OpenCV build scripts (CON365). They could
+  not start there, because the files they load first were missing, and no consumer used them.
+
+## 2026-12-29 — `/workspace` ships empty
+
+- The published image held an empty `hailort.log` in `/workspace`. The Hailo step now turns that log off, and the build fails
+  if any step leaves a file there.
+- `FT_QEMU_SYSROOT` is the only place searched when it is set. Three suites that assumed a runner now pass in the image too.
+
+## 2026-12-29 — LiteRT no longer writes past cpuinfo's L2 list (CON364)
+
+- LiteRT fetches the same faulty cpuinfo as ONNX Runtime did. `patches/litert/003-cpuinfo-l2-count.patch` lets its CMake
+  module patch that source, for the Linux libraries, the wheel and Android (record 170). The images get it with their next build.
+- Both cpuinfo patches also take the merged cpuinfo#414: two texts of `/proc/cpuinfo` end inside their buffers (CON367).
+- Ubuntu Ports has riscv64's `libgcc-s1` `16-20260322-1ubuntu1.1` now, so the arm64 chain no longer waits for it.
+
+## 2026-12-29 — A red baseline names its failure
+
+- When a mutation's own test is already red, `verify_mutations.py` prints the failed lines from the middle of the output too.
+  Before, it showed only the first and last three lines.
+
 ## 2026-12-29 — The patch register follows upstream
 
-- Merged: iree#25575 (WN25). The patch stays until a release contains the fix.
+- Merged: iree#25575 (WN25) and iree#25526 (87). Both patches stay until a release contains the fix.
 - llama.cpp for the K3 moves to build b13802, which contains llama.cpp#35658. Patch 144 is gone, and 143 is rebased onto it.
   Not yet run on a K3.
 - NVIDIA does not plan to support GCC 16 in DeepStream and suggests a fork (#174, records 91 and 162). Both workarounds stay.

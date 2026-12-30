@@ -233,9 +233,10 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   ([free-threaded wheels](docs/consumer-image-contract.md#the-free-threaded-wheels)).
 - Read the media strategy before editing `Dockerfile.media`: a change that serialises its fan-out
   costs hours per run ([parallelism](docs/build-parallelism-memory-tuning.md)).
-- Never exclude `linux/` in `.dockerignore`: every Linux Dockerfile copies from it. Exclude large
-  subdirectories instead. `linux/.dockerignore` is a separate allowlist for the `linux/` context:
-  every `COPY` source in `webserver/Dockerfile` needs a negation there.
+- Never exclude `linux/` in `.dockerignore`: Linux Dockerfiles copy from it. `linux/.dockerignore`
+  is a separate allowlist for the `linux/` context: every `COPY` source in `webserver/Dockerfile`
+  needs a negation there. `context_closure.py --write` generates the others
+  ([how](docs/build-cache-tiers.md#141-the-generated-ignore-files)).
 
 ## Windows
 

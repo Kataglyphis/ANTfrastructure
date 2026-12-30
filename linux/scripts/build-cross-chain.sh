@@ -741,6 +741,7 @@ main() {
   _chain_assert_ancestry
   _chain_disk_preflight
   _chain_start_resource_monitor
+  _chain_host_disk_watch
   _chain_run_build_loop
 
   log "Cross chain complete."

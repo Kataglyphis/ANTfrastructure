@@ -8,7 +8,7 @@ param(
     [string]$StevedoreBin = "$env:ProgramFiles\Stevedore\bin",
     [string]$CniConfDir = 'C:\Program Files\containerd\cni\conf',
     [string]$SccacheEndpoint = $env:SCCACHE_WEBDAV_ENDPOINT,
-    [int]$MinFreeGb = 40
+    [int]$MinFreeGb = 100
 )
 
 Set-StrictMode -Version Latest

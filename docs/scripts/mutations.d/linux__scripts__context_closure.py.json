@@ -1,0 +1,90 @@
+[
+ {
+  "id": "context-closure.stale-fails",
+  "target": "linux/scripts/context_closure.py",
+  "find": "    if stale:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a list that lost a file fails the image build hours later; the gate must be red before it"
+ },
+ {
+  "id": "context-closure.follows-scripts",
+  "target": "linux/scripts/context_closure.py",
+  "find": "            names.extend(self.names(seen.files[path]) for path in fresh)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a script sources others by name; without the walk only the first one enters the context"
+ },
+ {
+  "id": "context-closure.comments-name-nothing",
+  "target": "linux/scripts/context_closure.py",
+  "find": "                if not line.lstrip().startswith(\"#\"):\n",
+  "replace": "                if True:\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a script named in prose would re-key every RUN again on an unrelated edit"
+ },
+ {
+  "id": "context-closure.python-imports",
+  "target": "linux/scripts/context_closure.py",
+  "find": "                    found.update(f\"{module}.py\" for module in IMPORT.findall(line))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "an import carries no suffix, so the module would be missing from the image"
+ },
+ {
+  "id": "context-closure.cmake-project-whole",
+  "target": "linux/scripts/context_closure.py",
+  "find": "            fresh |= {path for path in seen.files if path.rsplit(\"/\", 1)[0] in projects} - reached\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "CMake gets a directory; its sources are named only inside CMakeLists.txt"
+ },
+ {
+  "id": "context-closure.descendants-counted",
+  "target": "linux/scripts/context_closure.py",
+  "find": "        for child in DOWNSTREAM:\n",
+  "replace": "        for child in ():\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "sdk, media and android run scripts the toolchain image baked; dropping them breaks those stages"
+ },
+ {
+  "id": "context-closure.baked-scripts-followed",
+  "target": "linux/scripts/context_closure.py",
+  "find": "    image = {} if name == TOOLCHAIN else baked\n",
+  "replace": "    image = {}\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "media's vulkan.sh comes from the toolchain image and loads vulkan-env.sh from the folder media mounts over it"
+ },
+ {
+  "id": "context-closure.mount-hides-baked",
+  "target": "linux/scripts/context_closure.py",
+  "find": "            del self.files[path]\n            self.baked.discard(path)\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a file media mounts itself would stay in the toolchain image and re-key every stage after it"
+ },
+ {
+  "id": "context-closure.stage-mounts-followed",
+  "target": "linux/scripts/context_closure.py",
+  "find": "                if fields.get(\"from\") in stages:\n",
+  "replace": "                if False:\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a RUN reads its scripts through a scratch stage; they would leave the context"
+ },
+ {
+  "id": "context-closure.vendor-folder-whole",
+  "target": "linux/scripts/context_closure.py",
+  "find": "source.startswith(NARROWED) and source not in tree.files",
+  "replace": "source not in tree.files",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a staged vendor zip is untracked, so a list of tracked files would drop it silently"
+ },
+ {
+  "id": "context-closure.unnamed-folder-refused",
+  "target": "linux/scripts/context_closure.py",
+  "find": "            if narrow and not files & reached:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-context-closure.sh",
+  "why": "a mount with no file left in it fails the solve at its first instruction"
+ }
+]

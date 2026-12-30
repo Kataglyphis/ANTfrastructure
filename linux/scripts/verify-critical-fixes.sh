@@ -536,8 +536,13 @@ fix11_ort_fetch_denylist() {
   # The parity run points a test child at the extracted package's own onnxruntime.dll; it builds nothing.
   _f11_verdict "$(printf '%s\n' "${w}" | grep -E -e ': (ort_lib_location|ort_dylib_path)=' \
       | grep -vE -e '^(windows/Dockerfile|linux/Dockerfile\.package):' \
+      | grep -vE -e '^linux/scripts/06-packaging/ort-select\.sh:[0-9]+: ort_(lib_location|dylib_path)=\$\{lib$' \
       | grep -vE -e '^shared/python/check_detector_parity\.py:[0-9]+: ort_dylib_path=str\(stage$' || true)" \
-    "ORT_LIB_LOCATION/ORT_DYLIB_PATH are set only by the two final images (and the parity run's child, at its package)"
+    "ORT_LIB_LOCATION/ORT_DYLIB_PATH are set only by the two final images (and ort-select.sh, and the parity run's child at its package)"
+  _f11_deny "ort-select.sh picks only the chain's own ONNX Runtime folders" \
+    '(^|[[:space:]])(lib|prefix)=' '' '' \
+    '(^|[[:space:]])(prefix=/usr/local/lib|lib="\$\{prefix\}/onnxruntime-(cpu|gpu)/lib")([[:space:]]|$)' \
+    '^linux/scripts/06-packaging/ort-select\.sh$'
 }
 
 # _f11_env_writes <corpus>: "<path>:<line>: <name>=<value>" per ort-sys variable set in any syntax; value lower-cased.
@@ -687,7 +692,7 @@ fix11_ort_gate_wiring() {
   _f11_deny "${mod} reaches a Windows Dockerfile only as per-file bind mounts (no COPY, no directory mount)" \
     "${lmod}" '' '' "--mount=type=bind,source=${F11_WIN_G2_MODULE,,}," '^windows/Dockerfile'
   _f11_deny "${hl} reaches a Linux Dockerfile only as per-file bind mounts (no COPY, no directory mount)" \
-    "${hl}" '' '' "--mount=type=bind,source=${F11_LINUX_G2_HELPER}," '^linux/Dockerfile'
+    "${hl}" '' '' "--mount=type=bind,source=${F11_LINUX_G2_HELPER}," '^linux/Dockerfile\.[a-z-]+$'
   _f11_deny "${mod} is not pulled in by WindowsSourceBuild.Common or Build-MediaCoreAll (both re-key the ONNX branch)" \
     "${lmod%.psm1}" '' '' '' '^windows/scripts/(modules/WindowsSourceBuild\.Common\.psm1|build/Build-MediaCoreAll\.ps1)$'
   _f11_verdict "$(_f11_unmounted_runs)" "every consumer RUN mounts its G2 helper"

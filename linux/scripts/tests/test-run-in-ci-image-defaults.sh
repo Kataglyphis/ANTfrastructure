@@ -80,6 +80,17 @@ t_assert_no_grep "${w}/run.args" 'KATAGLYPHIS_IN_CONTAINER=1'
 t_assert_grep "${w}/run.args" '-e KATAGLYPHIS_IN_CONTAINER=0 '
 t_assert_grep "${w}/err" '; KATAGLYPHIS_IN_CONTAINER=0$'
 
+t_case "rootless nerdctl sees no session bus, in the hand-over of a volume and in the run; root's nerdctl and docker keep the caller's"
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/caller
+hidden=unix:path=/nonexistent
+[ "$(id -u)" -ne 0 ] || hidden="${DBUS_SESSION_BUS_ADDRESS}"
+_run "${w}/repo" --user 1000:1000 --volume cache:/cache
+t_assert_eq "${hidden} ${hidden}" "$(paste -sd' ' "${w}/run.bus")" "nerdctl's two runs"
+cp "${w}/bin/nerdctl" "${w}/bin/docker"
+_run "${w}/repo" --engine "${w}/bin/docker"
+t_assert_eq "${DBUS_SESSION_BUS_ADDRESS}" "$(cat "${w}/run.bus")" "docker's run"
+unset DBUS_SESSION_BUS_ADDRESS
+
 t_case "a HOME the image does not have is created, so git's trust in the checkout is written"
 _run "${w}/repo" --env HOME=/tmp/home
 sed "s#/workspace#${w}/repo#g" "${w}/run.inner" > "${w}/inner.sh"

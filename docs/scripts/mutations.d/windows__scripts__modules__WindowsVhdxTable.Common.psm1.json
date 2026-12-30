@@ -38,5 +38,21 @@
   "replace": "if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.VhdxTable.Tests.ps1",
   "why": "a second run must not overwrite the first undo copy"
+ },
+ {
+  "id": "vhdx-table.freed-range-spares-live",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "    $freed.ExceptWith($live)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.VhdxTable.Tests.ps1",
+  "why": "giving back a place that a block with data names too loses that data"
+ },
+ {
+  "id": "vhdx-table.freed-range-spares-header",
+  "target": "windows/scripts/modules/WindowsVhdxTable.Common.psm1",
+  "find": "if ($offset * $script:Megabyte -lt $layout.MetadataEnd) { continue }",
+  "replace": "if ($offset -eq 0) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.VhdxTable.Tests.ps1",
+  "why": "the front of the file holds the block table itself"
  }
 ]

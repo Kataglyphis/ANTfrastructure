@@ -5,7 +5,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
-KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon-closure context-paths critical-fixes patch-integrity code-dupes artifact-parity \
+KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon-closure context-paths context-closure critical-fixes patch-integrity code-dupes artifact-parity \
              arg-consistency version-snapshot mirror-consistency runtime-paths env-knobs \
              dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests acl-pin stage-graph \
              pkg-names \
@@ -179,6 +179,7 @@ run_check copy-coverage "script COPY coverage"    ${PREFLIGHT_PYTHON} linux/scri
 run_check addon-closure "add-on script closure"   ${PREFLIGHT_PYTHON} linux/scripts/verify_addon_script_closure.py
 # 2b. Every COPY/mount source still exists in its build context.
 run_check context-paths "Dockerfile context paths" ${PREFLIGHT_PYTHON} linux/scripts/verify_dockerfile_context_paths.py
+run_check context-closure "generated ignore files" ${PREFLIGHT_PYTHON} linux/scripts/context_closure.py
 
 # 3. Critical-fix source integrity (incl. fix6: native-GCC system paths, bugs D/E).
 run_check critical-fixes "critical fixes"         bash linux/scripts/verify-critical-fixes.sh

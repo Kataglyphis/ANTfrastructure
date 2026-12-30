@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.ort-select-missing-refused",
+  "target": "linux/scripts/06-packaging/ort-select.sh",
+  "find": "which this image does not ship\\n\" \"$1\" \"${file}\" >&2; return 1; }",
+  "replace": "which this image does not ship\\n\" \"$1\" \"${file}\" >&2; }",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "a missing provider would silently fall back to whatever the loader finds"
+ },
+ {
+  "id": "packaging.ort-select-plugin-checked",
+  "target": "linux/scripts/06-packaging/ort-select.sh",
+  "find": "\"${provider:-${lib}/libonnxruntime.so}\"",
+  "replace": "\"${lib}/libonnxruntime.so\"",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "an image without the provider's plugin would be accepted"
+ },
+ {
+  "id": "packaging.ort-select-loader-first",
+  "target": "linux/scripts/06-packaging/ort-select.sh",
+  "find": "LD_LIBRARY_PATH=\"${lib}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}\"",
+  "replace": "LD_LIBRARY_PATH=\"${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}${lib}\"",
+  "test": "bash linux/scripts/tests/test-ort-select.sh",
+  "why": "another directory's ONNX Runtime would win over the requested one"
+ }
+]

@@ -110,5 +110,29 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "a disk check that cannot say no lets an upload hold the disk the next build needs"
+ },
+ {
+  "id": "lib.chain-preflight-host-floor",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "\"this build\" || err",
+  "replace": "\"this build\" || warn",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a chain must not start on a Windows drive it will fill"
+ },
+ {
+  "id": "lib.chain-check-host-floor",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "\"a build beside other work\" || return 3",
+  "replace": "\"a build beside other work\" || :",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "an overlapping build fills the Windows drive twice as fast"
+ },
+ {
+  "id": "lib.chain-host-watch-said",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "    warn \"the watch over",
+  "replace": "    : \"the watch over",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a watch that never started must not pass for one"
  }
 ]

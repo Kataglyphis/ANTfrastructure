@@ -130,6 +130,21 @@ The LiteRT prefix libraries are stripped before `verify_installation`, which is 
 checking the shipped bytes. The call currently ends in `|| true`, so a strip failure is hidden. Keep the
 policy local; the owner must make failure fatal and verify the stripped libraries before narrowing it.
 
+<a id="170"></a>
+### 170. LiteRT's cpuinfo has the L2 fault too
+
+`tflite/tools/cmake/modules/cpuinfo.cmake` fetches cpuinfo `783a616b`, whose two walks over the cores disagree as
+[record 141](upstream-patches-onnxruntime.md#141-cpuinfo-an-l2-cache-that-only-sysfs-knows) tells.
+`linux/scripts/patches/litert/003-cpuinfo-l2-count.patch` gives that module a patch step and brings the same change to
+the source. `build-litert.sh` applies it for the libraries and the wheel, `litert/android/build-android.sh` for Android.
+
+- `UPDATE_DISCONNECTED` keeps a second configure from applying the change again; the commit is fixed anyway.
+- `find_program(... patch REQUIRED)` stops the configure where the tool is missing.
+
+`test-litert-cpuinfo-l2-count.sh` configures the pinned module without and with the patch, and holds the change
+identical to ONNX Runtime's. The real module fetched and patched the real source in `:latest`, as a clone and as an
+archive. Not checked: an app with LiteRT on the emulator.
+
 ## HailoRT and TAPPAS
 
 Hailo takes reports on its community forum; GitHub issues are off for HailoRT. TAPPAS has its own upstream.

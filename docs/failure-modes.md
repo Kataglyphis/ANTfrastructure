@@ -30,6 +30,10 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#forgej
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#rootless-container-cannot-write-a-bind-mount-permission-denied).
 
+## nerdctl logs `failed to stop unit <id>.timer` and `force cleanup timed out for container`
+
+See [Local runs under a rootless engine](rootless-container-runs.md#the-session-bus-is-hidden-from-nerdctl).
+
 ## OpenCV CUDA configure: `CUDA_CUDA_LIBRARY (ADVANCED)` linked by `opencv_cudacodec` is NOTFOUND
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#opencv-cuda-configure-cuda_cuda_library-advanced-linked-by-opencv_cudacodec-is-notfound).

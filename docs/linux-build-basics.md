@@ -190,7 +190,7 @@ subuids fails the extraction (Flutter's `gradle-wrapper.tgz` carries uid 397546:
 ownership to uid 397546, gid 5000: Invalid argument`), so `TAR_OPTIONS=--no-same-owner` goes with
 the user. CI and wslc need neither. `Invoke-InLinuxContainerBuild` passes both.
 `run-in-ci-image.sh` does so only for a root image, and otherwise runs the image's user on a copy
-([how](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
+([how](rootless-container-runs.md#the-run-works-on-a-copy)).
 
 ## Optional Ubuntu Apt Mirror Workaround
 
