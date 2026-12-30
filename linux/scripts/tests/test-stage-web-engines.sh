@@ -14,7 +14,10 @@ fixture() {
   t="${w}/$1"
   local lib="${t}/lib" build name
   mkdir -p "${lib}"/opencv-web/{simd,threads} "${lib}"/litert-web/{core/{dist,wasm},wasm-utils/dist}
+  mkdir "${lib}/opencv-web/licenses"
   printf 'Apache-2.0' > "${lib}/opencv-web/LICENSE"
+  printf 'zlib' > "${lib}/opencv-web/licenses/zlib-LICENSE"
+  printf '5.1.0\n' > "${lib}/opencv-web/VERSION"
   for build in simd threads; do
     printf 'cv %s' "${build}" > "${lib}/opencv-web/${build}/opencv.js"
     printf '\0asm\1\0\0\0%s' "${build}" > "${lib}/opencv-web/${build}/opencv_js.wasm"
@@ -41,9 +44,12 @@ t_case "both engines land under a path named by their bytes, each file with its 
 fixture whole
 stage
 t_assert_eq 0 "$?" "$(cat "${t}/log")"
-t_assert_eq "1 opencv None simd threads" "$(mf opencv "m['schema_version'], m['engine'], m['version'], *(b['build'] for b in m['builds'])")"
+t_assert_eq "1 opencv 5.1.0 simd threads" "$(mf opencv "m['schema_version'], m['engine'], m['version'], *(b['build'] for b in m['builds'])")"
 t_assert_eq "1 litert 2.6.0 core" "$(mf litert "m['schema_version'], m['engine'], m['version'], *(b['build'] for b in m['builds'])")"
-t_assert_eq "LICENSE opencv.js opencv_js.wasm" "$(mf opencv "' '.join(f['file'] for f in m['builds'][0]['files'])")"
+for i in 0 1; do
+  t_assert_eq "LICENSE:license opencv.js:runtime opencv_js.wasm:runtime zlib-LICENSE:license" \
+    "$(mf opencv "' '.join(f['file'] + ':' + f['role'] for f in m['builds'][${i}]['files'])")" "each build carries every licence text"
+done
 t_assert_eq "10 core.js wasm-utils.js" "$(mf litert "len(m['builds'][0]['files']), *(f['file'] for f in m['builds'][0]['files'] if 'wasm_' not in f['file'])")"
 t_assert_eq "ok ok ok" "$("${PY}" -I - "${t}/out" <<'PY'
 import hashlib
@@ -99,6 +105,9 @@ t_case "a missing file, a module that is no WebAssembly and a second staging are
 fixture gone
 mv "${t}/lib/opencv-web/threads/opencv_js.wasm" "${t}/elsewhere"
 refuses opencv "opencv_js.wasm is not a regular file"
+fixture unlicensed
+mv "${t}/lib/opencv-web/licenses/zlib-LICENSE" "${t}/elsewhere"
+refuses opencv "licenses holds no text"
 fixture page
 printf '<!doctype html>' > "${t}/lib/opencv-web/simd/opencv_js.wasm"
 refuses opencv "is not a WebAssembly v1 module"

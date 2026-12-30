@@ -46,11 +46,15 @@ def patched(path: Path, change: tuple[bytes, bytes]) -> bytes:
 
 
 def opencv(source: Path) -> tuple[str | None, dict[str, Files]]:
-    """Both builds; the running library names its version itself."""
+    """Both builds, each with the licence texts of what is linked in."""
     root = source / "opencv-web"
-    licence = read(root / "LICENSE")
-    return None, {build: {"opencv.js": read(root / build / "opencv.js"), "opencv_js.wasm": read(root / build / "opencv_js.wasm"), "LICENSE": licence}
-                  for build in ("simd", "threads")}
+    notices = {path.name: read(path) for path in sorted((root / "licenses").iterdir())}
+    if not notices:
+        raise StageError(f"{root}/licenses holds no text")
+    return read(root / "VERSION").decode().strip(), {
+        build: {"opencv.js": read(root / build / "opencv.js"), "opencv_js.wasm": read(root / build / "opencv_js.wasm"),
+                "LICENSE": read(root / "LICENSE"), **notices}
+        for build in ("simd", "threads")}
 
 
 def litert(source: Path) -> tuple[str | None, dict[str, Files]]:
@@ -67,7 +71,8 @@ ENGINES = {"opencv": opencv, "litert": litert}
 
 
 def describe(engine: str, build: str, files: Files) -> dict[str, Any]:
-    entries = [{"file": name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for name, data in sorted(files.items())]
+    # The role is how an app's licence inventory finds the texts, as in stage-ort-web.py's manifest.
+    entries = [{"file": name, "role": "runtime" if name.endswith((".js", ".wasm")) else "license", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)} for name, data in sorted(files.items())]
     listing = "".join([f"{build}\n", *(f"{e['sha256']}  {e['file']}\n" for e in entries)])
     digest = hashlib.sha256(listing.encode()).hexdigest()[:HASH_LENGTH]
     return {"build": build, "path": f"{engine}/{digest}/", "files": entries}

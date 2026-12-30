@@ -7,7 +7,7 @@ WEB="${TESTS_DIR}/../03-media/build/opencv-web"
 SUBJECT="${WEB}/build-opencv-web.sh"
 CHECK="${WEB}/opencv-web-check.js"
 MEDIA="${TESTS_DIR}/../../Dockerfile.media"
-t_source_functions "${SUBJECT}" opencv_web_fetch opencv_web_clear_native_env opencv_web_env opencv_web_build main || exit 1
+t_source_functions "${SUBJECT}" opencv_web_fetch opencv_web_clear_native_env opencv_web_env opencv_web_build opencv_web_notices main || exit 1
 WORK="$(mktemp -d)" || exit 1
 trap 'rm -rf "${WORK}"' EXIT
 export CALLS="${WORK}/calls"
@@ -24,7 +24,15 @@ compiler_cache_launcher_env() { :; }
 compiler_cache_launcher() { _breaks launcher && return 1; printf '/cache/launcher'; }
 python3() { printf 'configure %s | CC=%s LDFLAGS=%s SYSROOT=%s wrapper=%s launcher=%s\n' "${*:2}" "${CC-}" "${LDFLAGS-}" "${CMAKE_SYSROOT-}" "$(printenv EM_COMPILER_WRAPPER)" "$(printenv CMAKE_CXX_COMPILER_LAUNCHER)" >> "${CALLS}"; mkdir -p "$2/bin"; }
 media_jobs() { printf 3; }
-cmake() { printf 'build %s\n' "$*" >> "${CALLS}"; printf js > "$2/bin/opencv.js"; printf wasm > "$2/bin/opencv_js.wasm"; if _breaks "build ${2##*/}"; then return 7; fi; }
+cmake() {
+  if [ "$1" = --install ]; then
+    printf 'notices %s\n' "$*" >> "${CALLS}"; mkdir -p "$6/share/licenses/opencv5"
+    if ! _breaks "no notice"; then printf 'zlib' > "$6/share/licenses/opencv5/zlib-LICENSE"; fi
+    if _breaks notices; then return 1; fi
+    return 0
+  fi
+  printf 'build %s\n' "$*" >> "${CALLS}"; printf js > "$2/bin/opencv.js"; printf wasm > "$2/bin/opencv_js.wasm"; if _breaks "build ${2##*/}"; then return 7; fi
+}
 node() { printf 'check %s\n' "${2##*/}" >> "${CALLS}"; if _breaks "check ${2##*/}"; then return 1; fi; }
 retry() { shift 3; "$@"; }
 info() { echo "$1"; }
@@ -47,9 +55,15 @@ _run > "${WORK}/log"; t_assert_eq 0 "$?" "$(cat "${WORK}/log")"
 t_assert_eq "2" "$(grep -c -e '^configure .*--build_wasm --simd .*--disable_single_file' "${CALLS}")"
 t_assert_eq "threads" "$(sed -n 's|^configure .*/\([a-z]*\) --build_wasm --simd --threads .*|\1|p' "${CALLS}")"
 t_assert_eq "simd threads" "$(sed -n 's/^check //p' "${CALLS}" | xargs)" "each build is run before it ships"
-t_assert_eq "LICENSE simd/opencv.js simd/opencv_js.wasm threads/opencv.js threads/opencv_js.wasm" \
+t_assert_eq "LICENSE VERSION licenses/zlib-LICENSE simd/opencv.js simd/opencv_js.wasm threads/opencv.js threads/opencv_js.wasm" \
   "$(cd "${OUT}" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs)"
 t_assert_fails test -e "${OUT}.work"
+
+t_case "the version and the texts of the libraries inside ship beside the builds"
+t_assert_eq "5.1.0 zlib" "$(cat "${OUT}/VERSION") $(cat "${OUT}/licenses/zlib-LICENSE")"
+t_assert_grep "${CALLS}" '^notices --install .*/simd --component licenses --prefix '
+_refuses "ERROR OpenCV's licence texts could not be installed" _run BROKEN=notices
+_refuses "ERROR OpenCV's licence texts could not be installed" _run "BROKEN=no notice"
 
 t_case "Emscripten comes at ONNX Runtime Web's pin, and OpenCV at its own"
 t_assert_eq "clone cv 5.1.0,clone em emsdk-pin,emsdk emsdk," "$(grep -e '^clone' -e '^emsdk' "${CALLS}" | tr '\n' ',')"

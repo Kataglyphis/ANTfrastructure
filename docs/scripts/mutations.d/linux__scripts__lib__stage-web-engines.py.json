@@ -46,5 +46,29 @@
   "replace": "[\"\", *(",
   "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
   "why": "two builds with the same bytes would share one directory"
+ },
+ {
+  "id": "docs-site.web-engine-stage-notices",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": ", **notices}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "an app serves the staged files, so the texts of the linked libraries must be among them"
+ },
+ {
+  "id": "docs-site.web-engine-stage-no-notice",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "    if not notices:\n",
+  "replace": "    if notices is None:\n",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "an image without the texts would stage an engine no app may serve"
+ },
+ {
+  "id": "docs-site.web-engine-stage-role",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "\"runtime\" if name.endswith((\".js\", \".wasm\")) else \"license\"",
+  "replace": "\"runtime\"",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "an app's licence inventory finds the texts by their role alone"
  }
 ]

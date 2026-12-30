@@ -29,6 +29,7 @@
   through WebNN ([docs](docs/web-ai-runtimes.md#choosing-an-engine-in-an-app)). `stage-web-engines.py` puts the image's
   files into a site.
 - `web-engines-check.js` runs each engine in headless Chrome on a model with a known answer.
+- `opencv-web` carries its version and the licence texts of the libraries inside OpenCV.js.
 
 ## 2026-12-30 — OpenCV for the browser, with its neural network module
 

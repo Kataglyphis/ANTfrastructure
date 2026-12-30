@@ -138,6 +138,9 @@ const output = net.forward();
 `build-opencv-web.sh` builds both with the Emscripten that ONNX Runtime Web is pinned to. It then runs each build in Node: a
 colour conversion and a small ONNX model with a known answer. A wrong answer fails the image build.
 
+`opencv-web/licenses` holds the texts of the libraries linked in, by OpenCV's own list, and `opencv-web/VERSION` the version.
+The staging script puts every text beside each build.
+
 ## How the files get there
 
 `install-litert-web.sh` fetches each npm package at its pin in `versions.env` and compares it with the registry's sha512.

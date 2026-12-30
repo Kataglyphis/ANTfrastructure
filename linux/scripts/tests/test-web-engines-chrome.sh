@@ -28,7 +28,9 @@ module.exports = (async () => {
 })();
 JS
   done
-  printf 'stand-in' > "$1/LICENSE"
+  mkdir -p "$1/licenses"
+  printf 'stand-in' | tee "$1/LICENSE" > "$1/licenses/zlib-LICENSE"
+  printf '5.1.0' > "$1/VERSION"
 }
 
 mkdir -p "${w}/lib"

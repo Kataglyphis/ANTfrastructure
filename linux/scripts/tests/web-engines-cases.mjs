@@ -26,7 +26,7 @@ function site() {
     return { build: name, path, files: Object.entries(entries).map(([file, text]) => { files[path + file] = text; return { file, sha256: sha(text), size: text.length }; }) };
   };
   const manifests = {
-    opencv: { schema_version: 1, engine: 'opencv', version: null, builds: ['simd', 'threads'].map((b, i) => build('opencv', b, i + 1, { 'opencv.js': OPENCV, 'opencv_js.wasm': b })) },
+    opencv: { schema_version: 1, engine: 'opencv', version: '5.1.0', builds: ['simd', 'threads'].map((b, i) => build('opencv', b, i + 1, { 'opencv.js': OPENCV, 'opencv_js.wasm': b })) },
     litert: { schema_version: 1, engine: 'litert', version: '2.6.0', builds: [build('litert', 'core', 3, { 'core.js': 'core', 'wasm-utils.js': 'utils',
       ...Object.fromEntries(LITERT.flatMap((n) => [[`${n}.js`, GLUE], [`${n}.wasm`, n]])) })] },
   };
