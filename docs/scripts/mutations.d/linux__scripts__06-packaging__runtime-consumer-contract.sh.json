@@ -442,8 +442,8 @@
  {
   "id": "runtime-gates.consumer-tools-vulkan-dev-dispatched",
   "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
-  "find": "        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|vulkan-dev|googletest|",
-  "replace": "        auditwheel|woff2|rust-codegen|wasm-bindgen|slangc|googletest|",
+  "find": "        auditwheel|woff2|rust-codegen|wasm-bindgen|emscripten|slangc|vulkan-dev|googletest|",
+  "replace": "        auditwheel|woff2|rust-codegen|wasm-bindgen|emscripten|slangc|googletest|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route is a silently dropped consumer promise"
  },
@@ -566,5 +566,29 @@
   "replace": "\"$(_yn true)\"",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a probe that never runs make calls an image with TARGET_ARCH=amd64 good"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-emscripten-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "rust-codegen|wasm-bindgen|emscripten|slangc|",
+  "replace": "rust-codegen|wasm-bindgen|slangc|",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the dispatcher does not route ships an image whose emcc nobody ran"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-emscripten-pinned",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    emscripten)   printf '%s run=yes' \"$(_rt_versions_env_pin ORT_EMSDK_VERSION)\" ;;",
+  "replace": "    emscripten)   printf '%s run=no' \"$(_rt_versions_env_pin ORT_EMSDK_VERSION)\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an emcc that compiles nothing must not pass"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-emscripten-version-line",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "\\([0-9][0-9.]*\\)[- ].*",
+  "replace": "\\([0-9][0-9.]*\\) .*",
+  "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+  "why": "the released emcc prints 4.0.23-git, so the row would read no version and fail a good image"
  }
 ]

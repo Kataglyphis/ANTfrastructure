@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # AI runtimes for the browser in the Linux image
 
 `:latest` ships the browser runtimes as plain files, the same on every arch. Copy a folder into your site; do not load it
-from a CDN.
+from a CDN. To compile your own C++ for the browser, use the [Emscripten](#emscripten) beside them.
 
 | Folder under `/usr/local/lib` | Package | Runs |
 |---|---|---|
@@ -89,6 +89,34 @@ const output = net.forward();
 
 `build-opencv-web.sh` builds both with the Emscripten that ONNX Runtime Web is pinned to. It then runs each build in Node: a
 colour conversion and a small ONNX model with a known answer. A wrong answer fails the image build.
+
+## Emscripten
+
+`:latest` ships Emscripten on every arch, so your own C and C++ builds for the browser need no download. It is the release
+ONNX Runtime Web is built with. `emcc`, `em++`, `emcmake` and the rest are on `PATH`:
+
+```bash
+em++ -O3 -msimd128 -pthread app.cpp -o app.mjs
+emcmake cmake -S . -B build && cmake --build build
+```
+
+`EMSCRIPTEN_ROOT` names the folder with the scripts and the CMake toolchain file. Node is the image's own.
+
+Emscripten builds some library variants on first use and keeps them in its cache. The cache belongs to the image user, so a
+container under another uid needs `EM_CACHE` set to a folder it can write.
+
+| Arch | Clang and Binaryen | Scripts and libraries |
+|---|---|---|
+| amd64, arm64 | upstream's archive | the same archive |
+| riscv64 | built from source, at the release's own commits | upstream's x64 archive |
+
+Upstream publishes no riscv64 archive, so `emscripten-source.sh` cross-builds the two in the android stage. The image's
+own LLVM cannot stand in: Emscripten 4.0.23 does not compile its C library with LLVM 23. Binaryen takes one upstream fix,
+without which GCC 16 cannot link it. `install-emscripten.sh` then puts
+the tree together and refuses a program built for another machine. On arm64 and riscv64 `--closure 1` runs the Java
+Closure Compiler, since its native build is x64 only.
+
+The image check compiles a small program as the image user, with SIMD and exceptions, and runs it in Node.
 
 ## How the files get there
 

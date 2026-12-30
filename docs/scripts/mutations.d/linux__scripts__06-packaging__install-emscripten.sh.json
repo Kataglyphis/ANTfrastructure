@@ -1,0 +1,74 @@
+[
+  {
+    "id": "packaging.emscripten-version-is-the-pin",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "  [ \"${got%-git}\" = \"${ORT_EMSDK_VERSION}\" ] || emi_die",
+    "replace": "  true || emi_die",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "an archive of another release links objects ONNX Runtime Web was not built with"
+  },
+  {
+    "id": "packaging.emscripten-foreign-programs-refused",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "sys.exit(bool(bad))",
+    "replace": "sys.exit(0)",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "an arm64 image with x64 programs passes every file check and compiles nothing"
+  },
+  {
+    "id": "packaging.emscripten-foreign-node-module-dropped",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "            os.remove(path)\n",
+    "replace": "            pass\n",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "Closure's x64 build on arm64 fails instead of falling back to Java"
+  },
+  {
+    "id": "packaging.emscripten-source-stamp-checked",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "  [ \"${got}\" = \"${want}\" ] || emi_die \"${stamp} says",
+    "replace": "  true || emi_die \"${stamp} says",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "a source build of another release does not match the scripts beside it"
+  },
+  {
+    "id": "packaging.emscripten-source-required",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "  [ -f \"${stamp}\" ] || emi_die",
+    "replace": "  [ -f \"${stamp}\" ] || return 0; true || emi_die",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "a riscv64 image without the source build must stop, not ship without a compiler"
+  },
+  {
+    "id": "packaging.emscripten-tools-present",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "    [ -s \"${EMI_PREFIX}/bin/${tool}\" ] || emi_die",
+    "replace": "    true || emi_die",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "a tree without wasm-opt links nothing at -O2"
+  },
+  {
+    "id": "packaging.emscripten-test-suite-left-out",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": " --exclude='install/emscripten/test'",
+    "replace": "",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "upstream's own tests are dead weight in the image"
+  },
+  {
+    "id": "packaging.emscripten-config-written",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "  emi_write_config\n",
+    "replace": "  :\n",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "without the file emcc looks for a system clang and asks for a config"
+  },
+  {
+    "id": "packaging.emscripten-release-tag-says-git",
+    "target": "linux/scripts/06-packaging/install-emscripten.sh",
+    "find": "\"${got%-git}\"",
+    "replace": "\"${got}\"",
+    "test": "bash linux/scripts/tests/test-install-emscripten.sh",
+    "why": "upstream release 4.0.23 calls itself 4.0.23-git, so the package stage would refuse the right archive"
+  }
+]

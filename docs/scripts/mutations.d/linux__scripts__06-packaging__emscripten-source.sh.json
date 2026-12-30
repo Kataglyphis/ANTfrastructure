@@ -1,0 +1,50 @@
+[
+  {
+    "id": "packaging.emscripten-source-commit-checked",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": "  [ \"${got}\" = \"$2\" ] || { sls_err \"$1 gave",
+    "replace": "  true || { sls_err \"$1 gave",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "only the commits the Emscripten release names may be built"
+  },
+  {
+    "id": "packaging.emscripten-source-clang-machine-checked",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": "  sls_assert_target \"${out}/bin/clang\" \"${TARGET_ARCH}\"\n",
+    "replace": "  true\n",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "a host Clang in the riscv64 tree fails only in the finished image"
+  },
+  {
+    "id": "packaging.emscripten-source-binaryen-patched",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": "  bash \"${SLS_CORE_DIR:?}/apply-patch.sh\" \"${EMS_PATCHES}/001-gcc16-directory-iterator-stub.patch\" \"${src}\" || return 1\n",
+    "replace": "",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "GCC 16 cannot link the pinned Binaryen without it"
+  },
+  {
+    "id": "packaging.emscripten-source-archive-arches-skip",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": "  ems_archive_key \"${arch}\" >/dev/null || {",
+    "replace": "  false || {",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "amd64 and arm64 would compile Clang for half an hour and throw it away"
+  },
+  {
+    "id": "packaging.emscripten-source-pins-required",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": "  [ -n \"${ORT_EMSDK_LLVM_COMMIT:-}\" ] && [ -n \"${ORT_EMSDK_BINARYEN_COMMIT:-}\" ] \\\n",
+    "replace": "  true \\\n",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "an empty pin fetches whatever the default branch holds"
+  },
+  {
+    "id": "packaging.emscripten-source-host-table-generators",
+    "target": "linux/scripts/06-packaging/emscripten-source.sh",
+    "find": " \"-DLLVM_NATIVE_TOOL_DIR=${work}/llvm-host/bin\"",
+    "replace": "",
+    "test": "bash linux/scripts/tests/test-emscripten-source.sh",
+    "why": "a cross build cannot run the riscv64 table generators it would build"
+  }
+]
