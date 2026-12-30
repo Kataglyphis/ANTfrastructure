@@ -67,7 +67,9 @@ t_case "the consumer Ruff gate passes first-party shell scripts to embedded Pyth
 _pyroot="$(_consumer)"
 printf 'print("ok")\n' > "${_pyroot}/app.py"
 git -C "${_pyroot}" add app.py >/dev/null 2>&1
-_pystub="$(mktemp -d "${_work}/pystub.XXXXXX")"
+_pystub="$(mktemp -d "${_work}/pystub.XXXXXX")/linux/scripts"
+mkdir -p "${_pystub}"
+cp "${SCRIPTS}/verify_python_exec_flag.py" "${SCRIPTS}/verify_blob_eol.py" "${_pystub}/"
 cat > "${_pystub}/lint-python.sh" <<'SHELL_GATE'
 printf '%s\n' "$@" > "${LINT_SCOPE_RECORD}"
 SHELL_GATE

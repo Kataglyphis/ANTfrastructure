@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-30 — A Python file's wrong executable flag fails on every host
+
+- The lint gates compare a tracked Python file's `#!` line with its executable flag in git's index
+  ([docs](docs/gate-operations.md#proving-a-gate-can-go-red)). Ruff's EXE001 and EXE002 pass under WSL and on Windows, so
+  only the strict lane on GitHub had named such a file.
+- Five files in three consumers fail the new check: DocumANTation with its next lint run, AssetANT and jotrockenmitlocken with
+  their next hub pin (CON386).
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The

@@ -418,20 +418,19 @@ subjects are built with `printf`, not written as literal lines: a real
 `tests/test-python-lint-gate.sh` covers the lint tiers. The shared **gate tier**
 (`ruff check --select E9,F63,F7,F82,B012,B023`) rejects an undefined name, syntax
 error, silenced exception or late-bound closure. The default hub preflight sweep also rejects
-`F401`, `F841`, `RUF059`, `FURB167`, `ISC004`, `UP032` and `B009` in Python files and extracted shell heredocs;
-the regex rule rejects abbreviated `re.M`, `re.S` and `re.I` flags after the 27
-existing uses were spelled out. The string rule requires parentheses around the
-eight intentional adjacent literals in collections. Thirty string `.format()` calls
-were converted to f-strings before `UP032` became fatal. Three constant-name
-`getattr` calls now use direct attributes, and `B009` rejects regressions; dynamic
-attribute names are unaffected. Explicit
+`F401`, `F841`, `RUF059`, `FURB167`, `ISC004`, `UP032` and `B009` in Python files and extracted shell heredocs.
+The regex rule rejects abbreviated `re.M`, `re.S` and `re.I` flags. The string rule requires
+parentheses around adjacent literals in collections. `B009` leaves dynamic attribute names alone. Explicit
 targets and named roots retain their advisory adoption tier. A fixture adds an F541 finding
 outside the focused selectors and proves the default full ruleset fails. The unused-assignment
 fixture asserts the focused hub unused-binding verdict, so the default sweep cannot hide a
-missing F841 selector. Linux CI also
-enforces EXE001, which requires a Python shebang file to have its executable bit set. The
-fixture writes `RUFF_VERSION`
-from `01-core/tool-pins.env` into its own `tool-pins.env`, so when no ruff is on
+missing F841 selector.
+
+Ruff's EXE001 and EXE002 want a `#!` line exactly on executable files, but they pass on Windows and
+under WSL. So `verify_python_exec_flag.py` compares both in git's index: over the hub sweep's directories,
+under `--root` and in a consumer's `ruff` gate. It does not grade the hub's Python outside those directories.
+
+The fixture writes `RUFF_VERSION` from `01-core/tool-pins.env` into its own `tool-pins.env`, so when no ruff is on
 PATH it bootstraps the same pinned `uvx ruff@<pin>` the repo does (a ruff already
 on PATH is preferred by the gate and the fixture alike).
 
