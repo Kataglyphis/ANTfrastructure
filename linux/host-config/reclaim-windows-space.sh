@@ -2,9 +2,10 @@
 # Sourced by reclaim-build-space.sh: below the Windows drive's floor, frees what an unelevated user may, from WSL: docs/automatic-reclaim.md#on-windows
 
 WINDOWS=0
-WINDOWS_DRIVE=/mnt/c
+# The chain's disk guard reads the same two knobs, so both judge one drive by one floor.
+WINDOWS_DRIVE="${CROSS_HOST_DRIVE:-/mnt/c}"
 WINDOWS_PROFILE=""
-WINDOWS_MIN_FREE_GB=100
+WINDOWS_MIN_FREE_GB="${CROSS_HOST_MIN_FREE_GB:-100}"
 WINDOWS_BUILD_ROOTS=()
 WINDOWS_BUILD_LEAVES=()
 WINDOWS_SCRATCH_ROOTS=()

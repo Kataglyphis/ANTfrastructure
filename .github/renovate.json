@@ -5,6 +5,10 @@
     "Renovate resolves `github>Kataglyphis/ANTfrastructure` from the DEFAULT BRANCH even for this repository, so a default.json change is not exercised by the PR that makes it; it takes effect after merge."
   ],
   "extends": ["github>Kataglyphis/ANTfrastructure"],
+  "pip-compile": {
+    "description": "linux/ansible/requirements.lock: its second line names the uv command that Renovate runs again when a pin in requirements*.txt moves.",
+    "managerFilePatterns": ["/^linux/ansible/requirements\\.lock$/"]
+  },
   "packageRules": [
     {
       "description": "The dartdoc guide renderer's markdown-it-py is baked into the family image, and docs builds run offline against it (check-python-runtime.sh DARTDOC-PARSER). A bump without an image rebuild breaks every guide-rendering docs site (OxidANT, 2026-12-04 #527), so it waits for approval and lands with the rebuild.",
@@ -103,6 +107,12 @@
       "matchFileNames": ["linux/ansible/requirements.txt", "linux/ansible/requirements-lint.txt"],
       "groupName": "fleet ansible",
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "pip-compile reads the same two files and moves their lock with them; pip_requirements would move the pins alone.",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["linux/ansible/requirements.txt", "linux/ansible/requirements-lint.txt"],
+      "enabled": false
     }
   ],
   "customManagers": [

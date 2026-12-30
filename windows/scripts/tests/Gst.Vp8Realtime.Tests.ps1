@@ -2,7 +2,7 @@
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 
-# The VP8 gates over a fake gst-launch (BACKLOG CON241); a real webrtcsink session and libvpx's output are not covered.
+# The VP8 gates over a fake gst-launch (docs/windows-media-failures.md); a real webrtcsink session and libvpx's output are not covered.
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsGstPlugins.Common.psm1') -Force -DisableNameChecking
 

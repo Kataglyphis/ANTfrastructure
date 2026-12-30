@@ -1,0 +1,18 @@
+[
+ {
+  "id": "fleet-update.ansible-promise-fails",
+  "target": "linux/scripts/tests/ansible_prerequisite.py",
+  "find": "    if shutil.which(PLAYBOOK) is None:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Where ANSIBLE_PLAYBOOK promises Ansible, a missing one fails the suite."
+ },
+ {
+  "id": "fleet-update.ansible-skip-is-loud",
+  "target": "linux/scripts/tests/ansible_prerequisite.py",
+  "find": "        print(f\"  SKIP [",
+  "replace": "        str(f\"  SKIP [",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A host without Ansible says which cases it did not run."
+ }
+]

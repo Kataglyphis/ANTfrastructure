@@ -92,7 +92,7 @@ Describe 'Free-BuildDiskSpace.ps1: one command for every part of a Windows host'
         Invoke-InTestDir {
             param($d)
             New-PartsCheckout $d
-            $run = Invoke-PartsRun $d -FreeGb 39.9
+            $run = Invoke-PartsRun $d -FreeGb 99.9
             Assert-Equal 2 $run.Code
             Assert-Match 'still below the floor' $run.Text
         }

@@ -318,17 +318,17 @@ t_assert_grep "${DF}" 'chown -R .*RUNTIME_UID.* /opt/flutter'
 t_assert_grep "${DF}" 'mkdir -p /opt/flutter/packages/flutter_tools/.dart_tool'
 
 BUILDER="${FLUTTER_DIR}/build-riscv64-engine.sh"
-CORE_MOUNTS="common.sh compiler-cache-utils.sh compiler-cache.sh cross-active-fallback.sh load-versions-env.sh platform.sh sccache-launcher.sh sccache-server-address.sh sccache-s3-level.sh versions.env"
-CORE_FILES="${CORE_MOUNTS} downloads.sh"
-t_case "the riscv64 engine RUN binds its scripts, their lock and each core file they source, both compiler caches, and the builder asks the resolver (mutation)"
+CORE_FILES="downloads.sh common.sh compiler-cache-utils.sh compiler-cache.sh cross-active-fallback.sh load-versions-env.sh platform.sh sccache-launcher.sh sccache-server-address.sh sccache-s3-level.sh versions.env"
+CONTEXT="$(<"${DF}.dockerignore")"
+t_case "the riscv64 engine RUN binds both script folders, its context holds the lock and each core file they source, both compiler caches, and the builder asks the resolver (mutation)"
 for engine_file in riscv64-engine-lib.sh riscv64-engine.lock build-riscv64-engine.sh smoke-riscv64-flutter.sh; do
-  t_assert_eq 1 "$(grep -c -F -e "source=linux/scripts/05-frameworks/flutter/${engine_file},target=/opt/scripts/frameworks/flutter/${engine_file},ro" "${DF}")" "${engine_file} is bound beside the others"
+  t_assert_contains "${CONTEXT}" "!linux/scripts/05-frameworks/flutter/${engine_file}" "${engine_file} is in the stage's context"
 done
-t_assert_eq 0 "$(grep -c -F -e 'source=linux/scripts/01-core,target=/opt/scripts/core,ro' "${DF}")" "no whole-directory core bind"
-for core_file in ${CORE_MOUNTS}; do
-  t_assert_eq 1 "$(grep -c -F -e "source=linux/scripts/01-core/${core_file},target=/opt/scripts/core/${core_file},ro" "${DF}")" "${core_file} is bound on its own"
+t_assert_grep "${DF}" 'source=linux/scripts/05-frameworks/flutter,target=/opt/scripts/frameworks/flutter,ro'
+t_assert_grep "${DF}" 'source=linux/scripts/01-core,target=/opt/scripts/core,ro'
+for core_file in ${CORE_FILES}; do
+  t_assert_contains "${CONTEXT}" "!linux/scripts/01-core/${core_file}" "${core_file} is in the stage's context"
 done
-t_assert_eq 1 "$(grep -c -E -e '^COPY --chmod=755 linux/scripts/01-core/downloads.sh .* /opt/scripts/core/$' "${DF}")" "downloads.sh is copied in"
 t_assert_grep "${DF}" 'target=/var/cache/sccache,id=sccache-'
 t_assert_grep "${DF}" 'id=sccache_s3,required=false'
 t_assert_grep "${DF}" 'sccache-s3-level.sh drain'

@@ -170,7 +170,7 @@ t_assert_grep "${GA}" 'GENAI_CARGO_LICENSE_STAGER="\$\{GENAI_INPUTS\}/cargo-lice
 t_assert_grep "${GA}" '^GENAI_SRC=/opt/onnxruntime-genai$'
 t_assert_contains "$(ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent /nonexistent 2>&1)" "no GenAI build wired for Android ABI armeabi-v7a"
 t_assert_fails env ANDROID_ABI=armeabi-v7a ANDROID_API_LEVEL=34 bash "${GA}" /nonexistent /nonexistent /nonexistent
-t_assert_grep "${AND}/build-android.sh" 'build-genai-android\.sh" /opt/onnxruntime-android "\$\{INSTALL_DIR\}" "\$\{_ort_source_fetch_lib\}"$'
+t_assert_grep "${AND}/build-android.sh" 'build-genai-android\.sh" /opt/onnxruntime-android "\$\{install\}" "\$\{_ort_source_fetch_lib\}"$'
 
 t_case "Windows wiring: the source override and the check after the build"
 WIN="${ROOT}/windows/scripts/build/Build-OnnxGenaiFromSource.ps1"

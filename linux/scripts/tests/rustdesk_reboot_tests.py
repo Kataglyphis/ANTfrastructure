@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,13 +14,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from ansible_prerequisite import PLAYBOOK, RUN_LIMIT, needs_ansible
 
 ROOT = Path(__file__).resolve().parents[3]
 REBOOT = ROOT / "linux/ansible/tasks/reboot-windows-trusted.yml"
 RESOLVE = ROOT / "linux/ansible/tasks/resolve-rustdesk-pwsh.yml"
 GROUP = ROOT / "linux/ansible/inventory/group_vars/all/rustdesk.yml"
 LINUX = ROOT / "linux/ansible/tasks/update-rustdesk-linux.yml"
-PLAYBOOK = os.environ.get("ANSIBLE_PLAYBOOK") or shutil.which("ansible-playbook")
 FAKE_ACTION = '''import json
 import os
 from ansible.errors import AnsibleConnectionFailure
@@ -78,14 +77,14 @@ class FakeWindowsCase(unittest.TestCase):
                 text=True,
                 capture_output=True,
                 check=False,
-                timeout=60,
+                timeout=RUN_LIMIT,
                 env=environment,
             )
             calls = int(state.read_text(encoding="utf-8")) if state.exists() else 0
             return run.returncode, calls, run.stdout + run.stderr
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+@needs_ansible
 class PowerShellLookupTests(FakeWindowsCase):
     STORE = r"C:\Program Files\WindowsApps\Microsoft.PowerShell_7.7.1.0_arm64__8wekyb3d8bbwe\pwsh.exe"
 
@@ -118,7 +117,7 @@ class PowerShellLookupTests(FakeWindowsCase):
         self.assertNotIn("resolved=", output)
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+@needs_ansible
 class LinuxSessionTests(FakeWindowsCase):
     MANAGER = "1375 /usr/share/rustdesk/rustdesk --server\n1618 /usr/share/rustdesk/rustdesk --cm"
     LIVE = 'tcp 0 0 192.0.2.1:21118 192.0.2.2:40000 users:(("rustdesk",pid=1375,fd=19))'
@@ -140,7 +139,7 @@ class LinuxSessionTests(FakeWindowsCase):
         self.assertFalse(self.session_open("1375 /usr/share/rustdesk/rustdesk --server", self.LIVE))
 
 
-@unittest.skipUnless(PLAYBOOK, "set ANSIBLE_PLAYBOOK or put ansible-playbook on PATH")
+@needs_ansible
 class RebootPollTests(FakeWindowsCase):
     def run_reboot(self, responses: list[dict[str, Any]], timeout: int = 4) -> tuple[int, int, str]:
         show = "attempt={{ trusted_reboot_poll_attempt }} ok={{ trusted_reboot_poll_ok }} after={{ trusted_reboot_boot_after_value }}"

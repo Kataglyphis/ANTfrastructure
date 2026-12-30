@@ -367,7 +367,7 @@ skipped, and a failed part does not stop the next.
 
 - `-Apply` deletes. `-FilesOnly` runs the file part alone, `-FamilyFolder` names the folders that hold the
   checkouts, and `-LogDir` keeps the output.
-- Exit codes: 2 when the system drive has less than `-MinFreeGb` (40) free, 1 when a part was not done, else 0.
+- Exit codes: 2 when the system drive has less than `-MinFreeGb` (100) free, 1 when a part was not done, else 0.
 
 #### `Install-DiskSpaceTask.ps1`
 

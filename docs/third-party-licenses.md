@@ -107,8 +107,7 @@ native AppImage/platform companions. A passed receipt never certifies complete b
 
 ## Maintaining this list
 
-The text between the `generated:deps-table` markers is generated; a hand edit there
-is lost. The two sections after it are hand-written. Sources:
+The text between the `generated:deps-table` markers is generated. Sources:
 
 | File | Holds |
 |---|---|
@@ -139,15 +138,14 @@ Add one object to the right `subsections[].entries[]` array in `deps.json`:
 }
 ```
 
-**`spdx` is not optional.** A licence *name* cannot be turned into an
-obligation; an SPDX id can. If the id is new, add it to
+**`spdx` is not optional**: the obligations follow from it. Add a new id to
 [`scripts/license_obligations.py`](scripts/license_obligations.py) with what it
-requires, or the gate fails with the id it could not map.
+requires, or the gate fails.
 
 ### If it is copyleft, it also needs a source pointer
 
 GPL, LGPL, MPL and AGPL require the corresponding source to accompany the
-binary. The gate refuses a copyleft component without one:
+binary:
 
 ```json5
 "source": {
@@ -197,10 +195,8 @@ PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
 
 ### What this list is NOT
 
-It is the curated half: components this project chooses and builds. It does
-not enumerate transitive dependencies — the apt closure, cargo crates, Python
-wheels. Those come from an image scan; see [`sbom.md`](sbom.md) for how the two
-halves fit together and why neither is sufficient alone.
+It holds the components this project chooses and builds. Transitive dependencies
+(apt packages, cargo crates, Python wheels) come from an image scan: [`sbom.md`](sbom.md).
 
 ### Checking delivered package licences
 
@@ -615,14 +611,14 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | flet-cli (`flet-build`, amd64) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 |
 | Flet desktop and web client (built from client/) | 1.2.0 | [github.com/flet-dev/flet](https://github.com/flet-dev/flet) | Apache 2.0 (Flet); its pub.dev packages BSD 3-Clause, MIT, Apache 2.0, BSD 2-Clause, MPL-2.0 (dbus, nm, upower), OFL 1.1 (Font Awesome) |
 | GTK 3 (libgtk-3-0t64, the Flet client's toolkit; bundles copy it with the libraries it needs) | 26.04 | [www.gtk.org](https://www.gtk.org/) | LGPLv2.1+ |
-| Flet's CPython for Android (amd64 image) | 3.14.11 | [github.com/flet-dev/python-build](https://github.com/flet-dev/python-build) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
-| bzip2 (CPython for Android build) | bzip2-1.0.8-2 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
+| CPython for Android (:latest-android) | 3.15.3 | [github.com/python/cpython](https://github.com/python/cpython) | PSF License (CPython); MIT (python-build); bundled OpenSSL Apache 2.0 |
+| bzip2 (CPython for Android build) | bzip2-1.0.8-3 | [sourceware.org/bzip2](https://sourceware.org/bzip2/) | bzip2 license |
 | libffi (CPython for Android build) | libffi-3.4.4-3 | [sourceware.org/libffi](https://sourceware.org/libffi/) | MIT |
-| SQLite (CPython for Android build) | sqlite-3.45.3-3 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
+| SQLite (CPython for Android build) | sqlite-3.53.4-0 | [www.sqlite.org](https://www.sqlite.org/) | Public domain (the SQLite blessing; no text to ship) |
 | xz / liblzma (CPython for Android build) | xz-5.4.6-1 | [tukaani.org/xz](https://tukaani.org/xz/) | 0BSD (liblzma; the xz tools are not built) |
-| OpenSSL (CPython for Android build) | openssl-3.0.15-4 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| OpenSSL (CPython for Android build) | openssl-3.5.10-0 | [www.openssl.org](https://www.openssl.org/) | Apache-2.0 |
+| Zstandard (CPython for Android build) | zstd-1.6.0-0 | [github.com/facebook/zstd](https://github.com/facebook/zstd) | BSD-3-Clause (or GPL-2.0) |
 | dart-bridge for Android (amd64 image) | 1.12.0 | [github.com/flet-dev/dart-bridge](https://github.com/flet-dev/dart-bridge) | MIT |
-| python-build-standalone CPython (flet-build's host Python, amd64) | 20261215 | [github.com/astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF License (CPython) |
 
 ### Test runtimes (`Dockerfile.package`)
 
@@ -852,6 +848,8 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | --- | --- | --- | --- |
 | Ruff | 0.17.8 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 1.5.0 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
+| Ansible | pinned in linux/ansible/requirements.txt | [github.com/ansible-community/ansible-build-data](https://github.com/ansible-community/ansible-build-data) | GPL-3.0-or-later |
+| ansible-lint | pinned in linux/ansible/requirements-lint.txt | [github.com/ansible/ansible-lint](https://github.com/ansible/ansible-lint) | GPL-3.0-or-later |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
 | greenlet (Playwright dependency) | locked in quality/uv.lock | [github.com/python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT and PSF 2.0 |
@@ -1196,6 +1194,18 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Revision:** —
 - Unmodified Ubuntu binary package. Source: `apt-get source <pkg>` on the matching release, or the Ubuntu source archive.
 
+### Ansible — Host Build Infrastructure (runs on the build host)
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/ansible-community/ansible-build-data>
+- **Revision:** pinned in linux/ansible/requirements.txt
+
+### ansible-lint — Host Build Infrastructure (runs on the build host)
+
+- **Licence:** GPL-3.0-or-later
+- **Source:** <https://github.com/ansible/ansible-lint>
+- **Revision:** pinned in linux/ansible/requirements-lint.txt
+
 
 ## Modified components
 
@@ -1232,9 +1242,9 @@ A Windows package carrying `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`
 Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
 `licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
-link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
-because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, led to Bing's start page.
-The owner approved the wording on 2026-11-23: it names the Visual Studio
+link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`.
+The link inside Redist.txt, `aka.ms/vs/18/redistribution.lic`, led to Bing's start page.
+The approved wording names the Visual Studio
 license terms as the governing text, with Redist.txt as the file list. An MSI shows it on the licence
 page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does not settle whether
 that meets the "agree to terms" condition. Downloading the runtime at install time
@@ -1289,9 +1299,9 @@ shipped with it: 7-Zip lists them as `Method = LZMA:23`. Their next releases rep
   CUDA/cuDNN from NVIDIA; Windows downloads the TensorRT zip, Linux installs it from
   NVIDIA's CUDA apt repo.  `:latest-nvidia` carries CUDA, cuDNN, DeepStream's
   TensorRT 10 and, from the first build after 2026-10-20, TensorRT 11.
-- TensorRT's `eula-review` is decided (owner, 2026-10-21): every published image carries
-  only the runtime `.so` and `.dll` files its SLA names distributable, never headers, dev
-  links, `trtexec`, Python bindings or SDK trees, and a gate fails one that does
+- TensorRT's `eula-review` is decided: every published image carries
+  only the runtime `.so` and `.dll` files its SLA names distributable. A gate fails one with headers, dev
+  links, `trtexec`, Python bindings or SDK trees
   ([`linux-accelerator-images.md` § Redistribution](linux-accelerator-images.md#redistribution)).
   From the next chain: DeepStream's TensorRT 10 without its headers and dev links, and
   `:winamd64-nvidia` with the DLLs ORT's TensorRT EP loads instead of the zip's tree

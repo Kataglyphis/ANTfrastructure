@@ -136,16 +136,13 @@ t_assert_eq 0 "$(wc -l < "${work}/calls")" "nothing ran"
 
 t_case "--agent clears agent work on the drive at any free space, and a dry run only reports it"
 fixture 900
-box="${work}/box/host-config/reclaim-windows-space.sh"
-sed -i "s#^WINDOWS_DRIVE=/mnt/c\$#WINDOWS_DRIVE=${drive}#" "${box}"
-t_assert_grep "${box}" "^WINDOWS_DRIVE=${drive}$"
-agent() { out="$(reclaim_fixture_run "${work}" FAKE_DRIVE="${drive}" FAKE_WIN_FREE_FILE="${work}/winfree" -- --agent "$@" 2>&1)"; }
+agent() { out="$(reclaim_fixture_run "${work}" CROSS_HOST_DRIVE="${drive}" CROSS_HOST_MIN_FREE_GB=90 FAKE_DRIVE="${drive}" FAKE_WIN_FREE_FILE="${work}/winfree" -- --agent "$@" 2>&1)"; }
 agent --dry-run
 t_assert_grep "${work}/calls" '^pwsh .* -AgentWork$'
 : > "${work}/calls"
 agent
 t_assert_grep "${work}/calls" '^pwsh .* -AgentWork -Apply$'
-t_assert_contains "${out}" "Windows drive (${drive}): 900G -> 900G free, floor 100G"
+t_assert_contains "${out}" "Windows drive (${drive}): 900G -> 900G free, floor 90G" "the chain's guard and this one share the drive and its floor"
 
 t_case "Stevedore's buildkitd service is no build: the files go, its images stay for its own maintenance"
 fixture 40 docker

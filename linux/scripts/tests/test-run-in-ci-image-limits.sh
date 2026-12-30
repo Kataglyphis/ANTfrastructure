@@ -36,6 +36,24 @@ _run RUN_IN_CI_IMAGE_MEMORY=3g --memory 8g
 t_assert_grep "${w}/run.args" '--memory 8g --memory-swap 8g'
 t_assert_no_grep "${w}/run.args" '--memory 3g'
 
+t_case "a Windows drive under its floor starts no container"
+# A fake df and a kernel that says microsoft stand in for a WSL host.
+mkdir -p "${w}/wsl" "${w}/drive"
+printf '#!/bin/sh\nprintf "Avail\\n%%s\\n" "${FAKE_AVAIL}G"\n' > "${w}/wsl/df"
+printf '#!/bin/sh\ncase "$*" in *osrelease*) exit 0 ;; esac\nexec /usr/bin/grep "$@"\n' > "${w}/wsl/grep"
+chmod +x "${w}/wsl/df" "${w}/wsl/grep"
+_low() { local avail="$1"; shift; PATH="${w}/wsl:${PATH}" CROSS_HOST_DRIVE="${w}/drive" FAKE_AVAIL="${avail}" _run "$@"; }
+_low 49
+t_assert_eq 3 "$?"
+t_assert_eq no "$(test -e "${w}/run.args" && echo yes || echo no)"
+t_assert_grep "${w}/err" 'this container run not started: the Windows drive below WSL has 49G free, under its 50G floor'
+_low 50
+t_assert_eq 0 "$?"
+_low 5 RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB=0
+t_assert_eq 0 "$?" "0 turns the check off"
+_low 5 RUN_IN_CI_IMAGE_MIN_HOST_FREE_GB=many
+t_assert_eq 2 "$?"
+
 t_case "without a cap the run carries none"
 _run
 t_assert_no_grep "${w}/run.args" '--memory'

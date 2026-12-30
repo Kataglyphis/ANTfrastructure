@@ -54,5 +54,37 @@
   "replace": "    printf '  pwsh is on PATH: %s\\n' \"$(command -v pwsh)\" >&2\n    return 0",
   "test": "bash linux/scripts/tests/test-gates-image.sh",
   "why": "By owner decision the gates image carries no pwsh."
+ },
+ {
+  "id": "packaging.gates-smoke-ansible-pin",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "smoke_row ansible-pin _ansible\n",
+  "replace": "smoke_row ansible-pin true\n",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The image must hold the release the fleet's control node installs."
+ },
+ {
+  "id": "packaging.gates-smoke-ansible-lint-pin",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "smoke_row ansible-lint-pin _ansible_lint\n",
+  "replace": "smoke_row ansible-lint-pin true\n",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "An image without ansible-lint, or with another release, must not be tagged."
+ },
+ {
+  "id": "packaging.gates-smoke-ansible-playbook-env",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "\"${ANSIBLE_PLAYBOOK:-the ANSIBLE_PLAYBOOK the image sets}\" || return 1",
+  "replace": "\"${ANSIBLE_PLAYBOOK:-the ANSIBLE_PLAYBOOK the image sets}\" || true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Without ANSIBLE_PLAYBOOK the suites over real playbooks could skip again."
+ },
+ {
+  "id": "packaging.gates-smoke-ansible-collections",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": ">&2; missing=1; }",
+  "replace": ">&2; }",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A playbook whose collection is absent cannot be checked."
  }
 ]

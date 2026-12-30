@@ -126,5 +126,45 @@
   "replace": "        & wsl.exe --shutdown\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
   "why": "a rewrite must never stop a running build"
+ },
+ {
+  "id": "host.wsl-watch-only-one",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (-not $mine) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "each chain start would add another watch, and their compactions collide"
+ },
+ {
+  "id": "host.wsl-watch-detached-hidden",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "'-Watch', '-VhdxPath'",
+  "replace": "'-Compact', '-VhdxPath'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "a single compaction does not watch over a build of hours"
+ },
+ {
+  "id": "host.wsl-maintain-unsafe-stops",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "    if ($rc -ne 0) { throw \"e2fsck",
+  "replace": "    if ($false) { throw \"e2fsck",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "work would go on over a damaged file system"
+ },
+ {
+  "id": "host.wsl-maintain-proves-repair",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if ((Invoke-WslRoot -Script $Script) -ne 0) { throw 'The file",
+  "replace": "if ($false) { throw 'The file",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "a repair that did not take must not pass for one"
+ },
+ {
+  "id": "host.wsl-maintain-open-rewrite-first",
+  "target": "windows/scripts/host/Repair-WslDisk.ps1",
+  "find": "if (Test-Path -LiteralPath \"$Path.rewriting\") { Invoke",
+  "replace": "if ($false) { Invoke",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.WslDiskRepair.Tests.ps1",
+  "why": "while a region is open, part of the disk is missing"
  }
 ]

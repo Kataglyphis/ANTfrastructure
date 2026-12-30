@@ -80,7 +80,9 @@ def archive_machine(path):
 
 def abi_tree(path):
     parts = os.path.relpath(path, sys.argv[1]).split(os.sep)
-    return parts[1] if parts[0] == "python" and len(parts) > 2 else ""
+    if parts[:2] == ["onnxruntime", "x86_64"] or (parts[0] == "python" and len(parts) > 2):
+        return parts[1]
+    return ""
 
 seen, sample = collections.Counter(), {}
 for root, _dirs, files in os.walk(sys.argv[1]):
@@ -124,6 +126,7 @@ android_abi_gate() {
     # flet-build targets two ABIs, so its Python has one tree per ABI, and the directory names the claim.
     case "${path}" in
       "${ANDROID_PAYLOAD_DIR}"/python/*/*) tree="${path#"${ANDROID_PAYLOAD_DIR}"/python/}"; tree="${tree%%/*}" ;;
+      "${ANDROID_PAYLOAD_DIR}"/onnxruntime/x86_64/*) tree=x86_64 ;;
     esac
     want="$(_android_abi_want "${tree}")" || want=unknown
     if [ "${mach}" != "${want}" ]; then
@@ -136,7 +139,7 @@ EOF
   if [ "${total}" -eq 0 ]; then
     echo "  WARN no Android ELF objects found under /opt/android -- non-fatal"
   elif [ "${bad}" -eq 0 ]; then
-    echo "  OK  ${total} Android object(s) are all ${abi}, flet's Python each its own directory's ABI"
+    echo "  OK  ${total} Android object(s) are all ${abi}, flet's Python and the emulator's ONNX Runtime each their own directory's ABI"
   fi
 }
 
@@ -146,15 +149,36 @@ android_abi_probe() {
   _android_abi_py | python3 - "${ANDROID_PAYLOAD_DIR}"
 }
 
-# flet's Android Python, for the two ABIs flet-build targets.
-for _abi in arm64-v8a x86_64; do
-  _android_row "flet's libpython for ${_abi}" compgen -G "${ANDROID_PAYLOAD_DIR}/python/${_abi}/lib/libpython3.*.so"
-  _android_row "flet's pyo3-config for ${_abi}" test -s "${ANDROID_PAYLOAD_DIR}/python/${_abi}/pyo3-config.txt"
-done
+# LiteRT's C API as an app's native code uses it, from the shipped tree alone.
+android_litert_links() {
+  local root="${LITERT_ROOT_ANDROID:-/nonexistent}" machine
+  case "${ANDROID_TARGET_ABI:-}" in
+    arm64-v8a) machine=aarch64 ;;
+    x86_64) machine=x86_64 ;;
+    *) return 1 ;;
+  esac
+  printf '%s\n' '#include "litert/c/litert_compiled_model.h"' '#include "litert/c/litert_environment.h"' \
+    'int main(void) { LiteRtEnvironment e; return LiteRtCreateEnvironment(0, 0, &e) != kLiteRtStatusOk; }' \
+    | "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/${machine}-linux-android${ANDROID_API_LEVEL}-clang" \
+      -x c - "-I${root}/include" "-L${root}/lib" -lLiteRt -o /dev/null
+}
+
+# <minor>: the Android Python for both ABIs flet-build targets is the image's own minor, never Flet's older one.
+android_python_rows() {
+  local abi
+  for abi in arm64-v8a x86_64; do
+    _android_row "libpython$1 for ${abi}" test -s "${ANDROID_PAYLOAD_DIR}/python/${abi}/lib/libpython$1.so"
+    _android_row "the pyo3-config of Python $1 for ${abi}" grep -qx "lib_name=python$1" "${ANDROID_PAYLOAD_DIR}/python/${abi}/pyo3-config.txt"
+  done
+}
+android_python_rows "$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 
 _android_row "the GStreamer tree is present" test -d "${GSTREAMER_ROOT_ANDROID:-/nonexistent}"
 _android_row "the ONNX Runtime tree is present" test -d "${ONNXRUNTIME_ROOT_ANDROID:-/nonexistent}"
-_android_row "the LiteRT tree is present" test -d "${LITERT_ROOT_ANDROID:-/nonexistent}"
+for _l in libonnxruntime.so libonnxruntime-genai.so; do
+  _android_row "${_l} for the x86_64 emulator" test -s "${ONNXRUNTIME_ROOT_ANDROID:-/nonexistent}/x86_64/lib/${_l}"
+done
+_android_row "an app compiles and links LiteRT from the shipped tree" android_litert_links
 _android_row "the OpenCV tree is present" test -d "${OPENCV_ROOT_ANDROID:-/nonexistent}"
 
 # flet-build's prerequisites: the Android Rust targets, writable caches and the cached build template. CON342 moved them here.

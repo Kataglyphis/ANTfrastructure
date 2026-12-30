@@ -3,4 +3,4 @@ docs/onnxruntime-single-source.md | avg-sentence | 16.2
 docs/onnxruntime-single-source.md | long-share | 6.9
 docs/onnxruntime-single-source.md | ids-per-k | 3.3
 docs/onnxruntime-single-source.md | bold-per-k | 6.8
-docs/onnxruntime-single-source.md | words | 9999
+docs/onnxruntime-single-source.md | words | 9975

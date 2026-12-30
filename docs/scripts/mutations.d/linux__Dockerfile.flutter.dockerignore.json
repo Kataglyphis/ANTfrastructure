@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.riscv64-engine-lock-mounted",
+  "target": "linux/Dockerfile.flutter.dockerignore",
+  "find": "!linux/scripts/05-frameworks/flutter/riscv64-engine.lock\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the builder and the smoke read the lock beside themselves; outside the context it is missing and the engine stage fails"
+ }
+]

@@ -21,7 +21,7 @@
 [CmdletBinding()]
 param(
     [switch]$Apply,
-    [int]$MinFreeGb = 40,
+    [int]$MinFreeGb = 100,
     [switch]$FilesOnly,
     [string[]]$FamilyFolder = @(),
     [string]$LogDir = ''

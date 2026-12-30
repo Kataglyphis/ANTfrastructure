@@ -26,8 +26,8 @@
  {
   "id": "host.file-rewrite-open-region-first",
   "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
-  "find": "    Restore-FileRegion -Path $Path\n    foreach",
-  "replace": "    foreach",
+  "find": "        Restore-FileRegionPatiently -Path $Path -Reserve $reserve\n        foreach",
+  "replace": "        foreach",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
   "why": "a region left open by a crash must be written back before anything else"
  },
@@ -46,5 +46,29 @@
   "replace": "if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
   "why": "a freed region that is not written back is lost"
+ },
+ {
+  "id": "host.file-rewrite-freed-room-held",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "    if ($Reserve) { Open-FreeRoom",
+  "replace": "    if ($false) { Open-FreeRoom",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the region would return into the scattered room it just freed"
+ },
+ {
+  "id": "host.file-rewrite-refusal-retried",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "if ($i -ge $Tries) { throw }",
+  "replace": "throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "a refused write-back would leave the disk unusable until someone runs the script again"
+ },
+ {
+  "id": "host.file-rewrite-room-released",
+  "target": "windows/scripts/modules/WindowsFileRewrite.Common.psm1",
+  "find": "finally { Remove-FreeRoomReserve -Path $reserve.Path }",
+  "replace": "finally { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.FileRewrite.Tests.ps1 -ResultFile logs/code-quality/file-rewrite-mutation.json",
+  "why": "the drive would stay full after the repair"
  }
 ]

@@ -166,5 +166,13 @@
   "replace": "                if True\n",
   "test": "bash linux/scripts/tests/test-third-party-notices.sh",
   "why": "a repository whose test answers with the version alone would get a dead address"
+ },
+ {
+  "id": "packaging.licenses-shipped-version",
+  "target": "linux/scripts/06-packaging/third_party_notices_tree.py",
+  "find": "            if named != component.version:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-native-license-catalogue.sh",
+  "why": "the list would give the source of a version that the package does not hold"
  }
 ]

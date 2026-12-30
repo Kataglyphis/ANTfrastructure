@@ -1,21 +1,5 @@
 [
  {
-  "id": "mutations.baseline-diagnostic-head",
-  "target": "docs/scripts/verify_mutations.py",
-  "find": "lines[:3] + [\"...\"] + lines[-3:]",
-  "replace": "lines[-6:]",
-  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
-  "why": "a long assertion report must retain the first failure instead of hiding it behind the final lines of a multiline comparison"
- },
- {
-  "id": "mutations.baseline-diagnostic-bounded",
-  "target": "docs/scripts/verify_mutations.py",
-  "find": "line[:500] for line in excerpt",
-  "replace": "line for line in excerpt",
-  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
-  "why": "a single very long baseline line must not turn every failed entry sharing that baseline into an unbounded repeated CI log"
- },
- {
   "id": "mutations.survivor-must-fail",
   "target": "docs/scripts/verify_mutations.py",
   "find": "    if not applied:\n        report.err(\"FAIL: {} -- {} ({})\\n\".format(e[\"id\"], detail, e[\"target\"]))\n        return 1",

@@ -423,8 +423,8 @@ a second changed leaf.
 that pip joins straight back on. Splitting those digests out of the specifier is
 what lets this tool *see* them, and what it does when it sees them is **refuse**:
 the digests describe the artefacts of the release being replaced, nothing here
-recomputes them — that is `pip-compile`'s job, and this tool knows no lock
-command for a requirements file — and pip does not fall back to an unverified
+recomputes them in the edited file — only a `requirements.lock` beside it has a
+lock command — and pip does not fall back to an unverified
 download, so a version moved on its own leaves a file nobody can install from.
 That is the same verdict [lockfiles are part of the
 job](dependency-pins-and-lockfiles.md#lockfiles-are-part-of-the-job) reaches about an edited manifest beside a

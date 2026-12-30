@@ -841,7 +841,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
    → 200. A reboot kills a manually-started dufs (cost a run on 2026-08-04).
 2. **Services running?** `Get-Service stevedore, containerd, buildkitd` → all
    `Running`.
-3. Disk headroom ≥ 40 GB free, gated automatically.
+3. Disk headroom ≥ 100 GB free, gated automatically.
    `Build-Buildkit.ps1` refuses to start below the floor (`Assert-DiskHeadroom`;
    override with `-SkipHostChecks`, raise/lower with `-MinFreeGb`). It was a
    manual check here until
@@ -1204,12 +1204,12 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 
 ## Make space for a chain
 
-The chain's host preflight needs 40 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
+The chain's host preflight needs 100 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
 
 1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
 2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly -WaitSeconds 1800`. It removes leftovers, husks and unused cache, then media branches below 150 GiB; held mount records restart buildkitd first. An installed [one-shot plan](windows-delegated-one-shot.md) refuses this mode.
 3. Everything else on C:, and WSL: `.\windows\scripts\host\Free-BuildDiskSpace.ps1`, then with `-Apply` ([what it covers](automatic-reclaim.md)). On a host without the delegated tasks, the owner runs `Clear-DiskSpace.ps1 -Apply` from an elevated shell for the engines' storage.
-4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
+4. If C: is still below 100 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
 
 Lowering `-MinFreeGb` is a gate change and not a way to make space.
 

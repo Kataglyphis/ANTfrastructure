@@ -9,6 +9,13 @@ function New-FakeGpuRow {
 }
 
 Describe 'Assert-DiskHeadroom (multi-drive)' {
+    It 'asks for the same room to start a chain wherever it is checked' {
+        foreach ($file in 'windows/Build-Buildkit.ps1', 'windows/scripts/host/Test-HostSetup.ps1', 'windows/scripts/host/Free-BuildDiskSpace.ps1', 'windows/scripts/modules/WindowsBuildDriver.Common.psm1') {
+            $text = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) $file)
+            Assert-Equal '100' ([regex]::Match($text, '\[int\]\$MinFreeGb = (\d+)').Groups[1].Value) $file
+        }
+    }
+
 
     It 'passes when every checked drive clears the floor' {
         # MinFreeGb 0 exercises the success path without depending on the host's free space.

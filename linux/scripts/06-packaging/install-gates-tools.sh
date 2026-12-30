@@ -52,6 +52,15 @@ gates_install_python_tools() {
   uvx "ty@${TY_VERSION:?}" --version
 }
 
+# The fleet's Ansible from its own lock. No gate installs it again, so its wheels stay out of the uv cache.
+gates_install_ansible() {
+  local tool
+  uv venv --python /opt/python/bin/python3 "${DEST}/ansible"
+  uv pip install --no-cache --python "${DEST}/ansible/bin/python3" --require-hashes --only-binary :all: -r "${SRC}/linux/ansible/requirements.lock"
+  cp "${SRC}/linux/ansible/requirements.txt" "${SRC}/linux/ansible/requirements-lint.txt" "${DEST}/ansible/"
+  for tool in "${DEST}/ansible/bin/"ansible*; do ln -sf "${tool}" "${BIN_DIR}/${tool##*/}"; done
+}
+
 # No apt cache mount: the lists leave the layer, which is about its size.
 gates_install_jq() {
   # shellcheck source=linux/scripts/01-core/ubuntu-mirror.sh
@@ -67,3 +76,4 @@ gates_install_jq
 gates_install_release_tools
 gates_install_gitleaks
 gates_install_python_tools
+gates_install_ansible

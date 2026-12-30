@@ -61,7 +61,8 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 
 - The payload comes from the chain's `cross-android-amd64` artifact, pinned by digest, because `:latest` no longer carries `/opt/android`. The chain must have pushed that artifact before the add-on builds.
 - The installers are the ones `:latest` ran before, unchanged. The add-on's ENVs name the same trees the chain's Android stage advertises ([consumer-image-contract.md](consumer-image-contract.md#the-android-sdk-roots-are-advertised)).
-- `android-smoke` runs `smoke-android-image.sh` as uid 1001: the chain's `smoke-android.sh` checks, the emulator and system image, flet's Python per ABI, and the four prebuilt trees.
+- `android-smoke` runs `smoke-android-image.sh` as uid 1001: the chain's `smoke-android.sh` checks, the emulator and system image, flet's Python per ABI, the GStreamer, ONNX Runtime and OpenCV trees, and a C program that it compiles and links against LiteRT.
+- `/opt/android/litert` holds `lib/libLiteRt.so` and the C API's headers under `include`. LiteRT has no install rule for them, so `litert-app-files.sh` places them. The C++ API would also need Abseil's headers and stays out. An app links the C API like this: `-I$LITERT_ROOT_ANDROID/include -L$LITERT_ROOT_ANDROID/lib -lLiteRt`.
 - Every user can read and run the SDK. The installer, the add-on's `COPY` and the smoke each see to it ([why](#an-android-tool-is-there-but-uid-1001-cannot-run-it)).
 - It asserts `/opt/android` and `/opt/android-sdk` present and not empty (`_ANDROID_ADDON_PREFIXES`). `:latest`'s ARCH-PARITY table asserted them until the stack moved here.
 - `:latest` keeps the JDK (`JAVA_HOME`). Gradle and `flutter doctor` need `java` on every lane, so the JDK is not part of the add-on.

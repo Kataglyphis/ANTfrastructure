@@ -3,6 +3,9 @@
 
 # Sourced by smoke-runtime-image.sh; sets no shell options.
 
+# shellcheck source=linux/scripts/06-packaging/check-ort-selection.sh
+source "${BASH_SOURCE[0]%/*}/check-ort-selection.sh"
+
 # The in-image probe, run without a login shell: /etc/profile would reset the image's PATH. Its container is thrown away.
 gpu_runtime_probe_script() {
   cat <<'PROBE'
@@ -329,5 +332,7 @@ check_gpu_runtime() {
   echo "--- GPU runtime: ROCm roots, TensorRT runtime and its EP (${target_arch}) ---"
   probe="$(_rt_run bash -c "$(gpu_runtime_probe_script)" 2>/dev/null)" || true
   smoke_verdict_lines GPU-RUNTIME "${target_arch}" < <(gpu_runtime_verdict "${probe}" "$(_rt_versions_env_pin TENSORRT_VERSION)")
+  smoke_verdict_lines ORT-SELECTION "${target_arch}" < <(ort_selection_verdict \
+    "$(_rt_run bash -c "$(ort_selection_probe_script)" 2>/dev/null)" "$(_gpur_on "${probe}" 1)" "$(_gpur_on "${probe}" 2)")
   echo ""
 }

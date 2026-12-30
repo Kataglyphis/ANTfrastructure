@@ -86,5 +86,21 @@
   "replace": "\"$@\"",
   "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
   "why": "uv lock updates and reports must not follow an inherited working-directory override"
+ },
+ {
+  "id": "renovate.pip-compile-lock-kind",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "    pip-compile) printf '%s\\n' 'requirements.lock uv' ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "A moved requirement without its lock leaves the checks on the old release."
+ },
+ {
+  "id": "renovate.pip-compile-header-only-uv",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "'2s/^#    uv pip compile /uv pip compile --quiet /p'",
+  "replace": "'2s/^#    //p'",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "The header is text in a file; only a uv pip compile command may run from it."
  }
 ]

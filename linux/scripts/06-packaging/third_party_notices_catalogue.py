@@ -48,6 +48,17 @@ def names_version(address: str, evidence: Iterable[dict[str, Any]]) -> bool:
     return False
 
 
+def shipped_source(row: dict[str, Any], version: str, named: str, platform: str) -> str:
+    """The row's own address for a version that today's image holds and the catalogue does not, or a refusal."""
+    address = row.get("shipped_sources", {}).get(version, {}).get(platform, "")
+    if not names_version(address, [{"version": version}]):
+        raise NoticeError(
+            f"{row['id']}: the license catalogue has the source of {named}, but the package has {version}, "
+            f"and the row's shipped_sources has no address of it for {platform}"
+        )
+    return address
+
+
 def is_catalogue_row(row: dict[str, Any]) -> bool:
     """A row that gives neither a name nor a license takes both from the catalogue."""
     return not {"name", "spdx", "license"} & set(row)
