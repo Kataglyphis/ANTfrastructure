@@ -490,8 +490,8 @@
  {
   "id": "runtime-gates.early-smoke-is-the-real-one",
   "target": "linux/scripts/build-runtime-manifest.sh",
-  "find": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" \"$1\"\n",
-  "replace": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/smoke-runtime-image.sh\" \"$1\"\n",
+  "find": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh\" \"$1\" || return 1\n",
+  "replace": "\"Runtime-image smoke\" \"${REPO_ROOT}/linux/scripts/smoke-runtime-image.sh\" \"$1\" || return 1\n",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
   "why": "a wrong path is only an early red, so every smoke would run after the last build again"
  },
@@ -526,5 +526,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k early_lane",
   "why": "the last arch's gates start while the reused ones are pulled, and would get a second chance"
+ },
+ {
+  "id": "runtime-smoke.web-engines-gates-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    _manifest_each_arch \"Web engine smoke\" \"${REPO_ROOT}/linux/scripts/06-packaging/smoke-web-engines.sh\" || return 1\n  fi\n}",
+  "replace": "    :\n  fi\n}",
+  "test": "bash linux/scripts/tests/test-manifest-gates-only.sh",
+  "why": "the engines' only check against the shipped image must run in a gates-only pass too"
  }
 ]

@@ -107,6 +107,7 @@ _phases() {
   echo PHASES
   _manifest_each_arch "Wrapper content gate" "${REPO_ROOT}/linux/scripts/verify-shipped-wrapper.sh" \
     && _manifest_each_arch "Runtime-image smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-runtime-image.sh" \
+    && _manifest_each_arch "Web engine smoke" "${REPO_ROOT}/linux/scripts/06-packaging/smoke-web-engines.sh" \
     && echo PHASES-RC=0 || echo "PHASES-RC=$?"
 }'
 _gate_lane() { _run "${_GATE_LANE}"$'\n'"$1"; }
@@ -421,19 +422,19 @@ t_case "an arch is gated while the next one builds, and the phases after the loo
 _out="$(_gate_lane '
 _manifest_gates_start
 runtime_gates_enqueue riscv64
-_until_ok smoke-runtime-image riscv64
+_until_ok smoke-web-engines riscv64
 echo "AMD64 BUILT"
 runtime_gates_enqueue amd64
 runtime_gates_finish
 _phases
 cat "${W}/gates"')"
-for _gate in verify-shipped-wrapper smoke-runtime-image; do
+for _gate in verify-shipped-wrapper smoke-runtime-image smoke-web-engines; do
   t_assert_contains "${_out%%AMD64 BUILT*}" "[gate riscv64] gate-riscv64.${_gate}" "the output is there before the next arch is built"
 done
 t_assert_contains "${_out#*PHASES}" "Runtime-image smoke: amd64 passed, its output is above"
 t_assert_contains "${_out}" "PHASES-RC=0"
-t_assert_eq "4" "$(_starts "${_out}")" "a green verdict is kept, never gated a second time"
-t_assert_eq "start riscv64.verify-shipped-wrapper start riscv64.smoke-runtime-image " \
+t_assert_eq "6" "$(_starts "${_out}")" "a green verdict is kept, never gated a second time"
+t_assert_eq "start riscv64.verify-shipped-wrapper start riscv64.smoke-runtime-image start riscv64.smoke-web-engines " \
   "$(printf '%s\n' "${_out}" | grep '^start riscv64' | tr '\n' ' ')" "the content gate before the smoke"
 
 t_case "a red gate shows its output at once, skips that arch's smoke, and the phase after the loop decides again"
@@ -556,12 +557,12 @@ t_assert_contains "$(_gate_lane 'TARGET_ARCHES=amd64,amd64; _manifest_gates_star
 
 _section_early_lane() {
 t_case "the lane gates the first arch while the second one builds, each gate once"
-_out="$(_lane 'runtime_wheels_arch_chain() { [ "$1" != amd64 ] || _until_ok smoke-runtime-image riscv64; }')"
+_out="$(_lane 'runtime_wheels_arch_chain() { [ "$1" != amd64 ] || _until_ok smoke-web-engines riscv64; }')"
 t_assert_contains "${_out}" "INDEX"
-t_assert_eq "4" "$(_starts "$(cat "${_work}/w/gates")")"
+t_assert_eq "6" "$(_starts "$(cat "${_work}/w/gates")")"
 
 t_case "a red gate stops the lane before the index, whichever gate it is"
-for _gate in verify-shipped-wrapper smoke-runtime-image; do
+for _gate in verify-shipped-wrapper smoke-runtime-image smoke-web-engines; do
   t_assert_eq "0" "$(GATE_RED="riscv64.${_gate}" _lane | grep -c -x INDEX || true)" "${_gate}"
 done
 
@@ -589,7 +590,7 @@ _reused='TARGET_ARCHES=riscv64 RUNTIME_INDEX_ARCHES=riscv64,amd64 RUNTIME_REUSED
 runtime_reuse_pull() { echo pulled >> "${W}/gates"; }'
 MEET=2 _lane "${_reused}"$'\n''mkdir -p "${W}/meet"' > /dev/null
 t_assert_eq "met met" "$(cat "${_work}/w/meet"/said.* | tr '\n' ' ' | sed 's/ $//')"
-t_assert_eq "2 2" "$(_starts "$(cat "${_work}/w/gates")" amd64) $(_starts "$(cat "${_work}/w/gates")" riscv64)"
+t_assert_eq "3 3" "$(_starts "$(cat "${_work}/w/gates")" amd64) $(_starts "$(cat "${_work}/w/gates")" riscv64)"
 t_assert_eq "pulled" "$(grep -x -e pulled -e "start amd64.*" "${_work}/w/gates" | head -n 1)" "the gates read the pulled bytes"
 
 t_case "the last built arch is alone while the reused ones are pulled, so its red gate is final"
@@ -600,13 +601,13 @@ t_assert_eq "1" "$(_starts "$(cat "${_work}/w/gates")" riscv64)"
 t_case "a pull that fails stops the lane before the index"
 t_assert_eq "0" "$(_lane "${_reused/echo pulled/return 1; echo pulled}" | grep -c -x INDEX || true)"
 
-t_case "without the worker a reused child gets both gates from the phases"
+t_case "without the worker a reused child gets every gate from the phases"
 RUNTIME_EARLY_GATES=0 _lane "${_reused}" > /dev/null
-t_assert_eq "2" "$(_starts "$(cat "${_work}/w/gates")" amd64)"
+t_assert_eq "3" "$(_starts "$(cat "${_work}/w/gates")" amd64)"
 
 t_case "without the worker every content gate starts before any smoke"
 RUNTIME_EARLY_GATES=0 _lane > /dev/null
-t_assert_eq "verify-shipped-wrapper verify-shipped-wrapper smoke-runtime-image smoke-runtime-image " \
+t_assert_eq "verify-shipped-wrapper verify-shipped-wrapper smoke-runtime-image smoke-runtime-image smoke-web-engines smoke-web-engines " \
   "$(sed -n 's/^start [a-z0-9]*\.//p' "${_work}/w/gates" | tr '\n' ' ')"
 }
 

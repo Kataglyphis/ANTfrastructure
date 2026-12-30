@@ -67,6 +67,13 @@ To run your own worker with a visitor's choice, give
 [`ort-web-loader-check.js --worker`](docs-sites.md#loading-ort-web-in-an-app) `--backend opencv`: each request then carries
 `"backend"`.
 
+### The image gate
+
+`smoke-web-engines.sh <image> <arch>` stages the engines out of a built image and runs each one in that image's Chrome: on
+an isolated page with threads, on a plain page, and through WebNN. `build-runtime-manifest.sh` runs it on every wrapper
+after the runtime smoke, and a red run publishes nothing. It covers amd64 only, as no other image has Chrome for Testing,
+and it runs no engine on a GPU.
+
 ## Using `@litert-lm/core`
 
 Copy `litert-lm-web/core` and `litert-lm-web/utils`. The package imports `@litertjs/utils` by name, so a page without a
