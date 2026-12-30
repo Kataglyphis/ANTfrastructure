@@ -115,6 +115,7 @@ OBLIGATIONS: dict[str, tuple[str, ...]] = {
     # Strong copyleft
     "GPL-2.0-only": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES, SAME_LICENCE),
     "GPL-2.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES, SAME_LICENCE),
+    "GPL-3.0-only": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES, SAME_LICENCE),
     "GPL-3.0-or-later": (KEEP_NOTICE, INCLUDE_TEXT, OFFER_SOURCE, STATE_CHANGES, SAME_LICENCE),
     # The exception covers programs compiled with GCC, not shipping GCC itself, which the runtime image does.
     "GPL-3.0-or-later WITH GCC-exception-3.1": (

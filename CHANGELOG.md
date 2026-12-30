@@ -36,6 +36,29 @@
 - First finds: OxidANT's Windows x64 build and its Linux build for arm64 reached their limits, and OmniAccelerANT's web build
   took 55 of 60 minutes.
 
+## 2026-12-30 — The GPU hand run's Ctrl+C test passes every time
+
+- `test_gpu_hand_run.py` read a file that its child had opened and not yet written: 11 of 448 runs failed. The child now
+  writes beside it and renames.
+
+## 2026-12-30 — The container image disk can grow
+
+- `New-WslImageDisk.ps1 -Grow` enlarges the vhdx while WSL is stopped, and `image-disk.sh grow` fills the new room. The images
+  stay ([docs](docs/wsl-image-disk.md#make-it-larger)). Before, a larger disk meant deleting it and loading every image again.
+
+## 2026-12-30 — The family run builds the add-ons you ask for
+
+- `CROSS_SLIM_IMAGE`, `CROSS_GATES_IMAGE`, `CROSS_ESP_IMAGE` and `CROSS_ANDROID_IMAGE` now reach the units that `family-run.sh` and
+  `chain-latest.sh` start. Before, they were dropped without a word. The plan names them.
+- A failed add-on no longer keeps the next one, nvidia or rocm from being built. The run still ends red
+  ([docs](docs/addon-images.md#how-it-is-built)).
+
+## 2026-12-30 — The licence list names ShellCheck, hadolint and gitleaks
+
+- `:latest` has shipped the three lint tools without a row in `docs/deps/deps.json`. The licence pages and the curated SBOM
+  now name them; ShellCheck and hadolint are GPL-3.0, so both point to their source.
+- Two pages name OxidANT's plugin adapter and CUDA probe where they live now, in `crates/ort`. AccelerANTgine uses that crate.
+
 ## 2026-12-30 — The nightly wslc task finds its modules again
 
 - `WindowsWslc.Maintenance.psm1` had begun to import `WindowsHostElevation.Common.psm1`, which the installer did not copy. The

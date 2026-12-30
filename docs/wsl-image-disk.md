@@ -23,6 +23,26 @@ that churn away from the distro's own disk. BuildKit's cache, the compiler cache
 
 Images from before stay on the main disk, hidden below the mount. Remove the ones you no longer need before step 2.
 
+## Make it larger
+
+The images stay where they are. WSL must stop once, so ask everyone who runs something in it first.
+
+1. In the distro, `systemctl --user stop buildkit containerd`. On Windows, stop WSL and enlarge the file:
+
+   ```powershell
+   pwsh -File windows\scripts\host\New-WslImageDisk.ps1 -Grow -SizeGB 350          # report
+   wsl --shutdown
+   pwsh -File windows\scripts\host\New-WslImageDisk.ps1 -Grow -SizeGB 350 -Apply
+   ```
+
+2. Start the distro and let the file system fill the new room, with containerd running or not:
+
+   ```bash
+   sudo bash linux/host-config/image-disk.sh grow
+   ```
+
+While WSL holds the disk, the first script changes nothing. The disk cannot be made smaller again.
+
 ## What happens at every start
 
 WSL forgets an attached vhdx when it stops. `image-disk.service` asks Windows for it again and mounts it. containerd

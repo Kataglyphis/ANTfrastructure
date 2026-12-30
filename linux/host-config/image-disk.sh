@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the container images of a WSL distro on their own vhdx (install, attach, wait, status): docs/wsl-image-disk.md#set-it-up
+# Keeps the container images of a WSL distro on their own vhdx (install, attach, wait, grow, status): docs/wsl-image-disk.md#set-it-up
 set -euo pipefail
 
 LABEL="ant-images"
@@ -156,6 +156,18 @@ cmd_wait() {
   err "the image disk is not mounted at ${STORE}; see: systemctl status image-disk"
 }
 
+# Fills the room a larger vhdx offers; ext4 does that while it is mounted, and it changes nothing on a full-size disk.
+cmd_grow() {
+  local dev
+  [ "$(id -u)" = 0 ] || err "run grow as root"
+  _load_config
+  mountpoint -q "${STORE}" || err "not mounted at ${STORE}; nothing was changed"
+  dev="$(findmnt -nro SOURCE --mountpoint "${STORE}")"
+  [ "$(blkid -s LABEL -o value "${dev}")" = "${LABEL}" ] || err "${dev:-no disk} at ${STORE} is not the image disk; nothing was changed"
+  resize2fs "${dev}" || err "resize2fs failed on ${dev}; its images are still there"
+  cmd_status
+}
+
 cmd_status() {
   _load_config
   mountpoint -q "${STORE}" || err "not mounted at ${STORE}"
@@ -166,6 +178,7 @@ case "${1:-}" in
   install) cmd_install "${@:2}" ;;
   attach) cmd_attach ;;
   wait) cmd_wait ;;
+  grow) cmd_grow ;;
   status) cmd_status ;;
-  *) err "usage: image-disk.sh install --vhdx PATH --size-gb N --owner USER | attach | wait | status" ;;
+  *) err "usage: image-disk.sh install --vhdx PATH --size-gb N --owner USER | attach | wait | grow | status" ;;
 esac
