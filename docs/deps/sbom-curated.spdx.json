@@ -1665,8 +1665,8 @@
       "licenseComments": "Obligations: keep-notice, include-text"
     },
     {
-      "SPDXID": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-WASM-build-8213a7f5",
-      "name": "Emscripten / emsdk (ONNX Runtime WASM build)",
+      "SPDXID": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-OpenCV-WASM-b327baa1",
+      "name": "Emscripten / emsdk (ONNX Runtime, OpenCV WASM)",
       "versionInfo": "4.0.23",
       "downloadLocation": "https://emscripten.org/",
       "filesAnalyzed": false,
@@ -3688,7 +3688,7 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-WASM-build-8213a7f5"
+      "relatedSpdxElement": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-OpenCV-WASM-b327baa1"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

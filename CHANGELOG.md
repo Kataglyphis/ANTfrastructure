@@ -23,11 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-30 — A release can carry different sources for x64 and arm64
+## 2026-12-30 — OpenCV for the browser, with its neural network module
 
-- `collect-release-assets.sh` stopped when two uploads offered different FFmpeg sources under one name. The FFmpeg for arm64
-  has no x264 or x265, so OrchestrANT's 0.1.0 candidate failed in its last step. Different offers now ship as
-  `source-offer-x64.zip` and `source-offer-arm64.zip` ([docs](docs/branch-and-release-strategy.md#collecting-the-release-files)).
+- `:latest` ships OpenCV.js under `/usr/local/lib/opencv-web`: `simd` for every page, `threads` for a cross-origin isolated
+  one. Both can run ONNX models through `cv.dnn` ([docs](docs/web-ai-runtimes.md#opencvjs)).
+- Its own `opencv-web` stage builds them beside the other media stages. It runs each build in Node and fails on a wrong answer.
 
 ## 2026-12-30 — The web loader can ask for WebNN, and through it for an NPU
 
@@ -184,6 +184,12 @@
   where the repository read `versions.env`. OxidANT listed ONNX Runtime 1.32.0 and shipped 1.31.1.
 - The addresses of Eigen in ONNX Runtime and of UniLib in GenAI, both under MPL-2.0, moved from the notice into `sources`,
   so they follow the version too. A test keeps every address with a commit out of the notices.
+
+## 2026-12-30 — A release can carry different sources for x64 and arm64
+
+- `collect-release-assets.sh` stopped when two uploads offered different FFmpeg sources under one name. The FFmpeg for arm64
+  has no x264 or x265, so OrchestrANT's 0.1.0 candidate failed in its last step. Different offers now ship as
+  `source-offer-x64.zip` and `source-offer-arm64.zip` ([docs](docs/branch-and-release-strategy.md#collecting-the-release-files)).
 
 ## 2026-12-29 — A script keeps our ONNX Runtime mirrors at the pins
 
