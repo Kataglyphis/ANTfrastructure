@@ -453,6 +453,16 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual((root / 'CHANGELOG.md').read_text(), self.CHANGELOG)
                 self.assertFalse((self.work / f'receipt/{case}.json').exists())
 
+    def test_changelog_archive_waits_for_the_entries_to_be_joined(self) -> None:
+        root = self.changelog_fixture()
+        (root / 'changelog.d').mkdir()
+        (root / 'changelog.d/2026-12-15-new.md').write_text('# 2026-12-15 — new\n\n- Text.\n')
+        result = self.run_tool(TOOLS / 'archive-changelog-date.py', '--source', str(root), '--through', '2026-12-15',
+                               '--receipt', str(self.work / 'receipt/receipt.json'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('changelog.d still holds entries', result.stderr)
+        self.assertEqual((root / 'CHANGELOG.md').read_text(), self.CHANGELOG)
+
     def test_changelog_archive_verify_refuses_a_lost_section_or_a_misordered_archive(self) -> None:
         tool = runpy.run_path(str(TOOLS / 'archive-changelog-date.py'))
         cut = tool['plan'](self.CHANGELOG, '2026-12-15')

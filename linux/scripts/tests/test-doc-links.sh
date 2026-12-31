@@ -10,7 +10,7 @@ _fixture() {
   local d; d="$(mktemp -d)"
   mkdir -p "${d}/docs" "${d}/tools/gate" "${d}/linux/scripts"
   # The gate imports gate_scope.py at module level; without it a fixture gets a traceback, not a verdict.
-  cp "${GATE}" "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/linux/scripts/quality_allow.py"      "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/tools/gate/"
+  cp "${GATE}" "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/docs/scripts/changelog_entries.py" "${REPO_ROOT}/linux/scripts/quality_allow.py"      "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/tools/gate/"
   printf '# Guide\n\n<a id="stable"></a>\n## Real Heading\n\ntext\n' > "${d}/docs/guide.md"
   printf '# Index\n\n- [guide](guide.md)\n' > "${d}/docs/INDEX.md"
   [ "${2:-subject.sh}" = subject.sh ] || printf ":\n" > "${d}/linux/scripts/subject.sh"
@@ -185,6 +185,17 @@ _freeze "${fix}" "$(printf 'linux/scripts/subject.sh\t%srefactoring-backlog.md' 
 t_assert_eq "1" "$(_rc "${fix}")" "freezing one is what the old group (b) did, and every row rotted"
 t_assert_contains "$(_run "${fix}")" "must not point at an OPEN backlog page" \
   "the entry is archived when it closes, so the fix is to re-point, never to freeze"
+rm -rf "${fix}"
+
+t_case "a changelog entry's links, name and heading are checked before it is joined"
+fix="$(_fixture ':')"; mkdir "${fix}/changelog.d"
+printf '# 2026-12-31 — New\n\n- See [the guide](../%sguide.md#real-heading).\n' "${D}" > "${fix}/changelog.d/2026-12-31-new.md"
+t_assert_eq "0" "$(_rc "${fix}")"
+printf '# 2026-12-31 — New\n\n- See [the guide](../%sgone.md).\n' "${D}" > "${fix}/changelog.d/2026-12-31-new.md"
+t_assert_contains "$(_run "${fix}")" "[link]    changelog.d/2026-12-31-new.md -> ../${D}gone.md  (no such file)"
+printf 'No heading\n' > "${fix}/changelog.d/2026-12-31-new.md"
+t_assert_contains "$(_run "${fix}")" "[entry]   changelog.d/2026-12-31-new.md"
+t_assert_eq "1" "$(_rc "${fix}")"
 rm -rf "${fix}"
 
 t_case "the scanned set does not depend on .git being present"
