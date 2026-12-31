@@ -143,11 +143,11 @@ A gitlink can have three different revisions: the selected base records A, the c
 
 This mode does not initialize or recursively preserve child sources, authenticate a pin, or prove a build or inference. Preserve every used child independently and verify its binding before running a consumer. Existing committed-tree acceptance still requires exact recursive gitlink matches and clean sources. Temporary real Git controls exercise the staged/index/checkout distinction, refusal paths and source races; mutation controls cannot establish source authenticity or hardware acceptance.
 
-Current ordinary compiler/SDK qualification requires X86, AArch64, RISCV and
-AMDGPU backend metadata; actual [offline HIP device compilation](linux-accelerator-images.md#early-hip-device-compiler-check)
+Current ordinary compiler/SDK qualification requires X86, AArch64, RISCV,
+AMDGPU and WebAssembly backend metadata; actual [offline HIP device compilation](linux-accelerator-images.md#early-hip-device-compiler-check)
 is a separate required source-stack gate. Preserved older three-CPU-backend
 receipts retain their historical scope and do not establish HIP capability.
-These compiler/SDK proof profiles retain their reviewed Linux amd64, three-CPU-plus-AMDGPU-backend, six-wrapper,
+These compiler/SDK proof profiles retain their reviewed Linux amd64, five-backend, six-wrapper,
 pin, base-ancestry and accepted-checkpoint contracts. They are not general arbitrary-image
 launchers. A new platform or source-proof kind needs a reviewed profile and matching tests.
 The targeted source scope `operational-tools` permits only the same exact patch, cleanup and normal-hook proof as the existing named source profiles. It grants no compiler or image acceptance.
@@ -885,7 +885,7 @@ GNU driver is the unprefixed source binary and may legitimately report an empty 
 native wrapper remains unchanged in both modes. Raw GNU facts are written before validation. It is evidence for a
 source repair, never a replacement for repairing and rebuilding the normal wrappers.
 
-Sealing requires the exact six tuples, unchanged native Clang bytes, all three CPU backends plus AMDGPU, no
+Sealing requires the exact six tuples, unchanged native Clang bytes, all five backends, no
 preload and real successful required links/executions. Expected baseline foreign failures must
 have positive raw statuses and actual stderr; a timeout or signal cannot supply them. Owned
 containers are bounded, removed by the shared cleanup helper and independently queried absent.

@@ -410,6 +410,47 @@
               "spdx": "BSD-3-Clause AND Apache-2.0 AND MIT"
             },
             {
+              "name": "llama.cpp for the browser (wllama)",
+              "var": "WLLAMA_VERSION",
+              "url": "https://github.com/ngxson/wllama",
+              "license": "MIT",
+              "spdx": "MIT"
+            },
+            {
+              "name": "ExecuTorch (browser)",
+              "var": "EXECUTORCH_VERSION",
+              "url": "https://github.com/pytorch/executorch",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
+              "name": "XNNPACK, cpuinfo, pthreadpool, FP16, FXdiv, FlatBuffers, pocketfft (in ExecuTorch)",
+              "var": null,
+              "version_fixed": "ExecuTorch's pins",
+              "url": "https://github.com/google/XNNPACK",
+              "license": "BSD / MIT / Apache 2.0",
+              "spdx": "BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0"
+            },
+            {
+              "name": "Eigen (in ExecuTorch)",
+              "var": null,
+              "version_fixed": "ExecuTorch's pin",
+              "url": "https://gitlab.com/libeigen/eigen",
+              "license": "MPL 2.0",
+              "spdx": "MPL-2.0",
+              "source": {
+                "kind": "git",
+                "url": "https://gitlab.com/libeigen/eigen"
+              }
+            },
+            {
+              "name": "emdawnwebgpu",
+              "var": "EMDAWNWEBGPU_VERSION",
+              "url": "https://github.com/google/dawn",
+              "license": "BSD 3-Clause",
+              "spdx": "BSD-3-Clause"
+            },
+            {
               "name": "PyAV",
               "var": "PYAV_VERSION",
               "license": "BSD 3-Clause",

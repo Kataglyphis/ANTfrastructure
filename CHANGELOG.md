@@ -23,12 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-31 — The image pull runs beside the disk cleanup
+## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
-- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
-  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
-- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
-  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
+- `quality/dartdoc` pins 4.4.0. The published image carries 4.2.0, so a guide-rendering docs site needs the image that the next
+  rebuild publishes. This lands directly before that rebuild.
 
 ## 2026-12-31 — The Linux chain no longer waits for its uploads
 
@@ -41,6 +39,9 @@
 - `ONNX_NVCC_THREADS` only sized the job count; ONNX Runtime now gets it too.
 - wasm-bindgen 0.2.132, the version OxidANT locks, and cargo-c 0.10.29.
 - `bump_versions.py` no longer offers an alpha as the newest Node.
+- Patch 171 for Binaryen now names Emscripten 5.0.5, the first release with the upstream fix.
+- Flet's client is built with ANThology `d4f55699`. Both client locks take its file_saver 0.9.1: with the older lock, a checkout
+  that pins that ANThology built no package.
 
 ## 2026-12-31 — Agents remove unused images themselves
 
@@ -49,6 +50,25 @@
   ([rules](docs/automatic-reclaim.md#unused-images)). Volumes and every other prune stay the owner's.
 - The owner runs `Grant-ReclaimPermission.ps1` or `grant_reclaim_permission.py` once more per host; it replaces the older text.
   Until then the host check names the older one.
+
+## 2026-12-31 — llama.cpp, ExecuTorch and TVM for the browser; TVM works with NumPy 2.6
+
+- `:latest` ships three more browser engines, each built by its own stage at a pinned commit
+  ([docs](docs/web-ai-runtimes.md)): `llama-web` (wllama 4.1.0), `executorch-web` (1.7.0) and
+  `tvm-web` (0.27.0).
+- `web-engines.mjs` offers `executorch` and `tvm` on the CPU and WebGPU. `compile-tvm-web.py` turns an ONNX model into their
+  TVM modules, for which the image's own LLVM now has the WebAssembly target.
+- The image gate compiles TVM's probe model in the image and requires all three engines, on CPU and WebGPU.
+- `web-engines-check.js` takes `--models` in place of `--iree-models`: one folder per engine that needs compiled models.
+- `probeEngines` marks the `npu` rows `guaranteed: false`. On a Snapdragon X PC WebNN reported success while Windows computed on
+  the GPU: Windows offers browsers no NPU library there.
+- NumPy 2.6 scalars reached TVM as tensors, so no model compiled. Both lanes patch tvm-ffi with a port of
+  [tvm-ffi#994](docs/upstream-patches-ml-evidence.md#179).
+- `bump_versions.py` moves wllama and ExecuTorch with the Dawn bindings and the PyTorch release their sources name.
+- Safari: `llama-web` carries wllama's second module, `wllama-compat.wasm`, for a browser without JSPI or relaxed SIMD
+  ([which Safari lacks what](docs/web-ai-runtimes.md#safari)). It needs wllama's own patch to Binaryen, so the stage builds
+  `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
+  checks take `--older`, and the image gate runs every engine that way as well.
 
 ## 2026-12-31 — A round of version updates before the image rebuild
 
@@ -59,6 +79,13 @@
 - Host tools: Renovate 45.60.5 on Node 26.15.1, gersemi 0.30.3, windows_exporter 0.32.3, and Renovate's npm overrides.
   `bump_versions.py --approve RENOVATE_NODE_VERSION` offered a Node 27 alpha, so that pin was set by hand.
 - Not moved: `markdown-it-py` in `quality/dartdoc`, which has to land with the image rebuild.
+
+## 2026-12-31 — The image pull runs beside the disk cleanup
+
+- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
+  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
+- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
+  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
 
 ## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
 

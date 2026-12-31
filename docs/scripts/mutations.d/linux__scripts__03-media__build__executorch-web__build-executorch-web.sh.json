@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.executorch-web-pinned-bindings",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "\"${file}\")\" = 2 ] || {",
+  "replace": "\"${file}\")\" -ge 1 ] || {",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "a link that still names the port by its short name downloads unpinned bytes"
+ },
+ {
+  "id": "lib.executorch-web-check-runs",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "  node \"${SCRIPT_DIR}/executorch-web-check.mjs\" \"${EXECUTORCH_WEB_OUTPUT_DIR}/$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "a wasm file that links can still fail to start its threads or lack a kernel"
+ },
+ {
+  "id": "lib.executorch-web-threads-flag",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "\"$2\" -DEXECUTORCH_WEB_THREADS=ON",
+  "replace": "\"$2\"",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "without the switch the threads folder is a second copy of the single-thread build"
+ },
+ {
+  "id": "lib.executorch-web-no-foreign-cache",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": " -DCCACHE_PROGRAM=OFF ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "ExecuTorch takes a ccache it finds, past the hub cache"
+ },
+ {
+  "id": "lib.executorch-web-build-failure",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "executorch-web.js executorch-web.wasm || return $?",
+  "replace": "executorch-web.js executorch-web.wasm || true",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "a failed build must not go on to the check of an older file"
+ },
+ {
+  "id": "lib.executorch-web-plain-builds",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "executorch_web_build_cpu \"\" OFF",
+  "replace": "executorch_web_build_cpu \"\" ON",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "Safari before 27.3 refuses a module with relaxed SIMD"
+ },
+ {
+  "id": "lib.executorch-web-plain-webgpu",
+  "target": "linux/scripts/03-media/build/executorch-web/build-executorch-web.sh",
+  "find": "executorch_web_build webgpu -DXNNPACK_ENABLE_WASMRELAXEDSIMD=OFF ",
+  "replace": "executorch_web_build webgpu ",
+  "test": "bash linux/scripts/tests/test-executorch-web.sh",
+  "why": "XNNPACK's default is relaxed SIMD, and WebGPU came to Safari a year before it"
+ }
+]

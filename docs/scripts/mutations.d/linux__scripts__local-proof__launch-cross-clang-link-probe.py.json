@@ -10,7 +10,7 @@
  {
   "id": "host.cross-clang-link-backends",
   "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
-  "find": "    assert report['actual_backends']['returncode'] == 0 and set(report['actual_backends']['stdout'].split()) == {'X86', 'AArch64', 'RISCV', 'AMDGPU'}\n",
+  "find": "    assert report['actual_backends']['returncode'] == 0 and set(report['actual_backends']['stdout'].split()) == {'X86', 'AArch64', 'RISCV', 'AMDGPU', 'WebAssembly'}\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
   "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."

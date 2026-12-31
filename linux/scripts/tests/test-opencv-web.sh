@@ -8,12 +8,9 @@ SUBJECT="${WEB}/build-opencv-web.sh"
 CHECK="${WEB}/opencv-web-check.js"
 MEDIA="${TESTS_DIR}/../../Dockerfile.media"
 t_source_functions "${SUBJECT}" opencv_web_fetch opencv_web_build opencv_web_notices main || exit 1
-t_source_functions "${WEB}/../web/emscripten-env.sh" web_fetch_emsdk web_clear_native_env web_emscripten_env web_build_wanted web_build_install web_install_version || exit 1
-WORK="$(mktemp -d)" || exit 1
-trap 'rm -rf "${WORK}"' EXIT
 # shellcheck source=web-build-fixture.sh
 source "${TESTS_DIR}/web-build-fixture.sh"
-clone_or_update_repo() { printf 'clone %s %s\n' "$1" "$3" >> "${CALLS}"; mkdir -p "$2"; printf 'licence' > "$2/LICENSE"; printf ':\n' > "$2/emsdk_env.sh"; }
+clone_or_update_repo() { _stub_clone "$@" LICENSE; }
 python3() { printf 'configure %s | CC=%s LDFLAGS=%s SYSROOT=%s wrapper=%s launcher=%s\n' "${*:2}" "${CC-}" "${LDFLAGS-}" "${CMAKE_SYSROOT-}" "$(printenv EM_COMPILER_WRAPPER)" "$(printenv CMAKE_CXX_COMPILER_LAUNCHER)" >> "${CALLS}"; mkdir -p "$2/bin"; }
 cmake() {
   if [ "$1" = --install ]; then
@@ -22,17 +19,10 @@ cmake() {
     if _breaks notices; then return 1; fi
     return 0
   fi
-  printf 'build %s\n' "$*" >> "${CALLS}"; printf js > "$2/bin/opencv.js"; printf wasm > "$2/bin/opencv_js.wasm"; if _breaks "build ${2##*/}"; then return 7; fi
+  printf 'build %s\n' "$*" >> "${CALLS}"; _stub_build "$2" bin/opencv.js bin/opencv_js.wasm
 }
 
-# <VAR=value>...: main in a fresh output folder, its calls in CALLS.
-_run() {
-  : > "${CALLS}"
-  rm -rf "${OUT}" "${OUT}.work"
-  ( for setting in "$@"; do export "${setting?}"; done
-    export OPENCV_REPO=cv EMSDK_REPO=em OPENCV_VERSION=5.1.0 SCRIPT_DIR=/scripts OPENCV_WEB_OUTPUT_DIR="${OUT}" OPENCV_WEB_WORK_DIR="${OUT}.work"
-    set -e; main ) 2>&1
-}
+_engine OPENCV OPENCV_REPO=cv OPENCV_VERSION=5.1.0
 
 t_case "both builds are SIMD builds with a separate wasm file, and only one has threads"
 _ships LICENSE VERSION licenses/zlib-LICENSE simd/opencv.js simd/opencv_js.wasm threads/opencv.js threads/opencv_js.wasm
@@ -47,7 +37,7 @@ _refuses "ERROR OpenCV's licence texts could not be installed" _run BROKEN=notic
 _refuses "ERROR OpenCV's licence texts could not be installed" _run "BROKEN=no notice"
 
 t_case "Emscripten comes at ONNX Runtime Web's pin, and OpenCV at its own"
-t_assert_eq "clone cv 5.1.0,clone em emsdk-pin,emsdk emsdk," "$(grep -e '^clone' -e '^emsdk' "${CALLS}" | tr '\n' ',')"
+t_assert_eq "clone cv 5.1.0,clone emsdk emsdk-pin,emsdk emsdk," "$(grep -e '^clone' -e '^emsdk' "${CALLS}" | tr '\n' ',')"
 _run OPENCV_COMMIT=abc > /dev/null
 t_assert_grep "${CALLS}" '^clone cv abc$'
 

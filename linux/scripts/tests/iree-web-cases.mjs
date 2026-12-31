@@ -12,7 +12,7 @@ fs.writeFileSync(path.join(folder, 'webgpu_imports.mjs'), 'export const createIm
 fs.writeFileSync(path.join(folder, 'glue.mjs'), `export default async (options) => {
   const m = globalThis.made = { options, HEAPU8: new Uint8Array(4096), calls: [], live: new Set(), top: 8 };
   const say = (name) => (...a) => { m.calls.push([name, ...a].join(' ')); m.state = 0; queueMicrotask(() => { m.state = m.fail === name ? -1 : 1; options.iree.proactor.wake(); }); return m.stuck === name ? 1 : 0; };
-  return Object.assign(m, { _malloc: (n) => { const at = m.top; m.top += (n + 23) & ~15; m.live.add(at); return at; }, _free: (at) => m.live.delete(at), UTF8ToString: () => 'INTERNAL; broken',
+  return Object.assign(m, { _malloc: (n) => { if (n > (options.free ?? 4096)) return 0; const at = m.top; m.top += (n + 23) & ~15; m.live.add(at); return at; }, _free: (at) => m.live.delete(at), UTF8ToString: () => 'INTERNAL; broken',
     _iw_state: () => m.state, _iw_message: () => 0, _iw_poll() {}, _iw_open: say('open'), _iw_load: say('load'), _iw_close: say('close'),
     _iw_run: (x, n, s, rank) => { m.input = Array.from(new Float32Array(m.HEAPU8.buffer, x, n)); m.shape = Array.from(new Uint32Array(m.HEAPU8.buffer, s, rank)); return say('run')(); },
     _iw_result_count: () => 2, _iw_result_type: (i) => [0x21000020, 0x10000040][i], _iw_result_data: (i) => 2048 + 64 * i, _iw_result_bytes: () => 16,
@@ -54,6 +54,10 @@ const cases = {
     globalThis.made.fail = null;
     globalThis.made.stuck = 'run';
     await assert.rejects(opened.run(Float32Array.of(1), [1]), /no thread to work on/);
+    await assert.rejects(openIree({ module: MODULE, glue, options: { free: 100 } }), /no memory for 134 bytes/);
+    assert.deepEqual(Array.from(globalThis.made.HEAPU8.slice(0, 70)), Array(70).fill(0), 'without memory nothing is written, above all not at address 0');
+    const small = await openIree({ module: MODULE, glue, options: { free: 140 } });
+    await assert.rejects(small.run(new Float32Array(40), [40]), /no memory for 164 bytes/);
   },
   async gpu() {
     const asked = [];

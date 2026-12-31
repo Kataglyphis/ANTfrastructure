@@ -604,10 +604,10 @@
      "upstream": "merged"
     }
    ],
-   "note": "merged after the pinned Emscripten release"
+   "note": "in Emscripten 5.0.5, newer than the pinned release"
   },
-  "retired_by": "ORT_EMSDK_VERSION at a release whose Binaryen has #8559",
-  "next": "drop at that release",
+  "retired_by": "ORT_EMSDK_VERSION at 5.0.5 or newer",
+  "next": "drop at Emscripten 5.0.5",
   "evidence": [
    "docs/web-ai-runtimes.md#emscripten"
   ]

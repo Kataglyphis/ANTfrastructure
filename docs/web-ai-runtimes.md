@@ -16,14 +16,17 @@ from a CDN. To compile your own C++ for the browser, use the [Emscripten](#emscr
 | `litert-lm-web` | `@mediapipe/tasks-genai`, the older LLM runtime | Language models (`.task`, `.litertlm`) |
 | `opencv-web/simd`, `opencv-web/threads` | OpenCV.js, built by the chain | Image processing and ONNX models through `cv.dnn` |
 | `iree-web/simd`, `iree-web/threads` | IREE's runtime, built by the chain | Models [compiled beforehand](#iree) (`.vmfb`) |
+| `executorch-web/<build>` | ExecuTorch, built by the chain | PyTorch models [exported beforehand](#executorch) (`.pte`) |
+| `tvm-web` | TVM's page script and link parts, built by the chain | Models [compiled beforehand](#tvm) (`.wasm`) |
+| `llama-web` | [llama.cpp](#llamacpp) as wllama, built by the chain | Language models (`.gguf`) |
 
 The two LLM runtimes sit side by side because apps still use the older one. Start a new app on `@litert-lm/core`. Upstream
 calls it an early preview.
 
 ## Choosing an engine in an app
 
-[`web-engines.mjs`](../shared/web/javascript/web-engines.mjs) puts ONNX Runtime Web, OpenCV.js, LiteRT.js and IREE
-behind one interface, so a visitor can pick what runs a model. Use it in a module worker:
+[`web-engines.mjs`](../shared/web/javascript/web-engines.mjs) puts ONNX Runtime Web, OpenCV.js, LiteRT.js, IREE,
+ExecuTorch and TVM behind one interface, so a visitor can pick what runs a model. Use it in a module worker:
 
 ```js
 import { openEngine, probeEngines } from './web-engines.mjs';
@@ -39,17 +42,19 @@ model.release();
 | `opencv` | `cpu` | ONNX |
 | `litert` | `gpu`, `cpu`, `npu` | `.tflite` |
 | `iree` | `gpu`, `cpu` | `.vmfb`, one per target |
+| `executorch` | `gpu`, `cpu` | `.pte`, one per device |
+| `tvm` | `gpu`, `cpu` | `.wasm`, one per device |
 
 - `probeEngines` returns every row above with `ready`, and a `note` when it is not: `not-staged`, `no-webgpu` or WebNN's
-  [own note](#webnn-and-the-npu). It fetches the manifests only.
+  [own note](#webnn-and-the-npu). It fetches the manifests only. `guaranteed` is `false` for `npu`: show that choice as a wish.
 - `planEngine` takes the same `engine`, `device` and `base` and answers the provenance `openEngine` would have, before any
   download.
 - `auto` takes the GPU when a real one answers, else the CPU build. Every other device runs or is refused; nothing falls
   back in silence.
 - `model.provenance` names the build and version that ran.
-- A model has one float input. `run` answers its first output, or the one named by `output`. A `.vmfb` keeps no names, so
-  give IREE the output's position.
-- For IREE, ask `planEngine` first: its `target` names the `.vmfb` this browser needs.
+- A model has one float input. `run` answers its first output, or the one named by `output`. IREE, ExecuTorch
+  and TVM keep no names, so give them the output's position.
+- For those three, ask `planEngine` first: its `target` names the file this browser needs.
 - LiteRT.js loads once per worker. Start a new worker to change its device.
 
 Stage the engines beside the app. Each file goes under a path named by its bytes, and the module compares its sha256 with
@@ -65,8 +70,8 @@ script its threads start from. It refuses a release that moved either line.
 
 `node linux/scripts/web-engines-check.js --site <site>` runs every engine that is ready in headless Chrome, each on a small
 model with a known answer. `--browser webnn` or `webgpu` picks the browser, `--plain` leaves out the isolation headers, and
-`--require ort/cpu,opencv/cpu` fails when one of them cannot run. IREE's rows need `--iree-models`, a folder with
-`lib/iree-web-probe.mlir` [compiled](#iree) for each target.
+`--require ort/cpu,opencv/cpu` fails when one of them cannot run. IREE and TVM's rows need `--models`, a folder with
+their probe compiled for each target: `iree/simd.vmfb`, `tvm/cpu.wasm` and so on.
 
 To run your own worker with a visitor's choice, give
 [`ort-web-loader-check.js --worker`](docs-sites.md#loading-ort-web-in-an-app) `--backend opencv`: each request then carries
@@ -75,10 +80,33 @@ To run your own worker with a visitor's choice, give
 ### The image gate
 
 `smoke-web-engines.sh <image> <arch>` stages the engines out of a built image and runs each one in that image's Chrome: on
-an isolated page with threads, on a plain page, through WebNN, and IREE through WebGPU. The image's own `iree-compile` makes
-IREE's model first, so the gate covers the compiler too. `build-runtime-manifest.sh` runs it on every wrapper
+an isolated page with threads, on a plain page, through WebNN, and IREE, ExecuTorch and TVM through WebGPU. The image's own
+compilers make IREE's and TVM's models first, so the gate covers them too. llama.cpp then answers a prompt from a model made
+on the spot, with threads, without, and through WebGPU. All of it then runs again as in an [older Safari](#safari).
+`build-runtime-manifest.sh` runs the gate on every wrapper
 after the runtime smoke, and a red run publishes nothing. It covers amd64 only, as no other image has Chrome for Testing,
 and its GPU is Chrome's software adapter, never a real one.
+
+## Safari
+
+Every engine of [`web-engines.mjs`](#choosing-an-engine-in-an-app) and llama.cpp run in Safari on the CPU, and all but
+OpenCV.js on the GPU from Safari 26 on macOS 26 and iOS 26, which brought WebGPU.
+Nothing needs a switch: each engine asks the browser what it has and takes the build that fits.
+
+| Safari | Lacks | What that changes |
+|---|---|---|
+| 27.3 and later | nothing the engines use | the same builds as in Chrome |
+| 27 to 27.2 | relaxed SIMD | LiteRT.js runs its `compat` build, without threads; ExecuTorch a build without `-relaxed`; llama.cpp `wllama-compat.wasm` |
+| before 27 | JSPI too | ONNX Runtime Web also runs its `asyncify` build on the GPU |
+| before 26 | WebGPU too | CPU only |
+
+- Threads need the header `Cross-Origin-Embedder-Policy: require-corp`. Safari knows no `credentialless`.
+- `--older` makes both checks take JSPI and relaxed SIMD away from Chrome first. The image gate runs every engine that way too.
+- No Safari has WebNN, so an app there offers no NPU.
+- Safari 26.2 has [a bug](https://github.com/emscripten-core/emscripten/issues/25905) in memory that several threads grow. IREE
+  fails there on an isolated page; earlier and later versions compute. Without the isolation headers IREE runs there too.
+- WebKit builds from Safari 18.4's to 27.2's have run every engine on the CPU, on Linux. That WebKit has no WebGPU, so a real
+  Mac has yet to confirm the GPU.
 
 ## Using `@litert-lm/core`
 
@@ -114,7 +142,9 @@ const session = await createSession(loaded, model, { options: { graphOptimizatio
 - The loader never picks WebNN unasked. Without it, the loader takes its usual build, and `provenance.webnn.note` says
   why: `no-webnn`, `webnn-error` or `webnn-timeout`.
 - The device is a wish. `provenance.webnn.accelerated` is all the browser tells about the chip, and `null` when it tells
-  nothing. Chrome on Linux runs every WebNN device on the CPU.
+  nothing. Chrome on Linux runs every WebNN device on the CPU. On Windows it uses the GPU instead when Windows has no
+  library for the NPU, and reports the same success. Only Windows' own NPU counter in Task Manager proves the chip.
+- An NPU takes a model whose shapes are all fixed. Fold the computed ones first, or most nodes stay on the CPU.
 - `provenance.session` counts the nodes WebNN ran. The CPU runs the rest.
 - `unknown-device` refuses any other device. `webnn-build` refuses `build: 'cpu'`, which has no WebNN.
 - Try a large model with graph optimization off first. With it on, ORT 1.31.1 aborts while it creates the DEIM session, and
@@ -186,6 +216,69 @@ has no CMake build of it, so ours adds a small C interface, and `patches/iree` c
 [five fixes](upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser). The compile tool sets the flags a browser needs; do not
 call `iree-compile` without them.
 
+## ExecuTorch
+
+ExecuTorch runs PyTorch models without PyTorch. `executorch-web` has the builds `simd` for any page, `threads` for a
+cross-origin isolated one, and `webgpu`. Each file is 6 to 9 MB. `simd-relaxed` and `threads-relaxed` compute 15
+to 25 % faster with relaxed SIMD; an [older Safari](#safari) refuses such a file, so `web-engines.mjs` asks first.
+A small image model took 31 ms on one thread, 14 on four and 11 on eight. Export a model once per device, in a Python
+with `executorch` at the image's `EXECUTORCH_VERSION`:
+
+```python
+import torch
+from executorch.backends.webgpu.partitioner import WebGPUPartitioner
+from executorch.backends.xnnpack.partition.xnnpack_partitioner import XnnpackPartitioner
+from executorch.exir import to_edge_transform_and_lower
+
+program = torch.export.export(model.eval(), (example,))
+for name, partitioner in (("cpu", XnnpackPartitioner()), ("webgpu", WebGPUPartitioner())):
+    lowered = to_edge_transform_and_lower(program, partitioner=[partitioner]).to_executorch()
+    open(f"{name}.pte", "wb").write(lowered.buffer)
+```
+
+- Without a partitioner every operator runs on ExecuTorch's slow reference kernels.
+- `planEngine`'s `target` is `cpu` or `webgpu`. The `webgpu` build also runs `cpu.pte`, on one thread.
+- Without `web-engines.mjs`, import `executorch-web.js`, pass `threads` to its factory, and call `initWebGPU()` before
+  loading a WebGPU model.
+
+`build-executorch-web.sh` takes the same Emscripten as the other engines. It hands ExecuTorch the headers and operator lists
+of the PyTorch release it names instead of an installed PyTorch.
+
+## TVM
+
+TVM compiles a model and its runtime into one WebAssembly file of 3 MB and up; `tvm-web/tvmjs.js` runs that file. Compile once
+per device, in an image with [Emscripten](#emscripten):
+
+```bash
+python3 linux/scripts/lib/compile-tvm-web.py detector.onnx --out <site>/models
+```
+
+- It writes `cpu.wasm` and `webgpu.wasm`; `--target` picks one. Each takes about a minute.
+- An ONNX model needs fixed dimensions and a Python with `onnx` beside the image's packages. A `.json` that `tvm.ir.save_json`
+  wrote needs neither.
+- The CPU build has no threads, so it computes on one.
+- `web/dist/wasm` holds the parts the tool links in. A site does not need them.
+
+## llama.cpp
+
+`llama-web` is [wllama](https://github.com/ngxson/wllama) with the llama.cpp commit it names. It has two modules:
+`wllama.wasm` with 10 MB, and the slower `wllama-compat.wasm` with 17 MB for a browser without JSPI or relaxed SIMD, such as
+[Safari before 27.3](#safari). A page loads one of them, and either takes threads and WebGPU where the browser offers them. It
+chats and streams, so it is not one of `web-engines.mjs`'s engines:
+
+```js
+import { Wllama } from '/llama-web/wllama.js';
+const wllama = new Wllama({ default: '/llama-web/wllama.wasm' });
+wllama.setCompat({ wasm: '/llama-web/wllama-compat.wasm' });
+await wllama.loadModel([ggufBlob], { n_ctx: 2048, n_gpu_layers: 99 });
+const reply = await wllama.createCompletion({ prompt, max_tokens: 64 });
+```
+
+- Always call `setCompat` with your own path: wllama else fetches the second module from a public CDN.
+- Pass a `.gguf` as it is, even above 4 GB: wllama splits it in memory.
+- `node linux/scripts/llama-web-check.js --lib <folder> --model <probe.gguf>` checks a build; `lib/llama-web-probe.py` writes
+  that model.
+
 ## Emscripten
 
 `:latest` ships Emscripten on every arch, so your own C and C++ builds for the browser need no download. It is the release
@@ -220,4 +313,4 @@ The image check compiles a small program as the image user, with SIMD and except
 The step never fails the image build, so `smoke-media.sh` counts the modules, compiles them in Node and checks that every
 user can read them. A missing or damaged module is a warning there; an unreadable file is a failure.
 
-No check runs a language model in a browser.
+No check runs a LiteRT language model in a browser.

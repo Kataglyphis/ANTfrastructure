@@ -224,6 +224,14 @@ _check_web_readable "OpenCV.js" /usr/local/lib/opencv-web
 _check_web_runtime "IREE for the browser" /usr/local/lib/iree-web 2
 _web_wasm_node_compile "IREE for the browser" /usr/local/lib/iree-web
 _check_web_readable "IREE for the browser" /usr/local/lib/iree-web
+_check_web_runtime "llama.cpp for the browser" /usr/local/lib/llama-web 1
+_web_wasm_node_compile "llama.cpp for the browser" /usr/local/lib/llama-web
+_check_web_readable "llama.cpp for the browser" /usr/local/lib/llama-web
+_check_web_runtime "ExecuTorch for the browser" /usr/local/lib/executorch-web 5
+_web_wasm_node_compile "ExecuTorch for the browser" /usr/local/lib/executorch-web
+_check_web_readable "ExecuTorch for the browser" /usr/local/lib/executorch-web
+# TVM ships a script and link parts: its .wasm files are the compiled models.
+_check_web_readable "TVM for the browser" /usr/local/lib/tvm-web
 
 # OpenCV: import and functional test
 echo "--- OpenCV ---"
