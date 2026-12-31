@@ -48,6 +48,25 @@
 - The owner runs `Grant-ReclaimPermission.ps1` or `grant_reclaim_permission.py` once more per host; it replaces the older text.
   Until then the host check names the older one.
 
+## 2026-12-31 — llama.cpp, ExecuTorch and TVM for the browser; TVM works with NumPy 2.6
+
+- `:latest` ships three more browser engines, each built by its own stage at a pinned commit
+  ([docs](docs/web-ai-runtimes.md)): `llama-web` (wllama 4.1.0), `executorch-web` (1.7.0) and
+  `tvm-web` (0.27.0).
+- `web-engines.mjs` offers `executorch` and `tvm` on the CPU and WebGPU. `compile-tvm-web.py` turns an ONNX model into their
+  TVM modules, for which the image's own LLVM now has the WebAssembly target.
+- The image gate compiles TVM's probe model in the image and requires all three engines, on CPU and WebGPU.
+- `web-engines-check.js` takes `--models` in place of `--iree-models`: one folder per engine that needs compiled models.
+- `probeEngines` marks the `npu` rows `guaranteed: false`. On a Snapdragon X PC WebNN reported success while Windows computed on
+  the GPU: Windows offers browsers no NPU library there.
+- NumPy 2.6 scalars reached TVM as tensors, so no model compiled. Both lanes patch tvm-ffi with a port of
+  [tvm-ffi#994](docs/upstream-patches-ml-evidence.md#179).
+- `bump_versions.py` moves wllama and ExecuTorch with the Dawn bindings and the PyTorch release their sources name.
+- Safari: `llama-web` carries wllama's second module, `wllama-compat.wasm`, for a browser without JSPI or relaxed SIMD
+  ([which Safari lacks what](docs/web-ai-runtimes.md#safari)). It needs wllama's own patch to Binaryen, so the stage builds
+  `wasm-opt` at Emscripten's commit. `executorch-web` ships its CPU builds with and without relaxed SIMD. Both browser
+  checks take `--older`, and the image gate runs every engine that way as well.
+
 ## 2026-12-31 — A round of version updates before the image rebuild
 
 - Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint

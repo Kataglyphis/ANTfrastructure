@@ -49,6 +49,11 @@
 !linux/scripts/03-media/build/armnn/build-arm-compute-library.sh
 !linux/scripts/03-media/build/armnn/build-armnn.sh
 !linux/scripts/03-media/build/armnn/install-deps.sh
+!linux/scripts/03-media/build/executorch-web/CMakeLists.txt
+!linux/scripts/03-media/build/executorch-web/build-executorch-web.sh
+!linux/scripts/03-media/build/executorch-web/cores.js
+!linux/scripts/03-media/build/executorch-web/executorch-web-check.mjs
+!linux/scripts/03-media/build/executorch-web/probe.json
 !linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh
 !linux/scripts/03-media/build/ffmpeg/build-libvpl.sh
 !linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh
@@ -91,6 +96,7 @@
 !linux/scripts/03-media/build/litert/install-litert-web.sh
 !linux/scripts/03-media/build/litert/litert-wheel.sh
 !linux/scripts/03-media/build/llama-cpp/build-llama-cpp.sh
+!linux/scripts/03-media/build/llama-web/build-llama-web.sh
 !linux/scripts/03-media/build/onnxruntime/build/10-deps.sh
 !linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh
 !linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh
@@ -137,6 +143,7 @@
 !linux/scripts/03-media/build/openvino/install-deps.sh
 !linux/scripts/03-media/build/openvino/openvino-common.sh
 !linux/scripts/03-media/build/pyav/build-pyav.sh
+!linux/scripts/03-media/build/tvm-web/build-tvm-web.sh
 !linux/scripts/03-media/build/web/emscripten-env.sh
 !linux/scripts/03-media/core/arch-flags-*.env
 !linux/scripts/03-media/core/common.sh
@@ -179,6 +186,7 @@
 !linux/scripts/06-packaging/stage-cargo-licenses.py
 !linux/scripts/lib/log-bootstrap.sh
 !linux/scripts/patches/armnn/001-quote-source-group-name.patch
+!linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch
 !linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch
 !linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch
 !linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch
@@ -206,4 +214,5 @@
 !linux/scripts/patches/onnxruntime/005-cpuinfo-l2-count.patch
 !linux/scripts/patches/torchvision/001-torch-staging-paths.patch
 !shared/upstream/llguidance
+!shared/upstream/tvm-ffi/patches/0001-numpy-2.6-scalars-are-no-tensors.patch
 **/__pycache__

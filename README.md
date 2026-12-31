@@ -28,8 +28,8 @@ shell libraries and quality gates serve the family at `@develop`. The [docs site
 - One multi-arch `:latest` for Linux: ONNX Runtime with GenAI, OpenCV, FFmpeg, GStreamer, LiteRT, TVM and IREE.
 - Accelerator images: Hailo-10H in `:latest`, CUDA and DeepStream in `:latest-nvidia`, MIGraphX in `:latest-rocm`.
 - A Windows build image, `:winamd64`, with MSVC, clang-cl, DirectML and HailoRT; `:winarm64` is its arm64 bundle.
-- Composite actions, reusable workflows and shell and PowerShell libraries that every repository calls.
-- Gates that fail loudly: preflight, ratchets, mutation proofs and package checks, here and in every consumer.
+- Seven AI engines for the browser, from ONNX Runtime Web to llama.cpp. Safari on macOS and iOS runs them too.
+- Composite actions, reusable workflows and shared libraries for every repository. Their gates fail loudly.
 - Home-lab stacks, deliberately here: Ollama with Open WebUI, Home Assistant, Nextcloud AIO and Ansible.
 
 ## Quick start
@@ -58,6 +58,7 @@ A fresh host starts at [Linux Host Setup](docs/linux-host-setup.md) or [Windows 
 | Wire a new project, or reuse a shared script | [Adoption](docs/adopting-in-a-new-project.md) · [Shared libraries](docs/shared-script-libraries.md) |
 | Upgrade dependencies, in one repo or in all of them | [Dependency updates](docs/dependency-updates.md) |
 | Build the Linux images | [Basics](docs/linux-build-basics.md) · [Cross builds](docs/linux-cross-builds.md) |
+| Run AI models in Chrome, Edge and [Safari](docs/web-ai-runtimes.md#safari) | [Browser AI runtimes](docs/web-ai-runtimes.md) |
 | Build and accept the accelerator images | [Accelerators](docs/linux-accelerator-images.md) · [Acceptance](docs/image-acceptance.md) |
 | Build the Windows image and its arm64 bundle | [Windows builds](docs/windows-builds.md) · [Invariants](docs/windows-build-invariants.md) |
 | Package an app and check its licences | [Python app bundles](docs/python-app-bundles.md) · [Licences](docs/third-party-licenses.md) |

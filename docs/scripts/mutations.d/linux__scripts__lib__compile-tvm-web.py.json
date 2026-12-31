@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.tvm-web-compile-fixed-dims",
+  "target": "linux/scripts/lib/compile-tvm-web.py",
+  "find": "        if not all(shapes[value.name]):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
+  "why": "an ONNX file records an open dimension as 0, which is no size to compile for"
+ },
+ {
+  "id": "lib.tvm-web-compile-host",
+  "target": "linux/scripts/lib/compile-tvm-web.py",
+  "find": "host=WASM if target == \"webgpu\" else None",
+  "replace": "host=None",
+  "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
+  "why": "without a wasm host TVM compiles the code around the shaders for the build machine"
+ },
+ {
+  "id": "lib.tvm-web-compile-weights",
+  "target": "linux/scripts/lib/compile-tvm-web.py",
+  "find": "keep_params_in_input=False",
+  "replace": "keep_params_in_input=True",
+  "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
+  "why": "the page has one input; weights left outside make more"
+ },
+ {
+  "id": "lib.tvm-web-compile-runtime",
+  "target": "linux/scripts/lib/compile-tvm-web.py",
+  "find": "    os.environ[\"TVM_HOME\"] = str(args.runtime.resolve())\n",
+  "replace": "    os.environ.setdefault(\"TVM_HOME\", \"\")\n",
+  "test": "bash linux/scripts/tests/test-compile-tvm-web.sh",
+  "why": "TVM's linker looks for the image's runtime there"
+ }
+]

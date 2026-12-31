@@ -98,7 +98,7 @@ checker emits these permissions only for recorded empty GStreamer `source.patch`
 files.
 
 Keep the checker beside its stager, both Python package verifiers and their shared
-native AppImage/platform companions. A passed receipt never certifies complete closure.
+native AppImage/platform companions. 
 
 ## Maintaining this list
 
@@ -133,7 +133,7 @@ Add an object to the right `subsections[].entries[]` in `deps.json`:
 }
 ```
 
-**`spdx` is not optional**: the obligations follow from it. Add a new id to
+`spdx` is required: the obligations follow from it. Add a new id to
 [`scripts/license_obligations.py`](scripts/license_obligations.py) with what it
 requires, or the gate fails.
 
@@ -180,11 +180,7 @@ stating that a redistributed component was changed:
 - the webserver Dockerfile stops overlaying the generated page onto the path the
   site actually requests.
 
-Run them before committing:
 
-```bash
-PREFLIGHT_ONLY=version-snapshot,sbom bash linux/scripts/preflight.sh
-```
 
 ### What this list is NOT
 
@@ -226,17 +222,12 @@ relative to `$INSTDIR`. `$PLUGINSDIR` and other `$` entries never match. A path 
 case, fails. Only the selected files are extracted, and exactly those must come back.
 MSI paths are cabinet file identifiers, not installed paths.
 For multiple embedded cabinets the Python verifier requires `cabinet.cab::file-id`.
-Repeated rules extract all selected files in each cabinet together into temporary
-storage. Selected members must be unique, safe MSI file identifiers no larger
+ Selected members must be unique, safe MSI file identifiers no larger
 than 16 MiB. Ambiguous or aliased entries fail.
 Gzip-compressed notice members such
 as Flutter `NOTICES.Z` are checked after decompression.
-This checks only the rules supplied:
-it does not discover linked libraries, prove provenance, or establish
-that all legal obligations have been satisfied. Compare an inventory of the actual
-shipped dependencies and their exact source/build provenance before declaring the
-third-party notices complete. An unrelated wheel's notices do not prove a separately
-built native library's coverage.
+It checks only the rules supplied: it finds no linked library and proves no provenance.
+Compare an inventory of what ships, with its source and build, before you call the notices complete.
 
 For other MSI members, `Get-MsiInstalledFileId -Path <msi> -RelativePath <paths> -RootDirectoryId <id>`
 returns the File-table IDs in input order. Set `RootDirectoryName` as well when the expected
@@ -274,9 +265,8 @@ python3 linux/scripts/verify_package_binary.py app.deb --require 'opt/app/native
 bash linux/scripts/06-packaging/verify-native-appimage-binary.sh app.AppImage x64 usr/lib/app/native-helper stage/app/native-helper
 ```
 
-These checks establish selected regular-file byte equality. They do not prove
-producer authenticity, executable permissions, loader behavior, integrity of
-unselected archive members or complete native dependency licence obligations.
+These checks prove that the selected files are byte-equal. They say nothing about the producer, permissions,
+loading, other members or other licences.
 
 `Copy-OrtWheelLicenses` in `WindowsOrtLicense.Common.psm1` requires the actual DLL's SHA256
 to match exactly one wheel's DLL before copying its original `LICENSE` and
@@ -291,30 +281,27 @@ checks their real runtime paths in ZIP, MSI and MSIX. Apps without that runtime
 do not require an ORT wheel.
 
 `linux/scripts/06-packaging/stage-cargo-licenses.py` collects original texts for
-the target-filtered normal Cargo dependency graph after the locked dependencies
-are available offline; copies must carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `--root-package`, `--target`,
+the target-filtered normal Cargo dependency graph. The locked dependencies must be available offline.
+Copies carry `cargo_license_tree.py` beside it. Invoke it with `--workspace`, `--root-package`, `--target`,
 `--policy` and a new `--output-dir`. Its version-1 JSON policy maps
 `packages["name@version"].files` to `root` (`package` or `workspace`), `path`,
 `sha256` and `provenance`. A `workspace` path starts at `--policy-root` (default: the workspace). An SPDX
 `AND` expression needs a matching `reviewed_expression`. Missing, empty, symlinked or
 hash-mismatched sources fail, and so does a notice without a license.
 A `package` text keeps its path under `<name@version>/package/`; a `workspace` text
-lands as `<name@version>/workspace/<file name>`, so two workspace texts of one
+lands as `<name@version>/workspace/<file name>`. So two workspace texts of one
 package need distinct names (a Windows installer path must stay under 260 characters).
 The optional `--graph-scope tree-normal-build` runs live `cargo tree` for the
 root and target and includes normal and build edges; pass the build's own
 feature flags. Every selected name and version must resolve to
 one metadata source. The manifest records both the selected IDs and the
 conservative metadata graph, feature flags, Cargo version, compiler host,
-package sources and file hashes. Resolve the graph on each relevant build host.
-Cross-target selection on another host does not establish the native host graph.
+package sources and file hashes. Resolve the graph on each build host: another host's cross-target selection is not the native graph.
 The optional `--metadata` input is for test fixtures or analysis and cannot be
-used with tree selection or feature flags. Neither the Cargo graph
-nor this collector proves what was actually linked, covers native dependencies,
-or resolves corresponding-source obligations.
+used with tree selection or feature flags. Neither proves what was linked, covers native dependencies or meets source obligations.
 
 Two optional graph gates fail before anything is staged. `--forbid-package PATTERN`, repeatable, is a case-sensitive glob
-(`wgpu*`) over the selected graph's package names, and each match fails with its
+(`wgpu*`) over the selected graph's package names. Each match fails with its
 shortest path from the root over the scope's edges
 (`app@1.0.0 -> crate@1.2.0 -> wgpu@0.20.0`). `--max-runtime-packages N` counts what
 live `cargo tree --edges normal` lists for the root, target and feature flags, the
@@ -322,11 +309,9 @@ root and proc macros included and build dependencies not, and fails above N with
 count; it refuses `--metadata`. The conservative metadata graph holds more than that.
 Neither gate sees native libraries.
 
-The native ONNX Runtime finalizer now copies `LICENSE` and
-`ThirdPartyNotices.txt` from the checkout it actually builds to the corresponding
-output's `licenses/` directory, before the source tree is removed. A consumer
-must copy that directory with the corresponding native binary; this does not
-assert coverage of other shipped components or retrofit already-published images.
+The native ONNX Runtime finalizer copies `LICENSE` and `ThirdPartyNotices.txt` from the checkout it builds
+to the output's `licenses/` directory. A consumer copies that directory with the binary; it covers no other
+component.
 
 For an existing Linux image with wheels, `linux/scripts/06-packaging/stage-ort-wheel-licenses.py`
 accepts `--wheel-dir`, one or more `--library` paths, `--destination` and a
@@ -537,6 +522,11 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | GObject-Introspection | 1.86.0 | [gitlab.gnome.org/GNOME/gobject-introspection](https://gitlab.gnome.org/GNOME/gobject-introspection) | LGPLv2+ |
 | IREE | v3.15.0 | [iree.dev](https://iree.dev/) | Apache 2.0 with LLVM Exception |
 | Dawn, Abseil, SPIRV-Tools, SPIRV-Headers (in IREE) | IREE's pins | [dawn.googlesource.com/dawn](https://dawn.googlesource.com/dawn) | BSD 3-Clause / Apache 2.0 / MIT |
+| llama.cpp for the browser (wllama) | 4.1.0 | [github.com/ngxson/wllama](https://github.com/ngxson/wllama) | MIT |
+| ExecuTorch (browser) | v1.7.0 | [github.com/pytorch/executorch](https://github.com/pytorch/executorch) | BSD 3-Clause |
+| XNNPACK, cpuinfo, pthreadpool, FP16, FXdiv, FlatBuffers, pocketfft (in ExecuTorch) | ExecuTorch's pins | [github.com/google/XNNPACK](https://github.com/google/XNNPACK) | BSD / MIT / Apache 2.0 |
+| Eigen (in ExecuTorch) | ExecuTorch's pin | [gitlab.com/libeigen/eigen](https://gitlab.com/libeigen/eigen) | MPL 2.0 |
+| emdawnwebgpu | v20260317.182325 | [github.com/google/dawn](https://github.com/google/dawn) | BSD 3-Clause |
 | PyAV | 19.1.0 | [github.com/PyAV-Org/PyAV](https://github.com/PyAV-Org/PyAV) | BSD 3-Clause |
 
 ### Android Layer (`Dockerfile.android`)
@@ -959,6 +949,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Source:** <https://gitlab.gnome.org/GNOME/gobject-introspection>
 - **Revision:** 1.86.0
 
+### Eigen (in ExecuTorch) — Linux Images
+
+- **Licence:** MPL-2.0
+- **Source:** <https://gitlab.com/libeigen/eigen>
+- **Revision:** —
+
 ### Android builds of LiteRT / ONNX Runtime / OpenCV / GStreamer — Linux Images
 
 - **Licence:** Apache-2.0 AND MIT AND LGPL-2.0-or-later
@@ -1263,14 +1259,14 @@ page the user accepts. A ZIP or MSIX only carries it, and Microsoft's text does 
 that meets the "agree to terms" condition. Downloading the runtime at install time
 instead of shipping it avoids that question.
 
-- **CPack** (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both
+- CPack (`cmake/CPackCommon.cmake`, `kataglyphis_install_msvc_runtime_notice`) installs both
   files when `InstallRequiredSystemLibraries` or `KATAGLYPHIS_PACKAGE_DLL_DIR` brings the runtime,
   and appends the notice to the WiX licence page.
-- **`New-PortableBundle`** stages them for a runtime the DLL closure added, and checks every CPack
+- `New-PortableBundle` stages them for a runtime the DLL closure added, and checks every CPack
   MSI, ZIP and NSIS setup before copying it out.
-- **Python apps**: `New-PythonAppBundle.ps1` stages them after the VC++ runtime closure;
+- Python apps: `New-PythonAppBundle.ps1` stages them after the VC++ runtime closure;
   `New-PythonAppPackage.ps1` checks the ZIP, MSI and MSIX.
-- **The gate** (`Assert-PackageMsvcRuntimeNotice`, `WindowsMsvcRuntimeNotice.Common.psm1`) fails a
+- The gate (`Assert-PackageMsvcRuntimeNotice`, `WindowsMsvcRuntimeNotice.Common.psm1`) fails a
   finished package that carries the runtime without a `Redist.txt` byte-equal to the staged one. It
   reads the package's members, so it needs no staging step.
   `Get-NsisSetupFileNames` lists an NSIS setup's members. The gate judges neither the terms

@@ -8,42 +8,26 @@ WEB="${TESTS_DIR}/../03-media/build/iree-web"
 PY="${PREFLIGHT_PYTHON:-python3}"
 MEDIA="${TESTS_DIR}/../../Dockerfile.media"
 t_source_functions "${WEB}/build-iree-web.sh" iree_web_fetch iree_web_host_tools iree_web_build iree_web_install_shared main || exit 1
-t_source_functions "${WEB}/../web/emscripten-env.sh" web_fetch_emsdk web_clear_native_env web_emscripten_env web_build_wanted web_build_install web_install_version || exit 1
-t_private_tmpdir
-WORK="$(t_mktemp -d)"
 # shellcheck source=web-build-fixture.sh
 source "${TESTS_DIR}/web-build-fixture.sh"
 clone_or_update_repo() {
-  printf 'clone %s %s\n' "$1" "$3" >> "${CALLS}"
-  _breaks "clone $1" && return 1
-  mkdir -p "$2/build_tools/scripts/git" "$2/third_party/flatcc" "$2/upstream/emscripten/system/lib/libc/musl" "$2/runtime/src/iree/hal/drivers/webgpu"
-  printf 'third_party/flatcc\nthird_party/benchmark\n' > "$2/build_tools/scripts/git/runtime_submodules.txt"
-  printf 'licence of %s' "$1" | tee "$2/LICENSE" "$2/third_party/flatcc/LICENSE" "$2/upstream/emscripten/LICENSE" > "$2/upstream/emscripten/system/lib/libc/musl/COPYRIGHT"
-  printf 'calls' > "$2/runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs"
-  printf ':\n' > "$2/emsdk_env.sh"
+  local modules=build_tools/scripts/git/runtime_submodules.txt
+  _stub_clone "$@" LICENSE third_party/flatcc/LICENSE runtime/src/iree/hal/drivers/webgpu/webgpu_imports.mjs "${modules}" || return 1
+  printf 'third_party/flatcc\nthird_party/benchmark\n' > "$2/${modules}"
 }
-git() { printf 'git %s\n' "${*:3}" >> "${CALLS}"; if _breaks submodules; then return 1; fi; }
 python3() { printf 'library %s\n' "${3##*/}" >> "${CALLS}"; printf 'js' > "$4"; if _breaks library; then return 1; fi; }
 emcc() { printf 'emcc %s\n' "$*" >> "${CALLS}"; printf 'object' > "${!#}"; chmod 640 "${!#}"; _breaks kernel && return 1; return 0; }
 emcmake() { printf 'configure %s | CC=%s LDFLAGS=%s wrapper=%s launcher=%s\n' "${*:2}" "${CC-}" "${LDFLAGS-}" "$(printenv EM_COMPILER_WRAPPER)" "$(printenv CMAKE_CXX_COMPILER_LAUNCHER)" >> "${CALLS}"; }
 cmake() {
   printf 'cmake %s | CC=%s\n' "$*" "${CC-}" >> "${CALLS}"
   [ "$1" = --build ] || return 0
-  mkdir -p "$2"; printf 'js' > "$2/iree-web.js"; printf 'wasm' > "$2/iree-web.wasm"
-  if _breaks "build ${2##*/}"; then return 7; fi
+  _stub_build "$2" iree-web.js iree-web.wasm
 }
 
 mkdir -p "${WORK}/patches"
 printf 'printf "patches %%s %%s\\n" "$1" "${2##*/}" >> "${CALLS}"\n[ "${BROKEN}" != patches ]\n' > "${WORK}/patches/apply-iree-patches.sh"
 
-# <VAR=value>...: main in a fresh output folder, its calls in CALLS.
-_run() {
-  : > "${CALLS}"
-  rm -rf "${OUT}" "${OUT}.work"
-  ( export BROKEN; for setting in "$@"; do export "${setting?}"; done
-    export IREE_REPO=iree EMSDK_REPO=em IREE_VERSION=v3.15.0 SCRIPT_DIR="${WEB}" IREE_WEB_OUTPUT_DIR="${OUT}" IREE_WEB_WORK_DIR="${OUT}.work" IREE_PATCHES_DIR="${WORK}/patches"
-    set -e; main ) 2>&1
-}
+_engine IREE IREE_REPO=iree IREE_VERSION=v3.15.0 IREE_PATCHES_DIR="${WORK}/patches"
 
 t_case "both builds come from one patched source, and only one has threads"
 _ships LICENSE VERSION iree-web.mjs kernel-tls.o licenses/emscripten-LICENSE licenses/flatcc-LICENSE licenses/musl-COPYRIGHT simd/iree-web.js simd/iree-web.wasm threads/iree-web.js threads/iree-web.wasm webgpu_imports.mjs
@@ -56,7 +40,7 @@ t_needs "POSIX modes" t_posix_modes
 t_assert_eq "" "$(find "${OUT}/kernel-tls.o" "${OUT}" -type f ! -perm -004 2>&1)"
 
 t_case "IREE comes at its pin with only the runtime's submodules, patched before anything is configured"
-t_assert_eq "clone iree v3.15.0,git submodule update --init --depth 1 -- third_party/flatcc third_party/benchmark,patches runtime src,clone em emsdk-pin,emsdk emsdk," "$(head -5 "${CALLS}" | tr '\n' ',')"
+t_assert_eq "clone iree v3.15.0,git submodule update --init --depth 1 -- third_party/flatcc third_party/benchmark,patches runtime src,clone emsdk emsdk-pin,emsdk emsdk," "$(head -5 "${CALLS}" | tr '\n' ',')"
 
 t_case "the host tools are native, without the image's cross settings, and Emscripten sees none either"
 _run CC=aarch64-linux-gnu-gcc LDFLAGS=-fuse-ld=lld > /dev/null
@@ -65,7 +49,7 @@ t_assert_eq 2 "$(grep -c -e '^configure .*-DIREE_HOST_BIN_DIR=[^ ]*/host/tools |
 
 t_case "each step that fails names itself"
 _refuses "ERROR the emsdk pins could not be read" _run BROKEN=pins
-for step in "clone iree" "clone em" submodules patches; do
+for step in "clone iree" "clone emsdk" submodules patches; do
   _refuses "ERROR fetching IREE, its patches or the pinned emsdk failed" _run "BROKEN=${step}"
 done
 _refuses "ERROR IREE's host tools did not build" _run "BROKEN=build host"

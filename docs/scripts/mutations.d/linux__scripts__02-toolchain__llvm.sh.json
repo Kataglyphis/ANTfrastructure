@@ -146,16 +146,16 @@
  {
   "id": "compiler-llvm-tools.backend-mapping-raw-status",
   "target": "linux/scripts/02-toolchain/llvm.sh",
-  "find": "backend=\"$(llvm_cross_backend \"${target}\")\" || return $?",
-  "replace": "backend=\"$(llvm_cross_backend \"${target}\")\"",
+  "find": "do\n    backend=\"$(llvm_cross_backend \"${target}\")\" || return $?\n    case",
+  "replace": "do\n    backend=\"$(llvm_cross_backend \"${target}\")\"\n    case",
   "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
   "why": "A failed backend mapping must not become an empty or partial successful list."
  },
  {
   "id": "compiler-llvm-tools.foreign-backend-raw-failure",
   "target": "linux/scripts/02-toolchain/llvm.sh",
-  "find": "    llvm_cross_backend \"${target}\"\n    return $?",
-  "replace": "    llvm_cross_backend \"${target}\"\n    return 0",
+  "find": "    backend=\"$(llvm_cross_backend \"${target}\")\" || return $?\n    printf",
+  "replace": "    backend=\"$(llvm_cross_backend \"${target}\")\"\n    printf",
   "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
   "why": "Foreign backend selection must propagate the actual mapping failure under conditional callers."
  },
@@ -218,10 +218,26 @@
  {
   "id": "compiler-llvm-tools.native-AMDGPU-required",
   "target": "linux/scripts/02-toolchain/llvm.sh",
-  "find": "  printf '%s;AMDGPU' \"${result}\"",
-  "replace": "  printf '%s' \"${result}\"",
+  "find": "  printf '%s;AMDGPU;WebAssembly' \"${result}\"",
+  "replace": "  printf '%s;WebAssembly' \"${result}\"",
   "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
   "why": "The pinned native host compiler must retain AMDGPU alongside configured CPU targets."
+ },
+ {
+  "id": "compiler-llvm-tools.native-WebAssembly-required",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  printf '%s;AMDGPU;WebAssembly' \"${result}\"",
+  "replace": "  printf '%s;AMDGPU' \"${result}\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Without the WebAssembly target the image's TVM compiles no model for the browser."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-WebAssembly-required",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    printf '%s;WebAssembly' \"${backend}\"",
+  "replace": "    printf '%s' \"${backend}\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The arm64 and riscv64 images' TVM links this tree, so it needs the browser target too."
  },
  {
   "id": "compiler-llvm-tools.installed-backend-reuse",

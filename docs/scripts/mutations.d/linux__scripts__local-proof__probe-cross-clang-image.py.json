@@ -2,7 +2,7 @@
  {
   "id": "compiler-llvm-tools.preserved-probe-guard-01",
   "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
-  "find": "    assert len(backends) == 4 and set(backends) == BACKENDS, 'Native LLVM must carry exactly the three CPU backends and AMDGPU'\n",
+  "find": "    assert len(backends) == len(BACKENDS) and set(backends) == BACKENDS, 'Native LLVM must carry exactly the three CPU backends, AMDGPU and WebAssembly'\n",
   "replace": "    pass\n",
   "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
   "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."

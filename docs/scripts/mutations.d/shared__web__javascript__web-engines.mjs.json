@@ -230,5 +230,85 @@
   "replace": "      if (false) throw",
   "test": "bash linux/scripts/tests/test-web-engines.sh",
   "why": "an output that the module does not have is named instead of a TypeError"
+ },
+ {
+  "id": "docs-site.web-engine-npu-no-guarantee",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "guaranteed: device !== 'npu'",
+  "replace": "guaranteed: true",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "WebNN reports success when it computes on the GPU instead"
+ },
+ {
+  "id": "docs-site.web-engine-lowered-target",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "  plan.provenance.target = target;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an app downloads the model that target names"
+ },
+ {
+  "id": "docs-site.web-engine-executorch-build",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "(caps.cross_origin_isolated ? 'threads' : 'simd') +",
+  "replace": "'threads' +",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the threads build does not start on a page without isolation"
+ },
+ {
+  "id": "docs-site.web-engine-executorch-adapter",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "  if (device === 'gpu') await runtime.initWebGPU();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a WebGPU model does not load before the adapter is there"
+ },
+ {
+  "id": "docs-site.web-engine-executorch-missing-output",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "      if (!answer) throw",
+  "replace": "      if (false) throw",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "an output that the model does not have is named instead of a TypeError"
+ },
+ {
+  "id": "docs-site.web-engine-tvm-pipelines",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "  if (gpu) await tvm.asyncLoadWebGPUPipelines(machine.getInternalModule());\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "shaders compiled on first use block the worker"
+ },
+ {
+  "id": "docs-site.web-engine-tvm-frees-its-run",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "        tvm.endScope();\n      }\n    },\n    release()",
+  "replace": "      }\n    },\n    release()",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "every run would leave its tensors in the module's memory"
+ },
+ {
+  "id": "docs-site.web-engine-executorch-relaxed",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "(scope.WebAssembly.validate(RELAXED_SIMD) ? '-relaxed' : '')",
+  "replace": "'-relaxed'",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "Safari before 27.3 refuses a module with relaxed SIMD"
+ },
+ {
+  "id": "docs-site.web-engine-executorch-relaxed-probe",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "253, 128, 2, 11);",
+  "replace": "253, 14, 11);",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "a probe that no browser accepts would leave every visitor on the slower build"
+ },
+ {
+  "id": "docs-site.web-engine-relaxed-threads",
+  "target": "shared/web/javascript/web-engines.mjs",
+  "find": "provenance.build.startsWith('threads')",
+  "replace": "provenance.build === 'threads'",
+  "test": "bash linux/scripts/tests/test-web-engines.sh",
+  "why": "the faster build would run on one thread"
  }
 ]

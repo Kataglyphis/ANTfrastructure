@@ -118,5 +118,21 @@
   "replace": "  resolve_tvm_llvm\n",
   "test": "bash linux/scripts/tests/test-tvm-private-llvm.sh -k smoke",
   "why": "the version-script patch must run before configure"
+ },
+ {
+  "id": "tvm-llvm.ffi-checkout-needed",
+  "target": "linux/scripts/05-frameworks/tvm.sh",
+  "find": "  [ -e \"${ffi_dir}/.git\" ] || die",
+  "replace": "  [ -e \"${ffi_dir}/.git\" ] || true",
+  "test": "bash linux/scripts/tests/test-tvm-ffi-patch.sh",
+  "why": "git skips a patch without a word in a folder that is no checkout of its own"
+ },
+ {
+  "id": "tvm-llvm.ffi-clean-version",
+  "target": "linux/scripts/05-frameworks/tvm.sh",
+  "find": "update-index --assume-unchanged --stdin",
+  "replace": "update-index --refresh --stdin",
+  "test": "bash linux/scripts/tests/test-tvm-ffi-patch.sh",
+  "why": "setuptools-scm dates the version of a changed tree, and both ffi wheels must carry the same one"
  }
 ]

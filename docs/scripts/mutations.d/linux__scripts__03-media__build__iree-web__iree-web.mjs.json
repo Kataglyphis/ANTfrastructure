@@ -46,5 +46,13 @@
   "replace": "      (own ?? gpuDevice)?.destroy();\n",
   "test": "bash linux/scripts/tests/test-iree-web.sh",
   "why": "a page shares its device with its renderer, which must survive the model"
+ },
+ {
+  "id": "lib.iree-web-no-memory",
+  "target": "linux/scripts/03-media/build/iree-web/iree-web.mjs",
+  "find": "    if (!at) throw",
+  "replace": "    if (false) throw",
+  "test": "bash linux/scripts/tests/test-iree-web.sh",
+  "why": "a failed malloc returns 0, and the model would overwrite the runtime from address 0 on"
  }
 ]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "version-bump.web-one-named-version",
+  "target": "docs/scripts/bump_specs_web.py",
+  "find": "    if len(found) != 1:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-bump-web-engines.sh",
+  "why": "a file that names two versions, or none, would pin whichever comes first"
+ }
+]

@@ -92,7 +92,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/llm-stack/gateway/render_apisix.py' 'linux/llm-stack/tests/test_gateway_render.py' \
   'linux/llm-stack/tests/test_gateway_logtail.py' \
   'docs/scripts/verify_code_dupes.py' 'docs/scripts/verify_doc_dupes.py' \
-  'docs/scripts/sync_versions.py' 'docs/scripts/bump_tools.py' 'docs/scripts/bump_specs_esp.py' 'docs/scripts/bump_fetch.py' 'docs/scripts/bump_images.py' \
+  'docs/scripts/sync_versions.py' 'docs/scripts/bump_tools.py' 'docs/scripts/bump_specs_esp.py' 'docs/scripts/bump_specs_web.py' 'docs/scripts/bump_fetch.py' 'docs/scripts/bump_images.py' \
   'linux/host-config/ghcr_metadata.py' \
   'linux/scripts/01-core/manifest-base-layer.py' 'linux/scripts/01-core/registry-config-label.py' \
   'linux/scripts/01-core/registry-digest.py' 'linux/scripts/01-core/registry_client.py' 'linux/scripts/02-toolchain/oci-layers-extract.py' \
@@ -216,7 +216,7 @@ windows_environment_checked_files=('windows/scripts/build/litert-wheel-smoke.py'
 [ "${#py_files[@]}" -gt 0 ] || { echo "No tracked Python files found" >&2; exit 2; }
 [ "${#quality_files[@]}" -gt 0 ] || { echo "No tracked Python quality or test scripts found" >&2; exit 2; }
 [ "${#windows_quality_files[@]}" -gt 0 ] || { echo "No tracked Windows Python certificate scripts found" >&2; exit 2; }
-[ "${#parameter_return_files[@]}" -eq 162 ] || { echo "Expected 162 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
+[ "${#parameter_return_files[@]}" -eq 163 ] || { echo "Expected 163 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
 jetson_dockerfile="${ROOT}/linux/Dockerfile.torch"
 [ -f "${jetson_dockerfile}" ] || { echo "Torch Dockerfile is missing for the Jetson type gate" >&2; exit 2; }
 grep -Fq 'source=linux/jetson-webcam/app.py,target=/tmp/venv-probe-ty/jetson-webcam-app.py,ro' "${jetson_dockerfile}" || {
