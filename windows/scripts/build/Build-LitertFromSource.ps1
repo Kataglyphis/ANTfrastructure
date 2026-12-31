@@ -51,7 +51,7 @@ function Get-LitertEigenSourceArg {
     return "-DFETCHCONTENT_SOURCE_DIR_EIGEN=$($Destination -replace '\\', '/')"
 }
 
-$LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.5.0'
+$LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.5.1'
 $litertInstallDir = Join-Path $InstallDir 'lib\litert'
 
 Write-Host "=== LiteRT source build ($LiteRtVersion, Ninja+clang-cl) ==="

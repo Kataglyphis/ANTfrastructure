@@ -23,6 +23,16 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — A round of version updates before the image rebuild
+
+- Images: LiteRT 2.5.1, Flet 1.2.3, NumPy 2.6.0, sqlite3 wasm 3.9.5 (the same file as 3.9.4), llama.cpp HIP b13852 and hadolint
+  2.20.0. The nvidia lanes' torch comes from cu135.
+- Upstream serves torchvision's cu134 wheel on the cu135 index. The venv probe now accepts a torchvision of the same CUDA
+  major, which is what torchvision itself checks; torch must still name `PYTORCH_CUDA_INDEX`.
+- Host tools: Renovate 45.60.5 on Node 26.15.1, gersemi 0.30.3, windows_exporter 0.32.3, and Renovate's npm overrides.
+  `bump_versions.py --approve RENOVATE_NODE_VERSION` offered a Node 27 alpha, so that pin was set by hand.
+- Not moved: `markdown-it-py` in `quality/dartdoc`, which has to land with the image rebuild.
+
 ## 2026-12-30 — IREE for the browser, on the CPU and through WebGPU
 
 - `:latest` ships IREE's runtime for the browser under `/usr/local/lib/iree-web`: `simd` for every page and WebGPU, `threads` for

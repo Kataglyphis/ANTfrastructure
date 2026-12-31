@@ -4,7 +4,7 @@
 # Safety-net defaults; the orchestrator passes versions.env values via append_version_build_args.
 ARG ONNXRUNTIME_VERSION="v1.32.0"
 ARG ONNXRUNTIME_GENAI_VERSION="v0.20.0"
-ARG LITERT_VERSION="v2.5.0"
+ARG LITERT_VERSION="v2.5.1"
 ARG OPENCV_VERSION="5.1.0"
 ARG GSTREAMER_VERSION="1.29.2"
 

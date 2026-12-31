@@ -83,7 +83,7 @@ What the variant changes, all in `build-cross-chain.sh` / `stage-defs.sh`:
 - **The runtime lane budgets 280 GB per arch** (`CROSS_RUNTIME_LANE_GB`), not 165. A rocm lane
   filled 225 GB free and failed `failed to extract layer`. Its wrapper is about 100 GB unpacked.
   The smoke unpacks a second copy beside it.
-- The wrappers take `onnxruntime-gpu` + `pytorch-<PYTORCH_CUDA_INDEX>` (`pytorch-cu134`) unless you pin
+- The wrappers take `onnxruntime-gpu` + `pytorch-<PYTORCH_CUDA_INDEX>` (`pytorch-cu135`) unless you pin
   `ONNX_PACKAGE` / `PYTORCH_EXTRA`, and only that one onnxruntime flavour: the
   amd64 CPU `onnxruntime_dnnl` wheel is pruned from a GPU venv. Both flavours' `cp3XYt`
   twins stay in `/opt/wheels-free-threaded`, and an X.Yt venv takes the one its GIL store names

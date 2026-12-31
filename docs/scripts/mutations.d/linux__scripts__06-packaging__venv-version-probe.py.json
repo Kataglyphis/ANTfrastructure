@@ -54,5 +54,21 @@
   "replace": "        elif lv and lv != want_variant:\n",
   "test": "bash linux/scripts/tests/test-python-probes.sh",
   "why": "a plain 2.15.0 from PyPI names no variant and would pass as the chain's torch"
+ },
+ {
+  "id": "smoke.venv-probe-torch-keeps-its-line",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "    return dist_name == \"torchvision\" and bool(want and found)",
+  "replace": "    return bool(want and found)",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "torch from another CUDA index than PYTORCH_CUDA_INDEX would pass, and only torchvision is built once per CUDA major"
+ },
+ {
+  "id": "smoke.venv-probe-vision-needs-the-cuda-major",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": " and want[1] == found[1]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a cu126 torchvision beside a cu135 torch raises on import, so the version check must refuse it first"
  }
 ]

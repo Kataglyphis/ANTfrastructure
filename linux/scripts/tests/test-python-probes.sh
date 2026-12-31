@@ -79,6 +79,16 @@ class ProbeTests(unittest.TestCase):
                     self.probe.check_variant("torchvision", "0.29.2", True, failures)
                     self.assertEqual(failures, [f"torch variant +{index} != +{chain}", f"torchvision variant +? != +{chain}"])
 
+    def test_only_torchvision_may_come_from_another_line_of_the_cuda_major(self):
+        cases = (("torch", "2.16.0+cu135", True), ("torch", "2.16.0+cu134", False), ("torchvision", "0.29.2+cu135", True),
+                 ("torchvision", "0.29.2+cu134", True), ("torchvision", "0.29.2+cu126", False),
+                 ("torchvision", "0.29.2+cpu", False), ("torchvision", "0.29.2", False))
+        for dist, version, accepted in cases:
+            with self.subTest(version, dist=dist), patch.object(self.probe, "want_variant", "cu135"), patch.object(self.probe, "is_riscv64", False):
+                failures = []
+                self.probe.check_variant(dist, version, True, failures)
+                self.assertEqual(not failures, accepted)
+
     def test_a_prerelease_never_matches_its_release_pin(self):
         for version in ("0.15.2a0+git123", "0.15.2a0", "0.15.2rc1", "0.15.2.dev3+local"):
             with self.subTest(version):
