@@ -50,8 +50,8 @@
  {
   "id": "smoke.venv-probe-no-variant-is-no-match",
   "target": "linux/scripts/06-packaging/venv-version-probe.py",
-  "find": "        elif lv != want_variant:\n",
-  "replace": "        elif lv and lv != want_variant:\n",
+  "find": "        elif lv != want_variant and not same_cuda_major(dist_name, lv):\n",
+  "replace": "        elif lv and lv != want_variant and not same_cuda_major(dist_name, lv):\n",
   "test": "bash linux/scripts/tests/test-python-probes.sh",
   "why": "a plain 2.15.0 from PyPI names no variant and would pass as the chain's torch"
  },
