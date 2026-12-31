@@ -972,5 +972,34 @@
   "evidence": [
    "docs/upstream-patches-ml-evidence.md#172-to-178-iree-in-the-browser"
   ]
+ },
+ {
+  "id": "179",
+  "group": "shared-tvm",
+  "lane": "shared",
+  "repo": "apache/tvm-ffi",
+  "change": "NumPy 2.6 scalars stay Python numbers",
+  "paths": [
+   "shared/upstream/tvm-ffi/patches/0001-numpy-2.6-scalars-are-no-tensors.patch",
+   "linux/scripts/05-frameworks/tvm.sh::patch_tvm_ffi",
+   "windows/scripts/build/Build-TvmFromSource.ps1::Invoke-TvmFfiSourcePatch"
+  ],
+  "class": "required",
+  "importance": "with NumPy 2.6 a scalar reaches TVM as a tensor, and compiling a model fails",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "apache/tvm-ffi#994",
+     "upstream": "open"
+    }
+   ],
+   "note": "another author's fix, ported to the tvm-ffi commit that TVM_COMMIT pins"
+  },
+  "retired_by": "TVM_COMMIT once its tvm-ffi has #994",
+  "next": "drop the patch when it no longer applies because the fix is in",
+  "evidence": [
+   "docs/upstream-patches-ml-evidence.md#179"
+  ]
  }
 ]

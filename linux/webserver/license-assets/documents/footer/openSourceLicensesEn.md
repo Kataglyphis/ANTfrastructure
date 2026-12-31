@@ -76,6 +76,11 @@ its own license terms.
 | GObject-Introspection | 1.86.0 | [gitlab.gnome.org/GNOME/gobject-introspection](https://gitlab.gnome.org/GNOME/gobject-introspection) | LGPLv2+ |
 | IREE | v3.15.0 | [iree.dev](https://iree.dev/) | Apache 2.0 with LLVM Exception |
 | Dawn, Abseil, SPIRV-Tools, SPIRV-Headers (in IREE) | IREE's pins | [dawn.googlesource.com/dawn](https://dawn.googlesource.com/dawn) | BSD 3-Clause / Apache 2.0 / MIT |
+| llama.cpp for the browser (wllama) | 4.1.0 | [github.com/ngxson/wllama](https://github.com/ngxson/wllama) | MIT |
+| ExecuTorch (browser) | v1.7.0 | [github.com/pytorch/executorch](https://github.com/pytorch/executorch) | BSD 3-Clause |
+| XNNPACK, cpuinfo, pthreadpool, FP16, FXdiv, FlatBuffers, pocketfft (in ExecuTorch) | ExecuTorch's pins | [github.com/google/XNNPACK](https://github.com/google/XNNPACK) | BSD / MIT / Apache 2.0 |
+| Eigen (in ExecuTorch) | ExecuTorch's pin | [gitlab.com/libeigen/eigen](https://gitlab.com/libeigen/eigen) | MPL 2.0 |
+| emdawnwebgpu | v20260317.182325 | [github.com/google/dawn](https://github.com/google/dawn) | BSD 3-Clause |
 | PyAV | 19.1.0 | [github.com/PyAV-Org/PyAV](https://github.com/PyAV-Org/PyAV) | BSD 3-Clause |
 
 ### Android Layer (`Dockerfile.android`)
@@ -496,6 +501,12 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 - **Licence:** LGPL-2.0-or-later
 - **Source:** <https://gitlab.gnome.org/GNOME/gobject-introspection>
 - **Revision:** 1.86.0
+
+### Eigen (in ExecuTorch) — Linux Images
+
+- **Licence:** MPL-2.0
+- **Source:** <https://gitlab.com/libeigen/eigen>
+- **Revision:** —
 
 ### Android builds of LiteRT / ONNX Runtime / OpenCV / GStreamer — Linux Images
 

@@ -183,6 +183,28 @@ TAPPAS Meson hardcodes the system multiarch libdir. The build copies the plugin 
 the image's `GST_PLUGIN_PATH` location. This is local packaging policy, not the Meson argument defect in
 record 158. Keep it local and verify the registry scan and plugin load after any layout change.
 
+## TVM
+
+<!-- generated:patch-register.shared-tvm:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [179](#179) | apache/tvm-ffi | NumPy 2.6 scalars stay Python numbers | `shared/upstream/tvm-ffi/patches/0001-numpy-2.6-scalars-are-no-tensors.patch`, `linux/scripts/05-frameworks/tvm.sh::patch_tvm_ffi`, `windows/scripts/build/Build-TvmFromSource.ps1::Invoke-TvmFfiSourcePatch` | required | with NumPy 2.6 a scalar reaches TVM as a tensor, and compiling a model fails | filed; [apache/tvm-ffi#994](https://github.com/apache/tvm-ffi/issues/994) open; another author's fix, ported to the tvm-ffi commit that TVM_COMMIT pins | TVM_COMMIT once its tvm-ffi has #994 | drop the patch when it no longer applies because the fix is in |
+
+<!-- generated:patch-register.shared-tvm:end -->
+
+<a id="179"></a>
+### 179. NumPy 2.6 scalars reach TVM as tensors
+
+NumPy 2.6 gives its scalars `__dlpack__`. tvm-ffi takes whatever has that method for a tensor, so `np.int64(3)` arrives as a
+`Tensor`. Compiling a one-layer ONNX model then stops with ``calling `ir.Range` ... Expected `Optional<ir.Expr>` but got
+`ffi.Tensor` ``. [tvm-ffi#994](https://github.com/apache/tvm-ffi/pull/994) converts
+scalars before it looks for the method. One of its hunks does not fit the tvm-ffi commit that `TVM_COMMIT` pins, so ours is a port.
+Upstream's 26 NumPy tests pass with 2.6.0 on that commit, and the same model compiles.
+
+`git apply` skips a patch without a word in a folder that is no checkout of its own, so both lanes look for `.git` first.
+
 ## IREE
 
 <a id="86-to-89-iree-and-cmake"></a>

@@ -33,6 +33,11 @@ _esp="$(_audit_expr "' | '.join(k + ': ' + ' '.join(bump_coverage.classify(bv.re
 t_assert_contains "${_esp}" "ESPUP_X86_64_SHA256: bump extra with ESPUP_VERSION | ESPUP_AARCH64_SHA256: bump extra with ESPUP_VERSION | ESPFLASH_X86_64_SHA256: bump extra with ESPFLASH_VERSION | ESPFLASH_AARCH64_SHA256: bump extra with ESPFLASH_VERSION | ESP_IDF_VERSION: hand MANUAL | ESP_IDF_COMMIT: hand with ESP_IDF_VERSION | ESP_WHO_COMMIT: hand ESP-WHO tags no releases; the owner picks the commit" \
   "a digest with no spec row would be a checksum, and a hand pin needs MANUAL, a FOLLOWS row or a STANDALONE row"
 
+t_case "the browser engines' coupled pins ride along with their release"
+t_needs "a POSIX Python that can read the fixture paths" t_posix_python
+t_assert_eq "rc bump, bump extra with WLLAMA_VERSION, bump extra with WLLAMA_VERSION, bump, bump extra with EXECUTORCH_VERSION, bump extra with EXECUTORCH_VERSION" \
+  "$(_audit_expr "', '.join(' '.join(bump_coverage.classify(bv.read_env())[k]).strip() for k in ('WLLAMA_VERSION', 'WLLAMA_COMMIT', 'EMDAWNWEBGPU_SHA256', 'EXECUTORCH_VERSION', 'EXECUTORCH_COMMIT', 'EXECUTORCH_TORCH_COMMIT'))")"
+
 t_case "a new commit or asset pin no longer hides behind the non-version filter"
 t_needs "a POSIX Python that can read the fixture paths" t_posix_python
 _mut="$(_audit_pins audit_unclassified versions.env NEWLIB_COMMIT=0123456789abcdef0123456789abcdef01234567 versions.env NEWLIB_ASSET=newlib.zip)"

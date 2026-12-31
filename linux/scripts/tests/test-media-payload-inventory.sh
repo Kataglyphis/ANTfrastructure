@@ -16,7 +16,8 @@ trap 'rm -rf "${WORK}"' EXIT
 expected=(/usr/local/lib/onnxruntime-genai /usr/local/lib/onnxruntime-gpu /usr/local/lib/onnxruntime-ep-amdgpu /usr/local/lib/onnxruntime-ep-qnn /usr/local/lib/onnxruntime-ep-tensorrt /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-spacemit /usr/local/include/tflite /usr/local/include/absl
   /usr/local/include/tensorflow /usr/local/include/flatbuffers /usr/local/include/c /usr/local/lib/pkgconfig/litert.pc
   /usr/local/lib/pkgconfig/tensorflow-lite.pc /usr/local/lib/pkgconfig/tensorflowlite_c.pc /usr/local/lib/pkgconfig/libvvdec.pc
-  /usr/local/lib/litert-web /usr/local/lib/litert-lm-web /usr/local/lib/onnxruntime-web /usr/local/lib/opencv-web /usr/local/lib/iree-web)
+  /usr/local/lib/litert-web /usr/local/lib/litert-lm-web /usr/local/lib/onnxruntime-web /usr/local/lib/opencv-web /usr/local/lib/iree-web
+  /usr/local/lib/llama-web /usr/local/lib/executorch-web /usr/local/lib/tvm-web)
 observed=(/usr/local/lib/onnxruntime-genai /usr/local/lib/onnxruntime-gpu /usr/local/lib/onnxruntime-ep-amdgpu /usr/local/lib/onnxruntime-ep-qnn /usr/local/lib/onnxruntime-ep-tensorrt /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-spacemit /usr/local/include/tflite /usr/local/include/tensorflow /usr/local/lib/pkgconfig/litert.pc)
 copy_glob() { :; }
 copy_cuda_payload() { printf 'CUDA\n' >> "${WORK}/order"; }
@@ -70,7 +71,7 @@ _web_smoke() { ( pass() { printf 'PASS %s\n' "$*"; }; fail() { printf 'FAIL %s\n
 t_assert_eq "PASS fixture is readable for every user" "$(_web_smoke "${_image}${_npm}")"
 t_assert_eq "FAIL fixture: only its owner can read ${SRCPREFIX}${_npm}/index.js" "$(_web_smoke "${SRCPREFIX}${_npm}")"
 t_assert_eq "" "$(_web_smoke "${WORK}/no such payload")" "a payload this image does not ship is the runtime check's business"
-t_assert_eq 5 "$(grep -c '^_check_web_readable "' "${SMOKE}")" "each of the five web payloads is checked"
+t_assert_eq 8 "$(grep -c '^_check_web_readable "' "${SMOKE}")" "each of the eight web payloads is checked"
 function [ {
   if builtin [ "${1:-}" = -e ]; then builtin [ -e "${WORK}/smoke$2" ]; else builtin [ "$@"; fi
 }

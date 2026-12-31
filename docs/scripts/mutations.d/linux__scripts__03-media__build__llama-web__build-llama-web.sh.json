@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.llama-web-packed-module",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "  node \"${src}/scripts/pack_wasm.js\" \"${build}/wllama.wasm\" \"$2\"\n",
+  "replace": "  cp \"${build}/wllama.wasm\" \"$2\"\n",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "wllama's script reads its glue out of the packed module, so a plain one does not start"
+ },
+ {
+  "id": "lib.llama-web-build-failure",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "--target wllama --parallel \"$(media_jobs)\" || return $?",
+  "replace": "--target wllama --parallel \"$(media_jobs)\" || true",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "a failed build must not go on to install an older or empty file"
+ },
+ {
+  "id": "lib.llama-web-npm-checksum",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "\"${WLLAMA_NPM_SHA256}\"",
+  "replace": "\"skip\"",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "the script side comes from npm, and only its checksum ties it to the pin"
+ },
+ {
+  "id": "lib.llama-web-no-foreign-cache",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "    -DGGML_CCACHE=OFF ",
+  "replace": "    ",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "llama.cpp takes a ccache it finds, past the hub cache"
+ },
+ {
+  "id": "lib.llama-web-compat-module",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "  llama_web_wasm_opt || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "the stock wasm-opt cannot combine Asyncify with exceptions, so Safari's module would not build or not run"
+ },
+ {
+  "id": "lib.llama-web-compat-flag",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "-DGGML_WEBGPU_JSPI=OFF -DWLLAMA_COMPAT=ON",
+  "replace": "-DGGML_WEBGPU_JSPI=ON",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "both modules would then need JSPI, which Safari before 27 lacks"
+ },
+ {
+  "id": "lib.llama-web-wasm-opt-patches",
+  "target": "linux/scripts/03-media/build/llama-web/build-llama-web.sh",
+  "find": "apply-patch.sh\" \"${patch}\" \"${src}\" || return $?",
+  "replace": "apply-patch.sh\" \"${patch}\" \"${src}\" || true",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "an unpatched wasm-opt would go on to build Safari's module"
+ }
+]

@@ -610,12 +610,25 @@ function Get-TvmRocmLlvmTargets {
     return $tvmLlvmTargetsBuilt
 }
 
+# NumPy 2.6 scalars reach TVM as tensors without it, so no model compiles; see docs/upstream-patches-ml-evidence.md § 179.
+function Invoke-TvmFfiSourcePatch {
+    param([Parameter(Mandatory)][string]$SourceDir, [Parameter(Mandatory)][string]$AssetRoot)
+
+    $ffiDir = Join-Path $SourceDir '3rdparty\tvm-ffi'
+    # git skips a patch without a word when the folder is no checkout of its own.
+    if (-not (Test-Path (Join-Path $ffiDir '.git'))) { throw "TVM: $ffiDir is no git checkout, so its patches cannot be applied" }
+    $patchDir = Join-Path $AssetRoot 'patches\tvm-ffi'
+    if (-not (Test-Path $patchDir)) { $patchDir = Join-Path $AssetRoot '..\..\shared\upstream\tvm-ffi\patches' }
+    Invoke-RequiredSourcePatch -PatchFile (Join-Path $patchDir '0001-numpy-2.6-scalars-are-no-tensors.patch') -SourceDir $ffiDir
+}
+
 # TVM_COMMIT wins over TVM_REF: a branch shadows the tag; see versions.env § TVM_COMMIT.
 $TvmVersion = Get-SourceBuildVersion -Value $TvmVersion -EnvironmentVariables @('TVM_COMMIT', 'TVM_REF', 'TVM_VERSION') -DefaultValue 'v0.27.0'
 
 Write-Host "=== TVM source build ($TvmVersion, Ninja+clang-cl) ==="
 
 Invoke-GitClone -RepoUrl 'https://github.com/apache/tvm.git' -Tag $TvmVersion -SourceDir $SourceDir -Recursive | Out-Null
+Invoke-TvmFfiSourcePatch -SourceDir $SourceDir -AssetRoot $scriptAssetRoot
 
 # VsDevCmd for the MSVC STL headers; the python blocks below set up their own env.
 Enter-VsDevCmdEnvironment

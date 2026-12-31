@@ -54,5 +54,21 @@
   "replace": "            & {\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
   "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
+ },
+ {
+  "id": "wheels-source.tvm-ffi-patch-call",
+  "target": "windows/scripts/build/Build-TvmFromSource.ps1",
+  "find": "Invoke-TvmFfiSourcePatch -SourceDir $SourceDir -AssetRoot $scriptAssetRoot\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiPatch.Tests.ps1 -ResultFile logs/code-quality/tvm-ffi-patch-mutation.json",
+  "why": "with NumPy 2.6 the unpatched TVM compiles no model"
+ },
+ {
+  "id": "wheels-source.tvm-ffi-patch-checkout",
+  "target": "windows/scripts/build/Build-TvmFromSource.ps1",
+  "find": "if (-not (Test-Path (Join-Path $ffiDir '.git'))) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiPatch.Tests.ps1 -ResultFile logs/code-quality/tvm-ffi-patch-mutation.json",
+  "why": "git skips a patch without a word in a folder that is no checkout of its own"
  }
 ]

@@ -123,6 +123,7 @@ from bump_images import (  # noqa: F401  re-exported: tests and the spec modules
     x265_pin,
 )
 from bump_specs_esp import spec_espflash, spec_espup
+from bump_specs_web import spec_executorch, spec_wllama
 from bump_specs_windows import (  # noqa: F401  re-exported: tests and the spec modules reach these as bv.<name>
     _VULKAN_WINDOWS_VERSIONS,
     nsis_version_from_tag,
@@ -340,6 +341,8 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("OSV_SCANNER_VERSION", spec_osv_scanner, "none (security-audit.sh bootstrap)"),
     ("SLANG_VERSION", spec_slang, "linux package slang layer (amd64, arm64) + android slang-source (riscv64)"),
     ("GOOGLETEST_VERSION", spec_googletest, "linux package googletest source layer"),
+    ("WLLAMA_VERSION", spec_wllama, "linux media llama-web (its commit, npm SHA256 and Dawn bindings ride along; executorch-web takes those bindings too)"),
+    ("EXECUTORCH_VERSION", spec_executorch, "linux media executorch-web (its commit and PyTorch's ride along)"),
     ("ESPUP_VERSION", spec_espup, "linux package esp32-toolchain layer (amd64, arm64)"),
     ("ESPFLASH_VERSION", spec_espflash, "linux package esp32-toolchain layer (amd64, arm64)"),
     ("MOLD_LINUX_VERSION", spec_mold, "none (opt-in linker, fetched on demand)"),
