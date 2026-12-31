@@ -44,6 +44,7 @@ fresh_files() {
 }
 
 g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { say "the image has no user $u"; exit 2; }
+if [ -e /run/secrets/sccache_s3 ]; then install -m 600 -o "$u" -g "$g" /run/secrets/sccache_s3 /tmp/sccache_s3 && export SCCACHE_S3_SECRET_FILE=/tmp/sccache_s3 || exit 2; fi
 if [ "${fresh}" -eq 1 ]; then
   (set -o pipefail; cd /host-checkout && fresh_files | tar --format=posix --anchored --no-wildcards "${volumes[@]}" "${locks[@]}" --null -T - -cf - | tar -C /workspace -xpf -) \
     && chown -R "$u:$g" /workspace || { say "could not copy the tracked files for $u"; exit 2; }
@@ -53,7 +54,6 @@ mapfile -d '' -t left < <(cd /host-checkout && cache_dirs)
 [ "${#left[@]}" -eq 0 ] || say "not copied in, marked as a cache by CACHEDIR.TAG:$(names "${left[@]}")"
 # posix keeps an mtime's nanoseconds; tar's exit 1 only says a file changed meanwhile.
 (set -o pipefail; tar -C /host-checkout --format=posix --anchored --no-wildcards "${volumes[@]}" "${left[@]/#/--exclude=}" "${locks[@]}" -cf - . | tar -C /workspace -xpf -) || [ "$?" -eq 1 ] && chown -R "$u:$g" /workspace || { say "could not copy the checkout for $u"; exit 2; }
-if [ -e /run/secrets/sccache_s3 ]; then install -m 600 -o "$u" -g "$g" /run/secrets/sccache_s3 /tmp/sccache_s3 && export SCCACHE_S3_SECRET_FILE=/tmp/sccache_s3 || exit 2; fi
 # The copy's own mtimes, not the clock: the host's may run behind, and a second run brings back files older than this one.
 (cd /workspace && find . -path '*/.git/*' -print0 | file_state) > "${before}"
 touch "${copied}"

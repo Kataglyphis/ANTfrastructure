@@ -64,12 +64,11 @@ t_assert_grep "${w}/err" '^run-in-ci-image.sh: not copied back, marked as a cach
 
 t_case "--fresh-copy: the tracked files and git travel in, a build tree does not, and nothing comes back"
 _fresh
-mkdir -p "${w}/host/build" "${w}/part"
-printf 'old\n' > "${w}/host/build/app"
 git init -q "${w}/part"; printf 'p\n' > "${w}/part/inner"; t_git_commit "${w}/part"
 git -C "${w}/host" -c protocol.file.allow=always submodule --quiet add "${w}/part" sub
 t_git_commit "${w}/host"
-printf 'loose\n' > "${w}/host/sub/loose"
+# Both stay untracked, so only after the commit.
+mkdir "${w}/host/build"; printf 'old\n' | tee "${w}/host/build/app" > "${w}/host/sub/loose"
 GIT_CONFIG_GLOBAL="${w}/container-config" _run 'git status --porcelain; git -C sub log --format=%s | wc -l; echo made > made; exit 5' --fresh-copy
 t_assert_eq 5 "$?" "the command's exit code: $(cat "${w}/err")"
 t_assert_eq "yes yes no no yes" "$(_has work code sub/inner build sub/loose made)"
