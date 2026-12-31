@@ -38,6 +38,7 @@ class ContractTest(unittest.TestCase):
     def test_the_text_names_both_commands_and_what_stays_excluded(self) -> None:
         self.assertEqual(CONTRACT["schema_version"], 1, "a new schema needs new readers")
         for part in (*COMMANDS, "do not run", "by exact name", "without force", "without their volumes",
+                     "that no container uses, running or not", "a registry still has them",
                      "Running containers, named volumes, compile caches, unfinished work, network drives and second disks stay excluded"):
             self.assertIn(part, WANTED)
         for command in COMMANDS:
