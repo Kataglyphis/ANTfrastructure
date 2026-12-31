@@ -35,6 +35,8 @@
 - wasm-bindgen 0.2.132, the version OxidANT locks, and cargo-c 0.10.29.
 - `bump_versions.py` no longer offers an alpha as the newest Node.
 - Patch 171 for Binaryen now names Emscripten 5.0.5, the first release with the upstream fix.
+- Flet's client is built with ANThology `d4f55699`. Both client locks take its file_saver 0.9.1: with the older lock, a checkout
+  that pins that ANThology built no package.
 
 ## 2026-12-31 — Agents remove unused images themselves
 
