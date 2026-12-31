@@ -114,8 +114,8 @@
  {
   "id": "host.run-image-copy-back-leaves-locks-out",
   "target": "linux/scripts/ci-image-copy-run.sh",
-  "find": "\"${locks[@]}\" --null -T -",
-  "replace": "--null -T -",
+  "find": "--exclude=}\" \"${locks[@]}\" --null -T -",
+  "replace": "--exclude=}\" --null -T -",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "A lock left by a killed git would block git on the host, where nobody holds it."
  },
@@ -150,5 +150,13 @@
   "replace": "printf ' %s' \"${@#./}\"",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
   "why": "A left-out path with a blank would read as two paths in the one line that names it."
+ },
+ {
+  "id": "run-in-ci-image.fresh-copy-tracked-only",
+  "target": "linux/scripts/ci-image-copy-run.sh",
+  "find": "git ls-files -z --recurse-submodules\n}",
+  "replace": "find . -name .git -prune -o -type f -print0\n}",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-copy.sh",
+  "why": "an old build directory would travel into a run that must not see one"
  }
 ]

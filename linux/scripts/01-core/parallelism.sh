@@ -114,6 +114,13 @@ _cgroup_mem_remaining_mb() {
   printf '%s\n' ""
 }
 
+# Whole jobs that ran or waited over the last minute, on the whole machine: a container sees its host's load too.
+_load_average() {
+  local load=0
+  read -r load _ < /proc/loadavg 2>/dev/null || true
+  printf '%s\n' "${load%%.*}"
+}
+
 _auto_aggressive_parallelism() {
   # Auto-on at >= 16 GB available; an explicit true/false wins.
   case "${AGGRESSIVE_PARALLELISM:-}" in true|false) return 0 ;; esac

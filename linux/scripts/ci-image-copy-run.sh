@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# run-in-ci-image.sh's run on a copy, handed to the container's bash -c as text: <user> <command> [--exclude=./<volume>...]. See docs/rootless-container-runs.md#what-the-copy-leaves-out
+# run-in-ci-image.sh's run on a copy, handed to the container's bash -c as text: <user> <command> [--fresh] [--exclude=./<volume>...]. See docs/rootless-container-runs.md#what-the-copy-leaves-out
 u="$1" cmd="$2"
 shift 2
+fresh=0
+[ "${1:-}" != --fresh ] || { fresh=1; shift; }
 volumes=("$@")
 before=/tmp/run-in-ci-image.git copied=/tmp/run-in-ci-image.copied
 # A lock that travels blocks git on the other side, where nobody holds it.
@@ -34,7 +36,19 @@ host_kept() {
     | LC_ALL=C comm -z23 - "${before}" | cut -z -d' ' -f3-
 }
 
+# fresh_files: NUL-ended, every git directory and every tracked file of the checkout and its submodules, as a runner's checkout has them.
+fresh_files() {
+  # Another user owns the mount, and git asks a submodule's own process again, which reads only the config file.
+  git config --global --add safe.directory '*' && printf './.git\0' \
+    && git submodule --quiet foreach --recursive 'printf "./%s/.git\0" "$displaypath"' && git ls-files -z --recurse-submodules
+}
+
 g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { say "the image has no user $u"; exit 2; }
+if [ "${fresh}" -eq 1 ]; then
+  (set -o pipefail; cd /host-checkout && fresh_files | tar --format=posix --anchored --no-wildcards "${volumes[@]}" "${locks[@]}" --null -T - -cf - | tar -C /workspace -xpf -) \
+    && chown -R "$u:$g" /workspace || { say "could not copy the tracked files for $u"; exit 2; }
+  HOME="$h" exec setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$cmd"
+fi
 mapfile -d '' -t left < <(cd /host-checkout && cache_dirs)
 [ "${#left[@]}" -eq 0 ] || say "not copied in, marked as a cache by CACHEDIR.TAG:$(names "${left[@]}")"
 # posix keeps an mtime's nanoseconds; tar's exit 1 only says a file changed meanwhile.

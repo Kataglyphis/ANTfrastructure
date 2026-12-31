@@ -171,7 +171,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Bundling small changes; skipping a build the pull request proved | [`save-runner-time.md`](save-runner-time.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
 | Which lanes run when; small checks in one job | [`ci-build-triggers.md`](ci-build-triggers.md), [`one-lint-job.md`](one-lint-job.md) |
-| Signed local proof receipts for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
+| Local runs that GitHub then skips | [`proof-receipts.md`](proof-receipts.md), for apps [`lane-receipts.md`](lane-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
 | Hub references in consumer workflows, `@develop` and nothing else | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |

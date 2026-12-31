@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lane-prelude.red-step",
+  "target": "linux/scripts/lane-prelude.sh",
+  "find": "  [ \"$1\" -eq 0 ] || [ \"$2\" = true ] || exit \"$1\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "a red step in the middle would leave the job green"
+ },
+ {
+  "id": "lane-prelude.pipefail",
+  "target": "linux/scripts/lane-prelude.sh",
+  "find": "set -uo pipefail",
+  "replace": "set -u",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "tee's exit code would hide a red command that writes a log"
+ }
+]

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lane-replay.hidden-env",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "hidden = sorted(set(env) - {pair.split(\"=\", 1)[0] for pair in pairs})",
+  "replace": "hidden = []",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "a command that reads the job's env without an -e flag is green here and red on GitHub"
+ },
+ {
+  "id": "lane-replay.unknown-flag",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "            raise Unprovable(f\"the docker argument {word}\")",
+  "replace": "            continue",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "a mount or limit that is dropped runs another container than CI"
+ },
+ {
+  "id": "lane-replay.unknown-step",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "            raise Unprovable(f\"the step {uses or step.get('name')}\")",
+  "replace": "            continue",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "a receipt would cover a check that never ran"
+ },
+ {
+  "id": "lane-replay.skipped-with-the-lane",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "        if name not in gated and set(needs[name]) & set(gated) and holds(jobs[name].get(\"if\"), here):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "GitHub skips a job that waits for the lane, and nobody would have run it"
+ },
+ {
+  "id": "lane-replay.runner-kind",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "                if not re.fullmatch(RUNNERS[machine][1], runner):",
+  "replace": "                if False:",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "an arm64 or Windows lane proves nothing on this machine"
+ },
+ {
+  "id": "lane-replay.outside-the-tree",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "        if not uses.startswith(\"./.github/workflows/\"):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "the receipt is bound to the tree, and a workflow outside it can change without the tree"
+ },
+ {
+  "id": "lane-replay.run-step-outputs",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "        steps[ident] = {\"outcome\": \"success\", \"conclusion\": \"success\"}\n        here[\"env\"]",
+  "replace": "        steps[ident] = {\"outcome\": \"success\", \"conclusion\": \"success\", \"outputs\": Nullable()}\n        here[\"env\"]",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "an output that only the run knows would read as empty and pick the wrong branch"
+ },
+ {
+  "id": "lane-replay.untaken-branch",
+  "target": "linux/scripts/lane_replay.py",
+  "find": "right = self.compared(live and bool(left))",
+  "replace": "right = self.compared(live)",
+  "test": "bash linux/scripts/tests/test-lane-replay.sh",
+  "why": "a value that GitHub never reads would refuse the lane"
+ }
+]

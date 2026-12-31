@@ -159,7 +159,7 @@ The `workflow_call` ones run when a caller runs:
 |---|---|---|
 | `build-docs.yml` | Docs · build + publish (reusable) | builds a docs site in the image, adds the hub's `.htaccess`, checks its links, and publishes it on a push to `develop` or `main`, and on a dispatch or a scheduled run when asked ([`docs-sites.md`](docs-sites.md#the-reusable-workflow)) |
 | `nightly-gate.yml` | Nightly · gate (reusable) | whether a nightly run of `develop` has work: `nightly-changed.sh` compares the head with the caller's earlier completed runs ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `green-tree-gate.yml` | Green tree · gate (reusable) | whether a push to `develop` has to build, or its pull request was green on the same files ([how](save-runner-time.md#skip-a-build-that-the-pull-request-proved)) |
+| `green-tree-gate.yml` | Green tree · gate (reusable) | whether a lane has to run, or [its pull request](save-runner-time.md#skip-a-build-that-the-pull-request-proved) or [a local run](lane-receipts.md) was green on the same files |
 | `python-ci-linux.yml` | Python CI · Linux (reusable) | Python lint and tests on Linux, for consumer repos; never triggers here. `arches` picks the rows (default `x64 arm64`) |
 | `python-ci-windows.yml` | Python CI · Windows (reusable) | the same for Windows |
 | `lint-gates.yml` | Lint gates (reusable) | `run-lint-gates.sh` over a consumer tree, with duplication reporting; its inputs add [the small checks](one-lint-job.md) |
