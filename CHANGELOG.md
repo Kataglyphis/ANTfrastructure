@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The image pull runs beside the disk cleanup
+
+- `prepare-linux-ci-host` starts the pull before the cleanup when the free disk is sure to suffice. Every container job
+  starts about 80 s sooner (median of three x64 runners each: 332 s against 411 s).
+- A runner that `min-free-gb` may refuse keeps the old order and is still refused before the pull
+  ([docs](.github/actions/README.md#prepare-linux-ci-host)).
+
 ## 2026-12-31 — Agents remove unused images themselves
 
 - The permission in `shared/contracts/reclaim-permission.json` now covers images that no container uses, by exact name and
