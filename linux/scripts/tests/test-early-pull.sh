@@ -45,9 +45,9 @@ t_assert_rc 1 _early "" true true 110
 _start() {
   : > "${_work}/output"
   PATH="${_work}/bin:${PATH}" RUNNER_TEMP="${_work}/tmp" FAKE_DOCKER_RC="$1" bash "${PROLOGUE}/start-pull.sh" some/image:tag 1 60 "${_work}/output" > "${_work}/start.log" || return
-  local state n
+  local state
   state="$(sed -n 's/^state=//p' "${_work}/output")"
-  for n in $(seq 1 100); do [ ! -f "${state}.rc" ] || break; sleep 0.1; done
+  for _ in $(seq 1 100); do [ ! -f "${state}.rc" ] || break; sleep 0.1; done
   printf '%s\n' "${state}"
 }
 
