@@ -29,12 +29,13 @@
   image's pull had taken 471 s for a build of 20 s ([docs-site-structure.md](docs/docs-site-structure.md#a-pull-requests-markdown-site)).
 - A published site is still built in the image, and so is one with an API reference.
 
-## 2026-12-31 — Four patch records follow their upstream
+## 2026-12-31 — Five patch records follow their upstream
 
 - 178 is fixed upstream: Dawn made the functions behind Tint's tables `constexpr`. The patch stays until IREE takes that Dawn.
 - 57 needs no merge request: Cerbero now tries its own mirror after a wrong checksum. The redirect stays until the pin after
   1.29.2, and the prepared patch is gone.
 - 91 and 162 stay local: NVIDIA does not support GCC 16 for DeepStream, and DeepStream#174 is closed.
+- WM44 waits for x265 alone: the owner accepted its contributor agreement by e-mail.
 
 ## 2026-12-31 — The dartdoc guide parser moves to markdown-it-py 4.4.0
 
