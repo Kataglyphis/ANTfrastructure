@@ -155,6 +155,17 @@ t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 2 versions of cxx
 t_assert_contains "${_out}" "raised OxidANT's Cargo.lock holds 0 versions of cxx"
 }
 
+bv_case_node() {
+t_case "Node moves to a final release only, although nodejs.org lists alphas first"
+_out="$(_bv_offline <<'PY'
+bv.http_json = lambda url: [{"version": v} for v in ("v27.0.0-alpha.0.6.0", "v26.4.0", "v26.4.0-rc.1", "v26.3.1")]
+bv.approved = lambda key: key == "NODE_VERSION"
+print(bv.spec_node("25.9.0")[0], bv.spec_renovate_node("26.3.1")[0])
+PY
+)"
+t_assert_eq "26.4.0 26.4.0" "${_out}" "the approved new major, and the newest of the pinned one"
+}
+
 bv_case_crane() {
 t_case "a new crane brings the checksum of each host's archive, and its version keeps the v"
 _out="$(_bv_offline <<'PY'

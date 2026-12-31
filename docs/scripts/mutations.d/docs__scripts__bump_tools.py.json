@@ -126,5 +126,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "CRANE_VERSION moved without one checksum makes that host refuse the download"
+ },
+ {
+  "id": "version-bump.node-final-releases",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "re.fullmatch(r\"v(\\d+\\.\\d+\\.\\d+)\", e[\"version\"])",
+  "replace": "re.match(r\"v(.+)\", e[\"version\"])",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "nodejs.org lists an alpha of the next major first, and an approved major would pin it"
  }
 ]

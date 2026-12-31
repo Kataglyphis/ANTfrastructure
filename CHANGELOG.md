@@ -33,6 +33,7 @@
   step took 155 min on amd64 and 211 min on arm64, while the host averaged 13 to 15 % CPU.
 - `ONNX_NVCC_THREADS` only sized the job count; ONNX Runtime now gets it too.
 - wasm-bindgen 0.2.132, the version OxidANT locks, and cargo-c 0.10.29.
+- `bump_versions.py` no longer offers an alpha as the newest Node.
 
 ## 2026-12-31 — A round of version updates before the image rebuild
 
