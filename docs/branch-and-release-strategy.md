@@ -163,8 +163,8 @@ tells it in that turn to push; it then checks step 2 itself and pushes exactly t
 (OmniAccelerANT's 2.1.0, 2026-10-15).
 
 1. **Prepare the release on `develop`.** Raise the version in the repository's
-   manifest and turn the CHANGELOG's `## Unreleased` into `## <version> — <date>`,
-   with a new empty `## Unreleased` above it. Put `[ci all]` in that commit's message.
+   manifest and run [`changelog_entries.py join --version <version>`](changelog-entries.md#join-them):
+   it turns the CHANGELOG's `## Unreleased` into the version's section. Put `[ci all]` in that commit's message.
 2. **Wait for the full round on that commit.** Every run must be green, and the
    `on-request.yml` run must have run every lane rather than skipped one. In a repository
    with the nightly model, the commit also needs a green `Nightly verdict`; a forced nightly

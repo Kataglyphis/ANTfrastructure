@@ -113,6 +113,8 @@ def main() -> None:
     root = args.source.resolve(strict=True)
     datetime.date.fromisoformat(args.through)
     path = root / 'CHANGELOG.md'
+    if any((root / 'changelog.d').glob('*.md')):
+        raise SystemExit('changelog.d still holds entries: python3 docs/scripts/changelog_entries.py join')
     text = path.read_text()
     cut = plan(text, args.through)
     archive = root / 'docs' / ('changelog-archive-' + args.through + '.md')

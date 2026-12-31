@@ -49,6 +49,17 @@ refuse_released() {
   fi
 }
 
+# refuse_waiting <changelog>: an entry still in changelog.d/ would be missing from the release's notes.
+refuse_waiting() {
+  local folder waiting=0
+  folder="$(dirname "$1")/changelog.d"
+  if [ -d "$folder" ]; then waiting="$(find "$folder" -name '*.md' | wc -l)"; fi
+  if [ "$waiting" -gt 0 ]; then
+    printf '%d change(s) still wait in changelog.d: join them first (the hub'"'"'s docs/changelog-entries.md)\n' "$waiting" >&2
+    exit 1
+  fi
+}
+
 # The cameras' and installers' updaters check a download against SHA256SUMS before they use it.
 publish() {
   local tag="$1" title="$2" notes="$3" dir="$4" notes_file packages=()
@@ -123,6 +134,7 @@ if [ "$notes_only" = 1 ]; then
   printf '%s\n' "$notes"
   exit 0
 fi
+refuse_waiting "$changelog"
 refuse_released "$tag" "$version_file"
 if [ "$check" = 1 ]; then
   printf '%s is not released yet and has its CHANGELOG section\n' "$tag"
