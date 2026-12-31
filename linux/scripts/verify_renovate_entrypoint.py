@@ -16,6 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from verify_workflow_conventions import ParseError, load_yaml, value
+
 PRESET = "github>Kataglyphis/ANTfrastructure"
 WRAPPERS = (
     Path("scripts/linux/renovate-local.sh"),
@@ -26,6 +29,8 @@ HUB_DRIVER = Path("linux/scripts/renovate-local.sh")
 BASH = shutil.which("bash") or "bash"
 CALLER_WORKFLOW = Path(".github/workflows/renovate-entrypoint.yml")
 WORKFLOW_REF = "Kataglyphis/ANTfrastructure/.github/workflows/renovate-entrypoint.yml@develop"
+BUNDLE_WORKFLOW = Path(".github/workflows/lint-gates.yml")
+BUNDLE_REF = "Kataglyphis/ANTfrastructure/.github/workflows/lint-gates.yml@develop"
 
 
 def tracked(root: Path, relative: Path) -> bool:
@@ -58,9 +63,23 @@ def config_errors(root: Path) -> list[str]:
     return errors
 
 
+def bundled(root: Path) -> bool:
+    """Whether the tracked lint-gates caller runs this check in its own job."""
+    if not tracked(root, BUNDLE_WORKFLOW):
+        return False
+    try:
+        jobs = value(load_yaml(root / BUNDLE_WORKFLOW), "jobs", {})
+    except (OSError, ParseError, UnicodeDecodeError):
+        return False
+    return any(value(job, "uses") == BUNDLE_REF and value(value(job, "with", {}), "renovate-entrypoint") == "true"
+               for job, _ in (jobs.values() if isinstance(jobs, dict) else ()))
+
+
 def workflow_errors(root: Path, hub: bool) -> list[str]:
-    """The tracked caller must use the reusable hub workflow."""
+    """The tracked caller must use the reusable hub workflow, or the lint lane's input for it."""
     errors: list[str] = []
+    if not hub and bundled(root):
+        return errors
     if not tracked(root, CALLER_WORKFLOW):
         errors.append(f"{CALLER_WORKFLOW} is missing or not tracked")
     else:

@@ -6,5 +6,13 @@
   "replace": "    if not syntax.returncode:\n        errors.extend(help_errors(root, wrapper))",
   "test": "bash linux/scripts/tests/test-renovate-entrypoint.sh",
   "why": "A wrapper already rejected for missing delegation arguments must never execute; dropping help could start a live dependency lookup."
+ },
+ {
+  "id": "renovate.entrypoint-bundled-needs-the-input",
+  "target": "linux/scripts/verify_renovate_entrypoint.py",
+  "find": " and value(value(job, \"with\", {}), \"renovate-entrypoint\") == \"true\"\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-renovate-entrypoint.sh",
+  "why": "a lint-gates caller without the input checks no entrypoint"
  }
 ]

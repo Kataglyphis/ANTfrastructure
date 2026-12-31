@@ -987,7 +987,7 @@ that does not call one its tree needs:
    [`shared-script-libraries.md`](shared-script-libraries.md) § run-lint-gates.sh.
    Call the reusable lane from CI:
    `jobs: lint: uses: Kataglyphis/ANTfrastructure/.github/workflows/lint-gates.yml@develop`
-   (inputs: `submodules`, `hub-checkout` for a consumer without a submodule, `script-suites`).
+   (inputs: `submodules`, `hub-checkout`, `script-suites`, [the small checks](one-lint-job.md)).
    The flags stand once, in the
    [`[lint-gates]` table](shared-script-libraries.md#the-lint-gates-table) of `quality-report.toml`,
    which the lane, the git hooks and a call by hand read. Set `ratchets = true` there once the

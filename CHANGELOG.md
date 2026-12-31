@@ -23,6 +23,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-31 — The small checks can share the lint job
+
+- `lint-gates.yml` takes `python-static`, `security-audit`, `renovate-entrypoint`, `powershell-path` and `submodule-pins`. Each
+  runs that check as a step of the one lint job, after a red step too ([docs](docs/one-lint-job.md)).
+- These checks were half of all CI jobs and needed seconds each, while an account runs 20 jobs at once.
+- `consumer-lanes` and the Renovate check count the inputs as the lanes they run. The separate lanes stay as they are.
+
 ## 2026-12-31 — Agents remove unused images themselves
 
 - The permission in `shared/contracts/reclaim-permission.json` now covers images that no container uses, by exact name and
