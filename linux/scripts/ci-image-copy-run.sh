@@ -39,8 +39,10 @@ host_kept() {
 # fresh_files: NUL-ended, every git directory and every tracked file of the checkout and its submodules, as a runner's checkout has them.
 fresh_files() {
   # Another user owns the mount, and git asks a submodule's own process again, which reads only the config file.
-  git config --global --add safe.directory '*' && printf './.git\0' \
-    && git submodule --quiet foreach --recursive 'printf "./%s/.git\0" "$displaypath"' && git ls-files -z --recurse-submodules
+  git config --global --add safe.directory '*' || return 1
+  printf './.git\0'
+  git submodule --quiet foreach --recursive 'printf "./%s/.git\0" "$displaypath"' || return 1
+  git ls-files -z --recurse-submodules
 }
 
 g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { say "the image has no user $u"; exit 2; }

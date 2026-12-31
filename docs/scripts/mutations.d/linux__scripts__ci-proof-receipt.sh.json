@@ -64,7 +64,7 @@
   "why": "the base branch's selector scopes the pull request, so a pull request cannot loosen its own scope"
  },
  {
-  "id": "lane-receipt.registry-answer",
+  "id": "linux-lane.receipt-registry-answer",
   "target": "linux/scripts/ci-proof-receipt.sh",
   "find": "2>/dev/null || _refuse \"the registry did not name",
   "replace": "2>/dev/null || true \"the registry did not name",

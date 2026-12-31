@@ -1,6 +1,6 @@
 [
  {
-  "id": "lane-prelude.red-step",
+  "id": "linux-lane.prelude-red-step",
   "target": "linux/scripts/lane-prelude.sh",
   "find": "  [ \"$1\" -eq 0 ] || [ \"$2\" = true ] || exit \"$1\"",
   "replace": "  true",
@@ -8,7 +8,7 @@
   "why": "a red step in the middle would leave the job green"
  },
  {
-  "id": "lane-prelude.pipefail",
+  "id": "linux-lane.prelude-pipefail",
   "target": "linux/scripts/lane-prelude.sh",
   "find": "set -uo pipefail",
   "replace": "set -u",

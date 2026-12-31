@@ -96,7 +96,7 @@
   "why": "a selection means nothing without the base it ran against"
  },
  {
-  "id": "lane-receipt.workflow-file",
+  "id": "linux-lane.receipt-workflow-file",
   "target": "linux/scripts/proof_receipt.py",
   "find": "            if f\"lane:{args.lane}\" not in body[\"gates\"]:",
   "replace": "            if False:",
@@ -104,7 +104,7 @@
   "why": "one lane's receipt would skip another lane"
  },
  {
-  "id": "lane-receipt.image",
+  "id": "linux-lane.receipt-image",
   "target": "linux/scripts/proof_receipt.py",
   "find": "            if body.get(\"image_digest\") not in images:",
   "replace": "            if False:",
@@ -112,7 +112,7 @@
   "why": "a rebuilt image is another toolchain, so the lane has to run again"
  },
  {
-  "id": "lane-receipt.tree",
+  "id": "linux-lane.receipt-tree",
   "target": "linux/scripts/proof_receipt.py",
   "find": "            if body.get(\"tree\") != args.tree:",
   "replace": "            if False:",

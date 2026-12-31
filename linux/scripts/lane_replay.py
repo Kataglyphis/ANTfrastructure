@@ -261,7 +261,7 @@ def job_script(workflow: dict[str, Any], job: dict[str, Any], scope: dict[str, A
             raise Unprovable(f"the step {uses or step.get('name')}")
         name = as_text(resolve(step.get("name") or uses or "run", here))
         allowed = "true" if holds(step.get("continue-on-error", False), here) else "false"
-        parts.append(f"lane_begin {shlex.quote(name)}\n{body}\nlane_end $? {allowed}")
+        parts += [f"lane_begin {shlex.quote(name)}", body, f"lane_end $? {allowed}"]
     if not parts:
         raise Unprovable("a job without a step to replay")
     return "\n\n".join(parts), privileged
@@ -278,7 +278,8 @@ def cells(job: dict[str, Any], scope: dict[str, Any]) -> list[dict[str, Any]]:
 
 def called_inputs(workflow: dict[str, Any], given: dict[str, Any], scope: dict[str, Any]) -> dict[str, Any]:
     # PyYAML reads the key `on` as true.
-    declared = (workflow.get("on") or workflow[True])["workflow_call"].get("inputs") or {}
+    keys: dict[Any, Any] = workflow
+    declared = (keys.get("on") or keys[True])["workflow_call"].get("inputs") or {}
     empty = {"boolean": False, "number": 0.0}
     values = {name: spec.get("default", empty.get(spec.get("type"), "")) for name, spec in declared.items()}
     return values | {name: resolve(raw, scope) for name, raw in given.items()}

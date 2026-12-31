@@ -5,12 +5,13 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 t_skip_unless "ssh-keygen (openssh-client)" command -v ssh-keygen
 source "${TESTS_DIR}/proof-receipt-fixture.sh"
+declare out rc
 
 DIGEST="sha256:$(printf '12%.0s' {1..32})"
 _registry() { printf '{"manifests": [{"digest": "%s"}]}\n' "$1" > "${W}/registry"; }
 _registry "${DIGEST}"
 t_write_exec_stub "${STUB}/docker"
-printf '[ "$1 $2" = "manifest inspect" ] && [ -z "${REGISTRY_DOWN:-}" ] && cat "%s"\n' "${W}/registry" >> "${STUB}/docker"
+printf '[ "$1 $2" = "manifest inspect" ] && cat "%s"\n' "${W}/registry" >> "${STUB}/docker"
 
 # _app_pr <dir> <path>: a pull request in an app, whose tree holds none of the hub's scripts.
 _app_pr() {
@@ -48,7 +49,9 @@ _lane "${AP}"
 t_assert_eq "proved=false" "$(cat "${W}/output")"
 t_assert_contains "${out}" "which the image tag no longer names"
 _registry "${DIGEST}"
-_lane "${AP}" REGISTRY_DOWN=1
+mv "${W}/registry" "${W}/registry-down"
+_lane "${AP}"
+mv "${W}/registry-down" "${W}/registry"
 t_assert_eq "proved=false" "$(cat "${W}/output")"
 t_assert_contains "${out}" "the registry did not name the digests"
 

@@ -152,7 +152,7 @@
   "why": "A left-out path with a blank would read as two paths in the one line that names it."
  },
  {
-  "id": "run-in-ci-image.fresh-copy-tracked-only",
+  "id": "host.run-image-fresh-copy-tracked-only",
   "target": "linux/scripts/ci-image-copy-run.sh",
   "find": "git ls-files -z --recurse-submodules\n}",
   "replace": "find . -name .git -prune -o -type f -print0\n}",
