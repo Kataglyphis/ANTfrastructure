@@ -14,10 +14,25 @@ web_build_wanted() {
   return 1
 }
 
+# <name> <repo> <pin> <dir> [git submodule argument]...: a source at its pin, with only the submodules that were asked for.
+web_fetch_source() {
+  retry 3 10 "$1 git clone" clone_or_update_repo "$2" "$4" "$3" || return $?
+  [ "$#" -gt 4 ] || return 0
+  retry 3 10 "$1 submodules" git -C "$4" submodule update --init --depth 1 "${@:5}"
+}
+
 # <dir>: the pinned emsdk, installed from verified archives. The pins must be loaded.
 web_fetch_emsdk() {
-  retry 3 10 "emsdk git clone" clone_or_update_repo "${EMSDK_REPO:-https://github.com/emscripten-core/emsdk.git}" "$1" "${ORT_EMSDK_COMMIT}" || return 1
+  retry 3 10 "emsdk git clone" clone_or_update_repo https://github.com/emscripten-core/emsdk.git "$1" "${ORT_EMSDK_COMMIT}" || return 1
   ort_emsdk_install "$1"
+}
+
+# <dir>: Dawn's WebGPU bindings for Emscripten at our pin; emcc's own port of the same name would download unpinned bytes.
+web_fetch_emdawn() {
+  local name="emdawnwebgpu_pkg-${EMDAWNWEBGPU_VERSION}.zip"
+  mkdir -p "$1" || return $?
+  download_verified_file "https://github.com/google/dawn/releases/download/${EMDAWNWEBGPU_VERSION}/${name}" "${EMDAWNWEBGPU_SHA256}" "$1/${name}" || return $?
+  python3 -I -m zipfile -e "$1/${name}" "$1"
 }
 
 # The image's own toolchain settings, a foreign arch's above all, would reach Emscripten through CMake.
@@ -56,4 +71,18 @@ web_build_install() {
 web_install_version() {
   printf '%s\n' "$1" > "$3/VERSION" || return $?
   install -m 644 "$2" "$3/LICENSE"
+}
+
+# <out dir> <name>:<file>...: each file under its new name.
+web_install_files() {
+  local file
+  for file in "${@:2}"; do
+    install -D -m 644 "${file#*:}" "$1/${file%%:*}" || return $?
+  done
+}
+
+# <out dir> <emsdk dir> [<name>:<file>]...: the texts of what is linked in, Emscripten's and musl's with them.
+web_install_licences() {
+  local system="$2/upstream/emscripten"
+  web_install_files "$1/licenses" "${@:3}" "emscripten-LICENSE:${system}/LICENSE" "musl-COPYRIGHT:${system}/system/lib/libc/musl/COPYRIGHT"
 }

@@ -59,9 +59,7 @@ iree_web_install_shared() {
   emcc -O2 -fPIC -pthread -c "${SCRIPT_DIR}/kernel-tls.c" -o "${IREE_WEB_WORK_DIR}/kernel-tls.o" || return $?
   install -m 644 "${IREE_WEB_WORK_DIR}/kernel-tls.o" "${out}/kernel-tls.o" || return $?
   web_install_version "${IREE_VERSION#v}" "${src}/LICENSE" "${out}" || return $?
-  install -D -m 644 "${src}/third_party/flatcc/LICENSE" "${out}/licenses/flatcc-LICENSE" || return $?
-  install -D -m 644 "${IREE_WEB_WORK_DIR}/emsdk/upstream/emscripten/LICENSE" "${out}/licenses/emscripten-LICENSE" || return $?
-  install -D -m 644 "${IREE_WEB_WORK_DIR}/emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT" "${out}/licenses/musl-COPYRIGHT"
+  web_install_licences "${out}" "${IREE_WEB_WORK_DIR}/emsdk" "flatcc-LICENSE:${src}/third_party/flatcc/LICENSE"
 }
 
 main() {

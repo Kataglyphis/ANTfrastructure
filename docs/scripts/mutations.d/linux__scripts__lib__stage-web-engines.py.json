@@ -78,5 +78,13 @@
   "replace": "\"LICENSE\")}",
   "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
   "why": "IREE's builds link flatcc, musl and Emscripten, so their texts ship with each"
+ },
+ {
+  "id": "docs-site.web-engine-stage-tvm-notices",
+  "target": "linux/scripts/lib/stage-web-engines.py",
+  "find": "\"LICENSE\": read(root / \"LICENSE\"), **notices(root)}}",
+  "replace": "\"LICENSE\": read(root / \"LICENSE\")}}",
+  "test": "bash linux/scripts/tests/test-stage-web-engines.sh",
+  "why": "the licence texts of what a site serves go with it"
  }
 ]

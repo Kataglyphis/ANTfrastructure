@@ -1,0 +1,87 @@
+--- a/python/tvm_ffi/_convert.py
++++ b/python/tvm_ffi/_convert.py
+@@ -109,7 +109,7 @@ def convert(value: Any) -> Any:  # noqa: PLR0911,PLR0912
+         return core._convert_to_ffi_func(value)
+     elif value is None:
+         return None
+-    elif hasattr(value, "__dlpack__"):
++    elif hasattr(value, "__dlpack__") and not core._uses_numpy_scalar_dlpack(type(value)):
+         return core.from_dlpack(value)
+     elif torch is not None and isinstance(value, torch.dtype):
+         return core._convert_torch_dtype_to_ffi_dtype(value)
+@@ -129,7 +129,7 @@ def convert(value: Any) -> Any:  # noqa: PLR0911,PLR0912
+         return value
+     elif hasattr(value, "__tvm_ffi_opaque_ptr__"):
+         return value
+-    elif hasattr(value, "__dlpack_device__"):
++    elif hasattr(value, "__dlpack_device__") and not hasattr(value, "__dlpack__"):
+         return value
+     elif hasattr(value, "__tvm_ffi_int__"):
+         return value
+--- a/python/tvm_ffi/core.pyi
++++ b/python/tvm_ffi/core.pyi
+@@ -122,6 +122,7 @@ class DataType:
+ def _set_class_dtype(cls: type) -> None: ...
+ def _convert_torch_dtype_to_ffi_dtype(torch_dtype: Any) -> DataType: ...
+ def _convert_numpy_dtype_to_ffi_dtype(numpy_dtype: Any) -> DataType: ...
++def _uses_numpy_scalar_dlpack(cls: type) -> bool: ...
+ def _create_cdtype_from_tuple(
+     cls: type[DataType], code: int, bits: int, lanes: int
+ ) -> DataType: ...
+--- a/python/tvm_ffi/cython/function.pxi
++++ b/python/tvm_ffi/cython/function.pxi
+@@ -788,6 +788,19 @@ cdef int TVMFFIPyArgSetterFFIValueProtocol_(
+     return TVMFFIPySetArgumentGenericDispatcher(ctx, ffi_value_py_obj_ptr, out)
+ 
+ 
++# NumPy 2.6 added __dlpack__ to its scalar types, which are values rather than tensors
++_NUMPY_SCALAR_DLPACK = getattr(getattr(numpy, "generic", None), "__dlpack__", None)
++
++
++def _uses_numpy_scalar_dlpack(cls: type) -> bool:
++    """Whether cls exports DLPack only through the ``__dlpack__`` of ``numpy.generic``."""
++    return (
++        _NUMPY_SCALAR_DLPACK is not None
++        and getattr(cls, "__dlpack__", None) is _NUMPY_SCALAR_DLPACK
++        and not hasattr(cls, "__dlpack_c_exchange_api__")
++    )
++
++
+ cdef _DISPATCH_TYPE_KEEP_ALIVE = set()
+ cdef _DISPATCH_TYPE_KEEP_ALIVE_LOCK = threading.Lock()
+ 
+@@ -859,7 +872,7 @@ cdef public int TVMFFICyArgSetterFactory(PyObject* value, TVMFFIPyArgSetter* out
+     if torch is not None and isinstance(arg, torch.Tensor):
+         out.func = TVMFFIPyArgSetterTorchFallback_
+         return 0
+-    if hasattr(arg_class, "__dlpack__"):
++    if hasattr(arg_class, "__dlpack__") and not _uses_numpy_scalar_dlpack(arg_class):
+         out.func = TVMFFIPyArgSetterDLPack_
+         return 0
+     if isinstance(arg, bool):
+--- a/python/tvm_ffi/cython/pyclass_type_converter.pxi
++++ b/python/tvm_ffi/cython/pyclass_type_converter.pxi
+@@ -282,7 +282,7 @@ cdef CAny _tc_convert_tensor(_TypeConverter _conv, object value, bint* changed):
+     cdef object vtype = type(value)
+     if isinstance(value, Tensor):
+         return CAny(value)
+-    if hasattr(vtype, "__dlpack__"):
++    if hasattr(vtype, "__dlpack__") and not _uses_numpy_scalar_dlpack(vtype):
+         changed[0] = True
+         return CAnyChecked(value, "Tensor", value)
+     if os.environ.get("TVM_FFI_SKIP_DLPACK_C_EXCHANGE_API", "0") != "1":
+--- a/python/tvm_ffi/cython/type_info.pxi
++++ b/python/tvm_ffi/cython/type_info.pxi
+@@ -454,7 +454,11 @@ class TypeSchema:
+             return TypeSchema("ctypes.c_void_p")
+ 
+         # --- Types with __dlpack__ protocol (e.g. torch.Tensor) → Tensor ---
+-        if isinstance(annotation, type) and hasattr(annotation, "__dlpack__"):
++        if (
++            isinstance(annotation, type)
++            and hasattr(annotation, "__dlpack__")
++            and not _uses_numpy_scalar_dlpack(annotation)
++        ):
+             return TypeSchema("Tensor")
+ 
+         raise TypeError(

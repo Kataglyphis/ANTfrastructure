@@ -1,0 +1,34 @@
+[
+ {
+  "id": "docs-site.llama-web-check-answer",
+  "target": "linux/scripts/llama-web-check.js",
+  "find": "  if (reply.text !== ANSWER) return",
+  "replace": "  if (false) return",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "a runtime that computes wrong still answers something"
+ },
+ {
+  "id": "docs-site.llama-web-check-threads",
+  "target": "linux/scripts/llama-web-check.js",
+  "find": "  if (reply.threads === plain) return",
+  "replace": "  if (false) return",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "a page that silently lost its threads would pass"
+ },
+ {
+  "id": "docs-site.llama-web-check-layers",
+  "target": "linux/scripts/llama-web-check.js",
+  "find": "if (gpu ? !all || on !== all : on)",
+  "replace": "if (gpu ? on !== all : on)",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "no layer line at all means the GPU was never asked"
+ },
+ {
+  "id": "docs-site.llama-web-check-module",
+  "target": "linux/scripts/llama-web-check.js",
+  "find": "  if (String(reply.modules) !== module) return",
+  "replace": "  if (false) return",
+  "test": "bash linux/scripts/tests/test-llama-web.sh",
+  "why": "a Safari run that quietly took the default module would pass"
+ }
+]

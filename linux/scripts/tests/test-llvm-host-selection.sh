@@ -73,24 +73,24 @@ export CROSS_TARGETS=amd64,arm64,riscv64
 while IFS='|' read -r FAKE_BUILD_ARCH expected; do
     t_assert_eq "${expected}" "$(llvm_cross_build_backends "${FAKE_BUILD_ARCH}")"
 done <<'HOSTS'
-amd64|X86;AArch64;RISCV;AMDGPU
-arm64|AArch64;X86;RISCV;AMDGPU
-riscv64|RISCV;X86;AArch64;AMDGPU
+amd64|X86;AArch64;RISCV;AMDGPU;WebAssembly
+arm64|AArch64;X86;RISCV;AMDGPU;WebAssembly
+riscv64|RISCV;X86;AArch64;AMDGPU;WebAssembly
 HOSTS
 FAKE_BUILD_ARCH=amd64
 CROSS_TARGETS=arm64
-t_assert_eq 'X86;AArch64;AMDGPU' "$(llvm_cross_build_backends amd64)"
+t_assert_eq 'X86;AArch64;AMDGPU;WebAssembly' "$(llvm_cross_build_backends amd64)"
 CROSS_TARGETS=riscv64,arm64,amd64,riscv64
-t_assert_eq 'X86;RISCV;AArch64;AMDGPU' "$(llvm_cross_build_backends amd64)"
+t_assert_eq 'X86;RISCV;AArch64;AMDGPU;WebAssembly' "$(llvm_cross_build_backends amd64)"
 
-t_case "foreign native installs keep only their target backend"
+t_case "foreign native installs keep their target backend and WebAssembly"
 CROSS_TARGETS=amd64,arm64,riscv64
-t_assert_eq AArch64 "$(llvm_cross_build_backends arm64)"
-t_assert_eq RISCV "$(llvm_cross_build_backends riscv64)"
+t_assert_eq 'AArch64;WebAssembly' "$(llvm_cross_build_backends arm64)"
+t_assert_eq 'RISCV;WebAssembly' "$(llvm_cross_build_backends riscv64)"
 FAKE_BUILD_ARCH=arm64
-t_assert_eq X86 "$(llvm_cross_build_backends amd64)"
+t_assert_eq 'X86;WebAssembly' "$(llvm_cross_build_backends amd64)"
 
-t_case "installed native compilers must retain every required CPU and AMDGPU backend"
+t_case "installed native compilers must retain every required backend"
 FAKE_BUILD_ARCH=amd64
 t_source_functions "${subject}" llvm_cross_required_backends_available
 llvm_cross_llvm_config_path() { printf '%s' "$1/bin/llvm-config"; }
@@ -100,14 +100,16 @@ llvm_cross_run_binary() {
     return "${backend_probe_status}"
 }
 backend_probe_status=0
-installed_backends=$'X86\nAArch64 RISCV\tAMDGPU'
+installed_backends=$'X86\nAArch64 RISCV\tAMDGPU WebAssembly'
 CROSS_TARGETS=amd64,arm64,riscv64
 t_assert_ok llvm_cross_required_backends_available amd64 '/source prefix'
-for installed_backends in 'X86 AArch64 RISCV' 'X86 AArch64 RISCV NotAMDGPU' 'AMDGPU' ''; do
+for installed_backends in 'X86 AArch64 RISCV WebAssembly' 'X86 AArch64 RISCV NotAMDGPU WebAssembly' 'X86 AArch64 RISCV AMDGPU' 'AMDGPU' ''; do
     t_assert_fails llvm_cross_required_backends_available amd64 '/source prefix'
 done
-installed_backends=AArch64
+installed_backends='AArch64 WebAssembly'
 t_assert_ok llvm_cross_required_backends_available arm64 '/source prefix'
+installed_backends=AArch64
+t_assert_fails llvm_cross_required_backends_available arm64 '/source prefix'
 backend_probe_status=47
 status=0
 llvm_cross_required_backends_available arm64 '/source prefix' || status=$?

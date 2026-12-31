@@ -66,7 +66,7 @@
  {
   "id": "lib.iree-web-notices",
   "target": "linux/scripts/03-media/build/iree-web/build-iree-web.sh",
-  "find": "  install -D -m 644 \"${src}/third_party/flatcc/LICENSE\" \"${out}/licenses/flatcc-LICENSE\" || return $?\n",
+  "find": " \"flatcc-LICENSE:${src}/third_party/flatcc/LICENSE\"",
   "replace": "",
   "test": "bash linux/scripts/tests/test-iree-web.sh",
   "why": "flatcc is linked in; shipped without its text it breaks its licence"

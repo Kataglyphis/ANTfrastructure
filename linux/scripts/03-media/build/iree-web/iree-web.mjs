@@ -65,15 +65,20 @@ export async function openIree({ device = 'cpu', threads = 0, module, gpuDevice 
     changed = look;
     look();
   });
+  const allocate = (bytes) => {
+    const at = wasm._malloc(bytes);
+    if (!at) throw new Error(`IREE: no memory for ${bytes} bytes`);
+    return at;
+  };
   await work('_iw_open', device === 'gpu' ? context.insertWebGPUHandle(gpuDevice ?? own) : 0, threads);
-  const data = wasm._malloc(module.length + 64);
+  const data = allocate(module.length + 64);
   const aligned = (data + 63) & ~63;
   wasm.HEAPU8.set(module, aligned);
   await work('_iw_load', aligned, module.length);
   return {
     async run(input, dims) {
-      const x = wasm._malloc(input.byteLength);
-      const shape = wasm._malloc(4 * dims.length);
+      const x = allocate(input.byteLength + 4 * dims.length);
+      const shape = x + input.byteLength;
       try {
         new Float32Array(wasm.HEAPU8.buffer, x, input.length).set(input);
         new Uint32Array(wasm.HEAPU8.buffer, shape, dims.length).set(dims);
@@ -86,7 +91,6 @@ export async function openIree({ device = 'cpu', threads = 0, module, gpuDevice 
         });
       } finally {
         wasm._free(x);
-        wasm._free(shape);
       }
     },
     async close() {

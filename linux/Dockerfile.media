@@ -27,11 +27,8 @@ ARG TARGETARCH
 # Defaulted so a hand-run build still resolves the per-arch COPY below.
 ARG TARGET_ARCH=${TARGETARCH}
 ARG GCC_VERSION=16.2.0
-ARG TARGETPLATFORM
-ARG BUILDARCH
-ARG BUILDPLATFORM
-ARG ENABLE_NVIDIA=false
-ARG ENABLE_AMD=false
+ARG TARGETPLATFORM BUILDARCH BUILDPLATFORM
+ARG ENABLE_NVIDIA=false ENABLE_AMD=false
 # false builds the CUDA EP without TensorRT (the Jetson lane has none); read as env by 30-build-native-nvidia.sh.
 ARG ENABLE_TENSORRT=true
 # Peak (not average) RSS of one cicc; must be an ARG since an env var set around the orchestrator never arrives.
@@ -42,10 +39,7 @@ ARG ENABLE_SCCACHE_RUST=1
 ARG ENABLE_SCCACHE_CUDA=1
 # hipcc through sccache, its own switch: its canary is compile-level only (docs/build-cache-tiers.md § 5.4).
 ARG ENABLE_SCCACHE_HIP=1
-ARG AGGRESSIVE_PARALLELISM
-ARG USE_LLD
-ARG USE_CCACHE
-ARG USE_SCCACHE
+ARG AGGRESSIVE_PARALLELISM USE_LLD USE_CCACHE USE_SCCACHE
 ARG USE_FAST_UBUNTU_MIRROR=false
 ARG FAST_UBUNTU_MIRROR_URL=https://archive.ubuntu.com/ubuntu/
 ARG FAST_UBUNTU_PORTS_MIRROR_URL
@@ -359,7 +353,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \
     --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \
     --mount=type=bind,source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=/opt/scripts/03-media/free-threaded-wheel.py,readonly \
-    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly --mount=type=bind,source=shared/upstream/tvm-ffi/patches/0001-numpy-2.6-scalars-are-no-tensors.patch,target=/opt/scripts/patches/tvm-ffi/0001-numpy-2.6-scalars-are-no-tensors.patch,readonly \
     --mount=type=bind,source=linux/qnn-sdk,target=/opt/scripts/qnn-sdk,readonly --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \
     --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGET_ARCH}-tvm \
     --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGET_ARCH}-tvm \
@@ -383,12 +377,8 @@ FROM base AS opencv
 ARG TARGET_ARCH
 ARG OPENCV_VERSION
 # Optional 40-hex SHAs, pinned separately; empty tracks the OPENCV_VERSION branch.
-ARG OPENCV_COMMIT=""
-ARG OPENCV_CONTRIB_COMMIT=""
-ARG OPENCV_BUILD_TYPE=Release
-ARG OPENCV_WITH_CONTRIB=true
-ARG OPENCV_WITH_PYTHON=true
-ARG OPENCV_OUTPUT_DIR=/opt/opencv5
+ARG OPENCV_COMMIT="" OPENCV_CONTRIB_COMMIT=""
+ARG OPENCV_BUILD_TYPE=Release OPENCV_WITH_CONTRIB=true OPENCV_WITH_PYTHON=true OPENCV_OUTPUT_DIR=/opt/opencv5
 
 ENV OPENCV_PREFIX=${OPENCV_OUTPUT_DIR}
 ENV PKG_CONFIG_PATH="${OPENCV_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH}"
@@ -436,6 +426,27 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
     --mount=type=bind,source=linux/scripts/03-media/build/iree-web,target=/opt/scripts/03-media/build/iree-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
     --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; IREE_VERSION="${IREE_VERSION}" bash /opt/scripts/03-media/build/iree-web/build-iree-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
+
+FROM base AS llama-web
+LABEL kataglyphis.step=llama-web
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly --mount=type=bind,source=linux/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch,target=/opt/scripts/patches/binaryen/001-gcc16-directory-iterator-stub.patch,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/llama-web,target=/opt/scripts/03-media/build/llama-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; bash /opt/scripts/03-media/build/llama-web/build-llama-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
+
+FROM base AS executorch-web
+LABEL kataglyphis.step=executorch-web
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/executorch-web,target=/opt/scripts/03-media/build/executorch-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; bash /opt/scripts/03-media/build/executorch-web/build-executorch-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
+
+FROM base AS tvm-web
+LABEL kataglyphis.step=tvm-web
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/tvm-web,target=/opt/scripts/03-media/build/tvm-web,readonly --mount=type=bind,source=linux/scripts/03-media/build/web,target=/opt/scripts/03-media/build/web,readonly \
+    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,target=/opt/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh,readonly --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    set -euo pipefail; bash /opt/scripts/03-media/build/tvm-web/build-tvm-web.sh; bash /opt/scripts/core/sccache-s3-level.sh drain
 
 # App wheelhouse stage (riscv64: torch+vision+IREE cross; amd64/arm64: IREE only)
 FROM base AS app-wheelhouse
@@ -639,10 +650,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 # Media inputs stage: aggregates the library outputs
 FROM base AS media-inputs
 
-ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu
-ARG ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai
-ARG LITERT_OUTPUT_DIR=/usr/local
-ARG OPENCV_OUTPUT_DIR=/opt/opencv5
+ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai LITERT_OUTPUT_DIR=/usr/local OPENCV_OUTPUT_DIR=/opt/opencv5
 
 ENV NATIVE_CPU_OUTPUT_DIR=${ONNXRUNTIME_OUTPUT_DIR} \
     FFMPEG_PREFIX=/opt/ffmpeg \
@@ -674,11 +682,8 @@ FROM media-inputs AS media-smoke
 FROM media-inputs AS gstreamer
 
 ARG GSTREAMER_VERSION
-ARG BUILD_TYPE=Release
-ARG GSTREAMER_PREFIX=/opt/gstreamer
-ARG TARGET_ARCH
-ARG TARGETARCH
-ARG BUILD_MODE
+ARG BUILD_TYPE=Release GSTREAMER_PREFIX=/opt/gstreamer
+ARG TARGET_ARCH TARGETARCH BUILD_MODE
 ARG GCC_VERSION=16.2.0
 
 ENV GSTREAMER_PREFIX=${GSTREAMER_PREFIX} \
@@ -758,12 +763,8 @@ FROM gstreamer AS opencv-gst
 # Stage-scoped so the ${TARGET_ARCH} mount ids below expand per lane.
 ARG TARGET_ARCH
 ARG OPENCV_VERSION
-ARG OPENCV_COMMIT=""
-ARG OPENCV_CONTRIB_COMMIT=""
-ARG OPENCV_BUILD_TYPE=Release
-ARG OPENCV_WITH_CONTRIB=true
-ARG OPENCV_WITH_PYTHON=true
-ARG OPENCV_OUTPUT_DIR=/opt/opencv5
+ARG OPENCV_COMMIT="" OPENCV_CONTRIB_COMMIT=""
+ARG OPENCV_BUILD_TYPE=Release OPENCV_WITH_CONTRIB=true OPENCV_WITH_PYTHON=true OPENCV_OUTPUT_DIR=/opt/opencv5
 ENV OPENCV_PREFIX=${OPENCV_OUTPUT_DIR}
 
 LABEL kataglyphis.step=opencv-gst-deps
@@ -830,12 +831,8 @@ ARG GSTREAMER_VERSION
 # Exported as ENV: the android stages mount no versions.env, so inherited ENV is their only version source.
 ARG OPENCV_VERSION
 ARG OPENCV_OUTPUT_DIR=/opt/opencv5
-ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu
-ARG ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai
-ARG LITERT_OUTPUT_DIR=/usr/local
-ARG GSTREAMER_PREFIX=/opt/gstreamer
-ARG FFMPEG_PREFIX=/opt/ffmpeg
-ARG LIBCAMERA_PREFIX=/opt/libcamera
+ARG ONNXRUNTIME_OUTPUT_DIR=/usr/local/lib/onnxruntime-cpu ONNXRUNTIME_GENAI_OUTPUT_DIR=/usr/local/lib/onnxruntime-genai LITERT_OUTPUT_DIR=/usr/local
+ARG GSTREAMER_PREFIX=/opt/gstreamer FFMPEG_PREFIX=/opt/ffmpeg LIBCAMERA_PREFIX=/opt/libcamera
 ARG GCC_VERSION=16.2.0
 ARG PYTHON_VERSION=3.15.3
 # Derived: versions.env only defines PYTHON_VERSION.
@@ -865,6 +862,9 @@ COPY --link --from=litert /usr/local/lib/litert-lm-web /usr/local/lib/litert-lm-
 COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-web /usr/local/lib/onnxruntime-web
 COPY --link --from=opencv-web /usr/local/lib/opencv-web /usr/local/lib/opencv-web
 COPY --link --from=iree-web /usr/local/lib/iree-web /usr/local/lib/iree-web
+COPY --link --from=llama-web /usr/local/lib/llama-web /usr/local/lib/llama-web
+COPY --link --from=executorch-web /usr/local/lib/executorch-web /usr/local/lib/executorch-web
+COPY --link --from=tvm-web /usr/local/lib/tvm-web /usr/local/lib/tvm-web
 COPY --link --from=app-wheelhouse /opt/app-wheels /opt/app-wheels
 # The free-threaded twins travel beside the GIL wheels into a store of their own: docs/consumer-image-contract.md#the-free-threaded-wheels
 COPY --link --from=app-wheelhouse /opt/app-wheels-free-threaded /opt/app-wheels-free-threaded

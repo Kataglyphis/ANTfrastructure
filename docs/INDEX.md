@@ -88,7 +88,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
 | `:latest-gates` | [`gates-image.md`](gates-image.md) |
 | `wasm-bindgen` in `:latest` | [`image-wasm-bindgen.md`](image-wasm-bindgen.md) |
-| Browser AI runtimes in `:latest` | [`web-ai-runtimes.md`](web-ai-runtimes.md) |
+| Browser AI runtimes, [Safari](web-ai-runtimes.md#safari) included | [`web-ai-runtimes.md`](web-ai-runtimes.md) |
 | `:latest-esp` and other add-ons | [`addon-images.md`](addon-images.md) |
 | Python on Android | [`android-python.md`](android-python.md) |
 | Android SDK, NDK and CMake in an app's Gradle build | [`addon-images.md`](addon-images.md#an-app-builds-on-the-images-sdk-parts) |

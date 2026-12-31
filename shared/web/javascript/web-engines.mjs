@@ -8,9 +8,11 @@ export const ENGINES = Object.freeze({
   opencv: Object.freeze({ format: 'onnx', devices: Object.freeze(['cpu']) }),
   litert: Object.freeze({ format: 'tflite', devices: Object.freeze(['gpu', 'cpu', 'npu']) }),
   iree: Object.freeze({ format: 'vmfb', devices: Object.freeze(['gpu', 'cpu']) }),
+  executorch: Object.freeze({ format: 'pte', devices: Object.freeze(['gpu', 'cpu']) }),
+  tvm: Object.freeze({ format: 'wasm', devices: Object.freeze(['gpu', 'cpu']) }),
 });
 const LITERT_ACCELERATORS = Object.freeze({ gpu: 'webgpu', cpu: 'wasm', npu: 'webnn' });
-const BUILD_PATH = /^(opencv|litert|iree)\/[0-9a-f]{16}\/$/;
+const BUILD_PATH = /^(opencv|litert|iree|executorch|tvm)\/[0-9a-f]{16}\/$/;
 
 /** A refusal: `code` names it, `provenance` holds what was chosen before it. */
 export class WebEngineError extends Error {
@@ -77,7 +79,7 @@ function realAdapter(caps) {
   return !!(caps.adapter && !caps.adapter.is_fallback);
 }
 
-/** Every engine and device with whether it runs here, and why not. `note` is null when it does; nothing but manifests is fetched. */
+/** Every engine and device with whether it runs here, and why not. `note` is null when it does; `guaranteed` is false where the browser may compute on another chip. Nothing but manifests is fetched. */
 export async function probeEngines(options = {}) {
   const at = context(options);
   const [caps, npu, ...manifests] = await Promise.all([probeCapabilities({ scope: at.scope }), probeWebnn('npu', { scope: at.scope }),
@@ -85,7 +87,7 @@ export async function probeEngines(options = {}) {
   const notes = { auto: null, cpu: null, gpu: caps.adapter ? null : 'no-webgpu', npu: npu.ready ? null : npu.note };
   return Object.keys(ENGINES).flatMap((engine, i) => ENGINES[engine].devices.map((device) => {
     const note = manifests[i] ? notes[device] : 'not-staged';
-    return { engine, device, format: ENGINES[engine].format, ready: note === null, note };
+    return { engine, device, format: ENGINES[engine].format, ready: note === null, note, guaranteed: device !== 'npu' };
   }));
 }
 
@@ -239,13 +241,22 @@ async function planIree(device, at) {
   return plan;
 }
 
+function assertPosition(output) {
+  if (output !== null && !Number.isInteger(output)) throw new WebEngineError('no-output', `a compiled module keeps no output names: ${output} is not its position`);
+}
+
+// Half the cores, as the other half is the browser's own, and never more than a detector's kernels fill.
+function threadCount(provenance, at) {
+  const cores = (at.scope.navigator && at.scope.navigator.hardwareConcurrency) || 2;
+  return provenance.build.startsWith('threads') ? Math.min(8, Math.max(1, Math.ceil(cores / 2))) : 0;
+}
+
 async function openIree(device, model, dims, output, at) {
   const { entry, provenance } = await planIree(device, at);
-  if (output !== null && !Number.isInteger(output)) throw new WebEngineError('no-output', `a compiled module keeps no output names: ${output} is not its position`);
+  assertPosition(output);
   const [runtime, glue, wasm] = await checkedFiles(entry, ['iree-web.mjs', 'iree-web.js', 'iree-web.wasm', 'webgpu_imports.mjs'], at);
   const iree = await at.importModule(runtime.url);
-  const cores = (at.scope.navigator && at.scope.navigator.hardwareConcurrency) || 2;
-  const threads = provenance.build === 'threads' ? Math.min(8, Math.max(1, Math.ceil(cores / 2))) : 0;
+  const threads = threadCount(provenance, at);
   const opened = await iree.openIree({ device, threads, module: model, glue: glue.url, options: { wasmBinary: wasm.bytes } });
   Object.assign(provenance, { verified: true, threads });
   return {
@@ -260,8 +271,104 @@ async function openIree(device, model, dims, output, at) {
   };
 }
 
-const PLAN = { ort: planOrt, opencv: planOpencv, litert: planLitert, iree: planIree };
-const OPEN = { ort: openOrt, opencv: openOpencv, litert: openLitert, iree: openIree };
+// A model is lowered for one backend, so provenance.target names that and not the build that runs it.
+async function planLowered(engine, device, build, at) {
+  const caps = await probeCapabilities({ scope: at.scope });
+  assertAdapter(device, caps);
+  const target = device === 'gpu' ? 'webgpu' : 'cpu';
+  const plan = planned(engine, target, await stagedManifest(engine, at), build(caps), caps);
+  plan.provenance.target = target;
+  return plan;
+}
+
+// One function that calls i8x16.relaxed_swizzle: a browser without relaxed SIMD refuses it, and with it any module that holds such an instruction.
+const RELAXED_SIMD = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11);
+
+function executorchBuild(device, caps, scope) {
+  if (device === 'gpu') return 'webgpu';
+  return (caps.cross_origin_isolated ? 'threads' : 'simd') + (scope.WebAssembly.validate(RELAXED_SIMD) ? '-relaxed' : '');
+}
+
+function planExecutorch(device, at) {
+  return planLowered('executorch', device, (caps) => executorchBuild(device, caps, at.scope), at);
+}
+
+async function openExecutorch(device, model, dims, output, at) {
+  const { entry, provenance } = await planExecutorch(device, at);
+  assertPosition(output);
+  const [glue, wasm] = await checkedFiles(entry, ['executorch-web.js', 'executorch-web.wasm'], at);
+  const { default: load } = await at.importModule(glue.url);
+  const threads = threadCount(provenance, at);
+  const runtime = await load({ wasmBinary: wasm.bytes, threads });
+  if (device === 'gpu') await runtime.initWebGPU();
+  const program = runtime.Module.load(model);
+  Object.assign(provenance, { verified: true, threads });
+  return {
+    provenance,
+    async run(data) {
+      const input = runtime.Tensor.fromArray(dims, data);
+      const results = await program.forward(input);
+      input.delete();
+      const result = results[output ?? 0];
+      const answer = result && { dims: Array.from(result.sizes), data: result.data.slice() };
+      for (const value of results) if (value && value.delete) value.delete();
+      if (!answer) throw new WebEngineError('no-output', `the model has ${results.length} outputs, none at ${output}`);
+      return answer;
+    },
+    release: () => program.delete(),
+  };
+}
+
+function planTvm(device, at) {
+  return planLowered('tvm', device, () => 'runtime', at);
+}
+
+// TVM's script is no module either, and reads Node's packages only in Node.
+function loadTvm(script) {
+  const holder = { exports: {} };
+  new Function('module', 'exports', 'require', 'define', script.text())(holder, holder.exports, () => ({}), undefined);
+  return holder.exports;
+}
+
+// A model compiled by TVM is a WebAssembly module of its own with the runtime inside; the staged script only drives it.
+async function openTvm(device, model, dims, output, at) {
+  const { entry, provenance } = await planTvm(device, at);
+  assertPosition(output);
+  const [script] = await checkedFiles(entry, ['tvmjs.js'], at);
+  const tvmjs = loadTvm(script);
+  const tvm = await tvmjs.instantiate(model, tvmjs.createPolyfillWASI(), () => {});
+  const gpu = device === 'gpu' ? await tvmjs.detectGPUDevice() : null;
+  if (gpu) tvm.initWebGPU(gpu.device);
+  const where = gpu ? tvm.webgpu() : tvm.cpu();
+  tvm.beginScope();
+  const machine = tvm.createVirtualMachine(where);
+  const main = machine.getFunction('main');
+  if (gpu) await tvm.asyncLoadWebGPUPipelines(machine.getInternalModule());
+  const input = tvm.empty(dims, 'float32', where);
+  provenance.verified = true;
+  return {
+    provenance,
+    async run(data) {
+      tvm.beginScope();
+      try {
+        input.copyFrom(data);
+        const results = main(input);
+        const count = results.size ? results.size() : 1;
+        if ((output ?? 0) >= count) throw new WebEngineError('no-output', `the module has ${count} outputs, none at ${output}`);
+        const result = results.size ? results.get(output ?? 0) : results;
+        const host = tvm.empty(result.shape, result.dtype, tvm.cpu()).copyFrom(result);
+        await where.sync();
+        return { dims: Array.from(result.shape), data: host.toArray() };
+      } finally {
+        tvm.endScope();
+      }
+    },
+    release() { tvm.endScope(); tvm.dispose(); },
+  };
+}
+
+const PLAN = { ort: planOrt, opencv: planOpencv, litert: planLitert, iree: planIree, executorch: planExecutorch, tvm: planTvm };
+const OPEN = { ort: openOrt, opencv: openOpencv, litert: openLitert, iree: openIree, executorch: openExecutorch, tvm: openTvm };
 
 /** What openEngine would run here, as its provenance; nothing but a manifest is fetched, and a device that cannot run is refused. */
 export async function planEngine({ engine = 'ort', device = ENGINES[engine]?.devices[0], ...options }) {

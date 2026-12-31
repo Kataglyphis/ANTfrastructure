@@ -193,6 +193,20 @@ fetch_tvm_source() {
   fi
 }
 
+# NumPy 2.6 scalars reach TVM as tensors without it, so no model compiles. See docs/upstream-patches-ml-evidence.md § 179
+patch_tvm_ffi() {
+  local ffi_dir="${tvm_dir}/3rdparty/tvm-ffi" patches="${SCRIPT_DIR}/../patches/tvm-ffi" core_dir="${SCRIPT_DIR}/../core" patch
+  [ -d "${patches}" ] || patches="${SCRIPT_DIR}/../../../shared/upstream/tvm-ffi/patches"
+  [ -d "${core_dir}" ] || core_dir="${SCRIPT_DIR}/../01-core"
+  # git skips a patch without a word when the folder is no checkout of its own.
+  [ -e "${ffi_dir}/.git" ] || die "TVM: ${ffi_dir} is no git checkout, so its patches cannot be applied"
+  for patch in "${patches}"/*.patch; do
+    bash "${core_dir}/apply-patch.sh" "${patch}" "${ffi_dir}" || die "TVM: $(basename "${patch}") does not fit the tvm-ffi that TVM pins"
+  done
+  # setuptools-scm dates the version of a changed tree, and both ffi wheels must carry the same one.
+  git -C "${ffi_dir}" diff --name-only | git -C "${ffi_dir}" update-index --assume-unchanged --stdin
+}
+
 # Sets llvm_config/llvm_dir/llvm_cmake_value/llvm_ignore_paths; a CMake package wins over llvm-config.
 resolve_tvm_llvm() {
   [ -n "$llvm_config" ] || llvm_config="$(detect_llvm_config)"
@@ -460,6 +474,7 @@ main() {
   install_tvm_deps_phase
   require_toolchain_compilers
   fetch_tvm_source
+  patch_tvm_ffi
   patch_tvm_findllvm_dylib_fallback
   patch_tvm_findllvm_private_static
   patch_tvm_compiler_llvm_symbols_local

@@ -2,7 +2,7 @@
  {
   "id": "compiler-llvm-tools.preserved-parent-guard-01",
   "target": "linux/scripts/local-proof/native-oci-handoff.py",
-  "find": "    elif subject['cross_required']:\n        assert proof['cross_wrapper_checks_required'] and proof['cross_wrapper_CPU_checks_passed']\n        assert set(proof['cross_wrapper_modes']) == {'default','login'}\n        for mode,result in proof['cross_wrapper_modes'].items():\n            assert result['status'] == 'passed-baked-cross-Clang-wrappers-and-CPU-smokes-only' and result['mode'] == mode\n            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 6\n            assert result['foreign_static_executions_required'] == 4 and result['native_languages'] == ['c','cxx']\n",
+  "find": "    elif subject['cross_required']:\n        assert proof['cross_wrapper_checks_required'] and proof['cross_wrapper_CPU_checks_passed']\n        assert set(proof['cross_wrapper_modes']) == {'default','login'}\n        for mode,result in proof['cross_wrapper_modes'].items():\n            assert result['status'] == 'passed-baked-cross-Clang-wrappers-and-CPU-smokes-only' and result['mode'] == mode\n            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','WebAssembly','X86'] and result['wrapper_count'] == 6\n            assert result['foreign_static_executions_required'] == 4 and result['native_languages'] == ['c','cxx']\n",
   "replace": "    pass\n",
   "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
   "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
@@ -34,7 +34,7 @@
  {
   "id": "compiler-llvm-tools.preserved-parent-guard-05",
   "target": "linux/scripts/local-proof/native-oci-handoff.py",
-  "find": "            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 6\n",
+  "find": "            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','WebAssembly','X86'] and result['wrapper_count'] == 6\n",
   "replace": "            pass\n",
   "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
   "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
@@ -82,7 +82,7 @@
  {
   "id": "compiler-llvm-tools.sdk-profile-native-scope",
   "target": "linux/scripts/local-proof/native-oci-handoff.py",
-  "find": "        assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 2 and result['cross_targets'] == [arch], 'SDK native compiler scope differs'\n",
+  "find": "        assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','WebAssembly','X86'] and result['wrapper_count'] == 2 and result['cross_targets'] == [arch], 'SDK native compiler scope differs'\n",
   "replace": "        pass\n",
   "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
   "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
